@@ -77,6 +77,40 @@ export type CostsSheetAgentEdit = Readonly<{
   deadlineAt: number;
 }>;
 
+export type CostsSheetControlEdit = Readonly<{
+  organisationId: OrganisationId;
+  changes: readonly CostsSheetCellChange[];
+  userId: UserId;
+  controlSessionId: ControlSessionId;
+  deadlineAt: number;
+}>;
+
+export type CostsGoogleSheetLinkRecord = Readonly<{
+  spreadsheetId: string;
+  spreadsheetUrl: string;
+  title: string;
+  integrationAccountId: string;
+  autoPushOnSave: boolean;
+  lastPushedAt: number | null;
+  lastPulledAt: number | null;
+  lastSyncError: string | null;
+  updatedByUserId: string;
+  updatedAt: number;
+}>;
+
+export type CostsGoogleSheetLinkWrite = Readonly<{
+  spreadsheetId: string;
+  spreadsheetUrl: string;
+  title: string;
+  integrationAccountId: string;
+  autoPushOnSave: boolean;
+  lastPushedAt: number | null;
+  lastPulledAt: number | null;
+  lastSyncError: string | null;
+  updatedByUserId: string;
+  updatedAt: number;
+}>;
+
 export type CostsSheetSettleInput = Readonly<{
   organisationId: OrganisationId;
   cellKeys: readonly string[];
@@ -248,6 +282,136 @@ export class CostsSheetRooms {
       return edited;
     }
     return this.read();
+  }
+
+  async editFromControlSession(
+    input: CostsSheetControlEdit,
+    scope: OrganisationExecutionScope,
+  ): Promise<
+    Result<
+      CostsSheetDraftRead,
+      Readonly<{
+        code:
+          | CostsSheetFailureCode
+          | "organisation_placement_conflict"
+          | "access_revoked"
+          | "room_full"
+          | "stored_access_ended";
+      }>
+    >
+  > {
+    if (input.changes.length === 0) {
+      return this.read();
+    }
+    const created = this.#storage.transactionSync(
+      initializeCostsSheet.bind(null, this.#storage.sql, input.userId, false),
+    );
+    if (!created.ok) {
+      return created;
+    }
+    const edited = await this.#room(input.organisationId).mutate(
+      {
+        scope,
+        origin: {
+          kind: "control_session",
+          controlSessionId: input.controlSessionId,
+        },
+        userId: input.userId,
+        deadlineAt: input.deadlineAt,
+      },
+      applySheetCellChanges.bind(
+        null,
+        this.#storage.sql,
+        input.changes,
+        input.userId,
+      ),
+    );
+    if (!edited.ok) {
+      return edited;
+    }
+    return this.read();
+  }
+
+  readGoogleSheetLink(): CostsGoogleSheetLinkRecord | null {
+    const row = this.#storage.sql
+      .exec(
+        `SELECT spreadsheet_id, spreadsheet_url, title, integration_account_id,
+                auto_push_on_save, last_pushed_at, last_pulled_at, last_sync_error,
+                updated_by_app_user, updated_at
+           FROM costs_google_sheet_link
+          WHERE singleton_id = ?`,
+        COSTS_SHEET_ID,
+      )
+      .toArray()[0];
+    if (
+      row === undefined ||
+      typeof row.spreadsheet_id !== "string" ||
+      typeof row.spreadsheet_url !== "string" ||
+      typeof row.title !== "string" ||
+      typeof row.integration_account_id !== "string"
+    ) {
+      return null;
+    }
+    return {
+      spreadsheetId: row.spreadsheet_id,
+      spreadsheetUrl: row.spreadsheet_url,
+      title: row.title,
+      integrationAccountId: row.integration_account_id,
+      autoPushOnSave: Number(row.auto_push_on_save) !== 0,
+      lastPushedAt:
+        typeof row.last_pushed_at === "number" ? row.last_pushed_at : null,
+      lastPulledAt:
+        typeof row.last_pulled_at === "number" ? row.last_pulled_at : null,
+      lastSyncError:
+        typeof row.last_sync_error === "string" && row.last_sync_error.length > 0
+          ? row.last_sync_error
+          : null,
+      updatedByUserId: String(row.updated_by_app_user ?? ""),
+      updatedAt: Number(row.updated_at ?? 0),
+    };
+  }
+
+  saveGoogleSheetLink(
+    record: CostsGoogleSheetLinkWrite,
+  ): CostsGoogleSheetLinkRecord {
+    this.#storage.sql.exec(
+      `INSERT INTO costs_google_sheet_link (
+         singleton_id, spreadsheet_id, spreadsheet_url, title,
+         integration_account_id, auto_push_on_save,
+         last_pushed_at, last_pulled_at, last_sync_error,
+         updated_by_app_user, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(singleton_id) DO UPDATE SET
+         spreadsheet_id = excluded.spreadsheet_id,
+         spreadsheet_url = excluded.spreadsheet_url,
+         title = excluded.title,
+         integration_account_id = excluded.integration_account_id,
+         auto_push_on_save = excluded.auto_push_on_save,
+         last_pushed_at = excluded.last_pushed_at,
+         last_pulled_at = excluded.last_pulled_at,
+         last_sync_error = excluded.last_sync_error,
+         updated_by_app_user = excluded.updated_by_app_user,
+         updated_at = excluded.updated_at`,
+      COSTS_SHEET_ID,
+      record.spreadsheetId,
+      record.spreadsheetUrl,
+      record.title,
+      record.integrationAccountId,
+      record.autoPushOnSave ? 1 : 0,
+      record.lastPushedAt,
+      record.lastPulledAt,
+      record.lastSyncError,
+      record.updatedByUserId,
+      record.updatedAt,
+    );
+    return record;
+  }
+
+  clearGoogleSheetLink(): void {
+    this.#storage.sql.exec(
+      "DELETE FROM costs_google_sheet_link WHERE singleton_id = ?",
+      COSTS_SHEET_ID,
+    );
   }
 
   async settleSaved(
@@ -455,6 +619,19 @@ function createCostsSheetSchema(sql: SqlStorage): void {
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS costs_google_sheet_link (
+    singleton_id TEXT PRIMARY KEY CHECK (singleton_id = 'costs-sheet'),
+    spreadsheet_id TEXT NOT NULL,
+    spreadsheet_url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    integration_account_id TEXT NOT NULL,
+    auto_push_on_save INTEGER NOT NULL DEFAULT 1,
+    last_pushed_at INTEGER,
+    last_pulled_at INTEGER,
+    last_sync_error TEXT,
+    updated_by_app_user TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`);
 }
 
 function initializeCostsSheet(
@@ -550,13 +727,24 @@ function applyAgentSheetChanges(
   Readonly<{ value: null; update: CostsSheetUpdate | null }>,
   Readonly<{ code: CostsSheetFailureCode }>
 > {
+  return applySheetCellChanges(sql, input.changes, input.userId);
+}
+
+function applySheetCellChanges(
+  sql: SqlStorage,
+  changes: readonly CostsSheetCellChange[],
+  userId: UserId,
+): Result<
+  Readonly<{ value: null; update: CostsSheetUpdate | null }>,
+  Readonly<{ code: CostsSheetFailureCode }>
+> {
   const stored = readSheet(sql);
   if (!stored.ok) {
     return stored;
   }
   const document = stored.value.document;
   try {
-    const applied = document.setCells(input.changes);
+    const applied = document.setCells(changes);
     if (!applied.ok) {
       return applied;
     }
@@ -565,7 +753,7 @@ function applyAgentSheetChanges(
       if (!state.ok) {
         return state;
       }
-      persistSheet(sql, state.value.encode(), input.userId);
+      persistSheet(sql, state.value.encode(), userId);
     }
     return { ok: true, value: { value: null, update: applied.value } };
   } finally {

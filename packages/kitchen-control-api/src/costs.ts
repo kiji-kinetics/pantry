@@ -275,6 +275,26 @@ export const costsActualsSnapshotSchema = Type.Object({
 
 export type CostsActualsSnapshot = Static<typeof costsActualsSnapshotSchema>;
 
+export const costsGoogleSheetLinkSchema = Type.Object({
+  spreadsheetId: text,
+  spreadsheetUrl: text,
+  title: text,
+  autoPushOnSave: Type.Boolean(),
+  lastPushedAt: nullableText,
+  lastPulledAt: nullableText,
+  lastSyncError: nullableText,
+});
+
+export type CostsGoogleSheetLink = Static<typeof costsGoogleSheetLinkSchema>;
+
+export const costsGoogleSheetStatusSchema = Type.Object({
+  driveConnected: Type.Boolean(),
+  driveAccountEmail: nullableText,
+  link: Type.Union([costsGoogleSheetLinkSchema, Type.Null()]),
+});
+
+export type CostsGoogleSheetStatus = Static<typeof costsGoogleSheetStatusSchema>;
+
 export const costsOverviewSchema = Type.Object({
   ok: Type.Literal(true),
   merchantRevision: nonNegativeInt,
@@ -294,6 +314,7 @@ export const costsOverviewSchema = Type.Object({
   costPlan: organisationCostPlanSchema,
   lots: Type.Optional(Type.Array(supplyLotCostSchema)),
   actuals: Type.Optional(costsActualsSnapshotSchema),
+  googleSheet: Type.Optional(costsGoogleSheetStatusSchema),
 });
 
 export type CostsOverview = Static<typeof costsOverviewSchema>;
@@ -397,6 +418,8 @@ export const costsSheetWriteResultSchema = Type.Object({
   updatedOfferCount: nonNegativeInt,
   updatedSupplyCount: nonNegativeInt,
   updatedLotCount: Type.Optional(nonNegativeInt),
+  googleSheetPushed: Type.Optional(Type.Boolean()),
+  googleSheetSyncError: Type.Optional(nullableText),
 });
 
 export type CostsSheetWriteResult = Static<typeof costsSheetWriteResultSchema>;

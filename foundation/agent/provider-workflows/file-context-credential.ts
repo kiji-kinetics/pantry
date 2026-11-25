@@ -307,3 +307,124 @@ export async function storeFilePlacementCredential(
   });
   return stored.ok;
 }
+
+export type ActiveGoogleDriveAccountSummary = Readonly<{
+  integrationAccountId: IntegrationAccountId;
+  displayName: string;
+}>;
+
+export async function readActiveGoogleDriveAccount(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  preferredIntegrationAccountId?: string | null,
+): Promise<ActiveGoogleDriveAccountSummary | null> {
+  const rows = await db
+    .prepare(
+      `SELECT account.integration_account_id AS integrationAccountId,
+              account.display_name AS displayName
+         FROM integration_account AS account
+         JOIN provider_connection AS connection
+           ON connection.provider_connection_id = account.provider_connection_id
+          AND connection.organisation_id = account.organisation_id
+          AND connection.provider = account.provider
+          AND connection.environment = account.environment
+          AND connection.lifecycle = 'active'
+          AND connection.authority_kind = 'connection_credential'
+        WHERE account.organisation_id = ?1
+          AND account.provider = 'google_drive'
+          AND account.lifecycle = 'active'
+        ORDER BY account.updated_at DESC
+        LIMIT 10`,
+    )
+    .bind(organisationId)
+    .all<{
+      readonly integrationAccountId: unknown;
+      readonly displayName: unknown;
+    }>();
+  const valid: ActiveGoogleDriveAccountSummary[] = [];
+  for (const row of rows.results ?? []) {
+    if (
+      typeof row.integrationAccountId === "string" &&
+      row.integrationAccountId.length > 0
+    ) {
+      valid.push({
+        integrationAccountId: row.integrationAccountId as IntegrationAccountId,
+        displayName:
+          typeof row.displayName === "string" && row.displayName.length > 0
+            ? row.displayName
+            : "Google Drive",
+      });
+    }
+  }
+  if (valid.length === 0) {
+    return null;
+  }
+  if (
+    preferredIntegrationAccountId !== undefined &&
+    preferredIntegrationAccountId !== null
+  ) {
+    const matched = valid.find(
+      (item) => item.integrationAccountId === preferredIntegrationAccountId,
+    );
+    if (matched !== undefined) {
+      return matched;
+    }
+  }
+  return valid[0] ?? null;
+}
+
+export async function resolveOrganisationGoogleDriveAccess(
+  input: Readonly<{
+    env: Env;
+    scope: OrganisationExecutionScope;
+    preferredIntegrationAccountId?: string | null;
+    fetcher: typeof fetch;
+    now: number;
+  }>,
+): Promise<
+  Result<
+    Readonly<{
+      accessToken: string;
+      integrationAccountId: IntegrationAccountId;
+      accountEmail: string;
+    }>,
+    FileProviderAccessError
+  >
+> {
+  const account = await readActiveGoogleDriveAccount(
+    input.scope.database,
+    input.scope.organisationId,
+    input.preferredIntegrationAccountId,
+  );
+  if (account === null) {
+    return unavailable("google_drive_not_connected", false);
+  }
+  const access = await resolveFileProviderAccess({
+    env: input.env,
+    db: input.scope.database,
+    organisationId: input.scope.organisationId,
+    integrationAccountId: account.integrationAccountId,
+    provider: "google_drive",
+    fetcher: input.fetcher,
+    storeCredential: storeFilePlacementCredential.bind(
+      null,
+      input.env,
+      input.scope,
+    ),
+    now: input.now,
+  });
+  if (!access.ok) {
+    return access;
+  }
+  if (access.value.kind !== "google_drive") {
+    return unavailable("google_drive_not_connected", false);
+  }
+  return {
+    ok: true,
+    value: {
+      accessToken: access.value.accessToken,
+      integrationAccountId: account.integrationAccountId,
+      accountEmail: account.displayName,
+    },
+  };
+}

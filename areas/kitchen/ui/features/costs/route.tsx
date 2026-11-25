@@ -140,6 +140,7 @@ import {
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { CostsAssumptionsPopover, CostsKpiStrip, ProductOrb } from "./costs-ui";
+import { CostsGoogleSheetsPopover } from "./costs-google-sheets-popover";
 import "./styles.css";
 import type { Variant } from "@purin-labs/type-utils";
 
@@ -150,6 +151,7 @@ type Props = Readonly<{
   recipesHref: string;
   productsHref: string;
   suppliesHref: string;
+  integrationsHref?: string;
 }>;
 
 type FocusedCell = Readonly<{
@@ -176,6 +178,8 @@ type State =
       bomOpen: boolean;
       lotsOpen?: boolean;
       assumptionsOpen: boolean;
+      sheetsOpen?: boolean;
+      sheetsBusy?: boolean;
       saving: boolean;
       pendingSaveKey: string | null;
       notice: string;
@@ -857,7 +861,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
 
     try {
       const path = costsPath(this.props.organisationId);
-      await this.props.mutate(
+      const saveResponse = await this.props.mutate(
         path,
         {
           kind: "save_sheet",
@@ -889,9 +893,28 @@ export class CostsPage extends React.PureComponent<Props, State> {
           `${built.lotWrites.length} lot ${built.lotWrites.length === 1 ? "invoice" : "invoices"}`,
         );
       }
+      const syncObj =
+        saveResponse !== null && typeof saveResponse === "object"
+          ? (saveResponse as Readonly<{
+              googleSheetPushed?: unknown;
+              googleSheetSyncError?: unknown;
+            }>)
+          : null;
+      const sheetPushed = syncObj?.googleSheetPushed === true;
+      const sheetError =
+        typeof syncObj?.googleSheetSyncError === "string" &&
+        syncObj.googleSheetSyncError.length > 0
+          ? syncObj.googleSheetSyncError
+          : null;
+      const savedSummary = `Saved ${parts.join(", ")}.`;
+      const notice = sheetPushed
+        ? `${savedSummary} Synced to Google Sheets.`
+        : sheetError !== null
+          ? `${savedSummary} Google Sheets sync failed: ${sheetError}`
+          : savedSummary;
       this.sheetClient?.clearHistory();
       forgetControlReads();
-      await this.load(`Saved ${parts.join(", ")}.`);
+      await this.load(notice, sheetError !== null);
     } catch (error) {
       if (!this.mounted || this.state.kind !== "ready") return;
       // A refused save can keep the records that saved before the refusal:
@@ -905,6 +928,40 @@ export class CostsPage extends React.PureComponent<Props, State> {
       this.setState({
         ...this.state,
         saving: false,
+        notice: costsError(error),
+        noticeIsError: true,
+      });
+    }
+  }
+
+  private async runGoogleSheetsAction(
+    payload: Readonly<Record<string, unknown>>,
+    successMessage: (result: unknown) => string,
+  ): Promise<void> {
+    if (this.state.kind !== "ready" || this.state.sheetsBusy === true) return;
+    this.setState({
+      ...this.state,
+      sheetsBusy: true,
+      notice: "",
+      noticeIsError: false,
+    });
+    try {
+      const result = await this.props.mutate(
+        costsPath(this.props.organisationId),
+        payload,
+        { kind: "prepared", idempotencyKey: crypto.randomUUID() },
+      );
+      if (!this.mounted) return;
+      forgetControlReads();
+      await this.load(successMessage(result));
+      if (this.mounted && this.state.kind === "ready") {
+        this.setState({ ...this.state, sheetsBusy: false });
+      }
+    } catch (error) {
+      if (!this.mounted || this.state.kind !== "ready") return;
+      this.setState({
+        ...this.state,
+        sheetsBusy: false,
         notice: costsError(error),
         noticeIsError: true,
       });
@@ -1133,6 +1190,78 @@ export class CostsPage extends React.PureComponent<Props, State> {
             Price {currencySymbol} is what-if
           </span>
         )}
+        <CostsGoogleSheetsPopover
+          status={state.overview.googleSheet}
+          open={state.sheetsOpen === true}
+          canEdit={canEdit}
+          busy={state.sheetsBusy === true || state.saving}
+          {...(this.props.integrationsHref !== undefined
+            ? { integrationsHref: this.props.integrationsHref }
+            : {})}
+          onOpenChange={(open) =>
+            this.setState((prev) =>
+              prev.kind === "ready" ? { ...prev, sheetsOpen: open } : prev,
+            )
+          }
+          onCreate={() =>
+            void this.runGoogleSheetsAction(
+              { kind: "google_sheets_create" },
+              () => "Created and linked Google Sheet with live financial formulas.",
+            )
+          }
+          onLink={(spreadsheetIdOrUrl, pushNow) =>
+            void this.runGoogleSheetsAction(
+              {
+                kind: "google_sheets_link",
+                spreadsheetIdOrUrl,
+                pushNow,
+                autoPushOnSave: true,
+              },
+              () =>
+                pushNow
+                  ? "Linked Google Sheet and pushed current Pantry model."
+                  : "Linked Google Sheet.",
+            )
+          }
+          onPush={() =>
+            void this.runGoogleSheetsAction(
+              { kind: "google_sheets_push" },
+              () => "Pushed Costs & margins model to Google Sheets.",
+            )
+          }
+          onPull={() =>
+            void this.runGoogleSheetsAction(
+              { kind: "google_sheets_pull" },
+              (result) => {
+                const count =
+                  result !== null &&
+                  typeof result === "object" &&
+                  typeof (result as { changedCount?: unknown }).changedCount ===
+                    "number"
+                    ? (result as { changedCount: number }).changedCount
+                    : 0;
+                return count > 0
+                  ? `Pulled ${count} ${count === 1 ? "change" : "changes"} from Google Sheets into draft. Review and click Save changes to commit.`
+                  : "Google Sheet matches the current saved baseline.";
+              },
+            )
+          }
+          onToggleAutoPush={(autoPushOnSave) =>
+            void this.runGoogleSheetsAction(
+              { kind: "google_sheets_settings", autoPushOnSave },
+              () =>
+                autoPushOnSave
+                  ? "Auto-push on Save changes enabled."
+                  : "Auto-push on Save changes disabled.",
+            )
+          }
+          onUnlink={() =>
+            void this.runGoogleSheetsAction(
+              { kind: "google_sheets_settings", unlink: true },
+              () => "Unlinked Google Sheet. Your file remains in Google Drive.",
+            )
+          }
+        />
         {canEdit && (
           <span
             className="costs-history-group"

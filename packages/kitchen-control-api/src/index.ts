@@ -3,6 +3,8 @@
  * recipes, costs and margins, inventory receipts and production.
  */
 export * from "./costs.ts";
+export * from "./costs-sheets-workbook.ts";
+export * from "./costs-sheets-format.ts";
 export * from "./inventory-receipt.ts";
 export * from "./inventory-production.ts";
 export * from "./recipes.ts";

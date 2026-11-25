@@ -294,6 +294,19 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
 | `GET /sheet/socket`             | Viewer; `edit` access from operator        | The WebSocket of the room, with an `Origin` check                                  |
 | `POST /sheet/reset`             | Operator                                   | Clears all draft cells                                                             |
 
+- `POST`, `kind: "save_sheet"` saves the price, supply, lot and plan writes of **Save
+  changes** and, when a Google Sheet is linked with auto-push enabled, pushes the updated
+  6-tab formula workbook to Google Sheets as a best-effort sync without rolling back the
+  committed save on sync error.
+- **Google Sheets sync.** An Organisation with an active `google_drive` (`drive.file`)
+  connection can create a live 6-tab Google Sheet (`Assumptions`, `Menu`, `Weekly`,
+  `Supplies`, `BOM`, `Forecast_12w`) or link an existing Sheet from the **Sheets**
+  popover (`POST` kinds `google_sheets_create`, `google_sheets_link`,
+  `google_sheets_push`, `google_sheets_pull`, `google_sheets_settings`). Two-way
+  on-demand sync pushes the saved model with live formulas and pulls edited Sheet cells
+  back into the shared Yjs draft for review, undo, and **Save changes**. The link
+  metadata lives in `OrganisationDO` Actor SQLite (`costs_google_sheet_link`).
+
 The three `POST` routes of `control/routes/costs.ts` pass `admitUserMutation`, so the
 same `Idempotency-Key` replays the same receipt. Each route parses the body, admits the
 mutation and calls one function of `areas/kitchen/server/costs-sheet-save.ts`:

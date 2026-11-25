@@ -530,6 +530,11 @@ function renderCosts(page: PageContext): React.ReactNode {
         state.workspace.workspaceHandle,
         "inventory",
       )}
+      integrationsHref={workspacePagePath(
+        state.organisation.membership.organisationHandle,
+        state.workspace.workspaceHandle,
+        "integrations",
+      )}
     />
   );
 }
