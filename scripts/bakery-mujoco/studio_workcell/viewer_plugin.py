@@ -1,9 +1,11 @@
 """Viewer-side Dear ImGui & 3D Ghost Planned-Path plugin for Bakery Workcell.
 
-Renders translucent ghost planned-path trajectory overlays via
-`self.viewer.extra_geoms` on UpdateEvent and provides aligned Dear ImGui
-controls for the upgraded Maruzen MBCO-4ME oven, FAIRINO FR10 preview arm,
-and Filament PBR lighting on BuildGuiEvent.
+Provides aligned Dear ImGui controls for:
+- Ceiling-hugged overhead gantry rail (default 2.62 m stowed flange height)
+- Independent motorized 3-stage telescoping Z-lift height control & ceiling
+  stow per cobot arm (both in 3-Finish Lineup and Active 8-DOF Workcell modes)
+- Cobot models (Mixed Fleet, UR5e, FANUC CRX-10iA/L, FAIRINO FR10, DOBOT CR10)
+  and Filament PBR finishes (Matte White, Brushed Steel, Anodized Black Metal)
 """
 
 from __future__ import annotations
@@ -21,14 +23,51 @@ import numpy as np
 imgui = app_plugins.imgui
 
 WORKSPACE_DIR = pathlib.Path(os.path.abspath(__file__)).parent
+SCENE_MODES = (
+    ('finish_lineup', 'Finish Lineup (White | Steel | Black)'),
+    ('workcell', 'Active Workcell (Single Arm)'),
+)
+LINEUP_MOTIONS = (
+    ('staggered', 'Staggered (Stowed | Mid | Deployed)'),
+    ('cycle_stow', 'Animated Stow <-> Deploy Cycle'),
+    ('all_deployed', 'All Deployed (Working Height)'),
+    ('all_stowed', 'All Stowed (Ceiling Clear)'),
+    ('manual', 'Manual Per-Arm Heights'),
+)
+ROBOT_MODELS = (
+    ('mixed_fleet', 'Mixed Fleet (UR5e | CRX | FR10)'),
+    ('universal-robots-ur5e', 'Universal Robots UR5e'),
+    ('fanuc-crx10ial', 'FANUC CRX-10iA/L'),
+    ('fairino-fr10', 'FAIRINO FR10'),
+    ('dobot-cr10', 'DOBOT CR10'),
+)
+COBOT_FINISHES = (
+    ('white', 'Matte White (Food Epoxy)'),
+    ('steel', 'Brushed Steel (Unpainted)'),
+    ('anodized_black', 'Anodized Black Metal'),
+    ('factory', 'Factory Default'),
+)
+GANTRY_FINISHES = (
+    ('steel', 'Brushed Steel'),
+    ('white', 'Matte White'),
+    ('anodized_black', 'Anodized Black Metal'),
+)
+MOUNT_MODES = (
+    ('ceiling_rail', 'Ceiling Rail + Lift (8-DOF)'),
+    ('floor_pedestal', 'Floor Pedestal (6-DOF)'),
+)
+RAIL_MODES = (
+    ('sequential', 'Sequential (Stow -> Index -> Work)'),
+    ('coordinated', 'Coordinated (Rail + Lift + Arm)'),
+)
 ROBOT_MODES = (
-    ('auto_demo', 'Auto Demo (Prep <-> Oven)'),
-    ('home', 'Home Standby'),
+    ('auto_demo', 'Auto Demo (Stow -> Prep -> Oven -> Rack)'),
+    ('home', 'Ceiling Stow (Retracted & Folded)'),
     ('prep_table', 'Prep Table Staging'),
-    ('transit', 'Transit Lift'),
     ('oven_mouth', 'Oven Mouth Approach'),
     ('oven_insert', 'Oven Rail #2 Insert'),
-    ('manual', 'Manual Joints'),
+    ('cooling_rack', 'Cooling Rack (Slot #7)'),
+    ('manual', 'Manual Rail + Lift + Joints'),
 )
 TONE_MAPPINGS = ('aces', 'pbr_neutral', 'filmic')
 
@@ -102,10 +141,26 @@ def _make_box(
 
 
 class ViewerPlugin(plugin.ViewerPlugin):
-  """Bakery Workcell Inspector: Filament PBR lighting, oven, robot & ghost path."""
+  """Bakery Workcell Inspector: Ceiling Gantry, Motorized Lift & Finishes."""
 
   # Class-level defaults survive --hot_reload swaps without losing live state.
-  window_open: bool = True
+  panel_open: bool = True
+
+  # Robot, finish & structural mount settings
+  scene_mode_idx: int = 0
+  robot_model_idx: int = 0
+  cobot_finish_idx: int = 2
+  gantry_finish_idx: int = 0
+  mount_mode_idx: int = 0
+  rail_height_m: float = 2.62
+  rail_y_m: float = -0.84
+
+  # Motorized height & lineup controls
+  lineup_motion_idx: int = 0
+  lineup_lift_0: float = 0.00
+  lineup_lift_1: float = 0.44
+  lineup_lift_2: float = 0.60
+  manual_lift_m: float = 0.44
 
   # Filament PBR lighting settings
   exposure: float = 0.45
@@ -117,23 +172,27 @@ class ViewerPlugin(plugin.ViewerPlugin):
   tone_mapping_idx: int = 0
   pastry_load: bool = True
 
-  # Oven & robot live control settings
-  door_deg: float = 82.0
+  # Oven, ceiling rail & robot live control settings
+  door_deg: float = 96.0
   handle_deg: float = 0.0
   fan_rad_s: float = 95.0
   damper_deg: float = 18.0
   robot_mode_idx: int = 0
-  manual_j1: float = 10.0
-  manual_j2: float = -78.0
-  manual_j3: float = 96.0
-  manual_j4: float = -108.0
-  manual_j5: float = -90.0
-  manual_j6: float = 0.0
+  rail_mode_idx: int = 0
+  rail_max_accel: float = 0.60
+  rail_max_vel: float = 0.55
+  manual_rail_x: float = 0.58
+  manual_j1: float = -65.0
+  manual_j2: float = -65.0
+  manual_j3: float = -100.0
+  manual_j4: float = -15.0
+  manual_j5: float = 65.0
+  manual_j6: float = 90.0
   clamp_open_mm: float = 28.0
 
   # Ghost planned-path overlay settings
   show_ghost_path: bool = True
-  ghost_opacity: float = 0.42
+  ghost_opacity: float = 0.40
   ghost_progress: float = 0.55
 
   telemetry: user_messages.WorkcellTelemetry = user_messages.WorkcellTelemetry()
@@ -141,6 +200,19 @@ class ViewerPlugin(plugin.ViewerPlugin):
   @messages.handler
   def on_telemetry(self, snapshot: user_messages.WorkcellTelemetry) -> None:
     self.telemetry = snapshot
+
+  def _send_gantry(self) -> None:
+    self.viewer.send_to_sim(
+        user_messages.GantryConfig(
+            scene_mode=SCENE_MODES[self.scene_mode_idx][0],
+            robot_model=ROBOT_MODELS[self.robot_model_idx][0],
+            cobot_finish=COBOT_FINISHES[self.cobot_finish_idx][0],
+            gantry_finish=GANTRY_FINISHES[self.gantry_finish_idx][0],
+            mount_mode=MOUNT_MODES[self.mount_mode_idx][0],
+            rail_height_m=self.rail_height_m,
+            rail_y_m=self.rail_y_m,
+        )
+    )
 
   def _send_lighting(self) -> None:
     self.viewer.send_to_sim(
@@ -175,51 +247,71 @@ class ViewerPlugin(plugin.ViewerPlugin):
             clamp_open_mm=self.clamp_open_mm,
             show_ghost_path=self.show_ghost_path,
             ghost_progress=self.ghost_progress,
+            rail_mode=RAIL_MODES[self.rail_mode_idx][0],
+            rail_max_accel=self.rail_max_accel,
+            rail_max_vel=self.rail_max_vel,
+            manual_rail_x=self.manual_rail_x,
+            manual_lift_m=self.manual_lift_m,
+            lineup_motion=LINEUP_MOTIONS[self.lineup_motion_idx][0],
+            lineup_lifts_m=(
+                self.lineup_lift_0,
+                self.lineup_lift_1,
+                self.lineup_lift_2,
+            ),
         )
     )
 
   @messages.handler
   def on_update(self, event: messages.UpdateEvent) -> None:
-    """Populate translucent ghost planned-path and ghost-arm extra_geoms."""
+    """Populate translucent ghost planned-path, arm, and carriage extra_geoms."""
     del event
     self.viewer.extra_geoms.clear()
-    if not self.show_ghost_path or self.viewer.data is None:
+    t = self.telemetry
+    if (
+        not self.show_ghost_path
+        or t.scene_mode != 'workcell'
+        or self.viewer.data is None
+    ):
       return
 
-    t = self.telemetry
     pts = t.path_points
     if len(pts) < 2:
       return
 
     alpha = float(np.clip(self.ghost_opacity, 0.08, 0.90))
-    # 1. Translucent planned trajectory ribbon (cyan -> emerald gradient)
     n_seg = len(pts) - 1
     for i in range(n_seg):
       frac = i / max(1, n_seg - 1)
-      rgba = (0.10 + 0.12 * frac, 0.78 + 0.16 * frac, 0.95 - 0.35 * frac, alpha * 0.85)
+      rgba = (
+          0.10 + 0.12 * frac,
+          0.78 + 0.16 * frac,
+          0.95 - 0.35 * frac,
+          alpha * 0.80,
+      )
       self.viewer.extra_geoms.append(
           _make_connector(
               int(mujoco.mjtGeom.mjGEOM_CAPSULE),
-              0.0075,
+              0.0065,
               np.array(pts[i]),
               np.array(pts[i + 1]),
               rgba,
           )
       )
 
-    # 2. Keyframe waypoint beacon spheres (Prep, Transit, Oven Mouth, Rail #2)
-    key_indices = sorted({0, n_seg // 3, (2 * n_seg) // 3, n_seg})
-    for idx in key_indices:
-      is_goal = idx == n_seg
-      rgba = (0.15, 0.96, 0.58, min(0.92, alpha * 1.4)) if is_goal else (0.18, 0.82, 0.98, min(0.85, alpha * 1.25))
+    if t.ghost_carriage_pos is not None:
+      gc = np.array(t.ghost_carriage_pos, dtype=np.float64)
       self.viewer.extra_geoms.append(
-          _make_sphere(np.array(pts[idx]), 0.019 if is_goal else 0.014, rgba)
+          _make_box(
+              gc,
+              np.eye(3, dtype=np.float64),
+              (0.11, 0.11, 0.020),
+              (0.18, 0.88, 0.92, alpha * 0.48),
+          )
       )
 
-    # 3. Translucent ghost robot arm skeleton at preview progress along path
     g_joints = t.ghost_arm_joints
     if len(g_joints) >= 2:
-      link_radii = (0.044, 0.036, 0.030, 0.024, 0.022, 0.016)
+      link_radii = (0.042, 0.034, 0.028, 0.022, 0.020, 0.015)
       for i in range(len(g_joints) - 1):
         p0 = np.array(g_joints[i])
         p1 = np.array(g_joints[i + 1])
@@ -232,14 +324,13 @@ class ViewerPlugin(plugin.ViewerPlugin):
                 r,
                 p0,
                 p1,
-                (0.16, 0.84, 0.96, alpha * 0.52),
+                (0.16, 0.84, 0.96, alpha * 0.48),
             )
         )
         self.viewer.extra_geoms.append(
-            _make_sphere(p0, r * 1.12, (0.28, 0.90, 1.0, alpha * 0.62))
+            _make_sphere(p0, r * 1.10, (0.28, 0.90, 1.0, alpha * 0.58))
         )
 
-    # 4. Translucent ghost tray + directional heading arrow at planned end-effector pose
     g_pos = np.array(t.ghost_ee_pos, dtype=np.float64)
     g_mat = np.array(t.ghost_ee_mat, dtype=np.float64).reshape(3, 3)
     fwd = g_mat[:, 0]
@@ -248,25 +339,29 @@ class ViewerPlugin(plugin.ViewerPlugin):
             g_pos + 0.14 * fwd,
             g_mat,
             (0.15, 0.20, 0.010),
-            (0.20, 0.92, 0.68, alpha * 0.45),
+            (0.20, 0.92, 0.68, alpha * 0.42),
         )
     )
     self.viewer.extra_geoms.append(
         _make_connector(
             int(mujoco.mjtGeom.mjGEOM_ARROW),
-            0.010,
+            0.009,
             g_pos,
             g_pos + 0.18 * fwd,
-            (0.18, 0.96, 0.62, min(0.95, alpha * 1.5)),
+            (0.18, 0.96, 0.62, min(0.95, alpha * 1.45)),
         )
     )
 
   def _begin_form_table(self, table_id: str) -> bool:
-    flags = int(imgui.TableFlags.SizingStretchProp) | int(imgui.TableFlags.NoPadOuterX)
+    flags = int(imgui.TableFlags.SizingStretchProp) | int(
+        imgui.TableFlags.NoPadOuterX
+    )
     if not imgui.BeginTable(table_id, 2, flags):
       return False
     imgui.TableSetupColumn('Label', int(imgui.TableColumnFlags.WidthFixed))
-    imgui.TableSetupColumn('Control', int(imgui.TableColumnFlags.WidthStretch), 1.0)
+    imgui.TableSetupColumn(
+        'Control', int(imgui.TableColumnFlags.WidthStretch), 1.0
+    )
     return True
 
   def _row_label(self, text: str) -> None:
@@ -281,86 +376,323 @@ class ViewerPlugin(plugin.ViewerPlugin):
   def on_build_gui(self, event: messages.BuildGuiEvent) -> None:
     """Build the aligned Dear ImGui control panel for the Bakery Workcell."""
     del event
-    if not self.window_open:
+    if imgui.BeginMainMenuBar():
+      if imgui.BeginMenu('Bakery'):
+        clicked, new_open = imgui.MenuItem(
+            'Gantry & Lift Controls', '', self.panel_open
+        )
+        if clicked:
+          self.panel_open = new_open
+        imgui.EndMenu()
+      imgui.EndMainMenuBar()
+
+    if not self.panel_open:
+      reopen_flags = (
+          int(imgui.WindowFlags.NoTitleBar)
+          | int(imgui.WindowFlags.AlwaysAutoResize)
+          | int(imgui.WindowFlags.NoSavedSettings)
+      )
+      imgui.SetNextWindowPos(
+          imgui.Vec2(16.0, 44.0), int(imgui.Cond.FirstUseEver)
+      )
+      expanded_reopen, _ = imgui.Begin(
+          '###ReopenBakeryWorkcell', True, reopen_flags
+      )
+      try:
+        if expanded_reopen and imgui.Button('Open Gantry Controls'):
+          self.panel_open = True
+      finally:
+        imgui.End()
       return
-    expanded, self.window_open = imgui.Begin(
-        'Seams Pantry Workcell###BakeryWorkcellWindow', self.window_open
+
+    imgui.SetNextWindowSize(
+        imgui.Vec2(370.0, 620.0), int(imgui.Cond.FirstUseEver)
+    )
+    expanded, self.panel_open = imgui.Begin(
+        'Seams Gantry & Motorized Lift###BakeryWorkcellWindow', self.panel_open
     )
     try:
       if not expanded:
         return
       imgui.TextUnformatted(f'Workspace: {_short_path(WORKSPACE_DIR)}')
       imgui.SetItemTooltip(
-          'Edit messages.py, sim_plugin.py,\n'
-          'or viewer_plugin.py to hot-reload live.'
+          'Edit messages.py, sim_plugin.py,\nor viewer_plugin.py to hot-reload.'
       )
       imgui.Separator()
 
-      # --- Section 1: Robot Arm & Translucent Ghost Planned Path ---
+      # --- Section 1: Motorized Telescopic Lift & Ceiling Stow ---
       if imgui.CollapsingHeader(
-          'Robot & Planned Path###RobotHeader',
+          'Motorized Height & Ceiling Stow###LiftHeader',
           int(imgui.TreeNodeFlags.DefaultOpen),
       ):
+        gantry_changed = False
         ctrl_changed = False
-        if self._begin_form_table('##robot_tbl'):
-          self._row_label('Arm Mode:')
-          c, self.robot_mode_idx = imgui.Combo(
-              '##robot_mode',
-              self.robot_mode_idx,
-              [lbl for _, lbl in ROBOT_MODES],
-          )
-          ctrl_changed |= c
+        is_lineup = SCENE_MODES[self.scene_mode_idx][0] == 'finish_lineup'
+        is_ceiling = is_lineup or MOUNT_MODES[self.mount_mode_idx][0] == 'ceiling_rail'
 
-          self._row_label('Fork Clamp (mm):')
-          c, self.clamp_open_mm = imgui.SliderFloat(
-              '##clamp_mm', self.clamp_open_mm, 0.0, 40.0, '%.1f'
-          )
-          ctrl_changed |= c
+        if is_lineup:
+          if imgui.Button('Stow All##btn_stow_all'):
+            self.lineup_motion_idx = 3
+            self.lineup_lift_0 = self.lineup_lift_1 = self.lineup_lift_2 = 0.0
+            ctrl_changed = True
+          imgui.SameLine()
+          if imgui.Button('Staggered##btn_stagger'):
+            self.lineup_motion_idx = 0
+            ctrl_changed = True
+          imgui.SameLine()
+          if imgui.Button('Deploy All##btn_dep_all'):
+            self.lineup_motion_idx = 2
+            ctrl_changed = True
+          imgui.SameLine()
+          if imgui.Button('Cycle##btn_cyc'):
+            self.lineup_motion_idx = 1
+            ctrl_changed = True
 
-          self._row_label('Ghost Path:')
-          c, self.show_ghost_path = imgui.Checkbox(
-              'Show planned overlay##ghost_chk', self.show_ghost_path
-          )
-          ctrl_changed |= c
-
-          self._row_label('Ghost Opacity:')
-          _, self.ghost_opacity = imgui.SliderFloat(
-              '##ghost_alpha', self.ghost_opacity, 0.10, 0.85, '%.2f'
-          )
-
-          if ROBOT_MODES[self.robot_mode_idx][0] != 'auto_demo':
-            self._row_label('Ghost Scrub:')
-            c, self.ghost_progress = imgui.SliderFloat(
-                '##ghost_prog', self.ghost_progress, 0.0, 1.0, '%.2f'
+          if self._begin_form_table('##lineup_lift_tbl'):
+            self._row_label('Height Preset:')
+            c, self.lineup_motion_idx = imgui.Combo(
+                '##lineup_motion',
+                self.lineup_motion_idx,
+                [lbl for _, lbl in LINEUP_MOTIONS],
             )
             ctrl_changed |= c
 
-          if ROBOT_MODES[self.robot_mode_idx][0] == 'manual':
-            for attr, lbl, lo, hi in (
-                ('manual_j1', 'Joint 1 (deg):', -160.0, 160.0),
-                ('manual_j2', 'Joint 2 (deg):', -170.0, 40.0),
-                ('manual_j3', 'Joint 3 (deg):', -140.0, 140.0),
-                ('manual_j4', 'Joint 4 (deg):', -180.0, 40.0),
-                ('manual_j5', 'Joint 5 (deg):', -160.0, 160.0),
-                ('manual_j6', 'Joint 6 (deg):', -160.0, 160.0),
-            ):
-              self._row_label(lbl)
-              c, val = imgui.SliderFloat(
-                  f'##{attr}', getattr(self, attr), lo, hi, '%.1f'
-              )
-              if c:
-                setattr(self, attr, val)
-                ctrl_changed = True
+            self._row_label('Left Drop (m):')
+            c, self.lineup_lift_0 = imgui.SliderFloat(
+                '##lift_0', self.lineup_lift_0, 0.0, 0.78, '%.2f'
+            )
+            imgui.SetItemTooltip('0.00 m = stowed at ceiling; 0.78 m = max drop.')
+            if c:
+              self.lineup_motion_idx = 4  # Switch to manual
+              ctrl_changed = True
+
+            self._row_label('Mid Drop (m):')
+            c, self.lineup_lift_1 = imgui.SliderFloat(
+                '##lift_1', self.lineup_lift_1, 0.0, 0.78, '%.2f'
+            )
+            if c:
+              self.lineup_motion_idx = 4
+              ctrl_changed = True
+
+            self._row_label('Right Drop (m):')
+            c, self.lineup_lift_2 = imgui.SliderFloat(
+                '##lift_2', self.lineup_lift_2, 0.0, 0.78, '%.2f'
+            )
+            if c:
+              self.lineup_motion_idx = 4
+              ctrl_changed = True
+            imgui.EndTable()
+
+        if self._begin_form_table('##gantry_tbl'):
+          if not is_lineup:
+            self._row_label('Mount Mode:')
+            c, self.mount_mode_idx = imgui.Combo(
+                '##mount_mode',
+                self.mount_mode_idx,
+                [lbl for _, lbl in MOUNT_MODES],
+            )
+            gantry_changed |= c
+
+          if is_ceiling:
+            self._row_label('Ceiling Z (m):')
+            c, self.rail_height_m = imgui.SliderFloat(
+                '##rail_z', self.rail_height_m, 2.35, 2.80, '%.2f'
+            )
+            imgui.SetItemTooltip('Stowed flange height near ceiling.')
+            gantry_changed |= c
+
+            self._row_label('Rail Aisle Y (m):')
+            c, self.rail_y_m = imgui.SliderFloat(
+                '##rail_y', self.rail_y_m, -0.96, -0.70, '%.2f'
+            )
+            gantry_changed |= c
+
+          if not is_lineup and is_ceiling:
+            self._row_label('Rail Policy:')
+            c, self.rail_mode_idx = imgui.Combo(
+                '##rail_policy',
+                self.rail_mode_idx,
+                [lbl for _, lbl in RAIL_MODES],
+            )
+            ctrl_changed |= c
+
+            self._row_label('Max Accel (m/s2):')
+            c, self.rail_max_accel = imgui.SliderFloat(
+                '##rail_accel', self.rail_max_accel, 0.15, 2.50, '%.2f'
+            )
+            ctrl_changed |= c
+
+            self._row_label('Max Speed (m/s):')
+            c, self.rail_max_vel = imgui.SliderFloat(
+                '##rail_vel', self.rail_max_vel, 0.15, 1.20, '%.2f'
+            )
+            ctrl_changed |= c
           imgui.EndTable()
 
+        if gantry_changed:
+          self._send_gantry()
         if ctrl_changed:
           self._send_control()
 
-      # --- Section 2: Maruzen MBCO-4ME Convection Oven ---
+      # --- Section 2: Cobot Models & Finishes ---
       if imgui.CollapsingHeader(
-          'Maruzen MBCO-4ME Oven###OvenHeader',
+          'Cobot Models & Finishes###FinishHeader',
           int(imgui.TreeNodeFlags.DefaultOpen),
       ):
+        gantry_changed = False
+        is_lineup = SCENE_MODES[self.scene_mode_idx][0] == 'finish_lineup'
+
+        if self._begin_form_table('##finish_tbl'):
+          self._row_label('Scene Mode:')
+          c, self.scene_mode_idx = imgui.Combo(
+              '##scene_mode',
+              self.scene_mode_idx,
+              [lbl for _, lbl in SCENE_MODES],
+          )
+          gantry_changed |= c
+
+          self._row_label('Cobot Model:')
+          c, self.robot_model_idx = imgui.Combo(
+              '##robot_model',
+              self.robot_model_idx,
+              [lbl for _, lbl in ROBOT_MODELS],
+          )
+          gantry_changed |= c
+
+          if not is_lineup:
+            self._row_label('Cobot Finish:')
+            c, self.cobot_finish_idx = imgui.Combo(
+                '##cobot_finish',
+                self.cobot_finish_idx,
+                [lbl for _, lbl in COBOT_FINISHES],
+            )
+            gantry_changed |= c
+
+          self._row_label('Rail Finish:')
+          c, self.gantry_finish_idx = imgui.Combo(
+              '##gantry_finish',
+              self.gantry_finish_idx,
+              [lbl for _, lbl in GANTRY_FINISHES],
+          )
+          gantry_changed |= c
+          imgui.EndTable()
+
+        if imgui.Button('3-Finish Lineup##btn_lineup'):
+          self.scene_mode_idx = 0
+          gantry_changed = True
+        imgui.SameLine()
+        if imgui.Button('White##btn_white'):
+          self.scene_mode_idx = 1
+          self.cobot_finish_idx = 0
+          self.gantry_finish_idx = 1
+          if self.robot_model_idx == 0:
+            self.robot_model_idx = 2
+          gantry_changed = True
+        imgui.SameLine()
+        if imgui.Button('Steel##btn_steel'):
+          self.scene_mode_idx = 1
+          self.cobot_finish_idx = 1
+          self.gantry_finish_idx = 0
+          if self.robot_model_idx == 0:
+            self.robot_model_idx = 1
+          gantry_changed = True
+        imgui.SameLine()
+        if imgui.Button('Black##btn_black'):
+          self.scene_mode_idx = 1
+          self.cobot_finish_idx = 2
+          self.gantry_finish_idx = 2
+          if self.robot_model_idx == 0:
+            self.robot_model_idx = 3
+          gantry_changed = True
+
+        if gantry_changed:
+          self._send_gantry()
+
+      # --- Section 3: Robot Motion & Planned Path (Workcell mode) ---
+      if SCENE_MODES[self.scene_mode_idx][0] == 'workcell':
+        if imgui.CollapsingHeader(
+            'Robot & Planned Path###RobotHeader',
+            int(imgui.TreeNodeFlags.DefaultOpen),
+        ):
+          ctrl_changed = False
+          is_ceiling = MOUNT_MODES[self.mount_mode_idx][0] == 'ceiling_rail'
+          if self._begin_form_table('##robot_tbl'):
+            self._row_label('Arm Mode:')
+            c, self.robot_mode_idx = imgui.Combo(
+                '##robot_mode',
+                self.robot_mode_idx,
+                [lbl for _, lbl in ROBOT_MODES],
+            )
+            ctrl_changed |= c
+
+            self._row_label('Fork Clamp (mm):')
+            c, self.clamp_open_mm = imgui.SliderFloat(
+                '##clamp_mm', self.clamp_open_mm, 0.0, 40.0, '%.1f'
+            )
+            ctrl_changed |= c
+
+            self._row_label('Ghost Path:')
+            c, self.show_ghost_path = imgui.Checkbox(
+                'Show planned overlay##ghost_chk', self.show_ghost_path
+            )
+            ctrl_changed |= c
+
+            self._row_label('Ghost Opacity:')
+            _, self.ghost_opacity = imgui.SliderFloat(
+                '##ghost_alpha', self.ghost_opacity, 0.10, 0.85, '%.2f'
+            )
+
+            if ROBOT_MODES[self.robot_mode_idx][0] != 'auto_demo':
+              self._row_label('Ghost Scrub:')
+              c, self.ghost_progress = imgui.SliderFloat(
+                  '##ghost_prog', self.ghost_progress, 0.0, 1.0, '%.2f'
+              )
+              ctrl_changed |= c
+
+            if ROBOT_MODES[self.robot_mode_idx][0] == 'manual':
+              if is_ceiling:
+                self._row_label('Rail X (m):')
+                c, self.manual_rail_x = imgui.SliderFloat(
+                    '##manual_rail_x', self.manual_rail_x, -1.15, 1.65, '%.2f'
+                )
+                ctrl_changed |= c
+
+                self._row_label('Mast Drop (m):')
+                c, self.manual_lift_m = imgui.SliderFloat(
+                    '##manual_lift_m', self.manual_lift_m, 0.0, 0.78, '%.2f'
+                )
+                ctrl_changed |= c
+
+              for attr, lbl, lo, hi in (
+                  ('manual_j1', 'Joint 1 (deg):', -170.0, 170.0),
+                  ('manual_j2', 'Joint 2 (deg):', -240.0, 60.0),
+                  ('manual_j3', 'Joint 3 (deg):', -155.0, 155.0),
+                  ('manual_j4', 'Joint 4 (deg):', -240.0, 60.0),
+                  ('manual_j5', 'Joint 5 (deg):', -170.0, 170.0),
+                  ('manual_j6', 'Joint 6 (deg):', -170.0, 170.0),
+              ):
+                self._row_label(lbl)
+                c, val = imgui.SliderFloat(
+                    f'##{attr}', getattr(self, attr), lo, hi, '%.1f'
+                )
+                if c:
+                  setattr(self, attr, val)
+                  ctrl_changed = True
+            imgui.EndTable()
+
+          if imgui.Button('Stow to Ceiling##btn_work_stow'):
+            self.robot_mode_idx = 1
+            ctrl_changed = True
+          imgui.SameLine()
+          if imgui.Button('Auto 3-Station##btn_work_auto'):
+            self.robot_mode_idx = 0
+            ctrl_changed = True
+
+          if ctrl_changed:
+            self._send_control()
+
+      # --- Section 4: Maruzen MBCO-4ME Convection Oven ---
+      if imgui.CollapsingHeader('Maruzen MBCO-4ME Oven###OvenHeader'):
         oven_changed = False
         if self._begin_form_table('##oven_tbl'):
           self._row_label('Door Angle (deg):')
@@ -395,23 +727,31 @@ class ViewerPlugin(plugin.ViewerPlugin):
           self.door_deg = 102.0
           self.fan_rad_s = 0.0
           self.damper_deg = 0.0
-          self.robot_mode_idx = 4
-          self.viewer.send_to_sim(user_messages.OvenPresetEvent(preset='open_load'))
+          self.robot_mode_idx = 3
+          self.viewer.send_to_sim(
+              user_messages.OvenPresetEvent(preset='open_load')
+          )
         imgui.SameLine()
         if imgui.Button('Close & Bake##preset_bake'):
           self.door_deg = 0.0
           self.fan_rad_s = 155.0
           self.damper_deg = 32.0
           self.robot_mode_idx = 1
-          self.viewer.send_to_sim(user_messages.OvenPresetEvent(preset='close_bake'))
+          self.viewer.send_to_sim(
+              user_messages.OvenPresetEvent(preset='close_bake')
+          )
 
         if imgui.Button('Tray -> Rail #2##stage_rail'):
-          self.viewer.send_to_sim(user_messages.StageTrayEvent(target='oven_rail2'))
+          self.viewer.send_to_sim(
+              user_messages.StageTrayEvent(target='oven_rail2')
+          )
         imgui.SameLine()
         if imgui.Button('Tray -> Prep Table##stage_table'):
-          self.viewer.send_to_sim(user_messages.StageTrayEvent(target='prep_table'))
+          self.viewer.send_to_sim(
+              user_messages.StageTrayEvent(target='prep_table')
+          )
 
-      # --- Section 3: Filament PBR Lighting & Look ---
+      # --- Section 5: Filament PBR Lighting & Look ---
       if imgui.CollapsingHeader('Filament PBR Lighting###LightHeader'):
         light_changed = False
         if self._begin_form_table('##light_tbl'):
@@ -446,38 +786,63 @@ class ViewerPlugin(plugin.ViewerPlugin):
           light_changed |= c
 
           self._row_label('Post Effects:')
-          c1, self.bloom_enabled = imgui.Checkbox('Bloom##bloom_chk', self.bloom_enabled)
+          c1, self.bloom_enabled = imgui.Checkbox(
+              'Bloom##bloom_chk', self.bloom_enabled
+          )
           imgui.SameLine()
-          c2, self.ssao_enabled = imgui.Checkbox('SSAO##ssao_chk', self.ssao_enabled)
+          c2, self.ssao_enabled = imgui.Checkbox(
+              'SSAO##ssao_chk', self.ssao_enabled
+          )
           light_changed |= c1 or c2
 
           self._row_label('Pastry Load:')
-          c, self.pastry_load = imgui.Checkbox('Show croissants##pastry_chk', self.pastry_load)
+          c, self.pastry_load = imgui.Checkbox(
+              'Show croissants##pastry_chk', self.pastry_load
+          )
           light_changed |= c
           imgui.EndTable()
 
         if light_changed:
           self._send_lighting()
 
-      # --- Section 4: Live Telemetry ---
+      # --- Section 6: Live Telemetry ---
       imgui.Separator()
       t = self.telemetry
       imgui.TextUnformatted(f'Time: {t.sim_time:6.2f} s  |  {t.phase_label}')
+      if t.scene_mode == 'finish_lineup':
+        l0, l1, l2 = t.lineup_lifts_actual_m
+        imgui.TextUnformatted(
+            f'Mast Drops: L={l0:.2f} m | M={l1:.2f} m | R={l2:.2f} m'
+        )
+        imgui.TextUnformatted(
+            f'Stowed Arm Headroom: {t.min_arm_z_m:.2f} m above floor'
+        )
+      elif t.mount_mode == 'ceiling_rail':
+        lock_txt = 'LOCKED' if t.rail_locked else 'MOVING'
+        accel_ok = (
+            'CAUTION (>1.0 m/s2)'
+            if abs(t.rail_accel_m_s2) > 1.0
+            else 'OK (<=1.0 m/s2)'
+        )
+        imgui.TextUnformatted(
+            f'Rail X: {t.rail_x_m:+.2f} m | Mast Drop: {t.lift_ext_m:.2f} m '
+            f'(Flange Z={t.flange_z_m:.2f} m)'
+        )
+        imgui.TextUnformatted(
+            f'Rail Vel: {t.rail_vel_m_s:+.2f} m/s ({lock_txt}) | '
+            f'Accel: {t.rail_accel_m_s2:+.2f} m/s2 ({accel_ok})'
+        )
+        imgui.TextUnformatted(f'Lowest Arm Z: {t.min_arm_z_m:.2f} m')
       imgui.TextUnformatted(
-          f'Oven: Door {t.door_deg:5.1f} deg | Damper {t.damper_deg:4.1f} deg | '
-          f'Fan {t.fan_rpm:6.0f} RPM'
-      )
-      imgui.TextUnformatted(
-          f'Rail #2 Touch: {t.rail2_touch_n:5.2f} N  |  '
-          f'EE: ({t.ee_pos[0]:+.2f}, {t.ee_pos[1]:+.2f}, {t.ee_pos[2]:+.2f}) m'
+          f'Peak Arm Torque: {t.peak_arm_torque_nm:5.1f} Nm | '
+          f'Arm Contacts: {t.arm_contact_count}'
       )
 
       imgui.Separator()
       if imgui.Button('Bake to scene.xml###BakeBtn'):
         self.viewer.send_to_sim(user_messages.BakeSceneEvent())
       imgui.SetItemTooltip(
-          'Export the Python workcell spec\n'
-          'to scene.xml in this workspace.'
+          'Export the Python workcell spec\nto scene.xml in this workspace.'
       )
     finally:
       imgui.End()

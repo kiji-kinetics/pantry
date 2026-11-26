@@ -1,20 +1,22 @@
 """Simulation-side MuJoCo Studio plugin for the Filament PBR Bakery Workcell.
 
-Builds a standalone Omniverse-style bakery workcell in Python using MjSpec:
-- Procedural 6-face architectural cubemap IBL + photometric overhead bay lights
-- Filament PBR ACES tone mapping, high-quality SSAO, floor reflectance, bloom
-- Visual-only kitchen architecture (tiled floor, safety zone tape, subway-tile
-  backsplash, exhaust hood, stainless prep table, cooling speed rack)
-- Upgraded Maruzen MBCO-4ME convection oven & European baking tray (attached
-  from assets/bakery-mujoco/maruzen-mbco-4me/model.xml & tray_model.xml)
-- FAIRINO FR10 6-DOF cobot arm with tray fork clamp + planned-path trajectory
-  telemetry for translucent ghost overlays in viewer_plugin.py
+Builds an open-sided Omniverse-style bakery workcell in Python using MjSpec:
+- Open 3-side inspection layout keeping only the iconic rear subway-tile wall
+- Ceiling-hugged overhead linear gantry rail (default 2.62 m stowed flange,
+  beam at Z ~ 2.74..2.95 m tight against the 3.00 m ceiling)
+- Motorized 3-stage telescoping vertical lift mast (0.00..0.78 m stroke) on
+  each cobot carriage so every cobot adjusts working height independently and
+  retracts + folds flat to stow cleanly above head height
+- Multiple real cobot models (UR5e, FANUC CRX-10iA/L, FAIRINO FR10, DOBOT CR10)
+  with Filament PBR finishes (Matte White, Brushed Steel, Anodized Black Metal,
+  Factory Default) in both 3-Finish Lineup and Active 8-DOF Workcell modes
 
 Offline Studio preview only (Plan 42B keeps production controllers in Rust).
 """
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import os
 import pathlib
@@ -34,8 +36,9 @@ OVEN_DIR = REPO_ROOT / 'assets/bakery-mujoco/maruzen-mbco-4me'
 OVEN_MODEL_XML = OVEN_DIR / 'model.xml'
 TRAY_MODEL_XML = OVEN_DIR / 'tray_model.xml'
 OVEN_VISUAL_ASSETS_XML = OVEN_DIR / 'visual_assets.xml'
-FR10_XML = REPO_ROOT / 'assets/bakery-robots/fairino-fr10/robot.xml'
+ROBOTS_DIR = REPO_ROOT / 'assets/bakery-robots'
 GRIPPER_XML = REPO_ROOT / 'assets/bakery-mujoco/fr10-workcell/gripper.xml'
+UR5E_GRIPPER_XML = ROBOTS_DIR / 'universal-robots-ur5e/tooling/gripper.xml'
 SCENE_XML = WORKSPACE_DIR / 'scene.xml'
 
 # Workcell layout coordinates (meters, Z-up, oven front faces -Y).
@@ -45,6 +48,252 @@ PREP_TABLE_POS = (-0.88, -0.22, 0.0)
 PREP_TRAY_WORLD = (-0.76, -0.26, 0.8505)
 ARM_BASE_POS = (-0.08, -0.78, 0.78)
 COOLING_RACK_POS = (1.56, 0.14, 0.0)
+COOLING_SLOT7_WORLD = (COOLING_RACK_POS[0], COOLING_RACK_POS[1] - 0.12, 1.255)
+
+# Ceiling gantry structural extents along X and 3-stage telescopic lift specs
+GANTRY_X_MIN = -1.62
+GANTRY_X_MAX = 2.02
+RAIL_TRAVEL_RANGE = (-1.15, 1.65)
+LIFT_STAGE_STROKE = 0.26  # 3 nested stages x 0.26 m = 0.78 m total vertical travel
+LIFT_MAX_M = 3.0 * LIFT_STAGE_STROKE
+LIFT_MAX_VEL = 0.32  # Smooth vertical lift speed (m/s)
+
+STATION_RAIL_X = {
+    'prep': -0.68,
+    'oven': 0.58,
+    'rack': 1.64,
+}
+LINEUP_STATIONS = (
+    ('white', -0.76, 'Matte White'),
+    ('steel', 0.56, 'Brushed Steel'),
+    ('anodized_black', 1.64, 'Anodized Black'),
+)
+MIXED_FLEET_SLUGS = (
+    'universal-robots-ur5e',
+    'fanuc-crx10ial',
+    'fairino-fr10',
+)
+
+ARM_SERVO_SPECS = (
+    (620.0, 62.0, 220.0),
+    (680.0, 72.0, 260.0),
+    (480.0, 54.0, 180.0),
+    (220.0, 26.0, 80.0),
+    (170.0, 20.0, 60.0),
+    (130.0, 16.0, 45.0),
+)
+RAIL_SERVO_KP = 4500.0
+RAIL_SERVO_KV = 440.0
+RAIL_SERVO_FMAX = 1500.0
+LIFT_SERVO_KP = 6800.0
+LIFT_SERVO_KV = 480.0
+LIFT_SERVO_FMAX = 2400.0
+
+
+@dataclasses.dataclass(frozen=True)
+class RobotDef:
+  slug: str
+  label: str
+  xml: pathlib.Path
+  joints: tuple[str, ...]
+  bodies: tuple[str, ...]
+  base_body: str
+  shoulder_body: str
+  flange_body: str
+  flange_pos: tuple[float, float, float]
+  gripper_xml: pathlib.Path
+  adjacent_excludes: tuple[tuple[str, str], ...]
+  inv_seeds_deg: tuple[tuple[float, ...], ...]
+  stow_deg: tuple[float, ...]  # Compact flat ceiling-stow joint pose
+  work_flange_z_m: float  # Preferred working flange Z height when deployed
+  ped_seeds_deg: tuple[tuple[float, ...], ...]
+  home_ped_deg: tuple[float, ...]
+
+
+ROBOT_DEFS: dict[str, RobotDef] = {
+    'fairino-fr10': RobotDef(
+        slug='fairino-fr10',
+        label='FAIRINO FR10',
+        xml=ROBOTS_DIR / 'fairino-fr10/robot.xml',
+        joints=tuple(f'fairino-fr10__j{i}' for i in range(1, 7)),
+        bodies=(
+            'fairino-fr10__shoulder_link',
+            'fairino-fr10__upperarm_link',
+            'fairino-fr10__forearm_link',
+            'fairino-fr10__wrist1_link',
+            'fairino-fr10__wrist2_link',
+            'fairino-fr10__wrist3_link',
+        ),
+        base_body='fairino-fr10__base_link',
+        shoulder_body='fairino-fr10__shoulder_link',
+        flange_body='fairino-fr10__wrist3_link',
+        flange_pos=(0.0, 0.0, 0.106),
+        gripper_xml=GRIPPER_XML,
+        adjacent_excludes=(),
+        inv_seeds_deg=(
+            (-70.0, -65.0, -102.0, -15.0, 70.0, 90.0),
+            (-55.0, -50.0, -108.0, -25.0, 55.0, 90.0),
+            (-78.0, -76.0, -96.0, -8.0, 78.0, 90.0),
+        ),
+        # Compact overhead ceiling stow aligned with working J1 branch (min Z ~ 2.00 m)
+        stow_deg=(-58.0, -8.0, -148.0, -25.0, 58.0, 90.0),
+        work_flange_z_m=2.16,
+        ped_seeds_deg=(
+            (22.0, -78.0, 96.0, -108.0, -90.0, -68.0),
+            (68.0, -68.0, 82.0, -104.0, -90.0, -20.0),
+            (125.0, -72.0, 96.0, -114.0, -90.0, 35.0),
+        ),
+        home_ped_deg=(12.0, -76.0, 98.0, -112.0, -90.0, 0.0),
+    ),
+    'fanuc-crx10ial': RobotDef(
+        slug='fanuc-crx10ial',
+        label='FANUC CRX-10iA/L',
+        xml=ROBOTS_DIR / 'fanuc-crx10ial/robot.xml',
+        joints=tuple(f'fanuc-crx10ial__J{i}' for i in range(1, 7)),
+        bodies=tuple(f'fanuc-crx10ial__J{i}_link' for i in range(1, 7)),
+        base_body='fanuc-crx10ial__base_link',
+        shoulder_body='fanuc-crx10ial__J1_link',
+        flange_body='fanuc-crx10ial__fanuc_flange',
+        flange_pos=(0.0, 0.0, 0.0),
+        gripper_xml=GRIPPER_XML,
+        adjacent_excludes=(
+            ('fanuc-crx10ial__base_link', 'fanuc-crx10ial__J1_link'),
+            ('fanuc-crx10ial__J1_link', 'fanuc-crx10ial__J2_link'),
+            ('fanuc-crx10ial__J2_link', 'fanuc-crx10ial__J3_link'),
+            ('fanuc-crx10ial__J3_link', 'fanuc-crx10ial__J4_link'),
+            ('fanuc-crx10ial__J4_link', 'fanuc-crx10ial__J5_link'),
+            ('fanuc-crx10ial__J5_link', 'fanuc-crx10ial__J6_link'),
+        ),
+        inv_seeds_deg=(
+            (-85.0, -30.0, -30.0, 45.0, -15.0, 135.0),
+            (-90.0, -40.0, -25.0, 45.0, -15.0, 135.0),
+            (-75.0, -20.0, -40.0, 35.0, -20.0, 145.0),
+        ),
+        # Compact overhead ceiling stow on same negative-J3 branch (min Z ~ 2.18 m, monotonic deploy)
+        stow_deg=(-90.0, -82.0, -72.0, 45.0, -15.0, 135.0),
+        work_flange_z_m=2.16,
+        ped_seeds_deg=(
+            (65.0, 15.0, -15.0, 0.0, 0.0, 0.0),
+            (110.0, 25.0, -25.0, 0.0, 0.0, 0.0),
+            (30.0, 10.0, -10.0, 0.0, 0.0, 0.0),
+        ),
+        home_ped_deg=(75.0, 10.0, -15.0, 0.0, 5.0, 0.0),
+    ),
+    'universal-robots-ur5e': RobotDef(
+        slug='universal-robots-ur5e',
+        label='Universal Robots UR5e',
+        xml=ROBOTS_DIR / 'universal-robots-ur5e/robot.xml',
+        joints=(
+            'universal-robots-ur5e__shoulder_pan_joint',
+            'universal-robots-ur5e__shoulder_lift_joint',
+            'universal-robots-ur5e__elbow_joint',
+            'universal-robots-ur5e__wrist_1_joint',
+            'universal-robots-ur5e__wrist_2_joint',
+            'universal-robots-ur5e__wrist_3_joint',
+        ),
+        bodies=(
+            'universal-robots-ur5e__shoulder_link',
+            'universal-robots-ur5e__upper_arm_link',
+            'universal-robots-ur5e__forearm_link',
+            'universal-robots-ur5e__wrist_1_link',
+            'universal-robots-ur5e__wrist_2_link',
+            'universal-robots-ur5e__wrist_3_link',
+        ),
+        base_body='universal-robots-ur5e__base_link_inertia',
+        shoulder_body='universal-robots-ur5e__shoulder_link',
+        flange_body='universal-robots-ur5e__tool0',
+        flange_pos=(0.0, 0.0, 0.0),
+        gripper_xml=UR5E_GRIPPER_XML,
+        adjacent_excludes=(
+            ('universal-robots-ur5e__shoulder_link', 'universal-robots-ur5e__upper_arm_link'),
+            ('universal-robots-ur5e__upper_arm_link', 'universal-robots-ur5e__forearm_link'),
+            ('universal-robots-ur5e__forearm_link', 'universal-robots-ur5e__wrist_1_link'),
+            ('universal-robots-ur5e__wrist_1_link', 'universal-robots-ur5e__wrist_2_link'),
+            ('universal-robots-ur5e__wrist_2_link', 'universal-robots-ur5e__wrist_3_link'),
+        ),
+        inv_seeds_deg=(
+            (110.0, -68.0, -92.0, -20.0, 70.0, 90.0),
+            (95.0, -52.0, -104.0, -24.0, 85.0, 90.0),
+            (-70.0, -112.0, 92.0, -160.0, -70.0, -90.0),
+        ),
+        # Compact overhead ceiling stow aligned with working J1 branch (min Z ~ 2.14 m)
+        stow_deg=(110.0, -25.0, -148.0, -25.0, 70.0, 90.0),
+        work_flange_z_m=2.02,
+        ped_seeds_deg=(
+            (-150.0, -78.0, 96.0, -108.0, -90.0, -68.0),
+            (-110.0, -68.0, 82.0, -104.0, -90.0, -20.0),
+            (40.0, -78.0, 96.0, -108.0, -90.0, -68.0),
+        ),
+        home_ped_deg=(-155.0, -76.0, 98.0, -112.0, -90.0, 0.0),
+    ),
+    'dobot-cr10': RobotDef(
+        slug='dobot-cr10',
+        label='DOBOT CR10',
+        xml=ROBOTS_DIR / 'dobot-cr10/robot.xml',
+        joints=tuple(f'dobot-cr10__joint{i}' for i in range(1, 7)),
+        bodies=tuple(f'dobot-cr10__Link{i}' for i in range(1, 7)),
+        base_body='dobot-cr10__base_link',
+        shoulder_body='dobot-cr10__Link1',
+        flange_body='dobot-cr10__flange',
+        flange_pos=(0.0, 0.0, 0.0),
+        gripper_xml=GRIPPER_XML,
+        adjacent_excludes=(),
+        inv_seeds_deg=(
+            (-30.0, 50.0, -108.0, 55.0, 30.0, 90.0),
+            (-55.0, 42.0, -115.0, 72.0, 55.0, 90.0),
+            (15.0, -20.0, -100.0, 30.0, 75.0, 90.0),
+        ),
+        # Compact overhead ceiling stow aligned with working J1/J2 branch (min Z ~ 2.07 m)
+        stow_deg=(-45.0, 65.0, -145.0, 0.0, 0.0, 90.0),
+        work_flange_z_m=2.14,
+        ped_seeds_deg=(
+            (110.0, 20.0, 95.0, -25.0, -90.0, 0.0),
+            (150.0, 15.0, 85.0, -15.0, -90.0, 0.0),
+            (60.0, 25.0, 90.0, -25.0, -90.0, 0.0),
+        ),
+        home_ped_deg=(100.0, 15.0, 95.0, -20.0, -90.0, 0.0),
+    ),
+}
+
+# Curated Filament PBR finish palettes: role -> (rgba, metallic, roughness)
+FINISH_PALETTES: dict[str, dict[str, tuple[tuple[float, float, float, float], float, float]]] = {
+    'white': {
+        'body': ((0.95, 0.95, 0.94, 1.0), 0.04, 0.25),
+        'cap': ((0.89, 0.90, 0.91, 1.0), 0.16, 0.22),
+        'joint': ((0.76, 0.78, 0.81, 1.0), 0.84, 0.26),
+        'trim': ((0.18, 0.19, 0.21, 1.0), 0.10, 0.56),
+        'accent': ((0.82, 0.84, 0.86, 1.0), 0.65, 0.24),
+        'gripper_body': ((0.90, 0.91, 0.92, 1.0), 0.18, 0.26),
+        'gripper_fork': ((0.82, 0.84, 0.87, 1.0), 0.88, 0.22),
+    },
+    'steel': {
+        'body': ((0.72, 0.75, 0.80, 1.0), 0.95, 0.22),
+        'cap': ((0.85, 0.88, 0.92, 1.0), 0.96, 0.14),
+        'joint': ((0.44, 0.47, 0.52, 1.0), 0.90, 0.28),
+        'trim': ((0.12, 0.13, 0.15, 1.0), 0.15, 0.52),
+        'accent': ((0.66, 0.70, 0.75, 1.0), 0.92, 0.18),
+        'gripper_body': ((0.56, 0.60, 0.65, 1.0), 0.90, 0.26),
+        'gripper_fork': ((0.84, 0.86, 0.90, 1.0), 0.95, 0.16),
+    },
+    'anodized_black': {
+        'body': ((0.10, 0.11, 0.13, 1.0), 0.82, 0.26),
+        'cap': ((0.20, 0.21, 0.24, 1.0), 0.86, 0.20),
+        'joint': ((0.15, 0.16, 0.19, 1.0), 0.88, 0.22),
+        'trim': ((0.04, 0.04, 0.05, 1.0), 0.10, 0.55),
+        'accent': ((0.44, 0.41, 0.36, 1.0), 0.85, 0.24),
+        'gripper_body': ((0.12, 0.13, 0.15, 1.0), 0.80, 0.28),
+        'gripper_fork': ((0.76, 0.78, 0.81, 1.0), 0.90, 0.22),
+    },
+    'factory': {
+        'body': ((0.91, 0.92, 0.94, 1.0), 0.22, 0.24),
+        'cap': ((0.42, 0.63, 0.78, 1.0), 0.10, 0.30),
+        'joint': ((0.25, 0.27, 0.31, 1.0), 0.65, 0.28),
+        'trim': ((0.08, 0.09, 0.10, 1.0), 0.10, 0.56),
+        'accent': ((0.82, 0.16, 0.14, 1.0), 0.15, 0.30),
+        'gripper_body': ((0.14, 0.38, 0.42, 1.0), 0.35, 0.30),
+        'gripper_fork': ((0.76, 0.79, 0.81, 1.0), 0.86, 0.24),
+    },
+}
 
 
 def _write_rgb_png(path: pathlib.Path, rgb: np.ndarray) -> None:
@@ -82,7 +331,6 @@ def _ensure_procedural_textures() -> dict[str, pathlib.Path]:
   }
 
   if not paths['ibl'].is_file():
-    # 6 stacked square faces (128x128 each), gridsize="6 1", gridlayout="RLUDFB".
     n = 128
     u = np.linspace(-1.0, 1.0, n, dtype=np.float32)
     v = np.linspace(-1.0, 1.0, n, dtype=np.float32)
@@ -99,21 +347,18 @@ def _ensure_procedural_textures() -> dict[str, pathlib.Path]:
         img = np.clip(img * (1.0 - 0.85 * mask) + softbox_col * mask, 0.0, 1.0)
       return img
 
-    # Right (+X): warm bakery accent softbox
     face_r = make_wall(
         np.array([0.52, 0.50, 0.48], dtype=np.float32),
         np.array([0.22, 0.23, 0.25], dtype=np.float32),
         (-0.55, 0.55, -0.55, -0.05),
         np.array([1.0, 0.94, 0.84], dtype=np.float32),
     )
-    # Left (-X): cool daylight bakery window
     face_l = make_wall(
         np.array([0.58, 0.64, 0.72], dtype=np.float32),
         np.array([0.24, 0.26, 0.30], dtype=np.float32),
         (-0.68, 0.68, -0.62, 0.12),
         np.array([0.92, 0.96, 1.0], dtype=np.float32),
     )
-    # Up (+Z): commercial kitchen ceiling with 3 crisp overhead LED light bays
     face_u = np.full((n, n, 3), np.array([0.36, 0.38, 0.41], dtype=np.float32))
     for cy in (-0.56, 0.0, 0.56):
       du = np.maximum(0.0, np.abs(uu) - 0.72)
@@ -124,9 +369,7 @@ def _ensure_procedural_textures() -> dict[str, pathlib.Path]:
           0.0,
           1.0,
       )
-    # Down (-Z): porcelain tile floor bounce
     face_d = np.full((n, n, 3), np.array([0.30, 0.31, 0.33], dtype=np.float32))
-    # Front (+Y) & Back (-Y): studio key/fill reflections for front door glass & steel
     face_f = make_wall(
         np.array([0.48, 0.50, 0.54], dtype=np.float32),
         np.array([0.20, 0.21, 0.23], dtype=np.float32),
@@ -143,7 +386,6 @@ def _ensure_procedural_textures() -> dict[str, pathlib.Path]:
     _write_rgb_png(paths['ibl'], cube_strip)
 
   if not paths['floor'].is_file():
-    # 512x512 seamless 4x4 architectural commercial quarry/porcelain tiles.
     rng = np.random.default_rng(4242)
     n = 512
     tile_px = n // 4
@@ -156,10 +398,8 @@ def _ensure_procedural_textures() -> dict[str, pathlib.Path]:
         y0, y1 = ty * tile_px, (ty + 1) * tile_px
         x0, x1 = tx * tile_px, (tx + 1) * tile_px
         img[y0:y1, x0:x1] = base + shade
-    # Subtle stone speckle
     noise = rng.normal(0.0, 0.012, size=(n, n, 1)).astype(np.float32)
     img = np.clip(img + noise, 0.0, 1.0)
-    # Clean 4-pixel recessed grout seams
     for k in range(4):
       p = k * tile_px
       img[p : p + 3, :] = grout
@@ -169,7 +409,6 @@ def _ensure_procedural_textures() -> dict[str, pathlib.Path]:
     _write_rgb_png(paths['floor'], img)
 
   if not paths['subway'].is_file():
-    # 512x512 crisp commercial bakery glossy ceramic subway tile backsplash.
     rng = np.random.default_rng(7711)
     n = 512
     rows, cols = 16, 8
@@ -194,7 +433,6 @@ def _ensure_procedural_textures() -> dict[str, pathlib.Path]:
     _write_rgb_png(paths['subway'], img)
 
   if not paths['tape'].is_file():
-    # 256x256 diagonal yellow-black robot workcell safety zone tape.
     n = 256
     yy, xx = np.mgrid[0:n, 0:n]
     stripe = (((xx + yy) // 32) % 2) == 0
@@ -306,7 +544,6 @@ def _add_croissant_cluster(parent, prefix, base_z, mat_pastry, mat_crust):
   for rx in (-0.115, 0.0, 0.115):
     for ry in (-0.068, 0.068):
       idx += 1
-      # Central golden laminated body + two curved tips
       parent.add_geom(
           name=f'{prefix}_croissant_{idx}_mid',
           type=mujoco.mjtGeom.mjGEOM_ELLIPSOID,
@@ -336,60 +573,257 @@ def _add_croissant_cluster(parent, prefix, base_z, mat_pastry, mat_crust):
         )
 
 
+def _classify_visual_role(slug: str, geom_name: str, rgba: np.ndarray) -> str:
+  """Map a cobot visual sub-mesh to a semantic PBR role."""
+  r, g, b = float(rgba[0]), float(rgba[1]), float(rgba[2])
+  max_c = max(r, g, b)
+  if slug == 'universal-robots-ur5e':
+    if b > r + 0.12:
+      return 'cap'
+    if max_c < 0.12:
+      return 'trim'
+    if max_c < 0.45:
+      return 'joint'
+    return 'body'
+  if slug == 'fanuc-crx10ial':
+    if r > 0.75 and g < 0.25 and b < 0.25:
+      return 'accent'
+    if max_c < 0.16:
+      return 'trim'
+    if 'base_link' in geom_name or 'J6_link' in geom_name:
+      return 'joint'
+    return 'body'
+  if 'base_link' in geom_name or 'wrist3' in geom_name or 'Link6' in geom_name:
+    return 'joint'
+  if 'shoulder' in geom_name or 'Link1' in geom_name:
+    return 'cap'
+  return 'body'
+
+
+def _prepare_styled_robot(
+    rdef: RobotDef, finish_key: str, mat_prefix: str
+) -> mujoco.MjSpec:
+  """Load a cobot MjSpec, apply Filament PBR finish materials, and attach its gripper."""
+  palette = FINISH_PALETTES.get(finish_key, FINISH_PALETTES['white'])
+  robot_spec = mujoco.MjSpec.from_file(str(rdef.xml))
+
+  role_rgba: dict[str, tuple[float, float, float, float]] = {}
+  for role in ('body', 'cap', 'joint', 'trim', 'accent'):
+    rgba, metallic, roughness = palette[role]
+    if finish_key == 'factory' and rdef.slug == 'universal-robots-ur5e' and role == 'body':
+      rgba, metallic, roughness = ((0.83, 0.85, 0.87, 1.0), 0.88, 0.24)
+    elif finish_key == 'factory' and rdef.slug == 'fanuc-crx10ial' and role == 'body':
+      rgba, metallic, roughness = ((0.94, 0.95, 0.94, 1.0), 0.06, 0.24)
+    role_rgba[role] = rgba
+    robot_spec.add_material(
+        name=f'{mat_prefix}_{role}',
+        rgba=list(rgba),
+        metallic=metallic,
+        roughness=roughness,
+    )
+
+  for g in robot_spec.geoms:
+    if '__visual' in g.name:
+      role = _classify_visual_role(rdef.slug, g.name, np.asarray(g.rgba))
+      g.group = 2
+      g.material = f'{mat_prefix}_{role}'
+      g.rgba = list(role_rgba[role])
+    elif '__collision' in g.name:
+      g.group = 3
+      g.rgba = [0.25, 0.55, 0.90, 0.40]
+
+  for j in robot_spec.joints:
+    j.damping = [4.0, 0.0, 0.0]
+    j.armature = 0.05
+
+  for b1, b2 in rdef.adjacent_excludes:
+    robot_spec.add_exclude(bodyname1=b1, bodyname2=b2)
+
+  grip_spec = mujoco.MjSpec.from_file(str(rdef.gripper_xml))
+  gb_rgba, gb_met, gb_rough = palette['gripper_body']
+  gf_rgba, gf_met, gf_rough = palette['gripper_fork']
+  gp_rgba = (0.12, 0.13, 0.14, 1.0)
+  grip_spec.add_material(name=f'{mat_prefix}_grip_body', rgba=list(gb_rgba), metallic=gb_met, roughness=gb_rough)
+  grip_spec.add_material(name=f'{mat_prefix}_grip_fork', rgba=list(gf_rgba), metallic=gf_met, roughness=gf_rough)
+  grip_spec.add_material(name=f'{mat_prefix}_grip_pad', rgba=list(gp_rgba), metallic=0.10, roughness=0.58)
+  for g in grip_spec.geoms:
+    if 'pad' in g.name:
+      g.material = f'{mat_prefix}_grip_pad'
+      g.rgba = list(gp_rgba)
+    elif 'fork' in g.name or 'adapter' in g.name or 'spacer' in g.name or 'mount' in g.name:
+      g.material = f'{mat_prefix}_grip_fork'
+      g.rgba = list(gf_rgba)
+    else:
+      g.material = f'{mat_prefix}_grip_body'
+      g.rgba = list(gb_rgba)
+  for s in grip_spec.sites:
+    s.group = 4
+    s.rgba = [0.95, 0.25, 0.25, 0.45]
+
+  flange_body = robot_spec.body(rdef.flange_body)
+  grip_frame = flange_body.add_frame(pos=list(rdef.flange_pos))
+  robot_spec.attach(grip_spec, frame=grip_frame, prefix='grip/')
+  return robot_spec
+
+
+def _quintic(u: float) -> tuple[float, float, float]:
+  """Minimum-jerk quintic s(u), s'(u), s''(u) on u in [0, 1]."""
+  u = float(np.clip(u, 0.0, 1.0))
+  u2 = u * u
+  u3 = u2 * u
+  s = 10.0 * u3 - 15.0 * u3 * u + 6.0 * u3 * u2
+  ds = 30.0 * u2 - 60.0 * u3 + 30.0 * u2 * u2
+  d2s = 60.0 * u - 180.0 * u2 + 120.0 * u3
+  return s, ds, d2s
+
+
+def _rail_segment_duration(
+    dist_m: float, max_vel: float, max_accel: float
+) -> float:
+  """Minimum duration for a quintic rail move obeying peak velocity and accel."""
+  d = abs(dist_m)
+  if d < 1e-4:
+    return 0.6
+  t_vel = 1.875 * d / max(0.08, max_vel)
+  t_acc = math.sqrt(5.77350269 * d / max(0.10, max_accel))
+  return max(0.85, t_vel, t_acc)
+
+
+def _count_arm_contacts(
+    model: mujoco.MjModel, data: mujoco.MjData, arm_prefix: str = 'arm/'
+) -> int:
+  """Count active penetration contacts involving any arm or gripper geom."""
+  count = 0
+  for i in range(data.ncon):
+    con = data.contact[i]
+    if con.dist >= -5e-4:
+      continue
+    g1 = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, con.geom1) or ''
+    g2 = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, con.geom2) or ''
+    if g1.startswith(arm_prefix) or g2.startswith(arm_prefix):
+      if g1.startswith('tray/') or g2.startswith('tray/'):
+        continue
+      count += 1
+  return count
+
+
+def _orientation_error(cur_xmat: np.ndarray, target_xdir: np.ndarray) -> np.ndarray:
+  """Exact SO(3) world-frame rotation error aligning tool +X to target_xdir and +Z up."""
+  des_x = np.asarray(target_xdir, dtype=np.float64)
+  des_x = des_x / max(1e-9, float(np.linalg.norm(des_x)))
+  des_z = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+  des_y = np.cross(des_z, des_x)
+  des_y /= max(1e-9, float(np.linalg.norm(des_y)))
+  des_z = np.cross(des_x, des_y)
+  r_des = np.column_stack((des_x, des_y, des_z))
+  r_err = r_des @ cur_xmat.reshape(3, 3).T
+  q_err = np.zeros(4, dtype=np.float64)
+  mujoco.mju_mat2Quat(q_err, r_err.flatten())
+  if q_err[0] < 0.0:
+    q_err *= -1.0
+  w_err = np.zeros(3, dtype=np.float64)
+  mujoco.mju_quat2Vel(w_err, q_err, 1.0)
+  return w_err
+
+
 def _solve_arm_ik(
     model: mujoco.MjModel,
     joint_ids: list[int],
     site_id: int,
-    q_init: np.ndarray,
+    q_seeds: list[np.ndarray],
     target_pos: np.ndarray,
     target_xdir: np.ndarray | None = None,
-    iters: int = 80,
+    rail_jnt_id: int = -1,
+    rail_x: float = 0.0,
+    lift_jnt_ids: list[int] | None = None,
+    lift_ext_m: float = 0.0,
+    door_rad: float = math.radians(96.0),
+    iters: int = 160,
+    ref_q: np.ndarray | None = None,
+    arm_prefix: str = 'arm/',
 ) -> np.ndarray:
-  """Damped least-squares IK for FR10 preview waypoints (visual demo only)."""
+  """Multi-seed collision-checked damped least-squares IK with exact SO(3) error."""
   d = mujoco.MjData(model)
   qpos_adrs = [int(model.jnt_qposadr[j]) for j in joint_ids]
   dof_adrs = [int(model.jnt_dofadr[j]) for j in joint_ids]
   q_low = np.array([model.jnt_range[j, 0] for j in joint_ids], dtype=np.float64)
   q_high = np.array([model.jnt_range[j, 1] for j in joint_ids], dtype=np.float64)
 
-  q = q_init.copy()
+  tray_jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, 'tray/tray_free')
+  if tray_jid >= 0:
+    tadr = int(model.jnt_qposadr[tray_jid])
+    d.qpos[tadr : tadr + 3] = (0.0, 0.0, -5.0)
+    d.qpos[tadr + 3 : tadr + 7] = (1.0, 0.0, 0.0, 0.0)
+  door_jid = mujoco.mj_name2id(
+      model, mujoco.mjtObj.mjOBJ_JOINT, 'oven/mbco4_door_hinge'
+  )
+  if door_jid >= 0:
+    d.qpos[int(model.jnt_qposadr[door_jid])] = door_rad
+  if rail_jnt_id >= 0:
+    d.qpos[int(model.jnt_qposadr[rail_jnt_id])] = rail_x
+  if lift_jnt_ids:
+    per_stage = float(np.clip(lift_ext_m, 0.0, LIFT_MAX_M)) / float(len(lift_jnt_ids))
+    for ljid in lift_jnt_ids:
+      d.qpos[int(model.jnt_qposadr[ljid])] = per_stage
+
   jacp = np.zeros((3, model.nv), dtype=np.float64)
   jacr = np.zeros((3, model.nv), dtype=np.float64)
 
-  for _ in range(iters):
+  best_q = np.clip(q_seeds[0].copy(), q_low + 0.04, q_high - 0.04)
+  best_score = float('inf')
+
+  for seed in q_seeds:
+    q = np.clip(seed.copy(), q_low + 0.04, q_high - 0.04)
+    for _ in range(iters):
+      for k, adr in enumerate(qpos_adrs):
+        d.qpos[adr] = q[k]
+      mujoco.mj_kinematics(model, d)
+      mujoco.mj_comPos(model, d)
+
+      pos_err = target_pos - d.site_xpos[site_id]
+      if target_xdir is not None:
+        rot_err = _orientation_error(d.site_xmat[site_id], target_xdir)
+        err = np.concatenate([pos_err, rot_err])
+      else:
+        rot_err = np.zeros(3)
+        err = pos_err
+
+      p_norm = float(np.linalg.norm(pos_err))
+      r_norm = float(np.linalg.norm(rot_err))
+      if p_norm < 1.5e-3 and r_norm < 8e-3:
+        break
+
+      mujoco.mj_jacSite(model, d, jacp, jacr, site_id)
+      if target_xdir is not None:
+        J = np.vstack([jacp[:, dof_adrs], jacr[:, dof_adrs]])
+      else:
+        J = jacp[:, dof_adrs]
+
+      lam = 0.045
+      dq = J.T @ np.linalg.solve(J @ J.T + (lam**2) * np.eye(J.shape[0]), err)
+      step_norm = float(np.linalg.norm(dq))
+      if step_norm > 0.25:
+        dq *= 0.25 / step_norm
+      q = np.clip(q + 0.70 * dq, q_low + 0.04, q_high - 0.04)
+
     for k, adr in enumerate(qpos_adrs):
       d.qpos[adr] = q[k]
-    mujoco.mj_kinematics(model, d)
-    mujoco.mj_comPos(model, d)
-
+    mujoco.mj_forward(model, d)
     pos_err = target_pos - d.site_xpos[site_id]
-    if target_xdir is not None:
-      xmat = d.site_xmat[site_id].reshape(3, 3)
-      # Align tool +X along target_xdir and tool +Z along world +Z
-      cur_x = xmat[:, 0]
-      cur_z = xmat[:, 2]
-      des_z = np.array([0.0, 0.0, 1.0])
-      rot_err = 0.55 * np.cross(cur_x, target_xdir) + 0.55 * np.cross(cur_z, des_z)
-      err = np.concatenate([pos_err, rot_err])
-    else:
-      err = pos_err
+    p_norm = float(np.linalg.norm(pos_err))
+    r_norm = (
+        float(np.linalg.norm(_orientation_error(d.site_xmat[site_id], target_xdir)))
+        if target_xdir is not None
+        else 0.0
+    )
+    contacts = _count_arm_contacts(model, d, arm_prefix=arm_prefix)
+    ref_pen = 0.02 * float(np.linalg.norm(q - ref_q)) if ref_q is not None else 0.0
+    score = p_norm + 0.25 * r_norm + 5.0 * contacts + ref_pen
+    if score < best_score:
+      best_score = score
+      best_q = q.copy()
 
-    if np.linalg.norm(pos_err) < 2e-3 and (
-        target_xdir is None or np.linalg.norm(err[3:]) < 2e-2
-    ):
-      break
-
-    mujoco.mj_jacSite(model, d, jacp, jacr, site_id)
-    if target_xdir is not None:
-      J = np.vstack([jacp[:, dof_adrs], jacr[:, dof_adrs]])
-    else:
-      J = jacp[:, dof_adrs]
-
-    lam = 0.08
-    dq = J.T @ np.linalg.solve(J @ J.T + (lam**2) * np.eye(J.shape[0]), err)
-    q = np.clip(q + 0.55 * dq, q_low + 0.05, q_high - 0.05)
-
-  return q
+  return best_q
 
 
 class SimPlugin(plugin.SimPlugin):
@@ -405,33 +839,398 @@ class SimPlugin(plugin.SimPlugin):
   tone_mapping: str = 'aces'
   pastry_load: bool = True
 
+  # Structural robot, finish & ceiling gantry configuration.
+  scene_mode: str = 'finish_lineup'  # 'finish_lineup' or 'workcell'
+  robot_model: str = 'mixed_fleet'
+  cobot_finish: str = 'anodized_black'
+  gantry_finish: str = 'steel'
+  mount_mode: str = 'ceiling_rail'
+  rail_height_m: float = 2.62  # Stowed ceiling flange height (high near 3.0 m ceiling)
+  rail_y_m: float = -0.84
+
   # Live workcell actuator controls.
-  door_deg: float = 82.0
+  door_deg: float = 96.0
   handle_deg: float = 0.0
   fan_rad_s: float = 95.0
   damper_deg: float = 18.0
   robot_mode: str = 'auto_demo'
-  manual_joints_deg: tuple[float, ...] = (10.0, -78.0, 96.0, -108.0, -90.0, 0.0)
+  manual_joints_deg: tuple[float, ...] = (-65.0, -65.0, -100.0, -15.0, 65.0, 90.0)
   clamp_open_mm: float = 28.0
   show_ghost_path: bool = True
   ghost_progress: float = 0.55
+  rail_mode: str = 'sequential'
+  rail_max_accel: float = 0.60
+  rail_max_vel: float = 0.55
+  manual_rail_x: float = 0.58
+  manual_lift_m: float = 0.44
+  lineup_motion: str = 'staggered'
+  lineup_lifts_m: tuple[float, float, float] = (0.00, 0.44, 0.60)
 
   # Cached runtime handles & precomputed planned trajectory (rebuilt on PostModel).
   spec: mujoco.MjSpec | None = None
   _pending_tray_stage: str | None = None
+  _active_rdef_slug: str = 'fairino-fr10'
   _arm_jnt_ids: list[int] = []
   _arm_act_ids: list[int] = []
+  _arm_dof_adrs: list[int] = []
   _arm_body_ids: list[int] = []
+  _lift_jnt_ids: list[int] = []
+  _lift_act_ids: list[int] = []
+  _lift_dof_adrs: list[int] = []
+  _clamp_act_ids: list[int] = []
+  # Lineup multi-arm handles: (jids, aids, dofs, lift_jids, lift_aids, lift_dofs, body_ids, q_stow, q_a, q_b, work_lift)
+  _lineup_arms: list[tuple] = []
+  _lineup_lift_cmds: list[float] = [0.0, 0.44, 0.60]
+  _rail_jnt_id: int = -1
+  _rail_act_id: int = -1
+  _rail_qpos_adr: int = -1
+  _rail_dof_adr: int = -1
   _ee_site_id: int = -1
-  _waypoints: dict[str, np.ndarray] = {}
-  _planned_qs: list[np.ndarray] = []
+  # Waypoints: name -> (rail_x, lift_ext_m, arm_q)
+  _waypoints: dict[str, tuple[float, float, np.ndarray]] = {}
+  # Schedule: (label, dur, rx0, rx1, lift0, lift1, q0, q1, rail_locked)
+  _schedule: list[tuple] = []
+  _schedule_total_s: float = 12.0
   _planned_ee_pts: list[tuple[float, float, float]] = []
   _planned_ee_mats: list[tuple[float, ...]] = []
   _planned_arm_pts: list[list[tuple[float, float, float]]] = []
+  _planned_carriage_pts: list[tuple[float, float, float]] = []
+  _rail_cmd_x: float = 0.0
+  _rail_cmd_v: float = 0.0
+  _lift_cmd_m: float = 0.0
+  _last_rail_a: float = 0.0
+  _last_phase_label: str = 'Initializing'
+  _last_rail_locked: bool = True
   _last_telemetry_t: float = -1.0
 
+  def _gantry_material_names(self) -> tuple[str, str, str]:
+    """Return (cladding_mat, core_mat, hanger_mat) for the selected gantry finish."""
+    if self.gantry_finish == 'white':
+      return ('mat_gantry_white', 'mat_ss_frame', 'mat_gantry_white')
+    if self.gantry_finish == 'anodized_black':
+      return ('mat_gantry_black', 'mat_dark_anodized', 'mat_gantry_black')
+    return ('mat_kitchen_stainless', 'mat_dark_anodized', 'mat_dark_anodized')
+
+  def _add_gantry_beam_structure(self, world: mujoco.MjsBody) -> None:
+    """Build the 3.64 m overhead ceiling rail tight against the 3.00 m ceiling."""
+    ry = float(self.rail_y_m)
+    zm = float(self.rail_height_m)  # Stowed flange Z (default 2.62 m)
+    x_mid = 0.5 * (GANTRY_X_MIN + GANTRY_X_MAX)
+    x_half = 0.5 * (GANTRY_X_MAX - GANTRY_X_MIN)
+    mat_clad, mat_core, mat_hanger = self._gantry_material_names()
+
+    # Main structural beam sits tightly near ceiling (Z = zm + 0.14 .. zm + 0.30)
+    _add_visual_box(
+        world, 'gantry_beam_core', (x_mid, ry, zm + 0.215), (x_half, 0.082, 0.056), mat_core
+    )
+    _add_visual_box(
+        world, 'gantry_beam_top_cap', (x_mid, ry, zm + 0.286), (x_half + 0.02, 0.098, 0.016), mat_clad
+    )
+    _add_visual_box(
+        world, 'gantry_beam_front_fascia', (x_mid, ry - 0.090, zm + 0.222), (x_half, 0.010, 0.056), mat_clad
+    )
+    _add_visual_box(
+        world, 'gantry_beam_rear_fascia', (x_mid, ry + 0.090, zm + 0.222), (x_half, 0.010, 0.056), mat_clad
+    )
+    for side, dy in (('front', -0.096), ('rear', 0.096)):
+      _add_visual_box(
+          world, f'gantry_drip_lip_{side}', (x_mid, ry + dy, zm + 0.160), (x_half, 0.012, 0.008), 'mat_ss_frame'
+      )
+    _add_visual_box(
+        world, 'gantry_ptfe_seal_band', (x_mid, ry, zm + 0.158), (x_half - 0.04, 0.028, 0.004), 'mat_cobot_pearl'
+    )
+    for side, dy in (('front', -0.062), ('rear', 0.062)):
+      _add_visual_box(
+          world, f'gantry_linear_rail_{side}', (x_mid, ry + dy, zm + 0.142), (x_half - 0.04, 0.012, 0.014), 'mat_chrome_rail'
+      )
+
+    # Overhead cable energy chain shelf along rear of beam
+    _add_visual_box(
+        world, 'gantry_cable_tray', (x_mid, ry + 0.140, zm + 0.200), (x_half - 0.08, 0.036, 0.007), 'mat_dark_anodized'
+    )
+    n_links = 24
+    for idx in range(n_links):
+      lx = GANTRY_X_MIN + 0.14 + (GANTRY_X_MAX - GANTRY_X_MIN - 0.28) * (
+          idx / float(n_links - 1)
+      )
+      _add_visual_box(
+          world, f'gantry_drag_link_{idx:02d}', (lx, ry + 0.140, zm + 0.224), (0.032, 0.024, 0.015), 'mat_dark_anodized'
+      )
+
+    # Drive-end servo motor + gearbox (+X end) and idler end-block (-X end)
+    _add_visual_box(
+        world, 'gantry_drive_gearbox', (GANTRY_X_MAX + 0.06, ry, zm + 0.222), (0.06, 0.088, 0.072), 'mat_ss_frame'
+    )
+    _add_visual_cyl(
+        world,
+        'gantry_drive_servo',
+        (GANTRY_X_MAX + 0.20, ry, zm + 0.222),
+        (0.052, 0.085),
+        'mat_dark_anodized',
+        quat=(0.70710678, 0.0, 0.70710678, 0.0),
+    )
+    _add_visual_cyl(
+        world,
+        'gantry_drive_cap',
+        (GANTRY_X_MAX + 0.295, ry, zm + 0.222),
+        (0.044, 0.014),
+        'mat_gantry_amber',
+        quat=(0.70710678, 0.0, 0.70710678, 0.0),
+    )
+    _add_visual_box(
+        world, 'gantry_idler_block', (GANTRY_X_MIN - 0.045, ry, zm + 0.222), (0.045, 0.090, 0.072), 'mat_dark_anodized'
+    )
+    for tag, ex in (('left', GANTRY_X_MIN + 0.24), ('right', GANTRY_X_MAX - 0.18)):
+      _add_visual_box(
+          world, f'gantry_endstop_{tag}', (ex, ry, zm + 0.136), (0.018, 0.078, 0.016), 'mat_gantry_amber'
+      )
+
+    # Short rigid ceiling structural anchor brackets (Z_beam_top .. Z_ceil = 3.04 m)
+    z_ceil = max(3.04, zm + 0.36)
+    z_beam_top = zm + 0.302
+    h_drop = max(0.04, z_ceil - z_beam_top)
+    z_drop_mid = z_beam_top + 0.5 * h_drop
+    for idx, hx in enumerate((-1.50, -0.35, 0.85, 1.90), 1):
+      _add_visual_box(
+          world, f'gantry_hanger_col_{idx}', (hx, ry, z_drop_mid), (0.048, 0.062, 0.5 * h_drop), mat_hanger
+      )
+      _add_visual_box(
+          world, f'gantry_hanger_ceil_plate_{idx}', (hx, ry, z_ceil - 0.010), (0.11, 0.14, 0.010), 'mat_ss_frame'
+      )
+      # Horizontal tie-back strut into top of rear tiled wall truss
+      _add_visual_box(
+          world, f'gantry_sway_strut_{idx}', (hx, ry + 0.94, z_ceil - 0.045), (0.030, 0.94, 0.028), mat_hanger
+      )
+
+    world.add_geom(
+        name='gantry_beam_col',
+        type=mujoco.mjtGeom.mjGEOM_BOX,
+        pos=[x_mid, ry, zm + 0.225],
+        size=[x_half, 0.096, 0.080],
+        contype=1,
+        conaffinity=1,
+        group=3,
+        rgba=[0.25, 0.55, 0.90, 0.35],
+    )
+
+  def _add_telescopic_mast_and_robot(
+      self,
+      spec: mujoco.MjSpec,
+      carriage: mujoco.MjsBody,
+      prefix: str,
+      mast_prefix: str,
+      rdef: RobotDef,
+      finish_key: str,
+      mat_prefix: str,
+      saddle_mat: str,
+      led_mat: str,
+  ) -> None:
+    """Attach carriage hardware + motorized 3-stage telescoping Z-lift + inverted cobot."""
+    # Carriage saddle riding on twin linear rails (at Z_local = +0.11 .. +0.15)
+    _add_visual_box(carriage, f'{mast_prefix}saddle', (0.0, 0.0, 0.112), (0.165, 0.112, 0.022), saddle_mat)
+    for sx in (-0.110, 0.110):
+      for sy in (-0.062, 0.062):
+        _add_visual_box(
+            carriage, f'{mast_prefix}truck_{sx:+.2f}_{sy:+.2f}', (sx, sy, 0.140), (0.044, 0.024, 0.018), 'mat_ss_frame'
+        )
+    _add_visual_box(carriage, f'{mast_prefix}status_led', (0.0, -0.115, 0.112), (0.120, 0.005, 0.008), led_mat)
+    _add_visual_box(carriage, f'{mast_prefix}cable_tow', (0.0, 0.130, 0.162), (0.026, 0.032, 0.052), 'mat_dark_anodized')
+
+    # Fixed outer telescoping mast collar (Z_local = 0.00 .. +0.30, nested cleanly inside beam envelope)
+    outer_mat = saddle_mat
+    _add_visual_cyl(carriage, f'{mast_prefix}outer_sleeve', (0.0, 0.0, 0.052), (0.106, 0.056), outer_mat)
+    _add_visual_cyl(carriage, f'{mast_prefix}outer_wiper', (0.0, 0.0, 0.004), (0.110, 0.008), 'mat_ss_frame')
+    # Compact Z-lift drive motor pod alongside outer sleeve
+    _add_visual_cyl(carriage, f'{mast_prefix}z_motor', (0.132, 0.0, 0.062), (0.032, 0.044), 'mat_dark_anodized')
+    carriage.add_geom(
+        name=f'{mast_prefix}carriage_col',
+        type=mujoco.mjtGeom.mjGEOM_BOX,
+        pos=[0.0, 0.0, 0.105],
+        size=[0.165, 0.112, 0.032],
+        contype=1,
+        conaffinity=1,
+        group=3,
+        rgba=[0.95, 0.55, 0.15, 0.40],
+    )
+
+    # 3 nested telescoping cylindrical lift stages (each slides 0..0.26 m downward -> 0.78 m stroke)
+    # Tubes stay strictly below Z_local <= +0.30 m when stowed so nothing pokes through the 3.0 m ceiling!
+    stage_specs = (
+        ('s1', 0.092, 0.285, 'mat_ss_frame', 4.5),
+        ('s2', 0.079, 0.285, 'mat_chrome_rail', 4.0),
+        ('s3', 0.066, 0.285, 'mat_ss_frame', 5.0),
+    )
+    parent = carriage
+    prev_body_name = carriage.name
+    for s_tag, radius, height, mat_name, mass in stage_specs:
+      bname = f'{mast_prefix}lift_{s_tag}'
+      jname = f'{mast_prefix}lift_{s_tag}_slide'
+      stage = parent.add_body(name=bname, pos=[0.0, 0.0, 0.0])
+      stage.mass = mass
+      stage.ipos = [0.0, 0.0, 0.5 * height]
+      stage.inertia = [0.04, 0.04, 0.02]
+      stage.add_joint(
+          name=jname,
+          type=mujoco.mjtJoint.mjJNT_SLIDE,
+          axis=[0.0, 0.0, -1.0],
+          limited=True,
+          range=[0.0, LIFT_STAGE_STROKE],
+          damping=75.0,
+          armature=1.6,
+          frictionloss=2.0,
+      )
+      _add_visual_cyl(stage, f'{bname}_tube', (0.0, 0.0, 0.5 * height), (radius, 0.5 * height), mat_name)
+      _add_visual_cyl(stage, f'{bname}_ring', (0.0, 0.0, 0.008), (radius + 0.006, 0.008), 'mat_dark_anodized')
+      stage.add_geom(
+          name=f'{bname}_col',
+          type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+          pos=[0.0, 0.0, 0.5 * height],
+          size=[radius, 0.5 * height],
+          contype=1,
+          conaffinity=1,
+          group=3,
+          rgba=[0.30, 0.70, 0.90, 0.35],
+      )
+      spec.add_exclude(bodyname1=prev_body_name, bodyname2=bname)
+      spec.add_exclude(bodyname1='world', bodyname2=bname)
+      _add_pd_actuator(
+          spec,
+          f'{mast_prefix}lift_{s_tag}_act',
+          jname,
+          LIFT_SERVO_KP,
+          LIFT_SERVO_KV,
+          (-LIFT_SERVO_FMAX, LIFT_SERVO_FMAX),
+          (-0.25, LIFT_STAGE_STROKE + 0.25),
+      )
+      prev_body_name = bname
+      parent = stage
+
+    # Exclude telescoping stages from each other and carriage so nested tubes slide smoothly
+    spec.add_exclude(bodyname1=carriage.name, bodyname2=f'{mast_prefix}lift_s2')
+    spec.add_exclude(bodyname1=carriage.name, bodyname2=f'{mast_prefix}lift_s3')
+    spec.add_exclude(bodyname1=f'{mast_prefix}lift_s1', bodyname2=f'{mast_prefix}lift_s3')
+
+    # Circular stainless inverted robot adapter flange on bottom of Stage 3 (Z_local = 0)
+    _add_visual_cyl(parent, f'{mast_prefix}robot_flange', (0.0, 0.0, 0.012), (0.105, 0.012), 'mat_ss_frame')
+
+    # Attach styled inverted cobot (180 deg about X -> base +Z points down)
+    robot_spec = _prepare_styled_robot(rdef, finish_key, mat_prefix)
+    arm_frame = parent.add_frame(pos=[0.0, 0.0, 0.0], quat=[0.0, 1.0, 0.0, 0.0])
+    spec.attach(robot_spec, frame=arm_frame, prefix=prefix)
+
+    # Exclude bolted flange + nested sleeve contacts with robot base/shoulder
+    for mast_body in (carriage.name, f'{mast_prefix}lift_s1', f'{mast_prefix}lift_s2', f'{mast_prefix}lift_s3'):
+      spec.add_exclude(bodyname1=mast_body, bodyname2=f'{prefix}{rdef.base_body}')
+      spec.add_exclude(bodyname1=mast_body, bodyname2=f'{prefix}{rdef.shoulder_body}')
+
+  def _add_ceiling_gantry_single(
+      self,
+      spec: mujoco.MjSpec,
+      world: mujoco.MjsBody,
+      rdef: RobotDef,
+      finish_key: str,
+  ) -> None:
+    """Build the 8-DOF ceiling rail (X-rail + motorized Z-lift + 6-DOF inverted cobot)."""
+    self._add_gantry_beam_structure(world)
+    ry = float(self.rail_y_m)
+    zm = float(self.rail_height_m)
+
+    carriage = world.add_body(name='gantry_carriage', pos=[0.0, ry, zm])
+    carriage.mass = 22.0
+    carriage.ipos = [0.0, 0.0, 0.11]
+    carriage.inertia = [0.35, 0.42, 0.48]
+    carriage.add_joint(
+        name='gantry_rail_slide',
+        type=mujoco.mjtJoint.mjJNT_SLIDE,
+        axis=[1.0, 0.0, 0.0],
+        limited=True,
+        range=list(RAIL_TRAVEL_RANGE),
+        damping=65.0,
+        armature=1.8,
+        frictionloss=2.5,
+    )
+    saddle_mat = 'mat_gantry_white' if self.gantry_finish == 'white' else 'mat_dark_anodized'
+    self._add_telescopic_mast_and_robot(
+        spec,
+        carriage,
+        prefix='arm/',
+        mast_prefix='gantry_',
+        rdef=rdef,
+        finish_key=finish_key,
+        mat_prefix='cobot',
+        saddle_mat=saddle_mat,
+        led_mat='mat_gantry_led',
+    )
+
+    _add_pd_actuator(
+        spec,
+        'gantry_rail_act',
+        'gantry_rail_slide',
+        RAIL_SERVO_KP,
+        RAIL_SERVO_KV,
+        (-RAIL_SERVO_FMAX, RAIL_SERVO_FMAX),
+        (RAIL_TRAVEL_RANGE[0] - 0.15, RAIL_TRAVEL_RANGE[1] + 0.15),
+    )
+    for idx, (kp, kv, fmax) in enumerate(ARM_SERVO_SPECS):
+      _add_pd_actuator(
+          spec, f'arm_j{idx + 1}_act', f'arm/{rdef.joints[idx]}', kp, kv, (-fmax, fmax)
+      )
+
+  def _add_ceiling_finish_lineup(
+      self,
+      spec: mujoco.MjSpec,
+      world: mujoco.MjsBody,
+  ) -> None:
+    """Mount 3 inverted cobots side-by-side with independent motorized Z-lift masts."""
+    self._add_gantry_beam_structure(world)
+    ry = float(self.rail_y_m)
+    zm = float(self.rail_height_m)
+
+    slugs = (
+        MIXED_FLEET_SLUGS
+        if self.robot_model == 'mixed_fleet'
+        else (self.robot_model, self.robot_model, self.robot_model)
+    )
+    saddle_by_finish = {
+        'white': 'mat_gantry_white',
+        'steel': 'mat_ss_frame',
+        'anodized_black': 'mat_gantry_black',
+    }
+    swatch_by_finish = {
+        'white': 'mat_swatch_white',
+        'steel': 'mat_swatch_steel',
+        'anodized_black': 'mat_swatch_black',
+    }
+
+    for idx, ((fin_key, x_pos, _), slug) in enumerate(zip(LINEUP_STATIONS, slugs)):
+      rdef = ROBOT_DEFS[slug]
+      prefix = f'arm{idx}/'
+      mast_prefix = f'lineup_{idx}_'
+      car_name = f'lineup_carriage_{idx}'
+      carriage = world.add_body(name=car_name, pos=[x_pos, ry, zm])
+      self._add_telescopic_mast_and_robot(
+          spec,
+          carriage,
+          prefix=prefix,
+          mast_prefix=mast_prefix,
+          rdef=rdef,
+          finish_key=fin_key,
+          mat_prefix=f'fin{idx}',
+          saddle_mat=saddle_by_finish[fin_key],
+          led_mat=swatch_by_finish[fin_key],
+      )
+      for j_idx, (kp, kv, fmax) in enumerate(ARM_SERVO_SPECS):
+        _add_pd_actuator(
+            spec,
+            f'arm{idx}_j{j_idx + 1}_act',
+            f'{prefix}{rdef.joints[j_idx]}',
+            kp,
+            kv,
+            (-fmax, fmax),
+        )
+
   def build_spec(self) -> mujoco.MjSpec:
-    """Build the Filament PBR Bakery Workcell MjSpec."""
+    """Build the open-sided Filament PBR Bakery Workcell MjSpec."""
     tex_paths = _ensure_procedural_textures()
 
     spec = mujoco.MjSpec()
@@ -441,40 +1240,32 @@ class SimPlugin(plugin.SimPlugin):
     spec.option.timestep = 0.002
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
 
-    # Camera & global visual tuning
-    spec.visual.global_.azimuth = -132.0
-    spec.visual.global_.elevation = -22.0
-    spec.visual.global_.fovy = 42.0
+    spec.visual.global_.azimuth = -102.0
+    spec.visual.global_.elevation = -14.0
+    spec.visual.global_.fovy = 45.0
     spec.visual.global_.offwidth = 1280
     spec.visual.global_.offheight = 720
     spec.visual.quality.shadowsize = 2048
     spec.visual.quality.offsamples = 4
-    spec.visual.headlight.active = 0  # Disabled under photometric lighting
+    spec.visual.headlight.active = 0
 
-    # Filament PBR post-processing: ACES tone mapping, high SSAO, subtle bloom
+    # Filament PBR post-processing
     spec.add_text(name='filament.cg.tone_mapping', data=self.tone_mapping)
     spec.add_numeric(name='filament.cg.exposure', data=[float(self.exposure)])
     spec.add_numeric(name='filament.cg.contrast', data=[1.06])
     spec.add_numeric(name='filament.cg.saturation', data=[1.05])
-    spec.add_numeric(
-        name='filament.ao.enabled', data=[1.0 if self.ssao_enabled else 0.0]
-    )
+    spec.add_numeric(name='filament.ao.enabled', data=[1.0 if self.ssao_enabled else 0.0])
     spec.add_text(name='filament.ao.quality', data='high')
     spec.add_numeric(name='filament.ao.bent_normals', data=[1.0])
     spec.add_numeric(name='filament.ao.ssct', data=[1.0])
-    spec.add_numeric(
-        name='filament.bloom.enabled',
-        data=[1.0 if self.bloom_enabled else 0.0],
-    )
-    spec.add_numeric(
-        name='filament.bloom.strength', data=[float(self.bloom_strength)]
-    )
+    spec.add_numeric(name='filament.bloom.enabled', data=[1.0 if self.bloom_enabled else 0.0])
+    spec.add_numeric(name='filament.bloom.strength', data=[float(self.bloom_strength)])
     spec.add_text(name='filament.bloom.quality', data='medium')
     spec.add_text(name='filament.shadows.type', data='pcf')
     spec.add_numeric(name='filament.shadows.map_size', data=[2048.0])
     spec.add_numeric(name='filament.clear_color', data=[0.74, 0.77, 0.81, 1.0])
 
-    # Architectural skybox + cubemap IBL + PBR surface textures
+    # Textures
     spec.add_texture(
         name='bakery_skybox',
         type=mujoco.mjtTexture.mjTEXTURE_SKYBOX,
@@ -510,7 +1301,6 @@ class SimPlugin(plugin.SimPlugin):
         file=str(tex_paths['tape']),
         colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_SRGB,
     )
-    # Reuse the oven's high-res brushed stainless hairline textures for kitchen tables/racks
     ss_hl = OVEN_DIR / 'mbco4-stainless-hl.png'
     ss_orm = OVEN_DIR / 'mbco4-stainless-orm.png'
     if ss_hl.is_file():
@@ -573,74 +1363,23 @@ class SimPlugin(plugin.SimPlugin):
     if ss_orm.is_file():
       mat_ss.textures[mujoco.mjtTextureRole.mjTEXROLE_ORM] = 'kitchen_ss_orm'
 
-    spec.add_material(
-        name='mat_ss_frame',
-        rgba=[0.74, 0.77, 0.80, 1.0],
-        metallic=0.90,
-        roughness=0.28,
-    )
-    spec.add_material(
-        name='mat_plaster_wall',
-        rgba=[0.86, 0.85, 0.82, 1.0],
-        metallic=0.0,
-        roughness=0.84,
-    )
-    spec.add_material(
-        name='mat_dark_anodized',
-        rgba=[0.24, 0.26, 0.29, 1.0],
-        metallic=0.62,
-        roughness=0.32,
-    )
-    spec.add_material(
-        name='mat_warm_oak',
-        rgba=[0.56, 0.39, 0.24, 1.0],
-        metallic=0.0,
-        roughness=0.52,
-    )
-    spec.add_material(
-        name='mat_led_bay',
-        rgba=[1.0, 0.97, 0.91, 1.0],
-        metallic=0.0,
-        roughness=0.15,
-        emission=1.0,
-    )
-    spec.add_material(
-        name='mat_daylight_window',
-        rgba=[0.86, 0.93, 1.0, 1.0],
-        metallic=0.0,
-        roughness=0.10,
-        emission=0.85,
-    )
-    spec.add_material(
-        name='mat_pastry_gold',
-        rgba=[0.82, 0.52, 0.18, 1.0],
-        metallic=0.0,
-        roughness=0.46,
-    )
-    spec.add_material(
-        name='mat_pastry_crust',
-        rgba=[0.66, 0.36, 0.11, 1.0],
-        metallic=0.0,
-        roughness=0.52,
-    )
-    spec.add_material(
-        name='mat_aluminum_pan',
-        rgba=[0.76, 0.78, 0.81, 1.0],
-        metallic=0.88,
-        roughness=0.25,
-    )
-    spec.add_material(
-        name='mat_cobot_pearl',
-        rgba=[0.91, 0.92, 0.94, 1.0],
-        metallic=0.22,
-        roughness=0.24,
-    )
-    spec.add_material(
-        name='mat_cobot_accent',
-        rgba=[0.14, 0.24, 0.36, 1.0],
-        metallic=0.55,
-        roughness=0.26,
-    )
+    spec.add_material(name='mat_ss_frame', rgba=[0.74, 0.77, 0.80, 1.0], metallic=0.90, roughness=0.28)
+    spec.add_material(name='mat_chrome_rail', rgba=[0.88, 0.90, 0.93, 1.0], metallic=0.96, roughness=0.12)
+    spec.add_material(name='mat_gantry_white', rgba=[0.94, 0.94, 0.93, 1.0], metallic=0.05, roughness=0.26)
+    spec.add_material(name='mat_gantry_black', rgba=[0.10, 0.11, 0.13, 1.0], metallic=0.82, roughness=0.26)
+    spec.add_material(name='mat_plaster_wall', rgba=[0.86, 0.85, 0.82, 1.0], metallic=0.0, roughness=0.84)
+    spec.add_material(name='mat_dark_anodized', rgba=[0.22, 0.24, 0.28, 1.0], metallic=0.65, roughness=0.30)
+    spec.add_material(name='mat_warm_oak', rgba=[0.56, 0.39, 0.24, 1.0], metallic=0.0, roughness=0.52)
+    spec.add_material(name='mat_led_bay', rgba=[1.0, 0.97, 0.91, 1.0], metallic=0.0, roughness=0.15, emission=1.0)
+    spec.add_material(name='mat_gantry_led', rgba=[0.16, 0.88, 0.76, 1.0], metallic=0.0, roughness=0.12, emission=0.95)
+    spec.add_material(name='mat_swatch_white', rgba=[0.98, 0.98, 0.97, 1.0], metallic=0.0, roughness=0.18, emission=0.45)
+    spec.add_material(name='mat_swatch_steel', rgba=[0.80, 0.85, 0.92, 1.0], metallic=0.92, roughness=0.16, emission=0.25)
+    spec.add_material(name='mat_swatch_black', rgba=[0.24, 0.26, 0.30, 1.0], metallic=0.75, roughness=0.24, emission=0.10)
+    spec.add_material(name='mat_gantry_amber', rgba=[0.90, 0.48, 0.10, 1.0], metallic=0.20, roughness=0.32)
+    spec.add_material(name='mat_pastry_gold', rgba=[0.82, 0.52, 0.18, 1.0], metallic=0.0, roughness=0.46)
+    spec.add_material(name='mat_pastry_crust', rgba=[0.66, 0.36, 0.11, 1.0], metallic=0.0, roughness=0.52)
+    spec.add_material(name='mat_aluminum_pan', rgba=[0.76, 0.78, 0.81, 1.0], metallic=0.88, roughness=0.25)
+    spec.add_material(name='mat_cobot_pearl', rgba=[0.91, 0.92, 0.94, 1.0], metallic=0.22, roughness=0.24)
 
     world = spec.worldbody
 
@@ -654,43 +1393,55 @@ class SimPlugin(plugin.SimPlugin):
     world.add_light(
         name='bay_key_center',
         type=mujoco.mjtLightType.mjLIGHT_SPOT,
-        pos=[0.10, -0.55, 2.58],
-        dir=[0.08, 0.22, -0.97],
+        pos=[0.20, -1.45, 2.92],
+        dir=[0.04, 0.36, -0.93],
         diffuse=[1.0, 0.97, 0.93],
         intensity=float(self.bay_intensity),
-        cutoff=60.0,
-        exponent=1.6,
+        cutoff=66.0,
+        exponent=1.5,
         bulbradius=0.14,
         castshadow=True,
     )
     world.add_light(
         name='bay_oven_accent',
         type=mujoco.mjtLightType.mjLIGHT_SPOT,
-        pos=[0.68, -0.92, 2.42],
-        dir=[-0.04, 0.44, -0.90],
+        pos=[0.75, -1.20, 2.86],
+        dir=[-0.06, 0.42, -0.90],
         diffuse=[1.0, 0.95, 0.88],
         intensity=float(self.bay_intensity * 0.78),
-        cutoff=50.0,
-        exponent=1.8,
+        cutoff=56.0,
+        exponent=1.7,
         bulbradius=0.10,
         castshadow=True,
     )
     world.add_light(
         name='bay_prep_fill',
         type=mujoco.mjtLightType.mjLIGHT_SPOT,
-        pos=[-0.95, -0.70, 2.52],
-        dir=[0.05, 0.18, -0.98],
+        pos=[-0.95, -1.15, 2.88],
+        dir=[0.05, 0.26, -0.96],
         diffuse=[0.94, 0.97, 1.0],
-        intensity=float(self.bay_intensity * 0.62),
-        cutoff=58.0,
+        intensity=float(self.bay_intensity * 0.72),
+        cutoff=62.0,
         exponent=1.5,
         bulbradius=0.12,
         castshadow=False,
     )
     world.add_light(
-        name='window_daylight_fill',
+        name='bay_rack_fill',
+        type=mujoco.mjtLightType.mjLIGHT_SPOT,
+        pos=[1.55, -1.15, 2.88],
+        dir=[-0.04, 0.28, -0.96],
+        diffuse=[0.98, 0.97, 0.95],
+        intensity=float(self.bay_intensity * 0.72),
+        cutoff=60.0,
+        exponent=1.5,
+        bulbradius=0.12,
+        castshadow=False,
+    )
+    world.add_light(
+        name='side_daylight_fill',
         type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
-        pos=[-2.1, -0.5, 1.8],
+        pos=[-2.8, -0.6, 2.0],
         dir=[0.80, 0.25, -0.54],
         diffuse=[0.88, 0.93, 1.0],
         intensity=float(self.bay_intensity * 0.35),
@@ -699,10 +1450,10 @@ class SimPlugin(plugin.SimPlugin):
     world.add_light(
         name='front_studio_fill',
         type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
-        pos=[0.3, -3.0, 2.2],
-        dir=[-0.05, 0.82, -0.56],
+        pos=[0.3, -3.6, 2.2],
+        dir=[-0.04, 0.86, -0.50],
         diffuse=[1.0, 0.98, 0.96],
-        intensity=float(self.bay_intensity * 0.25),
+        intensity=float(self.bay_intensity * 0.34),
         castshadow=False,
     )
     world.add_light(
@@ -716,29 +1467,39 @@ class SimPlugin(plugin.SimPlugin):
         castshadow=False,
     )
 
-    # --- 2. Named Cameras for Studio Inspection ---
+    # --- 2. Named Cameras for 360-deg Open Inspection ---
+    world.add_camera(
+        name='finish_lineup',
+        pos=[0.42, -4.18, 1.76],
+        xyaxes=[1.0, 0.0, 0.0, 0.0, 0.02, 0.9998],
+    )
     world.add_camera(
         name='hero_3_4',
-        pos=[-1.58, -2.68, 1.86],
-        xyaxes=[0.84, -0.54, 0.0, 0.18, 0.28, 0.94],
+        pos=[-2.28, -3.72, 2.08],
+        xyaxes=[0.85, -0.52, 0.0, 0.10, 0.16, 0.98],
+    )
+    world.add_camera(
+        name='side_profile',
+        pos=[-3.55, -0.48, 1.82],
+        xyaxes=[0.0, -1.0, 0.0, 0.10, 0.0, 0.995],
     )
     world.add_camera(
         name='oven_closeup',
-        pos=[0.52, -1.05, 1.24],
-        xyaxes=[1.0, 0.0, 0.0, 0.0, 0.12, 0.99],
+        pos=[0.66, -1.85, 1.56],
+        xyaxes=[0.99, 0.12, 0.0, -0.02, 0.14, 0.990],
     )
     world.add_camera(
-        name='robot_gripper',
-        pos=[-0.92, -1.68, 1.48],
-        xyaxes=[0.74, -0.67, 0.0, 0.22, 0.24, 0.95],
+        name='cooling_rack_view',
+        pos=[2.65, -2.35, 1.82],
+        xyaxes=[0.78, 0.62, 0.0, -0.11, 0.14, 0.984],
     )
     world.add_camera(
         name='overhead_bay',
-        pos=[0.18, -0.62, 3.25],
+        pos=[0.25, -0.65, 3.85],
         xyaxes=[1.0, 0.0, 0.0, 0.0, 0.97, 0.24],
     )
 
-    # --- 3. Floor, Safety Zone Tape & Kitchen Architecture (Visual-Only) ---
+    # --- 3. Floor, Safety Zone Tape & Back Tiled Wall ONLY (No Side Walls!) ---
     world.add_geom(
         name='bakery_floor',
         type=mujoco.mjtGeom.mjGEOM_PLANE,
@@ -750,46 +1511,36 @@ class SimPlugin(plugin.SimPlugin):
         friction=[0.7, 0.015, 0.003],
     )
 
-    # Workcell safety zone tape perimeter on floor (Z = 0.001 m, visual-only)
     z_tape = 0.0012
     tape_w = 0.035
     for tname, tpos, tsize in (
-        ('zone_tape_front', (0.05, -1.45, z_tape), (1.72, tape_w, 0.0006)),
-        ('zone_tape_back', (0.05, 0.88, z_tape), (1.72, tape_w, 0.0006)),
-        ('zone_tape_left', (-1.65, -0.285, z_tape), (tape_w, 1.18, 0.0006)),
-        ('zone_tape_right', (1.75, -0.285, z_tape), (tape_w, 1.18, 0.0006)),
+        ('zone_tape_front', (0.15, -1.45, z_tape), (1.85, tape_w, 0.0006)),
+        ('zone_tape_back', (0.15, 0.88, z_tape), (1.85, tape_w, 0.0006)),
+        ('zone_tape_left', (-1.68, -0.285, z_tape), (tape_w, 1.18, 0.0006)),
+        ('zone_tape_right', (1.98, -0.285, z_tape), (tape_w, 1.18, 0.0006)),
     ):
       _add_visual_box(world, tname, tpos, tsize, 'mat_zone_tape')
 
-    # Rear kitchen wall (Y = +1.05 m): rotated 90 deg about X so 2D subway tile projects flat onto -Y face!
+    # Keep ONLY the rear tiled backsplash wall (open left, right, and front for easy 3D inspection!)
     rear_quat = (0.70710678, 0.70710678, 0.0, 0.0)
-    _add_visual_box(world, 'wall_rear_kick', (0.35, 1.03, 0.06), (3.40, 0.012, 0.06), 'mat_ss_frame')
-    _add_visual_box(world, 'wall_rear_subway', (0.35, 1.05, 0.88), (3.40, 0.76, 0.02), 'mat_subway_wall', quat=rear_quat)
-    _add_visual_box(world, 'wall_rear_trim', (0.35, 1.035, 1.66), (3.40, 0.018, 0.025), 'mat_warm_oak')
-    _add_visual_box(world, 'wall_rear_upper', (0.35, 1.06, 2.34), (3.40, 0.02, 0.66), 'mat_plaster_wall')
-    # Right side return wall (X = +3.05 m) to enclose the kitchen bay cleanly
-    _add_visual_box(world, 'wall_right_return', (3.05, -0.80, 1.50), (0.03, 2.00, 1.50), 'mat_plaster_wall')
-
-    # Left architectural wall with recessed glowing daylight window (X = -2.15 m)
-    _add_visual_box(world, 'wall_left_lower', (-2.15, -0.45, 0.52), (0.03, 1.52, 0.52), 'mat_plaster_wall')
-    _add_visual_box(world, 'wall_left_upper', (-2.15, -0.45, 2.45), (0.03, 1.52, 0.35), 'mat_plaster_wall')
-    _add_visual_box(world, 'wall_left_pillar_b', (-2.15, 0.72, 1.55), (0.03, 0.36, 0.58), 'mat_plaster_wall')
-    _add_visual_box(world, 'wall_left_pillar_f', (-2.15, -1.62, 1.55), (0.03, 0.36, 0.58), 'mat_plaster_wall')
-    _add_visual_box(world, 'wall_left_window_pane', (-2.17, -0.45, 1.56), (0.008, 0.84, 0.50), 'mat_daylight_window')
-    _add_visual_box(world, 'wall_left_mullion_v', (-2.14, -0.45, 1.56), (0.018, 0.018, 0.52), 'mat_dark_anodized')
-    _add_visual_box(world, 'wall_left_mullion_h', (-2.14, -0.45, 1.56), (0.018, 0.86, 0.018), 'mat_dark_anodized')
+    wall_half_x = 2.40
+    wall_x_mid = 0.22
+    _add_visual_box(world, 'wall_rear_kick', (wall_x_mid, 1.03, 0.06), (wall_half_x, 0.012, 0.06), 'mat_ss_frame')
+    _add_visual_box(world, 'wall_rear_subway', (wall_x_mid, 1.05, 0.88), (wall_half_x, 0.76, 0.02), 'mat_subway_wall', quat=rear_quat)
+    _add_visual_box(world, 'wall_rear_trim', (wall_x_mid, 1.035, 1.66), (wall_half_x, 0.018, 0.025), 'mat_warm_oak')
+    _add_visual_box(world, 'wall_rear_upper', (wall_x_mid, 1.06, 2.36), (wall_half_x, 0.02, 0.68), 'mat_plaster_wall')
 
     # Commercial stainless canopy exhaust hood over the Maruzen oven
     _add_visual_box(world, 'hood_canopy_body', (0.58, 0.38, 2.08), (0.56, 0.44, 0.14), 'mat_kitchen_stainless')
     _add_visual_box(world, 'hood_canopy_lip', (0.58, 0.38, 1.93), (0.57, 0.45, 0.015), 'mat_ss_frame')
-    _add_visual_cyl(world, 'hood_duct_riser', (0.58, 0.55, 2.52), (0.11, 0.30), 'mat_ss_frame')
+    _add_visual_cyl(world, 'hood_duct_riser', (0.58, 0.55, 2.63), (0.11, 0.41), 'mat_ss_frame')
 
-    # Overhead commercial kitchen LED bay fixtures (at Z = 2.68 m)
-    for b_idx, (bx, by) in enumerate(((-0.75, -0.35), (0.55, -0.35), (0.05, 0.45)), 1):
-      _add_visual_box(world, f'ceiling_bay_housing_{b_idx}', (bx, by, 2.71), (0.52, 0.11, 0.025), 'mat_dark_anodized')
-      _add_visual_box(world, f'ceiling_bay_led_{b_idx}', (bx, by, 2.682), (0.48, 0.08, 0.006), 'mat_led_bay')
+    # Overhead commercial kitchen LED bay fixtures tucked near ceiling (Z = 2.98 m)
+    for b_idx, (bx, by) in enumerate(((-0.75, -0.18), (0.55, -0.18), (1.55, -0.18)), 1):
+      _add_visual_box(world, f'ceiling_bay_housing_{b_idx}', (bx, by, 3.00), (0.46, 0.10, 0.020), 'mat_dark_anodized')
+      _add_visual_box(world, f'ceiling_bay_led_{b_idx}', (bx, by, 2.978), (0.42, 0.075, 0.005), 'mat_led_bay')
 
-    # --- 4. Stainless Prep Table (visual + physical tabletop collider at Z=0.85) ---
+    # --- 4. Stainless Prep Table ---
     px, py, _ = PREP_TABLE_POS
     _add_visual_box(world, 'prep_table_top_vis', (px, py, 0.832), (0.54, 0.36, 0.018), 'mat_kitchen_stainless')
     _add_visual_box(world, 'prep_table_backsplash', (px, py + 0.345, 0.895), (0.54, 0.015, 0.045), 'mat_kitchen_stainless')
@@ -797,7 +1548,6 @@ class SimPlugin(plugin.SimPlugin):
     for lx in (-0.49, 0.49):
       for ly in (-0.31, 0.31):
         _add_visual_cyl(world, f'prep_leg_{lx:+.2f}_{ly:+.2f}', (px + lx, py + ly, 0.41), (0.020, 0.41), 'mat_ss_frame')
-    # Real tabletop collision surface so tray sits physically on prep table
     world.add_geom(
         name='prep_table_top_col',
         type=mujoco.mjtGeom.mjGEOM_BOX,
@@ -808,18 +1558,16 @@ class SimPlugin(plugin.SimPlugin):
         group=3,
         rgba=[0.20, 0.75, 0.35, 0.40],
     )
-    # Decorative pastry dough mat & stainless mixing bowl on the left side of prep table
     _add_visual_box(world, 'prep_silicone_mat', (px - 0.24, py - 0.02, 0.8515), (0.20, 0.16, 0.0015), 'mat_warm_oak')
     _add_visual_cyl(world, 'prep_mixing_bowl', (px - 0.34, py + 0.16, 0.91), (0.10, 0.06), 'mat_ss_frame')
 
-    # --- 5. Commercial Stainless Oven Stand (Z_top = 0.85 m) ---
+    # --- 5. Commercial Stainless Oven Stand ---
     ox, oy, oz = OVEN_POS
     _add_visual_box(world, 'oven_stand_top_vis', (ox, oy, oz - 0.018), (0.40, 0.40, 0.018), 'mat_kitchen_stainless')
     _add_visual_box(world, 'oven_stand_shelf', (ox, oy, 0.18), (0.36, 0.36, 0.012), 'mat_ss_frame')
     for lx in (-0.36, 0.36):
       for ly in (-0.36, 0.36):
         _add_visual_cyl(world, f'oven_stand_leg_{lx:+.2f}_{ly:+.2f}', (ox + lx, oy + ly, 0.415), (0.022, 0.415), 'mat_ss_frame')
-    # Spare aluminum baking sheets tucked on lower oven stand rails
     for s_idx, sz in enumerate((0.36, 0.50, 0.64), 1):
       _add_visual_box(world, f'oven_stand_pan_{s_idx}', (ox, oy - 0.02, sz), (0.20, 0.15, 0.004), 'mat_aluminum_pan')
     world.add_geom(
@@ -833,12 +1581,29 @@ class SimPlugin(plugin.SimPlugin):
         rgba=[0.20, 0.75, 0.35, 0.40],
     )
 
-    # --- 6. Baker's Cooling Speed Rack (visual-only) ---
+    # --- 6. Baker's Cooling Speed Rack ---
     rx, ry, _ = COOLING_RACK_POS
     for lx in (-0.24, 0.24):
       for ly in (-0.30, 0.30):
         _add_visual_box(world, f'rack_post_{lx:+.2f}_{ly:+.2f}', (rx + lx, ry + ly, 0.88), (0.014, 0.014, 0.82), 'mat_ss_frame')
-        _add_visual_cyl(world, f'rack_caster_{lx:+.2f}_{ly:+.2f}', (rx + lx, ry + ly, 0.032), (0.032, 0.014), 'mat_dark_anodized', quat=[0.7071, 0.0, 0.7071, 0.0])
+        world.add_geom(
+            name=f'rack_post_col_{lx:+.2f}_{ly:+.2f}',
+            type=mujoco.mjtGeom.mjGEOM_BOX,
+            pos=[rx + lx, ry + ly, 0.88],
+            size=[0.014, 0.014, 0.82],
+            contype=1,
+            conaffinity=1,
+            group=3,
+            rgba=[0.20, 0.75, 0.35, 0.35],
+        )
+        _add_visual_cyl(
+            world,
+            f'rack_caster_{lx:+.2f}_{ly:+.2f}',
+            (rx + lx, ry + ly, 0.032),
+            (0.032, 0.014),
+            'mat_dark_anodized',
+            quat=[0.7071, 0.0, 0.7071, 0.0],
+        )
     _add_visual_box(world, 'rack_top_brace_f', (rx, ry - 0.30, 1.69), (0.25, 0.014, 0.014), 'mat_ss_frame')
     _add_visual_box(world, 'rack_top_brace_b', (rx, ry + 0.30, 1.69), (0.25, 0.014, 0.014), 'mat_ss_frame')
     for lvl in range(10):
@@ -849,210 +1614,450 @@ class SimPlugin(plugin.SimPlugin):
         _add_visual_box(world, f'rack_pan_{lvl}', (rx, ry, lz + 0.008), (0.20, 0.15, 0.004), 'mat_aluminum_pan')
         if self.pastry_load and lvl in (4, 6):
           _add_croissant_cluster(world, f'rack_{lvl}', lz + 0.012, 'mat_pastry_gold', 'mat_pastry_crust')
-          # Translate cluster geoms to rack XY
           for g in list(world.geoms):
             if g.name.startswith(f'rack_{lvl}_croissant_'):
               g.pos = [g.pos[0] + rx, g.pos[1] + ry, g.pos[2]]
 
-    # --- 7. Robot Pedestal (dark anodized industrial base) ---
-    ax, ay, az = ARM_BASE_POS
-    _add_visual_box(world, 'robot_pedestal_base', (ax, ay, 0.025), (0.24, 0.24, 0.025), 'mat_dark_anodized')
-    _add_visual_cyl(world, 'robot_pedestal_col', (ax, ay, az * 0.5), (0.12, az * 0.5 - 0.02), 'mat_dark_anodized')
-    _add_visual_cyl(world, 'robot_pedestal_top', (ax, ay, az - 0.012), (0.145, 0.012), 'mat_ss_frame')
-    world.add_geom(
-        name='robot_pedestal_phys',
-        type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-        pos=[ax, ay, az * 0.5],
-        size=[0.125, az * 0.5],
-        contype=1,
-        conaffinity=1,
-        group=3,
-        rgba=[0.25, 0.55, 0.90, 0.40],
-    )
-
-    # --- 8. Attach Upgraded Maruzen MBCO-4ME Oven ---
+    # --- 7. Attach Maruzen MBCO-4ME Oven ---
     oven_spec = mujoco.MjSpec.from_file(str(OVEN_MODEL_XML))
     oven_frame = world.add_frame(pos=list(OVEN_POS))
     spec.attach(oven_spec, frame=oven_frame, prefix='oven/')
 
-    # Add oven actuators (door, handle, continuous fan, auto damper)
     _add_pd_actuator(spec, 'oven_door_act', 'oven/mbco4_door_hinge', 180.0, 14.0, (-85.0, 85.0), (0.0, 1.92))
     _add_pd_actuator(spec, 'oven_handle_act', 'oven/mbco4_handle_latch', 25.0, 1.8, (-12.0, 12.0), (-0.52, 0.52))
     _add_vel_actuator(spec, 'oven_fan_act', 'oven/mbco4_fan_spin', 0.45, (-18.0, 18.0), (-190.0, 190.0))
     _add_pd_actuator(spec, 'oven_damper_act', 'oven/mbco4_damper_hinge', 22.0, 2.0, (-10.0, 10.0), (0.0, 0.785))
 
-    # --- 9. Attach Upgraded Removable Baking Tray (freejoint + optional pastries) ---
+    # --- 8. Attach Removable Baking Tray ---
     tray_spec = mujoco.MjSpec.from_file(str(TRAY_MODEL_XML))
     tray_root = tray_spec.worldbody.first_body()
     tray_root.add_freejoint(name='tray_free')
     if self.pastry_load:
-      tray_spec.add_material(
-          name='tray_pastry_gold',
-          rgba=[0.84, 0.54, 0.19, 1.0],
-          metallic=0.0,
-          roughness=0.44,
-      )
-      tray_spec.add_material(
-          name='tray_pastry_crust',
-          rgba=[0.66, 0.36, 0.11, 1.0],
-          metallic=0.0,
-          roughness=0.52,
-      )
-      _add_croissant_cluster(
-          tray_root, 'tray', 0.003, 'tray_pastry_gold', 'tray_pastry_crust'
-      )
+      tray_spec.add_material(name='tray_pastry_gold', rgba=[0.84, 0.54, 0.19, 1.0], metallic=0.0, roughness=0.44)
+      tray_spec.add_material(name='tray_pastry_crust', rgba=[0.66, 0.36, 0.11, 1.0], metallic=0.0, roughness=0.52)
+      _add_croissant_cluster(tray_root, 'tray', 0.003, 'tray_pastry_gold', 'tray_pastry_crust')
     tray_frame = world.add_frame(pos=list(OVEN_RAIL2_WORLD))
     spec.attach(tray_spec, frame=tray_frame, prefix='tray/')
 
-    # --- 10. Attach FAIRINO FR10 Robot Arm + Tray Fork Clamp ---
-    fr10_spec = mujoco.MjSpec.from_file(str(FR10_XML))
-    fr10_spec.add_material(
-        name='fr10_pearl',
-        rgba=[0.91, 0.92, 0.94, 1.0],
-        metallic=0.22,
-        roughness=0.24,
-    )
-    fr10_spec.add_material(
-        name='fr10_accent',
-        rgba=[0.16, 0.24, 0.34, 1.0],
-        metallic=0.60,
-        roughness=0.26,
-    )
-    for g in fr10_spec.geoms:
-      if g.name.endswith('__visual'):
-        g.group = 2
-        if 'base_link' in g.name or 'wrist3' in g.name:
-          g.material = 'fr10_accent'
-        else:
-          g.material = 'fr10_pearl'
-        g.rgba = [1.0, 1.0, 1.0, 1.0]
-      elif g.name.endswith('__collision'):
-        g.rgba = [0.25, 0.55, 0.90, 0.40]
-    for j in fr10_spec.joints:
-      j.damping = [4.0, 0.0, 0.0]
-      j.armature = 0.05
-
-    grip_spec = mujoco.MjSpec.from_file(str(GRIPPER_XML))
-    for s in grip_spec.sites:
-      s.group = 4
-      s.rgba = [0.95, 0.25, 0.25, 0.45]
-    w3 = fr10_spec.body('fairino-fr10__wrist3_link')
-    grip_frame = w3.add_frame(pos=[0.0, 0.0, 0.106])
-    fr10_spec.attach(grip_spec, frame=grip_frame, prefix='grip/')
-
-    arm_frame = world.add_frame(pos=list(ARM_BASE_POS))
-    spec.attach(fr10_spec, frame=arm_frame, prefix='arm/')
-
-    # Position servos for FR10 j1..j6 (smooth kinematic preview)
-    for idx, (kp, kv, fmax) in enumerate(
-        (
-            (480.0, 55.0, 220.0),
-            (520.0, 65.0, 260.0),
-            (380.0, 48.0, 180.0),
-            (180.0, 22.0, 80.0),
-            (140.0, 18.0, 60.0),
-            (110.0, 14.0, 45.0),
-        ),
-        1,
-    ):
-      _add_pd_actuator(spec, f'arm_j{idx}_act', f'arm/fairino-fr10__j{idx}', kp, kv, (-fmax, fmax))
+    # --- 9. Mount Cobots (3-Finish Lineup OR Active Single-Arm Workcell) ---
+    if self.scene_mode == 'finish_lineup':
+      self._add_ceiling_finish_lineup(spec, world)
+    else:
+      slug = 'fairino-fr10' if self.robot_model == 'mixed_fleet' else self.robot_model
+      rdef = ROBOT_DEFS[slug]
+      if self.mount_mode == 'ceiling_rail':
+        self._add_ceiling_gantry_single(spec, world, rdef, self.cobot_finish)
+      else:
+        ax, ay, az = ARM_BASE_POS
+        _add_visual_box(world, 'robot_pedestal_base', (ax, ay, 0.025), (0.24, 0.24, 0.025), 'mat_dark_anodized')
+        _add_visual_cyl(world, 'robot_pedestal_col', (ax, ay, az * 0.5), (0.12, az * 0.5 - 0.02), 'mat_dark_anodized')
+        _add_visual_cyl(world, 'robot_pedestal_top', (ax, ay, az - 0.012), (0.145, 0.012), 'mat_ss_frame')
+        world.add_geom(
+            name='robot_pedestal_phys',
+            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+            pos=[ax, ay, az * 0.5],
+            size=[0.125, az * 0.5],
+            contype=1,
+            conaffinity=1,
+            group=3,
+            rgba=[0.25, 0.55, 0.90, 0.40],
+        )
+        robot_spec = _prepare_styled_robot(rdef, self.cobot_finish, 'cobot')
+        arm_frame = world.add_frame(pos=list(ARM_BASE_POS))
+        spec.attach(robot_spec, frame=arm_frame, prefix='arm/')
+        for idx, (kp, kv, fmax) in enumerate(ARM_SERVO_SPECS):
+          _add_pd_actuator(
+              spec, f'arm_j{idx + 1}_act', f'arm/{rdef.joints[idx]}', kp, kv, (-fmax, fmax)
+          )
 
     return spec
 
-  def _init_kinematics_and_plan(self, model: mujoco.MjModel) -> None:
-    """Resolve joint/site IDs and compute smooth IK planned path waypoints."""
-    self._arm_jnt_ids = [
-        model.joint(f'arm/fairino-fr10__j{i}').id for i in range(1, 7)
-    ]
-    self._arm_act_ids = [model.actuator(f'arm_j{i}_act').id for i in range(1, 7)]
-    self._arm_body_ids = [
-        model.body(f'arm/fairino-fr10__{link}').id
-        for link in (
-            'shoulder_link',
-            'upperarm_link',
-            'forearm_link',
-            'wrist1_link',
-            'wrist2_link',
-            'wrist3_link',
-        )
-    ]
-    self._ee_site_id = model.site('arm/grip/cell_grasp').id
+  def _build_demo_schedule(self, model: mujoco.MjModel) -> None:
+    """Build 8-DOF (X-rail + motorized Z-lift + 6-DOF arm) schedule & ghost curve."""
+    wp = self._waypoints
+    segs: list[tuple] = []
 
-    q_home = np.radians([12.0, -76.0, 98.0, -112.0, -90.0, 0.0])
-    # Solve IK for realistic prep-table -> transit -> oven-mouth -> rail#2 insert poses
-    q_prep = _solve_arm_ik(
-        model,
-        self._arm_jnt_ids,
-        self._ee_site_id,
-        np.radians([125.0, -72.0, 96.0, -114.0, -90.0, 35.0]),
-        np.array([PREP_TRAY_WORLD[0] + 0.14, PREP_TRAY_WORLD[1] - 0.14, 0.94]),
-        target_xdir=np.array([-0.55, 0.83, 0.0]),
-    )
-    q_transit = _solve_arm_ik(
-        model,
-        self._arm_jnt_ids,
-        self._ee_site_id,
-        np.radians([68.0, -68.0, 82.0, -104.0, -90.0, -20.0]),
-        np.array([0.04, -0.34, 1.24]),
-        target_xdir=np.array([0.10, 0.99, 0.0]),
-    )
-    q_mouth = _solve_arm_ik(
-        model,
-        self._arm_jnt_ids,
-        self._ee_site_id,
-        np.radians([22.0, -78.0, 96.0, -108.0, -90.0, -68.0]),
-        np.array([OVEN_RAIL2_WORLD[0], OVEN_RAIL2_WORLD[1] - 0.44, OVEN_RAIL2_WORLD[2] + 0.02]),
-        target_xdir=np.array([0.0, 1.0, 0.0]),
-    )
-    q_insert = _solve_arm_ik(
-        model,
-        self._arm_jnt_ids,
-        self._ee_site_id,
-        q_mouth,
-        np.array([OVEN_RAIL2_WORLD[0], OVEN_RAIL2_WORLD[1] - 0.16, OVEN_RAIL2_WORLD[2] + 0.02]),
-        target_xdir=np.array([0.0, 1.0, 0.0]),
-    )
+    if self.mount_mode == 'ceiling_rail':
+      rx_prep, l_prep, q_prep = wp['prep_table']
+      _, l_prep_app, q_prep_app = wp['prep_approach']
+      rx_oven, l_oven, q_oven_mouth = wp['oven_mouth']
+      _, l_oven_ins, q_oven_ins = wp['oven_insert']
+      rx_rack, l_rack, q_rack = wp['cooling_rack']
+      _, l_rack_app, q_rack_app = wp['rack_approach']
+      _, l_stow, q_stow = wp['home']
 
-    self._waypoints = {
-        'home': q_home,
-        'prep_table': q_prep,
-        'transit': q_transit,
-        'oven_mouth': q_mouth,
-        'oven_insert': q_insert,
-    }
+      v_lim = float(self.rail_max_vel)
+      a_lim = float(self.rail_max_accel)
 
-    # Build a smooth 25-sample planned trajectory from Prep Table -> Transit -> Oven Mouth -> Rail #2
-    keyframes = [q_prep, q_transit, q_mouth, q_insert]
-    qs: list[np.ndarray] = []
-    segs = len(keyframes) - 1
-    per_seg = 8
-    for s in range(segs):
-      qa, qb = keyframes[s], keyframes[s + 1]
-      for k in range(per_seg):
-        u = k / float(per_seg)
-        # Smoothstep easing
-        su = u * u * (3.0 - 2.0 * u)
-        qs.append((1.0 - su) * qa + su * qb)
-    qs.append(keyframes[-1].copy())
-    self._planned_qs = qs
+      if self.rail_mode == 'sequential':
+        t_p2o = _rail_segment_duration(rx_oven - rx_prep, v_lim, a_lim)
+        t_o2r = _rail_segment_duration(rx_rack - rx_oven, v_lim, a_lim)
+        t_r2p = _rail_segment_duration(rx_prep - rx_rack, v_lim, a_lim)
+        segs = [
+            ('Prep: Deploy Mast & Lower', 2.0, rx_prep, rx_prep, l_stow, l_prep_app, q_stow, q_prep_app, True),
+            ('Prep: Stage Tray', 1.1, rx_prep, rx_prep, l_prep_app, l_prep, q_prep_app, q_prep, True),
+            ('Prep: Retract Clear', 1.0, rx_prep, rx_prep, l_prep, l_prep_app, q_prep, q_prep_app, True),
+            ('Prep: Stow Mast to Ceiling', 2.0, rx_prep, rx_prep, l_prep_app, l_stow, q_prep_app, q_stow, True),
+            ('Rail Index: Prep -> Oven (Stowed)', t_p2o, rx_prep, rx_oven, l_stow, l_stow, q_stow, q_stow, False),
+            ('Oven: Lower Mast to Mouth', 2.0, rx_oven, rx_oven, l_stow, l_oven, q_stow, q_oven_mouth, True),
+            ('Oven: Insert Rail #2', 1.4, rx_oven, rx_oven, l_oven, l_oven_ins, q_oven_mouth, q_oven_ins, True),
+            ('Oven: Retract to Mouth', 1.3, rx_oven, rx_oven, l_oven_ins, l_oven, q_oven_ins, q_oven_mouth, True),
+            ('Oven: Stow Mast to Ceiling', 2.0, rx_oven, rx_oven, l_oven, l_stow, q_oven_mouth, q_stow, True),
+            ('Rail Index: Oven -> Rack (Stowed)', t_o2r, rx_oven, rx_rack, l_stow, l_stow, q_stow, q_stow, False),
+            ('Rack: Lower Mast to Slot #7', 1.9, rx_rack, rx_rack, l_stow, l_rack_app, q_stow, q_rack_app, True),
+            ('Rack: Place Slot #7', 1.2, rx_rack, rx_rack, l_rack_app, l_rack, q_rack_app, q_rack, True),
+            ('Rack: Retract Clear', 1.0, rx_rack, rx_rack, l_rack, l_rack_app, q_rack, q_rack_app, True),
+            ('Rack: Stow Mast to Ceiling', 1.9, rx_rack, rx_rack, l_rack_app, l_stow, q_rack_app, q_stow, True),
+            ('Rail Return: Rack -> Prep (Stowed)', t_r2p, rx_rack, rx_prep, l_stow, l_stow, q_stow, q_stow, False),
+        ]
+      else:
+        t_p2o = max(2.0, _rail_segment_duration(rx_oven - rx_prep, v_lim, a_lim))
+        t_o2r = max(1.8, _rail_segment_duration(rx_rack - rx_oven, v_lim, a_lim))
+        t_r2p = max(2.4, _rail_segment_duration(rx_prep - rx_rack, v_lim, a_lim))
+        segs = [
+            ('Prep: Retract Clear', 0.9, rx_prep, rx_prep, l_prep, l_prep_app, q_prep, q_prep_app, True),
+            ('Coordinated: Prep -> Oven', t_p2o, rx_prep, rx_oven, l_prep_app, l_oven, q_prep_app, q_oven_mouth, False),
+            ('Oven: Insert Rail #2', 1.3, rx_oven, rx_oven, l_oven, l_oven_ins, q_oven_mouth, q_oven_ins, True),
+            ('Oven: Retract to Mouth', 1.2, rx_oven, rx_oven, l_oven_ins, l_oven, q_oven_ins, q_oven_mouth, True),
+            ('Coordinated: Oven -> Rack', t_o2r, rx_oven, rx_rack, l_oven, l_rack_app, q_oven_mouth, q_rack_app, False),
+            ('Rack: Place Slot #7', 1.0, rx_rack, rx_rack, l_rack_app, l_rack, q_rack_app, q_rack, True),
+            ('Rack: Retract Clear', 0.9, rx_rack, rx_rack, l_rack, l_rack_app, q_rack, q_rack_app, True),
+            ('Coordinated: Rack -> Prep', t_r2p, rx_rack, rx_prep, l_rack_app, l_prep_app, q_rack_app, q_prep_app, False),
+            ('Prep: Stage Tray', 0.9, rx_prep, rx_prep, l_prep_app, l_prep, q_prep_app, q_prep, True),
+        ]
+    else:
+      _, _, q_prep = wp['prep_table']
+      _, _, q_transit = wp['transit']
+      _, _, q_mouth = wp['oven_mouth']
+      _, _, q_insert = wp['oven_insert']
+      segs = [
+          ('Pedestal: Prep -> Transit', 2.4, 0.0, 0.0, 0.0, 0.0, q_prep, q_transit, True),
+          ('Pedestal: Transit -> Oven Mouth', 2.2, 0.0, 0.0, 0.0, 0.0, q_transit, q_mouth, True),
+          ('Pedestal: Oven Rail #2 Insert', 1.6, 0.0, 0.0, 0.0, 0.0, q_mouth, q_insert, True),
+          ('Pedestal: Oven Retract', 1.6, 0.0, 0.0, 0.0, 0.0, q_insert, q_mouth, True),
+          ('Pedestal: Oven -> Transit', 2.0, 0.0, 0.0, 0.0, 0.0, q_mouth, q_transit, True),
+          ('Pedestal: Transit -> Prep', 2.2, 0.0, 0.0, 0.0, 0.0, q_transit, q_prep, True),
+      ]
 
-    # Evaluate FK for every planned trajectory sample to build ghost overlay geometry
+    self._schedule = segs
+    self._schedule_total_s = sum(s[1] for s in segs)
+
     d_fk = mujoco.MjData(model)
     ee_pts: list[tuple[float, float, float]] = []
     ee_mats: list[tuple[float, ...]] = []
     arm_pts: list[list[tuple[float, float, float]]] = []
-    for q in qs:
+    car_pts: list[tuple[float, float, float]] = []
+    n_samples = 72
+    for idx in range(n_samples):
+      t = (idx / float(n_samples - 1)) * self._schedule_total_s
+      rx, _, _, lx, _, q, _, _, _ = self._sample_schedule(t)
+      if self._rail_qpos_adr >= 0:
+        d_fk.qpos[self._rail_qpos_adr] = rx
+      if self._lift_jnt_ids:
+        per_s = lx / float(len(self._lift_jnt_ids))
+        for ljid in self._lift_jnt_ids:
+          d_fk.qpos[int(model.jnt_qposadr[ljid])] = per_s
       for k, jid in enumerate(self._arm_jnt_ids):
         d_fk.qpos[int(model.jnt_qposadr[jid])] = q[k]
       mujoco.mj_kinematics(model, d_fk)
       ee_pts.append(tuple(float(v) for v in d_fk.site_xpos[self._ee_site_id]))
       ee_mats.append(tuple(float(v) for v in d_fk.site_xmat[self._ee_site_id]))
-      arm_pts.append([
-          tuple(float(v) for v in d_fk.xpos[bid]) for bid in self._arm_body_ids
-      ] + [ee_pts[-1]])
+      arm_pts.append(
+          [tuple(float(v) for v in d_fk.xpos[bid]) for bid in self._arm_body_ids]
+          + [ee_pts[-1]]
+      )
+      if self._rail_qpos_adr >= 0:
+        car_pts.append((float(rx), float(self.rail_y_m), float(self.rail_height_m) - float(lx)))
+
     self._planned_ee_pts = ee_pts
     self._planned_ee_mats = ee_mats
     self._planned_arm_pts = arm_pts
+    self._planned_carriage_pts = car_pts
+
+  def _sample_schedule(
+      self, t_mod: float
+  ) -> tuple[float, float, float, float, float, np.ndarray, np.ndarray, str, bool]:
+    """Evaluate (rx, rv, ra, lift_m, lift_v, q, qd, label, rail_locked) at t."""
+    acc_t = 0.0
+    for label, dur, rx0, rx1, l0, l1, q0, q1, locked in self._schedule:
+      if t_mod <= acc_t + dur or label == self._schedule[-1][0]:
+        u = (t_mod - acc_t) / max(1e-6, dur)
+        s, ds, d2s = _quintic(u)
+        rx = rx0 + (rx1 - rx0) * s
+        rv = (rx1 - rx0) * ds / max(1e-6, dur)
+        ra = (rx1 - rx0) * d2s / max(1e-6, dur * dur)
+        lx = l0 + (l1 - l0) * s
+        lv = (l1 - l0) * ds / max(1e-6, dur)
+        q = q0 + (q1 - q0) * s
+        qd = (q1 - q0) * ds / max(1e-6, dur)
+        return rx, rv, ra, lx, lv, q, qd, label, locked
+      acc_t += dur
+    last = self._schedule[-1]
+    return last[3], 0.0, 0.0, last[5], 0.0, last[7].copy(), np.zeros_like(last[7]), last[0], last[8]
+
+  def _init_kinematics_and_plan(self, model: mujoco.MjModel) -> None:
+    """Resolve joint/lift/site IDs and compute smooth IK poses for lineup or workcell."""
+    self._lineup_arms = []
+    self._arm_jnt_ids = []
+    self._arm_act_ids = []
+    self._arm_dof_adrs = []
+    self._arm_body_ids = []
+    self._lift_jnt_ids = []
+    self._lift_act_ids = []
+    self._lift_dof_adrs = []
+    self._clamp_act_ids = []
+    self._rail_jnt_id = -1
+    self._rail_act_id = -1
+    self._rail_qpos_adr = -1
+    self._rail_dof_adr = -1
+    self._ee_site_id = -1
+    self._planned_ee_pts = []
+    self._planned_ee_mats = []
+    self._planned_arm_pts = []
+    self._planned_carriage_pts = []
+    self._schedule = []
+
+    if self.scene_mode == 'finish_lineup':
+      slugs = (
+          MIXED_FLEET_SLUGS
+          if self.robot_model == 'mixed_fleet'
+          else (self.robot_model, self.robot_model, self.robot_model)
+      )
+      ry = float(self.rail_y_m)
+      zm = float(self.rail_height_m)
+      for idx, ((_, x_pos, _), slug) in enumerate(zip(LINEUP_STATIONS, slugs)):
+        rdef = ROBOT_DEFS[slug]
+        prefix = f'arm{idx}/'
+        mp = f'lineup_{idx}_'
+        jids = [model.joint(f'{prefix}{j}').id for j in rdef.joints]
+        aids = [model.actuator(f'arm{idx}_j{k + 1}_act').id for k in range(6)]
+        dofs = [int(model.jnt_dofadr[j]) for j in jids]
+        body_ids = [model.body(f'{prefix}{b}').id for b in rdef.bodies]
+        lift_jids = [model.joint(f'{mp}lift_s{s}_slide').id for s in (1, 2, 3)]
+        lift_aids = [model.actuator(f'{mp}lift_s{s}_act').id for s in (1, 2, 3)]
+        lift_dofs = [int(model.jnt_dofadr[j]) for j in lift_jids]
+        site_id = model.site(f'{prefix}grip/cell_grasp').id
+        self._clamp_act_ids.append(model.actuator(f'{prefix}grip/clamp_servo').id)
+        seeds = [np.radians(s) for s in rdef.inv_seeds_deg]
+
+        # Working lift extension lowers flange from ceiling (zm) to rdef.work_flange_z_m
+        work_lift = float(np.clip(zm - rdef.work_flange_z_m, 0.0, LIFT_MAX_M))
+        work_flange_z = zm - work_lift
+        z_drop = 0.84 if slug in ('universal-robots-ur5e', 'fanuc-crx10ial') else 0.94
+        reach_z = max(1.28 if slug == 'fanuc-crx10ial' else 1.20, work_flange_z - z_drop)
+        reach_y = ry + (0.38 if slug == 'fanuc-crx10ial' else 0.42)
+        x_tgt = x_pos - 0.04 if slug == 'fanuc-crx10ial' else x_pos - 0.07
+
+        q_a = _solve_arm_ik(
+            model,
+            jids,
+            site_id,
+            seeds,
+            np.array([x_tgt, reach_y - 0.08, reach_z + 0.12]),
+            target_xdir=np.array([0.0, 1.0, 0.0]),
+            lift_jnt_ids=lift_jids,
+            lift_ext_m=work_lift,
+            arm_prefix=prefix,
+        )
+        q_b = _solve_arm_ik(
+            model,
+            jids,
+            site_id,
+            [q_a, *seeds],
+            np.array([x_tgt, reach_y + 0.04, reach_z]),
+            target_xdir=np.array([0.0, 1.0, 0.0]),
+            lift_jnt_ids=lift_jids,
+            lift_ext_m=work_lift,
+            ref_q=q_a,
+            arm_prefix=prefix,
+        )
+        q_stow = np.radians(rdef.stow_deg)
+        self._lineup_arms.append(
+            (jids, aids, dofs, lift_jids, lift_aids, lift_dofs, body_ids, q_stow, q_a, q_b, work_lift)
+        )
+        if idx == 1:
+          self._arm_jnt_ids = jids
+          self._arm_act_ids = aids
+          self._arm_dof_adrs = dofs
+          self._arm_body_ids = body_ids
+          self._lift_jnt_ids = lift_jids
+          self._lift_act_ids = lift_aids
+          self._lift_dof_adrs = lift_dofs
+          self._ee_site_id = site_id
+      return
+
+    # Single-arm Active Workcell mode
+    slug = 'fairino-fr10' if self.robot_model == 'mixed_fleet' else self.robot_model
+    self._active_rdef_slug = slug
+    rdef = ROBOT_DEFS[slug]
+    self._arm_jnt_ids = [model.joint(f'arm/{j}').id for j in rdef.joints]
+    self._arm_act_ids = [model.actuator(f'arm_j{i}_act').id for i in range(1, 7)]
+    self._arm_dof_adrs = [int(model.jnt_dofadr[j]) for j in self._arm_jnt_ids]
+    self._arm_body_ids = [model.body(f'arm/{b}').id for b in rdef.bodies]
+    self._ee_site_id = model.site('arm/grip/cell_grasp').id
+    self._clamp_act_ids = [model.actuator('arm/grip/clamp_servo').id]
+
+    rail_jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, 'gantry_rail_slide')
+    self._rail_jnt_id = int(rail_jid)
+    if rail_jid >= 0:
+      self._rail_act_id = model.actuator('gantry_rail_act').id
+      self._rail_qpos_adr = int(model.jnt_qposadr[rail_jid])
+      self._rail_dof_adr = int(model.jnt_dofadr[rail_jid])
+      self._lift_jnt_ids = [model.joint(f'gantry_lift_s{s}_slide').id for s in (1, 2, 3)]
+      self._lift_act_ids = [model.actuator(f'gantry_lift_s{s}_act').id for s in (1, 2, 3)]
+      self._lift_dof_adrs = [int(model.jnt_dofadr[j]) for j in self._lift_jnt_ids]
+
+    if self.mount_mode == 'ceiling_rail':
+      inv_seeds = [np.radians(s) for s in rdef.inv_seeds_deg]
+      zm = float(self.rail_height_m)
+      # Motorized Z-lift automatically lowers each cobot to its optimal height per station!
+      lift_oven = float(np.clip(zm - rdef.work_flange_z_m, 0.0, LIFT_MAX_M))
+      lift_prep = float(np.clip(zm - (rdef.work_flange_z_m - 0.08), 0.0, LIFT_MAX_M))
+      lift_rack = float(np.clip(zm - (rdef.work_flange_z_m + 0.04), 0.0, LIFT_MAX_M))
+      lift_stow = 0.0
+
+      rx_oven = STATION_RAIL_X['oven']
+      q_insert = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          inv_seeds,
+          np.array([OVEN_RAIL2_WORLD[0], OVEN_RAIL2_WORLD[1] - 0.16, OVEN_RAIL2_WORLD[2] + 0.02]),
+          target_xdir=np.array([0.0, 1.0, 0.0]),
+          rail_jnt_id=self._rail_jnt_id,
+          rail_x=rx_oven,
+          lift_jnt_ids=self._lift_jnt_ids,
+          lift_ext_m=lift_oven,
+      )
+      q_mouth = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          [q_insert, *inv_seeds],
+          np.array([OVEN_RAIL2_WORLD[0], OVEN_RAIL2_WORLD[1] - 0.44, OVEN_RAIL2_WORLD[2] + 0.02]),
+          target_xdir=np.array([0.0, 1.0, 0.0]),
+          rail_jnt_id=self._rail_jnt_id,
+          rail_x=rx_oven,
+          lift_jnt_ids=self._lift_jnt_ids,
+          lift_ext_m=lift_oven,
+          ref_q=q_insert,
+      )
+      q_stow = np.radians(rdef.stow_deg)
+
+      rx_prep = STATION_RAIL_X['prep']
+      q_prep = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          [q_insert, q_mouth, *inv_seeds],
+          np.array([PREP_TRAY_WORLD[0], PREP_TRAY_WORLD[1] - 0.04, 0.97]),
+          target_xdir=np.array([0.0, 1.0, 0.0]),
+          rail_jnt_id=self._rail_jnt_id,
+          rail_x=rx_prep,
+          lift_jnt_ids=self._lift_jnt_ids,
+          lift_ext_m=lift_prep,
+          ref_q=q_insert,
+      )
+      q_prep_app = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          [q_prep, q_mouth, *inv_seeds],
+          np.array([PREP_TRAY_WORLD[0], PREP_TRAY_WORLD[1] - 0.16, 1.12]),
+          target_xdir=np.array([0.0, 1.0, 0.0]),
+          rail_jnt_id=self._rail_jnt_id,
+          rail_x=rx_prep,
+          lift_jnt_ids=self._lift_jnt_ids,
+          lift_ext_m=lift_prep,
+          ref_q=q_prep,
+      )
+
+      rx_rack = STATION_RAIL_X['rack']
+      q_rack = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          [q_insert, q_mouth, *inv_seeds],
+          np.array([COOLING_SLOT7_WORLD[0], COOLING_SLOT7_WORLD[1] - 0.06, COOLING_SLOT7_WORLD[2] + 0.02]),
+          target_xdir=np.array([0.0, 1.0, 0.0]),
+          rail_jnt_id=self._rail_jnt_id,
+          rail_x=rx_rack,
+          lift_jnt_ids=self._lift_jnt_ids,
+          lift_ext_m=lift_rack,
+          ref_q=q_insert,
+      )
+      q_rack_app = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          [q_rack, q_mouth, *inv_seeds],
+          np.array([COOLING_SLOT7_WORLD[0], COOLING_SLOT7_WORLD[1] - 0.36, COOLING_SLOT7_WORLD[2] + 0.02]),
+          target_xdir=np.array([0.0, 1.0, 0.0]),
+          rail_jnt_id=self._rail_jnt_id,
+          rail_x=rx_rack,
+          lift_jnt_ids=self._lift_jnt_ids,
+          lift_ext_m=lift_rack,
+          ref_q=q_rack,
+      )
+
+      self._waypoints = {
+          'home': (rx_oven, lift_stow, q_stow),
+          'prep_approach': (rx_prep, lift_prep, q_prep_app),
+          'prep_table': (rx_prep, lift_prep, q_prep),
+          'transit': (0.0, lift_stow, q_stow),
+          'oven_mouth': (rx_oven, lift_oven, q_mouth),
+          'oven_insert': (rx_oven, lift_oven, q_insert),
+          'rack_approach': (rx_rack, lift_rack, q_rack_app),
+          'cooling_rack': (rx_rack, lift_rack, q_rack),
+      }
+    else:
+      q_home = np.radians(rdef.home_ped_deg)
+      ped_seeds = [np.radians(s) for s in rdef.ped_seeds_deg]
+      q_mouth = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          ped_seeds,
+          np.array([OVEN_RAIL2_WORLD[0], OVEN_RAIL2_WORLD[1] - 0.44, OVEN_RAIL2_WORLD[2] + 0.02]),
+          target_xdir=np.array([0.0, 1.0, 0.0]),
+      )
+      q_insert = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          [q_mouth, *ped_seeds],
+          np.array([OVEN_RAIL2_WORLD[0], OVEN_RAIL2_WORLD[1] - 0.16, OVEN_RAIL2_WORLD[2] + 0.02]),
+          target_xdir=np.array([0.0, 1.0, 0.0]),
+          ref_q=q_mouth,
+      )
+      q_transit = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          [q_mouth, *ped_seeds],
+          np.array([-0.04, -0.34, 1.48]),
+          target_xdir=np.array([0.10, 0.99, 0.0]),
+          ref_q=q_mouth,
+      )
+      q_prep = _solve_arm_ik(
+          model,
+          self._arm_jnt_ids,
+          self._ee_site_id,
+          [q_transit, *ped_seeds],
+          np.array([PREP_TRAY_WORLD[0] + 0.18, PREP_TRAY_WORLD[1] - 0.22, 1.08]),
+          target_xdir=np.array([-0.45, 0.89, 0.0]),
+          ref_q=q_transit,
+      )
+      self._waypoints = {
+          'home': (0.0, 0.0, q_home),
+          'prep_table': (0.0, 0.0, q_prep),
+          'transit': (0.0, 0.0, q_transit),
+          'oven_mouth': (0.0, 0.0, q_mouth),
+          'oven_insert': (0.0, 0.0, q_insert),
+          'cooling_rack': (0.0, 0.0, q_home),
+      }
+
+    self._build_demo_schedule(model)
 
   def _stage_tray(self, model: mujoco.MjModel, data: mujoco.MjData, target: str) -> None:
     jid = model.joint('tray/tray_free').id
@@ -1063,6 +2068,39 @@ class SimPlugin(plugin.SimPlugin):
     data.qpos[qadr + 3 : qadr + 7] = (1.0, 0.0, 0.0, 0.0)
     data.qvel[dadr : dadr + 6] = 0.0
     mujoco.mj_forward(model, data)
+
+  def _lineup_target_lifts(self, sim_time: float) -> tuple[float, float, float]:
+    """Compute per-arm target Z-lift extensions (m) for the 3 lineup cobots."""
+    if not self._lineup_arms:
+      return (0.0, 0.0, 0.0)
+    works = [arm[10] for arm in self._lineup_arms]
+    if self.lineup_motion == 'all_stowed':
+      return (0.0, 0.0, 0.0)
+    if self.lineup_motion == 'all_deployed':
+      return (works[0], works[1], works[2])
+    if self.lineup_motion == 'staggered':
+      # Left: Stowed cleanly at ceiling | Mid: Half-extended | Right: Full working depth!
+      return (0.0, works[1] * 0.65, works[2])
+    if self.lineup_motion == 'cycle_stow':
+      # Smooth phased stow <-> deploy cycle across the 3 arms
+      period = 11.0
+      out = []
+      for idx in range(3):
+        phase = ((sim_time + idx * 1.8) % period) / period
+        if phase < 0.25:
+          u = phase / 0.25
+          s, _, _ = _quintic(u)
+          out.append(works[idx] * s)
+        elif phase < 0.55:
+          out.append(works[idx])
+        elif phase < 0.80:
+          u = (phase - 0.55) / 0.25
+          s, _, _ = _quintic(u)
+          out.append(works[idx] * (1.0 - s))
+        else:
+          out.append(0.0)
+      return (out[0], out[1], out[2])
+    return tuple(float(np.clip(v, 0.0, LIFT_MAX_M)) for v in self.lineup_lifts_m)
 
   @messages.handler
   def on_load_model(self, event: messages.LoadModelEvent) -> bool:
@@ -1081,14 +2119,42 @@ class SimPlugin(plugin.SimPlugin):
   def on_post_model(self, event: messages.PostModelEvent) -> None:
     model, data = event.model, event.data
     self._init_kinematics_and_plan(model)
-    # Initialize arm near home pose if starting from zeros
-    arm_q = [data.qpos[int(model.jnt_qposadr[j])] for j in self._arm_jnt_ids]
-    if np.linalg.norm(arm_q) < 1e-4:
-      q0 = self._waypoints['home']
-      for k, jid in enumerate(self._arm_jnt_ids):
-        data.qpos[int(model.jnt_qposadr[jid])] = q0[k]
-      data.qpos[int(model.jnt_qposadr[model.joint('oven/mbco4_door_hinge').id])] = math.radians(self.door_deg)
+
+    data.qpos[int(model.jnt_qposadr[model.joint('oven/mbco4_door_hinge').id])] = math.radians(self.door_deg)
+    if self.scene_mode == 'finish_lineup':
+      targets = self._lineup_target_lifts(float(data.time))
+      self._lineup_lift_cmds = list(targets)
+      for idx, arm in enumerate(self._lineup_arms):
+        jids, _, _, lift_jids, _, _, _, q_stow, q_a, _, work_lift = arm
+        l_ext = targets[idx]
+        per_s = l_ext / float(len(lift_jids))
+        for ljid in lift_jids:
+          data.qpos[int(model.jnt_qposadr[ljid])] = per_s
+        blend = float(np.clip((l_ext - 0.04) / 0.20, 0.0, 1.0))
+        s_init, _, _ = _quintic(blend)
+        q_init = (1.0 - s_init) * q_stow + s_init * q_a
+        for k, jid in enumerate(jids):
+          data.qpos[int(model.jnt_qposadr[jid])] = q_init[k]
       mujoco.mj_forward(model, data)
+    else:
+      rx0, l0, q0 = self._waypoints['oven_mouth' if self.mount_mode == 'ceiling_rail' else 'home']
+      arm_q = [data.qpos[int(model.jnt_qposadr[j])] for j in self._arm_jnt_ids]
+      if self._rail_qpos_adr >= 0 and abs(data.qpos[self._rail_qpos_adr]) < 1e-5:
+        data.qpos[self._rail_qpos_adr] = rx0
+      if self._lift_jnt_ids:
+        cur_l = sum(float(data.qpos[int(model.jnt_qposadr[j])]) for j in self._lift_jnt_ids)
+        if cur_l < 1e-5 and l0 > 0.0:
+          for ljid in self._lift_jnt_ids:
+            data.qpos[int(model.jnt_qposadr[ljid])] = l0 / float(len(self._lift_jnt_ids))
+        self._lift_cmd_m = sum(float(data.qpos[int(model.jnt_qposadr[j])]) for j in self._lift_jnt_ids)
+      if np.linalg.norm(arm_q) < 1e-4:
+        for k, jid in enumerate(self._arm_jnt_ids):
+          data.qpos[int(model.jnt_qposadr[jid])] = q0[k]
+      mujoco.mj_forward(model, data)
+      if self._rail_qpos_adr >= 0:
+        self._rail_cmd_x = float(data.qpos[self._rail_qpos_adr])
+        self._rail_cmd_v = 0.0
+
     if self._pending_tray_stage:
       self._stage_tray(model, data, self._pending_tray_stage)
       self._pending_tray_stage = None
@@ -1097,6 +2163,27 @@ class SimPlugin(plugin.SimPlugin):
   @messages.handler
   def on_hot_reload(self, event: messages.HotReloadEvent) -> None:
     if self in event.plugins:
+      self.handle.reload()
+
+  @messages.handler
+  def on_gantry_config(self, snapshot: user_messages.GantryConfig) -> None:
+    changed = (
+        snapshot.scene_mode != self.scene_mode
+        or snapshot.robot_model != self.robot_model
+        or snapshot.cobot_finish != self.cobot_finish
+        or snapshot.gantry_finish != self.gantry_finish
+        or snapshot.mount_mode != self.mount_mode
+        or abs(snapshot.rail_height_m - self.rail_height_m) > 1e-4
+        or abs(snapshot.rail_y_m - self.rail_y_m) > 1e-4
+    )
+    self.scene_mode = snapshot.scene_mode
+    self.robot_model = snapshot.robot_model
+    self.cobot_finish = snapshot.cobot_finish
+    self.gantry_finish = snapshot.gantry_finish
+    self.mount_mode = snapshot.mount_mode
+    self.rail_height_m = float(np.clip(snapshot.rail_height_m, 2.35, 2.80))
+    self.rail_y_m = float(np.clip(snapshot.rail_y_m, -0.96, -0.70))
+    if changed:
       self.handle.reload()
 
   @messages.handler
@@ -1113,6 +2200,11 @@ class SimPlugin(plugin.SimPlugin):
 
   @messages.handler
   def on_workcell_control(self, snapshot: user_messages.WorkcellControl) -> None:
+    sched_dirty = (
+        snapshot.rail_mode != self.rail_mode
+        or abs(snapshot.rail_max_accel - self.rail_max_accel) > 1e-3
+        or abs(snapshot.rail_max_vel - self.rail_max_vel) > 1e-3
+    )
     self.door_deg = snapshot.door_deg
     self.handle_deg = snapshot.handle_deg
     self.fan_rad_s = snapshot.fan_rad_s
@@ -1122,6 +2214,24 @@ class SimPlugin(plugin.SimPlugin):
     self.clamp_open_mm = snapshot.clamp_open_mm
     self.show_ghost_path = snapshot.show_ghost_path
     self.ghost_progress = snapshot.ghost_progress
+    self.rail_mode = snapshot.rail_mode
+    self.rail_max_accel = float(np.clip(snapshot.rail_max_accel, 0.15, 2.50))
+    self.rail_max_vel = float(np.clip(snapshot.rail_max_vel, 0.10, 1.20))
+    self.manual_rail_x = float(
+        np.clip(snapshot.manual_rail_x, RAIL_TRAVEL_RANGE[0], RAIL_TRAVEL_RANGE[1])
+    )
+    self.manual_lift_m = float(np.clip(snapshot.manual_lift_m, 0.0, LIFT_MAX_M))
+    self.lineup_motion = snapshot.lineup_motion
+    self.lineup_lifts_m = tuple(
+        float(np.clip(v, 0.0, LIFT_MAX_M)) for v in snapshot.lineup_lifts_m
+    )
+    if (
+        sched_dirty
+        and self.scene_mode == 'workcell'
+        and self.handle.model is not None
+        and self._waypoints
+    ):
+      self._build_demo_schedule(self.handle.model)
 
   @messages.handler
   def on_stage_tray(self, event: user_messages.StageTrayEvent) -> None:
@@ -1150,51 +2260,191 @@ class SimPlugin(plugin.SimPlugin):
     SCENE_XML.write_text(self.spec.to_xml(), encoding='utf-8')
     self.handle.dispatch(messages.LoadModelEvent(path=str(SCENE_XML)))
 
+  def _step_rail_limiter(self, target_x: float, dt: float) -> tuple[float, float, bool]:
+    """Online acceleration- and velocity-limited rail command tracker."""
+    err = target_x - self._rail_cmd_x
+    if abs(err) < 5e-4 and abs(self._rail_cmd_v) < 5e-3:
+      self._rail_cmd_x = target_x
+      self._rail_cmd_v = 0.0
+      return target_x, 0.0, True
+
+    a_lim = float(self.rail_max_accel)
+    v_lim = float(self.rail_max_vel)
+    v_des = math.copysign(min(v_lim, math.sqrt(2.0 * a_lim * abs(err))), err)
+    dv = v_des - self._rail_cmd_v
+    max_dv = a_lim * dt
+    a_cmd = float(np.clip(dv, -max_dv, max_dv)) / max(1e-6, dt)
+    self._rail_cmd_v += a_cmd * dt
+    self._rail_cmd_x = float(
+        np.clip(
+            self._rail_cmd_x + self._rail_cmd_v * dt,
+            RAIL_TRAVEL_RANGE[0],
+            RAIL_TRAVEL_RANGE[1],
+        )
+    )
+    return self._rail_cmd_x, a_cmd, False
+
+  def _drive_lift_stages(
+      self,
+      data: mujoco.MjData,
+      lift_aids: list[int],
+      lift_dofs: list[int],
+      lift_target_m: float,
+      lift_vel_m_s: float = 0.0,
+  ) -> None:
+    """Drive 3 nested telescoping stages evenly with gravity + velocity feedforward."""
+    n = max(1, len(lift_aids))
+    per_pos = float(np.clip(lift_target_m, 0.0, LIFT_MAX_M)) / float(n)
+    per_vel = float(lift_vel_m_s) / float(n)
+    for aid, dof in zip(lift_aids, lift_dofs):
+      ff = (float(data.qfrc_bias[dof]) + LIFT_SERVO_KV * per_vel) / LIFT_SERVO_KP
+      data.ctrl[aid] = float(np.clip(per_pos + ff, -0.25, LIFT_STAGE_STROKE + 0.25))
+
   @messages.handler
   def on_pre_step(self, event: messages.PreStepEvent) -> None:
     model, data = event.model, event.data
-    if not self._arm_act_ids:
-      return
-
+    dt = float(model.opt.timestep)
     if self._pending_tray_stage is not None:
       self._stage_tray(model, data, self._pending_tray_stage)
       self._pending_tray_stage = None
 
-    # Drive Maruzen MBCO-4ME oven actuators
     data.ctrl[model.actuator('oven_door_act').id] = math.radians(self.door_deg)
     data.ctrl[model.actuator('oven_handle_act').id] = math.radians(self.handle_deg)
     data.ctrl[model.actuator('oven_fan_act').id] = float(self.fan_rad_s)
     data.ctrl[model.actuator('oven_damper_act').id] = math.radians(self.damper_deg)
-    data.ctrl[model.actuator('arm/grip/clamp_servo').id] = float(
-        self.clamp_open_mm / 1000.0
-    )
+    for caid in self._clamp_act_ids:
+      data.ctrl[caid] = float(self.clamp_open_mm / 1000.0)
 
-    # Compute smooth FR10 arm joint targets
-    if self.robot_mode == 'auto_demo' and self._planned_qs:
-      cycle_s = 12.0
-      phase = (data.time % cycle_s) / cycle_s
-      # Ping-pong smoothly along the planned Prep -> Transit -> Oven Mouth -> Insert trajectory
-      u = 2.0 * phase if phase <= 0.5 else 2.0 * (1.0 - phase)
-      u = u * u * (3.0 - 2.0 * u)
-      f_idx = u * (len(self._planned_qs) - 1)
-      i0 = int(math.floor(f_idx))
-      i1 = min(i0 + 1, len(self._planned_qs) - 1)
-      frac = f_idx - i0
-      q_target = (1.0 - frac) * self._planned_qs[i0] + frac * self._planned_qs[i1]
+    if self.scene_mode == 'finish_lineup':
+      if not self._lineup_arms:
+        return
+      targets = self._lineup_target_lifts(float(data.time))
+      period = 7.0
+      omega = 2.0 * math.pi / period
+      wave = 0.5 - 0.5 * math.cos(omega * float(data.time))
+      dwave = 0.5 * omega * math.sin(omega * float(data.time))
+
+      for idx, arm in enumerate(self._lineup_arms):
+        _, aids, dofs, _, lift_aids, lift_dofs, _, q_stow, q_a, q_b, work_lift = arm
+        # Smoothly slew each arm's motorized lift toward its target extension
+        cur_l = self._lineup_lift_cmds[idx]
+        step_dl = float(np.clip(targets[idx] - cur_l, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
+        new_l = float(np.clip(cur_l + step_dl, 0.0, LIFT_MAX_M))
+        self._lineup_lift_cmds[idx] = new_l
+        l_vel = step_dl / max(1e-6, dt)
+        self._drive_lift_stages(data, lift_aids, lift_dofs, new_l, l_vel)
+
+        # Blend arm posture smoothly from flat Ceiling Stow (at lift=0) -> Working pose (at lift>=0.24)
+        deploy_blend = float(np.clip((new_l - 0.04) / 0.20, 0.0, 1.0))
+        s_dep, _, _ = _quintic(deploy_blend)
+        q_work = q_a + (q_b - q_a) * wave
+        qd_work = (q_b - q_a) * dwave * s_dep
+        q_t = (1.0 - s_dep) * q_stow + s_dep * q_work
+        for k, aid in enumerate(aids):
+          kp, kv, _ = ARM_SERVO_SPECS[k]
+          ff = (float(data.qfrc_bias[dofs[k]]) + kv * float(qd_work[k])) / kp
+          data.ctrl[aid] = float(q_t[k] + ff)
+
+      self._last_rail_a = 0.0
+      self._last_rail_locked = True
+      mode_names = {
+          'staggered': 'Lineup: Stowed | Mid-Lift | Deployed',
+          'cycle_stow': 'Lineup: Motorized Stow <-> Deploy Cycle',
+          'all_deployed': 'Lineup: All Deployed (Working Height)',
+          'all_stowed': 'Lineup: All Stowed at Ceiling',
+          'manual': 'Lineup: Manual Per-Arm Lift Control',
+      }
+      self._last_phase_label = mode_names.get(self.lineup_motion, 'Lineup')
+      return
+
+    if not self._arm_act_ids:
+      return
+
+    qd_target = np.zeros(6, dtype=np.float64)
+    lift_target = 0.0
+    lift_vel = 0.0
+    if self.robot_mode == 'auto_demo' and self._schedule:
+      t_mod = float(data.time) % max(1e-3, self._schedule_total_s)
+      rx, rv, ra, lift_target, lift_vel, q_target, qd_target, phase_label, rail_locked = (
+          self._sample_schedule(t_mod)
+      )
+      self._rail_cmd_x = rx
+      self._rail_cmd_v = rv
+      self._lift_cmd_m = lift_target
+      self._last_rail_a = ra
+      self._last_phase_label = phase_label
+      self._last_rail_locked = rail_locked
     elif self.robot_mode in self._waypoints:
-      q_target = self._waypoints[self.robot_mode]
+      rx_goal, l_goal, q_goal = self._waypoints[self.robot_mode]
+      if self._rail_act_id >= 0:
+        # In sequential mode: stow mast up before translating rail across stations!
+        far_x = abs(rx_goal - self._rail_cmd_x) > 0.04
+        if self.rail_mode == 'sequential' and far_x and self._lift_cmd_m > 0.04:
+          # Retract lift & fold flat first
+          dl = float(np.clip(0.0 - self._lift_cmd_m, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
+          self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, LIFT_MAX_M))
+          lift_target, lift_vel = self._lift_cmd_m, dl / max(1e-6, dt)
+          rx, ra, locked = self._rail_cmd_x, 0.0, True
+          q_target = self._waypoints['home'][2]
+          self._last_phase_label = f'Stowing Mast Before Rail Move'
+        elif self.rail_mode == 'sequential' and far_x:
+          rx, ra, locked = self._step_rail_limiter(rx_goal, dt)
+          lift_target, lift_vel = self._lift_cmd_m, 0.0
+          q_target = self._waypoints['home'][2]
+          self._last_phase_label = f'Indexing Rail -> {self.robot_mode}'
+        else:
+          rx, ra, locked = self._step_rail_limiter(rx_goal, dt)
+          dl = float(np.clip(l_goal - self._lift_cmd_m, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
+          self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, LIFT_MAX_M))
+          lift_target, lift_vel = self._lift_cmd_m, dl / max(1e-6, dt)
+          q_target = q_goal
+          self._last_phase_label = (
+              'Stowed at Ceiling' if self.robot_mode == 'home' else f'Station: {self.robot_mode}'
+          )
+        self._last_rail_a = ra
+        self._last_rail_locked = locked
+      else:
+        rx = 0.0
+        q_target = q_goal
+        self._last_rail_a = 0.0
+        self._last_rail_locked = True
+        self._last_phase_label = f'Station: {self.robot_mode}'
     else:
       q_target = np.radians(self.manual_joints_deg)
+      if self._rail_act_id >= 0:
+        rx, ra, locked = self._step_rail_limiter(self.manual_rail_x, dt)
+        dl = float(np.clip(self.manual_lift_m - self._lift_cmd_m, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
+        self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, LIFT_MAX_M))
+        lift_target, lift_vel = self._lift_cmd_m, dl / max(1e-6, dt)
+        self._last_rail_a = ra
+        self._last_rail_locked = locked
+      else:
+        rx = 0.0
+        self._last_rail_a = 0.0
+        self._last_rail_locked = True
+      self._last_phase_label = 'Manual Rail + Lift + Joints'
+
+    if self._rail_act_id >= 0:
+      rail_ff = (
+          float(data.qfrc_bias[self._rail_dof_adr])
+          + RAIL_SERVO_KV * float(self._rail_cmd_v)
+      ) / RAIL_SERVO_KP
+      data.ctrl[self._rail_act_id] = float(
+          np.clip(rx + rail_ff, RAIL_TRAVEL_RANGE[0], RAIL_TRAVEL_RANGE[1])
+      )
+    if self._lift_act_ids:
+      self._drive_lift_stages(data, self._lift_act_ids, self._lift_dof_adrs, lift_target, lift_vel)
 
     for k, aid in enumerate(self._arm_act_ids):
-      data.ctrl[aid] = float(q_target[k])
+      kp, kv, _ = ARM_SERVO_SPECS[k]
+      ff = (float(data.qfrc_bias[self._arm_dof_adrs[k]]) + kv * float(qd_target[k])) / kp
+      data.ctrl[aid] = float(q_target[k] + ff)
 
   @messages.handler
   def on_post_step(self, event: messages.PostStepEvent) -> None:
     model, data = event.model, event.data
     if not self._arm_jnt_ids:
       return
-    # Throttle telemetry snapshots to ~30 Hz
     if self._last_telemetry_t >= 0.0 and abs(data.time - self._last_telemetry_t) < 0.03:
       return
     self._last_telemetry_t = float(data.time)
@@ -1218,12 +2468,47 @@ class SimPlugin(plugin.SimPlugin):
     )
     ee_pos = tuple(float(v) for v in data.site_xpos[self._ee_site_id])
 
-    # Choose ghost preview index along planned trajectory
-    if self._planned_ee_pts:
+    rail_x = float(data.qpos[self._rail_qpos_adr]) if self._rail_qpos_adr >= 0 else 0.0
+    rail_v = float(data.qvel[self._rail_dof_adr]) if self._rail_dof_adr >= 0 else 0.0
+    rail_a = float(self._last_rail_a) if self._rail_dof_adr >= 0 else 0.0
+
+    if self.scene_mode == 'finish_lineup':
+      all_aids = [aid for arm in self._lineup_arms for aid in arm[1]]
+      peak_torque = max((abs(float(data.actuator_force[a])) for a in all_aids), default=0.0)
+      arm_contacts = sum(
+          _count_arm_contacts(model, data, arm_prefix=f'arm{i}/')
+          for i in range(len(self._lineup_arms))
+      )
+      lineup_lifts = tuple(
+          sum(float(data.qpos[int(model.jnt_qposadr[j])]) for j in arm[3])
+          for arm in self._lineup_arms
+      )
+      lift_ext = lineup_lifts[1] if len(lineup_lifts) > 1 else 0.0
+      flange_z = float(self.rail_height_m) - lift_ext
+      # Lowest link Z across whichever arm is currently stowed highest (Arm 0 in staggered)
+      arm0_bids = self._lineup_arms[0][6] if self._lineup_arms else []
+      min_arm_z = min((float(data.xpos[b][2]) for b in arm0_bids), default=flange_z)
+    else:
+      peak_torque = max(abs(float(data.actuator_force[aid])) for aid in self._arm_act_ids)
+      arm_contacts = _count_arm_contacts(model, data, arm_prefix='arm/')
+      lift_ext = (
+          sum(float(data.qpos[int(model.jnt_qposadr[j])]) for j in self._lift_jnt_ids)
+          if self._lift_jnt_ids
+          else 0.0
+      )
+      flange_z = float(self.rail_height_m) - lift_ext if self._lift_jnt_ids else ARM_BASE_POS[2]
+      min_arm_z = min(
+          (float(data.xpos[b][2]) for b in self._arm_body_ids),
+          default=ee_pos[2],
+      )
+      min_arm_z = min(min_arm_z, ee_pos[2])
+      lineup_lifts = (lift_ext, lift_ext, lift_ext)
+
+    show_ghost = self.show_ghost_path and self.scene_mode == 'workcell' and bool(self._planned_ee_pts)
+    if show_ghost:
       if self.robot_mode == 'auto_demo':
-        # Ghost leads the real arm slightly along the planned cycle
-        g_phase = ((data.time + 1.5) % 12.0) / 12.0
-        gu = 2.0 * g_phase if g_phase <= 0.5 else 2.0 * (1.0 - g_phase)
+        tot = max(1e-3, self._schedule_total_s)
+        gu = ((float(data.time) + 1.4) % tot) / tot
       else:
         gu = float(np.clip(self.ghost_progress, 0.0, 1.0))
       g_idx = min(
@@ -1233,25 +2518,23 @@ class SimPlugin(plugin.SimPlugin):
       ghost_ee_pos = self._planned_ee_pts[g_idx]
       ghost_ee_mat = self._planned_ee_mats[g_idx]
       ghost_arm_joints = tuple(self._planned_arm_pts[g_idx])
+      ghost_car = (
+          self._planned_carriage_pts[g_idx]
+          if g_idx < len(self._planned_carriage_pts)
+          else None
+      )
     else:
       ghost_ee_pos = ee_pos
       ghost_ee_mat = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
       ghost_arm_joints = ()
-
-    phase_map = {
-        'auto_demo': 'Auto Demo (Prep <-> Oven Rail #2)',
-        'home': 'Home Standby',
-        'prep_table': 'Prep Table Staging',
-        'transit': 'Transit Clearance',
-        'oven_mouth': 'Oven Mouth Approach',
-        'oven_insert': 'Oven Rail #2 Insertion',
-        'manual': 'Manual Joint Control',
-    }
+      ghost_car = None
 
     self.handle.send_to_viewer(
         user_messages.WorkcellTelemetry(
             sim_time=float(data.time),
-            phase_label=phase_map.get(self.robot_mode, self.robot_mode),
+            scene_mode=self.scene_mode,
+            mount_mode=self.mount_mode,
+            phase_label=self._last_phase_label,
             door_deg=door_deg,
             handle_deg=handle_deg,
             fan_rpm=fan_rad_s * 60.0 / (2.0 * math.pi),
@@ -1259,9 +2542,20 @@ class SimPlugin(plugin.SimPlugin):
             rail2_touch_n=touch_n,
             arm_joints_deg=arm_deg,
             ee_pos=ee_pos,
-            path_points=tuple(self._planned_ee_pts) if self.show_ghost_path else (),
+            rail_x_m=rail_x,
+            rail_vel_m_s=rail_v,
+            rail_accel_m_s2=rail_a,
+            rail_locked=self._last_rail_locked,
+            lift_ext_m=lift_ext,
+            flange_z_m=flange_z,
+            min_arm_z_m=min_arm_z,
+            lineup_lifts_actual_m=lineup_lifts,
+            peak_arm_torque_nm=peak_torque,
+            arm_contact_count=arm_contacts,
+            path_points=tuple(self._planned_ee_pts) if show_ghost else (),
             ghost_ee_pos=ghost_ee_pos,
             ghost_ee_mat=ghost_ee_mat,
-            ghost_arm_joints=ghost_arm_joints if self.show_ghost_path else (),
+            ghost_arm_joints=ghost_arm_joints if show_ghost else (),
+            ghost_carriage_pos=ghost_car if show_ghost else None,
         )
     )
