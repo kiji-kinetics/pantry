@@ -867,6 +867,7 @@ class SimPlugin(plugin.SimPlugin):
   gantry_finish: str = 'steel'
   mount_mode: str = 'ceiling_rail'
   ceiling_enclosure: str = 'bay_doors'  # 'bay_doors', 'flush_doors', 'shadow_slot', 'open_gantry'
+  portal_frame: bool = False  # True = free-standing 4-post floor steel portal frame (zero ceiling anchors)
   rail_height_m: float = 2.62  # Stowed ceiling flange height in open_gantry mode (m)
   rail_y_m: float = -0.84
 
@@ -1027,21 +1028,24 @@ class SimPlugin(plugin.SimPlugin):
           world, f'gantry_endstop_{tag}', (ex, ry, zm + 0.136), (0.018, 0.078, 0.016), 'mat_gantry_amber'
       )
 
-    # Short rigid ceiling structural anchor brackets up to slab
-    z_ceil = SLAB_Z if is_pocket else max(3.04, zm + 0.36)
-    z_beam_top = zm + 0.302
-    h_drop = max(0.04, z_ceil - z_beam_top)
-    z_drop_mid = z_beam_top + 0.5 * h_drop
-    for idx, hx in enumerate((-1.50, -0.35, 0.85, 1.90), 1):
-      _add_visual_box(
-          world, f'gantry_hanger_col_{idx}', (hx, ry, z_drop_mid), (0.048, 0.062, 0.5 * h_drop), mat_hanger
-      )
-      _add_visual_box(
-          world, f'gantry_hanger_ceil_plate_{idx}', (hx, ry, z_ceil - 0.010), (0.11, 0.14, 0.010), 'mat_ss_frame'
-      )
-      _add_visual_box(
-          world, f'gantry_sway_strut_{idx}', (hx, ry + 0.94, z_ceil - 0.045), (0.030, 0.94, 0.028), mat_hanger
-      )
+    if self.portal_frame:
+      self._add_portal_frame_structure(world)
+    else:
+      # Short rigid ceiling structural anchor brackets up to slab
+      z_ceil = SLAB_Z if is_pocket else max(3.04, zm + 0.36)
+      z_beam_top = zm + 0.302
+      h_drop = max(0.04, z_ceil - z_beam_top)
+      z_drop_mid = z_beam_top + 0.5 * h_drop
+      for idx, hx in enumerate((-1.50, -0.35, 0.85, 1.90), 1):
+        _add_visual_box(
+            world, f'gantry_hanger_col_{idx}', (hx, ry, z_drop_mid), (0.048, 0.062, 0.5 * h_drop), mat_hanger
+        )
+        _add_visual_box(
+            world, f'gantry_hanger_ceil_plate_{idx}', (hx, ry, z_ceil - 0.010), (0.11, 0.14, 0.010), 'mat_ss_frame'
+        )
+        _add_visual_box(
+            world, f'gantry_sway_strut_{idx}', (hx, ry + 0.94, z_ceil - 0.045), (0.030, 0.94, 0.028), mat_hanger
+        )
 
     world.add_geom(
         name='gantry_beam_col',
@@ -1053,6 +1057,85 @@ class SimPlugin(plugin.SimPlugin):
         group=3,
         rgba=[0.25, 0.55, 0.90, 0.35],
     )
+
+  def _add_portal_frame_structure(self, world: mujoco.MjsBody) -> None:
+    """Build free-standing 4-post steel portal frame on floor baseplates (zero ceiling anchors)."""
+    ry_front = float(self.rail_y_m)
+    ry_rear = 0.86
+    y_mid = 0.5 * (ry_front + ry_rear)
+    y_half = 0.5 * (ry_rear - ry_front)
+    zm = self._eff_rail_z()
+    z_top = zm + 0.235
+    col_r = 0.052  # 104 x 104 mm slim architectural steel RHS tubing
+
+    if self.gantry_finish == 'white':
+      mat_col = 'mat_gantry_white'
+    elif self.gantry_finish == 'anodized_black':
+      mat_col = 'mat_gantry_black'
+    else:
+      mat_col = 'mat_portal_steel'
+
+    x_portal_l = GANTRY_X_MIN - 0.16  # -1.78 m (clear of prep table & stowed arms)
+    x_portal_r = GANTRY_X_MAX + 0.36  # +2.38 m (clear of cooling rack & parallel-folded arm at Rack!)
+    for side, px in (('left', x_portal_l), ('right', x_portal_r)):
+      for end, py in (('front', ry_front), ('rear', ry_rear)):
+        _add_visual_box(
+            world, f'portal_col_{side}_{end}', (px, py, 0.5 * z_top), (col_r, col_r, 0.5 * z_top), mat_col
+        )
+        world.add_geom(
+            name=f'portal_col_phys_{side}_{end}',
+            type=mujoco.mjtGeom.mjGEOM_BOX,
+            pos=[px, py, 0.5 * z_top],
+            size=[col_r, col_r, 0.5 * z_top],
+            contype=1,
+            conaffinity=1,
+            group=3,
+            rgba=[0.95, 0.55, 0.15, 0.35],
+        )
+        # Bolted steel floor baseplate + collar gusset + 4 anchor bolt heads
+        _add_visual_box(
+            world, f'portal_plate_{side}_{end}', (px, py, 0.012), (0.145, 0.145, 0.012), 'mat_portal_baseplate'
+        )
+        _add_visual_box(
+            world, f'portal_gusset_{side}_{end}', (px, py, 0.065), (col_r + 0.026, col_r + 0.026, 0.044), 'mat_portal_baseplate'
+        )
+        for bx in (-0.105, 0.105):
+          for by in (-0.105, 0.105):
+            _add_visual_cyl(
+                world,
+                f'portal_bolt_{side}_{end}_{bx:+.2f}_{by:+.2f}',
+                (px + bx, py + by, 0.028),
+                (0.010, 0.010),
+                'mat_gantry_amber',
+            )
+
+      # Rigid overhead side cross-beam + 45 deg corner knee braces + rail clamp saddle
+      _add_visual_box(
+          world, f'portal_crossbeam_{side}', (px, y_mid, z_top), (col_r, y_half + col_r, 0.058), mat_col
+      )
+      q_diag_f = (math.cos(math.radians(45.0) / 2.0), math.sin(math.radians(45.0) / 2.0), 0.0, 0.0)
+      q_diag_b = (math.cos(math.radians(-45.0) / 2.0), math.sin(math.radians(-45.0) / 2.0), 0.0, 0.0)
+      _add_visual_box(
+          world, f'portal_knee_{side}_f', (px, ry_front + 0.22, z_top - 0.22), (0.028, 0.26, 0.028), mat_col, quat=q_diag_f
+      )
+      _add_visual_box(
+          world, f'portal_knee_{side}_b', (px, ry_rear - 0.22, z_top - 0.22), (0.028, 0.26, 0.028), mat_col, quat=q_diag_b
+      )
+      _add_visual_box(
+          world, f'portal_rail_clamp_{side}', (px, ry_front, z_top), (0.095, 0.115, 0.088), 'mat_portal_baseplate'
+      )
+
+    # Upper front header beam & rear tie beam spanning cleanly between left and right portal columns
+    x_mid = 0.5 * (x_portal_l + x_portal_r)
+    x_half = 0.5 * (x_portal_r - x_portal_l)
+    _add_visual_box(world, 'portal_front_header', (x_mid, ry_front, z_top + 0.072), (x_half, 0.058, 0.036), mat_col)
+    _add_visual_box(world, 'portal_rear_tie', (x_mid, ry_rear, z_top), (x_half, 0.042, 0.048), mat_col)
+
+    # In open-rail mode, display the raw concrete ceiling slab overhead with clear air gap (zero contact!)
+    if not self._is_pocket():
+      _add_visual_box(
+          world, 'portal_overhead_slab', (0.22, -0.36, SLAB_Z + 0.04), (2.40, 1.42, 0.04), 'mat_raw_concrete'
+      )
 
   def _add_ceiling_pocket_enclosure(
       self, spec: mujoco.MjSpec, world: mujoco.MjsBody
@@ -1070,9 +1153,10 @@ class SimPlugin(plugin.SimPlugin):
     y_front_edge = -1.78
     y_rear_edge = 1.05
 
-    # Upper exposed concrete structural slab (open on left/right so side view acts as clean cutaway)
+    # Upper exposed concrete structural slab (raised slightly when portal_frame=True to show zero slab contact!)
+    z_slab_vis = (z_slab + 0.18) if self.portal_frame else (z_slab + 0.04)
     _add_visual_box(
-        world, 'pocket_concrete_slab', (x_ceil_mid, -0.36, z_slab + 0.04), (x_ceil_half, 1.42, 0.04), 'mat_raw_concrete'
+        world, 'pocket_concrete_slab', (x_ceil_mid, -0.36, z_slab_vis), (x_ceil_half, 1.42, 0.04), 'mat_raw_concrete'
     )
 
     # Matte-white drop ceiling plane split around the continuous full-length slot
@@ -1550,6 +1634,8 @@ class SimPlugin(plugin.SimPlugin):
     spec.add_material(name='mat_pocket_liner', rgba=[0.16, 0.18, 0.21, 1.0], metallic=0.45, roughness=0.44)
     spec.add_material(name='mat_pocket_front', rgba=[0.16, 0.18, 0.21, 1.0], metallic=0.45, roughness=0.44)
     spec.add_material(name='mat_slot_trim', rgba=[0.42, 0.45, 0.50, 1.0], metallic=0.82, roughness=0.26)
+    spec.add_material(name='mat_portal_steel', rgba=[0.14, 0.16, 0.19, 1.0], metallic=0.78, roughness=0.28)
+    spec.add_material(name='mat_portal_baseplate', rgba=[0.40, 0.43, 0.48, 1.0], metallic=0.86, roughness=0.26)
 
     world = spec.worldbody
 
@@ -1704,7 +1790,10 @@ class SimPlugin(plugin.SimPlugin):
     _add_visual_box(world, 'wall_rear_subway', (wall_x_mid, 1.05, 0.88), (wall_half_x, 0.76, 0.02), 'mat_subway_wall', quat=rear_quat)
     _add_visual_box(world, 'wall_rear_trim', (wall_x_mid, 1.035, 1.66), (wall_half_x, 0.018, 0.025), 'mat_warm_oak')
     is_pocket = self._is_pocket()
-    wall_top_z = SLAB_Z if is_pocket else 3.04
+    has_high_slab = is_pocket or (
+        self.portal_frame and (self.scene_mode == 'finish_lineup' or self.mount_mode == 'ceiling_rail')
+    )
+    wall_top_z = (SLAB_Z + 0.14 if (is_pocket and self.portal_frame) else SLAB_Z) if has_high_slab else 3.04
     upper_h = 0.5 * (wall_top_z - 1.68)
     _add_visual_box(world, 'wall_rear_upper', (wall_x_mid, 1.06, 1.68 + upper_h), (wall_half_x, 0.02, upper_h), 'mat_plaster_wall')
 
@@ -1714,8 +1803,8 @@ class SimPlugin(plugin.SimPlugin):
     duct_h = 0.5 * (wall_top_z - 2.22)
     _add_visual_cyl(world, 'hood_duct_riser', (0.58, 0.55, 2.22 + duct_h), (0.11, duct_h), 'mat_ss_frame')
 
-    # Overhead commercial kitchen LED bay fixtures (flush on drop ceiling in pocket mode, or ceiling slab in open mode)
-    led_z = DROP_CEILING_Z - 0.020 if is_pocket else 3.00
+    # Overhead commercial kitchen LED bay fixtures (flush on drop ceiling in pocket mode, or ceiling slab in open/portal mode)
+    led_z = DROP_CEILING_Z - 0.020 if is_pocket else (wall_top_z - 0.020)
     for b_idx, (bx, by) in enumerate(((-0.75, -0.14), (0.55, -0.14), (1.55, -0.14)), 1):
       _add_visual_box(world, f'ceiling_bay_housing_{b_idx}', (bx, by, led_z), (0.46, 0.09, 0.016), 'mat_dark_anodized')
       _add_visual_box(world, f'ceiling_bay_led_{b_idx}', (bx, by, led_z - 0.018), (0.42, 0.070, 0.005), 'mat_led_bay')
@@ -2489,6 +2578,7 @@ class SimPlugin(plugin.SimPlugin):
         or snapshot.gantry_finish != self.gantry_finish
         or snapshot.mount_mode != self.mount_mode
         or snapshot.ceiling_enclosure != self.ceiling_enclosure
+        or snapshot.portal_frame != self.portal_frame
         or abs(snapshot.rail_height_m - self.rail_height_m) > 1e-4
         or abs(snapshot.rail_y_m - self.rail_y_m) > 1e-4
     )
@@ -2498,6 +2588,7 @@ class SimPlugin(plugin.SimPlugin):
     self.gantry_finish = snapshot.gantry_finish
     self.mount_mode = snapshot.mount_mode
     self.ceiling_enclosure = snapshot.ceiling_enclosure
+    self.portal_frame = bool(snapshot.portal_frame)
     self.rail_height_m = float(np.clip(snapshot.rail_height_m, 2.35, 2.80))
     self.rail_y_m = float(np.clip(snapshot.rail_y_m, -0.96, -0.70))
     if changed:
@@ -2909,6 +3000,7 @@ class SimPlugin(plugin.SimPlugin):
             arm_joints_deg=arm_deg,
             ee_pos=ee_pos,
             ceiling_enclosure=self.ceiling_enclosure,
+            portal_frame=self.portal_frame,
             doors_open_flags=self._doors_open_flags,
             lift_max_m=self._eff_lift_max(),
             rail_x_m=rail_x,

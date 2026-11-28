@@ -42,6 +42,7 @@ class GantryConfig(messages.Snapshot):
   gantry_finish: str = 'steel'  # 'steel', 'white', 'anodized_black'
   mount_mode: str = 'ceiling_rail'  # 'ceiling_rail' or 'floor_pedestal'
   ceiling_enclosure: str = 'bay_doors'  # 'bay_doors', 'flush_doors', 'shadow_slot', 'open_gantry'
+  portal_frame: bool = False  # True = free-standing 4-post floor steel frame (zero ceiling anchors)
   rail_height_m: float = 2.62  # Stowed ceiling flange height in open_gantry mode (m)
   rail_y_m: float = -0.84  # Overhead rail aisle Y coordinate (m)
 
@@ -106,6 +107,7 @@ class WorkcellTelemetry(messages.Snapshot):
   ee_pos: tuple[float, float, float] = (0.0, 0.0, 0.0)
   # Overhead ceiling gantry X + motorized Z-lift + recessed pocket door telemetry
   ceiling_enclosure: str = 'bay_doors'
+  portal_frame: bool = False
   doors_open_flags: tuple[bool, bool, bool] = (False, True, True)
   lift_max_m: float = 1.05
   rail_x_m: float = 0.0

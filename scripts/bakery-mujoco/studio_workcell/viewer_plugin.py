@@ -160,6 +160,7 @@ class ViewerPlugin(plugin.ViewerPlugin):
   gantry_finish_idx: int = 0
   mount_mode_idx: int = 0
   ceiling_enclosure_idx: int = 0
+  portal_frame: bool = False
   rail_height_m: float = 2.62
   rail_y_m: float = -0.84
 
@@ -219,6 +220,7 @@ class ViewerPlugin(plugin.ViewerPlugin):
             gantry_finish=GANTRY_FINISHES[self.gantry_finish_idx][0],
             mount_mode=MOUNT_MODES[self.mount_mode_idx][0],
             ceiling_enclosure=CEILING_ENCLOSURES[self.ceiling_enclosure_idx][0],
+            portal_frame=self.portal_frame,
             rail_height_m=self.rail_height_m,
             rail_y_m=self.rail_y_m,
         )
@@ -459,7 +461,15 @@ class ViewerPlugin(plugin.ViewerPlugin):
           imgui.SameLine()
           if imgui.Button('Open Rail##btn_open_rail'):
             self.ceiling_enclosure_idx = 3
+            self.portal_frame = False
             gantry_changed = True
+          if imgui.Button('Portal Frame (Floor-Supported)##btn_portal'):
+            self.ceiling_enclosure_idx = 3
+            self.portal_frame = True
+            gantry_changed = True
+          imgui.SetItemTooltip(
+              '4-post steel portal frame on floor baseplates\nwith open air gap below ceiling slab.'
+          )
 
           if self._begin_form_table('##slot_tbl'):
             self._row_label('Ceiling Slot:')
@@ -467,6 +477,16 @@ class ViewerPlugin(plugin.ViewerPlugin):
                 '##ceiling_encl',
                 self.ceiling_enclosure_idx,
                 [lbl for _, lbl in CEILING_ENCLOSURES],
+            )
+            gantry_changed |= c
+
+            self._row_label('Support Frame:')
+            c, self.portal_frame = imgui.Checkbox(
+                'Floor Portal Frame (0 Ceiling Bolts)##portal_chk',
+                self.portal_frame,
+            )
+            imgui.SetItemTooltip(
+                'Stand the gantry on 4 floor steel columns\n(works with Open Rail or ceiling soffit).'
             )
             gantry_changed |= c
 
@@ -862,6 +882,12 @@ class ViewerPlugin(plugin.ViewerPlugin):
       imgui.Separator()
       t = self.telemetry
       imgui.TextUnformatted(f'Time: {t.sim_time:6.2f} s  |  {t.phase_label}')
+      support_txt = (
+          'Floor Portal Frame (0 Ceiling Bolts)'
+          if t.portal_frame
+          else 'Ceiling Slab Anchors'
+      )
+      imgui.TextUnformatted(f'Support: {support_txt}')
       if t.ceiling_enclosure in ('bay_doors', 'flush_doors'):
         d0, d1, d2 = t.doors_open_flags
         lbl = lambda b: 'OPEN' if b else 'CLOSED'
