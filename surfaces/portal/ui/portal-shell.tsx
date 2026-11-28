@@ -35,7 +35,7 @@ import {
   toWorkspaceChoice,
 } from "./portal-reads";
 import { workspaceRouteSelection } from "./portal-routing";
-import { WorkspacePageHeading } from "./workspace-page-heading";
+import { WorkspacePageHeading } from "./workspace-navigation";
 import type { Membership } from "@purin-labs/control-api/portal/portal-types";
 import type { PortalOrganisation, PortalState } from "./portal-types";
 import "./portal-brand.css";

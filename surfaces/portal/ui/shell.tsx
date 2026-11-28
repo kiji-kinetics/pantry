@@ -66,14 +66,12 @@ import {
 } from "./account-menu";
 import {
   NO_ATTENTION,
+  WorkspacePageHeading,
   useOpenPage,
   workspaceSidebarGroups,
   type NavigationAttention,
-} from "./workspace-navigation";
-import {
-  WorkspacePageHeading,
   type WorkspaceHeadingKind,
-} from "./workspace-page-heading";
+} from "./workspace-navigation";
 
 type PortalFrameProps =
   | {

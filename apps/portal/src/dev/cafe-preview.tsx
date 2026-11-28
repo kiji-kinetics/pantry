@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import "@purin-labs/surface-portal/ui/styles.css";
 import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-page-heading";
+import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
 import type { WorkspaceDetailPage } from "@purin-labs/ui/route";
 // The pages come through page-code, as the Portal loads them.
 import {

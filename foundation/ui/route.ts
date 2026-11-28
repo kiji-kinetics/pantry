@@ -36,10 +36,9 @@ export type WorkspaceDetailPage =
   | "access"
   | "settings";
 
-export type WorkspaceSystem = "commerce" | "cafe" | "kitchen";
-
+/** The surface area of a page: where a chat or an agent action took place. */
 export type WorkspaceNavigationGroupName =
-  WorkspaceSystem | "Workspace" | "Agents" | "Settings";
+  "commerce" | "cafe" | "kitchen" | "Workspace" | "Agents" | "Settings";
 
 /** The name that people see for a navigation group or a surface area. */
 export function navigationGroupTitle(

@@ -26,7 +26,7 @@ import type {
 } from "@purin-labs/commerce-contracts";
 
 import "@purin-labs/surface-portal/ui/styles.css";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-page-heading";
+import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
 import { CheckoutProfilesRoute } from "@purin-labs/area-commerce/ui/features/checkout-profiles/route";
 import { CommerceEntityPlaneRoute } from "@purin-labs/area-commerce/ui/features/commerce/entity-plane/route";
 import { SupplierPayoutsPanel } from "@purin-labs/area-commerce/ui/features/payouts/route";

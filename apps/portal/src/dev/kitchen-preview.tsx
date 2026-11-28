@@ -2,7 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import "@purin-labs/surface-portal/ui/styles.css";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-page-heading";
+import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
 import {
   BakesRoute,
   CostsPage,

@@ -16,7 +16,7 @@ import {
   CommerceApiKeysRoute,
   WorkspaceSettingsRoute,
 } from "@purin-labs/surface-portal/ui/page-code";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-page-heading";
+import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
 import { SignIn } from "@purin-labs/surface-portal/ui/portal-shell";
 import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
 

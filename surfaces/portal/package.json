@@ -24,7 +24,7 @@
     "./ui/public-docs": "./ui/public-docs.tsx",
     "./ui/shell": "./ui/shell.tsx",
     "./ui/tv/player": "./ui/tv/player.tsx",
-    "./ui/workspace-page-heading": "./ui/workspace-page-heading.tsx",
+    "./ui/workspace-navigation": "./ui/workspace-navigation.tsx",
     "./ui/workflow-demo": "./ui/workflow-demo.tsx"
   },
   "dependencies": {
