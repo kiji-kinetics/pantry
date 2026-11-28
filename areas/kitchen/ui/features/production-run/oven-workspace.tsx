@@ -146,6 +146,7 @@ import {
   runPortalApplianceReport,
   type ApplianceReportState,
 } from "./recipe-appliance-report";
+import { uploadRunPhysicsSummaries } from "./physics-summary-upload";
 
 type Session = StrictUnion<
   | Readonly<{ kind: "review" | "opening" }>
@@ -1502,6 +1503,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
       );
       if (!canAdvance(view) && view.status.kind === "completed") {
         this.startApplianceReport(view);
+        void uploadRunPhysicsSummaries(worker, this.props.connection);
       }
       if ((pourOver || espresso) && canAdvance(view)) {
         const minBatchMs = pourOver ? (resting ? 24 : 48) : 34;

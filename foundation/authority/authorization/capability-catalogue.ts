@@ -72,6 +72,7 @@ export const CAPABILITY_KEYS = {
   bakeRead: "kitchen.bake.read",
   bakePropose: "kitchen.bake.propose",
   bakeRunPause: "kitchen.bake_run.pause",
+  kitchenScheduleRun: "kitchen.schedule.run",
 } as const;
 
 export const WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE = "active_cases";
@@ -407,6 +408,16 @@ const CAPABILITY_SEEDS = {
     label: "Read recipe workflows",
     description:
       "Read a recipe's applied workflow in Kitchen: its steps, arrows, revision, the findings of its last run and the proposals that wait for a person.",
+    category: "commerce",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenScheduleRun]: {
+    label: "Run a Kitchen schedule",
+    description:
+      "Run a Kitchen recipe or workflow schedule on the server using stored physics operation summaries, without an open browser page. Native tasks with no stored summary use declared durations and are marked not verified.",
     category: "commerce",
     risk: "read",
     target: "platform",

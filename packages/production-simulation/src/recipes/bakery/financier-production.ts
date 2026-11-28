@@ -86,7 +86,7 @@ type Recipe = Readonly<{
   durations: Readonly<Record<(typeof DURATIONS)[number], TickDuration>>;
   gridSlots: number;
 }>;
-export type FinancierRecipeProblem =
+type FinancierRecipeProblem =
   | FinancierPreparationProblem
   | Readonly<{
       code: "invalid_recipe" | "bake_mass_balance" | "insufficient_batter";
@@ -712,7 +712,9 @@ function loadTasks(
     tasks.push(
       step(
         "release-for-packing",
-        cell === null ? ["crumb-check", "pack-ready"] : ["handoff-cold-carrier"],
+        cell === null
+          ? ["crumb-check", "pack-ready"]
+          : ["handoff-cold-carrier"],
         { kind: "inspection" },
         null,
         [],
@@ -966,16 +968,14 @@ function compile(
         },
       });
       if (sequence > 0) {
-        dependencies.push(
-          {
-            task: { source, sequence, key: taskKey("demould") },
-            prerequisite: {
-              source,
-              sequence: sequence - 1,
-              key: taskKey("return-grid"),
-            },
+        dependencies.push({
+          task: { source, sequence, key: taskKey("demould") },
+          prerequisite: {
+            source,
+            sequence: sequence - 1,
+            key: taskKey("return-grid"),
           },
-        );
+        });
         for (const prevLoad of recipe.loads) {
           if (prevLoad.mould !== load.mould) continue;
           dependencies.push({
@@ -1074,7 +1074,10 @@ function mergePreparations(
     });
   // Batches run wave by wave, flavour by flavour. Each starts after the
   // previous batch puts the cleaned pan and bowl away.
-  const order: { source: ReturnType<typeof authoredId<"arrival-source">>; sequence: number }[] = [];
+  const order: {
+    source: ReturnType<typeof authoredId<"arrival-source">>;
+    sequence: number;
+  }[] = [];
   let waves = 0;
   for (const arrival of arrivals)
     if (arrival.kind === "explicit")
@@ -1197,7 +1200,7 @@ export async function compileFinancierRecipe(
   }
 }
 
-export type FinancierRecipeWaveOptions = Readonly<{
+type FinancierRecipeWaveOptions = Readonly<{
   waves?: number;
   waveIntervalSeconds?: number;
   mouldCount?: number;

@@ -56,6 +56,10 @@ import {
 import { handleBakeryWorkflowRoute } from "@purin-labs/area-kitchen/server/control/routes/bakery-workflows";
 import { matchBakeryWorkflowRoute } from "@purin-labs/area-kitchen/server/control/admission/bakery-workflows";
 import {
+  handleBakeryPhysicsSummariesRoute,
+  matchBakeryPhysicsSummariesRoute,
+} from "@purin-labs/area-kitchen/server/control/routes/bakery-physics-summaries";
+import {
   handleBakeryRunRoute,
   matchBakeryRunRoute,
 } from "@purin-labs/area-kitchen/server/control/routes/bakery-runs";
@@ -285,6 +289,10 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchProjectsRoute, handleProjectsRoute),
   controlRouteFamily(matchChatDirectoryRoute, handleChatDirectoryRoute),
   controlRouteFamily(matchBakeryWorkflowRoute, handleBakeryWorkflowRoute),
+  controlRouteFamily(
+    matchBakeryPhysicsSummariesRoute,
+    handleBakeryPhysicsSummariesRoute,
+  ),
   controlRouteFamily(matchBakeryRunRoute, handleBakeryRunRoute),
   controlRouteFamily(matchBakeryRunArtifactRoute, handleBakeryRunArtifactRoute),
   controlRouteFamily(matchClaudeConnectionRoute, handleClaudeConnectionRoute),
