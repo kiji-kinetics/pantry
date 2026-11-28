@@ -34,14 +34,15 @@ class RenderLightingConfig(messages.Snapshot):
 
 @dataclasses.dataclass(frozen=True)
 class GantryConfig(messages.Snapshot):
-  """UI -> sim: structural robot, finish, and ceiling gantry configuration."""
+  """UI -> sim: structural robot, finish, ceiling slot, and gantry configuration."""
 
   scene_mode: str = 'finish_lineup'  # 'finish_lineup' or 'workcell'
   robot_model: str = 'mixed_fleet'  # 'mixed_fleet', 'universal-robots-ur5e', 'fanuc-crx10ial', 'fairino-fr10', 'dobot-cr10'
   cobot_finish: str = 'anodized_black'  # 'white', 'steel', 'anodized_black', 'factory'
   gantry_finish: str = 'steel'  # 'steel', 'white', 'anodized_black'
   mount_mode: str = 'ceiling_rail'  # 'ceiling_rail' or 'floor_pedestal'
-  rail_height_m: float = 2.62  # Stowed ceiling flange height above floor (m)
+  ceiling_enclosure: str = 'bay_doors'  # 'bay_doors', 'flush_doors', 'shadow_slot', 'open_gantry'
+  rail_height_m: float = 2.62  # Stowed ceiling flange height in open_gantry mode (m)
   rail_y_m: float = -0.84  # Overhead rail aisle Y coordinate (m)
 
 
@@ -62,10 +63,11 @@ class WorkcellControl(messages.Snapshot):
   rail_max_accel: float = 0.60  # Peak rail acceleration limit (m/s^2)
   rail_max_vel: float = 0.55  # Peak rail velocity limit (m/s)
   manual_rail_x: float = 0.58  # Manual X rail target (m)
-  manual_lift_m: float = 0.44  # Manual Z telescopic lift extension (0=stowed..0.78 m)
+  manual_lift_m: float = 0.84  # Manual Z telescopic lift extension (0=stowed..max m)
   # Per-arm motorized height control in 3-Finish Lineup mode
   lineup_motion: str = 'staggered'  # 'staggered', 'cycle_stow', 'all_deployed', 'all_stowed', 'manual'
-  lineup_lifts_m: tuple[float, float, float] = (0.00, 0.44, 0.60)
+  lineup_lifts_m: tuple[float, float, float] = (0.00, 0.62, 0.84)
+  ceiling_xray: bool = False  # Translucent front ceiling cutaway to inspect folded arms in void
 
 
 @dataclasses.dataclass(frozen=True)
@@ -102,14 +104,17 @@ class WorkcellTelemetry(messages.Snapshot):
   rail2_touch_n: float = 0.0
   arm_joints_deg: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
   ee_pos: tuple[float, float, float] = (0.0, 0.0, 0.0)
-  # Overhead ceiling gantry X + motorized Z-lift telemetry
+  # Overhead ceiling gantry X + motorized Z-lift + recessed pocket door telemetry
+  ceiling_enclosure: str = 'bay_doors'
+  doors_open_flags: tuple[bool, bool, bool] = (False, True, True)
+  lift_max_m: float = 1.05
   rail_x_m: float = 0.0
   rail_vel_m_s: float = 0.0
   rail_accel_m_s2: float = 0.0
   rail_locked: bool = True
   lift_ext_m: float = 0.0
-  flange_z_m: float = 2.62
-  min_arm_z_m: float = 2.20
+  flange_z_m: float = 3.00
+  min_arm_z_m: float = 2.74
   lineup_lifts_actual_m: tuple[float, float, float] = (0.0, 0.0, 0.0)
   peak_arm_torque_nm: float = 0.0
   arm_contact_count: int = 0

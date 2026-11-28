@@ -54,9 +54,20 @@ COOLING_SLOT7_WORLD = (COOLING_RACK_POS[0], COOLING_RACK_POS[1] - 0.12, 1.255)
 GANTRY_X_MIN = -1.62
 GANTRY_X_MAX = 2.02
 RAIL_TRAVEL_RANGE = (-1.15, 1.65)
-LIFT_STAGE_STROKE = 0.26  # 3 nested stages x 0.26 m = 0.78 m total vertical travel
+LIFT_STAGE_STROKE = 0.26  # Open rail: 3 stages x 0.26 m = 0.78 m stroke
+POCKET_STAGE_STROKE = 0.35  # Recessed pocket: 3 stages x 0.35 m = 1.05 m stroke
 LIFT_MAX_M = 3.0 * LIFT_STAGE_STROKE
-LIFT_MAX_VEL = 0.32  # Smooth vertical lift speed (m/s)
+LIFT_MAX_VEL = 0.38  # Smooth vertical lift speed (m/s)
+DROP_CEILING_Z = 2.54  # Finished white drop ceiling plane (m)
+SLAB_Z = 3.38  # Upper structural concrete slab plane (m)
+POCKET_RAIL_Z = 3.00  # Stowed cobot flange Z inside the ceiling void (m)
+SLOT_HALF_Y = 0.41  # Half-width of continuous full-length ceiling slot (0.82 m wide, clears all 4 cobots)
+DOOR_OPEN_RAD = math.radians(84.0)  # Hinged flush ceiling door open angle
+BAY_X_RANGES = (
+    (-1.62, -0.10),  # Bay 0: Left / Prep station
+    (-0.10, 1.10),   # Bay 1: Mid / Oven station
+    (1.10, 2.02),    # Bay 2: Right / Cooling Rack station
+)
 
 STATION_RAIL_X = {
     'prep': -0.68,
@@ -104,7 +115,8 @@ class RobotDef:
   gripper_xml: pathlib.Path
   adjacent_excludes: tuple[tuple[str, str], ...]
   inv_seeds_deg: tuple[tuple[float, ...], ...]
-  stow_deg: tuple[float, ...]  # Compact flat ceiling-stow joint pose
+  stow_deg: tuple[float, ...]  # Compact flat ceiling-stow joint pose (open rail)
+  slot_stow_deg: tuple[float, ...]  # Narrow parallel-to-rail fold for recessed ceiling slot
   work_flange_z_m: float  # Preferred working flange Z height when deployed
   ped_seeds_deg: tuple[tuple[float, ...], ...]
   home_ped_deg: tuple[float, ...]
@@ -137,6 +149,8 @@ ROBOT_DEFS: dict[str, RobotDef] = {
         ),
         # Compact overhead ceiling stow aligned with working J1 branch (min Z ~ 2.00 m)
         stow_deg=(-58.0, -8.0, -148.0, -25.0, 58.0, 90.0),
+        # Narrow parallel-to-rail fold fitting cleanly above 2.54 m closed flush doors & below beam
+        slot_stow_deg=(-45.0, -18.0, 122.0, -60.0, 90.0, 90.0),
         work_flange_z_m=2.16,
         ped_seeds_deg=(
             (22.0, -78.0, 96.0, -108.0, -90.0, -68.0),
@@ -171,6 +185,8 @@ ROBOT_DEFS: dict[str, RobotDef] = {
         ),
         # Compact overhead ceiling stow on same negative-J3 branch (min Z ~ 2.18 m, monotonic deploy)
         stow_deg=(-90.0, -82.0, -72.0, 45.0, -15.0, 135.0),
+        # Narrow parallel-to-rail fold fitting cleanly above 2.54 m closed flush doors (Z ~ 2.70 m)
+        slot_stow_deg=(180.0, 85.0, -75.0, 90.0, -90.0, 90.0),
         work_flange_z_m=2.16,
         ped_seeds_deg=(
             (65.0, 15.0, -15.0, 0.0, 0.0, 0.0),
@@ -218,6 +234,8 @@ ROBOT_DEFS: dict[str, RobotDef] = {
         ),
         # Compact overhead ceiling stow aligned with working J1 branch (min Z ~ 2.14 m)
         stow_deg=(110.0, -25.0, -148.0, -25.0, 70.0, 90.0),
+        # Narrow parallel-to-rail fold fitting cleanly above 2.54 m closed flush doors & below beam
+        slot_stow_deg=(270.0, -32.0, 144.0, -45.0, 0.0, 90.0),
         work_flange_z_m=2.02,
         ped_seeds_deg=(
             (-150.0, -78.0, 96.0, -108.0, -90.0, -68.0),
@@ -245,6 +263,8 @@ ROBOT_DEFS: dict[str, RobotDef] = {
         ),
         # Compact overhead ceiling stow aligned with working J1/J2 branch (min Z ~ 2.07 m)
         stow_deg=(-45.0, 65.0, -145.0, 0.0, 0.0, 90.0),
+        # Narrow parallel-to-rail fold fitting cleanly above 2.54 m closed flush doors (Z ~ 2.75 m)
+        slot_stow_deg=(90.0, 75.0, 155.0, 90.0, 0.0, 90.0),
         work_flange_z_m=2.14,
         ped_seeds_deg=(
             (110.0, 20.0, 95.0, -25.0, -90.0, 0.0),
@@ -762,7 +782,8 @@ def _solve_arm_ik(
   if rail_jnt_id >= 0:
     d.qpos[int(model.jnt_qposadr[rail_jnt_id])] = rail_x
   if lift_jnt_ids:
-    per_stage = float(np.clip(lift_ext_m, 0.0, LIFT_MAX_M)) / float(len(lift_jnt_ids))
+    max_stroke = sum(float(model.jnt_range[ljid, 1]) for ljid in lift_jnt_ids)
+    per_stage = float(np.clip(lift_ext_m, 0.0, max_stroke)) / float(len(lift_jnt_ids))
     for ljid in lift_jnt_ids:
       d.qpos[int(model.jnt_qposadr[ljid])] = per_stage
 
@@ -845,7 +866,8 @@ class SimPlugin(plugin.SimPlugin):
   cobot_finish: str = 'anodized_black'
   gantry_finish: str = 'steel'
   mount_mode: str = 'ceiling_rail'
-  rail_height_m: float = 2.62  # Stowed ceiling flange height (high near 3.0 m ceiling)
+  ceiling_enclosure: str = 'bay_doors'  # 'bay_doors', 'flush_doors', 'shadow_slot', 'open_gantry'
+  rail_height_m: float = 2.62  # Stowed ceiling flange height in open_gantry mode (m)
   rail_y_m: float = -0.84
 
   # Live workcell actuator controls.
@@ -862,9 +884,10 @@ class SimPlugin(plugin.SimPlugin):
   rail_max_accel: float = 0.60
   rail_max_vel: float = 0.55
   manual_rail_x: float = 0.58
-  manual_lift_m: float = 0.44
+  manual_lift_m: float = 0.84
   lineup_motion: str = 'staggered'
-  lineup_lifts_m: tuple[float, float, float] = (0.00, 0.44, 0.60)
+  lineup_lifts_m: tuple[float, float, float] = (0.00, 0.62, 0.84)
+  ceiling_xray: bool = False
 
   # Cached runtime handles & precomputed planned trajectory (rebuilt on PostModel).
   spec: mujoco.MjSpec | None = None
@@ -880,7 +903,11 @@ class SimPlugin(plugin.SimPlugin):
   _clamp_act_ids: list[int] = []
   # Lineup multi-arm handles: (jids, aids, dofs, lift_jids, lift_aids, lift_dofs, body_ids, q_stow, q_a, q_b, work_lift)
   _lineup_arms: list[tuple] = []
-  _lineup_lift_cmds: list[float] = [0.0, 0.44, 0.60]
+  _lineup_lift_cmds: list[float] = [0.0, 0.62, 0.84]
+  # Articulated recessed pocket doors: (x0, x1, f_jid, r_jid, f_aid, r_aid)
+  _door_bays: list[tuple[float, float, int, int, int, int]] = []
+  _doors_open_flags: tuple[bool, bool, bool] = (False, True, True)
+  _applied_xray: bool | None = None
   _rail_jnt_id: int = -1
   _rail_act_id: int = -1
   _rail_qpos_adr: int = -1
@@ -903,6 +930,20 @@ class SimPlugin(plugin.SimPlugin):
   _last_rail_locked: bool = True
   _last_telemetry_t: float = -1.0
 
+  def _is_pocket(self) -> bool:
+    return self.ceiling_enclosure != 'open_gantry' and (
+        self.scene_mode == 'finish_lineup' or self.mount_mode == 'ceiling_rail'
+    )
+
+  def _eff_rail_z(self) -> float:
+    return POCKET_RAIL_Z if self._is_pocket() else float(self.rail_height_m)
+
+  def _eff_lift_stage_stroke(self) -> float:
+    return POCKET_STAGE_STROKE if self._is_pocket() else LIFT_STAGE_STROKE
+
+  def _eff_lift_max(self) -> float:
+    return 3.0 * self._eff_lift_stage_stroke()
+
   def _gantry_material_names(self) -> tuple[str, str, str]:
     """Return (cladding_mat, core_mat, hanger_mat) for the selected gantry finish."""
     if self.gantry_finish == 'white':
@@ -912,14 +953,15 @@ class SimPlugin(plugin.SimPlugin):
     return ('mat_kitchen_stainless', 'mat_dark_anodized', 'mat_dark_anodized')
 
   def _add_gantry_beam_structure(self, world: mujoco.MjsBody) -> None:
-    """Build the 3.64 m overhead ceiling rail tight against the 3.00 m ceiling."""
+    """Build the 3.64 m overhead ceiling rail (exposed OR inside the ceiling pocket void)."""
     ry = float(self.rail_y_m)
-    zm = float(self.rail_height_m)  # Stowed flange Z (default 2.62 m)
+    zm = self._eff_rail_z()
+    is_pocket = self._is_pocket()
     x_mid = 0.5 * (GANTRY_X_MIN + GANTRY_X_MAX)
     x_half = 0.5 * (GANTRY_X_MAX - GANTRY_X_MIN)
     mat_clad, mat_core, mat_hanger = self._gantry_material_names()
 
-    # Main structural beam sits tightly near ceiling (Z = zm + 0.14 .. zm + 0.30)
+    # Main structural beam sits tightly above stowed flange (Z = zm + 0.14 .. zm + 0.30)
     _add_visual_box(
         world, 'gantry_beam_core', (x_mid, ry, zm + 0.215), (x_half, 0.082, 0.056), mat_core
     )
@@ -985,8 +1027,8 @@ class SimPlugin(plugin.SimPlugin):
           world, f'gantry_endstop_{tag}', (ex, ry, zm + 0.136), (0.018, 0.078, 0.016), 'mat_gantry_amber'
       )
 
-    # Short rigid ceiling structural anchor brackets (Z_beam_top .. Z_ceil = 3.04 m)
-    z_ceil = max(3.04, zm + 0.36)
+    # Short rigid ceiling structural anchor brackets up to slab
+    z_ceil = SLAB_Z if is_pocket else max(3.04, zm + 0.36)
     z_beam_top = zm + 0.302
     h_drop = max(0.04, z_ceil - z_beam_top)
     z_drop_mid = z_beam_top + 0.5 * h_drop
@@ -997,7 +1039,6 @@ class SimPlugin(plugin.SimPlugin):
       _add_visual_box(
           world, f'gantry_hanger_ceil_plate_{idx}', (hx, ry, z_ceil - 0.010), (0.11, 0.14, 0.010), 'mat_ss_frame'
       )
-      # Horizontal tie-back strut into top of rear tiled wall truss
       _add_visual_box(
           world, f'gantry_sway_strut_{idx}', (hx, ry + 0.94, z_ceil - 0.045), (0.030, 0.94, 0.028), mat_hanger
       )
@@ -1013,6 +1054,125 @@ class SimPlugin(plugin.SimPlugin):
         rgba=[0.25, 0.55, 0.90, 0.35],
     )
 
+  def _add_ceiling_pocket_enclosure(
+      self, spec: mujoco.MjSpec, world: mujoco.MjsBody
+  ) -> None:
+    """Build continuous 3.64 m recessed ceiling slot, drop ceiling, slab & motorized flush doors."""
+    if not self._is_pocket():
+      return
+    ry = float(self.rail_y_m)
+    z_drop = DROP_CEILING_Z
+    z_slab = SLAB_Z
+    y_slot_f = ry - SLOT_HALF_Y
+    y_slot_b = ry + SLOT_HALF_Y
+    x_ceil_mid = 0.22
+    x_ceil_half = 2.40
+    y_front_edge = -1.78
+    y_rear_edge = 1.05
+
+    # Upper exposed concrete structural slab (open on left/right so side view acts as clean cutaway)
+    _add_visual_box(
+        world, 'pocket_concrete_slab', (x_ceil_mid, -0.36, z_slab + 0.04), (x_ceil_half, 1.42, 0.04), 'mat_raw_concrete'
+    )
+
+    # Matte-white drop ceiling plane split around the continuous full-length slot
+    y_rear_mid = 0.5 * (y_slot_b + y_rear_edge)
+    y_rear_half = 0.5 * (y_rear_edge - y_slot_b)
+    _add_visual_box(
+        world, 'drop_ceil_rear', (x_ceil_mid, y_rear_mid, z_drop), (x_ceil_half, y_rear_half, 0.020), 'mat_drop_ceiling'
+    )
+    y_front_mid = 0.5 * (y_front_edge + y_slot_f)
+    y_front_half = 0.5 * (y_slot_f - y_front_edge)
+    _add_visual_box(
+        world, 'drop_ceil_front', (x_ceil_mid, y_front_mid, z_drop), (x_ceil_half, y_front_half, 0.020), 'mat_drop_ceiling_front'
+    )
+
+    # End soffit caps outside the 3.64 m slot travel (X < -1.62 and X > +2.02)
+    x_left_mid = 0.5 * ((x_ceil_mid - x_ceil_half) + GANTRY_X_MIN)
+    x_left_half = 0.5 * (GANTRY_X_MIN - (x_ceil_mid - x_ceil_half))
+    x_right_mid = 0.5 * (GANTRY_X_MAX + (x_ceil_mid + x_ceil_half))
+    x_right_half = 0.5 * ((x_ceil_mid + x_ceil_half) - GANTRY_X_MAX)
+    _add_visual_box(world, 'drop_ceil_end_left', (x_left_mid, ry, z_drop), (x_left_half, SLOT_HALF_Y, 0.020), 'mat_drop_ceiling')
+    _add_visual_box(world, 'drop_ceil_end_right', (x_right_mid, ry, z_drop), (x_right_half, SLOT_HALF_Y, 0.020), 'mat_drop_ceiling')
+
+    # Dark architectural trough liner walls inside the 0.84 m ceiling void (front wall supports live X-Ray!)
+    void_h_mid = 0.5 * (z_drop + z_slab)
+    void_h_half = 0.5 * (z_slab - z_drop)
+    x_slot_mid = 0.5 * (GANTRY_X_MIN + GANTRY_X_MAX)
+    x_slot_half = 0.5 * (GANTRY_X_MAX - GANTRY_X_MIN)
+    _add_visual_box(
+        world, 'pocket_liner_front', (x_slot_mid, y_slot_f - 0.012, void_h_mid), (x_slot_half, 0.012, void_h_half), 'mat_pocket_front'
+    )
+    _add_visual_box(
+        world, 'pocket_liner_rear', (x_slot_mid, y_slot_b + 0.012, void_h_mid), (x_slot_half, 0.012, void_h_half), 'mat_pocket_liner'
+    )
+    _add_visual_box(
+        world, 'pocket_liner_right', (GANTRY_X_MAX + 0.012, ry, void_h_mid), (0.012, SLOT_HALF_Y + 0.012, void_h_half), 'mat_pocket_liner'
+    )
+    # Brushed slot reveal trim along bottom edges of the full-length slot
+    _add_visual_box(world, 'slot_trim_front', (x_slot_mid, y_slot_f, z_drop - 0.022), (x_slot_half, 0.012, 0.006), 'mat_slot_trim')
+    _add_visual_box(world, 'slot_trim_rear', (x_slot_mid, y_slot_b, z_drop - 0.022), (x_slot_half, 0.012, 0.006), 'mat_slot_trim')
+
+    if self.ceiling_enclosure not in ('flush_doors', 'bay_doors'):
+      return
+
+    bays = [(GANTRY_X_MIN, GANTRY_X_MAX)] if self.ceiling_enclosure == 'flush_doors' else list(BAY_X_RANGES)
+    leaf_w = SLOT_HALF_Y - 0.006  # 0.354 m per leaf (clean 12 mm center shadow reveal)
+    for b_idx, (x0, x1) in enumerate(bays):
+      bx_mid = 0.5 * (x0 + x1)
+      bx_half = 0.5 * (x1 - x0) - 0.005  # 10 mm architectural bay reveal
+      # Front hinged leaf (hinge along y_slot_f; 0 = flush closed, -84 deg = open downward)
+      f_body = world.add_body(name=f'pocket_door_{b_idx}_front', pos=[bx_mid, y_slot_f, z_drop - 0.010])
+      f_body.mass = 2.5
+      f_body.ipos = [0.0, 0.5 * leaf_w, 0.0]
+      f_body.inertia = [0.04, 0.08, 0.08]
+      f_body.add_joint(
+          name=f'pocket_door_{b_idx}_front_hinge',
+          type=mujoco.mjtJoint.mjJNT_HINGE,
+          axis=[1.0, 0.0, 0.0],
+          limited=True,
+          range=[-1.52, 0.02],
+          damping=3.5,
+          armature=0.05,
+      )
+      _add_visual_box(f_body, f'pocket_door_{b_idx}_front_leaf', (0.0, 0.5 * leaf_w, 0.0), (bx_half, 0.5 * leaf_w, 0.010), 'mat_hatch_door')
+      _add_visual_box(f_body, f'pocket_door_{b_idx}_front_lip', (0.0, leaf_w - 0.004, -0.006), (bx_half, 0.005, 0.005), 'mat_slot_trim')
+      _add_pd_actuator(
+          spec,
+          f'pocket_door_{b_idx}_front_act',
+          f'pocket_door_{b_idx}_front_hinge',
+          140.0,
+          22.0,
+          (-80.0, 80.0),
+          (-1.55, 0.08),
+      )
+
+      # Rear hinged leaf (hinge along y_slot_b; 0 = flush closed, +84 deg = open downward)
+      r_body = world.add_body(name=f'pocket_door_{b_idx}_rear', pos=[bx_mid, y_slot_b, z_drop - 0.010])
+      r_body.mass = 2.5
+      r_body.ipos = [0.0, -0.5 * leaf_w, 0.0]
+      r_body.inertia = [0.04, 0.08, 0.08]
+      r_body.add_joint(
+          name=f'pocket_door_{b_idx}_rear_hinge',
+          type=mujoco.mjtJoint.mjJNT_HINGE,
+          axis=[1.0, 0.0, 0.0],
+          limited=True,
+          range=[-0.02, 1.52],
+          damping=3.5,
+          armature=0.05,
+      )
+      _add_visual_box(r_body, f'pocket_door_{b_idx}_rear_leaf', (0.0, -0.5 * leaf_w, 0.0), (bx_half, 0.5 * leaf_w, 0.010), 'mat_hatch_door')
+      _add_visual_box(r_body, f'pocket_door_{b_idx}_rear_lip', (0.0, -(leaf_w - 0.004), -0.006), (bx_half, 0.005, 0.005), 'mat_slot_trim')
+      _add_pd_actuator(
+          spec,
+          f'pocket_door_{b_idx}_rear_act',
+          f'pocket_door_{b_idx}_rear_hinge',
+          140.0,
+          22.0,
+          (-80.0, 80.0),
+          (-0.08, 1.55),
+      )
+
   def _add_telescopic_mast_and_robot(
       self,
       spec: mujoco.MjSpec,
@@ -1026,6 +1186,8 @@ class SimPlugin(plugin.SimPlugin):
       led_mat: str,
   ) -> None:
     """Attach carriage hardware + motorized 3-stage telescoping Z-lift + inverted cobot."""
+    stage_stroke = self._eff_lift_stage_stroke()
+    stage_height = stage_stroke + 0.025
     # Carriage saddle riding on twin linear rails (at Z_local = +0.11 .. +0.15)
     _add_visual_box(carriage, f'{mast_prefix}saddle', (0.0, 0.0, 0.112), (0.165, 0.112, 0.022), saddle_mat)
     for sx in (-0.110, 0.110):
@@ -1036,11 +1198,10 @@ class SimPlugin(plugin.SimPlugin):
     _add_visual_box(carriage, f'{mast_prefix}status_led', (0.0, -0.115, 0.112), (0.120, 0.005, 0.008), led_mat)
     _add_visual_box(carriage, f'{mast_prefix}cable_tow', (0.0, 0.130, 0.162), (0.026, 0.032, 0.052), 'mat_dark_anodized')
 
-    # Fixed outer telescoping mast collar (Z_local = 0.00 .. +0.30, nested cleanly inside beam envelope)
+    # Fixed outer telescoping mast collar
     outer_mat = saddle_mat
     _add_visual_cyl(carriage, f'{mast_prefix}outer_sleeve', (0.0, 0.0, 0.052), (0.106, 0.056), outer_mat)
     _add_visual_cyl(carriage, f'{mast_prefix}outer_wiper', (0.0, 0.0, 0.004), (0.110, 0.008), 'mat_ss_frame')
-    # Compact Z-lift drive motor pod alongside outer sleeve
     _add_visual_cyl(carriage, f'{mast_prefix}z_motor', (0.132, 0.0, 0.062), (0.032, 0.044), 'mat_dark_anodized')
     carriage.add_geom(
         name=f'{mast_prefix}carriage_col',
@@ -1053,12 +1214,11 @@ class SimPlugin(plugin.SimPlugin):
         rgba=[0.95, 0.55, 0.15, 0.40],
     )
 
-    # 3 nested telescoping cylindrical lift stages (each slides 0..0.26 m downward -> 0.78 m stroke)
-    # Tubes stay strictly below Z_local <= +0.30 m when stowed so nothing pokes through the 3.0 m ceiling!
+    # 3 nested telescoping cylindrical lift stages (each slides 0..stage_stroke downward)
     stage_specs = (
-        ('s1', 0.092, 0.285, 'mat_ss_frame', 4.5),
-        ('s2', 0.079, 0.285, 'mat_chrome_rail', 4.0),
-        ('s3', 0.066, 0.285, 'mat_ss_frame', 5.0),
+        ('s1', 0.092, stage_height, 'mat_ss_frame', 4.5),
+        ('s2', 0.079, stage_height, 'mat_chrome_rail', 4.0),
+        ('s3', 0.066, stage_height, 'mat_ss_frame', 5.0),
     )
     parent = carriage
     prev_body_name = carriage.name
@@ -1074,7 +1234,7 @@ class SimPlugin(plugin.SimPlugin):
           type=mujoco.mjtJoint.mjJNT_SLIDE,
           axis=[0.0, 0.0, -1.0],
           limited=True,
-          range=[0.0, LIFT_STAGE_STROKE],
+          range=[0.0, stage_stroke],
           damping=75.0,
           armature=1.6,
           frictionloss=2.0,
@@ -1100,7 +1260,7 @@ class SimPlugin(plugin.SimPlugin):
           LIFT_SERVO_KP,
           LIFT_SERVO_KV,
           (-LIFT_SERVO_FMAX, LIFT_SERVO_FMAX),
-          (-0.25, LIFT_STAGE_STROKE + 0.25),
+          (-0.25, stage_stroke + 0.25),
       )
       prev_body_name = bname
       parent = stage
@@ -1132,8 +1292,9 @@ class SimPlugin(plugin.SimPlugin):
   ) -> None:
     """Build the 8-DOF ceiling rail (X-rail + motorized Z-lift + 6-DOF inverted cobot)."""
     self._add_gantry_beam_structure(world)
+    self._add_ceiling_pocket_enclosure(spec, world)
     ry = float(self.rail_y_m)
-    zm = float(self.rail_height_m)
+    zm = self._eff_rail_z()
 
     carriage = world.add_body(name='gantry_carriage', pos=[0.0, ry, zm])
     carriage.mass = 22.0
@@ -1183,8 +1344,9 @@ class SimPlugin(plugin.SimPlugin):
   ) -> None:
     """Mount 3 inverted cobots side-by-side with independent motorized Z-lift masts."""
     self._add_gantry_beam_structure(world)
+    self._add_ceiling_pocket_enclosure(spec, world)
     ry = float(self.rail_y_m)
-    zm = float(self.rail_height_m)
+    zm = self._eff_rail_z()
 
     slugs = (
         MIXED_FLEET_SLUGS
@@ -1380,6 +1542,14 @@ class SimPlugin(plugin.SimPlugin):
     spec.add_material(name='mat_pastry_crust', rgba=[0.66, 0.36, 0.11, 1.0], metallic=0.0, roughness=0.52)
     spec.add_material(name='mat_aluminum_pan', rgba=[0.76, 0.78, 0.81, 1.0], metallic=0.88, roughness=0.25)
     spec.add_material(name='mat_cobot_pearl', rgba=[0.91, 0.92, 0.94, 1.0], metallic=0.22, roughness=0.24)
+    # Recessed ceiling pocket, drop ceiling, flush doors, and live X-Ray cutaway materials
+    spec.add_material(name='mat_raw_concrete', rgba=[0.66, 0.68, 0.70, 1.0], metallic=0.0, roughness=0.86)
+    spec.add_material(name='mat_drop_ceiling', rgba=[0.93, 0.93, 0.91, 1.0], metallic=0.0, roughness=0.58)
+    spec.add_material(name='mat_drop_ceiling_front', rgba=[0.93, 0.93, 0.91, 1.0], metallic=0.0, roughness=0.58)
+    spec.add_material(name='mat_hatch_door', rgba=[0.90, 0.91, 0.92, 1.0], metallic=0.05, roughness=0.38)
+    spec.add_material(name='mat_pocket_liner', rgba=[0.16, 0.18, 0.21, 1.0], metallic=0.45, roughness=0.44)
+    spec.add_material(name='mat_pocket_front', rgba=[0.16, 0.18, 0.21, 1.0], metallic=0.45, roughness=0.44)
+    spec.add_material(name='mat_slot_trim', rgba=[0.42, 0.45, 0.50, 1.0], metallic=0.82, roughness=0.26)
 
     world = spec.worldbody
 
@@ -1470,18 +1640,23 @@ class SimPlugin(plugin.SimPlugin):
     # --- 2. Named Cameras for 360-deg Open Inspection ---
     world.add_camera(
         name='finish_lineup',
-        pos=[0.42, -4.18, 1.76],
+        pos=[0.36, -4.38, 1.72],
         xyaxes=[1.0, 0.0, 0.0, 0.0, 0.02, 0.9998],
     )
     world.add_camera(
         name='hero_3_4',
-        pos=[-2.28, -3.72, 2.08],
-        xyaxes=[0.85, -0.52, 0.0, 0.10, 0.16, 0.98],
+        pos=[-2.38, -3.92, 1.98],
+        xyaxes=[0.85, -0.52, 0.0, 0.06, 0.10, 0.993],
+    )
+    world.add_camera(
+        name='ceiling_void_cutaway',
+        pos=[-1.25, -3.05, 2.86],
+        xyaxes=[0.84, -0.54, 0.0, 0.03, 0.05, 0.998],
     )
     world.add_camera(
         name='side_profile',
-        pos=[-3.55, -0.48, 1.82],
-        xyaxes=[0.0, -1.0, 0.0, 0.10, 0.0, 0.995],
+        pos=[-3.65, -0.48, 1.88],
+        xyaxes=[0.0, -1.0, 0.0, 0.08, 0.0, 0.997],
     )
     world.add_camera(
         name='oven_closeup',
@@ -1528,17 +1703,22 @@ class SimPlugin(plugin.SimPlugin):
     _add_visual_box(world, 'wall_rear_kick', (wall_x_mid, 1.03, 0.06), (wall_half_x, 0.012, 0.06), 'mat_ss_frame')
     _add_visual_box(world, 'wall_rear_subway', (wall_x_mid, 1.05, 0.88), (wall_half_x, 0.76, 0.02), 'mat_subway_wall', quat=rear_quat)
     _add_visual_box(world, 'wall_rear_trim', (wall_x_mid, 1.035, 1.66), (wall_half_x, 0.018, 0.025), 'mat_warm_oak')
-    _add_visual_box(world, 'wall_rear_upper', (wall_x_mid, 1.06, 2.36), (wall_half_x, 0.02, 0.68), 'mat_plaster_wall')
+    is_pocket = self._is_pocket()
+    wall_top_z = SLAB_Z if is_pocket else 3.04
+    upper_h = 0.5 * (wall_top_z - 1.68)
+    _add_visual_box(world, 'wall_rear_upper', (wall_x_mid, 1.06, 1.68 + upper_h), (wall_half_x, 0.02, upper_h), 'mat_plaster_wall')
 
     # Commercial stainless canopy exhaust hood over the Maruzen oven
     _add_visual_box(world, 'hood_canopy_body', (0.58, 0.38, 2.08), (0.56, 0.44, 0.14), 'mat_kitchen_stainless')
     _add_visual_box(world, 'hood_canopy_lip', (0.58, 0.38, 1.93), (0.57, 0.45, 0.015), 'mat_ss_frame')
-    _add_visual_cyl(world, 'hood_duct_riser', (0.58, 0.55, 2.63), (0.11, 0.41), 'mat_ss_frame')
+    duct_h = 0.5 * (wall_top_z - 2.22)
+    _add_visual_cyl(world, 'hood_duct_riser', (0.58, 0.55, 2.22 + duct_h), (0.11, duct_h), 'mat_ss_frame')
 
-    # Overhead commercial kitchen LED bay fixtures tucked near ceiling (Z = 2.98 m)
-    for b_idx, (bx, by) in enumerate(((-0.75, -0.18), (0.55, -0.18), (1.55, -0.18)), 1):
-      _add_visual_box(world, f'ceiling_bay_housing_{b_idx}', (bx, by, 3.00), (0.46, 0.10, 0.020), 'mat_dark_anodized')
-      _add_visual_box(world, f'ceiling_bay_led_{b_idx}', (bx, by, 2.978), (0.42, 0.075, 0.005), 'mat_led_bay')
+    # Overhead commercial kitchen LED bay fixtures (flush on drop ceiling in pocket mode, or ceiling slab in open mode)
+    led_z = DROP_CEILING_Z - 0.020 if is_pocket else 3.00
+    for b_idx, (bx, by) in enumerate(((-0.75, -0.14), (0.55, -0.14), (1.55, -0.14)), 1):
+      _add_visual_box(world, f'ceiling_bay_housing_{b_idx}', (bx, by, led_z), (0.46, 0.09, 0.016), 'mat_dark_anodized')
+      _add_visual_box(world, f'ceiling_bay_led_{b_idx}', (bx, by, led_z - 0.018), (0.42, 0.070, 0.005), 'mat_led_bay')
 
     # --- 4. Stainless Prep Table ---
     px, py, _ = PREP_TABLE_POS
@@ -1693,23 +1873,56 @@ class SimPlugin(plugin.SimPlugin):
         t_p2o = _rail_segment_duration(rx_oven - rx_prep, v_lim, a_lim)
         t_o2r = _rail_segment_duration(rx_rack - rx_oven, v_lim, a_lim)
         t_r2p = _rail_segment_duration(rx_prep - rx_rack, v_lim, a_lim)
-        segs = [
-            ('Prep: Deploy Mast & Lower', 2.0, rx_prep, rx_prep, l_stow, l_prep_app, q_stow, q_prep_app, True),
-            ('Prep: Stage Tray', 1.1, rx_prep, rx_prep, l_prep_app, l_prep, q_prep_app, q_prep, True),
-            ('Prep: Retract Clear', 1.0, rx_prep, rx_prep, l_prep, l_prep_app, q_prep, q_prep_app, True),
-            ('Prep: Stow Mast to Ceiling', 2.0, rx_prep, rx_prep, l_prep_app, l_stow, q_prep_app, q_stow, True),
-            ('Rail Index: Prep -> Oven (Stowed)', t_p2o, rx_prep, rx_oven, l_stow, l_stow, q_stow, q_stow, False),
-            ('Oven: Lower Mast to Mouth', 2.0, rx_oven, rx_oven, l_stow, l_oven, q_stow, q_oven_mouth, True),
-            ('Oven: Insert Rail #2', 1.4, rx_oven, rx_oven, l_oven, l_oven_ins, q_oven_mouth, q_oven_ins, True),
-            ('Oven: Retract to Mouth', 1.3, rx_oven, rx_oven, l_oven_ins, l_oven, q_oven_ins, q_oven_mouth, True),
-            ('Oven: Stow Mast to Ceiling', 2.0, rx_oven, rx_oven, l_oven, l_stow, q_oven_mouth, q_stow, True),
-            ('Rail Index: Oven -> Rack (Stowed)', t_o2r, rx_oven, rx_rack, l_stow, l_stow, q_stow, q_stow, False),
-            ('Rack: Lower Mast to Slot #7', 1.9, rx_rack, rx_rack, l_stow, l_rack_app, q_stow, q_rack_app, True),
-            ('Rack: Place Slot #7', 1.2, rx_rack, rx_rack, l_rack_app, l_rack, q_rack_app, q_rack, True),
-            ('Rack: Retract Clear', 1.0, rx_rack, rx_rack, l_rack, l_rack_app, q_rack, q_rack_app, True),
-            ('Rack: Stow Mast to Ceiling', 1.9, rx_rack, rx_rack, l_rack_app, l_stow, q_rack_app, q_stow, True),
-            ('Rail Return: Rack -> Prep (Stowed)', t_r2p, rx_rack, rx_prep, l_stow, l_stow, q_stow, q_stow, False),
-        ]
+        if self._is_pocket():
+          l_clear = 0.34  # Straight vertical drop out of ceiling slot before unfolding!
+          _, _, q_ready = wp['ready_high']
+          segs = [
+              ('Prep: Open Slot & Drop Mast', 1.1, rx_prep, rx_prep, l_stow, l_clear, q_stow, q_stow, True),
+              ('Prep: Unfold High Above Table', 1.3, rx_prep, rx_prep, l_clear, l_clear, q_stow, q_ready, True),
+              ('Prep: Lower to Approach', 1.3, rx_prep, rx_prep, l_clear, l_prep_app, q_ready, q_prep_app, True),
+              ('Prep: Stage Tray', 1.1, rx_prep, rx_prep, l_prep_app, l_prep, q_prep_app, q_prep, True),
+              ('Prep: Retract Clear', 1.0, rx_prep, rx_prep, l_prep, l_prep_app, q_prep, q_prep_app, True),
+              ('Prep: Lift High Above Table', 1.3, rx_prep, rx_prep, l_prep_app, l_clear, q_prep_app, q_ready, True),
+              ('Prep: Fold Parallel for Slot', 1.3, rx_prep, rx_prep, l_clear, l_clear, q_ready, q_stow, True),
+              ('Prep: Retract into Ceiling Void', 1.1, rx_prep, rx_prep, l_clear, l_stow, q_stow, q_stow, True),
+              ('Rail Slide Inside Ceiling: Prep -> Oven', t_p2o, rx_prep, rx_oven, l_stow, l_stow, q_stow, q_stow, False),
+              ('Oven: Open Slot & Drop Mast', 1.1, rx_oven, rx_oven, l_stow, l_clear, q_stow, q_stow, True),
+              ('Oven: Unfold High Above Door', 1.3, rx_oven, rx_oven, l_clear, l_clear, q_stow, q_ready, True),
+              ('Oven: Lower to Mouth', 1.3, rx_oven, rx_oven, l_clear, l_oven, q_ready, q_oven_mouth, True),
+              ('Oven: Insert Rail #2', 1.4, rx_oven, rx_oven, l_oven, l_oven_ins, q_oven_mouth, q_oven_ins, True),
+              ('Oven: Retract to Mouth', 1.3, rx_oven, rx_oven, l_oven_ins, l_oven, q_oven_ins, q_oven_mouth, True),
+              ('Oven: Lift High Above Door', 1.3, rx_oven, rx_oven, l_oven, l_clear, q_oven_mouth, q_ready, True),
+              ('Oven: Fold Parallel for Slot', 1.3, rx_oven, rx_oven, l_clear, l_clear, q_ready, q_stow, True),
+              ('Oven: Retract into Ceiling Void', 1.1, rx_oven, rx_oven, l_clear, l_stow, q_stow, q_stow, True),
+              ('Rail Slide Inside Ceiling: Oven -> Rack', t_o2r, rx_oven, rx_rack, l_stow, l_stow, q_stow, q_stow, False),
+              ('Rack: Open Slot & Drop Mast', 1.1, rx_rack, rx_rack, l_stow, l_clear, q_stow, q_stow, True),
+              ('Rack: Unfold High Above Rack', 1.3, rx_rack, rx_rack, l_clear, l_clear, q_stow, q_ready, True),
+              ('Rack: Lower to Slot #7', 1.3, rx_rack, rx_rack, l_clear, l_rack_app, q_ready, q_rack_app, True),
+              ('Rack: Place Slot #7', 1.2, rx_rack, rx_rack, l_rack_app, l_rack, q_rack_app, q_rack, True),
+              ('Rack: Retract Clear', 1.0, rx_rack, rx_rack, l_rack, l_rack_app, q_rack, q_rack_app, True),
+              ('Rack: Lift High Above Rack', 1.3, rx_rack, rx_rack, l_rack_app, l_clear, q_rack_app, q_ready, True),
+              ('Rack: Fold Parallel for Slot', 1.3, rx_rack, rx_rack, l_clear, l_clear, q_ready, q_stow, True),
+              ('Rack: Retract into Ceiling Void', 1.1, rx_rack, rx_rack, l_clear, l_stow, q_stow, q_stow, True),
+              ('Rail Return Inside Ceiling: Rack -> Prep', t_r2p, rx_rack, rx_prep, l_stow, l_stow, q_stow, q_stow, False),
+          ]
+        else:
+          segs = [
+              ('Prep: Deploy Mast & Lower', 2.0, rx_prep, rx_prep, l_stow, l_prep_app, q_stow, q_prep_app, True),
+              ('Prep: Stage Tray', 1.1, rx_prep, rx_prep, l_prep_app, l_prep, q_prep_app, q_prep, True),
+              ('Prep: Retract Clear', 1.0, rx_prep, rx_prep, l_prep, l_prep_app, q_prep, q_prep_app, True),
+              ('Prep: Stow Mast to Ceiling', 2.0, rx_prep, rx_prep, l_prep_app, l_stow, q_prep_app, q_stow, True),
+              ('Rail Index: Prep -> Oven (Stowed)', t_p2o, rx_prep, rx_oven, l_stow, l_stow, q_stow, q_stow, False),
+              ('Oven: Lower Mast to Mouth', 2.0, rx_oven, rx_oven, l_stow, l_oven, q_stow, q_oven_mouth, True),
+              ('Oven: Insert Rail #2', 1.4, rx_oven, rx_oven, l_oven, l_oven_ins, q_oven_mouth, q_oven_ins, True),
+              ('Oven: Retract to Mouth', 1.3, rx_oven, rx_oven, l_oven_ins, l_oven, q_oven_ins, q_oven_mouth, True),
+              ('Oven: Stow Mast to Ceiling', 2.0, rx_oven, rx_oven, l_oven, l_stow, q_oven_mouth, q_stow, True),
+              ('Rail Index: Oven -> Rack (Stowed)', t_o2r, rx_oven, rx_rack, l_stow, l_stow, q_stow, q_stow, False),
+              ('Rack: Lower Mast to Slot #7', 1.9, rx_rack, rx_rack, l_stow, l_rack_app, q_stow, q_rack_app, True),
+              ('Rack: Place Slot #7', 1.2, rx_rack, rx_rack, l_rack_app, l_rack, q_rack_app, q_rack, True),
+              ('Rack: Retract Clear', 1.0, rx_rack, rx_rack, l_rack, l_rack_app, q_rack, q_rack_app, True),
+              ('Rack: Stow Mast to Ceiling', 1.9, rx_rack, rx_rack, l_rack_app, l_stow, q_rack_app, q_stow, True),
+              ('Rail Return: Rack -> Prep (Stowed)', t_r2p, rx_rack, rx_prep, l_stow, l_stow, q_stow, q_stow, False),
+          ]
       else:
         t_p2o = max(2.0, _rail_segment_duration(rx_oven - rx_prep, v_lim, a_lim))
         t_o2r = max(1.8, _rail_segment_duration(rx_rack - rx_oven, v_lim, a_lim))
@@ -1767,7 +1980,7 @@ class SimPlugin(plugin.SimPlugin):
           + [ee_pts[-1]]
       )
       if self._rail_qpos_adr >= 0:
-        car_pts.append((float(rx), float(self.rail_y_m), float(self.rail_height_m) - float(lx)))
+        car_pts.append((float(rx), float(self.rail_y_m), self._eff_rail_z() - float(lx)))
 
     self._planned_ee_pts = ee_pts
     self._planned_ee_mats = ee_mats
@@ -1798,6 +2011,8 @@ class SimPlugin(plugin.SimPlugin):
   def _init_kinematics_and_plan(self, model: mujoco.MjModel) -> None:
     """Resolve joint/lift/site IDs and compute smooth IK poses for lineup or workcell."""
     self._lineup_arms = []
+    self._door_bays = []
+    self._applied_xray = None
     self._arm_jnt_ids = []
     self._arm_act_ids = []
     self._arm_dof_adrs = []
@@ -1817,6 +2032,20 @@ class SimPlugin(plugin.SimPlugin):
     self._planned_carriage_pts = []
     self._schedule = []
 
+    if self._is_pocket() and self.ceiling_enclosure in ('flush_doors', 'bay_doors'):
+      bays = [(GANTRY_X_MIN, GANTRY_X_MAX)] if self.ceiling_enclosure == 'flush_doors' else list(BAY_X_RANGES)
+      for b_idx, (x0, x1) in enumerate(bays):
+        fj = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f'pocket_door_{b_idx}_front_hinge')
+        rj = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f'pocket_door_{b_idx}_rear_hinge')
+        fa = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, f'pocket_door_{b_idx}_front_act')
+        ra = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, f'pocket_door_{b_idx}_rear_act')
+        if fj >= 0 and rj >= 0 and fa >= 0 and ra >= 0:
+          self._door_bays.append((x0, x1, int(fj), int(rj), int(fa), int(ra)))
+
+    is_pocket = self._is_pocket()
+    zm = self._eff_rail_z()
+    lift_max = self._eff_lift_max()
+
     if self.scene_mode == 'finish_lineup':
       slugs = (
           MIXED_FLEET_SLUGS
@@ -1824,7 +2053,6 @@ class SimPlugin(plugin.SimPlugin):
           else (self.robot_model, self.robot_model, self.robot_model)
       )
       ry = float(self.rail_y_m)
-      zm = float(self.rail_height_m)
       for idx, ((_, x_pos, _), slug) in enumerate(zip(LINEUP_STATIONS, slugs)):
         rdef = ROBOT_DEFS[slug]
         prefix = f'arm{idx}/'
@@ -1841,7 +2069,7 @@ class SimPlugin(plugin.SimPlugin):
         seeds = [np.radians(s) for s in rdef.inv_seeds_deg]
 
         # Working lift extension lowers flange from ceiling (zm) to rdef.work_flange_z_m
-        work_lift = float(np.clip(zm - rdef.work_flange_z_m, 0.0, LIFT_MAX_M))
+        work_lift = float(np.clip(zm - rdef.work_flange_z_m, 0.0, lift_max))
         work_flange_z = zm - work_lift
         z_drop = 0.84 if slug in ('universal-robots-ur5e', 'fanuc-crx10ial') else 0.94
         reach_z = max(1.28 if slug == 'fanuc-crx10ial' else 1.20, work_flange_z - z_drop)
@@ -1871,9 +2099,10 @@ class SimPlugin(plugin.SimPlugin):
             ref_q=q_a,
             arm_prefix=prefix,
         )
-        q_stow = np.radians(rdef.stow_deg)
+        q_stow = np.radians(rdef.slot_stow_deg if is_pocket else rdef.stow_deg)
+        q_ready = np.radians(rdef.stow_deg)
         self._lineup_arms.append(
-            (jids, aids, dofs, lift_jids, lift_aids, lift_dofs, body_ids, q_stow, q_a, q_b, work_lift)
+            (jids, aids, dofs, lift_jids, lift_aids, lift_dofs, body_ids, q_stow, q_ready, q_a, q_b, work_lift)
         )
         if idx == 1:
           self._arm_jnt_ids = jids
@@ -1909,11 +2138,10 @@ class SimPlugin(plugin.SimPlugin):
 
     if self.mount_mode == 'ceiling_rail':
       inv_seeds = [np.radians(s) for s in rdef.inv_seeds_deg]
-      zm = float(self.rail_height_m)
       # Motorized Z-lift automatically lowers each cobot to its optimal height per station!
-      lift_oven = float(np.clip(zm - rdef.work_flange_z_m, 0.0, LIFT_MAX_M))
-      lift_prep = float(np.clip(zm - (rdef.work_flange_z_m - 0.08), 0.0, LIFT_MAX_M))
-      lift_rack = float(np.clip(zm - (rdef.work_flange_z_m + 0.04), 0.0, LIFT_MAX_M))
+      lift_oven = float(np.clip(zm - rdef.work_flange_z_m, 0.0, lift_max))
+      lift_prep = float(np.clip(zm - (rdef.work_flange_z_m - 0.08), 0.0, lift_max))
+      lift_rack = float(np.clip(zm - (rdef.work_flange_z_m + 0.04), 0.0, lift_max))
       lift_stow = 0.0
 
       rx_oven = STATION_RAIL_X['oven']
@@ -1942,7 +2170,7 @@ class SimPlugin(plugin.SimPlugin):
           lift_ext_m=lift_oven,
           ref_q=q_insert,
       )
-      q_stow = np.radians(rdef.stow_deg)
+      q_stow = np.radians(rdef.slot_stow_deg if is_pocket else rdef.stow_deg)
 
       rx_prep = STATION_RAIL_X['prep']
       q_prep = _solve_arm_ik(
@@ -2002,6 +2230,7 @@ class SimPlugin(plugin.SimPlugin):
 
       self._waypoints = {
           'home': (rx_oven, lift_stow, q_stow),
+          'ready_high': (rx_oven, 0.34, np.radians(rdef.stow_deg)),
           'prep_approach': (rx_prep, lift_prep, q_prep_app),
           'prep_table': (rx_prep, lift_prep, q_prep),
           'transit': (0.0, lift_stow, q_stow),
@@ -2073,34 +2302,108 @@ class SimPlugin(plugin.SimPlugin):
     """Compute per-arm target Z-lift extensions (m) for the 3 lineup cobots."""
     if not self._lineup_arms:
       return (0.0, 0.0, 0.0)
-    works = [arm[10] for arm in self._lineup_arms]
+    works = [arm[11] for arm in self._lineup_arms]
+    lift_max = self._eff_lift_max()
     if self.lineup_motion == 'all_stowed':
       return (0.0, 0.0, 0.0)
     if self.lineup_motion == 'all_deployed':
       return (works[0], works[1], works[2])
     if self.lineup_motion == 'staggered':
-      # Left: Stowed cleanly at ceiling | Mid: Half-extended | Right: Full working depth!
-      return (0.0, works[1] * 0.65, works[2])
+      # Left: Stowed cleanly inside ceiling | Mid: Half-extended | Right: Full working depth!
+      mid_frac = 0.72 if self._is_pocket() else 0.65
+      return (0.0, works[1] * mid_frac, works[2])
     if self.lineup_motion == 'cycle_stow':
       # Smooth phased stow <-> deploy cycle across the 3 arms
-      period = 11.0
+      period = 13.0 if self._is_pocket() else 11.0
       out = []
       for idx in range(3):
-        phase = ((sim_time + idx * 1.8) % period) / period
+        phase = ((sim_time + idx * 2.2) % period) / period
         if phase < 0.25:
           u = phase / 0.25
           s, _, _ = _quintic(u)
           out.append(works[idx] * s)
-        elif phase < 0.55:
+        elif phase < 0.52:
           out.append(works[idx])
-        elif phase < 0.80:
-          u = (phase - 0.55) / 0.25
+        elif phase < 0.77:
+          u = (phase - 0.52) / 0.25
           s, _, _ = _quintic(u)
           out.append(works[idx] * (1.0 - s))
         else:
           out.append(0.0)
       return (out[0], out[1], out[2])
-    return tuple(float(np.clip(v, 0.0, LIFT_MAX_M)) for v in self.lineup_lifts_m)
+    return tuple(float(np.clip(v, 0.0, lift_max)) for v in self.lineup_lifts_m)
+
+  def _lineup_blend_q(
+      self, lift_m: float, q_stow: np.ndarray, q_ready: np.ndarray, q_work: np.ndarray
+  ) -> tuple[np.ndarray, float]:
+    """2-stage unfold in pocket mode (slot_stow -> ready -> work) to keep clear through slot."""
+    if self._is_pocket():
+      if lift_m <= 0.32:
+        return q_stow, 0.0
+      if lift_m < 0.54:
+        s, _, _ = _quintic((lift_m - 0.32) / 0.22)
+        return (1.0 - s) * q_stow + s * q_ready, 0.0
+      s, _, _ = _quintic(min(1.0, (lift_m - 0.54) / 0.24))
+      return (1.0 - s) * q_ready + s * q_work, s
+    s, _, _ = _quintic(float(np.clip((lift_m - 0.04) / 0.20, 0.0, 1.0)))
+    return (1.0 - s) * q_stow + s * q_work, s
+
+  def _apply_ceiling_xray(self, model: mujoco.MjModel) -> None:
+    """Toggle front ceiling panel & front pocket liner alpha live with zero reload."""
+    if not self._is_pocket() or self._applied_xray == self.ceiling_xray:
+      return
+    alpha = 0.14 if self.ceiling_xray else 1.0
+    for mat_name in ('mat_drop_ceiling_front', 'mat_pocket_front'):
+      mid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_MATERIAL, mat_name)
+      if mid >= 0:
+        model.mat_rgba[mid, 3] = alpha
+    for gname in ('drop_ceil_front', 'pocket_liner_front'):
+      gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, gname)
+      if gid >= 0:
+        model.geom_rgba[gid, 3] = alpha
+    self._applied_xray = self.ceiling_xray
+
+  def _bay_door_is_open(
+      self, model: mujoco.MjModel, data: mujoco.MjData, x_pos: float
+  ) -> bool:
+    """Check whether the door bay covering x_pos is swung open clear of the mast."""
+    if not self._door_bays:
+      return True
+    for x0, x1, fj, rj, _, _ in self._door_bays:
+      if (x0 - 0.10) <= x_pos <= (x1 + 0.10):
+        fq = abs(float(data.qpos[int(model.jnt_qposadr[fj])]))
+        rq = abs(float(data.qpos[int(model.jnt_qposadr[rj])]))
+        if min(fq, rq) < math.radians(52.0):
+          return False
+    return True
+
+  def _drive_pocket_doors(
+      self,
+      model: mujoco.MjModel,
+      data: mujoco.MjData,
+      arm_states: list[tuple[float, float, float]],
+  ) -> None:
+    """Safety-interlocked flush ceiling doors: open before drop, close after fold-in-place."""
+    if not self._door_bays:
+      self._doors_open_flags = (False, False, False)
+      return
+    flags: list[bool] = []
+    for x0, x1, fj, rj, fa, ra in self._door_bays:
+      need_open = False
+      for ax, target_l, actual_l in arm_states:
+        if (x0 - 0.10) <= ax <= (x1 + 0.10):
+          if target_l > 0.03 or actual_l > 0.045:
+            need_open = True
+            break
+      flags.append(need_open)
+      data.ctrl[fa] = -DOOR_OPEN_RAD if need_open else 0.0
+      data.ctrl[ra] = +DOOR_OPEN_RAD if need_open else 0.0
+    if len(flags) == 1:
+      self._doors_open_flags = (flags[0], flags[0], flags[0])
+    else:
+      while len(flags) < 3:
+        flags.append(False)
+      self._doors_open_flags = (flags[0], flags[1], flags[2])
 
   @messages.handler
   def on_load_model(self, event: messages.LoadModelEvent) -> bool:
@@ -2124,17 +2427,23 @@ class SimPlugin(plugin.SimPlugin):
     if self.scene_mode == 'finish_lineup':
       targets = self._lineup_target_lifts(float(data.time))
       self._lineup_lift_cmds = list(targets)
+      arm_states = []
       for idx, arm in enumerate(self._lineup_arms):
-        jids, _, _, lift_jids, _, _, _, q_stow, q_a, _, work_lift = arm
+        jids, _, _, lift_jids, _, _, _, q_stow, q_ready, q_a, _, _ = arm
         l_ext = targets[idx]
         per_s = l_ext / float(len(lift_jids))
         for ljid in lift_jids:
           data.qpos[int(model.jnt_qposadr[ljid])] = per_s
-        blend = float(np.clip((l_ext - 0.04) / 0.20, 0.0, 1.0))
-        s_init, _, _ = _quintic(blend)
-        q_init = (1.0 - s_init) * q_stow + s_init * q_a
+        q_init, _ = self._lineup_blend_q(l_ext, q_stow, q_ready, q_a)
         for k, jid in enumerate(jids):
           data.qpos[int(model.jnt_qposadr[jid])] = q_init[k]
+        arm_states.append((LINEUP_STATIONS[idx][1], l_ext, l_ext))
+      # Initialize doors matching initial arm deployment so zero clipping on frame 0
+      for x0, x1, fj, rj, _, _ in self._door_bays:
+        is_open = any((x0 - 0.10) <= ax <= (x1 + 0.10) and al > 0.04 for ax, _, al in arm_states)
+        data.qpos[int(model.jnt_qposadr[fj])] = -DOOR_OPEN_RAD if is_open else 0.0
+        data.qpos[int(model.jnt_qposadr[rj])] = +DOOR_OPEN_RAD if is_open else 0.0
+      self._apply_ceiling_xray(model)
       mujoco.mj_forward(model, data)
     else:
       rx0, l0, q0 = self._waypoints['oven_mouth' if self.mount_mode == 'ceiling_rail' else 'home']
@@ -2150,6 +2459,12 @@ class SimPlugin(plugin.SimPlugin):
       if np.linalg.norm(arm_q) < 1e-4:
         for k, jid in enumerate(self._arm_jnt_ids):
           data.qpos[int(model.jnt_qposadr[jid])] = q0[k]
+      cur_rx = float(data.qpos[self._rail_qpos_adr]) if self._rail_qpos_adr >= 0 else 0.0
+      for x0, x1, fj, rj, _, _ in self._door_bays:
+        is_open = (x0 - 0.10) <= cur_rx <= (x1 + 0.10) and self._lift_cmd_m > 0.04
+        data.qpos[int(model.jnt_qposadr[fj])] = -DOOR_OPEN_RAD if is_open else 0.0
+        data.qpos[int(model.jnt_qposadr[rj])] = +DOOR_OPEN_RAD if is_open else 0.0
+      self._apply_ceiling_xray(model)
       mujoco.mj_forward(model, data)
       if self._rail_qpos_adr >= 0:
         self._rail_cmd_x = float(data.qpos[self._rail_qpos_adr])
@@ -2173,6 +2488,7 @@ class SimPlugin(plugin.SimPlugin):
         or snapshot.cobot_finish != self.cobot_finish
         or snapshot.gantry_finish != self.gantry_finish
         or snapshot.mount_mode != self.mount_mode
+        or snapshot.ceiling_enclosure != self.ceiling_enclosure
         or abs(snapshot.rail_height_m - self.rail_height_m) > 1e-4
         or abs(snapshot.rail_y_m - self.rail_y_m) > 1e-4
     )
@@ -2181,6 +2497,7 @@ class SimPlugin(plugin.SimPlugin):
     self.cobot_finish = snapshot.cobot_finish
     self.gantry_finish = snapshot.gantry_finish
     self.mount_mode = snapshot.mount_mode
+    self.ceiling_enclosure = snapshot.ceiling_enclosure
     self.rail_height_m = float(np.clip(snapshot.rail_height_m, 2.35, 2.80))
     self.rail_y_m = float(np.clip(snapshot.rail_y_m, -0.96, -0.70))
     if changed:
@@ -2220,11 +2537,13 @@ class SimPlugin(plugin.SimPlugin):
     self.manual_rail_x = float(
         np.clip(snapshot.manual_rail_x, RAIL_TRAVEL_RANGE[0], RAIL_TRAVEL_RANGE[1])
     )
-    self.manual_lift_m = float(np.clip(snapshot.manual_lift_m, 0.0, LIFT_MAX_M))
+    lift_max = self._eff_lift_max()
+    self.manual_lift_m = float(np.clip(snapshot.manual_lift_m, 0.0, lift_max))
     self.lineup_motion = snapshot.lineup_motion
     self.lineup_lifts_m = tuple(
-        float(np.clip(v, 0.0, LIFT_MAX_M)) for v in snapshot.lineup_lifts_m
+        float(np.clip(v, 0.0, lift_max)) for v in snapshot.lineup_lifts_m
     )
+    self.ceiling_xray = bool(snapshot.ceiling_xray)
     if (
         sched_dirty
         and self.scene_mode == 'workcell'
@@ -2294,16 +2613,19 @@ class SimPlugin(plugin.SimPlugin):
   ) -> None:
     """Drive 3 nested telescoping stages evenly with gravity + velocity feedforward."""
     n = max(1, len(lift_aids))
-    per_pos = float(np.clip(lift_target_m, 0.0, LIFT_MAX_M)) / float(n)
+    stage_stroke = self._eff_lift_stage_stroke()
+    lift_max = 3.0 * stage_stroke
+    per_pos = float(np.clip(lift_target_m, 0.0, lift_max)) / float(n)
     per_vel = float(lift_vel_m_s) / float(n)
     for aid, dof in zip(lift_aids, lift_dofs):
       ff = (float(data.qfrc_bias[dof]) + LIFT_SERVO_KV * per_vel) / LIFT_SERVO_KP
-      data.ctrl[aid] = float(np.clip(per_pos + ff, -0.25, LIFT_STAGE_STROKE + 0.25))
+      data.ctrl[aid] = float(np.clip(per_pos + ff, -0.25, stage_stroke + 0.25))
 
   @messages.handler
   def on_pre_step(self, event: messages.PreStepEvent) -> None:
     model, data = event.model, event.data
     dt = float(model.opt.timestep)
+    self._apply_ceiling_xray(model)
     if self._pending_tray_stage is not None:
       self._stage_tray(model, data, self._pending_tray_stage)
       self._pending_tray_stage = None
@@ -2315,6 +2637,8 @@ class SimPlugin(plugin.SimPlugin):
     for caid in self._clamp_act_ids:
       data.ctrl[caid] = float(self.clamp_open_mm / 1000.0)
 
+    lift_max = self._eff_lift_max()
+
     if self.scene_mode == 'finish_lineup':
       if not self._lineup_arms:
         return
@@ -2324,34 +2648,42 @@ class SimPlugin(plugin.SimPlugin):
       wave = 0.5 - 0.5 * math.cos(omega * float(data.time))
       dwave = 0.5 * omega * math.sin(omega * float(data.time))
 
+      arm_door_states: list[tuple[float, float, float]] = []
       for idx, arm in enumerate(self._lineup_arms):
-        _, aids, dofs, _, lift_aids, lift_dofs, _, q_stow, q_a, q_b, work_lift = arm
-        # Smoothly slew each arm's motorized lift toward its target extension
+        _, aids, dofs, lift_jids, lift_aids, lift_dofs, _, q_stow, q_ready, q_a, q_b, _ = arm
+        ax = LINEUP_STATIONS[idx][1]
+        actual_l = sum(float(data.qpos[int(model.jnt_qposadr[j])]) for j in lift_jids)
+        arm_door_states.append((ax, targets[idx], actual_l))
+
+        # Safety interlock: wait for bay doors to swing open before dropping out of ceiling void
+        eff_target = targets[idx]
+        if eff_target > 0.04 and actual_l < 0.08 and not self._bay_door_is_open(model, data, ax):
+          eff_target = 0.0
+
         cur_l = self._lineup_lift_cmds[idx]
-        step_dl = float(np.clip(targets[idx] - cur_l, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
-        new_l = float(np.clip(cur_l + step_dl, 0.0, LIFT_MAX_M))
+        step_dl = float(np.clip(eff_target - cur_l, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
+        new_l = float(np.clip(cur_l + step_dl, 0.0, lift_max))
         self._lineup_lift_cmds[idx] = new_l
         l_vel = step_dl / max(1e-6, dt)
         self._drive_lift_stages(data, lift_aids, lift_dofs, new_l, l_vel)
 
-        # Blend arm posture smoothly from flat Ceiling Stow (at lift=0) -> Working pose (at lift>=0.24)
-        deploy_blend = float(np.clip((new_l - 0.04) / 0.20, 0.0, 1.0))
-        s_dep, _, _ = _quintic(deploy_blend)
+        # Narrow parallel fold inside ceiling slot -> ready -> smooth work pose below drop ceiling
         q_work = q_a + (q_b - q_a) * wave
+        q_t, s_dep = self._lineup_blend_q(new_l, q_stow, q_ready, q_work)
         qd_work = (q_b - q_a) * dwave * s_dep
-        q_t = (1.0 - s_dep) * q_stow + s_dep * q_work
         for k, aid in enumerate(aids):
           kp, kv, _ = ARM_SERVO_SPECS[k]
           ff = (float(data.qfrc_bias[dofs[k]]) + kv * float(qd_work[k])) / kp
           data.ctrl[aid] = float(q_t[k] + ff)
 
+      self._drive_pocket_doors(model, data, arm_door_states)
       self._last_rail_a = 0.0
       self._last_rail_locked = True
       mode_names = {
-          'staggered': 'Lineup: Stowed | Mid-Lift | Deployed',
-          'cycle_stow': 'Lineup: Motorized Stow <-> Deploy Cycle',
+          'staggered': 'Lineup: Stowed in Ceiling | Mid | Deployed',
+          'cycle_stow': 'Lineup: Motorized Fold-in-Place Cycle',
           'all_deployed': 'Lineup: All Deployed (Working Height)',
-          'all_stowed': 'Lineup: All Stowed at Ceiling',
+          'all_stowed': 'Lineup: All Folded Inside Ceiling',
           'manual': 'Lineup: Manual Per-Arm Lift Control',
       }
       self._last_phase_label = mode_names.get(self.lineup_motion, 'Lineup')
@@ -2363,6 +2695,13 @@ class SimPlugin(plugin.SimPlugin):
     qd_target = np.zeros(6, dtype=np.float64)
     lift_target = 0.0
     lift_vel = 0.0
+    actual_l = (
+        sum(float(data.qpos[int(model.jnt_qposadr[j])]) for j in self._lift_jnt_ids)
+        if self._lift_jnt_ids
+        else 0.0
+    )
+    cur_rx = float(data.qpos[self._rail_qpos_adr]) if self._rail_qpos_adr >= 0 else 0.0
+
     if self.robot_mode == 'auto_demo' and self._schedule:
       t_mod = float(data.time) % max(1e-3, self._schedule_total_s)
       rx, rv, ra, lift_target, lift_vel, q_target, qd_target, phase_label, rail_locked = (
@@ -2374,32 +2713,55 @@ class SimPlugin(plugin.SimPlugin):
       self._last_rail_a = ra
       self._last_phase_label = phase_label
       self._last_rail_locked = rail_locked
+      self._drive_pocket_doors(model, data, [(cur_rx, lift_target, actual_l)])
+    elif self.robot_mode == 'stow_in_place':
+      # Fold parallel and pull straight up into the ceiling AT THE CURRENT X POSITION (zero rail travel!)
+      rx = self._rail_cmd_x
+      self._rail_cmd_v = 0.0
+      q_stow = self._waypoints['home'][2]
+      q_ready = self._waypoints.get('ready_high', self._waypoints['home'])[2]
+      dl = float(np.clip(0.0 - self._lift_cmd_m, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
+      self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, lift_max))
+      lift_target, lift_vel = self._lift_cmd_m, dl / max(1e-6, dt)
+      q_target = q_ready if (self._is_pocket() and self._lift_cmd_m > 0.45) else q_stow
+      self._last_rail_a = 0.0
+      self._last_rail_locked = True
+      self._last_phase_label = f'Folded in Ceiling Here (X={rx:+.2f} m)'
+      self._drive_pocket_doors(model, data, [(cur_rx, 0.0, actual_l)])
     elif self.robot_mode in self._waypoints:
       rx_goal, l_goal, q_goal = self._waypoints[self.robot_mode]
       if self._rail_act_id >= 0:
-        # In sequential mode: stow mast up before translating rail across stations!
         far_x = abs(rx_goal - self._rail_cmd_x) > 0.04
         if self.rail_mode == 'sequential' and far_x and self._lift_cmd_m > 0.04:
-          # Retract lift & fold flat first
           dl = float(np.clip(0.0 - self._lift_cmd_m, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
-          self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, LIFT_MAX_M))
+          self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, lift_max))
           lift_target, lift_vel = self._lift_cmd_m, dl / max(1e-6, dt)
           rx, ra, locked = self._rail_cmd_x, 0.0, True
           q_target = self._waypoints['home'][2]
-          self._last_phase_label = f'Stowing Mast Before Rail Move'
+          self._last_phase_label = 'Stowing Into Ceiling Before Rail Slide'
+          self._drive_pocket_doors(model, data, [(cur_rx, 0.0, actual_l)])
         elif self.rail_mode == 'sequential' and far_x:
           rx, ra, locked = self._step_rail_limiter(rx_goal, dt)
           lift_target, lift_vel = self._lift_cmd_m, 0.0
           q_target = self._waypoints['home'][2]
-          self._last_phase_label = f'Indexing Rail -> {self.robot_mode}'
+          self._last_phase_label = f'Sliding Inside Ceiling -> {self.robot_mode}'
+          self._drive_pocket_doors(model, data, [(cur_rx, 0.0, actual_l)])
         else:
           rx, ra, locked = self._step_rail_limiter(rx_goal, dt)
-          dl = float(np.clip(l_goal - self._lift_cmd_m, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
-          self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, LIFT_MAX_M))
+          self._drive_pocket_doors(model, data, [(cur_rx, l_goal, actual_l)])
+          eff_l_goal = l_goal
+          if eff_l_goal > 0.04 and actual_l < 0.08 and not self._bay_door_is_open(model, data, cur_rx):
+            eff_l_goal = 0.0
+          dl = float(np.clip(eff_l_goal - self._lift_cmd_m, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
+          self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, lift_max))
           lift_target, lift_vel = self._lift_cmd_m, dl / max(1e-6, dt)
-          q_target = q_goal
+          q_stow = self._waypoints['home'][2]
+          if self._is_pocket() and self._lift_cmd_m < 0.36:
+            q_target = q_stow
+          else:
+            q_target = q_goal
           self._last_phase_label = (
-              'Stowed at Ceiling' if self.robot_mode == 'home' else f'Station: {self.robot_mode}'
+              'Folded Inside Ceiling' if self.robot_mode == 'home' else f'Station: {self.robot_mode}'
           )
         self._last_rail_a = ra
         self._last_rail_locked = locked
@@ -2413,8 +2775,12 @@ class SimPlugin(plugin.SimPlugin):
       q_target = np.radians(self.manual_joints_deg)
       if self._rail_act_id >= 0:
         rx, ra, locked = self._step_rail_limiter(self.manual_rail_x, dt)
-        dl = float(np.clip(self.manual_lift_m - self._lift_cmd_m, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
-        self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, LIFT_MAX_M))
+        self._drive_pocket_doors(model, data, [(cur_rx, self.manual_lift_m, actual_l)])
+        eff_l_goal = self.manual_lift_m
+        if eff_l_goal > 0.04 and actual_l < 0.08 and not self._bay_door_is_open(model, data, cur_rx):
+          eff_l_goal = 0.0
+        dl = float(np.clip(eff_l_goal - self._lift_cmd_m, -LIFT_MAX_VEL * dt, LIFT_MAX_VEL * dt))
+        self._lift_cmd_m = float(np.clip(self._lift_cmd_m + dl, 0.0, lift_max))
         lift_target, lift_vel = self._lift_cmd_m, dl / max(1e-6, dt)
         self._last_rail_a = ra
         self._last_rail_locked = locked
@@ -2484,7 +2850,7 @@ class SimPlugin(plugin.SimPlugin):
           for arm in self._lineup_arms
       )
       lift_ext = lineup_lifts[1] if len(lineup_lifts) > 1 else 0.0
-      flange_z = float(self.rail_height_m) - lift_ext
+      flange_z = self._eff_rail_z() - lift_ext
       # Lowest link Z across whichever arm is currently stowed highest (Arm 0 in staggered)
       arm0_bids = self._lineup_arms[0][6] if self._lineup_arms else []
       min_arm_z = min((float(data.xpos[b][2]) for b in arm0_bids), default=flange_z)
@@ -2496,7 +2862,7 @@ class SimPlugin(plugin.SimPlugin):
           if self._lift_jnt_ids
           else 0.0
       )
-      flange_z = float(self.rail_height_m) - lift_ext if self._lift_jnt_ids else ARM_BASE_POS[2]
+      flange_z = self._eff_rail_z() - lift_ext if self._lift_jnt_ids else ARM_BASE_POS[2]
       min_arm_z = min(
           (float(data.xpos[b][2]) for b in self._arm_body_ids),
           default=ee_pos[2],
@@ -2542,6 +2908,9 @@ class SimPlugin(plugin.SimPlugin):
             rail2_touch_n=touch_n,
             arm_joints_deg=arm_deg,
             ee_pos=ee_pos,
+            ceiling_enclosure=self.ceiling_enclosure,
+            doors_open_flags=self._doors_open_flags,
+            lift_max_m=self._eff_lift_max(),
             rail_x_m=rail_x,
             rail_vel_m_s=rail_v,
             rail_accel_m_s2=rail_a,
