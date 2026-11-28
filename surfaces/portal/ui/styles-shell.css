@@ -440,26 +440,6 @@
       var(--portal-sidebar-reveal-ease);
 }
 
-.console-sidebar-group-title {
-  min-width: 0;
-  display: block;
-  block-size: 1.25em;
-  margin: 0 0 4px;
-  padding: 0 8px;
-  overflow: hidden;
-  color: var(--console-rail-muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.25;
-  white-space: nowrap;
-  transition:
-    opacity var(--portal-sidebar-fast-motion) ease,
-    block-size var(--portal-sidebar-motion) var(--portal-sidebar-layout-ease),
-    margin var(--portal-sidebar-motion) var(--portal-sidebar-layout-ease),
-    clip-path var(--portal-sidebar-item-motion)
-      var(--portal-sidebar-reveal-ease);
-}
-
 .console-nav-list {
   display: grid;
   gap: 1px;
@@ -646,22 +626,10 @@
   background: var(--pantry-primary);
 }
 
-.console-sidebar[data-mode="rail"][data-state="collapsed"]
-  .console-sidebar-group-title,
 .console-sidebar[data-mode="rail"][data-state="collapsed"] .console-nav-label {
   opacity: 0;
   clip-path: inset(0 100% 0 0);
   pointer-events: none;
-}
-
-.console-sidebar[data-mode="rail"][data-state="collapsed"]
-  .console-sidebar-group-title {
-  block-size: 0;
-  margin: 0;
-  padding: 0;
-}
-
-.console-sidebar[data-mode="rail"][data-state="collapsed"] .console-nav-label {
   transform: translateX(-10px);
 }
 
@@ -1380,7 +1348,6 @@ textarea:focus-visible {
   .console-switcher-label,
   .console-switcher-caret,
   .console-sidebar-group,
-  .console-sidebar-group-title,
   .console-sidebar-group + .console-sidebar-group::before,
   .console-nav-item,
   .console-nav-label,

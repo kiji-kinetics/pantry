@@ -1217,6 +1217,12 @@ h2 {
   line-height: 1.08;
 }
 
+/* The tabs of a page that draws its own title, such as Agents. */
+.portal-heading-tabs {
+  display: flex;
+  margin-bottom: 24px;
+}
+
 .portal-heading > p,
 .section-heading p,
 .activation-band > div:first-child p {

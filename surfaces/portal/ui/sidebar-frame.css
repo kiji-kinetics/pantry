@@ -86,61 +86,6 @@
   white-space: nowrap;
 }
 
-/* ---------- product tabs ---------- */
-
-.console-sidebar-tabs {
-  display: flex;
-  gap: 2px;
-  margin-block-end: 6px;
-  padding: 3px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-}
-
-/* A tab is never narrower than its name. */
-.console-sidebar-tab {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color 75ms ease-out,
-    color 75ms ease-out;
-}
-
-.console-sidebar-tab:hover {
-  color: var(--ink);
-}
-
-.console-sidebar-tab[aria-selected="true"] {
-  background: var(--paper);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 8%),
-    0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
-  color: var(--ink);
-}
-
-.console-sidebar-tab-icon {
-  display: none;
-}
-
-.console-sidebar-tab-label {
-  white-space: nowrap;
-}
-
 /* ---------- foot: the account and the appearance ---------- */
 
 .console-sidebar-foot {
@@ -260,33 +205,6 @@
 }
 
 .console-sidebar[data-mode="rail"][data-state="collapsed"]
-  .console-sidebar-tabs {
-  flex-direction: column;
-  padding: 2px;
-}
-
-.console-sidebar[data-mode="rail"][data-state="collapsed"]
-  .console-sidebar-tab {
-  flex: none;
-  height: 36px;
-}
-
-.console-sidebar[data-mode="rail"][data-state="collapsed"]
-  .console-sidebar-tab-icon {
-  display: grid;
-}
-
-/* The name stays for a screen reader; the tooltip shows it. */
-.console-sidebar[data-mode="rail"][data-state="collapsed"]
-  .console-sidebar-tab-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.console-sidebar[data-mode="rail"][data-state="collapsed"]
   .console-sidebar-foot {
   flex-direction: column-reverse;
   gap: 4px;
@@ -343,8 +261,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .console-sidebar-search,
-  .console-sidebar-tab {
+  .console-sidebar-search {
     transition: none;
   }
 }

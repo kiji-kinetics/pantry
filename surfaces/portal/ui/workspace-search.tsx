@@ -1,20 +1,19 @@
 import React, { useEffect } from "react";
 
 import {
-  WORKSPACE_NAVIGATION_GROUPS,
-  navigationGroupTitle,
+  WORKSPACE_NAVIGATION,
   workspacePageDescriptor,
   workspacePagePath,
   type WorkspaceDetailPage,
-  type WorkspaceNavigationGroup,
+  type WorkspaceNavigationEntry,
 } from "@purin-labs/ui/route";
 import { workspaceNavigationIcon } from "@purin-labs/ui/page-icons";
 import "./workspace-search.css";
 
 /**
  * The workspace search: one modal dialog that finds a page of the navigation.
- * The search button, ⌘K and Ctrl+K open it. Each area name shows one time,
- * as a heading over its pages.
+ * The search button, ⌘K and Ctrl+K open it. Each sidebar entry with several
+ * pages shows one time, as a heading over its pages.
  */
 
 type WorkspaceCommand = {
@@ -29,9 +28,13 @@ type WorkspaceCommandGroup = {
   readonly commands: readonly WorkspaceCommand[];
 };
 
-const WORKSPACE_COMMANDS = WORKSPACE_NAVIGATION_GROUPS.flatMap(
-  buildWorkspaceCommands,
-);
+/** The heading over the entries that are one page, such as Today. */
+const ONE_PAGE_ENTRIES = "Pages";
+
+// The entries that are one page come first, so they share one heading.
+const WORKSPACE_COMMANDS = WORKSPACE_NAVIGATION.flat()
+  .sort(onePageEntriesFirst)
+  .flatMap(buildWorkspaceCommands);
 
 export type WorkspaceSearch = {
   readonly open: boolean;
@@ -352,16 +355,28 @@ function renderWorkspaceCommand(
   );
 }
 
+function onePageEntriesFirst(
+  left: WorkspaceNavigationEntry,
+  right: WorkspaceNavigationEntry,
+): number {
+  return Math.min(left.pages.length, 2) - Math.min(right.pages.length, 2);
+}
+
 function buildWorkspaceCommands(
-  group: WorkspaceNavigationGroup,
+  entry: WorkspaceNavigationEntry,
 ): readonly WorkspaceCommand[] {
-  return group.pages.map(
-    buildWorkspaceCommand.bind(null, navigationGroupTitle(group.label)),
+  return entry.pages.map(
+    buildWorkspaceCommand.bind(
+      null,
+      entry.pages.length === 1 ? ONE_PAGE_ENTRIES : entry.label,
+      entry.label,
+    ),
   );
 }
 
 function buildWorkspaceCommand(
   group: string,
+  entry: string,
   page: WorkspaceDetailPage,
 ): WorkspaceCommand {
   const descriptor = workspacePageDescriptor(page);
@@ -370,12 +385,12 @@ function buildWorkspaceCommand(
     label: descriptor.navigationLabel,
     group,
     searchText:
-      `${descriptor.navigationLabel} ${descriptor.title} ${descriptor.segment} ${descriptor.description} ${group}`.toLocaleLowerCase(),
+      `${descriptor.navigationLabel} ${descriptor.title} ${descriptor.segment} ${descriptor.description} ${entry}`.toLocaleLowerCase(),
   };
 }
 
 /**
- * The pages that match, under their area names. The area of the best match
+ * The pages that match, under their entry names. The entry of the best match
  * comes first, so an exact label still leads the list.
  */
 function filterWorkspaceCommands(

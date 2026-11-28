@@ -2,7 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import "@purin-labs/surface-portal/ui/styles.css";
-import { PageHeader } from "@purin-labs/ui/page-components";
+import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-page-heading";
 import {
   BakesRoute,
   CostsPage,
@@ -30,19 +30,16 @@ if (root === null || !import.meta.env.DEV)
 const params = new URLSearchParams(window.location.search);
 if (params.get("theme") === "dark")
   document.documentElement.dataset.portalTheme = "dark";
-// Each page with the title that the Portal shows; the pages show no subtitle.
-const TITLES = {
-  recipes: "Recipes",
-  costs: "Costs & margins",
-  inventory: "Ingredients & supplies",
-  "production-requests": "Production requests",
-  bakes: "Bakes",
-} as const;
-type PreviewPage = keyof typeof TITLES;
+const PAGES = [
+  "recipes",
+  "costs",
+  "inventory",
+  "production-requests",
+  "bakes",
+] as const;
+type PreviewPage = (typeof PAGES)[number];
 const page: PreviewPage =
-  (Object.keys(TITLES) as PreviewPage[]).find(
-    (name) => name === params.get("page"),
-  ) ?? "recipes";
+  PAGES.find((name) => name === params.get("page")) ?? "recipes";
 const ORGANISATION = "organisation_preview";
 
 function json(body: unknown, status = 200): Response {
@@ -137,7 +134,15 @@ function KitchenPreview(): React.ReactNode {
     <div className="portal-shell portal-shell-workspace">
       <main className="portal-main">
         <div className="portal-main-inner">
-          <PageHeader title={TITLES[page]} description={null} />
+          <WorkspacePageHeading
+            workspace={{
+              organisationHandle: "preview",
+              workspaceHandle: "shop",
+            }}
+            page={page}
+            resourceId={null}
+            chatOpen={false}
+          />
           <React.Suspense fallback={null}>{pageContent(page)}</React.Suspense>
         </div>
       </main>

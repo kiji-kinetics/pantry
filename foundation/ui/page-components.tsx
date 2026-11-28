@@ -4,12 +4,15 @@ import { Link } from "react-router";
 export function PageHeader(props: {
   readonly title: string;
   readonly description: string | null;
+  /** The pages that share the title, as `PageTabs`. */
+  readonly tabs?: React.ReactNode;
 }): React.ReactNode {
   return (
     <header className="portal-heading">
       <h1 id="portal-page-title" tabIndex={-1}>
         {props.title}
       </h1>
+      {props.tabs}
       {props.description === null ? null : <p>{props.description}</p>}
     </header>
   );

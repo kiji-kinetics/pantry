@@ -54,23 +54,9 @@ type ConsoleSidebarNavigationItem = {
   };
 };
 
-/** One tab over a group: choosing it shows other pages in the group. */
-export type ConsoleSidebarTab = {
-  readonly id: string;
-  readonly label: string;
-  readonly icon: ConsoleSidebarIcon;
-  readonly selected: boolean;
-  readonly onSelect: () => void;
-};
-
 export type ConsoleSidebarNavigationGroup = {
   readonly id: string;
   readonly label: string;
-  /** What stands over the pages: the label, nothing, or tabs. */
-  readonly heading:
-    | { readonly kind: "label" }
-    | { readonly kind: "none" }
-    | { readonly kind: "tabs"; readonly tabs: readonly ConsoleSidebarTab[] };
   readonly items: readonly ConsoleSidebarNavigationItem[];
 };
 
@@ -230,7 +216,6 @@ function renderNavigationItem(
 }
 
 type NavigationGroupContext = {
-  readonly sidebarId: string;
   readonly state: ConsoleSidebarState;
   readonly resolveLink: ConsoleSidebarProps["resolveLink"];
   readonly onNavigate: () => void;
@@ -240,186 +225,28 @@ function renderNavigationGroup(
   context: NavigationGroupContext,
   group: ConsoleSidebarNavigationGroup,
 ): React.ReactNode {
-  const list = (
-    <ul className="console-nav-list">
-      {group.items.map(
-        renderNavigationItem.bind(
-          null,
-          context.state,
-          context.resolveLink,
-          context.onNavigate,
-        ),
-      )}
-    </ul>
-  );
   return (
     <section
       className="console-sidebar-group"
       key={group.id}
       aria-label={group.label}
     >
-      {renderGroupHeading(context, group, list)}
+      <ul className="console-nav-list">
+        {group.items.map(
+          renderNavigationItem.bind(
+            null,
+            context.state,
+            context.resolveLink,
+            context.onNavigate,
+          ),
+        )}
+      </ul>
     </section>
   );
 }
 
-function renderGroupHeading(
-  context: NavigationGroupContext,
-  group: ConsoleSidebarNavigationGroup,
-  list: React.ReactNode,
-): React.ReactNode {
-  const heading = group.heading;
-  switch (heading.kind) {
-    case "label":
-      return (
-        <>
-          <p className="console-sidebar-group-title">{group.label}</p>
-          {list}
-        </>
-      );
-    case "none":
-      return list;
-    case "tabs": {
-      const panelId = `${context.sidebarId}-${group.id}-pages`;
-      const selected = heading.tabs.find(isSelectedTab);
-      return (
-        <>
-          <ConsoleSidebarTabs
-            sidebarId={context.sidebarId}
-            label={group.label}
-            tabs={heading.tabs}
-            panelId={panelId}
-            collapsed={railCollapsed(context.state)}
-          />
-          <div
-            role="tabpanel"
-            id={panelId}
-            aria-labelledby={
-              selected === undefined
-                ? undefined
-                : sidebarTabId(context.sidebarId, selected.id)
-            }
-          >
-            {list}
-          </div>
-        </>
-      );
-    }
-    default:
-      return assertNever(heading, "Unhandled console sidebar heading");
-  }
-}
-
 function railCollapsed(state: ConsoleSidebarState): boolean {
   return state.mode === "rail" && state.visibility === "collapsed";
-}
-
-function isSelectedTab(tab: ConsoleSidebarTab): boolean {
-  return tab.selected;
-}
-
-function sidebarTabId(sidebarId: string, tabId: string): string {
-  return `${sidebarId}-tab-${tabId}`;
-}
-
-/**
- * Tabs over a group of pages, such as the three products. The arrow keys,
- * Home and End move the focus; Enter, Space or a click chooses the tab.
- * The collapsed rail shows each tab as its icon, with its name beside it.
- */
-function ConsoleSidebarTabs(props: {
-  readonly sidebarId: string;
-  readonly label: string;
-  readonly tabs: readonly ConsoleSidebarTab[];
-  readonly panelId: string;
-  readonly collapsed: boolean;
-}): React.ReactNode {
-  return (
-    <div
-      className="console-sidebar-tabs"
-      role="tablist"
-      aria-label={props.label}
-      aria-orientation={props.collapsed ? "vertical" : "horizontal"}
-      onKeyDown={moveSidebarTabFocus}
-    >
-      {props.tabs.map(renderSidebarTab.bind(null, props))}
-    </div>
-  );
-}
-
-function renderSidebarTab(
-  props: {
-    readonly sidebarId: string;
-    readonly panelId: string;
-    readonly collapsed: boolean;
-  },
-  tab: ConsoleSidebarTab,
-): React.ReactNode {
-  const TabIcon = tab.icon;
-  return (
-    <ConsoleSidebarTooltip
-      key={tab.id}
-      label={tab.label}
-      enabled={props.collapsed}
-    >
-      <button
-        type="button"
-        role="tab"
-        className="console-sidebar-tab"
-        id={sidebarTabId(props.sidebarId, tab.id)}
-        aria-selected={tab.selected}
-        aria-controls={props.panelId}
-        tabIndex={tab.selected ? 0 : -1}
-        onClick={chooseSidebarTab.bind(null, tab)}
-      >
-        <span className="console-sidebar-tab-icon" aria-hidden="true">
-          <TabIcon size={18} strokeWidth={1.7} />
-        </span>
-        <span className="console-sidebar-tab-label">{tab.label}</span>
-      </button>
-    </ConsoleSidebarTooltip>
-  );
-}
-
-function chooseSidebarTab(tab: ConsoleSidebarTab): void {
-  if (!tab.selected) tab.onSelect();
-}
-
-function moveSidebarTabFocus(event: React.KeyboardEvent<HTMLDivElement>): void {
-  const tabs = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'),
-  );
-  const current = tabs.findIndex(isFocused);
-  if (current < 0) return;
-  const next = nextTabIndex(event.key, current, tabs.length);
-  if (next === null) return;
-  event.preventDefault();
-  tabs[next]?.focus();
-}
-
-function isFocused(element: Element): boolean {
-  return element === document.activeElement;
-}
-
-function nextTabIndex(
-  key: string,
-  current: number,
-  count: number,
-): number | null {
-  switch (key) {
-    case "ArrowRight":
-    case "ArrowDown":
-      return (current + 1) % count;
-    case "ArrowLeft":
-    case "ArrowUp":
-      return (current - 1 + count) % count;
-    case "Home":
-      return 0;
-    case "End":
-      return count - 1;
-    default:
-      return null;
-  }
 }
 
 // Entering or leaving the compact layout starts with the drawer closed, so the
@@ -575,7 +402,6 @@ export function ConsoleSidebar({
   foot,
 }: ConsoleSidebarProps): React.ReactNode {
   const context: NavigationGroupContext = {
-    sidebarId: id,
     state,
     resolveLink,
     onNavigate,

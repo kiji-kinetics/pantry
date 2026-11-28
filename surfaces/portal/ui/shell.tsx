@@ -4,21 +4,16 @@ import React, { useEffect } from "react";
 import { voiceControlIsOn } from "@purin-labs/surface-voice/ui/features/voice/setting";
 import {
   chatRouteState,
+  isPrimaryNavigationClick,
   pageAddress,
-  pageNavigation,
 } from "@purin-labs/ui/page-address";
-import { Coffee, Croissant, Store, type LucideIcon } from "lucide-react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { Toaster } from "sonner";
 
 import {
-  WORKSPACE_NAVIGATION_GROUPS,
-  navigationGroupTitle,
   workspacePageDescriptor,
   workspacePagePath,
   type WorkspaceDetailPage,
-  type WorkspaceNavigationGroupName,
-  type WorkspaceSystem,
 } from "@purin-labs/ui/route";
 import { useBrainItemsToReview } from "@purin-labs/area-brain/ui/brain-summary";
 import { useRequestsToDecide } from "@purin-labs/area-organisation/ui/features/access/permission-requests-summary";
@@ -26,7 +21,6 @@ import type { AccessRouteTransport } from "@purin-labs/control-api/portal/access
 import "@purin-labs/area-organisation/ui/features/access/permission-requests-drawer.css";
 import "./portal-brand.css";
 import "./sidebar-frame.css";
-import { workspaceNavigationIcon } from "@purin-labs/ui/page-icons";
 import {
   WorkspaceSearchButton,
   WorkspaceSearchDialog,
@@ -43,15 +37,12 @@ const PermissionRequestsDrawer = React.lazy(
 import { ChatUnderlay, type WorkspaceChat } from "./features/chat/underlay";
 import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
 import { useSurfaceOnScreen } from "@purin-labs/ui/features/surface-observation";
-import { PageHeader } from "@purin-labs/ui/page-components";
 import {
   ConsoleSidebarToggle,
   ConsoleSidebarTooltip,
   useConsoleSidebarController,
   type ConsoleSidebarControl,
-  type ConsoleSidebarNavigationGroup,
   type ConsoleSidebarResolvedLink,
-  type ConsoleSidebarTab,
 } from "@purin-labs/ui/console-sidebar";
 import { runLayoutMotion } from "@purin-labs/ui/layout-motion";
 import { DashboardNavigation } from "./dashboard-navigation";
@@ -65,7 +56,6 @@ import {
 
 export type { OrganisationChoice, WorkspaceChoice };
 import { useConsoleSidebarPreference } from "./use-console-sidebar-preference";
-import { assertNever } from "@purin-labs/std";
 import { ConsoleToolsProvider } from "@purin-labs/ui/console-tools";
 import type { ToolbarItem } from "@purin-labs/ui/overflow-toolbar";
 import { HoverLabel } from "@purin-labs/ui/hover-label";
@@ -74,6 +64,16 @@ import {
   waitingRequestsText,
   type PortalFrameIdentity,
 } from "./account-menu";
+import {
+  NO_ATTENTION,
+  useOpenPage,
+  workspaceSidebarGroups,
+  type NavigationAttention,
+} from "./workspace-navigation";
+import {
+  WorkspacePageHeading,
+  type WorkspaceHeadingKind,
+} from "./workspace-page-heading";
 
 type PortalFrameProps =
   | {
@@ -99,29 +99,14 @@ type PortalFrameProps =
       readonly children: React.ReactNode;
     };
 
-type NavigationAttention = Partial<
-  Record<
-    WorkspaceDetailPage,
-    NonNullable<ConsoleSidebarNavigationGroup["items"][number]["attention"]>
-  >
->;
-
-const NO_ATTENTION: NavigationAttention = {};
-
 export function PortalFrame(props: PortalFrameProps): React.ReactNode {
   const location = useLocation();
-  const navigate = useNavigate();
   const preference = useConsoleSidebarPreference();
   const shell = React.useRef<HTMLDivElement>(null);
-  const [lastSystem, setLastSystem] =
-    React.useState<WorkspaceSystem>("commerce");
-  const routeSystem = workspaceSystem(props.sidebar?.activePage ?? null);
-  const activeSystem = routeSystem ?? lastSystem;
-  usePortalTheme(routeSystem === "kitchen" ? "kitchen" : "appearance");
+  usePortalTheme(
+    kitchenPage(props.sidebar?.activePage ?? null) ? "kitchen" : "appearance",
+  );
   useSurfaceOnScreen();
-  useEffect(rememberWorkspaceSystem.bind(null, routeSystem, setLastSystem), [
-    routeSystem,
-  ]);
   const workspacePath = React.useRef<string | null>(null);
   // With the chat open, the page beside it decides the scroll reset.
   const pagePathname = pageAddress(location).pathname;
@@ -129,18 +114,7 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
     resetWorkspaceScroll.bind(null, shell, workspacePath, pagePathname),
     [pagePathname],
   );
-  // A page link keeps the chat open: the new page opens beside it.
-  const openPage = (href: string): void => {
-    const target = pageNavigation(
-      location,
-      props.sidebar?.chatOpen ?? false,
-      href,
-    );
-    navigate(
-      target.to,
-      target.state === undefined ? {} : { state: target.state },
-    );
-  };
+  const openPage = useOpenPage(props.sidebar?.chatOpen ?? false);
   const [chatFullscreen, setChatFullscreen] = React.useState(false);
   // Full-screen chat starts with the rail collapsed. Expanding it there does
   // not change the stored sidebar preference.
@@ -185,19 +159,11 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
   };
   const navigationGroups =
     props.sidebar !== undefined && props.workspace !== undefined
-      ? buildConsoleNavigationGroups({
-          activePage: props.sidebar.activePage,
-          organisationHandle: props.workspace.organisationHandle,
-          workspaceHandle: props.workspace.workspaceHandle,
-          system: activeSystem,
-          attention: props.sidebar.attention ?? NO_ATTENTION,
-          selectSystem: selectWorkspaceSystem.bind(
-            null,
-            setLastSystem,
-            openPage,
-            props.workspace,
-          ),
-        })
+      ? workspaceSidebarGroups(
+          props.workspace,
+          props.sidebar.activePage,
+          props.sidebar.attention ?? NO_ATTENTION,
+        )
       : [];
   const askControl =
     props.workspace === undefined || props.sidebar === undefined ? null : (
@@ -475,9 +441,10 @@ export function WorkspaceLayout(props: {
   readonly chatOpen: boolean;
   readonly chat: WorkspaceChat;
   readonly sidebarFooter: React.ReactNode;
-  readonly title: string;
-  readonly hideHeader?: boolean;
-  readonly description: string | null;
+  /** The record that the page shows, if it shows one. */
+  readonly resourceId: string | null;
+  /** In place of the heading that the page has. */
+  readonly heading?: WorkspaceHeadingKind;
   readonly status: React.ReactNode;
   readonly access: Pick<AccessRouteTransport, "read" | "mutate">;
 }): React.ReactNode {
@@ -546,9 +513,17 @@ export function WorkspaceLayout(props: {
         attention,
       }}
     >
-      {props.activePage === "agents" || props.hideHeader ? null : (
-        <PageHeader title={props.title} description={props.description} />
-      )}
+      <WorkspacePageHeading
+        workspace={{
+          organisationHandle: props.organisation.organisationHandle,
+          workspaceHandle: props.workspace.workspaceHandle,
+        }}
+        page={props.activePage}
+        resourceId={props.resourceId}
+        heading={props.heading}
+        chatOpen={props.chatOpen}
+        attention={attention}
+      />
       {props.status}
       <Outlet />
       {props.chatOpen || voiceControlIsOn(props.organisationId) ? (
@@ -701,79 +676,9 @@ function PortalBrand(props: {
   );
 }
 
-const WORKSPACE_SYSTEMS: Readonly<
-  Record<
-    WorkspaceSystem,
-    {
-      readonly name: WorkspaceSystem;
-      readonly label: string;
-      readonly page: WorkspaceDetailPage;
-      readonly icon: LucideIcon;
-    }
-  >
-> = {
-  commerce: {
-    name: "commerce",
-    label: navigationGroupTitle("commerce"),
-    page: "orders",
-    icon: Store,
-  },
-  // Café opens on Home: its first page, Menus, is a full-screen canvas.
-  cafe: {
-    name: "cafe",
-    label: navigationGroupTitle("cafe"),
-    page: "overview",
-    icon: Coffee,
-  },
-  kitchen: {
-    name: "kitchen",
-    label: navigationGroupTitle("kitchen"),
-    page: "workflow-simulator",
-    icon: Croissant,
-  },
-};
-
-/** A product tab opens the product's first page, as the old menu did. */
-function selectWorkspaceSystem(
-  setLastSystem: React.Dispatch<React.SetStateAction<WorkspaceSystem>>,
-  openPage: (href: string) => void,
-  workspace: WorkspaceShellContext,
-  system: WorkspaceSystem,
-): void {
-  setLastSystem(system);
-  openPage(
-    workspacePagePath(
-      workspace.organisationHandle,
-      workspace.workspaceHandle,
-      WORKSPACE_SYSTEMS[system].page,
-    ),
-  );
-}
-
-function workspaceSystem(
-  page: WorkspaceDetailPage | null,
-): WorkspaceSystem | null {
-  if (page === null) return null;
-  const group = workspacePageDescriptor(page).group;
-  switch (group) {
-    case "commerce":
-    case "cafe":
-    case "kitchen":
-      return group;
-    case "Workspace":
-    case "Agents":
-    case "Settings":
-      return null;
-    default:
-      return assertNever(group, "Unexpected value");
-  }
-}
-
-function rememberWorkspaceSystem(
-  system: WorkspaceSystem | null,
-  setSystem: React.Dispatch<React.SetStateAction<WorkspaceSystem>>,
-): void {
-  if (system !== null) setSystem(system);
+/** A Kitchen page draws in the Kitchen appearance. */
+function kitchenPage(page: WorkspaceDetailPage | null): boolean {
+  return page !== null && workspacePageDescriptor(page).group === "kitchen";
 }
 
 function collapseFullscreenRail(
@@ -798,99 +703,6 @@ function resetWorkspaceScroll(
   if (main) main.scrollTop = 0;
 }
 
-type NavigationGroupsInput = {
-  readonly activePage: WorkspaceDetailPage | null;
-  readonly organisationHandle: string;
-  readonly workspaceHandle: string;
-  readonly system: WorkspaceSystem;
-  readonly attention: NavigationAttention;
-  readonly selectSystem: (system: WorkspaceSystem) => void;
-};
-
-/**
- * Three groups: the workspace pages (Home, Inbox, Agents, Knowledge) with no
- * title; the pages of one product under the product tabs; Settings.
- */
-function buildConsoleNavigationGroups(
-  input: NavigationGroupsInput,
-): readonly ConsoleSidebarNavigationGroup[] {
-  const items = navigationItems.bind(null, input);
-  return [
-    {
-      id: "workspace",
-      label: navigationGroupTitle("Workspace"),
-      heading: { kind: "none" },
-      items: [...items("Workspace"), ...items("Agents")],
-    },
-    {
-      id: "products",
-      label: "Products",
-      heading: {
-        kind: "tabs",
-        tabs: Object.values(WORKSPACE_SYSTEMS).map(
-          buildSystemTab.bind(null, input),
-        ),
-      },
-      items: items(input.system),
-    },
-    {
-      id: "settings",
-      label: navigationGroupTitle("Settings"),
-      heading: { kind: "label" },
-      items: items("Settings"),
-    },
-  ];
-}
-
-function navigationItems(
-  input: NavigationGroupsInput,
-  name: WorkspaceNavigationGroupName,
-): ConsoleSidebarNavigationGroup["items"] {
-  const group = WORKSPACE_NAVIGATION_GROUPS.find(
-    (candidate) => candidate.label === name,
-  );
-  return (group?.pages ?? []).map(
-    buildConsoleNavigationItem.bind(
-      null,
-      input.activePage,
-      input.organisationHandle,
-      input.workspaceHandle,
-      input.attention,
-    ),
-  );
-}
-
-function buildSystemTab(
-  input: NavigationGroupsInput,
-  system: (typeof WORKSPACE_SYSTEMS)[WorkspaceSystem],
-): ConsoleSidebarTab {
-  return {
-    id: system.name,
-    label: system.label,
-    icon: system.icon,
-    selected: input.system === system.name,
-    onSelect: input.selectSystem.bind(null, system.name),
-  };
-}
-
-function buildConsoleNavigationItem(
-  activePage: WorkspaceDetailPage | null,
-  organisationHandle: string,
-  workspaceHandle: string,
-  attention: NavigationAttention,
-  page: WorkspaceDetailPage,
-): ConsoleSidebarNavigationGroup["items"][number] {
-  const descriptor = workspacePageDescriptor(page);
-  return {
-    id: page,
-    label: descriptor.navigationLabel,
-    to: workspacePagePath(organisationHandle, workspaceHandle, page),
-    icon: workspaceNavigationIcon(page),
-    status: activePage === page ? "active" : "available",
-    attention: attention[page],
-  };
-}
-
 function resolveConsoleSidebarLink(
   openPage: (href: string) => void,
   to: string,
@@ -906,14 +718,7 @@ function navigateConsoleSidebarLink(
   to: string,
   event: React.MouseEvent<HTMLAnchorElement>,
 ): void {
-  if (
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey ||
-    event.button !== 0
-  )
-    return;
+  if (!isPrimaryNavigationClick(event)) return;
   event.preventDefault();
   openPage(to);
 }

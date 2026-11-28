@@ -19,6 +19,7 @@
     "./hover-label": "./hover-label.tsx",
     "./overflow-toolbar": "./overflow-toolbar.tsx",
     "./page-components": "./page-components.tsx",
+    "./page-tabs": "./page-tabs.tsx",
     "./preferences/appearance-controls": "./preferences/appearance-controls.tsx",
     "./preferences/context": "./preferences/context.tsx",
     "./reasoning-steps": "./reasoning-steps.tsx",

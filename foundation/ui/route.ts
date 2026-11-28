@@ -73,9 +73,16 @@ export type WorkspacePageDescriptor = {
   readonly resource: WorkspacePageResource;
 };
 
-export type WorkspaceNavigationGroup = {
-  readonly label: WorkspaceNavigationGroupName;
-  readonly pages: readonly WorkspaceDetailPage[];
+/**
+ * One entry of the sidebar. An entry with several pages shows them as tabs
+ * under the page title; the sidebar link opens the first page.
+ */
+export type WorkspaceNavigationEntry = {
+  readonly id: string;
+  readonly label: string;
+  /** The page whose icon stands for the entry. */
+  readonly icon: WorkspaceDetailPage;
+  readonly pages: readonly [WorkspaceDetailPage, ...WorkspaceDetailPage[]];
 };
 
 const WORKSPACE_PAGE_DESCRIPTORS: Record<
@@ -85,8 +92,8 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   overview: {
     page: "overview",
     segment: "",
-    navigationLabel: "Home",
-    title: "Home",
+    navigationLabel: "Today",
+    title: "Today",
     description:
       "See what needs attention today and what is blocking the workspace.",
     titleOnly: true,
@@ -430,7 +437,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
 
 /**
  * Retired pages (Online overview, Content studio, Operations); their old links
- * open Home.
+ * open Today.
  */
 const RETIRED_PAGE_SEGMENTS: readonly string[] = [
   "commerce",
@@ -452,44 +459,89 @@ const WORKSPACE_ROUTE_PATTERN = buildWorkspaceRoutePattern(
   WORKSPACE_PAGE_DESCRIPTOR_LIST,
 );
 
-export const WORKSPACE_NAVIGATION_GROUPS: readonly WorkspaceNavigationGroup[] =
+/**
+ * The sidebar: the pages of the shop day, then the pages around them. Every
+ * page of the Portal that a person opens from the sidebar is in one entry.
+ * The `group` of a page descriptor is its surface area, not its entry.
+ */
+export const WORKSPACE_NAVIGATION: readonly (readonly WorkspaceNavigationEntry[])[] =
   [
-    { label: "Workspace", pages: ["overview", "inbox"] },
-    {
-      label: "commerce",
-      pages: ["orders", "payments", "payouts", "products", "checkout"],
-    },
-    {
-      label: "cafe",
-      pages: ["register", "menus", "order-queue", "terminals"],
-    },
-    {
-      label: "kitchen",
-      pages: [
-        "recipes",
-        "costs",
-        "workflow-simulator",
-        "production-requests",
-        "inventory",
-        "suppliers",
-        "devices",
-        "bakes",
-      ],
-    },
-    { label: "Agents", pages: ["agents", "knowledge"] },
-    {
-      label: "Settings",
-      pages: [
-        "integrations",
-        "vault",
-        "api-keys",
-        "jev",
-        "billing",
-        "access",
-        "settings",
-      ],
-    },
+    [
+      { id: "today", label: "Today", icon: "overview", pages: ["overview"] },
+      {
+        id: "orders",
+        label: "Orders",
+        icon: "orders",
+        pages: ["orders", "order-queue", "payments", "payouts"],
+      },
+      {
+        id: "register",
+        label: "Register",
+        icon: "register",
+        pages: ["register"],
+      },
+      {
+        id: "products",
+        label: "Products",
+        icon: "products",
+        pages: ["products", "menus", "recipes", "costs"],
+      },
+      {
+        id: "kitchen",
+        label: "Kitchen",
+        icon: "bakes",
+        pages: [
+          "bakes",
+          "production-requests",
+          "workflow-simulator",
+          "devices",
+        ],
+      },
+      {
+        id: "stock",
+        label: "Stock",
+        icon: "inventory",
+        pages: ["inventory", "suppliers"],
+      },
+    ],
+    [
+      { id: "inbox", label: "Inbox", icon: "inbox", pages: ["inbox"] },
+      {
+        id: "agents",
+        label: "Agents",
+        icon: "agents",
+        pages: ["agents", "knowledge"],
+      },
+      {
+        id: "settings",
+        label: "Settings",
+        icon: "settings",
+        pages: [
+          "integrations",
+          "checkout",
+          "terminals",
+          "vault",
+          "api-keys",
+          "jev",
+          "billing",
+          "access",
+          "settings",
+        ],
+      },
+    ],
   ];
+
+const WORKSPACE_NAVIGATION_ENTRIES: readonly WorkspaceNavigationEntry[] =
+  WORKSPACE_NAVIGATION.flat();
+
+/** The sidebar entry that holds a page; null for a page outside the sidebar. */
+export function workspaceNavigationEntry(
+  page: WorkspaceDetailPage,
+): WorkspaceNavigationEntry | null {
+  for (const entry of WORKSPACE_NAVIGATION_ENTRIES)
+    if (entry.pages.includes(page)) return entry;
+  return null;
+}
 
 export type PortalRoute =
   | { readonly kind: "organisation_list" }

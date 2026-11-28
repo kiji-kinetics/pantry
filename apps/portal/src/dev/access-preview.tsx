@@ -1368,9 +1368,8 @@ function ShellPreview(): React.ReactNode {
       chatOpen={false}
       chat={null}
       sidebarFooter={null}
-      title="Access and data flow"
-      hideHeader
-      description=""
+      resourceId={null}
+      heading="none"
       status={null}
       access={transport}
     />

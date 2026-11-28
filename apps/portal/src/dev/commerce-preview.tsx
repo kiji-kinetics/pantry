@@ -26,11 +26,7 @@ import type {
 } from "@purin-labs/commerce-contracts";
 
 import "@purin-labs/surface-portal/ui/styles.css";
-import { PageHeader } from "@purin-labs/ui/page-components";
-import {
-  workspacePageDescriptor,
-  workspacePageHeader,
-} from "@purin-labs/ui/route";
+import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-page-heading";
 import { CheckoutProfilesRoute } from "@purin-labs/area-commerce/ui/features/checkout-profiles/route";
 import { CommerceEntityPlaneRoute } from "@purin-labs/area-commerce/ui/features/commerce/entity-plane/route";
 import { SupplierPayoutsPanel } from "@purin-labs/area-commerce/ui/features/payouts/route";
@@ -1384,11 +1380,15 @@ function PreviewApp(): React.ReactNode {
               ),
             )}
           </nav>
-          {/* A product, order or supplier record heads itself, as in the Portal. */}
-          {(page === "products" || page === "orders" || page === "suppliers") &&
-          resourceId !== null ? null : (
-            <PageHeader {...previewHeader(page, resourceId)} />
-          )}
+          <WorkspacePageHeading
+            workspace={{
+              organisationHandle: "preview",
+              workspaceHandle: "shop",
+            }}
+            page={page === "counter" ? "terminals" : page}
+            resourceId={resourceId}
+            chatOpen={false}
+          />
           {page === "checkout" ? (
             <CheckoutProfilesRoute
               organisationId="organisation_preview"
@@ -1477,17 +1477,6 @@ function PreviewApp(): React.ReactNode {
       </main>
       <Toaster position="bottom-right" />
     </div>
-  );
-}
-
-/** The title and subtitle that the Portal shows on this page. */
-function previewHeader(
-  page: PreviewPage,
-  resourceId: string | null,
-): { readonly title: string; readonly description: string | null } {
-  return workspacePageHeader(
-    workspacePageDescriptor(page === "counter" ? "terminals" : page),
-    resourceId,
   );
 }
 

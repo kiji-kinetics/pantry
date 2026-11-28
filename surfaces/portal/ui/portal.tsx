@@ -1252,12 +1252,6 @@ export class ControlPortalApp extends React.Component<
       pageDescriptor,
       routeSelection.resourceId,
     );
-    // These pages open on the record's own heading, not the page title.
-    const commerceRecordPage =
-      (state.page === "products" ||
-        state.page === "orders" ||
-        state.page === "suppliers") &&
-      routeSelection.resourceId !== null;
     const workspacePageContent =
       PAGES[state.page].render({
       state,
@@ -1400,10 +1394,7 @@ export class ControlPortalApp extends React.Component<
               : null
           }
           sidebarFooter={renderWorkspaceSidebarFooter(state)}
-          title={pageHeader.title}
-          // The Inbox heads itself with what needs the person.
-          hideHeader={commerceRecordPage || state.page === "inbox"}
-          description={pageHeader.description}
+          resourceId={routeSelection.resourceId}
           status={
             <>
               {state.error === null ||

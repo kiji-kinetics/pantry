@@ -16,7 +16,7 @@ import {
   CommerceApiKeysRoute,
   WorkspaceSettingsRoute,
 } from "@purin-labs/surface-portal/ui/page-code";
-import { PageHeader } from "@purin-labs/ui/page-components";
+import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-page-heading";
 import { SignIn } from "@purin-labs/surface-portal/ui/portal-shell";
 import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
 
@@ -228,15 +228,6 @@ function Frame(props: {
   readonly page: "api-keys" | "settings";
   readonly children: React.ReactNode;
 }): React.ReactNode {
-  // The titles as the Portal shows them; Workspace settings has no subtitle.
-  const header =
-    props.page === "api-keys"
-      ? {
-          title: "API keys",
-          description:
-            "Keys for your own systems. Each change records its key.",
-        }
-      : { title: "Workspace settings", description: null };
   return (
     <PortalFrame
       identity={{ kind: "ready", displayName: "Pta", logout: async () => {} }}
@@ -254,7 +245,12 @@ function Frame(props: {
       chat={null}
       sidebar={{ activePage: props.page, chatOpen: false, footer: null }}
     >
-      <PageHeader title={header.title} description={header.description} />
+      <WorkspacePageHeading
+        workspace={{ organisationHandle: "nuki", workspaceHandle: "cafe" }}
+        page={props.page}
+        resourceId={null}
+        chatOpen={false}
+      />
       <React.Suspense fallback={null}>{props.children}</React.Suspense>
     </PortalFrame>
   );

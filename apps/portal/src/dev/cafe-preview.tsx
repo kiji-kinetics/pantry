@@ -3,12 +3,8 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import "@purin-labs/surface-portal/ui/styles.css";
 import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
-import { PageHeader } from "@purin-labs/ui/page-components";
-import {
-  workspacePageDescriptor,
-  workspacePageHeader,
-  type WorkspaceDetailPage,
-} from "@purin-labs/ui/route";
+import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-page-heading";
+import type { WorkspaceDetailPage } from "@purin-labs/ui/route";
 // The pages come through page-code, as the Portal loads them.
 import {
   MenuDraftRoute,
@@ -466,8 +462,6 @@ function previewLogout(): Promise<void> {
 function ignore(): void {}
 
 function CafePage(): React.ReactNode {
-  const descriptor = workspacePageDescriptor(page);
-  const header = workspacePageHeader(descriptor, null);
   return (
     <PortalFrame
       identity={{
@@ -493,7 +487,12 @@ function CafePage(): React.ReactNode {
         footer: null,
       }}
     >
-      <PageHeader title={header.title} description={header.description} />
+      <WorkspacePageHeading
+        workspace={{ organisationHandle: "kissa", workspaceHandle: "cafe" }}
+        page={page}
+        resourceId={null}
+        chatOpen={false}
+      />
       <React.Suspense fallback={null}>
         {page === "menus" ? (
           <MenuDraftRoute organisationId={ORGANISATION} />

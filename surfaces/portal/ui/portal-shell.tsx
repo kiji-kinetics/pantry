@@ -35,6 +35,7 @@ import {
   toWorkspaceChoice,
 } from "./portal-reads";
 import { workspaceRouteSelection } from "./portal-routing";
+import { WorkspacePageHeading } from "./workspace-page-heading";
 import type { Membership } from "@purin-labs/control-api/portal/portal-types";
 import type { PortalOrganisation, PortalState } from "./portal-types";
 import "./portal-brand.css";
@@ -185,7 +186,12 @@ export function PortalLoading(props: {
           footer: <p role="status">Loading workspace…</p>,
         }}
       >
-        <PageHeader title={header.title} description={header.description} />
+        <WorkspacePageHeading
+          workspace={props.route}
+          page={selection.page}
+          resourceId={selection.resourceId}
+          chatOpen={selection.page === "chat"}
+        />
         <section
           className="portal-band"
           aria-label={`${header.title} loading`}
