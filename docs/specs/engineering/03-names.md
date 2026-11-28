@@ -16,8 +16,8 @@ of old and new names lets a reader of a plan or of the evidence find each curren
 | Purin Pantry   | The operator product, "the bakery operating system"                                                           | "Pantry" after the first use on a page                                                |
 | Sous Chef      | The agents in Pantry                                                                                          | The full form is Purin Sous Chef. The ChatGPT agent sign-in sends it as the name hint |
 | Kitchen        | The production orchestration area                                                                             | Wire value `"kitchen"`                                                                |
-| Café           | The café area of the switcher                                                                                 | Wire value `"cafe"`                                                                   |
-| Commerce       | The commerce area of the switcher                                                                             | Wire value `"commerce"`                                                               |
+| Café           | The café surface area: the place that a chat names for a café page                                            | Wire value `"cafe"`                                                                   |
+| Commerce       | The commerce surface area: the place that a chat names for a commerce page                                    | Wire value `"commerce"`                                                               |
 | Purin Checkout | The built-in commerce that people see, beside Shopify: the checkout pages, the QR order page and the Register | Provider id `builtin_commerce`, code name `builtInCommerce`                           |
 | Purin Vault    | The Vault store that Purin runs, beside 1Password                                                             |                                                                                       |
 | Purin AI       | The model route that Purin pays for                                                                           |                                                                                       |
@@ -56,24 +56,24 @@ old names, and the code cannot prove them. No product code reads an old resource
 value. The binding `POLICY_KV` has the name of the old namespace, but it points to
 `pantry-policy`. `scripts/rename/plan-93-cutover.mjs` holds old names as search patterns.
 
-| Old name                                                   | New name                                                                      |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Satyr, the product; Atelier (16 to 18 November 2026)       | Purin Pantry, then Pantry. Code: `pantry`, `Pantry*`, `PANTRY_*`              |
-| Satyr, the company, the maker or the party that keeps data | Purin                                                                         |
-| Satyr, the agent; Urk                                      | Sous Chef                                                                     |
-| Satyr Agents                                               | Purin Pantry                                                                  |
-| CafeOS                                                     | Purin Pantry for the product; Café for the switcher area. Wire value `"cafe"` |
-| Satyr Kitchen, BakeryOS                                    | Kitchen. Wire value `"kitchen"`                                               |
-| AgentCommerce                                              | Commerce, the switcher area. Wire value `"commerce"`                          |
-| Satyr Commerce                                             | Purin Checkout. Provider id `builtin_commerce`, code name `builtInCommerce`   |
-| Underclerk                                                 | The commerce engine. Code `commerce`, `Commerce*`, `COMMERCE_*`               |
-| Satyr Vault                                                | Purin Vault                                                                   |
-| Satyr identity                                             | Seams Pay, for payment approvals only                                         |
-| Satyr's AI, Jev from Satyr                                 | Purin AI, Jev from Purin                                                      |
-| Seams Commis                                               | Purin Gantry                                                                  |
-| Seams Atelier, Seams Pantry                                | Purin Pantry                                                                  |
-| Seams Checkout, Seams Vault, Seams Gantry                  | Purin Checkout, Purin Vault, Purin Gantry                                     |
-| Seams AI, Jev from Seams                                   | Purin AI, Jev from Purin                                                      |
+| Old name                                                   | New name                                                                     |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Satyr, the product; Atelier (16 to 18 November 2026)       | Purin Pantry, then Pantry. Code: `pantry`, `Pantry*`, `PANTRY_*`             |
+| Satyr, the company, the maker or the party that keeps data | Purin                                                                        |
+| Satyr, the agent; Urk                                      | Sous Chef                                                                    |
+| Satyr Agents                                               | Purin Pantry                                                                 |
+| CafeOS                                                     | Purin Pantry for the product; Café for the surface area. Wire value `"cafe"` |
+| Satyr Kitchen, BakeryOS                                    | Kitchen. Wire value `"kitchen"`                                              |
+| AgentCommerce                                              | Commerce, the surface area. Wire value `"commerce"`                          |
+| Satyr Commerce                                             | Purin Checkout. Provider id `builtin_commerce`, code name `builtInCommerce`  |
+| Underclerk                                                 | The commerce engine. Code `commerce`, `Commerce*`, `COMMERCE_*`              |
+| Satyr Vault                                                | Purin Vault                                                                  |
+| Satyr identity                                             | Seams Pay, for payment approvals only                                        |
+| Satyr's AI, Jev from Satyr                                 | Purin AI, Jev from Purin                                                     |
+| Seams Commis                                               | Purin Gantry                                                                 |
+| Seams Atelier, Seams Pantry                                | Purin Pantry                                                                 |
+| Seams Checkout, Seams Vault, Seams Gantry                  | Purin Checkout, Purin Vault, Purin Gantry                                    |
+| Seams AI, Jev from Seams                                   | Purin AI, Jev from Purin                                                     |
 
 | Old deployed name                                                       | New deployed name                                                          |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |

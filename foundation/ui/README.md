@@ -26,6 +26,43 @@ interactions and motion.
 Use the exported prop and domain types from the same entrypoint when building a
 new surface. Chat-specific adapters stay under `features/chat`.
 
+### PageTabs
+
+`PageTabs` shows the pages that share one title as a strip of link tabs under
+that title. Each tab is a link to a page with its own address, and the tab of
+the open page has `aria-current="page"`. `open` opens a page in place; a click
+for a new tab goes to the browser. The Portal frame draws it for the pages of
+a sidebar entry (`surfaces/portal/ui/workspace-navigation.tsx`). Use it only
+for pages with their own address. The views inside one page are underlined
+text tabs, so that the two levels look different.
+
+```tsx
+<PageHeader
+  title="Stock"
+  description={null}
+  tabs={
+    <PageTabs
+      label="Stock pages"
+      tabs={[
+        {
+          id: "inventory",
+          label: "Ingredients & supplies",
+          href,
+          current: true,
+        },
+        {
+          id: "suppliers",
+          label: "Purchasing",
+          href: purchasingHref,
+          current: false,
+        },
+      ]}
+      open={openPage}
+    />
+  }
+/>
+```
+
 ### Select
 
 `Select` is the [Base UI Select](https://base-ui.com/react/components/select)

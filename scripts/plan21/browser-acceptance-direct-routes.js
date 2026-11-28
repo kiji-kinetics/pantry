@@ -1,7 +1,7 @@
 async (page) => {
   const origin = await page.evaluate(() => location.origin);
   const routes = [
-    ["/portal/cafe-browser-lab", "Home"],
+    ["/portal/cafe-browser-lab", "Today"],
     ["/portal/cafe-browser-lab/commerce", "Commerce overview"],
     ["/portal/cafe-browser-lab/products", "Products"],
     ["/portal/cafe-browser-lab/products/product_croissant", "Butter Croissant"],
@@ -10,8 +10,8 @@ async (page) => {
     ["/portal/cafe-browser-lab/orders/order_plan21_attention", "Order #1041"],
     ["/portal/cafe-browser-lab/operations", "Operations"],
     ["/portal/cafe-browser-lab/agents", "Agents"],
-    ["/portal/cafe-browser-lab/integrations", "Integrations"],
-    ["/portal/cafe-browser-lab/settings", "Workspace settings"],
+    ["/portal/cafe-browser-lab/integrations", "Settings"],
+    ["/portal/cafe-browser-lab/settings", "Settings"],
   ];
   const results = [];
   for (const [path, heading] of routes) {

@@ -13,7 +13,7 @@ but only a person can accept it.
 
 ### The Portal pages
 
-- The Knowledge page is in the "Agents" navigation group. Its tabs are Overview,
+- The Knowledge page is a tab of the "Agents" sidebar entry. Its own tabs are Overview,
   Knowledge, Skills, Learning, Tests and Context. The Tests tab is the Evals view.
   Activity is the second tab of the Agents page. An old `/brain`, `/activity` or
   `/tests` address opens the page that holds its view (`renderBrain` in

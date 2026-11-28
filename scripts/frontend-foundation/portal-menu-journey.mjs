@@ -173,7 +173,7 @@ export async function runMenuJourney(page, options) {
   fixture.holdUpdates = true;
   await title.fill("Sunday café menu — awaiting sync");
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
   await page
     .getByRole("heading", { name: "Leave this menu draft?", exact: true })
     .waitFor();
@@ -188,7 +188,7 @@ export async function runMenuJourney(page, options) {
   await page
     .locator('.description-draft-sync-status[data-state="synced"]')
     .waitFor();
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
   await page.waitForURL("**/portal/cafe-browser-lab/main");
   await page.screenshot({
     path: `${options.artifactDir}/menu-left-after-sync.png`,

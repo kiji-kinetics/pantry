@@ -6,8 +6,8 @@ async (page) => {
     ["/portal/cafe-browser-lab/orders", "Orders"],
     ["/portal/cafe-browser-lab/operations", "Operations"],
     ["/portal/cafe-browser-lab/agents", "Agents"],
-    ["/portal/cafe-browser-lab/integrations", "Integrations"],
-    ["/portal/cafe-browser-lab/settings", "Workspace settings"],
+    ["/portal/cafe-browser-lab/integrations", "Settings"],
+    ["/portal/cafe-browser-lab/settings", "Settings"],
   ];
   await page.evaluate(() => {
     globalThis.__plan21Shell = document.querySelector(".portal-shell");
@@ -17,8 +17,9 @@ async (page) => {
   );
   const visited = [];
   for (const [path, heading] of routes) {
+    // A sidebar entry, or a tab of the entry that is open.
     const link = page
-      .locator(`nav[aria-label="Workspace pages"]:visible a[href="${path}"]`)
+      .locator(`nav[aria-label$=" pages"]:visible a[href="${path}"]`)
       .first();
     await link.waitFor({ state: "visible", timeout: 10_000 });
     await link.focus();
@@ -47,7 +48,7 @@ async (page) => {
   await page.keyboard.press("Enter");
   await page
     .locator("h1#portal-page-title")
-    .filter({ hasText: "Home" })
+    .filter({ hasText: "Today" })
     .waitFor({ state: "visible", timeout: 10_000 });
   const orders = page
     .locator(

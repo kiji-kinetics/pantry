@@ -1,7 +1,7 @@
 # KIT-04 — Costs and margins
 
-The Costs & margins page of Purin Pantry is one shared workbook of an Organisation, in the
-Kitchen navigation group. It prices the supplier packs of each stock item and plans the
+The Costs & margins page of Purin Pantry is one shared workbook of an Organisation. It is
+a tab of the Products sidebar entry. It prices the supplier packs of each stock item and plans the
 units of each product for each weekday. It enters the fixed daily labor and rent, and it
 shows the net margin of each product after waste, channel fees and included consumption
 tax. It also shows the operating profit and the break-even volume, a comparison of the

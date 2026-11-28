@@ -262,12 +262,13 @@ async (page) => {
         .waitFor();
       return this.details(target);
     }
-    // The Knowledge entry of the Portal navigation, as a screen reader names it.
+    // The Agents entry of the Portal navigation, as a screen reader names it.
+    // It holds Knowledge, and it carries the count of what waits there.
     async brainEntry(target) {
       return (
         await target
           .getByRole("navigation", { name: "Workspace pages", exact: true })
-          .getByRole("link", { name: /^Knowledge/u })
+          .getByRole("link", { name: /^Agents/u })
           .first()
           .innerText()
       ).replace(/\s+/gu, " ");

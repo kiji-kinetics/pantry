@@ -50,17 +50,25 @@ them out.
 ### Pages and navigation
 
 `WORKSPACE_PAGE_DESCRIPTORS` in `foundation/ui/route.ts` is the one list of pages. It
-gives each page its segment, navigation label, title, description, group and optional
-detail record. It has 32 page values. The navigation shows 28 of them:
+gives each page its segment, navigation label, title, description, surface area (`group`)
+and optional detail record. It has 32 page values. `WORKSPACE_NAVIGATION` in the same file
+puts 28 of them in the nine entries of the sidebar:
 
-| Group     | Pages, with the segment                                                                                                                                                                                              |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Workspace | Home (none), Inbox `inbox`                                                                                                                                                                                           |
-| Commerce  | Orders `orders`, Payments `payments`, Payouts `payouts`, Products `products`, Checkout `checkout`                                                                                                                    |
-| Café      | Register `register`, Menus `menus`, Order queue `order-queue`, Counters & payments `terminals`                                                                                                                       |
-| Kitchen   | Recipes `recipes`, Costs & margins `costs`, Production `workflow-simulator`, Production requests `production-requests`, Ingredients & supplies `inventory`, Purchasing `suppliers`, Devices `devices`, Bakes `bakes` |
-| Agents    | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                               |
-| Settings  | Integrations `integrations`, Vault `vault`, API keys `api-keys`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings`                                                          |
+| Entry    | Pages, with the segment                                                                                                                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today    | Today (none)                                                                                                                                                                                                      |
+| Orders   | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                |
+| Register | Register `register`                                                                                                                                                                                               |
+| Products | Products `products`, Menus `menus`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                    |
+| Kitchen  | Bakes `bakes`, Production requests `production-requests`, Production `workflow-simulator`, Devices `devices`                                                                                                      |
+| Stock    | Ingredients & supplies `inventory`, Purchasing `suppliers`                                                                                                                                                        |
+| Inbox    | Inbox `inbox`                                                                                                                                                                                                     |
+| Agents   | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                            |
+| Settings | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
+
+The sidebar link of an entry opens its first page. No address changed when the entries
+replaced the product tabs. The surface area of a page (Commerce, Café, Kitchen, Workspace,
+Agents or Settings) is not its entry: a chat shows it as the place where the chat started.
 
 The other four pages have no navigation entry:
 
@@ -76,9 +84,8 @@ type check refuses a page without one. Page code loads on demand.
 - **Rail.** Above 1160 px, the sidebar is a rail of 252 px that collapses to 57 px over
   200 ms. The browser keeps the choice in `pantry:sidebar-expanded`.
 - **Drawer.** At 1160 px and below, the sidebar fills the screen under the top bar. It
-  starts closed. A navigation link, or a page that the search opens, closes it. A product
-  tab, the opening of the search and the Organisation and workspace switcher do not close
-  it. A click with a modifier key stays with the browser. The drawer does not change the
+  starts closed. A navigation link, or a page that the search opens, closes it. The
+  opening of the search and the Organisation and workspace switcher do not close it. A click with a modifier key stays with the browser. The drawer does not change the
   stored rail choice.
 - **Sidebar head.** It holds the Purin Pantry brand, the Organisation and workspace
   switcher, and the search button ("Search", `⌘ K`). The brand and the workspace switcher
@@ -89,15 +96,19 @@ type check refuses a page without one. Page code loads on demand.
   workspaces and opens the Organisation, which opens the workspace that the person used
   last there. The find field finds a workspace in any Organisation, and each result
   names its Organisation.
-- **Groups.** The sidebar shows three groups, with a thin line between them: Home, Inbox,
-  Agents and Knowledge with no title; the pages of one product under the product tabs;
-  and Settings with its title.
-- **Product tabs.** Commerce (opens Orders), Café (opens Home) and Kitchen (opens
-  Production) are three tabs over the product pages: one click changes the product. The
-  arrow keys, Home and End move the focus; Enter, Space or a click chooses a tab. The
-  active product follows the current page. On a page outside the three products, it
-  stays the last product that the person used. It starts as Commerce. "Home" names only
-  the workspace's Home page.
+- **Entries.** The sidebar shows nine entries in two groups with no title, with a thin
+  line between them: Today, Orders, Register, Products, Kitchen and Stock; then Inbox,
+  Agents and Settings. An entry is active while one of its pages is open. The count of
+  what waits on the pages of an entry shows on the entry.
+- **Page tabs.** A page of an entry with several pages shows the name of the entry as its
+  title, and the pages of the entry as a strip of tabs under the title (`PageTabs`,
+  `WorkspacePageHeading`). Each tab is a link to the address of its page, and the tab of
+  the open page has `aria-current="page"`. A tab keeps the chat open, as a sidebar link
+  does. The strip wraps on a wide page. At 720 px and below it is one row that scrolls,
+  with the open tab in view. The tabs inside a page are underlined text, so the two
+  levels look different. A product, order or supplier record and the Inbox head
+  themselves and show no tabs. The Agents page draws its own title and shows the tabs
+  alone.
 - **Sidebar foot.** The account (the avatar with the usage ring, the name and the mark
   for waiting permission requests) and the appearance control stand at the foot. The
   foot stays in view while the pages scroll.
@@ -145,9 +156,10 @@ type check refuses a page without one. Page code loads on demand.
 
 The search button in the sidebar head, `⌘K` and `Ctrl+K` open one modal dialog
 (`surfaces/portal/ui/workspace-search.tsx`). It searches the 28 pages of the navigation
-by label, title, segment, description and group. Each group name shows one time, as a
-heading over its pages. An exact label comes first, then a label that starts with the
-query; the group of the best match leads. It searches no records and no provider data.
+by label, title, segment, description and entry. Each entry with several pages shows one
+time, as a heading over its pages; Today, Register and Inbox share the heading "Pages".
+An exact label comes first, then a label that starts with the query; the heading of the
+best match leads. It searches no records and no provider data.
 Arrow keys, Home and End move the active option, and Enter opens it. Escape or the Esc
 button closes the dialog and returns focus to the control that opened it, or to the
 search button. A footer shows these keys: ↑ ↓ Navigate, ↵ Open and Esc Close.
@@ -372,18 +384,19 @@ no value writes nothing. An unknown area answers `404`.
 
 ### Main files
 
-| File                                                                                         | Owns                                                                                          |
-| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `foundation/ui/route.ts`, `surfaces/portal/ui/pages.tsx`                                     | The page list, the address parser and the render function of each page                        |
-| `surfaces/portal/ui/portal.tsx`                                                              | The router and the `ControlPortalApp` state                                                   |
-| `surfaces/portal/ui/shell.tsx`, `foundation/ui/console-sidebar.tsx`                          | `PortalFrame`, `WorkspaceLayout`, the product tabs, the sidebar foot, the rail and the drawer |
-| `surfaces/portal/ui/workspace-search.tsx`                                                    | The page search: its button, its shortcut and its dialog                                      |
-| `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                                       |
-| `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu                                 |
-| `surfaces/portal/ui/portal-shell.tsx`                                                        | Sign-in, loading, failure and not-found views                                                 |
-| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Home page and its server view                                                             |
-| `foundation/ui/preferences/`                                                                 | The preference owner and the appearance control                                               |
-| `surfaces/portal/ui/styles.css`, `packages/frontend-theme.css`                               | The Portal styles and the shared tokens                                                       |
+| File                                                                                         | Owns                                                                        |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `foundation/ui/route.ts`, `surfaces/portal/ui/pages.tsx`                                     | The page list, the address parser and the render function of each page      |
+| `surfaces/portal/ui/portal.tsx`                                                              | The router and the `ControlPortalApp` state                                 |
+| `surfaces/portal/ui/shell.tsx`, `foundation/ui/console-sidebar.tsx`                          | `PortalFrame`, `WorkspaceLayout`, the sidebar foot, the rail and the drawer |
+| `surfaces/portal/ui/workspace-navigation.tsx`, `foundation/ui/page-tabs.tsx`                 | The sidebar links of the nine entries, the page tabs and the head of a page |
+| `surfaces/portal/ui/workspace-search.tsx`                                                    | The page search: its button, its shortcut and its dialog                    |
+| `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                     |
+| `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu               |
+| `surfaces/portal/ui/portal-shell.tsx`                                                        | Sign-in, loading, failure and not-found views                               |
+| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Home page and its server view                                           |
+| `foundation/ui/preferences/`                                                                 | The preference owner and the appearance control                             |
+| `surfaces/portal/ui/styles.css`, `packages/frontend-theme.css`                               | The Portal styles and the shared tokens                                     |
 
 In `scripts/layers.json`, `portal.tsx`, `shell.tsx`, `portal-shell.tsx` and the chat are
 `surfaces/portal`. `console-sidebar.tsx`, `console-tools.tsx`, `route.ts`,

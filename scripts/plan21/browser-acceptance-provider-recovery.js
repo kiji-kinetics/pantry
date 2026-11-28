@@ -1,7 +1,7 @@
 async (page) => {
   await page
     .locator("h1#portal-page-title")
-    .filter({ hasText: "Integrations" })
+    .filter({ hasText: "Settings" })
     .waitFor({ state: "visible", timeout: 10_000 });
   const status = page.getByText("Reconnect required", { exact: true });
   const reconnect = page.getByRole("button", {
@@ -21,7 +21,7 @@ async (page) => {
   await reconnect.first().click();
   await page
     .locator("h1#portal-page-title")
-    .filter({ hasText: "Integrations" })
+    .filter({ hasText: "Settings" })
     .waitFor({ state: "visible", timeout: 10_000 });
   await page.waitForFunction(
     () =>
