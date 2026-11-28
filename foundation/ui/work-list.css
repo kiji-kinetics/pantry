@@ -1,0 +1,91 @@
+/* A titled list of work: one row is one thing to do, with one number at most
+   and one action at most. A quiet row has nothing to do and reads muted. */
+.work-list h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.work-list-line {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.work-list-rows {
+  display: grid;
+  margin: 0;
+  padding: 0 18px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.work-list-rows li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 10px 0;
+}
+
+.work-list-rows li + li {
+  border-top: 1px solid var(--border);
+}
+
+.work-list-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.work-list-main strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.work-list-main span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.work-list-main .work-list-problem {
+  color: var(--danger-text);
+}
+
+.work-list-amount {
+  flex: none;
+  min-width: 56px;
+  font-size: 18px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.work-list-rows li[data-quiet="true"] .work-list-main strong,
+.work-list-rows li[data-quiet="true"] .work-list-amount {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+/* One width for each action, so the numbers of a list stand in one column. */
+.work-list-action {
+  display: flex;
+  flex: none;
+  width: 76px;
+}
+
+.work-list-action .pantry-button {
+  width: 100%;
+}
+
+@media (max-width: 520px) {
+  .work-list-rows li {
+    gap: 10px;
+  }
+
+  .work-list-amount {
+    min-width: 0;
+  }
+}

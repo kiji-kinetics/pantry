@@ -17,6 +17,7 @@ import {
 } from "@purin-labs/ui/route";
 import { signInPath } from "@purin-labs/control/portal/control-paths";
 import { PortalFrame } from "./shell";
+import { ButtonLink } from "@purin-labs/ui/index";
 import {
   PageHeader,
   PageSkeleton,
@@ -262,7 +263,7 @@ export function renderRouteNotFound(
       ? "Return to organisations"
       : state.reason === "workspace"
         ? "Open available workspace"
-        : "Return to workspace home";
+        : "Open Today";
   const title =
     state.reason === "organisation"
       ? "Organisation unavailable"
@@ -279,9 +280,9 @@ export function renderRouteNotFound(
     <>
       <PageHeader title={title} description={description} />
       <section className="portal-band compact-band">
-        <Link className="primary-button" to={destination}>
+        <ButtonLink variant="primary" to={destination}>
           {destinationLabel}
-        </Link>
+        </ButtonLink>
       </section>
     </>
   );

@@ -2,6 +2,7 @@ import React from "react";
 import { Button as BaseButton } from "@base-ui/react/button";
 import { withClass } from "./class-name";
 import "./button.css";
+import { Link, type LinkProps } from "react-router";
 
 type ButtonVariant = "primary" | "secondary" | "danger" | "link";
 
@@ -31,6 +32,32 @@ export function Button({
   return (
     <BaseButton
       className={withClass("pantry-button", className)}
+      data-variant={variant}
+      data-size={size}
+      {...props}
+    />
+  );
+}
+
+/**
+ * A link with the look of a `Button`. It opens a page, and it stays a link
+ * for a keyboard and a screen reader: use it where the action is "go there",
+ * and `Button` where the action changes something here.
+ */
+export function ButtonLink({
+  className,
+  variant = "secondary",
+  size = "md",
+  ...props
+}: LinkProps & {
+  variant?: ButtonVariant;
+  size?: "md" | "lg";
+}): React.ReactNode {
+  return (
+    <Link
+      className={
+        className === undefined ? "pantry-button" : `pantry-button ${className}`
+      }
       data-variant={variant}
       data-size={size}
       {...props}

@@ -1,6 +1,6 @@
 export { ActionMenu, type ActionMenuSection } from "./action-menu";
 export { Attachment } from "./attachment";
-export { Button } from "./button";
+export { Button, ButtonLink } from "./button";
 export { ConfirmInPlace, type ConfirmInPlaceProps } from "./confirm-in-place";
 export { EmptyState } from "./empty-state";
 export { IdentityTile } from "./identity-tile";
@@ -63,6 +63,12 @@ export { type GrainFieldName } from "./grain-field-data";
 export { GrainFieldSelect } from "./grain-field-select";
 export { SideDrawer } from "./side-drawer";
 export { Switch } from "./switch";
+export {
+  WorkList,
+  type WorkListAction,
+  type WorkListContent,
+  type WorkListRow,
+} from "./work-list";
 export {
   duration,
   nowIn,

@@ -112,6 +112,11 @@ button with a label.
 </Button>
 ```
 
+`ButtonLink` is a link with the same look and the same `variant` and `size`.
+It takes the props of the router `Link`. Use it where the action opens a
+page, so that it stays a link for a keyboard and a screen reader. Do not give
+a `Button` a link to render.
+
 A disabled button shows a wait pointer, because a button is disabled while its
 write runs. `button.css` owns the look. Each of its rules has more specificity
 than a page rule for every raw button of a container, such as
@@ -203,6 +208,18 @@ to the control that opened it. The children render only while the drawer is
 open; wrap plain content in `.side-drawer-body`. `footer` holds the main action
 and stays at the bottom edge. Do not add Vaul or a second drawer. If a drawer
 needs a swipe or drag gesture, add it to `SideDrawer`.
+
+### Work list
+
+`WorkList` is a titled list of work for a person, as the four blocks of the
+Today page: Bake, Order, Pack and ship, Problems. A row is one thing to do. It
+has a title, one note, one number at most and one action at most. An action is
+`write` (a button that changes a record from this page, with `busy` while the
+write runs) or `open` (a link to the page where the person does the work). A
+`quiet` row has nothing to do and reads muted. `content` is `loading`,
+`unavailable` or `ready` with the rows; a list with no rows shows the `empty`
+line. Do not put a second number or a second action in a row: open the page of
+the work instead.
 
 ### Trace
 
