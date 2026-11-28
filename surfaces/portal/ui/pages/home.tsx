@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router";
 
 import type { HomeSnapshot } from "@purin-labs/control-api/portal/home";
 import { parseHomeResponse } from "@purin-labs/control-api/portal/home";
@@ -23,9 +22,14 @@ import {
   workspaceResourcePath,
 } from "@purin-labs/ui/route";
 import {
-  readCommerceHomeAggregations,
-  type CommerceHomeAggregation,
+  readCommerceProblemCounts,
+  type CommerceProblemCount,
 } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import {
+  WorkList,
+  type WorkListAction,
+  type WorkListRow,
+} from "@purin-labs/ui/index";
 import type { Variant } from "@purin-labs/type-utils";
 import { assertNever } from "@purin-labs/std";
 import type {
@@ -47,18 +51,36 @@ type HomeLinks = Readonly<{
   operationsOnPage: boolean;
 }>;
 
+/**
+ * The blocks of Today that an area owns. The page table loads each one, so
+ * this page imports no area code: Bake from Kitchen, Order and Pack and ship
+ * from commerce.
+ */
+export type TodayBlocks = Readonly<{
+  bake: React.ReactNode;
+  order: React.ReactNode;
+  pack: React.ReactNode;
+}>;
+
+/**
+ * Today, the first page of a workspace: what to bake, what to order, what to
+ * pack and ship, and what went wrong. Each block is one list of work with one
+ * action for each row (`WorkList`). The blocks show for an active workspace;
+ * while a workspace sets up, the checklist above this page owns the story.
+ */
 export function HomePage(props: {
   readonly organisationId: string;
   readonly organisationHandle: string;
   readonly workspaceHandle: string;
   /** Whether the Approvals and activity section is on this page. */
   readonly operationsOnPage: boolean;
+  readonly blocks: TodayBlocks;
 }): React.ReactNode {
   const [content, setContent] = React.useState<HomePageContent>({
     kind: "loading",
   });
-  const [commerceAggregations, setCommerceAggregations] =
-    React.useState<HomeCommerceAggregationsState>({ kind: "loading" });
+  const [commerceProblems, setCommerceProblems] =
+    React.useState<CommerceProblemsState>({ kind: "loading" });
   const requestRevision = React.useRef(0);
   const aggregationRequestRevision = React.useRef(0);
   React.useEffect(
@@ -71,11 +93,11 @@ export function HomePage(props: {
     [props.organisationId],
   );
   React.useEffect(
-    beginHomeCommerceAggregationsLoad.bind(
+    beginCommerceProblemsLoad.bind(
       null,
       props.organisationId,
       aggregationRequestRevision,
-      setCommerceAggregations,
+      setCommerceProblems,
     ),
     [props.organisationId],
   );
@@ -87,14 +109,15 @@ export function HomePage(props: {
         operationsOnPage: props.operationsOnPage,
       }}
       content={content}
-      commerceAggregations={commerceAggregations}
+      blocks={props.blocks}
+      commerceProblems={commerceProblems}
       retry={retryHomePage.bind(
         null,
         props.organisationId,
         requestRevision,
         setContent,
         aggregationRequestRevision,
-        setCommerceAggregations,
+        setCommerceProblems,
       )}
     />
   );
@@ -103,7 +126,8 @@ export function HomePage(props: {
 function HomePageView(props: {
   readonly links: HomeLinks;
   readonly content: HomePageContent;
-  readonly commerceAggregations?: HomeCommerceAggregationsState;
+  readonly blocks: TodayBlocks;
+  readonly commerceProblems: CommerceProblemsState;
   readonly retry: () => void;
 }): React.ReactNode {
   switch (props.content.kind) {
@@ -114,9 +138,8 @@ function HomePageView(props: {
         <HomeReady
           links={props.links}
           content={props.content}
-          commerceAggregations={
-            props.commerceAggregations ?? { kind: "loading" }
-          }
+          blocks={props.blocks}
+          commerceProblems={props.commerceProblems}
         />
       );
     case "failed":
@@ -133,7 +156,7 @@ function HomePageView(props: {
     case "unauthorized":
       return (
         <EmptyState
-          title="Home is unavailable"
+          title="Today is unavailable"
           detail={props.content.reason}
           action={null}
         />
@@ -152,13 +175,10 @@ type HomePageContent = Variant<
 type HomeRequestRevision = { current: number };
 type HomeContentSetter = React.Dispatch<React.SetStateAction<HomePageContent>>;
 
-type HomeCommerceAggregationsState =
+/** The commerce counts of the Problems block. A count is null when its read failed. */
+type CommerceProblemsState =
   | Readonly<{ kind: "loading" }>
-  | Readonly<{
-      kind: "ready";
-      aggregations: readonly CommerceHomeAggregation[];
-    }>
-  | Readonly<{ kind: "unavailable" }>;
+  | Readonly<{ kind: "ready"; counts: readonly CommerceProblemCount[] }>;
 
 function beginHomePageLoad(
   organisationId: string,
@@ -174,41 +194,36 @@ function retryHomePage(
   requestRevision: HomeRequestRevision,
   setContent: HomeContentSetter,
   aggregationRequestRevision: HomeRequestRevision,
-  setCommerceAggregations: React.Dispatch<
-    React.SetStateAction<HomeCommerceAggregationsState>
+  setCommerceProblems: React.Dispatch<
+    React.SetStateAction<CommerceProblemsState>
   >,
 ): void {
   void loadHomePage(organisationId, requestRevision, setContent, "refresh");
-  void loadHomeCommerceAggregations(
+  void loadCommerceProblems(
     organisationId,
     aggregationRequestRevision,
-    setCommerceAggregations,
+    setCommerceProblems,
   );
 }
 
-function beginHomeCommerceAggregationsLoad(
+function beginCommerceProblemsLoad(
   organisationId: string,
   requestRevision: HomeRequestRevision,
-  setState: React.Dispatch<React.SetStateAction<HomeCommerceAggregationsState>>,
+  setState: React.Dispatch<React.SetStateAction<CommerceProblemsState>>,
 ): () => void {
-  void loadHomeCommerceAggregations(organisationId, requestRevision, setState);
+  void loadCommerceProblems(organisationId, requestRevision, setState);
   return invalidateHomePageRequest.bind(null, requestRevision);
 }
 
-async function loadHomeCommerceAggregations(
+async function loadCommerceProblems(
   organisationId: string,
   requestRevision: HomeRequestRevision,
-  setState: React.Dispatch<React.SetStateAction<HomeCommerceAggregationsState>>,
+  setState: React.Dispatch<React.SetStateAction<CommerceProblemsState>>,
 ): Promise<void> {
   const revision = ++requestRevision.current;
   setState({ kind: "loading" });
-  try {
-    const aggregations = await readCommerceHomeAggregations(organisationId);
-    if (requestRevision.current === revision)
-      setState({ kind: "ready", aggregations });
-  } catch {
-    if (requestRevision.current === revision) setState({ kind: "unavailable" });
-  }
+  const counts = await readCommerceProblemCounts(organisationId);
+  if (requestRevision.current === revision) setState({ kind: "ready", counts });
 }
 
 async function loadHomePage(
@@ -281,7 +296,7 @@ function homeFailureContent(
   }
   return {
     kind: "failed",
-    problem: "Home could not be refreshed.",
+    problem: "Today could not be read.",
     recovery: { label: "Try again" },
   };
 }
@@ -328,35 +343,49 @@ function HomeLoading(): React.ReactNode {
 function HomeReady(props: {
   readonly links: HomeLinks;
   readonly content: Variant<PageContent<HomeSnapshot>, "ready">;
-  readonly commerceAggregations: HomeCommerceAggregationsState;
+  readonly blocks: TodayBlocks;
+  readonly commerceProblems: CommerceProblemsState;
 }): React.ReactNode {
   const snapshot = props.content.data;
   const lifecycle = snapshot.workspace.lifecycle;
   const active = lifecycle === "active";
-  /* While configuring, the setup checklist above this brief owns the
-   * whole story; attention, blockers, freshness, and today-facts are
-   * operational concepts that cannot be true yet, so announcing them ("nothing
-   * needs your attention", "data is delayed") only contradicts the checklist.
-   * Bands with real content always render; it is the empty states that gate. */
+  /* While configuring, the setup checklist above this page owns the whole
+   * story; the blocks of the day, the freshness and an empty Problems list
+   * are operational concepts that cannot be true yet. A problem with real
+   * content always shows; it is the empty states that wait. */
   const settingUp = lifecycle === "configuring";
-  const attention = snapshot.attention.filter(isPantryHomeAttention);
-  const blockers = snapshot.blockers.filter(isPantryHomeBlocker);
-  /* The documented order is fixed: needs-attention leads, today's counts
-   * follow, workspace blockers close (style-guide.md, Home). */
+  const problems: readonly WorkListRow[] = [
+    ...snapshot.attention
+      .filter(isPantryHomeAttention)
+      .map(attentionRow.bind(null, props.links)),
+    ...(settingUp
+      ? []
+      : snapshot.blockers
+          .filter(isPantryHomeBlocker)
+          .map(blockerRow.bind(null, props.links))),
+    ...(active ? commerceProblemRows(props.links, props.commerceProblems) : []),
+  ];
+  /* The order is fixed: the work of the day in the order of the day (bake,
+   * order, pack and ship), then what went wrong (style-guide.md, Today). */
   return (
-    <>
+    <div className="today">
       {renderHomeFreshness(props.content, active)}
-      {attention.length === 0 && !active ? null : (
-        <HomeAttention links={props.links} items={attention} />
-      )}
-      {active
-        ? renderHomeCommerceAggregations(props.commerceAggregations)
-        : null}
-      {blockers.length === 0 || settingUp ? null : (
-        <HomeBlockers links={props.links} blockers={blockers} />
+      {active ? (
+        <>
+          {props.blocks.bake}
+          {props.blocks.order}
+          {props.blocks.pack}
+        </>
+      ) : null}
+      {problems.length === 0 && !active ? null : (
+        <WorkList
+          title="Problems"
+          content={{ kind: "ready", rows: problems }}
+          empty="No problems."
+        />
       )}
       {settingUp ? null : renderHomeSources(snapshot.sourceObservations)}
-    </>
+    </div>
   );
 }
 
@@ -368,61 +397,95 @@ function isPantryHomeBlocker(blocker: HomeBlocker): boolean {
   return blocker.title !== "Commerce data is unavailable";
 }
 
-function renderHomeCommerceAggregations(
-  state: HomeCommerceAggregationsState,
-): React.ReactNode {
-  if (state.kind === "loading") return null;
-  if (state.kind === "unavailable") {
-    return (
-      <Notice tone="warning" announcement="polite">
-        Commerce data is unavailable.
-      </Notice>
-    );
+function attentionRow(links: HomeLinks, item: HomeAttentionItem): WorkListRow {
+  /* A row that waits for a review says so with its action. Each other state
+   * is a fact that the reason alone does not carry. */
+  const note =
+    item.status === "awaiting_review"
+      ? item.reason
+      : `${attentionStatusLabel(item.status)}. ${item.reason}`;
+  return {
+    id: `${item.kind}:${item.resource.kind}:${item.observedAt}`,
+    title: item.title,
+    note,
+    amount: null,
+    quiet: false,
+    action: homeAction(links, item.nextAction),
+    problem: null,
+  };
+}
+
+function blockerRow(links: HomeLinks, blocker: HomeBlocker): WorkListRow {
+  return {
+    id: `${blocker.kind}:${blocker.title}`,
+    title: blocker.title,
+    note: `${blocker.reason} ${blocker.consequence}`,
+    amount: null,
+    quiet: false,
+    action: homeAction(links, blocker.nextAction),
+    problem: null,
+  };
+}
+
+/**
+ * The commerce counts as rows: a count above zero is a problem with the page
+ * that shows it, and a zero is no row. A count that could not be read is one
+ * quiet row, so a failed read does not look like a day with no problem.
+ */
+function commerceProblemRows(
+  links: HomeLinks,
+  state: CommerceProblemsState,
+): readonly WorkListRow[] {
+  if (state.kind === "loading") return [];
+  const rows: WorkListRow[] = [];
+  for (const { name, count } of state.counts) {
+    if (count === null || count === 0) continue;
+    rows.push({
+      id: name,
+      title: commerceProblemTitle(name, count),
+      note: null,
+      amount: null,
+      quiet: false,
+      action: {
+        kind: "open",
+        label: "Open",
+        to: workspacePagePath(
+          links.organisationHandle,
+          links.workspaceHandle,
+          name === "payment_failures" ? "payments" : "orders",
+        ),
+      },
+      problem: null,
+    });
   }
-  /* One list in place of five tiles: a count is a label and a number, and the
-   * labels already say what the list is about. */
-  return (
-    <ul className="home-counts" aria-label="Commerce today">
-      {state.aggregations.map(renderHomeCommerceAggregation)}
-    </ul>
-  );
+  if (state.counts.some(countIsUnread))
+    rows.push({
+      id: "commerce_unread",
+      title: "Payments and shipments could not be checked",
+      note: null,
+      amount: null,
+      quiet: true,
+      action: null,
+      problem: null,
+    });
+  return rows;
 }
 
-function renderHomeCommerceAggregation(
-  aggregation: CommerceHomeAggregation,
-): React.ReactNode {
-  const count = homeAggregationCount(aggregation.result);
-  return (
-    <li
-      key={aggregation.name}
-      data-quiet={count === 0 || count === "Unavailable"}
-    >
-      <span>{homeAggregationLabel(aggregation.name)}</span>
-      <strong>{count}</strong>
-    </li>
-  );
+function countIsUnread(problem: CommerceProblemCount): boolean {
+  return problem.count === null;
 }
 
-function homeAggregationCount(
-  result: CommerceHomeAggregation["result"],
-): number | string {
-  if (result === null || (result.kind !== "count" && result.kind !== "number"))
-    return "Unavailable";
-  return Number(result.value);
-}
-
-function homeAggregationLabel(name: CommerceHomeAggregation["name"]): string {
+function commerceProblemTitle(
+  name: CommerceProblemCount["name"],
+  count: number,
+): string {
   switch (name) {
-    case "home_open_customer_orders":
-      return "Open customer orders";
-    case "home_product_shortages":
-      return "Product shortages";
-    case "home_supply_shortages":
-      return "Needs replenishment";
-    case "home_payment_failures":
-      return "Payment failures";
-    case "home_delayed_shipments":
-      return "Delayed shipments";
+    case "payment_failures":
+      return count === 1 ? "1 payment failed" : `${count} payments failed`;
+    case "delayed_shipments":
+      return count === 1
+        ? "1 shipment is delayed"
+        : `${count} shipments are delayed`;
     default:
       return assertNever(name, "Unhandled Home value");
   }
@@ -472,93 +535,6 @@ function renderHomeFreshness(
   }
 }
 
-function HomeAttention(props: {
-  readonly links: HomeLinks;
-  readonly items: readonly HomeAttentionItem[];
-}): React.ReactNode {
-  if (props.items.length === 0)
-    return <p className="home-quiet">Nothing needs your attention.</p>;
-  return (
-    <section
-      className="portal-band home-section"
-      aria-labelledby="home-attention-title"
-    >
-      <h2 id="home-attention-title">Needs attention</h2>
-      <div className="action-list">
-        {props.items.map(renderAttentionItem.bind(null, props.links))}
-      </div>
-    </section>
-  );
-}
-
-function renderAttentionItem(
-  links: HomeLinks,
-  item: HomeAttentionItem,
-): React.ReactNode {
-  return (
-    <article
-      className="action-row"
-      key={`${item.kind}:${item.resource.kind}:${item.observedAt}`}
-    >
-      <div className="action-row-main">
-        <div className="action-row-title">
-          <h3>{item.title}</h3>
-          <span className={`action-state action-state-${item.status}`}>
-            {attentionStatusLabel(item.status)}
-          </span>
-        </div>
-        <p>{item.reason}</p>
-        {/* Assignment does not exist in the domain yet: HomeAttentionItem's
-            assignee is a closed single-member union the parser enforces, so
-            "Unassigned" was printed on every row and carried no information. */}
-        <p>{item.resource.label}</p>
-        <time dateTime={item.observedAt}>
-          {formatObservedAt(item.observedAt)}
-        </time>
-      </div>
-      {renderHomeAction(links, item.nextAction)}
-    </article>
-  );
-}
-
-function HomeBlockers(props: {
-  readonly links: HomeLinks;
-  readonly blockers: readonly HomeBlocker[];
-}): React.ReactNode {
-  return (
-    <section
-      className="portal-band home-section"
-      aria-labelledby="home-blockers-title"
-    >
-      {/* Setup lives in the checklist band; what reaches this list is the
-       * workspace being blocked operationally (activation in flight,
-       * suspension, an unreachable source), so it is not named "setup". */}
-      <h2 id="home-blockers-title">Workspace status</h2>
-      <div className="action-list">
-        {props.blockers.map(renderHomeBlocker.bind(null, props.links))}
-      </div>
-    </section>
-  );
-}
-
-function renderHomeBlocker(
-  links: HomeLinks,
-  blocker: HomeBlocker,
-): React.ReactNode {
-  return (
-    <article className="action-row" key={`${blocker.kind}:${blocker.title}`}>
-      <div className="action-row-main">
-        <h3>{blocker.title}</h3>
-        <p>{blocker.reason}</p>
-        <p>
-          <strong>Impact:</strong> {blocker.consequence}
-        </p>
-      </div>
-      {renderHomeAction(links, blocker.nextAction)}
-    </article>
-  );
-}
-
 function renderSourceObservation(
   observation: HomeSourceObservation,
 ): React.ReactNode {
@@ -586,16 +562,12 @@ function renderSourceObservation(
 }
 
 /** The link of an item's next action, or nothing when its target is not here. */
-function renderHomeAction(
+function homeAction(
   links: HomeLinks,
   action: Readonly<{ label: string; destination: HomeDestination }>,
-): React.ReactNode {
+): WorkListAction | null {
   const to = homeDestinationPath(links, action.destination);
-  return to === null ? null : (
-    <Link className="primary-button" to={to}>
-      {action.label}
-    </Link>
-  );
+  return to === null ? null : { kind: "open", label: action.label, to };
 }
 
 function homeDestinationPath(

@@ -425,12 +425,15 @@ their visible labels collapse. Incomplete workspaces may show their setup checkl
   they reach a page. Refreshes retain usable content with an updating notice when the
   route can truthfully keep showing the previous projection.
 
-### Home
+### Today
 
-Home is the daily operating brief. Its order is fixed: **Needs attention**, **Today**,
-then **Workspace blockers**. It renders the server-owned Home view and never merges
-raw provider responses in the browser. Missing sources omit facts instead of
-displaying invented zeroes.
+Today is the first page of a workspace. Its order is fixed: **Bake**, **Order**, **Pack
+and ship**, then **Problems**: the work of the day in the order of the day, then what went
+wrong. Each block is a `WorkList`: a row has a title, one note, one number at most and one
+action at most. A second number or a second action belongs on the page that the row opens.
+The attention items and the blockers come from the server-owned Home view, and the page
+never merges raw provider responses in the browser. A block whose read fails says so; it
+does not display invented zeroes.
 
 ### Sign-in
 

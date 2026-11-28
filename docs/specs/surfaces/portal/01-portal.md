@@ -160,35 +160,58 @@ chat and keeps the chat open. Closing the chat returns to that page. Full-screen
 starts with the rail collapsed. An expansion there does not change the stored rail
 choice. FND-03 and FND-09 own the conversation and the screen context.
 
-### Home
+### Today
 
-Home is the daily brief. `GET /v1/control/organisations/:id/home` builds it on the
-server, and a viewer may read it. The sections appear in this order:
+Today is the first page of a workspace. It shows the work of the day as four lists, in
+this order. Each list is a `WorkList` (`foundation/ui/work-list.tsx`): a row has a title,
+one note, one number at most and one action at most. An action is a write from this page
+or a link to the page of the work.
 
-1. **Needs attention**: commerce actions in the ledger that wait for a person or need
-   recovery. The list holds the states `proposed`, `approval_requested`, `signed`,
-   `failed` and `indeterminate`, with the urgent items first, then the newest.
-2. **Commerce today**: five counts from the commerce query layer. They are open customer
-   orders, product shortages, supplies to replenish, payment failures and delayed
-   shipments. A count that fails shows "Unavailable", not zero.
-3. **Workspace status**: blockers from the lifecycle, the readiness check and the action
-   ledger. Each blocker gives its reason, its impact and one next action.
-4. **Source line**: the state and time of the approval workflow and the readiness check.
+1. **Bake**: each fresh product with a stock level, from the Bakes read. A product with
+   an open bake proposal shows its pieces and **Start**. **Start** approves the proposal,
+   as **Approve bake** does on the Bakes page, for a person who may decide. Each other
+   person, and a proposal with no oven, gets **Open**, which opens Bakes. An approved
+   proposal shows "The bake runs." A product with no active proposal is a muted row with
+   the number 0. The rows with a bake to do come first.
+2. **Order**: each ingredient and supply that is low or out, by the rule of the stock
+   pages. The number is the quantity that fills the stock to its target, in the unit of
+   the item. A row opens Purchasing. Products that are low or out are one last row, which
+   opens Products.
+3. **Pack and ship**: the customer orders that are not fulfilled and not cancelled, eight
+   at most, each with its state, its total and its time. A row opens the order. With more
+   orders, a last row opens Orders.
+4. **Problems**: the commerce actions in the ledger that wait for a person or need
+   recovery (the states `proposed`, `approval_requested`, `signed`, `failed` and
+   `indeterminate`, with the urgent items first, then the newest), then the blockers from
+   the lifecycle, the readiness check and the action ledger, then one row for payment
+   failures and one for delayed shipments when the count is above zero. When a count
+   could not be read, one muted row says so: a failed read does not look like a day with
+   no problem.
+5. **Source line**: the state and time of the approval workflow and the readiness check.
 
-| Lifecycle     | What Home shows                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------ |
-| `configuring` | The setup surface of Integrations, then any attention items                                |
-| `activating`  | The setup surface, any attention items, the blockers and the source line                   |
-| `active`      | Needs attention (also when empty), the counts, the blockers, the source line and approvals |
-| `archived`    | Any attention items, the blockers, the source line and approvals                           |
+`GET /v1/control/organisations/:id/home` builds the attention items, the blockers and the
+source line on the server, and a viewer may read it. Kitchen owns the Bake block
+(`areas/kitchen/ui/features/bakes/today-bakes.tsx`), and commerce owns Order and Pack and
+ship (`today-stock.tsx` and `today-orders.tsx` in `areas/commerce/ui/features/commerce/`).
+The page table loads the three blocks, and `pages.tsx` gives them to the page with the
+addresses that their rows open. Each block reads by itself, and again each 60 seconds
+while the page is on screen. A block whose read fails says that it could not be read, and
+the other blocks stay.
+
+| Lifecycle     | What Today shows                                                                   |
+| ------------- | ---------------------------------------------------------------------------------- |
+| `configuring` | The setup surface of Integrations, then Problems when an action waits              |
+| `activating`  | The setup surface, Problems when it has a row, and the source line                 |
+| `active`      | Bake, Order, Pack and ship, Problems (also when empty), the source line, approvals |
+| `archived`    | Problems when it has a row, the source line and approvals                          |
 
 "Approvals" is the **Approvals and activity** section below the brief. Its heading has
-the id `OPERATIONS_SECTION_ID` (`foundation/ui/route.ts`). A Home link to it, such as
+the id `OPERATIONS_SECTION_ID` (`foundation/ui/route.ts`). A Problems link to it, such as
 **Review change**, **Review recovery** or **Open operations**, moves the section into view
-and focuses its heading, also when the address with the hash opens Home. While the
-workspace is `configuring` or `activating`, the section is absent, and Home shows no link
+and focuses its heading, also when the address with the hash opens Today. While the
+workspace is `configuring` or `activating`, the section is absent, and Today shows no link
 to it. The client can show a warning for a `delayed` source on an active workspace. The server sends only
-`current` or `unavailable`, so this warning does not appear. During a refresh, Home
+`current` or `unavailable`, so this warning does not appear. During a refresh, Today
 keeps the last answer and shows an updating notice.
 
 ### Appearance and preferences
@@ -443,7 +466,11 @@ drawer. It shares the theme tokens.
 - 205 CSS rules in 53 files outside `dev/` have a font weight above the limit of 500.
 - 309 lines in 37 Portal CSS files outside `dev/` hold a hex colour, against the rule
   for raw shades.
-- The server sends an empty `today` list. Home items have no assignee.
+- The server sends an empty `today` list. Today items have no assignee.
+- Today has no day close: no count of the unsold pieces and no staff hours.
+- A stock quantity has no unit in the stock read, so an Order row shows a bare number.
+- A Pack and ship row shows no order lines and no pickup or ship time: the order list
+  holds neither.
 
 ## Sources
 

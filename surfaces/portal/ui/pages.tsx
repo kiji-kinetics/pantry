@@ -32,9 +32,13 @@ import {
   RegisterRoute,
   SupplierPayoutsPanel,
   TerminalOperationsPanel,
+  TodayBakes,
+  TodayOrders,
+  TodayStock,
   VaultRoute,
   WorkspaceSettingsRoute,
 } from "./page-code";
+import type { TodayBlocks } from "./pages/home";
 import {
   workspacePagePath,
   workspaceAccessSubviewPath,
@@ -662,6 +666,58 @@ function renderSupplierPayouts(
   );
 }
 
+/**
+ * The blocks of Today that an area owns, each with the addresses of the pages
+ * that its rows open. Each block loads by itself, so a slow one holds no
+ * other block.
+ */
+function todayBlocks(page: PageContext): TodayBlocks {
+  const { state } = page;
+  const organisationId = state.organisation.organisation.organisationId;
+  const organisationHandle = state.organisation.membership.organisationHandle;
+  const workspaceHandle = state.workspace.workspaceHandle;
+  const pageHref = workspacePagePath.bind(
+    null,
+    organisationHandle,
+    workspaceHandle,
+  );
+  return {
+    bake: (
+      <React.Suspense fallback={null}>
+        <TodayBakes
+          organisationId={organisationId}
+          bakesHref={pageHref("bakes")}
+        />
+      </React.Suspense>
+    ),
+    order: (
+      <React.Suspense fallback={null}>
+        <TodayStock
+          organisationId={organisationId}
+          purchasingHref={pageHref("suppliers")}
+          productsHref={pageHref("products")}
+        />
+      </React.Suspense>
+    ),
+    pack: (
+      <React.Suspense fallback={null}>
+        <TodayOrders
+          organisationId={organisationId}
+          ordersHref={pageHref("orders")}
+          orderHref={(orderId) =>
+            commerceResourceHref(
+              organisationHandle,
+              workspaceHandle,
+              orderId,
+              "order",
+            )
+          }
+        />
+      </React.Suspense>
+    ),
+  };
+}
+
 function renderWorkspaceHome(page: PageContext): React.ReactNode {
   const { state, canManage, routeSelection, app } = page;
   const integrationsPage = state.page === "integrations";
@@ -692,6 +748,7 @@ function renderWorkspaceHome(page: PageContext): React.ReactNode {
           organisationHandle={state.organisation.membership.organisationHandle}
           workspaceHandle={state.workspace.workspaceHandle}
           operationsOnPage={!setupHomePage}
+          blocks={todayBlocks(page)}
         />
       ) : null}
       {homePage && !setupHomePage ? (

@@ -13,6 +13,10 @@ export const InventoryProductionRequestsPage = React.lazy(
   loadInventoryProductionRequestsPage,
 );
 export const HomePage = React.lazy(loadHomePage);
+/** The blocks of Today that an area owns; `pages.tsx` gives them to the page. */
+export const TodayBakes = React.lazy(loadTodayBakes);
+export const TodayStock = React.lazy(loadTodayStock);
+export const TodayOrders = React.lazy(loadTodayOrders);
 export const CommerceEntityPlaneRoute = React.lazy(
   loadCommerceEntityPlaneRoute,
 );
@@ -46,6 +50,9 @@ export function startWorkspacePageCode(page: WorkspaceDetailPage): void {
   switch (page) {
     case "overview":
       loadHomePage().catch(ignoreFailedPageCode);
+      loadTodayBakes().catch(ignoreFailedPageCode);
+      loadTodayStock().catch(ignoreFailedPageCode);
+      loadTodayOrders().catch(ignoreFailedPageCode);
       loadIntegrationsRoute().catch(ignoreFailedPageCode);
       return;
     case "integrations":
@@ -122,6 +129,24 @@ async function loadInventoryProductionRequestsPage() {
 async function loadHomePage() {
   const module = await import("./pages/home");
   return { default: module.HomePage };
+}
+
+async function loadTodayBakes() {
+  const { TodayBakes } =
+    await import("@purin-labs/area-kitchen/ui/features/bakes/today-bakes");
+  return { default: TodayBakes };
+}
+
+async function loadTodayStock() {
+  const { TodayStock } =
+    await import("@purin-labs/area-commerce/ui/features/commerce/today-stock");
+  return { default: TodayStock };
+}
+
+async function loadTodayOrders() {
+  const { TodayOrders } =
+    await import("@purin-labs/area-commerce/ui/features/commerce/today-orders");
+  return { default: TodayOrders };
 }
 
 async function loadCommerceEntityPlaneRoute() {

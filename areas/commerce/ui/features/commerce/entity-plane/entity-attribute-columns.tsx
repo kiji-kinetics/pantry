@@ -138,7 +138,7 @@ function entityTimestamp(
   return value?.kind === "timestamp" ? value.value : null;
 }
 
-function commerceEntityAttributeValue(
+export function commerceEntityAttributeValue(
   attributeId: string,
   entity: CommerceEntity,
 ): string | null {

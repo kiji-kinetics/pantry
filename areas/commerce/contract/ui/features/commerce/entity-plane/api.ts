@@ -3,7 +3,6 @@ import { parseCommerceGraphQuery, parseCommerceViewPresentation, parseEntityPlan
 import type {
   AttributeDefinitionId,
   AttributeOption,
-  CommerceAggregationResult,
   CommerceEntityPlaneCommand,
   CommerceEntityRef,
   CommerceEntityTypeId,
@@ -25,9 +24,7 @@ import type {
   SystemCommerceEntityKind,
   CommerceMutationReceiptV1,
 } from "@purin-labs/commerce-contracts";
-import { parseInventory } from "@purin-labs/commerce-contracts";
 import { responseJson } from "@purin-labs/control/portal/control-client";
-import { needsReorder } from "../stock-status";
 import {
   parseCommerceGraphQueryResult,
 } from "@purin-labs/commerce-control-api/portal/entity-plane-boundary";
@@ -74,20 +71,13 @@ export type CommercePresenceTransport = (
   body: unknown,
 ) => Promise<unknown>;
 
-type CommerceHomeGraphCountName =
-  | "home_open_customer_orders"
-  | "home_payment_failures"
-  | "home_delayed_shipments";
+/** What went wrong in commerce, as the Today page counts it. */
+type CommerceProblemName = "payment_failures" | "delayed_shipments";
 
-type CommerceHomeAggregationName =
-  | CommerceHomeGraphCountName
-  | "home_product_shortages"
-  | "home_supply_shortages";
-
-export type CommerceHomeAggregation = Readonly<{
-  name: CommerceHomeAggregationName;
-  result: CommerceAggregationResult | null;
-  merchantRevision: CommerceSnapshotRevision | null;
+/** One count of the Today page. `count` is null when its read failed. */
+export type CommerceProblemCount = Readonly<{
+  name: CommerceProblemName;
+  count: number | null;
 }>;
 
 export type CommerceCollectionSelection =
@@ -515,36 +505,20 @@ function replaceListEntryStatus(
   return values;
 }
 
+const COMMERCE_PROBLEMS: readonly CommerceProblemName[] = [
+  "payment_failures",
+  "delayed_shipments",
+];
+
 /**
- * The Home counts. The stock counts read the same records as the Products and
- * Ingredients pages, so the three pages agree. Each read fails by itself, so
- * one that fails leaves the others readable.
+ * The problem counts of the Today page, in one request. A count that the
+ * Platform does not answer is null, so one that fails leaves the other
+ * readable.
  */
-export async function readCommerceHomeAggregations(
+export async function readCommerceProblemCounts(
   organisationId: string,
   fetcher: CommerceGraphFetch = globalThis.fetch.bind(globalThis),
-): Promise<readonly CommerceHomeAggregation[]> {
-  const [graph, stock] = await Promise.all([
-    readHomeGraphCounts(organisationId, fetcher),
-    readHomeStockCounts(organisationId, fetcher),
-  ]);
-  const [openOrders, ...problems] = graph;
-  return [
-    ...(openOrders === undefined ? [] : [openOrders]),
-    ...stock,
-    ...problems,
-  ];
-}
-
-async function readHomeGraphCounts(
-  organisationId: string,
-  fetcher: CommerceGraphFetch,
-): Promise<readonly CommerceHomeAggregation[]> {
-  const names: readonly CommerceHomeGraphCountName[] = [
-    "home_open_customer_orders",
-    "home_payment_failures",
-    "home_delayed_shipments",
-  ];
+): Promise<readonly CommerceProblemCount[]> {
   let answers: readonly unknown[] = [];
   try {
     const response = await responseJson(
@@ -557,7 +531,7 @@ async function readHomeGraphCounts(
             "content-type": "application/json",
           },
           body: JSON.stringify({
-            queries: names.map(homeCommerceAggregationQuery),
+            queries: COMMERCE_PROBLEMS.map(commerceProblemQuery),
           }),
         },
       ),
@@ -567,49 +541,33 @@ async function readHomeGraphCounts(
   } catch {
     answers = [];
   }
-  return names.map((name, index) => namedHomeAggregation(name, answers[index]));
-}
-
-async function readHomeStockCounts(
-  organisationId: string,
-  fetcher: CommerceGraphFetch,
-): Promise<readonly CommerceHomeAggregation[]> {
-  try {
-    const { rows } = parseInventory(
-      await responseJson(
-        await fetcher(
-          `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/inventory`,
-          { headers: { accept: "application/json" } },
-        ),
-      ),
-    );
-    const shortages = rows.filter(needsReorder);
-    const supplies = shortages.filter(isSupplyRow).length;
-    return [
-      homeStockCount("home_product_shortages", shortages.length - supplies),
-      homeStockCount("home_supply_shortages", supplies),
-    ];
-  } catch {
-    return [
-      homeAggregationUnavailable("home_product_shortages"),
-      homeAggregationUnavailable("home_supply_shortages"),
-    ];
-  }
-}
-
-function isSupplyRow(row: Readonly<{ kind: string }>): boolean {
-  return row.kind === "supply";
-}
-
-function homeStockCount(
-  name: CommerceHomeAggregationName,
-  value: number,
-): CommerceHomeAggregation {
-  return {
+  return COMMERCE_PROBLEMS.map((name, index) => ({
     name,
-    result: { kind: "count", value: BigInt(value) },
-    merchantRevision: null,
-  };
+    count: answeredCount(answers[index]),
+  }));
+}
+
+/**
+ * The customer orders that a shop still has to pack, ship or hand over: not
+ * fulfilled and not cancelled. One rule for the Today page.
+ */
+export function openOrdersPageQuery(
+  pagination: CommercePagination,
+): CommerceGraphQuery {
+  return parseCommerceGraphQuery({
+    kind: "entity_type_page",
+    entityTypeId: systemEntityTypeId("order"),
+    filter: {
+      kind: "not",
+      filter: {
+        kind: "any",
+        filters: [lifecycleFilter("fulfilled"), lifecycleFilter("cancelled")],
+      },
+    },
+    sorts: [],
+    pagination,
+    traversal: TABLE_TRAVERSAL,
+  });
 }
 
 export function entityTypePageQuery(
@@ -725,24 +683,14 @@ function commerceAggregationQuery(
   });
 }
 
-function homeCommerceAggregationQuery(
-  name: CommerceHomeGraphCountName,
-): CommerceGraphQuery {
+function commerceProblemQuery(name: CommerceProblemName): CommerceGraphQuery {
   switch (name) {
-    case "home_open_customer_orders":
-      return commerceAggregationQuery("order", {
-        kind: "not",
-        filter: {
-          kind: "any",
-          filters: [lifecycleFilter("fulfilled"), lifecycleFilter("cancelled")],
-        },
-      });
-    case "home_payment_failures":
+    case "payment_failures":
       return commerceAggregationQuery(
         "payment",
         attributeFilter("lifecycle", { kind: "status", value: "failed" }),
       );
-    case "home_delayed_shipments":
+    case "delayed_shipments":
       return commerceAggregationQuery(
         "shipment",
         attributeFilter("lifecycle", {
@@ -763,24 +711,15 @@ function allFilter(): CommerceFilter {
   return { kind: "all" };
 }
 
-function namedHomeAggregation(
-  name: CommerceHomeAggregationName,
-  answer: unknown,
-): CommerceHomeAggregation {
+/** The count of one answer of the graph, or null for an answer with none. */
+function answeredCount(answer: unknown): number | null {
   const parsed = parseCommerceGraphQueryResult(answer);
-  return parsed.ok
-    ? {
-        name,
-        result: parsed.value.aggregations[0] ?? null,
-        merchantRevision: parsed.value.merchantRevision,
-      }
-    : homeAggregationUnavailable(name);
-}
-
-function homeAggregationUnavailable(
-  name: CommerceHomeAggregationName,
-): CommerceHomeAggregation {
-  return { name, result: null, merchantRevision: null };
+  if (!parsed.ok) return null;
+  const result = parsed.value.aggregations[0];
+  return result !== undefined &&
+    (result.kind === "count" || result.kind === "number")
+    ? Number(result.value)
+    : null;
 }
 
 function lifecycleFilter(value: "fulfilled" | "cancelled"): CommerceFilter {

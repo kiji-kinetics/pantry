@@ -171,5 +171,69 @@ async function verifyPortalInterface(page) {
     "One press approves a custom connector and tests its key; a key that fails is named in place, and one more press connects the account.",
   );
 
+  // Today: the preview answers each read. A started bake is the one write,
+  // and only an approval of that proposal changes its row.
+  await page.goto(`${origin}/home-preview.html?scenario=late`);
+  const bake = page.getByRole("region", { name: "Bake", exact: true });
+  const brownButter = bake
+    .getByRole("listitem")
+    .filter({ hasText: "Brown butter financier" });
+  await brownButter.getByText("48", { exact: true }).waitFor();
+  await brownButter.getByRole("button", { name: "Start", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await brownButter.getByText("The bake runs.", { exact: true }).waitFor();
+  if (
+    await brownButter
+      .getByRole("button", { name: "Start", exact: true })
+      .count()
+  ) {
+    throw new Error("A started bake can start a second time.");
+  }
+  const oolong = bake
+    .getByRole("listitem")
+    .filter({ hasText: "Oolong financier" });
+  if (
+    (await oolong
+      .getByRole("button", { name: "Start", exact: true })
+      .count()) !== 1
+  ) {
+    throw new Error("A started bake changed the row of another product.");
+  }
+  await page
+    .getByRole("region", { name: "Order", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: "Almond flour" })
+    .getByText("5", { exact: true })
+    .waitFor();
+  const failedPayments = await page
+    .getByRole("region", { name: "Problems", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: "2 payments failed" })
+    .getByRole("link", { name: "Open", exact: true })
+    .getAttribute("href");
+  if (failedPayments === null || !failedPayments.endsWith("/payments")) {
+    throw new Error("The failed payments row does not open Payments.");
+  }
+  await page.screenshot({
+    path: `${evidence}/today-after.png`,
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  if (
+    !(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+  ) {
+    throw new Error("Today exceeds the narrow viewport.");
+  }
+  await page.goto(`${origin}/home-preview.html`);
+  await page.getByText("No problems.", { exact: true }).waitFor();
+  await page.getByText("Nothing to order.", { exact: true }).waitFor();
+  await page.getByText("No open orders.", { exact: true }).waitFor();
+  if (await page.getByRole("button", { name: "Start", exact: true }).count()) {
+    throw new Error("A day with enough stock offers a bake to start.");
+  }
+  checks.push(
+    "Today starts one bake by keyboard and leaves the other rows; each problem row opens its page; a quiet day shows no work, and the page fits 320 pixels.",
+  );
+
   return { status: "passed", checks, screenshots: evidence };
 }

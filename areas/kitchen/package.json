@@ -15,6 +15,7 @@
     },
     "./ui/features/bakery-surface-effect-bridge": "./ui/features/bakery-surface-effect-bridge.tsx",
     "./ui/features/bakes/route": "./ui/features/bakes/route.tsx",
+    "./ui/features/bakes/today-bakes": "./ui/features/bakes/today-bakes.tsx",
     "./ui/features/costs/route": "./ui/features/costs/route.tsx",
     "./ui/features/production-run/black-sesame/black-sesame-physics-view": "./ui/features/production-run/black-sesame/black-sesame-physics-view.tsx",
     "./ui/features/production-run/financier-bake/financier-bake-physics-view": "./ui/features/production-run/financier-bake/financier-bake-physics-view.tsx",
