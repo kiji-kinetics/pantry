@@ -235,5 +235,147 @@ async function verifyPortalInterface(page) {
     "Today starts one bake by keyboard and leaves the other rows; each problem row opens its page; a quiet day shows no work, and the page fits 320 pixels.",
   );
 
+  // The sidebar: nine entries, and the pages of an entry as tabs under its name.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`${origin}/shell-preview.html`);
+  const sidebar = page.getByRole("navigation", {
+    name: "Workspace pages",
+    exact: true,
+  });
+  await sidebar.getByRole("link", { name: "Today", exact: true }).waitFor();
+  const entries = [
+    { name: "Today", title: "Today", tabs: [] },
+    {
+      name: "Orders",
+      title: "Orders",
+      tabs: ["Orders", "Order queue", "Payments", "Payouts"],
+    },
+    { name: "Register", title: "Register", tabs: [] },
+    {
+      name: "Products",
+      title: "Products",
+      tabs: ["Products", "Menus", "Recipes", "Costs & margins"],
+    },
+    {
+      name: "Kitchen",
+      title: "Kitchen",
+      tabs: ["Bakes", "Production requests", "Production", "Devices"],
+    },
+    {
+      name: "Stock",
+      title: "Stock",
+      tabs: ["Ingredients & supplies", "Purchasing"],
+    },
+    // The Inbox heads itself, and Agents draws its own title.
+    { name: "Inbox", title: null, tabs: [] },
+    { name: "Agents", title: null, tabs: ["Agents", "Knowledge"] },
+    {
+      name: "Settings",
+      title: "Settings",
+      tabs: [
+        "Integrations",
+        "Checkout",
+        "Counters & payments",
+        "Vault",
+        "API keys",
+        "Jev",
+        "Billing",
+        "Access and data flow",
+        "Workspace settings",
+      ],
+    },
+  ];
+  const sidebarNames = await sidebar.getByRole("link").allInnerTexts();
+  if (sidebarNames.join("|") !== entries.map((entry) => entry.name).join("|"))
+    throw new Error(`The sidebar shows ${sidebarNames.join(", ")}.`);
+  for (const entry of entries) {
+    await sidebar.getByRole("link", { name: entry.name, exact: true }).click();
+    await sidebar
+      .locator('a[aria-current="page"]')
+      .filter({ hasText: entry.name })
+      .waitFor();
+    if ((await sidebar.locator('a[aria-current="page"]').count()) !== 1)
+      throw new Error(`${entry.name} is not the one active entry.`);
+    const title = page.locator("h1#portal-page-title");
+    const shownTitle =
+      (await title.count()) === 0 ? null : await title.innerText();
+    if (shownTitle !== entry.title)
+      throw new Error(`${entry.name} shows the title ${shownTitle}.`);
+    const strip = page.getByRole("navigation", {
+      name: `${entry.name} pages`,
+      exact: true,
+    });
+    const tabs =
+      (await strip.count()) === 0
+        ? []
+        : await strip.getByRole("link").allInnerTexts();
+    if (tabs.join("|") !== entry.tabs.join("|"))
+      throw new Error(`${entry.name} shows the tabs ${tabs.join(", ")}.`);
+    if (
+      entry.tabs.length > 0 &&
+      (await strip.locator('a[aria-current="page"]').innerText()) !==
+        entry.tabs[0]
+    )
+      throw new Error(`${entry.name} does not open on its first page.`);
+  }
+  // A tab opens its page by keyboard, and its entry stays the active one.
+  await sidebar.getByRole("link", { name: "Orders", exact: true }).click();
+  const orderPages = page.getByRole("navigation", {
+    name: "Orders pages",
+    exact: true,
+  });
+  await orderPages.getByRole("link", { name: "Payouts", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await orderPages
+    .locator('a[aria-current="page"]')
+    .filter({ hasText: "Payouts" })
+    .waitFor();
+  if (
+    (await sidebar.locator('a[aria-current="page"]').innerText()) !== "Orders"
+  )
+    throw new Error("The Payouts tab moved the active entry from Orders.");
+  await page.screenshot({ path: `${evidence}/sidebar-entries-after.png` });
+  // On a narrow screen the nine Settings tabs are one row that scrolls, and
+  // the open tab is in view.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/shell-preview.html?page=settings`);
+  const settingsPages = page.getByRole("navigation", {
+    name: "Settings pages",
+    exact: true,
+  });
+  const openTab = settingsPages.locator('a[aria-current="page"]');
+  await openTab.waitFor();
+  const narrow = await page.evaluate(() => {
+    const strip = document.querySelector(".pantry-page-tabs");
+    const tab = strip?.querySelector('[aria-current="page"]');
+    if (!(strip instanceof HTMLElement) || !(tab instanceof HTMLElement))
+      return null;
+    const stripBox = strip.getBoundingClientRect();
+    const tabBox = tab.getBoundingClientRect();
+    return {
+      label: tab.innerText,
+      pageOverflows:
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+      oneRow: stripBox.height < 2 * tabBox.height,
+      tabInView:
+        tabBox.left >= stripBox.left - 1 && tabBox.right <= stripBox.right + 1,
+    };
+  });
+  if (
+    narrow === null ||
+    narrow.label !== "Workspace settings" ||
+    narrow.pageOverflows ||
+    !narrow.oneRow ||
+    !narrow.tabInView
+  )
+    throw new Error(
+      `The narrow Settings tabs are wrong: ${JSON.stringify(narrow)}.`,
+    );
+  await page.screenshot({ path: `${evidence}/sidebar-tabs-narrow-after.png` });
+  checks.push(
+    "The sidebar opens nine entries; an entry with several pages shows them as tabs, a tab opens by keyboard, and nine tabs fit a narrow screen as one row with the open tab in view.",
+  );
+
   return { status: "passed", checks, screenshots: evidence };
 }

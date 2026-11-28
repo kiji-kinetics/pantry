@@ -66,7 +66,7 @@ export function workspaceSidebarGroups(
     activePage === null ? null : workspaceNavigationEntry(activePage);
   return WORKSPACE_NAVIGATION.map((entries, index) => ({
     id: index === 0 ? "shop" : "workspace",
-    label: index === 0 ? "Shop pages" : "Workspace pages",
+    label: index === 0 ? "Shop" : "Workspace",
     items: entries.map((entry) => ({
       id: entry.id,
       label: entry.label,

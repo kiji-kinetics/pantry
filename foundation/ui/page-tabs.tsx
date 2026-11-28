@@ -25,7 +25,7 @@ export function PageTabs(props: {
 }): React.ReactNode {
   const strip = React.useRef<HTMLElement>(null);
   const current = props.tabs.find(isCurrentTab)?.id ?? null;
-  React.useEffect(showCurrentTab.bind(null, strip), [current]);
+  React.useLayoutEffect(keepCurrentTabInView.bind(null, strip), [current]);
   return (
     <nav className="pantry-page-tabs" aria-label={props.label} ref={strip}>
       {props.tabs.map(renderPageTab.bind(null, props.open))}
@@ -73,11 +73,25 @@ function openPageTab(
   open(href);
 }
 
-/** On a narrow page the strip scrolls; the current tab stays in view. */
-function showCurrentTab(strip: React.RefObject<HTMLElement | null>): void {
+/**
+ * On a narrow page the strip scrolls, and the current tab stays in view:
+ * before the first paint, and again when the strip or the tab changes size,
+ * as when a font loads or the screen turns.
+ */
+function keepCurrentTabInView(
+  strip: React.RefObject<HTMLElement | null>,
+): (() => void) | undefined {
   const element = strip.current;
   const tab = element?.querySelector<HTMLElement>('[aria-current="page"]');
-  if (element == null || tab == null) return;
+  if (element == null || tab == null) return undefined;
+  showTab(element, tab);
+  const observer = new ResizeObserver(showTab.bind(null, element, tab));
+  observer.observe(element);
+  observer.observe(tab);
+  return observer.disconnect.bind(observer);
+}
+
+function showTab(element: HTMLElement, tab: HTMLElement): void {
   const hiddenLeft = tab.offsetLeft < element.scrollLeft;
   const hiddenRight =
     tab.offsetLeft + tab.offsetWidth > element.scrollLeft + element.clientWidth;
