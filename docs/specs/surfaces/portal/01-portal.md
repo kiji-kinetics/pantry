@@ -21,11 +21,11 @@ address shows the sign-in page. In the table, `W` is
 | Address                                             | What opens, with a session                                                                |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `/`, `/sign-in`, `/portal`                          | The Organisation list                                                                     |
-| `/portal/:organisationHandle`                       | Home of the workspace that this browser used last, or of the first workspace              |
-| `W`, `W/<segment>`                                  | Home, or the page of that segment                                                         |
+| `/portal/:organisationHandle`                       | Today of the workspace that this browser used last, or of the first workspace             |
+| `W`, `W/<segment>`                                  | Today, or the page of that segment                                                        |
 | `W/products/:id`, `W/orders/:id`, `W/suppliers/:id` | The detail page of one record                                                             |
 | `W/access/capabilities`, `W/access/data-flow`       | The two subviews of Access and data flow                                                  |
-| `W/commerce`, `W/content`, `W/operations`           | Home. These pages are retired, and their old links stay valid                             |
+| `W/commerce`, `W/content`, `W/operations`           | Today. These pages are retired, and their old links stay valid                            |
 | `W/takings`                                         | A replacement redirect to `W/payouts`                                                     |
 | Any other address                                   | An in-shell page: "Page not found", "Organisation unavailable" or "Workspace unavailable" |
 
@@ -142,7 +142,7 @@ type check refuses a page without one. Page code loads on demand.
   return. An approval on the action status also executes the action.
 - **Onboarding.** When a workspace opens, the shell evaluates readiness if it needs a
   new check. If a `configuring` workspace is ready, the shell starts activation. During
-  activation, it reads the projection at intervals from 500 ms up to 3 s. On Home, the
+  activation, it reads the projection at intervals from 500 ms up to 3 s. On Today, the
   sidebar footer shows the onboarding steps until the workspace is active or archived.
 - **Other views.** An account invitation address replaces the page for a signed-in
   person. On the Organisation list, a `support_admin` gets tools to inspect and archive
@@ -290,7 +290,7 @@ guidance.
 
 The shell changes between the rail and the drawer at 1160 px. `styles.css` has
 `max-width` breakpoints at 360, 420, 520, 560, 680, 720, 760, 900, 1100 and 1160 px. The
-most used are 560 and 680 px. Home and Integrations are at most 1040 px wide.
+most used are 560 and 680 px. Today is at most 720 px wide, and Integrations 1040 px.
 
 ## Contracts
 
@@ -345,7 +345,7 @@ When a file loses a counted call, run the script of its ratchet with `--update`:
 - `MutationLedger` (`mutation-state.ts`) tracks the Organisation settings writes in the
   state of `ControlPortalApp`. It refuses a second write in the same scope.
 
-`early-reads.ts` starts the session read, the shell reads and the first reads of Home,
+`early-reads.ts` starts the session read, the shell reads and the first reads of Today,
 Integrations and the Brain pages while the Portal code loads. It uses an Organisation id
 that this browser kept. The server authorizes each read as usual.
 
@@ -394,7 +394,7 @@ no value writes nothing. An unknown area answers `404`.
 | `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                     |
 | `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu               |
 | `surfaces/portal/ui/portal-shell.tsx`                                                        | Sign-in, loading, failure and not-found views                               |
-| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Home page and its server view                                           |
+| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Today page and its server view                                          |
 | `foundation/ui/preferences/`                                                                 | The preference owner and the appearance control                             |
 | `surfaces/portal/ui/styles.css`, `packages/frontend-theme.css`                               | The Portal styles and the shared tokens                                     |
 
@@ -413,7 +413,7 @@ role, and the server checks each request.
 
 | Action                                                                                          | Viewer | Operator | Admin | Owner |
 | ----------------------------------------------------------------------------------------------- | ------ | -------- | ----- | ----- |
-| Open a page, read Home, change own preferences                                                  | Yes    | Yes      | Yes   | Yes   |
+| Open a page, read Today, change own preferences                                                 | Yes    | Yes      | Yes   | Yes   |
 | Edit recipes and costs, receive stock, operate production requests (`canOperateCommerce`)       | No     | Yes      | Yes   | Yes   |
 | Manage settings and integrations, decide a commerce action (`canManageOrganisation`)            | No     | No       | Yes   | Yes   |
 | Connect the ChatGPT account, use the owner controls of Jev and Billing, offer a price allowance | No     | No       | No    | Yes   |
@@ -426,7 +426,7 @@ role checks, approvals and receipts of the person who asked (FND-09).
 | Limit                                  | Value                        | Constant                                               |
 | -------------------------------------- | ---------------------------- | ------------------------------------------------------ |
 | Needs attention items                  | 5                            | `HOME_ATTENTION_LIMIT`                                 |
-| Home blockers                          | 8                            | `HOME_BLOCKER_LIMIT`                                   |
+| Blockers on Today                      | 8                            | `HOME_BLOCKER_LIMIT`                                   |
 | One preference document                | 8,192 bytes                  | `MAX_PREFERENCE_BYTES`                                 |
 | Docked chat width                      | At least 340 px, default 600 | `isDockedChatWidth`, `DEFAULT_CHAT_PREFERENCES`        |
 | Full-screen chat sidebar               | 200 to 500 px, default 360   | `isFullscreenSidebarWidth`, `DEFAULT_CHAT_PREFERENCES` |

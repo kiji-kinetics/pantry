@@ -93,8 +93,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     segment: "",
     navigationLabel: "Today",
     title: "Today",
-    description:
-      "See what needs attention today and what is blocking the workspace.",
+    description: "See what to bake, order and pack today, and what went wrong.",
     titleOnly: true,
     group: "Workspace",
     resource: { kind: "none" },
@@ -584,7 +583,8 @@ export function workspacePageHeader(
   if (resourceId === null || descriptor.resource.kind === "none") {
     return {
       title: descriptor.title,
-      description: descriptor.titleOnly === true ? null : descriptor.description,
+      description:
+        descriptor.titleOnly === true ? null : descriptor.description,
     };
   }
   return {

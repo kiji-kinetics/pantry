@@ -10,13 +10,20 @@ import {
   workspacePagePath,
   type WorkspaceDetailPage,
 } from "@purin-labs/ui/route";
+import {
+  TodayPreviewPage,
+  installTodayPreviewFetch,
+  todayScenario,
+} from "./today-preview-data";
 
 /*
  * The Portal frame with example data: the sidebar, the page title and the
  * tabs of the entry. The sidebar links and the tabs work.
  *   ?page=<page id>   the page that opens first, such as `orders` or `vault`
  *   ?theme=dark       the dark appearance
- * Each page shows a placeholder: the preview of the page shows its body.
+ *   ?scenario=late    Today with work in each block (today-preview-data.tsx)
+ * Today shows its body. Each other page shows a placeholder: the preview of
+ * the page shows its body.
  */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
@@ -31,15 +38,7 @@ const firstPage: WorkspaceDetailPage =
 
 const ORGANISATION = "example";
 const WORKSPACE = "shop";
-// No read is in the preview: a read of the frame answers "not in preview".
-window.fetch = function previewFetch() {
-  return Promise.resolve(
-    new Response(JSON.stringify({ ok: false, error: "not_in_preview" }), {
-      status: 404,
-      headers: { "content-type": "application/json" },
-    }),
-  );
-};
+installTodayPreviewFetch(todayScenario(window.location.search));
 
 function previewLogout(): Promise<void> {
   return Promise.resolve();
@@ -106,9 +105,17 @@ function ShellPreview(): React.ReactNode {
         resourceId={resourceId}
         chatOpen={false}
       />
-      <section className="portal-band" aria-label="Page body">
-        <p>The body of this page is not in the frame preview.</p>
-      </section>
+      {page === "overview" ? (
+        <TodayPreviewPage
+          organisationHandle={ORGANISATION}
+          workspaceHandle={WORKSPACE}
+          pageHref={workspacePagePath.bind(null, ORGANISATION, WORKSPACE)}
+        />
+      ) : (
+        <section className="portal-band" aria-label="Page body">
+          <p>The body of this page is not in the frame preview.</p>
+        </section>
+      )}
     </PortalFrame>
   );
 }
