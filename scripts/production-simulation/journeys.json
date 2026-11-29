@@ -2565,6 +2565,23 @@
         "date": "2026-11-27",
         "commit": "a51078bb"
       }
+    },
+    {
+      "id": "recorded-schedule-execution",
+      "file": "scripts/production-simulation/verify-recorded-schedule-execution.mjs",
+      "tier": "fast",
+      "backend": "wasm",
+      "owner": "Refactor 16",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 3.6,
+        "date": "2026-11-29",
+        "commit": "27d379d1"
+      }
     }
   ]
 }

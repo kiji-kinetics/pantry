@@ -115,6 +115,9 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.bakeRunPause)
         ? ` When the work pauses a bake run, ask for ${CAPABILITY_KEYS.bakeRunPause}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenScheduleRun)
+        ? ` When the work runs a Kitchen recipe or workflow schedule to check output or a deadline with no open page, ask for ${CAPABILITY_KEYS.kitchenScheduleRun}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.devicePause)
         ? ` When the work pauses a shop device, ask for ${CAPABILITY_KEYS.devicePause}.`
         : "") +

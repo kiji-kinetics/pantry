@@ -1,4 +1,5 @@
 import type { WorkflowChange } from "@purin-labs/bakery-workflow/changes";
+import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
 import type {
   BakeryFileAction,
   BakeryFloorPlanResetAction,
@@ -348,6 +349,32 @@ type BakeRunPauseTool = (
 /** A bake request that was refused, in words that the agent can act on. */
 export class BakeRequestError extends ToolRequestError {}
 
+/** Built-in Kitchen recipe presets available for headless schedule runs. */
+export type KitchenSchedulePreset =
+  | "financier"
+  | "pie"
+  | "ginger-black-tea"
+  | "ginger-milk-tea"
+  | "latte"
+  | "bakery-shift";
+
+/** Refactor 16 Step 10: a headless schedule run request (no open browser). */
+export type KitchenScheduleRunRequest = Readonly<{
+  workflowId: string | null;
+  preset: KitchenSchedulePreset | null;
+  pieces: number | null;
+  deadlineSeconds: number | null;
+  horizonSeconds: number | null;
+  includeNativeCell: boolean | null;
+}>;
+
+type KitchenScheduleRunTool = (
+  request: KitchenScheduleRunRequest,
+) => Promise<unknown>;
+
+/** A headless schedule run request refused in words the agent can act on. */
+export class KitchenScheduleRequestError extends ToolRequestError {}
+
 /** What a turn gives to the Kitchen tools. */
 export type KitchenToolServices = {
   readonly readSavedBakeryRun: (
@@ -377,6 +404,7 @@ export type KitchenToolServices = {
   readonly proposeHandBake: HandBakeProposeTool;
   readonly readBakeRun: BakeRunReadTool;
   readonly pauseBakeRun: BakeRunPauseTool;
+  readonly runKitchenSchedule?: KitchenScheduleRunTool;
 };
 
 export const defineKitchenTool =
@@ -388,4 +416,5 @@ export const defineKitchenTool =
  */
 export interface KitchenToolContext extends SessionToolContext {
   readonly commerce: CommerceToolReads;
+  readonly browserContext: BakeryBrowserContext;
 }

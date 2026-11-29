@@ -24,3 +24,4 @@ export {
   bakeStockLevelProposal,
   handBakeProposal,
 } from "./bakes";
+export { kitchenScheduleRun } from "./schedule-run";
