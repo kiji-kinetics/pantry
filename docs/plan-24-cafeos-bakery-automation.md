@@ -278,7 +278,7 @@ State (21 November 2026, branch `plan-24-s56`, not released): built.
 
 ## Hand bakes — a person bakes with no robot
 
-State (29 November 2026, branch `hand-bakes`, not released): built.
+State (29 November 2026): released at 10:06 UTC (`3c1df0ac`), with the patch below.
 
 The first shop has one or two people and no gateway, oven or cobot. A stock level then names no
 recipe workflow and no kitchen (both null). A fall of its stock opens no proposal. The board gives
