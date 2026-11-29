@@ -11,6 +11,10 @@ import {
   parseFoodServiceObservation,
   parsePayment,
 } from "@purin-labs/commerce-client";
+import {
+  COMMERCE_ATTRIBUTE_RELATION_ROWS,
+  syncDerivedRelationRows,
+} from "@purin-labs/commerce-query-sqlite";
 import type { CommerceDatabase, CommerceSqlValue } from "../database.ts";
 import { storedValue, type StoredAttributeRow } from "./entities.ts";
 import {
@@ -24,7 +28,6 @@ import {
   explainUsesIndex,
   normalizeRelationSql as normalizeSql,
   relationTableHasIndex,
-  syncDerivedRelationRows,
 } from "./relation-schema.ts";
 import {
   FOOD_SERVICE_ENTITY_ROWS,
@@ -141,36 +144,6 @@ CREATE INDEX IF NOT EXISTS commerce_entity_attribute_relation_order_idx
     comparable_boolean, entity_id
   );
 `;
-
-const ATTRIBUTE_RELATION_COLUMNS = [
-  "merchant_id",
-  "subject_kind",
-  "entity_origin",
-  "entity_type",
-  "entity_id",
-  "list_id",
-  "entry_id",
-  "entity_revision",
-  "attribute_id",
-  "definition_revision",
-  "value_kind",
-  "comparable_text",
-  "comparable_integer",
-  "comparable_real",
-  "comparable_boolean",
-] as const;
-
-const ATTRIBUTE_RELATION_KEY_COLUMNS = [
-  "merchant_id",
-  "subject_kind",
-  "entity_origin",
-  "entity_type",
-  "entity_id",
-  "list_id",
-  "entry_id",
-  "entity_revision",
-  "attribute_id",
-] as const;
 
 export function initializeCommerceAttributeRelation(
   database: CommerceDatabase,
@@ -289,16 +262,10 @@ export function refreshCommerceAttributeRelation(
     .all<ListEntrySourceRow>(...ownerBindings);
   for (const entry of entries)
     materializeListEntryAttributes(database, collect, entry);
-  // Two assignments with one key keep the later one, as the earlier upsert did.
   syncDerivedRelationRows(
     database,
-    {
-      table: "commerce_entity_attribute_relation_index",
-      columns: ATTRIBUTE_RELATION_COLUMNS,
-      keyColumns: ATTRIBUTE_RELATION_KEY_COLUMNS,
-      ownerPredicate,
-      ownerBindings,
-    },
+    COMMERCE_ATTRIBUTE_RELATION_ROWS,
+    { predicate: ownerPredicate, bindings: ownerBindings },
     desired,
   );
 }
@@ -1522,12 +1489,12 @@ function assertAttributeRelation(
   assertExactRelationColumns(
     database,
     "commerce_entity_attribute_relation",
-    ATTRIBUTE_RELATION_COLUMNS,
+    COMMERCE_ATTRIBUTE_RELATION_ROWS.columns,
   );
   assertExactRelationColumns(
     database,
     "commerce_entity_attribute_relation_index",
-    ATTRIBUTE_RELATION_COLUMNS,
+    COMMERCE_ATTRIBUTE_RELATION_ROWS.columns,
   );
   for (const index of [
     "commerce_entity_attribute_relation_filter_idx",
