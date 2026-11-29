@@ -38,41 +38,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+      - uses: ./.github/actions/setup-pantry
         with:
-          toolchain: 1.97.0
-          targets: wasm32-unknown-unknown
-          components: rustfmt
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "24"
-
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-        with:
-          version: 10.28.1
-          run_install: false
-
-      - name: Install Node dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Fetch large files from R2
-        # The Kitchen models, all Kitchen physics bundles and the equipment manuals
-        # live in R2 (repo-binaries.json, Plan 92 and Refactor 16 step 9B). The secrets hold a read-only key.
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-        run: node scripts/repo-binaries.mjs fetch --jobs 16
+          rust-components: rustfmt
+          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
+          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
+          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
 
       - name: Check shared async-control package
         run: pnpm async-control:check
 
       - name: Commerce machines and plugins check
         run: pnpm --filter @purin-labs/commerce-contracts commerce-data:check
-
-      - name: Install pinned wasm-pack
-        run: cargo install wasm-pack --version 0.13.1 --locked
 
       - name: Package TypeScript checks
         # Every shared package, Punter and the storefront, with the contracts.
@@ -107,25 +84,55 @@ jobs:
         # check of the steps above.
         run: pnpm test:units
 
+  edge-journeys:
+    name: Edge journeys (shard ${{ matrix.shard }} of 4)
+    # The four shards were one step of the job above until 29 November 2026.
+    # They ran one after the other, for 94 minutes.
+    if: ${{ !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-ci') }}
+    runs-on: ubuntu-latest
+    strategy:
+      # A failed shard does not stop the others, so that one run reports every
+      # failure.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pantry
+        with:
+          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
+          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
+          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
+
+      - name: Build what the journeys load
+        # The device journeys run the real shop gateway, and the Plan 24 cobot
+        # journeys also run the controller simulator, which needs the MuJoCo
+        # SDK. A build inside a test blocks the Vitest process past the test's
+        # waits (counter-receipt-printer failed so), and each shard is the first
+        # on its runner, so both programs are built here.
+        env:
+          MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
+        run: |
+          pnpm --filter @purin-labs/async-control build
+          pnpm --filter @purin-labs/platform contracts:media
+          node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
+          cargo build -p shop-gateway
+          cargo build --locked --release --manifest-path crates/bakery-native/Cargo.toml --bin cobot-controller
+
       - name: Edge end-to-end journeys
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-          # The Plan 24 cobot journeys build the controller simulator
-          # (crates/bakery-native, cobot-controller) against this SDK.
           MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
-        run: |
-          node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
-          pnpm --filter @purin-labs/platform contracts:media
-          edge_failed=0
-          # A shard that prints nothing for 10 minutes is stopped, with a list
-          # of the runner's processes (scripts/ci-stall-guard.sh). A shard takes
-          # about 30 minutes and prints a line each few seconds.
-          for edge_shard in 1 2 3 4; do
-            if ! bash scripts/ci-stall-guard.sh 600 pnpm --filter @purin-labs/platform exec vitest run --config vitest.e2e.config.ts --shard="$edge_shard/4"; then
-              edge_failed=1
-            fi
-          done
-          exit "$edge_failed"
+        # A shard that prints nothing for 10 minutes is stopped, with a list of
+        # the runner's processes (scripts/ci-stall-guard.sh). A shard prints a
+        # line each few seconds.
+        run: >-
+          bash scripts/ci-stall-guard.sh 600
+          pnpm --filter @purin-labs/platform exec
+          vitest run --config vitest.e2e.config.ts --shard=${{ matrix.shard }}/4
 
   bakery-physics:
     name: Bakery native and browser acceptance
@@ -144,20 +151,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+      - uses: ./.github/actions/setup-pantry
         with:
-          toolchain: 1.97.0
-          targets: wasm32-unknown-unknown
-          components: rustfmt
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "24"
-
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-        with:
-          version: 10.28.1
-          run_install: false
+          rust-components: rustfmt
+          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
+          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
+          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
@@ -172,19 +171,8 @@ jobs:
           grep -m1 "model name" /proc/cpuinfo
           free -m
 
-      - name: Fetch large files from R2
-        # The Kitchen models, all Kitchen physics bundles and the equipment manuals
-        # live in R2 (repo-binaries.json, Plan 92 and Refactor 16 step 9B). The secrets hold a read-only key.
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-        run: node scripts/repo-binaries.mjs fetch --jobs 16
-
       - name: Install acceptance dependencies
         run: |
-          pnpm install --frozen-lockfile
-          cargo install wasm-pack --version 0.13.1 --locked
           sudo apt-get update
           sudo apt-get install -y libclang-dev
           mkdir -p output/bakery-ci
