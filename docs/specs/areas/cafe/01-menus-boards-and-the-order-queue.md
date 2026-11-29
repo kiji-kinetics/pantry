@@ -180,12 +180,24 @@ costs only the next timed read.
 
 ### The order queue and the pickup board
 
-- Café › Order queue is one list for a tablet: "To prepare" and "Ready to collect". The
-  page reads the queue every 5 s. Each order shows its pickup code (`F-062` form, from
+- Café › Order queue is one list for a tablet: "To prepare" and "Ready to collect".
+  Each order shows its pickup code (`F-062` form, from
   `commercePickupCode`), its wait since the buyer placed it or the time that the buyer
   chose ("For 15:00"), "QR order" or "Counter", and its lines with modifiers. An order
   for a chosen time takes its place 15 minutes before that time. A read ends after 10 s
   and a move after 15 s. After 12 s with no answer the page says "No connection since".
+- The page keeps one signal socket on the Organisation Actor
+  (`commerce/order-queue/socket`, `ORDER_QUEUE_SOCKETS`). A signal says what changed,
+  `orders` or `sold_out`, and carries no order: the page reads its checked route. Pantry
+  sends `orders` when a signed engine post names an order, a fulfillment or a preparation
+  ticket (`touchesOrderQueue`), at once and before the queued feed read, because the
+  queue can wait 5 s for its batch. A move on a page or by an agent also sends it, and the
+  feed read repeats it for a post that was lost. A sold-out mark sends `sold_out`.
+- With the socket up, the page reads at each signal, at most one time in a second, and
+  every 60 s. With no socket, or after a read that failed, it reads every 5 s. It pings the
+  socket every 4 s. A hidden page keeps no socket and reads nothing, and it reads when it
+  returns. A started kitchen screen stays connected while it is hidden, for its sound. The
+  sweep closes a socket (4403) when its session loses the role `operator`.
 - The main action is **Ready**, then **Hand over**. **Start** is optional. Ready walks the
   preparation ticket through what is left, and makes the station `station_counter`
   ("Counter") when the shop has none. Hand over needs the stage `ready` and a payment
@@ -330,6 +342,7 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET`, `POST` `commerce/menu-publication`                                         | Viewer, admin                  | Products, address and hours; publish the draft            |
 | `PUT commerce/shop-name`                                                          | Admin                          | The shop name of the order page                           |
 | `GET commerce/order-queue`; `POST …/order-queue/:fulfillmentId/advance`           | Operator                       | The open pickups; one move                                |
+| `GET commerce/order-queue/socket`                                                 | Operator                       | The signal socket of the page                             |
 | `GET commerce/sold-out`; `POST …/sold-out/:variantId`                             | Operator                       | The menu items and marks; mark or clear                   |
 | `GET commerce/order-times`                                                        | Operator                       | Order times of a window of at most 32 days                |
 
@@ -447,7 +460,8 @@ retention: an archive deletes nothing, and no route deletes a board.
   commerce contract: [the commerce spec](../../../../services/commerce/docs/spec.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `menu-board-screen.test.ts`,
   `cafe-menu-publication.test.ts`, `pi-cafe-menu-publication.test.ts`,
-  `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `chat-agent-order-queue.test.ts`,
+  `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `kitchen-order-signal.test.ts`,
+  `chat-agent-order-queue.test.ts`,
   `chat-agent-order-queue-recovery.test.ts`, the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,
   archive, one-allow) and `chat-menu-board-permission-live.test.ts` (a real model).

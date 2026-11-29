@@ -87,6 +87,31 @@ export type OrderQueueEntry = Readonly<{
   }>[];
 }>;
 
+/**
+ * What changed on the order queue page. The signal carries no order: the page
+ * reads the changed list through its checked route.
+ */
+export type OrderQueueChange = "orders" | "sold_out";
+
+const ORDER_QUEUE_CHANGES: readonly OrderQueueChange[] = ["orders", "sold_out"];
+const ORDER_QUEUE_SIGNAL = "order_queue_changed";
+
+export function encodeOrderQueueSignal(change: OrderQueueChange): string {
+  return JSON.stringify({ kind: ORDER_QUEUE_SIGNAL, change });
+}
+
+export function parseOrderQueueSignal(raw: unknown): OrderQueueChange | null {
+  let value: unknown;
+  try {
+    value = typeof raw === "string" ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+  if (!isRecord(value) || value.kind !== ORDER_QUEUE_SIGNAL) return null;
+  const { change } = value;
+  return ORDER_QUEUE_CHANGES.find((known) => known === change) ?? null;
+}
+
 export type OrderQueueAction = "start" | "ready" | "hand_over";
 
 /** One item of the café's menu, for "Sold out today". */

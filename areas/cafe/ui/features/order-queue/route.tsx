@@ -12,7 +12,6 @@ import { clockTime, orderTime } from "./order-times";
 import { readSoldOutItems, writeSoldOut } from "./requests";
 import {
   moveRefusal,
-  ORDER_QUEUE_POLL,
   useOrderQueue,
   type OrderQueue,
 } from "./use-order-queue";
@@ -40,7 +39,7 @@ export function OrderQueueRoute(props: Readonly<{ organisationId: string }>): Re
   return <div className="order-queue">
     <ButtonLink to={kitchen.to} state={kitchen.state}>Kitchen screen</ButtonLink>
     <OpenOrders queue={queue} />
-    <SoldOutToday organisationId={organisationId} />
+    <SoldOutToday organisationId={organisationId} reads={queue.soldOut} />
   </div>;
 }
 
@@ -88,13 +87,16 @@ function OpenOrders(props: Readonly<{ queue: OrderQueue }>): React.ReactNode {
  * Items that staff can mark as sold out, for a drink with no stock count. The
  * mark ends at the shop's next midnight, on this device's clock zone.
  */
-function SoldOutToday(props: Readonly<{ organisationId: string }>): React.ReactNode {
+function SoldOutToday(props: Readonly<{
+  organisationId: string;
+  reads: OrderQueue["soldOut"];
+}>): React.ReactNode {
   const { organisationId } = props;
   const readItems = React.useCallback(
     (signal: AbortSignal) => readSoldOutItems(organisationId, signal),
     [organisationId],
   );
-  const { read, reload } = useLatestRead(readItems, ORDER_QUEUE_POLL);
+  const { read, reload } = useLatestRead(readItems, props.reads);
   const change = useMutation(
     (item: SoldOutItem, idempotencyKey: string) =>
       writeSoldOut(organisationId, item, idempotencyKey),

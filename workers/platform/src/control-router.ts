@@ -118,6 +118,7 @@ import {
   handleMenuBoardSocketRoute,
   matchMenuBoardControlRoute,
 } from "@purin-labs/area-cafe/server/control/routes/menu-boards";
+import { matchOrderQueueSocketRoute } from "@purin-labs/area-cafe/server/control/admission/order-queue";
 import { matchMenuBoardSocketRoute } from "@purin-labs/area-cafe/server/control/admission/menu-boards";
 import {
   handleDeviceControlRoute,
@@ -217,6 +218,7 @@ import {
 } from "@purin-labs/area-cafe/server/control/routes/order-times";
 import {
   handleOrderQueueControlRoute,
+  handleOrderQueueSocketRoute,
   matchOrderQueueControlRoute,
 } from "@purin-labs/area-cafe/server/control/routes/order-queue";
 import {
@@ -305,6 +307,7 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchCaseExecutionRoute, handleCaseExecutionRoute),
   controlRouteFamily(matchVoiceRoute, handleVoiceRoute),
   controlRouteFamily(matchMenuDraftRoute, handleMenuDraftRoute),
+  controlRouteFamily(matchOrderQueueSocketRoute, handleOrderQueueSocketRoute),
   controlRouteFamily(matchMenuBoardSocketRoute, handleMenuBoardSocketRoute),
   controlRouteFamily(matchMenuBoardControlRoute, handleMenuBoardControlRoute),
   controlRouteFamily(matchDeviceControlRoute, handleDeviceControlRoute),

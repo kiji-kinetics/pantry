@@ -11,6 +11,7 @@ import type { CanonicalCommerceDelivery } from "@purin-labs/commerce-contracts";
 import type {
   CommerceAdminClient,
   CommerceClientResult,
+  CommerceEventResourceV1,
   CommerceReceivedDeliveryV1,
 } from "@purin-labs/commerce-client";
 
@@ -52,6 +53,7 @@ import {
   createCommerceEd25519Verifier,
   normalizeCommerceEngineDelivery,
 } from "./provider";
+import { touchesOrderQueue } from "./order-queue-events";
 import { recordPaidReceipts } from "./paid-receipt";
 import { assertNever } from "@purin-labs/std";
 import { CUE_CLAIM_ABANDONED_AFTER_MS } from "@purin-labs/agent/actors/cue-delivery.machine";
@@ -598,10 +600,16 @@ export async function reconcileCommerceOutbox(
   }
   // A new event can change what the shop's menu boards show: a sale of the
   // last item, a stock count or a new menu (Plan 40B). The screens read
-  // their feed again; a lost signal costs them their next timed read.
+  // their feed again; a lost signal costs them their next timed read. The
+  // order queue pages heard a post directly; this signal replaces a lost post.
   if (acknowledged > 0)
     await organisation
-      .signalMenuScreens({ organisationId: input.message.organisationId })
+      .signalMenuScreens({
+        organisationId: input.message.organisationId,
+        ...(pending.value.some(({ resources }) => touchesOrderQueue(resources))
+          ? { orderQueue: "orders" as const }
+          : {}),
+      })
       .catch(ignoreScreenSignalFailure);
   if (!requiresProjectionValidation) {
     return { kind: "drained", acknowledged, replayed, rejected };
@@ -794,6 +802,12 @@ const PANTRY_FEED_CONSUMER = "pantry";
 const FEED_PAGE = 100;
 const FEED_PAGES_PER_RUN = 10;
 
+type FeedEvent = Readonly<{
+  delivery: CommerceReceivedDeliveryV1;
+  cursor: string;
+  resources: readonly CommerceEventResourceV1[];
+}>;
+
 /**
  * The events after Pantry's cursor, in feed order, up to ten pages. A first
  * read starts at the oldest delivery that nobody acknowledged.
@@ -803,10 +817,7 @@ async function readCommerceFeed(
   merchantId: string,
 ): Promise<
   CommerceClientResult<
-    readonly Readonly<{
-      delivery: CommerceReceivedDeliveryV1;
-      cursor: string;
-    }>[]
+    readonly FeedEvent[]
   >
 > {
   const consumer = await client.readFeedConsumer(
@@ -814,10 +825,7 @@ async function readCommerceFeed(
     PANTRY_FEED_CONSUMER,
   );
   if (!consumer.ok) return consumer;
-  const events: Readonly<{
-    delivery: CommerceReceivedDeliveryV1;
-    cursor: string;
-  }>[] = [];
+  const events: FeedEvent[] = [];
   let after = consumer.value.cursor;
   for (let page = 0; page < FEED_PAGES_PER_RUN; page += 1) {
     const read = await client.readEvents(merchantId, {
@@ -826,7 +834,11 @@ async function readCommerceFeed(
     });
     if (!read.ok) return read;
     for (const event of read.value.events)
-      events.push({ delivery: event.delivery, cursor: event.cursor });
+      events.push({
+        delivery: event.delivery,
+        cursor: event.cursor,
+        resources: event.resources,
+      });
     if (read.value.nextCursor === null || read.value.events.length < FEED_PAGE)
       break;
     after = read.value.nextCursor;

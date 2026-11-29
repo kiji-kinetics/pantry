@@ -33,6 +33,13 @@ export function KitchenScreen(
     return () => syncDialog(dialog, false);
   }, []);
 
+  // A started screen sounds for a new order, also behind another tab.
+  const { listenWhileHidden } = queue;
+  React.useEffect(() => {
+    listenWhileHidden(started);
+    return () => listenWhileHidden(false);
+  }, [listenWhileHidden, started]);
+
   const leave = (): void => {
     moves.send();
     close();

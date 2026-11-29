@@ -6,6 +6,7 @@
 // waits for the five-minute read and a forged one is refused before it costs
 // a read.
 import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { MenuBoardOrganisationActor } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
 import type { CommerceAdminClient } from "@purin-labs/commerce-client";
 import { decodeBase64, encodeBase64, isRecord } from "@purin-labs/std";
 
@@ -28,6 +29,7 @@ import {
 import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
 import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
 import { traceWarn } from "@purin-labs/kernel/observability";
+import { touchesOrderQueue } from "./order-queue-events";
 import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
 
 /** Pantry's subscription id on every merchant. */
@@ -37,6 +39,8 @@ const SIGNATURE_TOLERANCE_MS = 5 * 60 * 1_000;
 const MAXIMUM_BODY_BYTES = 64 * 1_024;
 /** How long a queued feed read covers later posts. */
 const QUEUED_READ_MS = 60_000;
+/** How long a post waits for its signal to the order queue pages. */
+const SIGNAL_LIMIT_MS = 2_000;
 const textEncoder = new TextEncoder();
 
 type CommerceWebhookSubscriptionOutcome =
@@ -188,6 +192,10 @@ export async function handleCommerceWebhook(
     match.integrationAccountId,
   );
   if (!integrationAccountId.ok) return refused();
+  // The order queue pages read Commerce itself, so they need no feed read, and
+  // a queue message can wait five seconds for its batch.
+  if (touchesOrderQueue(event.resources))
+    await signalOrderQueue(env, organisationId.value);
   // A read that is queued and has not started yet will see this event too,
   // so a burst of posts queues one read. A mark older than a minute is taken
   // as a lost message.
@@ -220,6 +228,30 @@ export async function handleCommerceWebhook(
     }),
   );
   return jsonResponse({ ok: true, queued: true }, 202);
+}
+
+/**
+ * A lost signal costs a page its next timed read, never the post: a post that
+ * waits on a slow Organisation Actor would hold the shop's later posts.
+ */
+async function signalOrderQueue(
+  env: Env,
+  organisationId: OrganisationId,
+): Promise<void> {
+  try {
+    const organisation =
+      await requireActiveOrganisationActor<MenuBoardOrganisationActor>({
+        env,
+        organisationId,
+        now: Date.now(),
+      });
+    await Promise.race([
+      organisation.signalOrderQueue({ organisationId, change: "orders" }),
+      scheduler.wait(SIGNAL_LIMIT_MS),
+    ]);
+  } catch {
+    return;
+  }
 }
 
 /**

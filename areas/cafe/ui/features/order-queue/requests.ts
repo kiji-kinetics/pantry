@@ -24,6 +24,11 @@ function queuePath(organisationId: string): string {
   return controlPath(organisationId, "commerce/order-queue");
 }
 
+/** The page's signal socket. */
+export function orderQueueSocketPath(organisationId: string): string {
+  return `${queuePath(organisationId)}/socket`;
+}
+
 function soldOutPath(organisationId: string): string {
   return controlPath(organisationId, "commerce/sold-out");
 }
@@ -74,7 +79,10 @@ export async function readSoldOutItems(
   organisationId: string,
   signal: AbortSignal,
 ): Promise<readonly SoldOutItem[]> {
-  const raw = await controlRead(soldOutPath(organisationId), signal);
+  const raw = await controlRead(
+    soldOutPath(organisationId),
+    endsWithin(signal, READ_LIMIT_MS),
+  );
   const items = isRecord(raw) ? parseSoldOutItems(raw.items) : null;
   if (items === null) throw new Error("The sold-out answer is not valid.");
   return items;

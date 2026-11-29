@@ -153,7 +153,9 @@ The contracts and the engine keep these rules:
   (`commerce_delivery_mixed_observation_categories`). Only a canonical delivery goes to
   the read copy.
 - The engine posts each event to `POST /hook/commerce/:organisationId`. A post with a
-  correct signature queues one read of the engine feed. A post carries no change.
+  correct signature queues one read of the engine feed. A post carries no change. A post
+  that names an order, a fulfillment or a preparation ticket also signals the open order
+  queue pages (CAFE-01).
 - A post has the headers `x-commerce-timestamp` and `x-commerce-signature`
   (`v1=<hex>`). The signature is HMAC-SHA-256 over `<timestamp>.<body>`, with the
   secret of the subscription. The `merchantId` of the body must be the merchant of the

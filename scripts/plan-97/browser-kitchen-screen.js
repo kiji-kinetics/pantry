@@ -1,5 +1,6 @@
 async (page) => {
-  // The kitchen screen in a browser (Plan 97, phase 1).
+  // The kitchen screen in a browser (Plan 97, phases 1 and 2). Steps 1 to 11 run
+  // with no signal socket, so they also prove the polls that replace it.
   //
   // The page is the Portal's order queue. This browser answers the control
   // routes with the shapes of the Pantry Worker and records each move that the
@@ -39,6 +40,15 @@ async (page) => {
   let moves = [];
   let connected = true;
   let refuse = null;
+  // The signal socket: refused, open, or open with no answer to a ping.
+  let socketMode = "refused";
+  let readDelay = 0;
+  let reads = 0;
+  const sockets = new Set();
+  const signal = (change = "orders") => {
+    for (const socket of sockets)
+      socket.send(JSON.stringify({ kind: "order_queue_changed", change }));
+  };
   const reset = () => {
     moves = [];
     connected = true;
@@ -78,6 +88,18 @@ async (page) => {
       contentType: "application/json",
       body: JSON.stringify(body),
     });
+  await context.routeWebSocket(
+    /\/commerce\/order-queue\/socket$/u,
+    (socket) => {
+      if (socketMode === "refused") return void socket.close({ code: 1013 });
+      sockets.add(socket);
+      socket.onClose(() => sockets.delete(socket));
+      socket.onMessage((message) => {
+        if (message === "pantry.ping" && socketMode === "open")
+          socket.send("pantry.pong");
+      });
+    },
+  );
   await context.route("**/v1/control/**", async (route) => {
     if (!connected) return route.abort();
     const request = route.request();
@@ -85,7 +107,13 @@ async (page) => {
     if (path.includes("/commerce/sold-out"))
       return json(route, { ok: true, items: [] });
     const move = /order-queue\/([^/]+)\/advance$/u.exec(path);
-    if (move === null) return json(route, { ok: true, entries });
+    if (move === null) {
+      reads += 1;
+      const answer = { ok: true, entries };
+      if (readDelay > 0)
+        await new Promise((done) => setTimeout(done, readDelay));
+      return json(route, answer);
+    }
     const id = decodeURIComponent(move[1]);
     const { action } = request.postDataJSON();
     moves.push(`${action} ${id.replace("pickup_", "")}`);
@@ -467,6 +495,167 @@ async (page) => {
   await button("Start").click();
   await page.getByText("No open orders").waitFor();
   await shot("empty");
+  // 12. With the socket up, the page waits for a signal and does not poll.
+  reset();
+  socketMode = "open";
+  await page.goto("about:blank");
+  await page.goto(`${URL}?view=kitchen`);
+  await button("Start").click();
+  await ticket("B-718").waitFor();
+  await settle(1_500);
+  let before2 = reads;
+  await settle(11_000);
+  check(
+    reads === before2,
+    `with the socket up, eleven seconds cost no read (${reads - before2})`,
+  );
+  check(
+    (await page.getByText(/^No connection since/u).count()) === 0,
+    "a page that hears the pongs is not lost",
+  );
+  entries = [...entries, order("W-001", 0, [line(1, "Flat white")])];
+  let asked = Date.now();
+  signal();
+  await ticket("W-001").waitFor();
+  check(
+    Date.now() - asked < 1_500,
+    `a signal brings a new order at once (${Date.now() - asked} ms)`,
+  );
+  await settle(1_500);
+  before2 = reads;
+  for (let burst = 0; burst < 8; burst += 1) {
+    signal();
+    await settle(40);
+  }
+  await settle(2_500);
+  check(
+    reads - before2 <= 2,
+    `a burst of eight signals costs two reads at most (${reads - before2})`,
+  );
+  before2 = reads;
+  signal("sold_out");
+  await settle(1_500);
+  check(reads === before2, "a sold-out signal does not read the orders");
+
+  // 13. A signal during a move does not bring the moved order back.
+  readDelay = 250;
+  await page.evaluate(() => {
+    globalThis.journeyBack = 0;
+    new MutationObserver(() => {
+      if (
+        globalThis.journeyWatch !== undefined &&
+        document.querySelector(
+          `.kitchen-ticket[data-code="${globalThis.journeyWatch}"]`,
+        ) !== null
+      )
+        globalThis.journeyBack += 1;
+    }).observe(document.querySelector(".kitchen-screen"), {
+      childList: true,
+      subtree: true,
+    });
+  });
+  await button("Ready, W-001").click();
+  await page.evaluate(() => {
+    globalThis.journeyWatch = "W-001";
+  });
+  const sendMove = page.waitForResponse((response) =>
+    response.url().endsWith("/advance"),
+  );
+  await button("Ready, B-718").click();
+  await sendMove;
+  await settle(60);
+  signal();
+  await settle(1_500);
+  check(
+    (await page.evaluate(() => globalThis.journeyBack)) === 0,
+    "a signal during a move does not bring the order back",
+  );
+  readDelay = 0;
+  await settle(5_000);
+
+  // 14. A started kitchen screen hears a new order behind another tab.
+  const hide = (hidden) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => value,
+      });
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (value ? "hidden" : "visible"),
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await hide(true);
+  await settle(500);
+  check(
+    sockets.size === 1,
+    "a started kitchen screen keeps its socket while it is hidden",
+  );
+  const silent = await page.evaluate(() => globalThis.journeyNotes);
+  entries = [...entries, order("W-002", 0, [line(1, "Espresso")])];
+  signal();
+  await ticket("W-002").waitFor();
+  check(
+    (await page.evaluate(() => globalThis.journeyNotes)) === silent + 2,
+    "a new order sounds behind another tab",
+  );
+  await hide(false);
+
+  // 15. The socket dies with no word, and the network with it: a person sees it.
+  socketMode = "dead";
+  connected = false;
+  asked = Date.now();
+  await page.getByText(/^No connection since/u).waitFor({ timeout: 20_000 });
+  check(
+    Date.now() - asked < 17_000,
+    `a lost connection shows soon (${Date.now() - asked} ms)`,
+  );
+  check(
+    await button("Ready, T-390").isDisabled(),
+    "with the socket gone and no read, the buttons are off",
+  );
+  connected = true;
+  socketMode = "open";
+  await page
+    .getByText(/^No connection since/u)
+    .waitFor({ state: "hidden", timeout: 20_000 });
+  await settle(4_000);
+  check(sockets.size >= 1, "the socket opens again");
+
+  // 16. Pongs do not hide a read that fails.
+  connected = false;
+  signal();
+  await page.getByText(/^No connection since/u).waitFor({ timeout: 20_000 });
+  check(true, "with the socket up, reads that fail show as no connection");
+  connected = true;
+  await page
+    .getByText(/^No connection since/u)
+    .waitFor({ state: "hidden", timeout: 20_000 });
+
+  // 17. A hidden list keeps no socket and reads nothing; it reads when it returns.
+  await button("Set up").click();
+  await button("Back to the order queue").click();
+  await page.getByText("To prepare").waitFor();
+  await settle(1_500);
+  before2 = reads;
+  await hide(true);
+  await settle(14_000);
+  check(sockets.size === 0, "a hidden list keeps no socket");
+  check(reads === before2, `a hidden list reads nothing (${reads - before2})`);
+  entries = [...entries, order("W-003", 0, [line(1, "Iced tea")])];
+  // The socket is slow to open, and so is the read.
+  socketMode = "refused";
+  readDelay = 2_500;
+  await hide(false);
+  await settle(1_800);
+  check(
+    (await page.getByText(/^No connection since/u).count()) === 0,
+    "a list that returns does not say that it is lost while it reads",
+  );
+  await page.getByText("W-003").waitFor({ timeout: 4_000 });
+  readDelay = 0;
+
   check(errors.length === 0, `no page error ${errors.join(" | ")}`);
   return { result: "passed", proved };
 };

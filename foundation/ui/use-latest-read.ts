@@ -30,7 +30,8 @@ type LatestReadControl<Value> = Readonly<{
    * Reads again. Its answer replaces the answer of each read that started
    * before it, and a read that started before it can no longer replace its
    * answer. Call it after a write, so that a poll from before the write does
-   * not show the old record.
+   * not show the old record. A reload that a later one replaced ends
+   * with it: when it ends, the newest answer is on screen or its read failed.
    */
   reload: () => Promise<void>;
   /**
@@ -51,6 +52,8 @@ type Tracked<Value> = {
   floor: number;
   readonly read: (signal: AbortSignal) => Promise<Value>;
   readonly running: Map<number, AbortController>;
+  /** The last read that fenced the ones before it. */
+  fenced: Promise<void> | null;
   /** The page closed or took a new `read`: these reads start no request. */
   closed: boolean;
 };
@@ -64,6 +67,7 @@ function track<Value>(
     floor: 0,
     read,
     running: new Map(),
+    fenced: null,
     closed: false,
   };
 }
@@ -131,6 +135,16 @@ export function useLatestRead<Value>(
     }
   }, []);
 
+  const fence = React.useCallback(async (): Promise<void> => {
+    const tracked = order.current;
+    tracked.fenced = start(true);
+    let waited: Promise<void> | null = null;
+    while (waited !== tracked.fenced) {
+      waited = tracked.fenced;
+      await waited;
+    }
+  }, [start]);
+
   React.useEffect(() => {
     const tracked = track(read);
     order.current = tracked;
@@ -158,14 +172,14 @@ export function useLatestRead<Value>(
   React.useEffect(() => {
     if (Object.is(reloadKey.current.readFor, reloadOn)) return;
     reloadKey.current.readFor = reloadOn;
-    void start(true);
-  }, [reloadOn, start]);
+    void fence();
+  }, [reloadOn, fence]);
 
-  const reload = React.useCallback(() => start(true), [start]);
+  const reload = fence;
   const retry = React.useCallback(() => {
     setState({ kind: "loading" });
-    return start(true);
-  }, [start]);
+    return fence();
+  }, [fence]);
   return React.useMemo(
     () => ({ read: state, reload, retry }),
     [state, reload, retry],

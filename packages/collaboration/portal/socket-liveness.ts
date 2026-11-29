@@ -5,6 +5,14 @@ import {
   COLLABORATION_PONG_TIMEOUT_MS,
 } from "@purin-labs/collaboration";
 
+/** How often a page pings its socket, and how long it waits for an answer. */
+export type SocketPings = Readonly<{ everyMs: number; timeoutMs: number }>;
+
+const USUAL_PINGS: SocketPings = {
+  everyMs: COLLABORATION_PING_INTERVAL_MS,
+  timeoutMs: COLLABORATION_PONG_TIMEOUT_MS,
+};
+
 /**
  * Pings a collaboration socket and reports a connection that stopped
  * answering. The server's runtime answers the ping without waking the room, so
@@ -14,13 +22,15 @@ import {
 export class SocketLiveness {
   readonly #socket: WebSocket;
   readonly #lost: () => void;
+  readonly #timeoutMs: number;
   readonly #timer: ReturnType<typeof setInterval>;
   #answeredAt = Date.now();
 
-  constructor(socket: WebSocket, lost: () => void) {
+  constructor(socket: WebSocket, lost: () => void, pings: SocketPings = USUAL_PINGS) {
     this.#socket = socket;
     this.#lost = lost;
-    this.#timer = setInterval(this.#tick.bind(this), COLLABORATION_PING_INTERVAL_MS);
+    this.#timeoutMs = pings.timeoutMs;
+    this.#timer = setInterval(this.#tick.bind(this), pings.everyMs);
   }
 
   /** Records a frame from the server. Returns `true` for a pong, which needs no other handling. */
@@ -34,7 +44,7 @@ export class SocketLiveness {
   }
 
   #tick(): void {
-    if (Date.now() - this.#answeredAt > COLLABORATION_PONG_TIMEOUT_MS) {
+    if (Date.now() - this.#answeredAt > this.#timeoutMs) {
       this.stop();
       this.#lost();
       return;

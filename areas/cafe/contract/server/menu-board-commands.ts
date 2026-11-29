@@ -1,3 +1,4 @@
+import type { OrderQueueChange } from "@purin-labs/control-api";
 import type {
   MenuBoardCommentThread,
   MenuBoardVersionSummary,
@@ -238,9 +239,22 @@ export interface OrganisationMenuBoardRpc {
       command: MenuBoardCommand;
     }>,
   ): Promise<MenuBoardCommandReply<MenuBoardCommand>>;
-  /** The number of screens that the signal reached. */
+  /**
+   * The number of screens that the signal reached. `orderQueue` names what
+   * changed for the order queue pages; without it they hear nothing.
+   */
   signalMenuScreens(
-    input: Readonly<{ organisationId: OrganisationId }>,
+    input: Readonly<{
+      organisationId: OrganisationId;
+      orderQueue?: OrderQueueChange;
+    }>,
+  ): Promise<number>;
+  /** Tells only the order queue pages; the number that the signal reached. */
+  signalOrderQueue(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      change: OrderQueueChange;
+    }>,
   ): Promise<number>;
 }
 

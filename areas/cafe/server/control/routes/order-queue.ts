@@ -5,6 +5,11 @@ import {
   advanceOrderQueueEntry,
   presentOrderQueueEntry,
 } from "@purin-labs/area-cafe-contract/server/order-queue-commands";
+import {
+  authorizeOrderQueueSocketRequest,
+  type OrderQueueSocketRoute,
+} from "../admission/order-queue";
+import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
 import type { Env } from "@purin-labs/kernel/env";
 import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
 import {
@@ -59,6 +64,30 @@ export function handleOrderQueueControlRoute(
   return route.kind === "orderQueue"
     ? readOrderQueue(request, env, route.organisationIdRaw)
     : advanceOrder(request, env, route);
+}
+
+/** The page's signal socket: the Organisation Actor checks it again and keeps it. */
+export async function handleOrderQueueSocketRoute(
+  request: Request,
+  env: Env,
+  route: OrderQueueSocketRoute,
+): Promise<Response> {
+  const authorized = await authorizeOrderQueueSocketRequest(
+    request,
+    env,
+    route,
+  );
+  if (!authorized.ok) return authorized.response;
+  try {
+    const organisation = await requireActiveOrganisationActor({
+      env,
+      organisationId: route.organisationId,
+      now: Date.now(),
+    });
+    return await organisation.fetch(request);
+  } catch {
+    return controlError("order_queue_signal_unavailable", 503);
+  }
 }
 
 async function readOrderQueue(
@@ -151,7 +180,8 @@ async function advanceOrder(
     now: Date.now(),
   });
   if (!receipt.ok) return controlError(receipt.error.code, 409);
-  // The pickup board shows the move now; Commerce's event follows.
-  await signalShopScreens(env, authorized.organisationId);
+  // The pickup board and the other pages show the move now; Commerce's event
+  // follows.
+  await signalShopScreens(env, authorized.organisationId, "orders");
   return controlJson(responseBody);
 }

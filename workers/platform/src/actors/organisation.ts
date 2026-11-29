@@ -20,11 +20,8 @@ import {
 import type { CollaborationAgent } from "@purin-labs/collaboration";
 import { screenMediaBase } from "@purin-labs/area-cafe-contract/server/media";
 import {
-  CHAT_SIGNAL_SOCKET_HANDLER,
-  isChatSignalSocket,
-  openChatSignalSocket,
+  CHAT_SIGNAL_SOCKETS,
   sendChatSignal,
-  sweepChatSignalSockets,
 } from "@purin-labs/conversation/actors/chat-signal-sockets";
 import type {
   ChatSignalTarget,
@@ -42,8 +39,10 @@ import { readWorkspaceCanvasChat } from "@purin-labs/surface-portal/server/chat/
 import {
   CHAT_SIGNAL,
   SURFACE_EFFECT_SIGNAL,
+  encodeOrderQueueSignal,
   isConversationId,
   type ChatSignal,
+  type OrderQueueChange,
 } from "@purin-labs/control-api";
 import { workflowCanvasDocumentId } from "@purin-labs/bakery-model/bakery-canvas-source";
 import type { WorkflowCanvasSource } from "@purin-labs/bakery-model/bakery-canvas-source";
@@ -122,6 +121,11 @@ import {
   menuScreenSocketToken,
   parseMenuScreenToken,
 } from "@purin-labs/area-cafe/server/actors/menu-screens";
+import { ORDER_QUEUE_SOCKETS } from "@purin-labs/area-cafe/server/actors/order-queue-sockets";
+import {
+  authorizeOrderQueueSocketRequest,
+  matchOrderQueueSocketRoute,
+} from "@purin-labs/area-cafe/server/control/admission/order-queue";
 import {
   runMenuBoardCommand,
   type MenuBoardCommand,
@@ -311,6 +315,9 @@ import type { BakeStockLevelInput } from "@purin-labs/kitchen-control-api";
 import type { InventoryStockChange } from "@purin-labs/area-commerce-contract/server/commerce-projection";
 /** The RPC methods of the Shopify part of the Organisation. */
 type ShopifyRpc = ReturnType<(typeof SHOPIFY_ORGANISATION_PART)["open"]>;
+
+/** The Portal pages that keep a signal socket in this Actor. */
+const SIGNAL_SOCKETS = [CHAT_SIGNAL_SOCKETS, ORDER_QUEUE_SOCKETS] as const;
 
 export class OrganisationDO
   extends OrganisationActorBase
@@ -1066,9 +1073,7 @@ export class OrganisationDO
       kind?: ChatSignal["kind"];
     }>,
   ): Promise<void> {
-    const row = readOrganisationMetaRow(this.ctx.storage.sql);
-    if (row === undefined || row.organisation_id !== input.organisationId)
-      return;
+    if (!this.#serves(input.organisationId)) return;
     await sendChatSignal(
       this.ctx,
       input.organisationId,
@@ -1090,7 +1095,8 @@ export class OrganisationDO
   async #socketHandler(
     socket: WebSocket,
   ): Promise<Pick<CollaborationSocketRoom, "receive" | "closed"> | null> {
-    if (isChatSignalSocket(socket)) return CHAT_SIGNAL_SOCKET_HANDLER;
+    const signals = SIGNAL_SOCKETS.find((kind) => kind.owns(socket));
+    if (signals !== undefined) return signals.handler;
     if (isMenuScreenSocket(socket)) return this.#menuScreens.socketHandler;
     return this.#socketRoom(socket);
   }
@@ -1163,9 +1169,10 @@ export class OrganisationDO
    * so that their clients open them again instead of staying unswept.
    */
   async #sweepSockets(scope: OrganisationExecutionScope): Promise<void> {
-    await sweepSafely("chat", () =>
-      sweepChatSignalSockets(this.ctx, this.env, scope),
-    );
+    for (const signals of SIGNAL_SOCKETS)
+      await sweepSafely("signals", () =>
+        signals.sweep(this.ctx, this.env, scope),
+      );
     await sweepSafely("menu_screens", async () =>
       this.#menuScreens.sweep(Date.now()),
     );
@@ -1174,7 +1181,11 @@ export class OrganisationDO
       { room: Promise<CollaborationSocketRoom | null>; sockets: WebSocket[] }
     >();
     for (const socket of openSockets(this.ctx)) {
-      if (isChatSignalSocket(socket) || isMenuScreenSocket(socket)) continue;
+      if (
+        SIGNAL_SOCKETS.some((kind) => kind.owns(socket)) ||
+        isMenuScreenSocket(socket)
+      )
+        continue;
       const route = collaborationSocketRoute(socket.deserializeAttachment());
       if (route === null) {
         closeSocket(socket, 1011, "Unknown collaboration socket");
@@ -1300,7 +1311,22 @@ export class OrganisationDO
         !(await isOrganisationExecutionActive(this.ctx.storage.sql, scope))
       )
         return controlError("organisation_placement_conflict", 409);
-      return openChatSignalSocket(this.ctx, authorized);
+      return CHAT_SIGNAL_SOCKETS.open(this.ctx, authorized);
+    }
+    const orderQueueRoute = matchOrderQueueSocketRoute(pathname);
+    if (orderQueueRoute !== null) {
+      const authorized = await authorizeOrderQueueSocketRequest(
+        request,
+        this.env,
+        orderQueueRoute,
+      );
+      if (!authorized.ok) return authorized.response;
+      if (
+        authorized.organisationId !== scope.organisationId ||
+        !(await isOrganisationExecutionActive(this.ctx.storage.sql, scope))
+      )
+        return controlError("organisation_placement_conflict", 409);
+      return ORDER_QUEUE_SOCKETS.open(this.ctx, authorized);
     }
     const canvasRoute = matchWorkflowCanvasRoute(pathname);
     if (canvasRoute !== null) {
@@ -2230,16 +2256,44 @@ export class OrganisationDO
 
   /**
    * Plan 40B: tells the shop's screens to read their feed again, after the
-   * menu or its stock changed. A signal changes nothing, so it needs no
-   * admission, and it never fails its caller.
+   * menu or its stock changed, and the order queue pages what changed. A
+   * signal changes nothing, so it needs no admission, and it never fails its
+   * caller.
    */
   async signalMenuScreens(
-    input: Readonly<{ organisationId: OrganisationId }>,
+    input: Readonly<{
+      organisationId: OrganisationId;
+      orderQueue?: OrderQueueChange;
+    }>,
   ): Promise<number> {
-    const row = readOrganisationMetaRow(this.ctx.storage.sql);
-    if (row === undefined || row.organisation_id !== input.organisationId)
-      return 0;
+    if (!this.#serves(input.organisationId)) return 0;
+    if (input.orderQueue !== undefined)
+      ORDER_QUEUE_SOCKETS.signalAll(
+        this.ctx,
+        encodeOrderQueueSignal(input.orderQueue),
+      );
     return this.#menuScreens.signal({ kind: "all" });
+  }
+
+  /** Plan 97: tells the order queue pages to read the changed list again. */
+  async signalOrderQueue(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      change: OrderQueueChange;
+    }>,
+  ): Promise<number> {
+    return this.#serves(input.organisationId)
+      ? ORDER_QUEUE_SOCKETS.signalAll(
+          this.ctx,
+          encodeOrderQueueSignal(input.change),
+        )
+      : 0;
+  }
+
+  /** Whether this Actor holds the Organisation; a signal needs no more. */
+  #serves(organisationId: OrganisationId): boolean {
+    const row = readOrganisationMetaRow(this.ctx.storage.sql);
+    return row !== undefined && row.organisation_id === organisationId;
   }
 
   /**

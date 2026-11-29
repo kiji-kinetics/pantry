@@ -42,6 +42,7 @@ import {
   presentPayments,
   type PaymentsToolRead,
 } from "../../payments-read";
+import type { OrderQueueChange } from "@purin-labs/control-api";
 import { cafeServices } from "@purin-labs/area-cafe-contract/server/cafe-services";
 import {
   PRODUCT_SALES_SOURCE_TYPES,
@@ -582,7 +583,7 @@ export async function advanceOrderQueueForEmbeddedHarness(
             key,
           ),
         ),
-      settled: signalShopScreens.bind(null, env, execution),
+      settled: signalShopScreens.bind(null, env, execution, "orders"),
     },
   };
 }
@@ -632,15 +633,16 @@ export async function markSoldOutForEmbeddedHarness(
             key,
           ),
         ),
-      settled: signalShopScreens.bind(null, env, execution),
+      settled: signalShopScreens.bind(null, env, execution, "sold_out"),
     },
   };
 }
 
-/** The pickup board and the menu screens show the step now. */
+/** The pickup board, the menu screens and the order queue pages show the step now. */
 async function signalShopScreens(
   env: Env,
   execution: SessionExecutionAdmission,
+  orderQueue: OrderQueueChange,
 ): Promise<void> {
   const organisation =
     await requireActiveOrganisationActorAtPlacement<MenuBoardOrganisationActor>(
@@ -652,7 +654,10 @@ async function signalShopScreens(
       },
     ).catch(() => null);
   await organisation
-    ?.signalMenuScreens({ organisationId: execution.scope.organisationId })
+    ?.signalMenuScreens({
+      organisationId: execution.scope.organisationId,
+      orderQueue,
+    })
     .catch(() => null);
 }
 

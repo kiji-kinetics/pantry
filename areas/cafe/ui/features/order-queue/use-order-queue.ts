@@ -11,12 +11,14 @@ import {
   useNow,
   type Mutation,
 } from "@purin-labs/ui/index";
+import { useOrderQueueSignals } from "./order-queue-signals";
 import { advanceOrder, readOrderQueue } from "./requests";
 
-/** How often the page reads the open orders. */
-export const ORDER_QUEUE_POLL = { everyMs: 5_000 } as const;
-
-/** Two reads did not answer: the orders on screen can be old. */
+/** With a signal socket, a read that replaces a lost signal. */
+const CALM_READ_MS = 60_000;
+/** With no socket, or after a read that failed, the page polls. */
+const POLL_MS = 5_000;
+/** Nothing answered for this long: the orders on screen can be old. */
 const LOST_AFTER_MS = 12_000;
 
 export type OrderQueue = Readonly<{
@@ -26,40 +28,81 @@ export type OrderQueue = Readonly<{
   now: number;
   /** When the last answer came, if the page no longer gets answers; else null. */
   lostSince: number | null;
+  /** How the sold-out items of the page are read. */
+  soldOut: Readonly<{ everyMs: number | undefined; reloadOn: number }>;
+  /** Keeps the orders current while the page is hidden, for the sound. */
+  listenWhileHidden: (listen: boolean) => void;
 }>;
 
 /**
  * The shop's open orders and their moves, for the list and for the kitchen
- * screen. The queue is read again every few seconds, so that a new order
- * appears with no reload and a second tablet sees what the first one did.
- * After a move it is read again, and a poll that started before the move can
- * no longer show the old stage. A page that comes back on screen reads at once,
- * because a browser slows the timers of a hidden page.
+ * screen. The page reads the queue when a signal says that it changed, so a new
+ * order appears with no reload and a second tablet sees what the first one did.
+ * After a move it is read again, and a read that started before the move can no
+ * longer show the old stage. A hidden page reads nothing and keeps no socket,
+ * and it reads at once when it comes back.
  */
 export function useOrderQueue(organisationId: string): OrderQueue {
+  const visible = useVisible();
+  const [whileHidden, listenWhileHidden] = React.useState(false);
+  const listening = visible || whileHidden;
+  const signals = useOrderQueueSignals(organisationId, listening);
   const readQueue = React.useCallback(
     (signal: AbortSignal) => readOrderQueue(organisationId, signal),
     [organisationId],
   );
-  const { read, reload } = useLatestRead(readQueue, ORDER_QUEUE_POLL);
+  // A read that failed is tried again soon, also while the socket is up.
+  const [failed, setFailed] = React.useState(false);
+  const calm = signals.live && !failed;
+  const { read, reload } = useLatestRead(readQueue, {
+    everyMs: !listening ? undefined : calm ? CALM_READ_MS : POLL_MS,
+    reloadOn: signals.orders,
+  });
+  const readFailed =
+    read.kind === "failed" || (read.kind === "ready" && read.stale);
+  if (failed !== readFailed) setFailed(readFailed);
   const advance = useMutation(
     (action: OrderQueueAction, idempotencyKey: string, fulfillmentId: string) =>
       advanceOrder(organisationId, fulfillmentId, action, idempotencyKey),
     reload,
   );
+  const shownOnce = React.useRef(false);
   React.useEffect(() => {
-    const shown = (): void => {
-      if (!document.hidden) void reload();
-    };
-    document.addEventListener("visibilitychange", shown);
-    return () => document.removeEventListener("visibilitychange", shown);
-  }, [reload]);
+    if (!listening) return;
+    if (shownOnce.current) void reload();
+    shownOnce.current = true;
+  }, [listening, reload]);
   const now = useNow(1_000);
-  const lostSince =
-    read.kind === "ready" && now - read.readAt > LOST_AFTER_MS
-      ? read.readAt
-      : null;
-  return { read, advance, now, lostSince };
+  // While reads fail, a pong does not show that the orders are current.
+  const answeredAt =
+    read.kind !== "ready"
+      ? null
+      : read.stale
+        ? read.readAt
+        : Math.max(read.readAt, signals.answeredAt.current);
+  return {
+    read,
+    advance,
+    now,
+    lostSince:
+      answeredAt !== null && now - answeredAt > LOST_AFTER_MS
+        ? answeredAt
+        : null,
+    soldOut: {
+      everyMs: !listening ? undefined : signals.live ? CALM_READ_MS : POLL_MS,
+      reloadOn: signals.soldOut,
+    },
+    listenWhileHidden,
+  };
+}
+
+function useVisible(): boolean {
+  return React.useSyncExternalStore(onVisibility, () => !document.hidden);
+}
+
+function onVisibility(changed: () => void): () => void {
+  document.addEventListener("visibilitychange", changed);
+  return () => document.removeEventListener("visibilitychange", changed);
 }
 
 /** Why an order did not move, in the words of the page. */

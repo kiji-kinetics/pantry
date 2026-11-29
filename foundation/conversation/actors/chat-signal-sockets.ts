@@ -4,29 +4,16 @@ import {
   SURFACE_EFFECT_SIGNAL,
   type ChatSignal,
 } from "@purin-labs/control-api";
-import { assertNever, isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import { assertNever } from "@purin-labs/std";
 
 import { visibleConversationsSql } from "../chat/conversation-access";
 import type { ChatSignalTarget } from "../chat/signals";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
-import type { Env } from "@purin-labs/kernel/env";
-import {
-  parseControlSessionId,
-  type ControlSessionId,
-  type OrganisationId,
-} from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@purin-labs/kernel/ids";
 import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
 import {
-  SOCKET_SILENCE_LIMIT_MS,
-  acceptSocket,
-  closeSocket,
-  openSockets,
-  socketLastSeenAt,
-  socketRouteTag,
-} from "@purin-labs/actor-runtime/actors/hibernatable-sockets";
-import { socketSessionAccess } from "@purin-labs/agent/actors/socket-session-access";
+  SessionSignalSockets,
+  sendSignal,
+} from "@purin-labs/agent/actors/session-signal-sockets";
 
 /** An open canvas page: a socket of a canvas room, with its canvas and user. */
 type CanvasPage = Readonly<{
@@ -47,59 +34,18 @@ export type CanvasChatPages = Readonly<{
 /**
  * The chat signal sockets of an Organisation: one for each open chat page.
  * A socket carries only signals (`ChatSignal`); the page reads the changed
- * state through the checked chat routes. Everything that a socket needs
- * after a wake is in its attachment.
+ * state through the checked chat routes.
  */
-
-/** The route kind in the attachment, and the tag of every chat socket. */
-const CHAT_SIGNALS = "chat_signals";
-const ACCESS_REVOKED_CODE = 4403;
-/** A user has at most this many open chat pages with a socket. */
-const SOCKETS_PER_USER = 20;
-
-type ChatSignalAttachment = Readonly<{
-  route: Readonly<{ kind: typeof CHAT_SIGNALS }>;
-  controlSessionId: ControlSessionId;
-  userId: UserId;
-  openedAt: number;
-}>;
-
-/** A page sends only pings, which the runtime answers; anything else closes it. */
-export const CHAT_SIGNAL_SOCKET_HANDLER = {
-  receive(socket: WebSocket): void {
-    closeSocket(socket, 1003, "unexpected_message");
+export const CHAT_SIGNAL_SOCKETS = new SessionSignalSockets({
+  kind: "chat_signals",
+  userTag: "chat_user",
+  role: "admin",
+  perUser: 20,
+  refusals: {
+    exhausted: "chat_signal_sockets_exhausted",
+    unavailable: "chat_signal_unavailable",
   },
-  closed(): void {},
-};
-
-/** Whether an accepted socket is a chat signal socket. */
-export function isChatSignalSocket(socket: WebSocket): boolean {
-  return chatSignalAttachment(socket) !== null;
-}
-
-/**
- * Accepts the signal socket of a chat page. The caller checked the request as
- * the chat GET checks it, and also the socket's Origin.
- */
-export async function openChatSignalSocket(
-  ctx: DurableObjectState,
-  authorized: AuthorizedOrganisationRequest,
-): Promise<Response> {
-  const session = authorized.authenticated.session;
-  const tag = await userTag(session.userId);
-  if (openSockets(ctx, tag).length >= SOCKETS_PER_USER)
-    return controlError("chat_signal_sockets_exhausted", 429);
-  const attachment: ChatSignalAttachment = {
-    route: { kind: CHAT_SIGNALS },
-    controlSessionId: session.controlSessionId,
-    userId: session.userId,
-    openedAt: Date.now(),
-  };
-  return (
-    acceptSocket(ctx, [CHAT_SIGNALS, tag], attachment) ??
-    controlError("chat_signal_unavailable", 503)
-  );
-}
+});
 
 /**
  * Sends the signal to the open pages that `target` names. A conversation's
@@ -119,13 +65,13 @@ export async function sendChatSignal(
   const signal = SIGNALS[kind];
   switch (target.kind) {
     case "organisation":
-      broadcast(openSockets(ctx, CHAT_SIGNALS), signal);
+      CHAT_SIGNAL_SOCKETS.signalAll(ctx, signal);
       return;
     case "user":
-      broadcast(openSockets(ctx, await userTag(target.userId)), signal);
+      await CHAT_SIGNAL_SOCKETS.signalUser(ctx, target.userId, signal);
       return;
     case "conversation": {
-      const pages = openPages(ctx);
+      const pages = CHAT_SIGNAL_SOCKETS.pages(ctx);
       const canvases = canvasPages.open(ctx);
       if (pages.length === 0 && canvases.length === 0) return;
       const db = database();
@@ -134,13 +80,13 @@ export async function sendChatSignal(
         db,
         organisationId,
         target.conversationId,
-        [...new Set([...pages.map(pageUser), ...canvases.map(canvasUser)])],
+        [...new Set([...pages, ...canvases].map((page) => page.userId))],
       );
       if (audience.canvasDocumentId === null)
-        broadcast(
+        sendSignal(
           pages
-            .filter((page) => audience.users.has(page.attachment.userId))
-            .map(pageSocket),
+            .filter((page) => audience.users.has(page.userId))
+            .map((page) => page.socket),
           signal,
         );
       else
@@ -156,66 +102,6 @@ export async function sendChatSignal(
     default:
       return assertNever(target);
   }
-}
-
-/**
- * Closes each socket whose page stopped pinging, and each socket whose session
- * or chat access ended (code 4403, which the page does not reopen). A check
- * that fails leaves its socket to the next sweep.
- */
-export async function sweepChatSignalSockets(
-  ctx: DurableObjectState,
-  env: Env,
-  scope: OrganisationExecutionScope,
-): Promise<void> {
-  const now = Date.now();
-  for (const page of openPages(ctx)) {
-    if (
-      now - socketLastSeenAt(ctx, page.socket, page.attachment.openedAt) >
-      SOCKET_SILENCE_LIMIT_MS
-    ) {
-      closeSocket(page.socket, 1001, "silent");
-      continue;
-    }
-    const access = await socketSessionAccess({
-      env,
-      scope,
-      controlSessionId: page.attachment.controlSessionId,
-      userId: page.attachment.userId,
-      action: "disclose",
-      requiredRole: "admin",
-    });
-    // A check that could not run now is checked again at the next sweep.
-    if (access.kind === "refused")
-      closeSocket(page.socket, ACCESS_REVOKED_CODE, "access_revoked");
-  }
-}
-
-type ChatPage = Readonly<{
-  socket: WebSocket;
-  attachment: ChatSignalAttachment;
-}>;
-
-function openPages(ctx: DurableObjectState): ChatPage[] {
-  const pages: ChatPage[] = [];
-  for (const socket of openSockets(ctx, CHAT_SIGNALS)) {
-    const attachment = chatSignalAttachment(socket);
-    if (attachment === null) closeSocket(socket, 1011, "invalid_attachment");
-    else pages.push({ socket, attachment });
-  }
-  return pages;
-}
-
-function pageUser(page: ChatPage): UserId {
-  return page.attachment.userId;
-}
-
-function pageSocket(page: ChatPage): WebSocket {
-  return page.socket;
-}
-
-function canvasUser(page: CanvasPage): UserId {
-  return page.userId;
 }
 
 /**
@@ -266,45 +152,9 @@ async function conversationAudience(
   return { users: audience, canvasDocumentId };
 }
 
-function userTag(userId: UserId): Promise<string> {
-  return socketRouteTag("chat_user", userId);
-}
-
 const SIGNALS: Readonly<Record<ChatSignal["kind"], string>> = {
   [CHAT_SIGNAL]: JSON.stringify({ kind: CHAT_SIGNAL } satisfies ChatSignal),
   [SURFACE_EFFECT_SIGNAL]: JSON.stringify({
     kind: SURFACE_EFFECT_SIGNAL,
   } satisfies ChatSignal),
 };
-
-function broadcast(sockets: readonly WebSocket[], signal: string): void {
-  for (const socket of sockets) {
-    try {
-      socket.send(signal);
-    } catch {
-      // The socket closed; its close event ends it.
-    }
-  }
-}
-
-function chatSignalAttachment(socket: WebSocket): ChatSignalAttachment | null {
-  const value: unknown = socket.deserializeAttachment();
-  if (
-    !isRecord(value) ||
-    !isRecord(value.route) ||
-    value.route.kind !== CHAT_SIGNALS ||
-    typeof value.controlSessionId !== "string" ||
-    typeof value.userId !== "string" ||
-    !isNonNegativeInteger(value.openedAt)
-  )
-    return null;
-  const controlSessionId = parseControlSessionId(value.controlSessionId);
-  const userId = parseUserId(value.userId);
-  if (!controlSessionId.ok || !userId.ok) return null;
-  return {
-    route: { kind: CHAT_SIGNALS },
-    controlSessionId: controlSessionId.value,
-    userId: userId.value,
-    openedAt: value.openedAt,
-  };
-}

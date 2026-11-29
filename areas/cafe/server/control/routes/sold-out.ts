@@ -144,7 +144,7 @@ async function markItem(
     now: Date.now(),
   });
   if (!receipt.ok) return controlError(receipt.error.code, 409);
-  // The shop's screens show the mark now.
-  await signalShopScreens(env, authorized.organisationId);
+  // The shop's screens and the other pages show the mark now.
+  await signalShopScreens(env, authorized.organisationId, "sold_out");
   return controlJson(responseBody);
 }

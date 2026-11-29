@@ -1,10 +1,11 @@
 # Plan 97 — Kitchen order screen
 
 Status: proposed on 29 November 2026. The owner chose design A (tickets) the same
-day. D2 to D5 keep their defaults until the owner changes them. Phase 1 is built on
-the branch `plan-97` and not released; its measurement waits for the live shop.
-Phases 2 to 4 are not built. The file paths are those of `origin/dev` `27d379d1`,
-and "Facts from the code" is the state before phase 1.
+day. D2 to D5 keep their defaults until the owner changes them. Phase 1 is in
+production since 29 November 2026, 10:06 UTC (`dev` `3c1df0ac`), and its measurement
+waits for the live shop. Phase 2 is built and not released. Phases 3 and 4 are not
+built. The file paths are those of `origin/dev` `27d379d1`, and "Facts from the
+code" is the state before phase 1.
 
 Owner: Café (spec CAFE-01, "Menus, boards and the order queue").
 Follows: [Plan 40B](history/plan-40B-collaborative-menu-editor.md) phase 3 (the
@@ -138,11 +139,16 @@ both leave the order open.
 
 ### Freshness
 
-A Portal socket on the Organisation Actor carries the existing signal and nothing
-else (`GET …/commerce/order-queue/socket`, role `operator`, hibernatable, as the
-paired screens use). The page reads at each signal and every 60 seconds. It stops
-when the page is hidden. The Order queue page uses the same read, so its 5-second
-poll ends.
+A Portal socket on the Organisation Actor carries a signal and nothing else
+(`GET …/commerce/order-queue/socket`, role `operator`, hibernatable, as the paired
+screens use). The page reads at each signal and every 60 seconds. The Order queue
+page uses the same read, so its 5-second poll ends; the poll returns while the socket
+is down. A hidden list stops. A started kitchen screen goes on, so that it sounds
+behind another tab.
+
+The slow part was the queue between the engine's post and the feed read: its batch can
+wait 5 seconds (`max_batch_timeout`). The post now signals the pages directly. They read
+the engine, so they need no feed read. The feed read stays as the backstop.
 
 ### Where the code goes
 
@@ -183,17 +189,21 @@ Each phase is useful alone. A small shop with one barista needs only 1 and 2.
 
 ## Cost for one shop for 30 days
 
-Estimates, with the public Cloudflare prices. Measure them in phase 2.
+Estimates, with the public Cloudflare prices and 100 orders a day. Journeys count the
+reads and the rows; production has not been measured.
 
-| Item                                            | Per 30 days             | Cost   |
-| ----------------------------------------------- | ----------------------- | ------ |
-| Today: a page open 12 h a day, a read every 5 s | 259,200 reads           | ~$2.14 |
-| Phase 2: a read every 60 s and at each signal   | ~21,600 reads           | ~$0.35 |
-| Line marks: 100 orders a day, 3 marks each      | 9,000 rows              | ~$0.01 |
-| A shop with no open screen                      | nothing reads or writes | $0     |
+| Item                                             | Per 30 days               | Cost   |
+| ------------------------------------------------ | ------------------------- | ------ |
+| Phase 1: a page open 12 h a day, a read each 5 s | 259,200 reads             | ~$2.14 |
+| Phase 2: a read each 60 s                        | 21,600 reads              | ~$0.35 |
+| Phase 2: five signal reads for each order        | 15,000 reads              | ~$0.24 |
+| Phase 2: a socket sweep each 5 min (existing)    | 4,320 sweeps, 3 rows each | ~$0.08 |
+| Line marks: 100 orders a day, 3 marks each       | 9,000 rows                | ~$0.01 |
+| A shop with no open screen                       | nothing reads or writes   | $0     |
 
 Most of today's cost is the merchant object: a read every 5 seconds keeps it in
-memory for the whole day. Phase 2 adds no cron, no alarm and no queue message.
+memory for the whole day. Phase 2 adds no cron and no queue message. An open socket uses
+the socket sweep that the Organisation Actor has; the sweeps end with the last page.
 `idle-tenant-cost.test.ts` must pass with its present budget.
 
 ## Proof
@@ -217,7 +227,12 @@ A browser journey, `scripts/plan-97/run-browser.py`, proves what a person sees: 
 sends nothing, and a double tap finishes one order. Its artifact is the pictures of
 each state in light and dark.
 
-Before release: one hour on a real tablet in the shop, with the sound on.
+Phase 2 has its own journey, `kitchen-order-signal.test.ts`: the time from payment to
+the read that shows the order, a quiet catalogue change, a sleeping Organisation, a
+revoked role, and the writes of a quiet hour.
+
+One hour on a real tablet in the shop, with the sound on. On 29 November 2026 the owner
+waived this hour before the release of phase 1, so it is work after that release.
 
 Update with the code: spec CAFE-01, the commerce spec (the pickup queue section),
 the capability note of the agent tool and `docs/runbooks` for the tablet setup.
