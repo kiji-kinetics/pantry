@@ -20,7 +20,9 @@ on:
         default: ""
 
 concurrency:
-  group: pantry-${{ github.workflow }}-${{ github.ref }}
+  # A manual run has the commit as its group. Run 46218092792 waited 43 minutes
+  # behind a run of an older dev commit (29 November 2026).
+  group: pantry-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.sha || github.ref }}
   # A push to dev does not cancel the run in progress of the draft pull request
   # from dev to main. A full run takes about two hours and many sessions push
   # to dev, so with a cancel no run finished (22 November 2026). The newest
