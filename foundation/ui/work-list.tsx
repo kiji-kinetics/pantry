@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router";
 
 import { Button, ButtonLink } from "./button";
 import "./work-list.css";
@@ -88,7 +87,9 @@ function renderWorkListContent(
         {props.emptyAction === undefined ? null : (
           <>
             {" "}
-            <Link to={props.emptyAction.to}>{props.emptyAction.label}</Link>
+            <ButtonLink variant="link" to={props.emptyAction.to}>
+              {props.emptyAction.label}
+            </ButtonLink>
           </>
         )}
       </p>

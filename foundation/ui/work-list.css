@@ -11,6 +11,12 @@
   color: var(--ink-2);
 }
 
+/* The link of an empty list is part of its sentence. */
+.work-list-line .pantry-button {
+  min-height: 0;
+  font-size: inherit;
+}
+
 .work-list-rows {
   display: grid;
   margin: 0;
