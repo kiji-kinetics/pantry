@@ -392,6 +392,39 @@ async function verifyPortalInterface(page) {
     throw new Error("The count did not go out when the page hid.");
   await productRow(butterName).getByText("Baked, 1 to waste").waitFor();
 
+  // Another person corrects the bake while a count waits. The page reads the
+  // new revision, and still sends the one of the press: it overwrites nothing.
+  await press(`One less ${butterName}`);
+  await page.evaluate((name) => window.bakePreview.other(name, 47), butterName);
+  await press("Bake one tray of Pineapple financier");
+  await press("Baked 12 Pineapple financier");
+  await page
+    .getByRole("button", { name: "Undo Pineapple financier", exact: true })
+    .waitFor();
+  await productRow(butterName)
+    .getByRole("alert")
+    .getByText(/changed this bake/)
+    .waitFor();
+  const staleWrite = (await writesOf()).at(-1);
+  if (staleWrite.input.action !== "correct" || staleWrite.input.revision !== 3)
+    throw new Error(
+      `A count took a revision that the person did not see: ${JSON.stringify(staleWrite)}.`,
+    );
+  if (
+    !(
+      await productRow(butterName).locator("output").first().innerText()
+    ).startsWith("47")
+  )
+    throw new Error("A count overwrote the correction of another person.");
+  await page.waitForTimeout(600);
+  await press("Undo Pineapple financier");
+  await page
+    .getByRole("button", {
+      name: "Bake one tray of Pineapple financier",
+      exact: true,
+    })
+    .waitFor();
+
   // A refused count shows the reason, and the row keeps the saved count.
   await setMode("sold");
   await press(`One less ${butterName}`);
@@ -408,7 +441,7 @@ async function verifyPortalInterface(page) {
     .getByRole("button", { name: `Baked 48 ${butterName}`, exact: true })
     .waitFor();
   const undoWrite = (await writesOf()).at(-1);
-  if (undoWrite.input.action !== "undo" || undoWrite.input.revision !== 3)
+  if (undoWrite.input.action !== "undo" || undoWrite.input.revision !== 4)
     throw new Error(`The undo is wrong: ${JSON.stringify(undoWrite)}.`);
   if (!(await focusIn(butterName)))
     throw new Error("The focus left the row after the undo.");
@@ -463,15 +496,54 @@ async function verifyPortalInterface(page) {
     name: "Baked today",
     exact: true,
   });
-  await todayList.getByText("6 Sesame financier", { exact: true }).waitFor();
+  // A bake is counted when it is cool. The list of today has − and + too, and
+  // the record stays in the list while the person counts.
+  const sesameToday = todayList
+    .getByRole("listitem")
+    .filter({ hasText: "Sesame financier" });
+  await sesameToday.getByText(/6 to waste/).waitFor();
+  const sesameLess = sesameToday.getByRole("button", {
+    name: /^One less Sesame financier, baked at /,
+  });
+  await sesameLess.focus();
+  await page.keyboard.press("Enter");
+  await sesameToday.getByText(/^Not saved yet, 7 to waste$/).waitFor();
+  await sesameToday.getByText(/^[0-9].*, 7 to waste$/).waitFor();
+  const cooled = (await writesOf()).at(-1);
+  if (
+    JSON.stringify(cooled.input) !==
+    JSON.stringify({ action: "correct", revision: 2, goodPieces: 5 })
+  )
+    throw new Error(`The late count is wrong: ${JSON.stringify(cooled)}.`);
+  if (!(await sesameLess.evaluate((node) => node === document.activeElement)))
+    throw new Error("The focus left the list of today after a count.");
+  await page
+    .getByRole("button", { name: "Baked 12 Sesame financier", exact: true })
+    .waitFor();
   await page.screenshot({ path: `${evidence}/bake-after.png`, fullPage: true });
-  await press("Undo 6 Sesame financier");
-  await todayList
-    .getByText("6 Sesame financier", { exact: true })
-    .waitFor({ state: "detached" });
+  await sesameToday
+    .getByRole("button", { name: /^Undo Sesame financier, baked at / })
+    .focus();
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Enter");
+  await sesameToday.waitFor({ state: "detached" });
+  if (
+    (await page.evaluate(() => document.activeElement?.textContent)) !==
+    "Baked today"
+  )
+    throw new Error("The focus left the list of today after an undo.");
   await productRow(oolongName)
     .getByText(/Enough\./)
     .waitFor();
+
+  // When Pantry does not answer, the page says how old its numbers are.
+  await setMode("down");
+  await press("Baked 12 Sesame financier");
+  await page
+    .getByRole("status")
+    .getByText(/Pantry does not answer\. These numbers are from /)
+    .waitFor();
+  await setMode("answer");
 
   // A phone, and a viewer who reads the numbers and has no control.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -512,7 +584,7 @@ async function verifyPortalInterface(page) {
     .getByRole("combobox", { name: "Authority of Main kitchen", exact: true })
     .waitFor();
   checks.push(
-    "The Bake tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
+    "The Bake tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, overwrites no count of another person, counts again later in the list of today, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer and how old its numbers are when Pantry does not answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
   );
 
   // The sidebar: nine entries, and the pages of an entry as tabs under its name.

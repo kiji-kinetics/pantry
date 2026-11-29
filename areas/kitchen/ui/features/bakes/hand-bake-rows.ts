@@ -1,9 +1,10 @@
-import type {
-  BakeBoard,
-  BakeHandRecordView,
-  BakeProposalView,
-  BakeStockLevelView,
-  HandBakeInput,
+import {
+  HAND_BAKE_FRESH_MS,
+  type BakeBoard,
+  type BakeHandRecordView,
+  type BakeProposalView,
+  type BakeStockLevelView,
+  type HandBakeInput,
 } from "@purin-labs/kitchen-control-api";
 
 /**
@@ -30,11 +31,6 @@ export type BakeRowView =
   | Readonly<{ kind: "enough" }>
   | Readonly<{ kind: "uncounted" }>;
 
-/**
- * The counter stock follows a bake after a moment. Until this age of its
- * newest bake, a product asks for no other one.
- */
-const FRESH_MS = 60_000;
 /** A write of another screen that is this old has lost its answer. */
 const LOST_MS = 8_000;
 
@@ -133,6 +129,11 @@ export type RowDraft = Readonly<{
   running: (recordId: string) => boolean;
   /** The record whose count the person changes now. */
   counting: string | null;
+  /**
+   * The records that the person changed in the list of today. They stay in
+   * that list: a button does not move to the row under a finger.
+   */
+  listed: ReadonlySet<string>;
   /** The person asked for one tray of a product at its level. */
   oneTray: boolean;
 }>;
@@ -178,7 +179,8 @@ export function bakeRowView(
   const newest = own.find(isRecorded);
   if (
     newest !== undefined &&
-    (now - newest.changedAt < FRESH_MS ||
+    !draft.listed.has(newest.recordId) &&
+    (now - newest.changedAt < HAND_BAKE_FRESH_MS ||
       draft.running(newest.recordId) ||
       draft.counting === newest.recordId)
   )
@@ -204,7 +206,8 @@ export function nextRowChange(
 ): number | null {
   const times = records
     .flatMap((record) => [
-      record.changedAt + (isUnsettledRecord(record) ? LOST_MS : FRESH_MS),
+      record.changedAt +
+        (isUnsettledRecord(record) ? LOST_MS : HAND_BAKE_FRESH_MS),
     ])
     .filter((time) => time > now);
   return times.length === 0 ? null : Math.min(...times);

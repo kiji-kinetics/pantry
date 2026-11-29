@@ -1,8 +1,9 @@
 import React from "react";
-import type {
-  BakeBoard,
-  BakeProposalView,
-  BakeStockLevelView,
+import {
+  HAND_BAKE_FRESH_MS,
+  type BakeBoard,
+  type BakeProposalView,
+  type BakeStockLevelView,
 } from "@purin-labs/kitchen-control-api";
 
 import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
@@ -32,7 +33,14 @@ import "./bakes.css";
  * side drawer, or on its Slack card; a rejection keeps its reason.
  */
 
-const REFRESH_MS = 15_000;
+/** A robot bake runs while a person looks at it. */
+const ROBOTS_REFRESH_MS = 15_000;
+/**
+ * A tablet on the counter stays on Bake all day, and each read starts the
+ * Organisation Actor. It is half of `HAND_BAKE_FRESH_MS`, so each screen sees
+ * a bake of another one before the Platform takes a second bake.
+ */
+const REFRESH_MS = HAND_BAKE_FRESH_MS / 2;
 
 const STATE_LABELS: Readonly<Record<BakeProposalView["state"], string>> = {
   waiting: "Waits",
@@ -62,7 +70,7 @@ export function BakesRoute(
     reload,
     retry,
   } = useLatestRead(read, {
-    everyMs: REFRESH_MS,
+    everyMs: chosen === "robots" ? ROBOTS_REFRESH_MS : REFRESH_MS,
     pauseWhenHidden: true,
   });
 
@@ -106,6 +114,7 @@ export function BakesRoute(
           organisationId={organisationId}
           board={board}
           arrivedAt={loaded.readAt}
+          stale={loaded.stale}
           reload={reload}
           openLevels={() => setChosen("levels")}
           openProposal={(id) => {

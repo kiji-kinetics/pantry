@@ -8,20 +8,25 @@ import {
  * The Bakes page of a shop with no robots, for the Kitchen preview:
  * `?page=bakes&scenario=hand`. It answers as the Platform does, and it can
  * hold an answer, lose one, or refuse a write as sold:
- *   window.bakePreview.mode = "answer" | "hold" | "lose" | "offline" | "sold"
+ *   window.bakePreview.mode =
+ *     "answer" | "hold" | "lose" | "offline" | "down" | "sold"
  *   window.bakePreview.release()   gives each held answer
  *   window.bakePreview.age(ms)     makes each record older
+ *   window.bakePreview.other(name, pieces)   another person corrects a bake
  *   window.bakePreview.writes      each write that the page sent
- * `lose` keeps the write and gives no answer; `offline` keeps nothing.
+ * `lose` keeps the write and gives no answer; `offline` keeps nothing; `down`
+ * answers no read and no write. A correction or an undo with an old revision
+ * is refused, as the Platform does.
  * `?role=viewer` reads the page as a viewer.
  */
 type PreviewWrite = Readonly<{ recordId: string; input: HandBakeInput }>;
 
 type BakePreview = {
-  mode: "answer" | "hold" | "lose" | "offline" | "sold";
+  mode: "answer" | "hold" | "lose" | "offline" | "down" | "sold";
   readonly writes: PreviewWrite[];
   release: () => void;
   age: (milliseconds: number) => void;
+  other: (productName: string, goodPieces: number) => void;
 };
 
 declare global {
@@ -65,6 +70,17 @@ const preview: BakePreview = {
   age: (milliseconds) => {
     older += milliseconds;
   },
+  other: (productName, goodPieces) => {
+    const record = [...records.values()].find(
+      (item) => item.productName === productName && item.state === "recorded",
+    );
+    if (record === undefined) throw new Error("No such preview record.");
+    write(record.recordId, {
+      action: "correct",
+      revision: record.revision,
+      goodPieces,
+    });
+  },
 };
 
 export function installBakePreview(): void {
@@ -77,12 +93,17 @@ export async function bakePreviewAnswer(
   path: string,
   body: unknown,
 ): Promise<Readonly<{ body: unknown; status: number }> | null> {
-  if (/\/bakes$/u.test(path)) return { body: board(), status: 200 };
+  const down = preview.mode === "down";
+  if (/\/bakes$/u.test(path)) {
+    if (down) throw new TypeError("Failed to fetch");
+    return { body: board(), status: 200 };
+  }
   const recordId = /\/bakes\/hand-records\/([^/]+)$/u.exec(path)?.[1];
   const input = parseHandBakeInput(body);
   if (recordId === undefined || input === null) return null;
   preview.writes.push({ recordId, input });
-  if (preview.mode === "offline") throw new TypeError("Failed to fetch");
+  if (down || preview.mode === "offline")
+    throw new TypeError("Failed to fetch");
   if (preview.mode === "sold")
     return {
       status: 409,
@@ -94,14 +115,30 @@ export async function bakePreviewAnswer(
       },
     };
   const record = write(recordId, input);
+  if (record === null)
+    return {
+      status: 409,
+      body: {
+        ok: false,
+        error: "bake_hand_record_stale",
+        message:
+          "Someone changed this bake after you read it. Nothing changed.",
+      },
+    };
   if (preview.mode === "lose") throw new TypeError("Failed to fetch");
   if (preview.mode === "hold")
     await new Promise<void>((resolve) => held.push(resolve));
   return { status: 200, body: { ok: true, changed: true, record } };
 }
 
-/** The Platform's record of a write: the same write again changes nothing. */
-function write(recordId: string, input: HandBakeInput): BakeHandRecordView {
+/**
+ * The Platform's record of a write, or null for an old revision. The same
+ * write again changes nothing.
+ */
+function write(
+  recordId: string,
+  input: HandBakeInput,
+): BakeHandRecordView | null {
   const known = records.get(recordId);
   const at = Date.now();
   let next: BakeHandRecordView;
@@ -126,7 +163,7 @@ function write(recordId: string, input: HandBakeInput): BakeHandRecordView {
       undone: null,
     };
   else if (known === undefined) throw new Error("No such preview record.");
-  else if (known.revision !== input.revision) next = known;
+  else if (known.revision !== input.revision) return null;
   else
     next = {
       ...known,

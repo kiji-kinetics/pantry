@@ -1,4 +1,5 @@
 import React from "react";
+import { Minus, Plus } from "lucide-react";
 import type {
   BakeBoard,
   BakeHandRecordView,
@@ -31,7 +32,7 @@ import "./bake-tab.css";
 /** Undo takes no press this soon after the row turned to baked. */
 const DOUBLE_TAP_MS = 500;
 
-type Pressed = Readonly<{ recordId: string; pieces: number }>;
+type Pressed = Readonly<{ recordId: string; pieces: number; at: number }>;
 
 export function BakeTab(
   props: Readonly<{
@@ -39,6 +40,8 @@ export function BakeTab(
     board: BakeBoard;
     /** When the board arrived, in the time of this screen. */
     arrivedAt: number;
+    /** The last read failed, so the board is an old one. */
+    stale: boolean;
     reload: () => Promise<void>;
     openLevels: () => void;
     openProposal: (proposalId: string) => void;
@@ -54,6 +57,9 @@ export function BakeTab(
     () => new Map(),
   );
   const [oneTray, setOneTray] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [listed, setListed] = React.useState<ReadonlySet<string>>(
     () => new Set(),
   );
   // The time of the Platform, so that a screen with a wrong clock reads the
@@ -82,10 +88,11 @@ export function BakeTab(
       new Map(current).set(level.inventoryItemId, {
         recordId: write.recordId,
         pieces,
+        at: now,
       }),
     );
     void hand.send(write).then((taken) => {
-      if (taken) chooseTray(level.inventoryItemId, false);
+      if (taken !== null) chooseTray(level.inventoryItemId, false);
     });
   };
 
@@ -105,6 +112,7 @@ export function BakeTab(
               record.inventoryItemId === level.inventoryItemId &&
               hand.counts.has(record.recordId),
           )?.recordId ?? null,
+        listed,
         oneTray: oneTray.has(level.inventoryItemId),
       },
       now,
@@ -113,6 +121,10 @@ export function BakeTab(
   const shown = new Set(rows.flatMap(({ view }) => recordOf(view) ?? []));
   const today = bakedToday(hand.records, shown, now);
   const mayBake = board.access.mayDecide;
+  const todayFocus = useKeptFocus<HTMLElement>(
+    today.map((record) => record.recordId).join(),
+    "h3",
+  );
 
   if (rows.length === 0)
     return (
@@ -135,6 +147,12 @@ export function BakeTab(
   return (
     <div className="bake-tab">
       <p className="bake-day">{dayText(now)}</p>
+      {props.stale ? (
+        <p className="bake-note" role="status">
+          Pantry does not answer. These numbers are from{" "}
+          {timeText(board.readAt)}.
+        </p>
+      ) : null}
       {mayBake ? null : (
         <p className="bake-note">
           Your role reads the bakes. An operator, an admin or the owner records
@@ -157,8 +175,14 @@ export function BakeTab(
         ))}
       </ul>
       {today.length === 0 ? null : (
-        <section className="bake-today" aria-labelledby="bake-today-title">
-          <h3 id="bake-today-title">Baked today</h3>
+        <section
+          className="bake-today"
+          aria-labelledby="bake-today-title"
+          {...todayFocus}
+        >
+          <h3 id="bake-today-title" tabIndex={-1}>
+            Baked today
+          </h3>
           <ul>
             {today.map((record) => (
               <TodayRecord
@@ -166,6 +190,9 @@ export function BakeTab(
                 record={record}
                 hand={hand}
                 mayBake={mayBake}
+                keep={() =>
+                  setListed((current) => new Set(current).add(record.recordId))
+                }
               />
             ))}
           </ul>
@@ -204,8 +231,22 @@ function problemOf(
   if (view.kind === "saving") return null;
   if (view.kind === "unknown")
     return hand.problem(view.write.recordId)?.text ?? UNKNOWN_END;
-  if (view.kind === "baked") return refusalOf(view.record.recordId, hand);
-  return pressed === undefined ? null : refusalOf(pressed.recordId, hand);
+  const ofPress =
+    pressed === undefined ? null : refusalOf(pressed.recordId, hand);
+  switch (view.kind) {
+    case "baked":
+      // A press that came after the bake on the row was refused for it.
+      return (
+        refusalOf(view.record.recordId, hand) ??
+        (pressed !== undefined && view.record.changedAt < pressed.at + 2_000
+          ? ofPress
+          : null)
+      );
+    case "enough":
+      return null;
+    default:
+      return ofPress;
+  }
 }
 
 /** A refusal changed nothing. A lost answer has the row that says so. */
@@ -227,7 +268,7 @@ type RowProps = Readonly<{
 
 function BakeRow(props: RowProps): React.ReactNode {
   const { level, view, problem } = props;
-  const focus = useRowFocus(view.kind);
+  const focus = useKeptFocus<HTMLLIElement>(view.kind, "button");
   return (
     <li className="bake-row" data-kind={view.kind} {...focus}>
       <div className="bake-row-main">
@@ -249,24 +290,28 @@ function BakeRow(props: RowProps): React.ReactNode {
 }
 
 /**
- * Keeps the focus in the row after a press: when the button that a person
- * pressed goes away, the first button of the row takes the focus.
+ * Keeps the focus in a row or a list after a press: when the button that a
+ * person pressed goes away with a change of `shown`, the first `target` inside
+ * takes the focus.
  */
-function useRowFocus(kind: BakeRowView["kind"]) {
-  const row = React.useRef<HTMLLIElement>(null);
+function useKeptFocus<Element extends HTMLElement>(
+  shown: string,
+  target: "button" | "h3",
+) {
+  const row = React.useRef<Element>(null);
   const inside = React.useRef(false);
   React.useLayoutEffect(() => {
     const element = row.current;
     if (element === null || !inside.current) return;
     if (element.contains(document.activeElement)) return;
-    element.querySelector("button")?.focus();
-  }, [kind]);
+    element.querySelector(target)?.focus();
+  }, [shown, target]);
   return {
     ref: row,
     onFocus: () => {
       inside.current = true;
     },
-    onBlur: (event: React.FocusEvent<HTMLLIElement>) => {
+    onBlur: (event: React.FocusEvent<Element>) => {
       const left = event.target;
       const to = event.relatedTarget;
       // A button that React takes away also loses the focus: then it is no
@@ -293,16 +338,8 @@ function detailText({ level, view, hand }: RowProps): string {
       return "";
     case "saving":
       return "Saving…";
-    case "baked": {
-      const { record } = view;
-      if (hand.running(record.recordId)) return "Saving…";
-      const count = hand.counts.get(record.recordId);
-      const wasted = wastedPieces(record, count ?? record.goodPieces);
-      const waste = wasted === 0 ? "" : `, ${wasted} to waste`;
-      return count === undefined || count === record.goodPieces
-        ? `Baked${waste}`
-        : `Not saved yet${waste}`;
-    }
+    case "baked":
+      return bakedText(view.record, hand, "Baked");
     case "todo": {
       const minutes = level.recipe?.bakeMinutes ?? null;
       const bakes =
@@ -316,6 +353,19 @@ function detailText({ level, view, hand }: RowProps): string {
     case "uncounted":
       return "The counter stock is not counted. Count it on the Stock page first.";
   }
+}
+
+/** What a recorded bake says: a write that runs, or its count and its waste. */
+function bakedText(
+  record: BakeHandRecordView,
+  hand: HandBakes,
+  saved: string,
+): string {
+  if (hand.running(record.recordId)) return "Saving…";
+  const count = hand.counts.get(record.recordId)?.pieces ?? record.goodPieces;
+  const wasted = wastedPieces(record, count);
+  const words = count === record.goodPieces ? saved : "Not saved yet";
+  return `${words}${wasted === 0 ? "" : `, ${wasted} to waste`}`;
 }
 
 function traysText(pieces: number, tray: number): string {
@@ -403,23 +453,31 @@ function RowControls(props: RowProps): React.ReactNode {
           name={name}
           hand={hand}
           mayBake={mayBake}
+          keep={null}
         />
       );
   }
 }
 
+/** − count + and Undo of one recorded bake, in its row or in the list of today. */
 function BakedControls(
   props: Readonly<{
     record: BakeHandRecordView;
     name: string;
     hand: HandBakes;
     mayBake: boolean;
+    /** Keeps a record of the list of today there while it changes. */
+    keep: (() => void) | null;
   }>,
 ): React.ReactNode {
-  const { record, name, hand, mayBake } = props;
+  const { record, name, hand, mayBake, keep } = props;
   const shownAt = React.useRef(Date.now());
   const busy = hand.running(record.recordId);
-  const count = hand.counts.get(record.recordId) ?? record.goodPieces;
+  const count = hand.counts.get(record.recordId)?.pieces ?? record.goodPieces;
+  const step = (by: 1 | -1): void => {
+    keep?.();
+    hand.count(record, by);
+  };
   const output = (
     <output className="bake-number bake-count" aria-live="polite">
       {count}
@@ -432,17 +490,17 @@ function BakedControls(
       <Button
         className="bake-step"
         aria-label={`One less ${name}`}
-        onClick={() => hand.count(record, -1)}
+        onClick={() => step(-1)}
       >
-        −
+        <Minus size="1em" strokeWidth={1.75} aria-hidden="true" />
       </Button>
       {output}
       <Button
         className="bake-step"
         aria-label={`One more ${name}`}
-        onClick={() => hand.count(record, 1)}
+        onClick={() => step(1)}
       >
-        +
+        <Plus size="1em" strokeWidth={1.75} aria-hidden="true" />
       </Button>
       <Button
         className="bake-button bake-undo"
@@ -451,7 +509,9 @@ function BakedControls(
         focusableWhenDisabled
         onClick={() => {
           // Undo stands where Baked stood, so a double tap reaches it.
-          if (Date.now() - shownAt.current > DOUBLE_TAP_MS) hand.undo(record);
+          if (Date.now() - shownAt.current <= DOUBLE_TAP_MS) return;
+          keep?.();
+          hand.undo(record);
         }}
       >
         Undo
@@ -466,10 +526,12 @@ function TodayRecord(
     record: BakeHandRecordView;
     hand: HandBakes;
     mayBake: boolean;
+    keep: () => void;
   }>,
 ): React.ReactNode {
   const { record, hand, mayBake } = props;
   const busy = hand.running(record.recordId);
+  const name = `${record.productName}, baked at ${timeText(record.recordedAt)}`;
   const sent = hand.unknown.get(record.recordId);
   const write =
     sent !== undefined && !isResolved(sent, record)
@@ -477,7 +539,6 @@ function TodayRecord(
       : isUnsettledRecord(record) && !busy
         ? writeOfRecord(record)
         : null;
-  const wasted = wastedPieces(record, record.goodPieces);
   const problem =
     write === null
       ? refusalOf(record.recordId, hand)
@@ -485,32 +546,30 @@ function TodayRecord(
   return (
     <li className="bake-today-row">
       <div className="bake-row-main">
-        <span>
-          {record.goodPieces} {record.productName}
-        </span>
+        <span>{record.productName}</span>
         {problem === null ? null : (
           <span className="bake-row-problem" role="alert">
             {problem}
           </span>
         )}
         <span className="bake-today-detail" aria-live="polite">
-          {busy
-            ? "Saving…"
-            : `${timeText(record.recordedAt)}${wasted === 0 ? "" : `, ${wasted} to waste`}`}
+          {bakedText(record, hand, timeText(record.recordedAt))}
         </span>
       </div>
-      {mayBake ? (
-        <Button
-          className="bake-today-button"
-          aria-label={`${write === null ? "Undo" : "Try again:"} ${record.goodPieces} ${record.productName}`}
-          disabled={busy}
-          focusableWhenDisabled
-          onClick={() =>
-            write === null ? hand.undo(record) : void hand.send(write)
-          }
-        >
-          {write === null ? "Undo" : "Try again"}
-        </Button>
+      {write === null ? (
+        <BakedControls {...props} name={name} />
+      ) : mayBake ? (
+        <div className="bake-row-controls">
+          <Button
+            className="bake-button"
+            aria-label={`Try again: ${name}`}
+            disabled={busy}
+            focusableWhenDisabled
+            onClick={() => void hand.send(write)}
+          >
+            Try again
+          </Button>
+        </div>
       ) : null}
     </li>
   );

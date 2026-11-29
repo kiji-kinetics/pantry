@@ -20,6 +20,9 @@ const MAX_PIECES = 10_000;
 export const UNKNOWN_END =
   "Pantry does not know yet if this was saved. Try again: it counts one time.";
 
+/** A count that the person gives, and the revision that they saw. */
+type Count = Readonly<{ pieces: number; revision: number }>;
+
 export type HandBakes = Readonly<{
   /** Each record in its newest form. */
   records: readonly BakeHandRecordView[];
@@ -29,10 +32,10 @@ export type HandBakes = Readonly<{
   problem: (
     recordId: string,
   ) => Readonly<{ text: string; unknown: boolean }> | null;
-  /** Sends a write. True when the Platform took it. */
-  send: (write: HandBakeWrite) => Promise<boolean>;
+  /** Sends a write. The record, when the Platform took it. */
+  send: (write: HandBakeWrite) => Promise<BakeHandRecordView | null>;
   /** The count that the person gives now, before it is sent. */
-  counts: ReadonlyMap<string, number>;
+  counts: ReadonlyMap<string, Count>;
   count: (record: BakeHandRecordView, by: 1 | -1) => void;
   undo: (record: BakeHandRecordView) => void;
 }>;
@@ -48,7 +51,7 @@ export function useHandBakes(
   const [unknown, setUnknown] = React.useState<
     ReadonlyMap<string, HandBakeWrite>
   >(() => new Map());
-  const [counts, setCounts] = React.useState<ReadonlyMap<string, number>>(
+  const [counts, setCounts] = React.useState<ReadonlyMap<string, Count>>(
     () => new Map(),
   );
   const save = useMutation(
@@ -77,7 +80,7 @@ export function useHandBakes(
   const timers = React.useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const setCount = React.useCallback(
-    (recordId: string, count: number | null) => {
+    (recordId: string, count: Count | null) => {
       const next =
         count === null
           ? withoutEntry(now.current.counts, recordId)
@@ -89,12 +92,12 @@ export function useHandBakes(
   );
 
   const send = React.useCallback(
-    async (write: HandBakeWrite): Promise<boolean> => {
+    async (write: HandBakeWrite): Promise<BakeHandRecordView | null> => {
       setUnknown((current) => withoutEntry(current, write.recordId));
       const outcome = await now.current.save.run(write.recordId, write);
       if (outcome.kind === "failed" && endIsUnknown(outcome.error))
         setUnknown((current) => withEntry(current, write.recordId, write));
-      return outcome.kind === "done";
+      return outcome.kind === "done" ? outcome.value : null;
     },
     [],
   );
@@ -110,24 +113,32 @@ export function useHandBakes(
       if (count === undefined || record === undefined) return;
       // A write of this record runs. Its end sends the count that is here then.
       if (now.current.save.state(recordId).kind === "running") return;
-      if (count === record.goodPieces) {
+      if (count.pieces === record.goodPieces) {
         setCount(recordId, null);
         return;
       }
+      // The revision of the first press: if another person changed the bake
+      // since then, the Platform refuses this count and it overwrites nothing.
       const taken = await send({
         recordId,
         input: {
           action: "correct",
-          revision: record.revision,
-          goodPieces: count,
+          revision: count.revision,
+          goodPieces: count.pieces,
         },
       });
       const latest = now.current.counts.get(recordId);
-      if (!taken || latest === undefined || latest === count) {
+      if (
+        taken === null ||
+        latest === undefined ||
+        latest.pieces === count.pieces
+      ) {
         // Saved, or the row shows the reason with the count of the Platform.
         setCount(recordId, null);
         return;
       }
+      // The person pressed again during the write, and saw its count.
+      setCount(recordId, { pieces: latest.pieces, revision: taken.revision });
       timers.current.set(
         recordId,
         setTimeout(() => void sendCount(recordId), COUNT_PAUSE_MS),
@@ -139,9 +150,15 @@ export function useHandBakes(
   const count = React.useCallback(
     (record: BakeHandRecordView, by: 1 | -1): void => {
       const { recordId } = record;
-      const shown = now.current.counts.get(recordId) ?? record.goodPieces;
+      const shown = now.current.counts.get(recordId) ?? {
+        pieces: record.goodPieces,
+        revision: record.revision,
+      };
       now.current.save.reset(recordId);
-      setCount(recordId, Math.min(MAX_PIECES, Math.max(0, shown + by)));
+      setCount(recordId, {
+        pieces: Math.min(MAX_PIECES, Math.max(0, shown.pieces + by)),
+        revision: shown.revision,
+      });
       clearTimeout(timers.current.get(recordId));
       timers.current.set(
         recordId,
