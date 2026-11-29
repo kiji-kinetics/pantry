@@ -403,8 +403,8 @@ selection and no capability.
   black sesame, ginger tea, the three financier stages and the café shift) and the
   `workflow_draft` room. They run on the kernel engine of `production-simulation`, not
   on `schedule.ts`, and share only the browser engine worker.
-- **Plan 24** owns physical bake runs, the Bakes page, `BakeRunActor`, dispatch and
-  receipts. The Three.js bakery does not show a physical run. **DEV-01** owns devices.
+- **Plan 24** owns physical bake runs, the Bakes page with its hand bakes, `BakeRunActor`,
+  dispatch and receipts. PRT-01 gives the views of that page. The Three.js bakery does not show a physical run. **DEV-01** owns devices.
 - **FND-09** owns the tool catalogue and the page effect protocol. **FND-05** owns the
   browser context and the reveal. **FND-10** owns rooms. **FND-07** owns labels.
   **COM-01** and **COM-02** own the entity plane.

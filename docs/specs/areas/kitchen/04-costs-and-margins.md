@@ -105,7 +105,11 @@ the agent enters is the value that the margins use.
 
 The measured waste uses the last 30 days (`WINDOW_DAYS`). It reads the `waste` and
 `damage` movements, the expired finished-good lots, and the planned and actual yield of
-the production batches.
+the production batches. It also counts the bakes that a person made by hand
+(`bake_hand_record`, Plan 24): the pieces that were planned and are not good count as
+wasted. They never entered the stock, so no movement of Commerce has them. All pieces of
+a hand bake count as produced, so that the percentage has the pieces made as its base. An
+undone bake counts as nothing.
 
 ### Lot costs from purchase invoices
 
@@ -135,7 +139,8 @@ the production batches.
   the orders that are not `cancelled` in the main currency, split into point-of-sale and
   online. It reads gross sales, the included tax, completed refunds, credits and price
   adjustments, and the units of each product. It also reads the production batches, the
-  finished-good waste, the supply losses and the supplier payable totals.
+  finished-good waste, the waste of the hand bakes, the supply losses and the supplier
+  payable totals.
 - `calculateBakeryPlanVsActuals` (`costs-actuals.ts`) compares the plan with these
   actuals. With orders, the mode is `orders_and_costs`; with none, it is
   `costs_and_waste_only`. It ranks the drivers of the margin gap: `lot_invoice`,

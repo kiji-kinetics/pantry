@@ -105,10 +105,10 @@ type check refuses a page without one. Page code loads on demand.
   `WorkspacePageHeading`). Each tab is a link to the address of its page, and the tab of
   the open page has `aria-current="page"`. A tab keeps the chat open, as a sidebar link
   does. The strip wraps on a wide page. At 720 px and below it is one row that scrolls,
-  with the open tab in view. The tabs inside a page are underlined text, so the two
-  levels look different. A product, order or supplier record and the Inbox head
-  themselves and show no tabs. The Agents page draws its own title and shows the tabs
-  alone.
+  with the open tab in view. The tabs inside a page are underlined text (`ViewTabs`, on
+  Bakes and on Purchasing), so the two levels look different. A product, order or
+  supplier record and the Inbox head themselves and show no tabs. The Agents page draws
+  its own title and shows the tabs alone.
 - **Sidebar foot.** The account (the avatar with the usage ring, the name and the mark
   for waiting permission requests) and the appearance control stand at the foot. The
   foot stays in view while the pages scroll.
@@ -186,8 +186,10 @@ or a link to the page of the work.
    the oven gets nothing. Each other person, and a proposal with no oven, gets **Open**,
    which opens Bakes. An approved proposal shows the mode and the state of its run, in the
    words of the Bakes page. Only a product whose counted stock is at its level is a muted
-   row with the number 0. A product below its level with no active proposal, or with no
-   count, shows no number and **Open**. The rows with something to do come first.
+   row with the number 0. A product of a robot kitchen that is below its level with no
+   active proposal, or a product with no count, shows no number and **Open**. A product
+   that a person bakes by hand shows the number of the Platform and **Bake**, which opens
+   Bakes: Today records no bake. The rows with something to do come first.
 2. **Order**: each ingredient and supply that is low or out, by the rule of the stock
    pages. The number is the quantity that fills the stock to its target, in the unit of
    the item. A row opens Purchasing. Products that are low or out are one last row, which
@@ -230,6 +232,35 @@ workspace is `configuring` or `activating`, the section is absent, and Today sho
 to it. The client can show a warning for a `delayed` source on an active workspace. The server sends only
 `current` or `unavailable`, so this warning does not appear. During a refresh, Today
 keeps the last answer and shows an updating notice.
+
+### Bakes
+
+The Bakes page of Kitchen has three views, as underlined text tabs. The open view is state
+of the page, so the page has one address.
+
+1. **Bake** is the first view. It has one row for each product with a stock level, and the
+   Platform gives the number to bake (`toBakePieces`). **Baked** records the planned count
+   at once. The row then shows the count with − and +, and **Undo**. One correction goes
+   out 1.5 seconds after the last press, or when the page hides. A row reads as baked only
+   from a record that the Platform gave. A save that fails stays in its row as an alert
+   with **Try again**, which sends the same record id and the same revision. A product at
+   its level shows **Bake one tray**. For 60 seconds after a bake, the row of its product
+   shows only the bake, because the counter stock follows the bake after a moment. After
+   that the bake is in the list **Baked today** with **Undo**. A product with an open or
+   approved proposal links to it and takes no hand bake. The page sends no count while a
+   write of the same record runs. Each press keeps the focus in its row. A viewer sees the
+   numbers and no control.
+2. **Stock levels** is the table of the levels. An admin sets a level in a side drawer. A
+   level names a recipe workflow and a kitchen, or neither: then a person bakes the
+   product by hand. A shop with no robot kitchen sees no such choice.
+3. **Robot bakes** holds the authority of each kitchen and the bake proposals. A shop with
+   no active gateway, no kitchen with an authority and no proposal does not see it.
+
+The sizes of Bake are for a tablet on the counter: the name is 32 px, the number 44 px, the
+detail 22 px and the button 96 px high. No number is larger than 44 px, and no weight is
+above 500. The layout follows the width of the list (a container query), so the page
+fits a landscape tablet, a portrait tablet and a phone of 390 px. The page reads again
+each 15 seconds while it is on screen.
 
 ### Appearance and preferences
 

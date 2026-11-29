@@ -276,6 +276,38 @@ State (21 November 2026, branch `plan-24-s56`, not released): built.
 | S5 | Shadow mode: the authority of each kitchen location, a shadow run that matches each observed move to its planned task, zero commands and zero stock changes | `workers/platform/tests/e2e/bake-shadow.test.ts` (artifact `output/plan-24/bake-shadow-journey.json`) |
 | S6 | Approval mode and faults: one hold for each uncertain outcome, settled with what a person saw; the revoke signal; stale data from a frozen cobot; the Slack run card with Pause; the over-bake risk from the recipe's grace time; no new dispatch for a run that does not watch the device. Exit gate: the declared café day two times | `workers/platform/tests/e2e/bake-faults.test.ts`, `bake-pause.test.ts`, `bake-approval-gate.test.ts`, `bake-cafe-day.test.ts` (artifacts `output/plan-24/bake-fault-*.json`, `bake-pause-*.json`, `bake-late-unload.json`, `bake-approval-gate.json`, `cafe-day.json`) |
 
+## Hand bakes — a person bakes with no robot
+
+State (29 November 2026, branch `hand-bakes`, not released): built.
+
+The first shop has one or two people and no gateway, oven or cobot. A stock level then names no
+recipe workflow and no kitchen (both null). A fall of its stock opens no proposal. The board gives
+the number to bake (`toBakePieces`), and a person records the bake on the Bakes page.
+
+- Records: the regional table `bake_hand_record` (`areas/kitchen/server/bakes/hand-records.ts`,
+  machine `bake_hand_record`). A command writes its intent first, then changes the counter stock
+  under the key `bake_<record id>_<revision>`, and then settles the row. A lost answer leaves the
+  row in `recording`, `correcting` or `undoing`, and the same request finishes it. One product has
+  at most one bake that is not settled when a new one is recorded.
+- Stock: `changeCounterStock` (`run-ports.ts`) raises or lowers the counter for a hand bake and for
+  the check of a bake run. It reads the receipt of the key before each attempt. Before this, the
+  check of a run whose answer was lost could not be repeated: Commerce refuses the key with another
+  merchant revision.
+- Refusals: when Commerce refuses a decrease because the pieces are sold, the record keeps its
+  count and takes the next revision. A product with an open or approved proposal refuses a record.
+- Waste: the pieces that were planned and are not good. Costs & margins counts them (KIT-04).
+- Role: an operator or a higher role, in `runBakeCommand`. A viewer gets the reason.
+- Agent: `bake_read` gives the number and the records. `bake_hand_record_propose` stages a card
+  that the person who asked confirms in the chat, through the store of `bake_stock_level_propose`.
+  The draft's mutation gives the record its id, so a confirmation again is the same bake. While
+  nobody knows the end, the card stays open and takes the same confirmation again. The agent does
+  not correct or undo a bake: each is one press on the row, with the count that the person sees.
+- Idle cost: no cron, alarm or poll on the server. An Organisation with no open page costs nothing.
+  One screen that stays open 12 hours a day costs at most $2.20 for 30 days, and it writes no row.
+- Patch: `workers/platform/scripts/plan-24-hand-bake-d1-patch.sql`, before the release.
+- Proof: `workers/platform/tests/e2e/hand-bake.test.ts` and the Bake step of
+  `scripts/frontend-foundation/portal-ui-journey.js`.
+
 ## Exit gate of the simulation phase — passed
 
 Passed on 21 November 2026 (see "Status").
