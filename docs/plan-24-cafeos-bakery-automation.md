@@ -102,7 +102,7 @@ Times are estimates in agent days.
 Exit: a sale below the level gives one proposal, not one for each sale. A second proposal waits
 until the first one ends.
 
-State (21 November 2026, branch `plan-24-s1`, not released): built.
+State (21 November 2026): built and released the same day (see "Status").
 
 - Records: the regional tables `bake_stock_level` and `bake_proposal`
   (`services/platform/src/kitchen/bakes/records.ts`, machine `bake_proposal`). Two partial unique
@@ -153,7 +153,7 @@ Exit: the gateway journey from Plan 85 runs with two simulated cobots behind the
 
 Exit: one approved bake runs to its end with two cobots, and the views agree on each task.
 
-State (21 November 2026, branch `plan-24-s4`, not released): built.
+State (21 November 2026): built and released the same day (see "Status").
 
 - Start: the approval of a proposal (Portal or Slack) starts the run (D1). The run compiles from
   the proposal, the recipe revision's bake time and the active devices at the kitchen: the first
@@ -192,7 +192,7 @@ State (21 November 2026, branch `plan-24-s4`, not released): built.
 
 Exit: a shadow run gives zero commands to a cobot and zero stock changes.
 
-State (21 November 2026, branch `plan-24-s56`, not released): built.
+State (21 November 2026): built and released the same day (see "Status").
 
 - Authority: each kitchen location has a mode, `shadow` or `approval`, in the regional table
   `bake_authority` (`kitchen/bakes/authority.ts`). A location with no row is in shadow mode. An
@@ -227,7 +227,7 @@ Each case is one E2E journey with its own outcome:
 Exit: no move without an approval, no duplicate move, and each uncertain outcome stops the next
 dispatch with one visible disposition.
 
-State (21 November 2026, branch `plan-24-s56`, not released): built.
+State (21 November 2026): built and released the same day (see "Status").
 
 - Disposition: the run's hold is the one visible disposition, on the Bakes page and on the run's
   Slack card. A person settles it with what they saw (`seen`: on the source shelf, on the tool, on
