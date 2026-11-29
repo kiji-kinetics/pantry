@@ -224,19 +224,22 @@ models:
   build the pinned bundle again. It also fails when the pinned `execution.json` is
   missing or differs from the pin, when a crate `.rs` file other than `main.rs` and
   `browser.rs` is not in the `controller_files` list of `build.rs`, and when a file
-  allows `unsafe_code` outside the modules `mj` and `browser`. It keeps in git each
-  bundle that a Platform test fixture names.
+  allows `unsafe_code` outside the modules `mj` and `browser`. Under Refactor 16
+  step 9B (D1 option d), it refuses any tracked engine bundle file in git, refuses
+  any bundle directory on disk missing from `repo-binaries.json`, and verifies that
+  each bundle named by a Platform test fixture is present in `repo-binaries.json`.
 - `pnpm lint:appliance-registry` refuses a generated list that differs from the table.
   `pnpm lint:journey-index` refuses a journey file with no row in
   `scripts/production-simulation/journeys.json`.
 - Large files are in the R2 bucket `pantry-repo-binaries-apac` (`repo-binaries.json`),
   not in git. For this subsystem, R2 holds the folders `assets/bakery-mujoco/`,
-  `assets/bakery-robots/`, `assets/bakery-rooms/`, `assets/bakery-living/` and
-  `docs/equipment/`. It also holds the two retained espresso runtime bundles of
-  `BAKERY_APPLIANCE_BUILDS` and two older execution bundles that journeys name. Git
-  keeps the runtime bundle of `BAKERY_BROWSER_BUNDLE`, its execution bundles, the
-  visuals and the fixture bundles. Run `node scripts/repo-binaries.mjs fetch` before a
-  Portal build, a Kitchen build or a physics journey.
+  `assets/bakery-robots/`, `assets/bakery-rooms/`, `assets/bakery-living/`,
+  `docs/equipment/`, and all runtime and execution bundles under
+  `apps/portal/public/bakery-physics/bundles/` and `executions/`. Git tracks no file
+  in `bundles/` or `executions/`, and keeps only the static 3D visuals under
+  `apps/portal/public/bakery-physics/visuals/`. Run
+  `node scripts/repo-binaries.mjs fetch` before a Portal build, a Kitchen build or a
+  physics journey.
 - A production upload of the Platform refuses a Portal build that lacks a bundle that
   a manifest names, or that has a changed file (`requirePhysicsBundles` in
   `scripts/check-physics-dist.mjs`, called by `scripts/run-worker.mjs`).
@@ -269,7 +272,7 @@ needs new native requests and recordings; an old recording is never reinterprete
 | Margins                    | `schemaVersion` 1                                                                                  | `limits.rs` `Margins`                                                                        |
 | Checkpoint envelope        | `schema` 1                                                                                         | `checkpoint.rs`                                                                              |
 | Appliance recording        | `bakery-appliance-recording`                                                                       | `appliance_run.rs`; `bakery-appliance-protocol.ts`                                           |
-| Execution manifest         | `schemaVersion` 1, protocol 5, cell checkpoint schema 4                                            | `execution-manifest.generated.ts`, `execution-bundle.ts`                                     |
+| Execution manifest         | `schemaVersion` 1, protocol 6, cell checkpoint schema 4                                            | `execution-manifest.generated.ts`, `execution-bundle.ts`                                     |
 
 - **Rust crate:** `crates/bakery-native` (`Cargo.toml`, `build.rs`, `src/`, `Dockerfile`,
   `README.md`). `src/native/` holds the three MuJoCo worlds: `transfer`, `appliance` and

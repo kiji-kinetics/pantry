@@ -14,13 +14,13 @@ the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
    ```
 
 3. Fetch the files that the Portal build needs from R2. They are in the R2
-   bucket `pantry-repo-binaries-apac`, not in git. The Kitchen physics bundles
-   that no pin names: a saved run can name any of them, so the Portal build
-   must hold all of them. The Kitchen models in `assets/`: the Portal type
-   check imports JSON files from `assets/bakery-mujoco` and
-   `assets/bakery-robots`. The fetch takes one path prefix, and it needs a
-   Wrangler sign-in, or `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and
-   `R2_ENDPOINT`:
+   bucket `pantry-repo-binaries-apac`, not in git. All Kitchen physics bundles
+   (`bundles/` and `executions/`) live in R2, so the Portal build needs this
+   fetch to include the pinned engine and every retained build. The Kitchen
+   models in `assets/`: the Portal type check imports JSON files from
+   `assets/bakery-mujoco` and `assets/bakery-robots`. The fetch takes one path
+   prefix, and it needs a Wrangler sign-in, or `R2_ACCESS_KEY_ID`,
+   `R2_SECRET_ACCESS_KEY` and `R2_ENDPOINT`:
 
    ```bash
    node scripts/repo-binaries.mjs fetch apps/portal/public/bakery-physics

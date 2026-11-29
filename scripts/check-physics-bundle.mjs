@@ -19,10 +19,11 @@
 // --check, about 0.3 s). A TypeScript edit after the build leaves a stale pin,
 // and before this check only the bakery CI job saw it.
 //
-// It also keeps in git each bundle that a Platform test fixture names. Both CI
-// jobs fetch the R2 files of repo-binaries.json first, so the rule is not a CI
-// need: it keeps those bundles in the clone, so that a Platform journey that
-// reads one needs no R2 fetch.
+// It also verifies Refactor 16 step 9B (D1 option d): git tracks no file in
+// `bundles/` or `executions/`, every bundle directory on disk is recorded in
+// `repo-binaries.json`, and every bundle named by a Platform test fixture is
+// present in `repo-binaries.json` so both CI jobs and local checkouts fetch it
+// through `node scripts/repo-binaries.mjs fetch`.
 //
 //   node scripts/check-physics-bundle.mjs
 import { execFileSync } from "node:child_process";
@@ -40,9 +41,9 @@ const RUNTIME_PIN =
   "packages/production-simulation/src/simulator/browser-physics-asset.ts";
 const REBUILD = [
   "Rebuild the bundles from the current source:",
-  "  node scripts/bakery-robots/build-browser.mjs <MuJoCo source> <new dir> --install-portal",
-  `  node scripts/production-simulation/build-execution-bundle.mjs ${PHYSICS}/bundles/<new runtime id> --install-portal`,
-  "Then commit the new bundle directories and pins (docs/evidence/bakery-browser-asset-bundles.md).",
+  "  node scripts/bakery-robots/build-browser.mjs <MuJoCo source> <new dir> --install-portal --upload",
+  `  node scripts/production-simulation/build-execution-bundle.mjs ${PHYSICS}/bundles/<new runtime id> --install-portal --upload`,
+  "Then commit repo-binaries.json, .gitignore and the updated pins (docs/specs/areas/kitchen/02-physics-and-equipment-models.md).",
 ].join("\n");
 
 const errors = [];
@@ -166,7 +167,14 @@ if (source !== pinned.bundle.controllerSourceHash)
   );
 
 // 4. Each runtime bundle that an execution manifest names is present and whole.
-const executions = readdirSync(join(root, PHYSICS, "executions"));
+const executionsDir = join(root, PHYSICS, "executions");
+if (!existsSync(executionsDir))
+  fail(
+    `${PHYSICS}/executions is missing. Run \`node scripts/repo-binaries.mjs fetch ${PHYSICS}\` first.`,
+  );
+const executions = readdirSync(executionsDir, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
 const named = new Map();
 for (const id of executions) {
   const path = join(PHYSICS, "executions", id, "execution.json");
@@ -237,9 +245,10 @@ if (errors.length === 0)
     );
   }
 
-// 6. A bundle that a Platform test fixture names stays in git. The edge
-// journeys read it from the Portal build. CI fetches the R2 files of
-// repo-binaries.json before the journeys; a bundle in git needs no fetch.
+// 6. All engine bundles live in R2 through repo-binaries.json (Refactor 16,
+// step 9B, D1 option d): git tracks no file in bundles/ or executions/, every
+// bundle directory on disk is recorded in repo-binaries.json, and every bundle
+// that a Platform test fixture names is present in repo-binaries.json.
 const FIXTURES = "workers/platform/tests/fixtures";
 const inR2 = new Set(
   Object.keys(
@@ -247,11 +256,42 @@ const inR2 = new Set(
       .folders ?? {},
   ).map((folder) => folder.replace(/\/$/u, "")),
 );
+const storageErrors = [];
+const trackedBundleFiles = execFileSync(
+  "git",
+  ["ls-files", `${PHYSICS}/bundles`, `${PHYSICS}/executions`],
+  { cwd: root, encoding: "utf8" },
+)
+  .split("\n")
+  .filter((path) => path !== "");
+if (trackedBundleFiles.length > 0)
+  storageErrors.push(
+    `git tracks ${trackedBundleFiles.length} engine bundle file(s) (first: ${trackedBundleFiles[0]}). Upload with \`node scripts/repo-binaries.mjs upload\` and untrack them (Refactor 16, step 9B).`,
+  );
+const bundlesDir = join(root, PHYSICS, "bundles");
+const runtimeIds = existsSync(bundlesDir)
+  ? readdirSync(bundlesDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+  : [];
+for (const id of runtimeIds) {
+  const folder = `${PHYSICS}/bundles/${id}`;
+  if (!inR2.has(folder))
+    storageErrors.push(
+      `${folder} is not in repo-binaries.json. Upload it with \`node scripts/repo-binaries.mjs upload ${folder}\`.`,
+    );
+}
+for (const id of executions) {
+  const folder = `${PHYSICS}/executions/${id}`;
+  if (!inR2.has(folder))
+    storageErrors.push(
+      `${folder} is not in repo-binaries.json. Upload it with \`node scripts/repo-binaries.mjs upload ${folder}\`.`,
+    );
+}
 const executionIds = new Set(executions);
 for (const folder of inR2)
   if (folder.startsWith(`${PHYSICS}/executions/`))
     executionIds.add(folder.slice(`${PHYSICS}/executions/`.length));
-const fixtureErrors = [];
 let fixtureBundles = 0;
 for (const file of readdirSync(join(root, FIXTURES), { recursive: true })) {
   if (!file.endsWith(".json")) continue;
@@ -260,28 +300,28 @@ for (const file of readdirSync(join(root, FIXTURES), { recursive: true })) {
     if (!executionIds.has(id)) continue;
     fixtureBundles += 1;
     const execution = `${PHYSICS}/executions/${id}`;
-    if (inR2.has(execution)) {
-      fixtureErrors.push(
-        `${FIXTURES}/${file} names execution bundle ${id.slice(0, 12)}, which repo-binaries.json keeps in R2. Keep it in git.`,
+    if (!inR2.has(execution)) {
+      storageErrors.push(
+        `${FIXTURES}/${file} names execution bundle ${id.slice(0, 12)}, which is missing from repo-binaries.json.`,
       );
       continue;
     }
     const runtime = JSON.parse(
       readFileSync(join(root, execution, "execution.json"), "utf8"),
     ).runtime.id;
-    if (inR2.has(`${PHYSICS}/bundles/${runtime}`))
-      fixtureErrors.push(
-        `${FIXTURES}/${file} names execution bundle ${id.slice(0, 12)}; its runtime bundle ${runtime.slice(0, 12)} is kept in R2. Keep it in git.`,
+    if (!inR2.has(`${PHYSICS}/bundles/${runtime}`))
+      storageErrors.push(
+        `${FIXTURES}/${file} names execution bundle ${id.slice(0, 12)}; its runtime bundle ${runtime.slice(0, 12)} is missing from repo-binaries.json.`,
       );
   }
 }
 
-if (errors.length > 0 || fixtureErrors.length > 0) {
-  for (const error of [...errors, ...fixtureErrors])
+if (errors.length > 0 || storageErrors.length > 0) {
+  for (const error of [...errors, ...storageErrors])
     console.error(`physics bundle: ${error}`);
   if (errors.length > 0) console.error(REBUILD);
   process.exit(1);
 }
 console.log(
-  `physics bundle: source ${source.slice(0, 12)} matches execution bundle ${pinned.bundle.id.slice(0, 12)} on runtime ${runtimePin.id.slice(0, 12)}; ${named.size} named runtime bundles present, ${hashed} pinned files hashed, ${fixtureBundles} fixture bundles in git`,
+  `physics bundle: source ${source.slice(0, 12)} matches execution bundle ${pinned.bundle.id.slice(0, 12)} on runtime ${runtimePin.id.slice(0, 12)}; ${named.size} named runtime bundles present, ${hashed} pinned files hashed, ${runtimeIds.length} runtimes and ${executions.length} executions in R2 (${fixtureBundles} fixture bundles)`,
 );

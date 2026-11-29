@@ -1,13 +1,14 @@
 # Refactor 16 — Satyr Kitchen physics: faster runs, one runtime, builds out of git
 
 Date: 2026-11-15.
-Status: in progress. Steps 1 to 7 and 11 to 15 are on `dev` (read again on 2026-11-28
-at `f6dd43ff`). The owner accepted D4 on 2026-11-28, and part 8A of step 8 is done on
-`dev` (PR 9): a saved run continues on the present engine. Part 8B (the removal of the
-old bundles) waits for a release. The owner accepted D7 on 2026-11-28, and its work is
-in part 8B. The owner accepted D6 on 2026-11-28, and step 10 is done on
-`refactor-16-step-10-headless-agent-runs`. The move of step 9B waits for D1, and the
-rest of step 16 waits for the next appliances. The plan was rewritten on 2026-11-15 after a second review. The findings
+Status: in progress. Steps 1 to 7, 9, 10 and 11 to 15 are done (Steps 1 to 7, 8A,
+10 and 11 to 15 are on `dev`; Step 9B is on `refactor-16-step-9b-r2-bundles`). The
+owner accepted D4 and D7 on 2026-11-28, and part 8A of step 8 is on `dev` (PR 9): a
+saved run continues on the present engine. Part 8B (the removal of the old bundles)
+waits for a release. The owner accepted D6 on 2026-11-28, and step 10 is on `dev`
+(PR 10). The owner accepted D1 option (d) on 2026-11-29, and step 9B moved all
+engine bundles to the private R2 bucket through `repo-binaries.json`. Only part 8B
+and the rest of step 16 remain. The plan was rewritten on 2026-11-15 after a second review. The findings
 come from a read-only review of the MuJoCo system on `dev` at `6fdcee0c3`, and from
 six read-only code reviews after it. "Checked" means that the code was read or the
 count was run at that commit. No journey reproduced a fault.
@@ -288,24 +289,24 @@ The phases are:
 4. **Reach and start:** steps 10 and 11.
 5. **Less code to keep:** steps 12 to 16.
 
-| Phase | Step | Scope                                                                  | Was                | Estimate   | Area owner        | Waits for           | Status                                                                              |
-| ----- | ---- | ---------------------------------------------------------------------- | ------------------ | ---------- | ----------------- | ------------------- | ----------------------------------------------------------------------------------- |
-| 1     | 1    | Repair the CI job; tie the source to the pinned bundle                 | Step 1             | 0.5 day    | Plan 70           | —                   | Done; the CI job passed on `dev`, 2026-11-27                                        |
-| 1     | 2    | Measure a step, then remove its waste                                  | A5, Step 5G        | 3 days     | Plans 42B and 70A | —                   | Done 2026-11-16; on `dev`                                                           |
-| 1     | 3    | Each cell runs alone to its next event                                 | A1                 | 5 days     | Plan 70A          | —                   | Done 2026-11-16; on `dev`                                                           |
-| 1     | 4    | Reuse a physics result                                                 | A2                 | 6 days     | Plan 70E          | —                   | Done 2026-11-16; on `dev`                                                           |
-| 2     | 5    | One runtime path                                                       | A4, Step 4         | 6 days     | Plan 70E          | —                   | Done 2026-11-17; on `dev`                                                           |
-| 2     | 6    | One safe MuJoCo core in Rust                                           | Step 5A–5F         | 5–6 days   | Plans 42B and 70A | D2 (6F)             | Done 2026-11-17; on `dev`                                                           |
-| 2     | 7    | Check each operation against the robot's limits                        | A6                 | 4 days     | Plan 70           | —                   | Done 2026-11-17; on `dev`                                                           |
-| 3     | 8    | A saved run does not pin a build                                       | A3                 | 4 days     | Plan 70B          | —                   | 8A done 2026-11-28 on `dev` (PR 9); 8B waits for a release                          |
-| 3     | 9    | Engine builds and captures out of git; clean build path                | Step 2             | 2–3 days   | Plan 70B, R10 0B  | D1                  | 9A done 2026-11-17; 9B: the code is done, the move waits for D1; 9C done by Plan 92 |
-| 4     | 10   | The agent runs a schedule with no open browser                         | A7                 | 5 days     | Plan 81           | —                   | Done 2026-11-28 on `refactor-16-step-10-headless-agent-runs`                        |
-| 4     | 11   | A smaller start                                                        | A10, Step 4 (part) | 4 days     | Plan 70E          | —                   | Done 2026-11-17; on `dev`                                                           |
-| 5     | 12   | One appliance registry                                                 | Step 3A            | 2 days     | Plan 60A          | —                   | Done 2026-11-17; on `dev`                                                           |
-| 5     | 13   | One scene host; playback outside React state                           | Step 6             | 4 days     | Plans 42 and 84   | Step 5              | Done 2026-11-17; on `dev`                                                           |
-| 5     | 14   | A journey index and a wider ratchet                                    | Step 8             | 1.5 days   | Plan 70           | —                   | Done 2026-11-17; on `dev`                                                           |
-| 5     | 15   | Recipe appliance physics: show its report, then appliance work as data | A8, Step 7         | 3 + 3 days | Plan 84           | —                   | Done; 15A 2026-11-17, 15B and 15C 2026-11-28 (PR 8)                                 |
-| 5     | 16   | Builders as data                                                       | A9, Step 3B        | 8–10 days  | Plan 60A          | The next appliances | Partly done by the appliance fleet work of 2026-11-23; the rest waits               |
+| Phase | Step | Scope                                                                  | Was                | Estimate   | Area owner        | Waits for           | Status                                                                  |
+| ----- | ---- | ---------------------------------------------------------------------- | ------------------ | ---------- | ----------------- | ------------------- | ----------------------------------------------------------------------- |
+| 1     | 1    | Repair the CI job; tie the source to the pinned bundle                 | Step 1             | 0.5 day    | Plan 70           | —                   | Done; the CI job passed on `dev`, 2026-11-27                            |
+| 1     | 2    | Measure a step, then remove its waste                                  | A5, Step 5G        | 3 days     | Plans 42B and 70A | —                   | Done 2026-11-16; on `dev`                                               |
+| 1     | 3    | Each cell runs alone to its next event                                 | A1                 | 5 days     | Plan 70A          | —                   | Done 2026-11-16; on `dev`                                               |
+| 1     | 4    | Reuse a physics result                                                 | A2                 | 6 days     | Plan 70E          | —                   | Done 2026-11-16; on `dev`                                               |
+| 2     | 5    | One runtime path                                                       | A4, Step 4         | 6 days     | Plan 70E          | —                   | Done 2026-11-17; on `dev`                                               |
+| 2     | 6    | One safe MuJoCo core in Rust                                           | Step 5A–5F         | 5–6 days   | Plans 42B and 70A | D2 (6F)             | Done 2026-11-17; on `dev`                                               |
+| 2     | 7    | Check each operation against the robot's limits                        | A6                 | 4 days     | Plan 70           | —                   | Done 2026-11-17; on `dev`                                               |
+| 3     | 8    | A saved run does not pin a build                                       | A3                 | 4 days     | Plan 70B          | —                   | 8A done 2026-11-28 on `dev` (PR 9); 8B waits for a release              |
+| 3     | 9    | Engine builds and captures out of git; clean build path                | Step 2             | 2–3 days   | Plan 70B, R10 0B  | —                   | Done 2026-11-29 (9A 2026-11-17; 9B under D1d 2026-11-29; 9C by Plan 92) |
+| 4     | 10   | The agent runs a schedule with no open browser                         | A7                 | 5 days     | Plan 81           | —                   | Done 2026-11-29; on `dev` (PR 10)                                       |
+| 4     | 11   | A smaller start                                                        | A10, Step 4 (part) | 4 days     | Plan 70E          | —                   | Done 2026-11-17; on `dev`                                               |
+| 5     | 12   | One appliance registry                                                 | Step 3A            | 2 days     | Plan 60A          | —                   | Done 2026-11-17; on `dev`                                               |
+| 5     | 13   | One scene host; playback outside React state                           | Step 6             | 4 days     | Plans 42 and 84   | Step 5              | Done 2026-11-17; on `dev`                                               |
+| 5     | 14   | A journey index and a wider ratchet                                    | Step 8             | 1.5 days   | Plan 70           | —                   | Done 2026-11-17; on `dev`                                               |
+| 5     | 15   | Recipe appliance physics: show its report, then appliance work as data | A8, Step 7         | 3 + 3 days | Plan 84           | —                   | Done; 15A 2026-11-17, 15B and 15C 2026-11-28 (PR 8)                     |
+| 5     | 16   | Builders as data                                                       | A9, Step 3B        | 8–10 days  | Plan 60A          | The next appliances | Partly done by the appliance fleet work of 2026-11-23; the rest waits   |
 
 ### Step 1 — Repair the CI job (F4, F5)
 
@@ -562,6 +563,13 @@ State on `dev`, 2026-11-28:
   history.
 - CI has a read-only R2 key since Plan 92. The reason for option (b) of D1 is gone.
 
+Result on `refactor-16-step-9b-r2-bundles`, 2026-11-29
+([evidence](evidence/refactor-16/step-9b.md)): the owner accepted D1 option (d). All
+remaining 8 runtime bundles and 14 execution bundles were uploaded to the private R2
+bucket `pantry-repo-binaries-apac` through `repo-binaries.json` (67 unique files,
+134.9 MiB) and untracked from git. Git now tracks 0 files in `bundles/` and
+`executions/`, and `pnpm lint:physics-bundle` enforces that invariant.
+
 ### Step 10 — The agent runs a schedule with no open browser (F26)
 
 This step waits for D6 and step 4. Plan 81 owns the tool.
@@ -709,7 +717,8 @@ simulator. Each Rust step is one engine release.
   - 2026-11-28: CI has a read-only R2 key since Plan 92. A fourth option exists:
     (d) all bundles in the private bucket, through `repo-binaries.json`, with no
     public address and no new secret. It is the recommendation now. Cost: about 0.5
-    day. The deploy guard and the fetch exist (step 9B).
+    day. The deploy guard and the fetch exist (step 9B). **Accepted by the owner on
+    2026-11-29: option (d).** Step 9B is done on `refactor-16-step-9b-r2-bundles`.
 - **D2. Substeps for models of 0.5 ms and 1 ms** (the open decision of Plan 70A).
   - Recommendation: admit a whole number of substeps, with events and checkpoints
     on the 2 ms tick. The station cells already step in this way. Cost: 0.5 day for
@@ -729,8 +738,8 @@ simulator. Each Rust step is one engine release.
   days. The other choice is to stop work on it. Default with no answer: parts 15B and
   15C hold. **Closed on 2026-11-28:** parts 15B and 15C are on `dev` (PR 8).
 - **D6. Server runs for the agent (step 10).** Recommendation: yes, after step 4.
-  Default with no answer: no. **Accepted by the owner on 2026-11-28;** step 10 is
-  done on `refactor-16-step-10-headless-agent-runs`.
+  Default with no answer: no. **Accepted by the owner on 2026-11-28;** step 10 is on
+  `dev` (PR 10).
 - **D7. Saved espresso rehearsals (part 8B).** A rehearsal save on the Linea or Eagle
   page continues only on the runtime bundle that made it. It holds one checkpoint and
   no command history. This rule keeps one runtime bundle (about 33 MB) for each engine
