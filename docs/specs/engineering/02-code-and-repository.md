@@ -38,10 +38,13 @@ no agent tool.
 - `repo-binaries.json` is the manifest in git. `files` maps a path to its SHA-256 and
   size. `folders` maps a folder (a key with a final `/`) to the same data for each file.
 - The manifest names the Kitchen models in `assets/`, the manuals in `docs/equipment`,
-  some physics bundles that no pin names, and large brand and evidence files.
-- Git keeps the pinned runtime bundle, the pinned execution bundle and each bundle that
-  a Platform test fixture names. `pnpm lint:physics-bundle` refuses a fixture that names
-  an execution bundle in R2, or an execution bundle whose runtime bundle is in R2.
+  all Kitchen physics runtime and execution bundles under
+  `apps/portal/public/bakery-physics/`, and large brand and evidence files.
+- Git tracks no file in `apps/portal/public/bakery-physics/bundles/` or `executions/`,
+  and keeps only the static 3D visuals. `pnpm lint:physics-bundle` refuses any tracked
+  engine bundle file in git, refuses any bundle directory on disk missing from
+  `repo-binaries.json`, and checks that fixture-named bundles are present in
+  `repo-binaries.json`.
 
 Run `node scripts/repo-binaries.mjs fetch` after a clone, and before a Portal build, a
 Kitchen build or the E2E suite. To add a large file, run `upload`, not `git add`.
