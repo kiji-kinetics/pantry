@@ -14,18 +14,27 @@ import {
   type WorkListContent,
   type WorkListRow,
 } from "@purin-labs/ui/index";
-import { commerceEntityAttributeValue } from "./entity-plane/entity-attribute-columns";
+import {
+  commerceEntityAttributeValue,
+  findEntityAttribute,
+} from "./entity-plane/entity-attribute-columns";
 import { commerceEntityName } from "./entity-plane/entity-plane-shared";
 
 /**
  * The Pack and ship block of the Today page: the customer orders that are not
- * fulfilled and not cancelled, by the rule of the Orders page. A row opens the
- * order. With more orders than the block shows, the last row opens Orders.
+ * fulfilled and not cancelled. The oldest order comes first, because it waited
+ * longest. A row opens the order. With more orders than the block shows, the
+ * last row opens Orders.
+ *
+ * A page of the list comes newest first, and only the engine can sort it by
+ * the placed time (Shopify cannot). So the block reads one page and sorts it
+ * here: with more than 50 open orders, the oldest are only on Orders.
  *
  * The block reads again each minute while the page is on screen.
  */
 
 const REFRESH_MS = 60_000;
+const READ_ORDERS = 50;
 const SHOWN_ORDERS = 8;
 
 export function TodayOrders(
@@ -40,7 +49,7 @@ export function TodayOrders(
     () =>
       readCommerceGraph(
         organisationId,
-        openOrdersPageQuery({ limit: SHOWN_ORDERS, cursor: null }),
+        openOrdersPageQuery({ limit: READ_ORDERS, cursor: null }),
       ),
     [organisationId],
   );
@@ -64,8 +73,11 @@ function ordersContent(
 ): WorkListContent {
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
-  const rows = loaded.value.entities.map(orderRow.bind(null, orderHref));
-  if (loaded.value.nextCursor !== null)
+  const orders = [...loaded.value.entities].sort(byPlacedTime);
+  const rows = orders
+    .slice(0, SHOWN_ORDERS)
+    .map(orderRow.bind(null, orderHref));
+  if (orders.length > SHOWN_ORDERS || loaded.value.nextCursor !== null)
     rows.push({
       id: "more",
       title: "More open orders",
@@ -76,6 +88,18 @@ function ordersContent(
       problem: null,
     });
   return { kind: "ready", rows };
+}
+
+/** Oldest first. An order with no placed time comes after the others. */
+function byPlacedTime(left: CommerceEntity, right: CommerceEntity): number {
+  return placedTime(left) - placedTime(right);
+}
+
+function placedTime(entity: CommerceEntity): number {
+  const value = findEntityAttribute(entity, "placed_at")?.value;
+  return value?.kind === "timestamp"
+    ? Date.parse(value.value)
+    : Number.MAX_SAFE_INTEGER;
 }
 
 function orderRow(

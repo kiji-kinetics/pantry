@@ -192,9 +192,11 @@ or a link to the page of the work.
    pages. The number is the quantity that fills the stock to its target, in the unit of
    the item. A row opens Purchasing. Products that are low or out are one last row, which
    opens Products.
-3. **Pack and ship**: the customer orders that are not fulfilled and not cancelled, eight
-   at most, each with its state, its total and its time. A row opens the order. With more
-   orders, a last row opens Orders.
+3. **Pack and ship**: the customer orders that are not fulfilled and not cancelled, the
+   oldest first and eight at most, each with its state, its total and its time. A row opens
+   the order. With more orders, a last row opens Orders. Today reads one page of 50 orders
+   and sorts it, because the Shopify read cannot sort by the placed time. With more than 50
+   open orders, the oldest are only on Orders.
 4. **Problems**: the commerce actions in the ledger that wait for a person or need
    recovery (the states `proposed`, `approval_requested`, `signed`, `failed` and
    `indeterminate`, with the urgent items first, then the newest), then the blockers from

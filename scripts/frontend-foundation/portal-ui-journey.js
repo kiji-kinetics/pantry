@@ -224,6 +224,14 @@ async function verifyPortalInterface(page) {
   ) {
     throw new Error("Today exceeds the narrow viewport.");
   }
+  // The read answers newest first; the order that waits longest is on top.
+  const firstOrder = await page
+    .getByRole("region", { name: "Pack and ship", exact: true })
+    .getByRole("listitem")
+    .first()
+    .innerText();
+  if (!firstOrder.includes("Order #1048"))
+    throw new Error(`The oldest open order is not first: ${firstOrder}.`);
   // A low product with no proposal is work to look at, not "nothing to bake".
   const sesame = bake
     .getByRole("listitem")

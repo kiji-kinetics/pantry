@@ -162,23 +162,26 @@ function order(
   };
 }
 
-/** The open orders, read when the page reads them, so the scenario is set. */
+/**
+ * The open orders, newest first as the engine answers them. Read when the
+ * page reads them, so the scenario is set.
+ */
 function openOrders(): readonly unknown[] {
   return state.scenario !== "quiet"
     ? [
         order(
-          "ord_1048",
-          "Order #1048",
-          "paid",
-          "2026-11-22T23:40:00.000Z",
-          5040,
-        ),
-        order(
           "ord_1051",
           "Order #1051",
-          "paid",
+          "fulfillment_pending",
           "2026-11-23T01:15:00.000Z",
           2520,
+        ),
+        order(
+          "ord_1048",
+          "Order #1048",
+          "fulfillment_pending",
+          "2026-11-22T23:40:00.000Z",
+          5040,
         ),
       ]
     : [];
