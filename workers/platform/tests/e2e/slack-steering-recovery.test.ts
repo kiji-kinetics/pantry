@@ -1,11 +1,7 @@
 import { runInDurableObject } from "cloudflare:test";
-import { fixtureDatabase } from "./organisation-database";
-import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@purin-labs/std";
 
-import { listPlacementActorRegistryEntries } from "@purin-labs/actor-runtime/actors/actor-registry";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
 import {
   DISCOVER_INTEGRATION_LIST,
   countCalls,
@@ -18,9 +14,13 @@ import {
   sendThreadMessage,
   startScriptTurn,
 } from "./durable-codemode-journey-support";
-import { readReceipt, readSteeredReplies } from "./slack-follow-up-support";
 import {
-  ORGANISATION_ID,
+  connectorOf,
+  readReceipt,
+  readSteeredReplies,
+  readSteeringStates,
+} from "./slack-follow-up-support";
+import {
   ROOT_TS,
   threadAndText,
   userMessageContaining,
@@ -256,20 +256,6 @@ function losePiSubmission(_actor: unknown, ctx: DurableObjectState): void {
   ctx.storage.sql.exec("DELETE FROM submissions");
 }
 
-function readSteeringStates(
-  _actor: unknown,
-  ctx: DurableObjectState,
-): string[] {
-  return ctx.storage.sql
-    .exec<{ state: string }>(
-      "SELECT state FROM session_turn_steering_input ORDER BY admitted_at",
-    )
-    .toArray()
-    .map(function state(row) {
-      return row.state;
-    });
-}
-
 function countHistoryEntries(
   text: string,
   _actor: unknown,
@@ -299,18 +285,4 @@ function isToolMessage(message: unknown): boolean {
 
 function isUserMessage(message: unknown): boolean {
   return isRecord(message) && message.role === "user";
-}
-
-async function connectorOf() {
-  const entries = await listPlacementActorRegistryEntries({
-    db: fixtureDatabase(),
-    organisationId: ORGANISATION_ID,
-    placementEpoch: 1,
-  });
-  if (!entries.ok) throw new Error(entries.error.code);
-  const entry = entries.value.find(function isConnector(candidate) {
-    return candidate.identity.objectKind === "connector";
-  });
-  if (entry === undefined) throw new Error("Connector registry entry missing");
-  return actorStub(env.CONNECTOR, entry.physicalObjectName, entry.placement);
 }

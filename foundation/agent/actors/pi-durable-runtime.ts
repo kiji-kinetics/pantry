@@ -189,6 +189,8 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
   private answerFlushedAt = 0;
   private database: AcceptanceDatabase | null = null;
   private readonly fault = Promise.withResolvers<never>();
+  /** The turn had a whole answer when its last steering input was placed. */
+  private answeredBeforeSteering = false;
   /** Steering inputs that reached Pi after the run ended. */
   private readonly steeringAfterRun = new Set<string>();
   private cancellationRequested = false;
@@ -705,6 +707,12 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       throw new Error("Steering input placed outside its turn's run");
     }
     markSteeringInputPlaced(sql, sessionId, inputId);
+    // The answer before the reply is not the answer to it: a request for the
+    // reply that fails must not end the turn as answered.
+    if (this.finalResponse !== null) {
+      this.finalResponse = null;
+      this.answeredBeforeSteering = true;
+    }
     return admitted;
   }
   private unplacedSteering() {
@@ -887,13 +895,17 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
         // Its history ends with a failure note, so the next turn of the
         // Session sees the request and goes on. A reply that ended without
         // its answer for another reason, such as one cut off at its length
-        // limit, ends with a notice like a stopped turn.
+        // limit, ends with a notice like a stopped turn. So does a steering
+        // input whose request failed after the turn had answered: a failed
+        // turn would lose that answer.
         if (response === null) {
-          if (this.providerFailed) {
+          if (this.providerFailed && !this.answeredBeforeSteering) {
             await this.acceptFailureNote();
             throw new Error("Native turn has no accepted final response");
           }
-          notice = UNFINISHED_ANSWER_NOTICE;
+          notice = this.providerFailed
+            ? UNANSWERED_STEERING_NOTICE
+            : UNFINISHED_ANSWER_NOTICE;
         } else
           finalMessage = this.answerText === "" ? response : this.answerText;
       }
@@ -1090,6 +1102,8 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
 const STEERING_ENTRY_KIND = "pantry.steer";
 const UNFINISHED_ANSWER_NOTICE =
   "Sous Chef could not finish this answer. Ask again to continue.";
+const UNANSWERED_STEERING_NOTICE =
+  "The model provider failed before Sous Chef answered your last message. Ask again to continue.";
 const PROVIDER_FAILURE_NOTE =
   "The model provider failed, so Sous Chef could not complete this request.";
 

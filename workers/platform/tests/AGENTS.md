@@ -156,6 +156,11 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   loss of the Session Actor: a turn that resumes places it once, and a turn
   that cannot resume reports it as withdrawn, so the reply returns to the
   Connector queue and does not stay parked (Refactor 15).
+- `e2e/slack-steer-failed-reply.test.ts` follows a reply that joins a turn
+  while the model writes its answer, when the model then fails on the reply:
+  the thread keeps the answer and says that the reply got none, and the next
+  message reads the reply. A journey that steers waits with `replyQueued`: the
+  Connector's record of the reply comes before the Session has it.
 - `e2e/provider-removed-access.test.ts` follows Shopify's `app/uninstalled`
   and Stripe's `account.application.deauthorized` to the credential
   revocation: the account, its connection, its webhooks and its Vault secret

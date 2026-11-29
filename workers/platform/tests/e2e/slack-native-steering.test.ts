@@ -8,6 +8,7 @@ import {
   connectorOf,
   readReceipt,
   readSteeredReplies,
+  replyQueued,
 } from "./slack-follow-up-support";
 import {
   ROOT_TS,
@@ -74,13 +75,12 @@ async function slackSteeringJourney(test: TestContext): Promise<void> {
   await model.firstStarted.promise;
   const connector = await connectorOf(fixture.connectorId);
 
-  // The reply joins the running turn and leaves the queue.
+  // The reply leaves the queue, and the running turn admits it.
   await sendSlack(REPLY_EVENT, "1787500000.000002", REPLY_TEXT);
-  await expect
-    .poll(() => runInDurableObject(connector, readSteeredReplies), {
-      timeout: 15_000,
-    })
-    .toEqual([REPLY_EVENT]);
+  await replyQueued();
+  expect(await runInDurableObject(connector, readSteeredReplies)).toEqual([
+    REPLY_EVENT,
+  ]);
   model.releaseFirst.resolve();
 
   await expect

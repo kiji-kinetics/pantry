@@ -1,3 +1,5 @@
+import { runInDurableObject } from "cloudflare:test";
+import { expect } from "vitest";
 import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { isRecord } from "@purin-labs/std";
@@ -78,6 +80,44 @@ export function readSteeredReplies(
     });
 }
 
+/**
+ * The Session's states of the steering replies. The Connector's record comes
+ * first, as an intent: only the Session's record says that the turn has the
+ * reply.
+ */
+export function readSteeringStates(
+  _actor: unknown,
+  ctx: DurableObjectState,
+): string[] {
+  return ctx.storage.sql
+    .exec<{ state: string }>(
+      "SELECT state FROM session_turn_steering_input ORDER BY admitted_at",
+    )
+    .toArray()
+    .map(function state(row) {
+      return row.state;
+    });
+}
+
+/** The Session Actor of the journey's Organisation. */
+async function sessionOf() {
+  const entry = (await registryEntries()).find(function isSession(candidate) {
+    return candidate.identity.objectKind === "session";
+  });
+  if (entry === undefined) throw new Error("Session registry entry missing");
+  return actorStub(env.SESSION, entry.physicalObjectName, entry.placement);
+}
+
+/** Waits until the running turn holds the reply for its next boundary. */
+export async function replyQueued(): Promise<void> {
+  const session = await sessionOf();
+  await expect
+    .poll(() => runInDurableObject(session, readSteeringStates), {
+      timeout: 15_000,
+    })
+    .toEqual(["queued"]);
+}
+
 /** How the Connector settled the work of one Slack event, if it did. */
 export function readReceipt(
   eventId: string,
@@ -108,17 +148,14 @@ export async function registryEntries(): Promise<
 }
 
 /** The Connector Actor with this logical id. */
-export async function connectorOf(connectorId: string) {
+export async function connectorOf(connectorId?: string) {
   const entry = (await registryEntries()).find(function isConnector(candidate) {
     return (
       candidate.identity.objectKind === "connector" &&
-      candidate.identity.logicalObjectId === connectorId
+      (connectorId === undefined ||
+        candidate.identity.logicalObjectId === connectorId)
     );
   });
   if (entry === undefined) throw new Error("Connector registry entry missing");
-  return actorStub(
-    env.CONNECTOR,
-    entry.physicalObjectName,
-    entry.placement,
-  );
+  return actorStub(env.CONNECTOR, entry.physicalObjectName, entry.placement);
 }

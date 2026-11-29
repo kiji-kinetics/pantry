@@ -239,6 +239,8 @@ OpenRouter route of Purin AI goes direct.
   stores no event.
 - `steer` adds a message from the requester of the turn. The result is `queued` or
   `refused` (`turn_not_running`, `steering_unsupported`). A transient runtime refuses.
+  An answer before the message is not the answer to it. If the model provider then fails,
+  the turn keeps that answer and ends as `partial` with a notice.
 - `stopAtNextStep` ends a turn before its next model call. `cancel` marks the turn as
   cancelled and aborts the Pi run. A closed runtime answers `cancel` with success.
 - Pi compacts a long transcript in the turn. Background compaction is off.
