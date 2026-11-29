@@ -10,6 +10,7 @@ import { unstable_readConfig } from "wrangler";
 
 import { commerceFixtureWorkerArtifact } from "./tests/commerce-fixture-worker";
 import { shopGatewayAdapters } from "./tests/shop-gateway-adapters";
+import { ShardByTime } from "./tests/e2e-shards";
 import { writeJourneyArtifact } from "./tests/journey-artifacts";
 import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
 
@@ -148,7 +149,7 @@ export default defineConfig({
     include: ["tests/e2e/**/*.test.ts"],
     // In this order: the module pack serves the imports of the second file.
     setupFiles: ["./tests/e2e/module-pack-client.ts", "./tests/e2e/setup.ts"],
-    sequence: { setupFiles: "list" },
+    sequence: { setupFiles: "list", sequencer: ShardByTime },
     fileParallelism: false,
     retry: 0,
     testTimeout: 30_000,
