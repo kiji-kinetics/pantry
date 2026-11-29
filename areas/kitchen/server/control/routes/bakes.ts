@@ -3,19 +3,22 @@ import {
   parseBakeDecisionInput,
   parseBakeRunActionInput,
   parseBakeStockLevelInput,
+  parseHandBakeInput,
   type BakeRunActionInput,
+  type HandBakeInput,
 } from "@purin-labs/kitchen-control-api";
 import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
 import type { Env } from "@purin-labs/kernel/env";
-import {
-  mayDecideBakes,
-  type BakeCommand,
-  type BakeCommandOutcome,
-  type BakeMemberRole,
+import type {
+  BakeCommand,
+  BakeCommandOutcome,
+  HandBakeCommand,
 } from "../../bakes/commands";
 import { setBakeAuthority } from "../../bakes/authority";
+import { handRecordView } from "../../bakes/hand-records";
 import { setBakeStockLevel } from "../../bakes/levels";
+import { mayDecideBakes, type BakePerson } from "../../bakes/rules";
 import { roleMayConfigure } from "@purin-labs/tenancy/data/control-plane";
 import {
   admitControlMutation,
@@ -34,7 +37,8 @@ import {
  * owner sets a level. A decision goes to the Organisation Actor, which runs the
  * same check as a Slack click: a viewer is refused there, with the reason.
  * An admin or the owner also sets the authority of each kitchen location
- * (Plan 24 S5): shadow mode, the default, or approval mode.
+ * (Plan 24 S5): shadow mode, the default, or approval mode. A person with the
+ * operator role or a higher one records, corrects and undoes a hand bake.
  */
 export type BakeControlRoute = Readonly<{
   kind: "bakes";
@@ -44,11 +48,12 @@ export type BakeControlRoute = Readonly<{
     | Readonly<{ kind: "level" }>
     | Readonly<{ kind: "authority" }>
     | Readonly<{ kind: "decision"; proposalId: string }>
-    | Readonly<{ kind: "run"; proposalId: string }>;
+    | Readonly<{ kind: "run"; proposalId: string }>
+    | Readonly<{ kind: "hand_record"; recordId: string }>;
 }>;
 
 const BAKES =
-  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(levels|authority)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run))?$/u;
+  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(levels|authority)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
 
 export function matchBakeControlRoute(
   pathname: string,
@@ -68,6 +73,12 @@ export function matchBakeControlRoute(
         kind: match[4] === "run" ? "run" : "decision",
         proposalId: match[3],
       },
+    };
+  if (match[5] !== undefined)
+    return {
+      kind: "bakes",
+      organisationIdRaw,
+      target: { kind: "hand_record", recordId: match[5] },
     };
   return { kind: "bakes", organisationIdRaw, target: { kind: "board" } };
 }
@@ -105,6 +116,13 @@ export function handleBakeControlRoute(
             route.organisationIdRaw,
             route.target.proposalId,
           );
+    case "hand_record":
+      return actOnHandRecord(
+        request,
+        env,
+        route.organisationIdRaw,
+        route.target.recordId,
+      );
   }
 }
 
@@ -156,6 +174,31 @@ type BakeWriteOutcome =
   | Readonly<{ ok: false; code: string; message: string; status: number }>;
 
 /**
+ * The access check refuses each write of a viewer as a record that does not
+ * exist. A viewer reads this page, so the page gives them the reason.
+ */
+async function viewerRefusal(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+): Promise<Response | null> {
+  const reader = await authorizeOrganisationRequest(
+    request,
+    env,
+    organisationIdRaw,
+    "viewer",
+    false,
+  );
+  return reader.ok && reader.membership.role === "viewer"
+    ? refusal(
+        "bake_role_insufficient",
+        "A viewer reads the bakes and cannot record, decide or change one. Ask an operator or an admin.",
+        403,
+      )
+    : null;
+}
+
+/**
  * One person's write on the Bakes page: it checks the role, parses the body,
  * admits the mutation, writes and keeps its receipt. An admin or the owner
  * sets a stock level or the authority of a kitchen location (Plan 24 S5);
@@ -185,7 +228,11 @@ async function bakeWrite<Input>(
     route.role,
     true,
   );
-  if (!authorized.ok) return authorized.response;
+  if (!authorized.ok)
+    return (
+      (await viewerRefusal(request, env, organisationIdRaw)) ??
+      authorized.response
+    );
   const body = await readJsonRecord(request);
   const input = body.ok ? route.parse(body.value) : null;
   if (!body.ok || input === null) return controlError(route.invalid, 422);
@@ -286,10 +333,7 @@ function runPortalBakeCommand<Input>(
     parse: (value: Record<string, unknown>) => Input | null;
     invalid: string;
     operation: (input: Input) => string;
-    command: (
-      input: Input,
-      requester: Readonly<{ userId: string; role: BakeMemberRole }>,
-    ) => BakeCommand;
+    command: (input: Input, requester: BakePerson) => BakeCommand;
     answer: (outcome: BakeCommandOutcome) => Record<string, unknown>;
   }>,
 ): Promise<Response> {
@@ -331,7 +375,8 @@ function runPortalBakeCommand<Input>(
           error.code === "bake_role_insufficient"
             ? 403
             : error.code === "bake_proposal_missing" ||
-                error.code === "bake_run_missing"
+                error.code === "bake_run_missing" ||
+                error.code === "bake_hand_record_missing"
               ? 404
               : 409,
       };
@@ -403,7 +448,7 @@ async function readRun(
 function runCommand(
   proposalId: string,
   input: BakeRunActionInput,
-  requester: Readonly<{ userId: string; role: BakeMemberRole }>,
+  requester: BakePerson,
 ): BakeCommand {
   switch (input.action) {
     case "start":
@@ -455,6 +500,55 @@ function actOnRun(
     answer: (outcome) =>
       outcome.kind === "run_checked"
         ? { receiptId: outcome.receiptId, goodPieces: outcome.goodPieces }
+        : {},
+  });
+}
+
+function handCommand(
+  recordId: string,
+  input: HandBakeInput,
+  person: BakePerson,
+): HandBakeCommand {
+  switch (input.action) {
+    case "record":
+      return {
+        kind: "hand_record",
+        recordId,
+        inventoryItemId: input.inventoryItemId,
+        productName: null,
+        plannedPieces: input.plannedPieces,
+        goodPieces: input.goodPieces,
+        person,
+      };
+    case "correct":
+      return {
+        kind: "hand_correct",
+        recordId,
+        revision: input.revision,
+        goodPieces: input.goodPieces,
+        person,
+      };
+    case "undo":
+      return { kind: "hand_undo", recordId, revision: input.revision, person };
+  }
+}
+
+/** A person's record, correction or undo of a bake that they made by hand. */
+function actOnHandRecord(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  recordId: string,
+): Promise<Response> {
+  return runPortalBakeCommand(request, env, organisationIdRaw, {
+    path: `hand-records/${recordId}`,
+    parse: parseHandBakeInput,
+    invalid: "bake_hand_record_invalid",
+    operation: (input) => `kitchen.bake_hand_record.${input.action}`,
+    command: (input, person) => handCommand(recordId, input, person),
+    answer: (outcome) =>
+      outcome.kind === "hand_bake"
+        ? { changed: outcome.changed, record: handRecordView(outcome.record) }
         : {},
   });
 }

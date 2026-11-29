@@ -72,7 +72,7 @@ import type { ActorFenceToken } from "@purin-labs/actor-runtime/actors/actor-reg
 import type { RelocationReceiptOrganisationRpc } from "@purin-labs/actor-runtime/actors/actor-relocation";
 import type { OrganisationQuiescenceRpc } from "@purin-labs/actor-runtime/actors/placement-execution-quiescence";
 import type { OrganisationArchiveCleanupRpc } from "@purin-labs/area-organisation/server/data/onboarding-reconciliation";
-import type { OrganisationBakeStockLevelRpc } from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
+import type { OrganisationBakesRpc } from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
 import type { OrganisationScreenRelevanceRpc } from "@purin-labs/surface-portal/server/chat/screen-relevance";
 import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
 import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
@@ -330,7 +330,7 @@ export class OrganisationDO
     OrganisationQuiescenceRpc,
     RelocationReceiptOrganisationRpc,
     OrganisationArchiveCleanupRpc,
-    OrganisationBakeStockLevelRpc,
+    OrganisationBakesRpc,
     OrganisationChatSignalRpc,
     OrganisationScreenRelevanceRpc
 {
@@ -2196,7 +2196,12 @@ export class OrganisationDO
   async readBakeBoard(input: Readonly<{ organisationId: OrganisationId }>) {
     return this.command(input.organisationId, async (scope) => ({
       ok: true as const,
-      value: await readBakeBoard(scope, this.ctx.storage.sql),
+      value: await readBakeBoard(
+        this.env,
+        scope,
+        this.ctx.storage.sql,
+        Date.now(),
+      ),
     }));
   }
 

@@ -31,6 +31,7 @@ import {
   type CommerceEntityPlaneClient,
   type CommerceStockSnapshot,
 } from "@purin-labs/commerce-client";
+import { readHandBakeYields } from "./bakes/hand-records";
 import {
   emptyOrganisationCostPlan,
   readOrganisationCostPlan,
@@ -40,6 +41,7 @@ import {
   readReplenishmentSupplierPayables,
   type ReplenishmentPayableSummary,
 } from "@purin-labs/area-commerce-contract/server/supplier-payables";
+import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
 import { productPhotos, saleOffers } from "@purin-labs/area-kitchen-contract/server/inventory-overview";
 
 const WINDOW_DAYS = 30;
@@ -99,6 +101,7 @@ export async function readCostsOverview(
     replenishmentPayables,
     mediaLibraryResult,
     storefrontsResult,
+    handBakes,
   ] = await Promise.all([
     input.adminClient.readStockSnapshot(input.merchantId),
     input.entityPlaneClient.publishedResourceMetadata({
@@ -127,6 +130,14 @@ export async function readCostsOverview(
     hasPublicBase
       ? input.adminClient.listStorefrontIds(input.merchantId)
       : Promise.resolve(null),
+    input.db !== undefined
+      ? readHandBakePieces(
+          input.db,
+          input.organisationId,
+          input.merchantId,
+          input.nowMs,
+        )
+      : Promise.resolve([]),
   ]);
 
   if (!snapshotResult.ok)
@@ -197,7 +208,11 @@ export async function readCostsOverview(
     profilesResult.ok ? profilesResult.value : [],
     activationsResult.ok ? activationsResult.value : [],
   );
-  const measuredWaste = summarizeMeasuredWaste(snapshot, input.nowMs);
+  const measuredWaste = summarizeMeasuredWaste(
+    snapshot,
+    handBakes,
+    input.nowMs,
+  );
   const lots = buildSupplyLotCosts(
     snapshot,
     lotInvoiceCosts,
@@ -208,6 +223,7 @@ export async function readCostsOverview(
     snapshot,
     products,
     replenishmentPayables,
+    handBakes,
     currency,
     input.nowMs,
   );
@@ -1019,8 +1035,48 @@ function detectIncludedTax(
   return { basisPoints: 0, source: "none" };
 }
 
+/** The pieces of one hand bake (Plan 24), under the stock item of Commerce. */
+type HandBakePieces = Readonly<{
+  inventoryItemId: string;
+  producedUnits: number;
+  wastedUnits: number;
+  recordedAt: number;
+}>;
+
+/**
+ * The hand bakes of the longest window. Commerce never saw their waste: the
+ * pieces that were planned and not good did not enter the stock. They count
+ * as made and as wasted, so that the waste has the pieces made as its base.
+ */
+async function readHandBakePieces(
+  db: OrganisationDatabase,
+  organisationId: string,
+  merchantId: string,
+  nowMs: number,
+): Promise<readonly HandBakePieces[]> {
+  const yields = await readHandBakeYields(
+    db,
+    organisationId,
+    nowMs - WINDOW_DAYS * DAY_MS,
+  );
+  return yields.flatMap((bake) => {
+    const itemId = commerceProviderResourceId(merchantId, bake.inventoryItemId);
+    return itemId === null
+      ? []
+      : [
+          {
+            inventoryItemId: itemId,
+            producedUnits: bake.goodPieces + bake.wastedPieces,
+            wastedUnits: bake.wastedPieces,
+            recordedAt: bake.recordedAt,
+          },
+        ];
+  });
+}
+
 function summarizeMeasuredWaste(
   snapshot: CommerceStockSnapshot,
+  handBakes: readonly HandBakePieces[],
   nowMs: number,
 ): MeasuredWasteSummary {
   const cutoffMs = nowMs - WINDOW_DAYS * DAY_MS;
@@ -1034,6 +1090,12 @@ function summarizeMeasuredWaste(
   let stockedUnitsProduced = 0;
   let stockedUnitsWasted = 0;
   let supplyLossMovementsCount = 0;
+
+  for (const bake of handBakes) {
+    if (bake.recordedAt < cutoffMs) continue;
+    stockedUnitsProduced += bake.producedUnits;
+    stockedUnitsWasted += bake.wastedUnits;
+  }
 
   for (const movement of snapshot.movements) {
     const occurredMs = Date.parse(movement.occurredAt);
@@ -1311,6 +1373,7 @@ function summarizeCostsActuals(
   snapshot: CommerceStockSnapshot,
   products: readonly CostProductLink[],
   replenishmentPayables: ReadonlyMap<string, ReplenishmentPayableSummary>,
+  handBakes: readonly HandBakePieces[],
   currency: string,
   nowMs: number,
 ): CostsActualsSnapshot {
@@ -1339,7 +1402,7 @@ function summarizeCostsActuals(
     snapshot.commerce.resources.inventoryItems.map((item) => [item.id, item]),
   );
 
-  const windowSpans: readonly ActualsWindowDays[] = [7, 30];
+  const windowSpans: readonly ActualsWindowDays[] = [7, WINDOW_DAYS];
   const windows: CostsActualsWindowSnapshot[] = windowSpans.map(
     (windowDays) => {
       const cutoffMs = nowMs - windowDays * DAY_MS;
@@ -1566,6 +1629,17 @@ function summarizeCostsActuals(
               item.baseUnit,
             ) ?? remQty;
           addSupplyLoss(item.id, converted);
+        }
+      }
+
+      for (const bake of handBakes) {
+        if (bake.recordedAt < cutoffMs) continue;
+        const linkedIds =
+          productIdsByFinishedGoodItemId.get(bake.inventoryItemId) ?? [];
+        for (const pid of linkedIds) {
+          const product = ensureProduct(pid);
+          product.stockedUnitsProduced += bake.producedUnits / linkedIds.length;
+          product.stockedUnitsWasted += bake.wastedUnits / linkedIds.length;
         }
       }
 

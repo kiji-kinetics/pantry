@@ -19,6 +19,7 @@ import type {
 import type { PageViewCommand } from "@purin-labs/control-api";
 import type {
   BakeStockLevelInput,
+  HandBakeDraft,
   RecipeItem,
 } from "@purin-labs/kitchen-control-api";
 import type {
@@ -46,8 +47,14 @@ import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
 import type { CommerceToolReads } from "@purin-labs/area-commerce-contract/server/tool-reads";
 import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
 
-/** The bake stock level that a person or the agent sets, for the drafts of another area. */
-export type { BakeStockLevelInput } from "@purin-labs/kitchen-control-api";
+/**
+ * The bake stock level and the hand bake that the agent stages, for the drafts
+ * of another area.
+ */
+export type {
+  BakeStockLevelInput,
+  HandBakeDraft,
+} from "@purin-labs/kitchen-control-api";
 
 export type HarnessBakerySurfaceToolRequest =
   | Readonly<{ kind: "file_action"; action: BakeryFileAction }>
@@ -324,6 +331,12 @@ type BakeStockLevelProposeTool = (
   request: BakeStockLevelInput,
 ) => Promise<unknown>;
 
+/** A hand bake as the agent names it. Pantry adds the name of the product. */
+export type HandBakeProposeRequest = Omit<HandBakeDraft, "productName">;
+type HandBakeProposeTool = (
+  request: HandBakeProposeRequest,
+) => Promise<unknown>;
+
 /** Plan 24 S4: one proposal's bake run, for its read or a pause request. */
 export type BakeRunRequest = Readonly<{ proposalId: string }>;
 type BakeRunReadTool = (request: BakeRunRequest) => Promise<unknown>;
@@ -361,6 +374,7 @@ export type KitchenToolServices = {
   readonly readBakes: BakeReadTool;
   readonly proposeBake: BakeProposeTool;
   readonly proposeBakeStockLevel: BakeStockLevelProposeTool;
+  readonly proposeHandBake: HandBakeProposeTool;
   readonly readBakeRun: BakeRunReadTool;
   readonly pauseBakeRun: BakeRunPauseTool;
 };

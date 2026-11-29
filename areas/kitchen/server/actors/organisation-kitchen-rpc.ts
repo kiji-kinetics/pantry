@@ -14,11 +14,8 @@ import type {
   OrganisationCommandFailure,
   OrganisationPlacementConflict,
 } from "@purin-labs/tenancy/actors/organisation/types";
-import type {
-  BakeCommand,
-  BakeCommandError,
-  BakeCommandOutcome,
-} from "../bakes/commands";
+import type { BakeCommand, BakeCommandOutcome } from "../bakes/commands";
+import type { BakeCommandError } from "../bakes/rules";
 import type {
   CostsSheetAgentEdit,
   CostsSheetDraftRead,

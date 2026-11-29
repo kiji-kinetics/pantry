@@ -9,6 +9,8 @@ export type ConfigurationDraftView = Readonly<{
   state: "pending" | "confirmed" | "settled" | "cancelled" | "expired";
   receiptCode: string | null;
   requestedByViewer: boolean;
+  /** Work of the day, such as a bake: an operator confirms it too. */
+  staffMayConfirm: boolean;
   createdAt: number;
 }>;
 
@@ -44,6 +46,7 @@ export function parseConfigurationDraft(raw: unknown): ConfigurationDraftView {
     !isState(raw.state) ||
     (raw.receiptCode !== null && typeof raw.receiptCode !== "string") ||
     typeof raw.requestedByViewer !== "boolean" ||
+    typeof raw.staffMayConfirm !== "boolean" ||
     !isNonNegativeInteger(raw.createdAt)
   )
     throw new Error("The server returned an invalid setup change.");
@@ -55,6 +58,7 @@ export function parseConfigurationDraft(raw: unknown): ConfigurationDraftView {
     state: raw.state,
     receiptCode: raw.receiptCode,
     requestedByViewer: raw.requestedByViewer,
+    staffMayConfirm: raw.staffMayConfirm,
     createdAt: raw.createdAt,
   };
 }

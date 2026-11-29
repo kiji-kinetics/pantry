@@ -1,4 +1,7 @@
-import type { BakeStockLevelInput } from "@purin-labs/kitchen-control-api";
+import type {
+  BakeStockLevelInput,
+  HandBakeDraft,
+} from "@purin-labs/kitchen-control-api";
 import type { WorkflowChangeCommand } from "@purin-labs/area-kitchen-contract/server/workflow-changes";
 import type {
   AgentOperationInput,
@@ -51,6 +54,7 @@ export function presentConfigurationCommand(
     return presentWorkflowChange(draft.change);
   if (draft.family === "bake_stock_level")
     return presentBakeStockLevel(draft.level);
+  if (draft.family === "hand_bake") return presentHandBake(draft.bake);
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);
@@ -60,11 +64,33 @@ export function presentConfigurationCommand(
 function presentBakeStockLevel(
   level: BakeStockLevelInput,
 ): ConfigurationCommandPresentation {
+  const set = `Set the counter stock level of ${level.productName} to ${level.levelPieces} pieces`;
+  return level.workflowId === null
+    ? {
+        summary: `${set}, with ${level.piecesPerGroup} pieces on each tray. A person bakes it by hand.`,
+        actionLabel: "Set stock level",
+        consequence:
+          "When the counter stock is below this level, the Bakes page shows how many pieces to bake. A person bakes them and records the bake.",
+        portalSection: "overview",
+      }
+    : {
+        summary: `${set}, with ${level.piecesPerGroup} pieces in each mould group. Recipe workflow: ${level.workflowId}. Kitchen: ${level.kitchenLocation}.`,
+        actionLabel: "Set stock level",
+        consequence:
+          "When the counter stock falls below this level, Purin Pantry opens one bake proposal. Nothing is baked until an operator, an admin or the owner approves a proposal.",
+        portalSection: "overview",
+      };
+}
+
+/** A hand bake names the product of the stock level and the pieces. */
+function presentHandBake(
+  bake: HandBakeDraft,
+): ConfigurationCommandPresentation {
+  const wasted = Math.max(0, bake.plannedPieces - bake.goodPieces);
   return {
-    summary: `Set the counter stock level of ${level.productName} to ${level.levelPieces} pieces, with ${level.piecesPerGroup} pieces in each mould group. Recipe workflow: ${level.workflowId}. Kitchen: ${level.kitchenLocation}.`,
-    actionLabel: "Set stock level",
-    consequence:
-      "When the counter stock falls below this level, Purin Pantry opens one bake proposal. Nothing is baked until an operator, an admin or the owner approves a proposal.",
+    summary: `Record a bake of ${bake.plannedPieces} ${bake.productName}: ${bake.goodPieces} good${wasted === 0 ? "" : `, ${wasted} wasted`}.`,
+    actionLabel: "Record bake",
+    consequence: `The counter stock rises by ${bake.goodPieces} pieces, one time. A person can correct or undo the bake on the Bakes page.`,
     portalSection: "overview",
   };
 }

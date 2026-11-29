@@ -230,6 +230,8 @@ function refusalText(
       return "The change moved on since that message. Ask again and I will show the current one.";
     case "agent_operation_conflict":
       return "Something else changed first, so I did not apply this. Ask again to see where it stands now.";
+    case "bake_stock_unavailable":
+      return `I do not know yet if the stock changed. Reply again: the bake counts one time. ${portalUrl}`;
     case "agent_operation_not_found":
       return "What that change pointed at is no longer there.";
     default:

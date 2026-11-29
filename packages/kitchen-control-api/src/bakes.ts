@@ -7,9 +7,9 @@ import {
 } from "@purin-labs/contract-schema";
 
 /**
- * Plan 24 S1: the stock levels of fresh products and the bake proposals that
- * a fall of the counter stock opens. The Bakes page and the platform share
- * these shapes.
+ * Plan 24 S1: the stock levels of fresh products, the bake proposals that a
+ * fall of the counter stock opens, and the bakes that a person records by
+ * hand. The Bakes page and the platform share these shapes.
  */
 
 const id = textLimit(Type.String({ minLength: 1, maxLength: 255 }));
@@ -26,19 +26,32 @@ const role = Type.Union([
   Type.Literal("operator"),
 ]);
 
-const stockLevelInputSchema = Type.Object(
-  {
-    inventoryItemId: id,
-    productName: name,
-    levelPieces: pieces,
-    piecesPerGroup: Type.Integer({ minimum: 1, maximum: 1_000 }),
-    workflowId,
-    kitchenLocation,
-    /** The revision that the person saw, or null for a new level. */
-    expectedRevision: Type.Union([PositiveInteger, Type.Null()]),
-  },
-  { additionalProperties: false },
-);
+const stockLevelInput = {
+  inventoryItemId: id,
+  productName: name,
+  levelPieces: pieces,
+  piecesPerGroup: Type.Integer({ minimum: 1, maximum: 1_000 }),
+  /** The revision that the person saw, or null for a new level. */
+  expectedRevision: Type.Union([PositiveInteger, Type.Null()]),
+};
+/**
+ * A robot kitchen bakes the product with a recipe workflow, or a person bakes
+ * it by hand: then the workflow and the kitchen are both null.
+ */
+const stockLevelInputSchema = Type.Union([
+  Type.Object(
+    { ...stockLevelInput, workflowId, kitchenLocation },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
+      ...stockLevelInput,
+      workflowId: Type.Null(),
+      kitchenLocation: Type.Null(),
+    },
+    { additionalProperties: false },
+  ),
+]);
 export type BakeStockLevelInput = Static<typeof stockLevelInputSchema>;
 
 const decisionInputSchema = Type.Union([
@@ -55,6 +68,85 @@ const decisionInputSchema = Type.Union([
   ),
 ]);
 export type BakeDecisionInput = Static<typeof decisionInputSchema>;
+
+const handRecordId = Type.String({ pattern: "^hand_[a-f0-9]{24}$" });
+const goodPieces = Type.Integer({ minimum: 0, maximum: 10_000 });
+
+/**
+ * What a person does with one hand bake. The Portal makes the record id, so
+ * that a repeat after a lost answer names the same bake. A correction and an
+ * undo name the revision that the person saw.
+ */
+const handBakeInputSchema = Type.Union([
+  Type.Object(
+    {
+      action: Type.Literal("record"),
+      inventoryItemId: id,
+      plannedPieces: pieces,
+      goodPieces,
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    { action: Type.Literal("correct"), revision: PositiveInteger, goodPieces },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    { action: Type.Literal("undo"), revision: PositiveInteger },
+    { additionalProperties: false },
+  ),
+]);
+export type HandBakeInput = Static<typeof handBakeInputSchema>;
+
+/** A hand bake that the chat agent proposes; the person who asked confirms it. */
+const handBakeDraftSchema = Type.Object(
+  {
+    inventoryItemId: id,
+    productName: name,
+    plannedPieces: pieces,
+    goodPieces,
+  },
+  { additionalProperties: false },
+);
+export type HandBakeDraft = Static<typeof handBakeDraftSchema>;
+
+const handRecordSchema = Type.Object({
+  recordId: handRecordId,
+  inventoryItemId: id,
+  productName: name,
+  /**
+   * `recording`, `correcting` and `undoing`: Commerce has not answered, so
+   * nobody knows yet if the stock changed. `refused`: Commerce refused the
+   * bake, and it counts as nothing.
+   */
+  state: Type.Union([
+    Type.Literal("recording"),
+    Type.Literal("recorded"),
+    Type.Literal("correcting"),
+    Type.Literal("undoing"),
+    Type.Literal("undone"),
+    Type.Literal("refused"),
+  ]),
+  plannedPieces: PositiveInteger,
+  /** The good pieces that the counter stock has. */
+  goodPieces: NonNegativeInteger,
+  /** The good pieces that the newest change asks for. */
+  targetPieces: NonNegativeInteger,
+  revision: PositiveInteger,
+  recordedBy: Type.String({ minLength: 1 }),
+  recordedRole: role,
+  recordedAt: time,
+  changedBy: Type.String({ minLength: 1 }),
+  changedAt: time,
+  stockReceiptId: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
+  undone: Type.Union([
+    Type.Object({ by: Type.String({ minLength: 1 }), at: time }),
+    Type.Null(),
+  ]),
+});
+export type BakeHandRecordView = Static<typeof handRecordSchema>;
+
+const handBakeAnswerSchema = Type.Object({ record: handRecordSchema });
 
 const authorityMode = Type.Union([
   Type.Literal("shadow"),
@@ -88,27 +180,44 @@ const authoritySchema = Type.Object({
 });
 export type BakeAuthorityView = Static<typeof authoritySchema>;
 
-const stockLevelSchema = Type.Object({
+const stockLevelView = {
   inventoryItemId: id,
   productName: name,
   levelPieces: pieces,
   piecesPerGroup: PositiveInteger,
-  workflowId,
-  kitchenLocation: Type.String({ minLength: 1 }),
   revision: PositiveInteger,
   setBy: Type.String({ minLength: 1 }),
   setAt: time,
   /** The counter stock now, or null when Pantry has no position for it. */
   counterPieces: Type.Union([NonNegativeInteger, Type.Null()]),
+  /**
+   * The pieces to bake now: the shortfall below the level in whole trays, 0
+   * at or above the level, or null when the counter stock is not counted.
+   */
+  toBakePieces: Type.Union([NonNegativeInteger, Type.Null()]),
   /** The recipe's applied revision, or null when it has none. */
   recipe: Type.Union([
     Type.Object({
       title: Type.String({ minLength: 1 }),
       revision: PositiveInteger,
+      /** The minutes of its bake step, or null when it names none. */
+      bakeMinutes: Type.Union([PositiveInteger, Type.Null()]),
     }),
     Type.Null(),
   ]),
-});
+};
+const stockLevelSchema = Type.Union([
+  Type.Object({
+    ...stockLevelView,
+    workflowId,
+    kitchenLocation: Type.String({ minLength: 1 }),
+  }),
+  Type.Object({
+    ...stockLevelView,
+    workflowId: Type.Null(),
+    kitchenLocation: Type.Null(),
+  }),
+]);
 export type BakeStockLevelView = Static<typeof stockLevelSchema>;
 
 const proposalSchema = Type.Object({
@@ -162,7 +271,14 @@ export type BakeProposalView = Static<typeof proposalSchema>;
 
 const boardSchema = Type.Object({
   ok: Type.Literal(true),
+  /** The time of the read, for the age of a record. */
+  readAt: time,
   levels: Type.Array(stockLevelSchema),
+  /**
+   * The hand bakes of the last 24 hours, and each one whose newest change
+   * nobody knows the end of yet, newest first.
+   */
+  handRecords: Type.Array(handRecordSchema),
   proposals: Type.Array(proposalSchema),
   /** The bake run of each approved proposal (Plan 24 S4), newest first. */
   runs: Type.Array(
@@ -228,6 +344,9 @@ const decodeLevelInput = recordParser(stockLevelInputSchema);
 const decodeAuthorityInput = recordParser(authorityInputSchema);
 const decodeDecisionInput = recordParser(decisionInputSchema);
 const decodeBoard = recordParser(boardSchema);
+const decodeHandBakeInput = recordParser(handBakeInputSchema);
+const decodeHandBakeDraft = recordParser(handBakeDraftSchema);
+const decodeHandBakeAnswer = recordParser(handBakeAnswerSchema);
 
 /** Null when the body is not a stock level. */
 export function parseBakeStockLevelInput(
@@ -255,6 +374,25 @@ export function parseBakeDecisionInput(
     result.value.reason.trim().length === 0
     ? null
     : result.value;
+}
+
+/** Null when the body is not an action on a hand bake. */
+export function parseHandBakeInput(value: unknown): HandBakeInput | null {
+  const result = decodeHandBakeInput(value);
+  return result.ok ? result.value : null;
+}
+
+/** Null when the value is not a hand bake that an agent proposes. */
+export function parseHandBakeDraft(value: unknown): HandBakeDraft | null {
+  const result = decodeHandBakeDraft(value);
+  return result.ok ? result.value : null;
+}
+
+/** The record as the Platform has it after an accepted action. */
+export function parseHandBakeAnswer(value: unknown): BakeHandRecordView {
+  const result = decodeHandBakeAnswer(value);
+  if (!result.ok) throw new Error("The hand bake answer is not valid.");
+  return result.value.record;
 }
 
 export function parseBakeBoard(value: unknown): BakeBoard {

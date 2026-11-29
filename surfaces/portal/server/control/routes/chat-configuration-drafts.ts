@@ -8,7 +8,10 @@ import { isConversationId } from "@purin-labs/control-api";
 import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
 import type { ConversationScope } from "@purin-labs/conversation/chat/store";
 import { organisationServices } from "@purin-labs/area-organisation-contract/server/organisation-services";
-import type { OperatorConfigurationDraft } from "@purin-labs/area-organisation-contract/server/operator-drafts";
+import {
+  isStaffDraft,
+  type OperatorConfigurationDraft,
+} from "@purin-labs/area-organisation-contract/server/operator-drafts";
 import type { Env } from "@purin-labs/kernel/env";
 import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
 import {
@@ -86,9 +89,10 @@ export async function handlePortalChatConfigurationDraft(
   // A draft of another Case answers as a missing one.
   if (stored === null || stored.caseId !== caseId)
     return controlError("configuration_draft_not_found", 404);
-  // A setup change needs an admin. Staff may restrict or resume a device.
+  // A setup change needs an admin. Staff may restrict or resume a device, and
+  // record a bake.
   if (
-    stored.command.family !== "device_command" &&
+    !isStaffDraft(stored.command) &&
     !roleMayConfigure(authorized.membership.role)
   )
     return controlError("organisation_role_insufficient", 403);
@@ -200,6 +204,7 @@ function configurationDraftWire(
     state: draft.state,
     receiptCode: draft.receiptCode,
     requestedByViewer: draft.actorUserId === userId,
+    staffMayConfirm: isStaffDraft(draft.command),
     createdAt: draft.createdAt,
   };
 }

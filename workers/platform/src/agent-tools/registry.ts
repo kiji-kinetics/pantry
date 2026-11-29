@@ -81,6 +81,7 @@ import {
   costsPlanSave,
   costsRead,
   costsSheetEdit,
+  handBakeProposal,
   lotCostSave,
   PASTRY_BENCH_VIEW_TOOLS,
   productionPlanEdit,
@@ -193,6 +194,7 @@ export const TOOLS = [
   bakeStockLevelProposal,
   bakeRunRead,
   bakeRunPause,
+  handBakeProposal,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench and Café › Register.
   ...SURFACE_TOOL_LIST,

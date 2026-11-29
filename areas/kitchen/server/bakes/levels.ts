@@ -9,8 +9,9 @@ import { writeBakeStockLevel, type BakeStockLevel } from "./records";
  * Sets the stock level of one fresh product (Plan 24 S1, decision D2): one
  * level for the whole day. The caller checks that the person is an admin or
  * the owner; an agent proposes a level as a configuration draft that such a
- * person confirms. The level's recipe workflow needs an applied revision, so
- * that every proposal names one.
+ * person confirms. The recipe workflow of a robot level needs an applied
+ * revision, so that every proposal names one. A hand level names no workflow
+ * and no kitchen.
  */
 
 export type BakeStockLevelError = Readonly<{
@@ -35,15 +36,15 @@ export async function setBakeStockLevel(
       ok: false,
       error: {
         code: "bake_level_invalid",
-        message: "One mould group cannot hold more pieces than the level.",
+        message:
+          "One tray or mould group cannot hold more pieces than the level.",
       },
     };
-  const recipe = await readAppliedWorkflowHead(
-    db,
-    organisationId,
-    input.workflowId,
-  );
-  if (recipe === null)
+  if (
+    input.workflowId !== null &&
+    (await readAppliedWorkflowHead(db, organisationId, input.workflowId)) ===
+      null
+  )
     return {
       ok: false,
       error: {
@@ -59,8 +60,12 @@ export async function setBakeStockLevel(
       productName: input.productName.trim(),
       levelPieces: input.levelPieces,
       piecesPerGroup: input.piecesPerGroup,
-      workflowId: input.workflowId,
-      kitchenLocation: input.kitchenLocation.trim(),
+      ...(input.workflowId === null
+        ? { workflowId: null, kitchenLocation: null }
+        : {
+            workflowId: input.workflowId,
+            kitchenLocation: input.kitchenLocation.trim(),
+          }),
     },
     input.expectedRevision,
     setBy,

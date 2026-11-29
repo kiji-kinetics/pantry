@@ -4709,22 +4709,62 @@ CREATE INDEX idx_bakery_lot_invoice_cost_item
   ON bakery_lot_invoice_cost (organisation_id, inventory_item_id);
 
 -- Plan 24 S1: the counter stock level of each fresh product, for the whole
--- day. An admin sets it. A fall of the counter stock below it opens a bake
--- proposal. The level names the recipe workflow of the bake and the Devices
--- location of the kitchen that bakes it.
+-- day. An admin sets it. A level of a robot kitchen names the recipe workflow
+-- of the bake and the Devices location of the kitchen, and a fall of the
+-- counter stock below it opens a bake proposal. A level that names neither is
+-- a hand level: a person bakes the product, and a fall opens no proposal.
 CREATE TABLE bake_stock_level (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
   product_name TEXT NOT NULL CHECK (length(product_name) BETWEEN 1 AND 120),
   level_pieces INTEGER NOT NULL CHECK (level_pieces BETWEEN 1 AND 10000),
   pieces_per_group INTEGER NOT NULL CHECK (pieces_per_group BETWEEN 1 AND 1000),
-  workflow_id TEXT NOT NULL CHECK (length(workflow_id) BETWEEN 1 AND 128),
-  kitchen_location TEXT NOT NULL CHECK (length(kitchen_location) BETWEEN 1 AND 64),
+  workflow_id TEXT CHECK (workflow_id IS NULL OR length(workflow_id) BETWEEN 1 AND 128),
+  kitchen_location TEXT CHECK (kitchen_location IS NULL OR length(kitchen_location) BETWEEN 1 AND 64),
   revision INTEGER NOT NULL CHECK (revision > 0),
   set_by TEXT NOT NULL,
   set_at INTEGER NOT NULL CHECK (set_at >= 0),
-  PRIMARY KEY (organisation_id, inventory_item_id)
+  PRIMARY KEY (organisation_id, inventory_item_id),
+  CHECK ((workflow_id IS NULL) = (kitchen_location IS NULL))
 );
+
+-- Plan 24, hand bakes: one bake that a person made and recorded. The row holds
+-- the intent before the counter stock changes: target_pieces is the count that
+-- the person gave, and good_pieces the count that the counter stock has. Each
+-- intent takes the next revision, and one stock change has one key, made from
+-- the record id and the revision. The pieces that were planned and are not
+-- good are waste of the record; they never enter the stock.
+CREATE TABLE bake_hand_record (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  record_id TEXT NOT NULL CHECK (length(record_id) BETWEEN 1 AND 64),
+  inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
+  product_name TEXT NOT NULL CHECK (length(product_name) BETWEEN 1 AND 120),
+  stock_location_id TEXT NOT NULL CHECK (length(stock_location_id) BETWEEN 1 AND 255),
+  state TEXT NOT NULL CHECK (state IN ('recording', 'recorded', 'correcting', 'undoing', 'undone', 'refused')),
+  planned_pieces INTEGER NOT NULL CHECK (planned_pieces BETWEEN 1 AND 10000),
+  good_pieces INTEGER NOT NULL CHECK (good_pieces BETWEEN 0 AND 10000),
+  target_pieces INTEGER NOT NULL CHECK (target_pieces BETWEEN 0 AND 10000),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  recorded_by TEXT NOT NULL CHECK (length(recorded_by) BETWEEN 1 AND 128),
+  recorded_role TEXT NOT NULL CHECK (recorded_role IN ('owner', 'admin', 'operator')),
+  recorded_at INTEGER NOT NULL CHECK (recorded_at >= 0),
+  changed_by TEXT NOT NULL CHECK (length(changed_by) BETWEEN 1 AND 128),
+  changed_at INTEGER NOT NULL CHECK (changed_at >= 0),
+  stock_receipt_id TEXT CHECK (stock_receipt_id IS NULL OR length(stock_receipt_id) BETWEEN 1 AND 255),
+  undone_by TEXT,
+  undone_at INTEGER,
+  PRIMARY KEY (organisation_id, record_id),
+  CHECK (state <> 'recorded' OR good_pieces = target_pieces),
+  CHECK (state NOT IN ('recording', 'refused', 'undone') OR good_pieces = 0),
+  CHECK (state NOT IN ('undoing', 'undone') OR target_pieces = 0),
+  CHECK ((state = 'undone') = (undone_at IS NOT NULL)),
+  CHECK ((undone_by IS NULL) = (undone_at IS NULL))
+);
+CREATE INDEX bake_hand_record_recent
+  ON bake_hand_record (organisation_id, recorded_at DESC);
+CREATE INDEX bake_hand_record_unsettled
+  ON bake_hand_record (organisation_id, inventory_item_id)
+  WHERE state IN ('recording', 'correcting', 'undoing');
 
 -- Plan 24 S5: the authority of the bake runs at one kitchen location. A
 -- location with no row is in shadow mode: an approved proposal starts a run

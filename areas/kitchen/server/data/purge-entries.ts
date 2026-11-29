@@ -21,6 +21,12 @@ export const KITCHEN_PURGE_ENTRIES = [
     statement: "DELETE FROM bake_proposal",
   },
   {
+    order: 235,
+    table: "bake_hand_record",
+    action: "erase",
+    statement: "DELETE FROM bake_hand_record",
+  },
+  {
     order: 240,
     table: "bake_stock_level",
     action: "erase",

@@ -7,6 +7,17 @@ import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
 import type { OrganisationId } from "@purin-labs/kernel/ids";
 import type { Result } from "@purin-labs/kernel/result";
 import { BAKE_PROPOSAL_MACHINE } from "./bake-proposal.machine";
+import { correctHandBake, recordHandBake, undoHandBake } from "./hand-bakes";
+import type { BakeHandRecord } from "./hand-records";
+import {
+  bakeQuantity,
+  MAX_BAKE_PIECES,
+  mayDecideBakes,
+  refuseBake as refuse,
+  type BakeCommandError,
+  type BakeMemberRole,
+  type BakePerson,
+} from "./rules";
 import type { BakeRunError, RunActor } from "./run";
 import { bakeRunIdOf, readBakeRun, writeBakeRunCheck } from "./run-records";
 import { startProposalRun, type BakeRunLaunchPorts } from "./run-start";
@@ -19,19 +30,19 @@ import {
   readProductProposals,
   writeBakeDecision,
   writeBakeEnd,
+  isRobotLevel,
   type BakeDecidedVia,
-  type BakeDeciderRole,
   type BakeProposal,
-  type BakeStockLevel,
+  type RobotStockLevel,
 } from "./records";
 
 /**
- * The bake proposals of Plan 24 S1. Every change of a proposal goes through
- * `runBakeCommand`: the Organisation Actor runs it for a commerce delivery,
- * for the Portal, for Slack and for the agent, so the policy check of a
- * decision is the same everywhere. The ports give what Kitchen does not own:
- * the oven (Plan 85), the counter stock (Commerce) and the Case with its Slack
- * card.
+ * The bakes of Plan 24. Every change of a proposal or of a hand bake goes
+ * through `runBakeCommand`: the Organisation Actor runs it for a commerce
+ * delivery, for the Portal, for Slack and for the agent, so the role check of
+ * a decision or of a record is the same everywhere. The ports give what
+ * Kitchen does not own: the oven (Plan 85), the counter stock (Commerce) and
+ * the Case with its Slack card.
  */
 
 type BakeOven = Readonly<{ deviceId: string; name: string }>;
@@ -64,14 +75,28 @@ export type BakeKitchenPorts = Readonly<{
     action: BakeRunAction,
     actor: RunActor,
   ): Promise<Result<null, BakeRunError>>;
-  /**
-   * Raises the counter stock by the checked pieces through the commerce
-   * authority, once for each key, and returns its receipt.
-   */
-  raiseCounterStock(
-    proposal: BakeProposal,
-    input: Readonly<{ pieces: number; key: string; checkedBy: string }>,
+  changeCounterStock(
+    change: CounterStockWrite,
   ): Promise<Result<Readonly<{ receiptId: string }>, BakeCommandError>>;
+}>;
+
+/**
+ * One change of the counter stock of a product through the commerce
+ * authority, up or down, once for each key. `bake_stock_refused` means that
+ * Commerce refused it and nothing changed. `bake_stock_unavailable` means that
+ * nobody knows: the same key again finishes it, and it counts one time.
+ */
+export type CounterStockWrite = Readonly<{
+  product: Readonly<{
+    inventoryItemId: string;
+    productName: string;
+    stockLocationId: string | null;
+  }>;
+  /** More than zero raises the stock, less than zero lowers it. */
+  pieces: number;
+  key: string;
+  reason: string;
+  changedBy: string;
 }>;
 
 export type BakeRunAction =
@@ -82,8 +107,6 @@ export type BakeRunAction =
       /** Where the person saw the mould group of the held task. */
       seen: BakeRunSeen | null;
     }>;
-
-export type BakeMemberRole = BakeDeciderRole | "viewer";
 
 type BakeDecider = Readonly<{
   userId: string;
@@ -101,7 +124,7 @@ export type BakeCommand =
       kind: "propose";
       inventoryItemId: string;
       pieces: number | null;
-      requester: Readonly<{ userId: string; role: BakeMemberRole }>;
+      requester: BakePerson;
     }>
   | Readonly<{
       kind: "decide";
@@ -122,7 +145,7 @@ export type BakeCommand =
       /** Starts the run of an approved proposal again, with its approval. */
       kind: "start_run";
       proposalId: string;
-      requester: Readonly<{ userId: string; role: BakeMemberRole }>;
+      requester: BakePerson;
     }>
   | Readonly<{
       /** A pause from a person or from the agent for the person who asked. */
@@ -142,29 +165,40 @@ export type BakeCommand =
       kind: "check_run";
       proposalId: string;
       goodPieces: number;
-      checker: Readonly<{ userId: string; role: BakeMemberRole }>;
-    }>;
+      checker: BakePerson;
+    }>
+  | HandBakeCommand;
 
-export type BakeCommandError = Readonly<{
-  code:
-    | "bake_level_missing"
-    | "bake_recipe_missing"
-    | "bake_quantity_required"
-    | "bake_quantity_invalid"
-    | "bake_proposal_taken"
-    | "bake_proposal_missing"
-    | "bake_proposal_waiting"
-    | "bake_proposal_not_approved"
-    | "bake_role_insufficient"
-    | "bake_reason_required"
-    | "bake_oven_missing"
-    | "bake_run_missing"
-    | "bake_run_not_completed"
-    | "bake_run_refused"
-    | "bake_run_shadow"
-    | "bake_stock_unavailable";
-  message: string;
-}>;
+/** What a person does with one bake that they made by hand. */
+export type HandBakeCommand =
+  | Readonly<{
+      kind: "hand_record";
+      /** Made by the caller, so that a repeat names the same bake. */
+      recordId: string;
+      inventoryItemId: string;
+      /**
+       * The product that a chat card named, or null on the Bakes page, which
+       * shows the level itself. A card records no other product.
+       */
+      productName: string | null;
+      plannedPieces: number;
+      goodPieces: number;
+      person: BakePerson;
+    }>
+  | Readonly<{
+      kind: "hand_correct";
+      recordId: string;
+      /** The revision that the person saw. */
+      revision: number;
+      goodPieces: number;
+      person: BakePerson;
+    }>
+  | Readonly<{
+      kind: "hand_undo";
+      recordId: string;
+      revision: number;
+      person: BakePerson;
+    }>;
 
 export type BakeCommandOutcome =
   | Readonly<{ kind: "checked"; opened: readonly BakeProposal[] }>
@@ -183,30 +217,17 @@ export type BakeCommandOutcome =
       goodPieces: number;
     }>
   /** The proposal was decided or ended before: nothing changed. */
-  | Readonly<{ kind: "unchanged"; proposal: BakeProposal }>;
+  | Readonly<{ kind: "unchanged"; proposal: BakeProposal }>
+  | HandBakeOutcome;
 
-const MAX_PIECES = 10_000;
+/** A hand bake as it is now. `changed` is false for a repeat. */
+export type HandBakeOutcome = Readonly<{
+  kind: "hand_bake";
+  record: BakeHandRecord;
+  changed: boolean;
+}>;
+
 const REASON_LIMIT = 500;
-
-function refuse(
-  code: BakeCommandError["code"],
-  message: string,
-): Result<never, BakeCommandError> {
-  return { ok: false, error: { code, message } };
-}
-
-export function mayDecideBakes(role: BakeMemberRole): role is BakeDeciderRole {
-  return role === "owner" || role === "admin" || role === "operator";
-}
-
-/** The shortfall, rounded up to whole mould groups. */
-function bakeQuantity(
-  pieces: number,
-  piecesPerGroup: number,
-): Readonly<{ quantityPieces: number; mouldGroups: number }> {
-  const mouldGroups = Math.max(1, Math.ceil(pieces / piecesPerGroup));
-  return { quantityPieces: mouldGroups * piecesPerGroup, mouldGroups };
-}
 
 function randomProposalId(): string {
   return `bake_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
@@ -253,13 +274,20 @@ export async function runBakeCommand(
       return controlBakeRun(db, organisationId, command, ports);
     case "check_run":
       return checkBakeRun(db, organisationId, command, ports, now);
+    case "hand_record":
+      return recordHandBake(db, organisationId, command, ports, now);
+    case "hand_correct":
+      return correctHandBake(db, organisationId, command, ports, now);
+    case "hand_undo":
+      return undoHandBake(db, organisationId, command, ports, now);
   }
 }
 
 /**
  * The first fall of a product's counter stock below its level opens one
  * proposal. Later sales below the level cross nothing, so they open none. A
- * fall while the product has an active proposal makes one that waits.
+ * fall while the product has an active proposal makes one that waits. A hand
+ * level opens none: a person reads the number on the Bakes page.
  */
 async function checkCounterStock(
   db: OrganisationDatabase,
@@ -275,7 +303,7 @@ async function checkCounterStock(
     changes.map((change) => change.inventoryItemId),
   );
   const opened: BakeProposal[] = [];
-  for (const level of levels) {
+  for (const level of levels.filter(isRobotLevel)) {
     const crossing = changes.find(
       (change) =>
         change.inventoryItemId === level.inventoryItemId &&
@@ -318,7 +346,7 @@ async function checkCounterStock(
 async function proposalDraft(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  level: BakeStockLevel,
+  level: RobotStockLevel,
   ports: BakeKitchenPorts,
   input: Readonly<{
     origin: "stock" | "agent";
@@ -389,6 +417,11 @@ async function proposeBake(
       "bake_level_missing",
       "This product has no stock level. An admin sets one on the Bakes page.",
     );
+  if (!isRobotLevel(level))
+    return refuse(
+      "bake_level_by_hand",
+      "A person bakes this product by hand, so it has no bake proposal. Record the bake on the Bakes page.",
+    );
   const stock = await ports.counterStock(level.inventoryItemId);
   const pieces =
     command.pieces ??
@@ -398,10 +431,10 @@ async function proposeBake(
       "bake_quantity_required",
       `The counter stock is at or above its level of ${level.levelPieces}. Give the number of pieces to bake.`,
     );
-  if (!Number.isInteger(pieces) || pieces > MAX_PIECES)
+  if (!Number.isInteger(pieces) || pieces > MAX_BAKE_PIECES)
     return refuse(
       "bake_quantity_invalid",
-      `Give a whole number of pieces from 1 to ${MAX_PIECES}.`,
+      `Give a whole number of pieces from 1 to ${MAX_BAKE_PIECES}.`,
     );
   const draft = await proposalDraft(db, organisationId, level, ports, {
     origin: "agent",
@@ -772,10 +805,12 @@ async function checkBakeRun(
   const raised =
     command.goodPieces === 0
       ? { ok: true as const, value: { receiptId: `none_${runId}` } }
-      : await ports.raiseCounterStock(proposal.value, {
+      : await ports.changeCounterStock({
+          product: proposal.value,
           pieces: command.goodPieces,
           key: `bake_check_${runId}`,
-          checkedBy: command.checker.userId,
+          reason: `Bake ${proposal.value.proposalId}: ${command.goodPieces} checked pieces of ${proposal.value.productName} reached the counter.`,
+          changedBy: command.checker.userId,
         });
   if (!raised.ok) return raised;
   if (!mayDecideBakes(role)) throw new Error("A guard let a viewer check.");

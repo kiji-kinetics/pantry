@@ -22,4 +22,5 @@ export {
   bakeRunPause,
   bakeRunRead,
   bakeStockLevelProposal,
+  handBakeProposal,
 } from "./bakes";

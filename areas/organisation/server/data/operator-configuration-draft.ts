@@ -21,8 +21,9 @@ import {
 import { deviceCommands } from "@purin-labs/area-devices-contract/server/device-commands";
 import {
   parseBakeStockLevelInput,
+  parseHandBakeDraft,
   type BakeStockLevelInput,
-  type BakeStockLevelView,
+  type HandBakeDraft,
 } from "@purin-labs/kitchen-control-api";
 import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
 import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
@@ -48,7 +49,7 @@ import {
   type AgentOperationInput,
   type AgentOperationsError,
 } from "@purin-labs/agent/data/agent-operations";
-import { assertNever, isRecord } from "@purin-labs/std";
+import { assertNever, isRecord, sha256Hex } from "@purin-labs/std";
 import type {
   ConfirmOperatorDraftInput,
   DeviceDraftCommand,
@@ -59,7 +60,10 @@ import type {
   OperatorDraftReceipt,
 } from "@purin-labs/area-organisation-contract/server/operator-drafts";
 
-import { previewCode } from "@purin-labs/area-organisation-contract/server/operator-drafts";
+import {
+  isHandBakeRefusal,
+  previewCode,
+} from "@purin-labs/area-organisation-contract/server/operator-drafts";
 
 export type {
   OperatorConfigurationDraft,
@@ -538,6 +542,19 @@ async function applyClaimedDraft(
       boundary,
     );
   }
+  if (stored.command.family === "hand_bake") {
+    return applyClaimedHandBake(
+      env,
+      execution.value,
+      organisationId,
+      stored,
+      stored.command.bake,
+      actorRole,
+      now,
+      scope,
+      boundary,
+    );
+  }
   if (stored.command.family === "jev_feature") {
     return applyClaimedJevFeature(
       env,
@@ -899,11 +916,12 @@ async function applyClaimedJevFeature(
 }
 
 /**
- * The RPC method of the Organisation Actor that sets one bake stock level.
- * Kitchen owns the level; this module reads only if it was set and why not.
- * `OrganisationDO`, the class of the Worker, implements it.
+ * The RPC methods of the Organisation Actor that apply a confirmed bake card:
+ * a stock level, and a bake that a person made by hand. Kitchen owns both;
+ * this module reads only if the change was made and why not. `OrganisationDO`,
+ * the class of the Worker, implements them.
  */
-export interface OrganisationBakeStockLevelRpc {
+export interface OrganisationBakesRpc {
   setBakeStockLevel(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -912,10 +930,7 @@ export interface OrganisationBakeStockLevelRpc {
     }>,
   ): Promise<
     Result<
-      Readonly<{
-        kind: "written" | "unchanged";
-        level: Readonly<Omit<BakeStockLevelView, "counterPieces" | "recipe">>;
-      }>,
+      Readonly<{ kind: "written" | "unchanged" }>,
       | OrganisationPlacementConflict
       | Readonly<{
           code:
@@ -924,6 +939,37 @@ export interface OrganisationBakeStockLevelRpc {
         }>
     >
   >;
+  runBakeCommand(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      command: Readonly<{
+        kind: "hand_record";
+        recordId: string;
+        inventoryItemId: string;
+        productName: string;
+        plannedPieces: number;
+        goodPieces: number;
+        person: Readonly<{ userId: string; role: ControlRole }>;
+      }>;
+    }>,
+  ): Promise<
+    Result<
+      Readonly<{ kind: string }>,
+      OrganisationPlacementConflict | Readonly<{ code: string }>
+    >
+  >;
+}
+
+function bakesOf(
+  env: Env,
+  organisationId: OrganisationId,
+  now: number,
+) {
+  return requireActiveOrganisationActor<PlacedActorRpc & OrganisationBakesRpc>({
+    env,
+    organisationId,
+    now,
+  });
 }
 
 /**
@@ -949,13 +995,7 @@ async function applyClaimedBakeStockLevel(
     error: { code: "agent_operation_invalid", field: "role" },
   };
   if (roleMayConfigure(actorRole)) {
-    const organisation = await requireActiveOrganisationActor<
-      PlacedActorRpc & OrganisationBakeStockLevelRpc
-    >({
-      env,
-      organisationId,
-      now,
-    });
+    const organisation = await bakesOf(env, organisationId, now);
     const set = await organisation.setBakeStockLevel({
       organisationId,
       level,
@@ -979,6 +1019,56 @@ async function applyClaimedBakeStockLevel(
     organisationId,
     stored,
     applied,
+    now,
+    scope,
+    boundary,
+  );
+}
+
+/**
+ * Records one confirmed hand bake (Plan 24) through the Organisation Actor,
+ * the same command that the Bakes page sends. The command checks the role that
+ * the person has now. The draft's mutation gives the record its id, so a
+ * confirmation again names the same bake and the stock rises one time. While
+ * nobody knows if the stock rose, the draft stays claimed, and the next
+ * confirmation finishes it.
+ */
+async function applyClaimedHandBake(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  organisationId: OrganisationId,
+  stored: OperatorConfigurationDraft,
+  bake: HandBakeDraft,
+  actorRole: ControlRole,
+  now: number,
+  scope: ControlMutationReceiptScope,
+  boundary: DraftReceiptBoundary,
+): Promise<
+  Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
+> {
+  const organisation = await bakesOf(env, organisationId, now);
+  const recorded = await organisation.runBakeCommand({
+    organisationId,
+    command: {
+      kind: "hand_record",
+      recordId: `hand_${(await sha256Hex(stored.mutationId)).slice(0, 24)}`,
+      inventoryItemId: bake.inventoryItemId,
+      productName: bake.productName,
+      plannedPieces: bake.plannedPieces,
+      goodPieces: bake.goodPieces,
+      person: { userId: stored.actorUserId, role: actorRole },
+    },
+  });
+  const code = recorded.ok ? null : String(recorded.error.code);
+  if (code !== null && !isHandBakeRefusal(code))
+    return { ok: false, error: { code: "bake_stock_unavailable" } };
+  return settleClaimedChange(
+    execution,
+    organisationId,
+    stored,
+    code === null
+      ? { ok: true, value: true }
+      : { ok: false, error: { code } },
     now,
     scope,
     boundary,
@@ -1112,7 +1202,9 @@ function draftMutationScope(
             ? jevDraftOperation(stored.command.command)
             : stored.command.family === "bake_stock_level"
               ? "kitchen.bake_level.set"
-              : stored.command.family === "offer_price_allowance"
+              : stored.command.family === "hand_bake"
+                ? "kitchen.bake_hand_record.record"
+                : stored.command.family === "offer_price_allowance"
                 ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
                 : `agent.operations.${stored.command.operation.kind}`,
   };
@@ -1148,6 +1240,8 @@ function draftFailure(
 function recordedFailure(
   receiptCode: string | null,
 ): AgentOperationsError | OperatorDraftError {
+  if (receiptCode !== null && isHandBakeRefusal(receiptCode))
+    return { code: receiptCode };
   switch (receiptCode) {
     case "workflow_revision_conflict":
     case "workflow_human_intervention":
@@ -1318,6 +1412,15 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "level" },
           }
         : { ok: true, value: { family: "bake_stock_level", level } };
+    }
+    if (body.family === "hand_bake") {
+      const bake = parseHandBakeDraft(body.bake);
+      return bake === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "bake" },
+          }
+        : { ok: true, value: { family: "hand_bake", bake } };
     }
     if (body.family === "jev_feature") {
       const command = parseJevDraftCommand(body.command);

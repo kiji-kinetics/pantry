@@ -6,7 +6,10 @@ import type {
   AgentOperationInput,
   AgentOperationsSnapshot,
 } from "@purin-labs/agent/data/agent-operations";
-import type { BakeStockLevelInput } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+import type {
+  BakeStockLevelInput,
+  HandBakeDraft,
+} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type { WorkflowChangeCommand } from "@purin-labs/area-kitchen-contract/server/workflow-changes";
 import type {
   JevDraftCommand,
@@ -74,7 +77,17 @@ export type OperatorDraftCommand =
   /** A Jev switch that the chat agent proposed (Plan 88). */
   | Readonly<{ family: "jev_feature"; command: JevDraftCommand }>
   /** A bake stock level that the chat agent proposed (Plan 24 S1). */
-  | Readonly<{ family: "bake_stock_level"; level: BakeStockLevelInput }>;
+  | Readonly<{ family: "bake_stock_level"; level: BakeStockLevelInput }>
+  /** A bake that a person made by hand and the chat agent records for them. */
+  | Readonly<{ family: "hand_bake"; bake: HandBakeDraft }>;
+
+/**
+ * The draft is work of the day, so an operator confirms it. Each other draft
+ * changes the setup of the shop, and an admin or the owner confirms it.
+ */
+export function isStaffDraft(command: OperatorDraftCommand): boolean {
+  return command.family === "device_command" || command.family === "hand_bake";
+}
 
 /** A change to a shop device that an agent proposed and a person confirms. */
 export type DeviceDraftCommand =
@@ -113,7 +126,30 @@ export type OperatorDraftError =
   /** A bake stock level that the Bakes page would refuse too. */
   | Readonly<{
       code: "bake_level_invalid" | "bake_recipe_missing" | "bake_level_stale";
-    }>;
+    }>
+  /** A hand bake that the Bakes page would refuse too. */
+  | Readonly<{ code: HandBakeRefusalCode }>
+  /**
+   * Nobody knows if the hand bake changed the stock. The draft stays claimed,
+   * and the next confirmation finishes it: it counts one time.
+   */
+  | Readonly<{ code: "bake_stock_unavailable" }>;
+
+const HAND_BAKE_REFUSALS = [
+  "bake_level_missing",
+  "bake_proposal_active",
+  "bake_quantity_invalid",
+  "bake_role_insufficient",
+  "bake_hand_record_unsettled",
+  "bake_stock_refused",
+] as const;
+
+type HandBakeRefusalCode = (typeof HAND_BAKE_REFUSALS)[number];
+
+/** True for a refusal of a hand bake that changed nothing. */
+export function isHandBakeRefusal(code: string): code is HandBakeRefusalCode {
+  return HAND_BAKE_REFUSALS.some((refusal) => refusal === code);
+}
 
 export type ConfirmOperatorDraftInput = Readonly<{
   db: OrganisationDatabase;

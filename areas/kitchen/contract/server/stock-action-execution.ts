@@ -10,6 +10,7 @@ import {
   commerceCommandInput,
   type CommerceAdminClient,
   type CommerceEntityPlaneClient,
+  type CommerceMutationErrorV1,
 } from "@purin-labs/commerce-client";
 import type { CommerceCommandResult } from "@purin-labs/commerce-contracts";
 
@@ -38,7 +39,8 @@ type StockReceiptFields = Readonly<{
 
 export type StockExecution =
   | Readonly<{ kind: "settled"; receipt: StockReceiptFields }>
-  | Readonly<{ kind: "absent" }>
+  /** Nothing changed. `refusal` is the reason that Commerce gave, if any. */
+  | Readonly<{ kind: "absent"; refusal?: CommerceMutationErrorV1 }>
   | Readonly<{ kind: "indeterminate" }>;
 
 type StockExecutionInput = Readonly<{
@@ -79,18 +81,8 @@ export async function reconcileStockOperation(
   const operation = input.action.operation;
   switch (operation.kind) {
     case "receive_stock":
-    case "count_stock": {
-      const read = await input.admin.readMutationReceipt(
-        input.merchantId,
-        input.idempotencyKey,
-      );
-      if (!read.ok) return INDETERMINATE;
-      if (read.value === null) return ABSENT;
-      return read.value.merchantId === input.merchantId &&
-        read.value.idempotencyKey === input.idempotencyKey
-        ? { kind: "settled", receipt: read.value }
-        : INDETERMINATE;
-    }
+    case "count_stock":
+      return readStockMutation(input);
     case "request_production":
     case "advance_production_request":
     case "update_purchase_request": {
@@ -115,6 +107,22 @@ export async function reconcileStockOperation(
       return commandListEntry(input, operation);
     }
   }
+}
+
+/** Whether a stock change committed under its key, by its receipt. */
+export async function readStockMutation(
+  input: Pick<StockExecutionInput, "admin" | "merchantId" | "idempotencyKey">,
+): Promise<StockExecution> {
+  const read = await input.admin.readMutationReceipt(
+    input.merchantId,
+    input.idempotencyKey,
+  );
+  if (!read.ok) return INDETERMINATE;
+  if (read.value === null) return ABSENT;
+  return read.value.merchantId === input.merchantId &&
+    read.value.idempotencyKey === input.idempotencyKey
+    ? { kind: "settled", receipt: read.value }
+    : INDETERMINATE;
 }
 
 async function receiveStock(
@@ -247,8 +255,11 @@ function settleMutation(
   result: Awaited<ReturnType<CommerceAdminClient["receiveInventory"]>>,
 ): StockExecution {
   if (!result.ok)
-    return result.error.kind === "rejected" ? ABSENT : INDETERMINATE;
-  if (result.value.outcome === "rejected") return ABSENT;
+    return result.error.kind === "rejected"
+      ? { kind: "absent", refusal: result.error.error }
+      : INDETERMINATE;
+  if (result.value.outcome === "rejected")
+    return { kind: "absent", refusal: result.value.error };
   return { kind: "settled", receipt: result.value.receipt };
 }
 

@@ -9,24 +9,39 @@ import type {
 
 /**
  * The records of Plan 24 S1: the stock level of each fresh product and the
- * bake proposals. This module is the one writer of `bake_stock_level` and of
+ * bake proposals. The hand bakes are in `hand-records.ts`. This module is the one writer of `bake_stock_level` and of
  * `bake_proposal.state` (see `bake-proposal.machine.ts`). The two partial
  * unique indexes of `bake_proposal` hold the rule "one active proposal and
  * one waiting proposal for each product"; each write here also checks it, so
  * a second writer at the same time loses its write and changes nothing.
  */
 
-export type BakeStockLevel = Readonly<{
+/**
+ * Who bakes the product of a level: the robots of a kitchen with a recipe
+ * workflow, or a person by hand.
+ */
+type BakeLevelBaker =
+  | Readonly<{ workflowId: string; kitchenLocation: string }>
+  | Readonly<{ workflowId: null; kitchenLocation: null }>;
+
+type BakeStockLevelFields = Readonly<{
   inventoryItemId: string;
   productName: string;
   levelPieces: number;
   piecesPerGroup: number;
-  workflowId: string;
-  kitchenLocation: string;
   revision: number;
   setBy: string;
   setAt: number;
 }>;
+
+export type BakeStockLevel = BakeStockLevelFields & BakeLevelBaker;
+
+/** A level whose product the robots of a kitchen bake. */
+export type RobotStockLevel = Extract<BakeStockLevel, { workflowId: string }>;
+
+export function isRobotLevel(level: BakeStockLevel): level is RobotStockLevel {
+  return level.workflowId !== null;
+}
 
 export type {
   BakeDecidedVia,
@@ -45,8 +60,8 @@ type LevelRow = Readonly<{
   product_name: string;
   level_pieces: number;
   pieces_per_group: number;
-  workflow_id: string;
-  kitchen_location: string;
+  workflow_id: string | null;
+  kitchen_location: string | null;
   revision: number;
   set_by: string;
   set_at: number;
@@ -100,8 +115,9 @@ function levelFromRow(row: LevelRow): BakeStockLevel {
     productName: row.product_name,
     levelPieces: row.level_pieces,
     piecesPerGroup: row.pieces_per_group,
-    workflowId: row.workflow_id,
-    kitchenLocation: row.kitchen_location,
+    ...(row.workflow_id === null || row.kitchen_location === null
+      ? { workflowId: null, kitchenLocation: null }
+      : { workflowId: row.workflow_id, kitchenLocation: row.kitchen_location }),
     revision: row.revision,
     setBy: row.set_by,
     setAt: row.set_at,
@@ -204,9 +220,10 @@ export async function readBakeStockLevelsOf(
 }
 
 export type BakeStockLevelWrite = Omit<
-  BakeStockLevel,
+  BakeStockLevelFields,
   "revision" | "setBy" | "setAt"
->;
+> &
+  BakeLevelBaker;
 
 /**
  * Sets one level. `expectedRevision` is the revision that the person saw, or

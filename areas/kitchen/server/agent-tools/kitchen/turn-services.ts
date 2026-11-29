@@ -39,7 +39,12 @@ import {
   editProductionPlanForEmbeddedHarness,
   readProductionPlanForEmbeddedHarness,
 } from "./production-plan-handlers";
-import type { KitchenToolServices } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+import type {
+  HandBakeProposeRequest,
+  KitchenToolServices,
+} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { readBakeStockLevel } from "../../bakes/records";
+import { mayDecideBakes, type BakeMemberRole } from "../../bakes/rules";
 import {
   moveWorkflowCanvasForEmbeddedHarness,
   readWorkflowCanvasForEmbeddedHarness,
@@ -141,20 +146,30 @@ export function kitchenToolServices(
       turn,
       stageConfigurationDraft,
     ),
+    proposeHandBake: proposeHandBakeForEmbeddedHarness.bind(
+      null,
+      turn,
+      stageConfigurationDraft,
+    ),
     readBakeRun: tool(readBakeRunForEmbeddedHarness),
     pauseBakeRun: tool(pauseBakeRunForEmbeddedHarness),
   };
 }
 
 /**
- * Plan 24 S1: stages a bake stock level, for the admin who asked to confirm
- * on a card. An admin or the owner sets a level on the Bakes page, so only
- * such a person may ask for one.
+ * Plan 24: stages a bake card for the person who asked to confirm: a stock
+ * level or a hand bake. Only a person whose role may make the change on the
+ * Bakes page may ask for it. The confirmation checks the role again.
  */
-async function proposeBakeStockLevelForEmbeddedHarness(
+async function stageBakeCard(
   turn: ToolTurnContext,
   stageConfigurationDraft: StageConfigurationDraft,
-  request: BakeStockLevelInput,
+  card: Readonly<{
+    label: string;
+    may: (role: BakeMemberRole) => boolean;
+    refusal: string;
+    command: () => Promise<Readonly<Record<string, unknown>>>;
+  }>,
 ): Promise<unknown> {
   const { scope } = turn.execution;
   const member = await liveDeviceMember(
@@ -162,20 +177,61 @@ async function proposeBakeStockLevelForEmbeddedHarness(
     scope.organisationId,
     turn.lease,
   );
-  if (member === null || !roleMayConfigure(member.role))
-    throw new ToolRequestError(
+  if (member === null || !card.may(member.role))
+    throw new ToolRequestError(card.refusal);
+  const staging = await beginProposalStaging(turn, card.label, {
+    portalChat: true,
+  });
+  return stageConfigurationDraft(staging, await card.command(), {});
+}
+
+/** Plan 24 S1: a stock level that an admin or the owner confirms. */
+function proposeBakeStockLevelForEmbeddedHarness(
+  turn: ToolTurnContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: BakeStockLevelInput,
+): Promise<unknown> {
+  return stageBakeCard(turn, stageConfigurationDraft, {
+    label: "bake stock level proposal",
+    may: roleMayConfigure,
+    refusal:
       "Only an admin or the owner sets a stock level, and the person who asked cannot. Nothing changed. Tell the person to ask an admin.",
-    );
-  const staging = await beginProposalStaging(
-    turn,
-    "bake stock level proposal",
-    { portalChat: true },
-  );
-  return stageConfigurationDraft(
-    staging,
-    { family: "bake_stock_level", level: request },
-    {},
-  );
+    command: () =>
+      Promise.resolve({ family: "bake_stock_level", level: request }),
+  });
+}
+
+/**
+ * Plan 24: the record of a hand bake that the person who asked confirms. The
+ * card names the product of the stock level, not a name from the model.
+ */
+function proposeHandBakeForEmbeddedHarness(
+  turn: ToolTurnContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: HandBakeProposeRequest,
+): Promise<unknown> {
+  return stageBakeCard(turn, stageConfigurationDraft, {
+    label: "hand bake proposal",
+    may: mayDecideBakes,
+    refusal:
+      "Only an operator, an admin or the owner records a bake, and the person who asked cannot. Nothing changed. Tell the person.",
+    command: async () => {
+      const { scope } = turn.execution;
+      const level = await readBakeStockLevel(
+        scope.database,
+        scope.organisationId,
+        request.inventoryItemId,
+      );
+      if (level === null)
+        throw new ToolRequestError(
+          "That product has no stock level. Use an inventoryItemId from bake_read levels. Nothing changed.",
+        );
+      return {
+        family: "hand_bake",
+        bake: { ...request, productName: level.productName },
+      };
+    },
+  });
 }
 
 /**

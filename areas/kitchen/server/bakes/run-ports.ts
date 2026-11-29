@@ -6,16 +6,32 @@ import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/s
 import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
 import { deviceCommands } from "@purin-labs/area-devices-contract/server/device-commands";
 import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
-import { executeStockOperation } from "@purin-labs/area-kitchen-contract/server/stock-action-execution";
+import {
+  executeStockOperation,
+  readStockMutation,
+} from "@purin-labs/area-kitchen-contract/server/stock-action-execution";
+import type {
+  CommerceMutationErrorV1,
+  CommerceStockSnapshot,
+} from "@purin-labs/commerce-client";
 import { resolveCurrentOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
 import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
+import {
+  newRequestId,
+  type IntegrationAccountId,
+  type OrganisationId,
+} from "@purin-labs/kernel/ids";
 import type { Result } from "@purin-labs/kernel/result";
+import { scaledQuantityAmount } from "@purin-labs/kitchen-control-api";
 import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
 import { readWorkflowDocument } from "../bakery/workflow-revisions";
-import type { BakeKitchenPorts, BakeRunAction } from "./commands";
+import type {
+  BakeKitchenPorts,
+  BakeRunAction,
+  CounterStockWrite,
+} from "./commands";
 import { bakeParts } from "./parts";
-import type { BakeProposal } from "./records";
+import { refuseBake } from "./rules";
 import type {
   BakeRunDevicePorts,
   BakeRunError,
@@ -31,7 +47,7 @@ import type { BakeRunDevice } from "./run-store";
  * The ports of a bake run (Plan 24 S4). Kitchen owns the run; the devices
  * area, Commerce and Slack give their parts through `bakeParts` and the
  * Devices contract: the Plan 85 readiness, reserve, pause and settle, the
- * device fleet Actor's dispatch ledger, the commerce authority that raises
+ * device fleet Actor's dispatch ledger, the commerce authority that changes
  * the counter stock and the run's card. This file adds the recipe's oven
  * program and the run's Durable Object.
  */
@@ -243,7 +259,7 @@ function bakeRunLaunchPorts(
       });
     },
     recipeTimes: (proposal) =>
-      recipeTimesOf(env, scope.organisationId, proposal),
+      recipeTimesOf(env, scope.organisationId, proposal.workflowDigest),
     launch: async (start) => {
       const stub = bakeRunStub(env, scope, start.runId);
       if (stub === null)
@@ -264,10 +280,10 @@ function bakeRunLaunchPorts(
  * its `examine-bake` step, the person's look into the oven before the unload,
  * gives the over-bake grace (S6). Each in whole seconds.
  */
-async function recipeTimesOf(
-  env: Env,
+export async function recipeTimesOf(
+  env: Pick<Env, "ARCHIVE">,
   organisationId: OrganisationId,
-  proposal: BakeProposal,
+  workflowDigest: string,
 ): Promise<Readonly<{
   bakeSeconds: number;
   unloadGraceSeconds: number | null;
@@ -275,7 +291,7 @@ async function recipeTimesOf(
   const document = await readWorkflowDocument(
     env,
     organisationId,
-    proposal.workflowDigest,
+    workflowDigest,
   );
   const seconds = (id: string): number | null => {
     for (const workflow of document?.workflows ?? [])
@@ -302,12 +318,13 @@ async function recipeTimesOf(
 
 /**
  * The bake run ports of the Organisation Actor's bake commands: the run
- * start, the run's actions, and the check's raise of the counter stock.
+ * start, the run's actions, and the change of the counter stock for the check
+ * of a run and for a hand bake.
  */
 export function bakeRunKitchenPorts(
   env: Env,
   scope: OrganisationExecutionScope,
-): Pick<BakeKitchenPorts, "launchRun" | "controlRun" | "raiseCounterStock"> {
+): Pick<BakeKitchenPorts, "launchRun" | "controlRun" | "changeCounterStock"> {
   return {
     launchRun: bakeRunLaunchPorts(env, scope),
     controlRun: async (runId, action, actor) => {
@@ -322,108 +339,196 @@ export function bakeRunKitchenPorts(
         };
       return stub.control({ action, actor });
     },
-    raiseCounterStock: (proposal, input) =>
-      raiseCounterStock(env, scope, proposal, input),
+    changeCounterStock: (change) => changeCounterStock(env, scope, change),
   };
 }
 
+/** Another change of the shop came first; the stock change runs again. */
+const STOCK_ATTEMPTS = 4;
+
 /**
- * The check's one stock change: an increase of the counter position by the
- * checked pieces, through the same commerce command as the Stock page's
- * count, under the member who checked. The key makes a repeat one change.
+ * One change of a counter position, up or down, through the same commerce
+ * command as the Stock page's count, under the member who asked. Commerce
+ * keeps a receipt for each key. The key is read before each attempt, so a
+ * change whose answer was lost is found and never made a second time.
  */
-async function raiseCounterStock(
+async function changeCounterStock(
   env: Env,
   scope: OrganisationExecutionScope,
-  proposal: BakeProposal,
-  input: Readonly<{ pieces: number; key: string; checkedBy: string }>,
-): ReturnType<BakeKitchenPorts["raiseCounterStock"]> {
-  const unavailable = (message: string) =>
-    ({
-      ok: false,
-      error: { code: "bake_stock_unavailable", message },
-    }) as const;
+  change: CounterStockWrite,
+): ReturnType<BakeKitchenPorts["changeCounterStock"]> {
+  const { product } = change;
+  const unknown = (message: string) =>
+    refuseBake("bake_stock_unavailable", message);
   const organisationId = scope.organisationId;
   const binding = await resolveCurrentOrganisationCommerceMerchantBinding({
     db: scope.database,
     organisationId,
   });
   if (!binding.ok)
-    return unavailable("The shop has no commerce connection for its stock.");
+    return unknown("The shop has no commerce connection for its stock.");
   const caller = {
     kind: "organisation",
     organisationId,
-    actor: input.checkedBy,
+    actor: change.changedBy,
   } as const;
   const admin = createCommerceClient(env, undefined, caller);
   const plane = createCommerceEntityPlaneClient(env, undefined, caller);
   if (admin === null || plane === null)
-    return unavailable("Commerce is not configured.");
+    return unknown("Commerce is not configured.");
   const merchantId = binding.value.merchantId;
-  const snapshot = await admin.readStockSnapshot(merchantId);
-  if (!snapshot.ok) return unavailable("Commerce did not answer. Try again.");
-  // The proposal names the Portal's ids; Commerce names its own.
+  // The product names the Portal's ids; Commerce names its own.
   const itemId = commerceProviderResourceId(
     merchantId,
-    proposal.inventoryItemId,
+    product.inventoryItemId,
   );
   const locationId =
-    proposal.stockLocationId === null
+    product.stockLocationId === null
       ? null
-      : commerceProviderResourceId(merchantId, proposal.stockLocationId);
-  const position = snapshot.value.commerce.resources.inventoryPositions.find(
-    (candidate) =>
-      candidate.inventoryItemId === itemId &&
-      (locationId === null || candidate.locationId === locationId),
-  );
-  if (position === undefined)
-    return unavailable(
-      `${proposal.productName} has no counter stock position.`,
+      : commerceProviderResourceId(merchantId, product.stockLocationId);
+  const settled = async (receiptId: string) => {
+    await sendOutboxReconcile(
+      env,
+      organisationId,
+      binding.value.integrationAccountId,
     );
-  const reason = `Bake ${proposal.proposalId}: ${input.pieces} checked pieces of ${proposal.productName} reached the counter.`;
-  const executed = await executeStockOperation({
-    admin,
-    plane,
-    organisationId,
-    merchantId,
-    actor: input.checkedBy,
-    idempotencyKey: input.key,
-    nonce: input.key,
-    action: {
-      kind: "stock_operation",
-      reason,
-      operation: {
-        kind: "count_stock",
-        inventoryPositionId: position.id,
-        expectedPositionRevision: position.revision,
-        itemName: proposal.productName,
-        locationName: position.locationId,
-        onHandAtProposal: null,
-        target: { kind: "aggregate" },
-        change: {
-          kind: "adjustment",
-          direction: "increase",
-          quantity: { amount: input.pieces, scale: 0, unit: "each" },
-          reason: "correction",
+    return { ok: true, value: { receiptId } } as const;
+  };
+  for (let attempt = 0; attempt < STOCK_ATTEMPTS; attempt += 1) {
+    const known = await readStockMutation({
+      admin,
+      merchantId,
+      idempotencyKey: change.key,
+    });
+    if (known.kind === "indeterminate") return unknown(NO_ANSWER);
+    const snapshot = await admin.readStockSnapshot(merchantId);
+    if (!snapshot.ok) return unknown(NO_ANSWER);
+    if (known.kind === "settled") {
+      const made = piecesOfKey(snapshot.value, change.key);
+      return made === null || made === change.pieces
+        ? settled(known.receipt.receiptId)
+        : refuseBake(
+            "bake_stock_refused",
+            `An earlier request already changed the counter stock of ${product.productName} by ${made} pieces. Give that number. Nothing more changed.`,
+          );
+    }
+    const position = snapshot.value.commerce.resources.inventoryPositions.find(
+      (candidate) =>
+        candidate.inventoryItemId === itemId &&
+        (locationId === null || candidate.locationId === locationId),
+    );
+    if (position === undefined)
+      return refuseBake(
+        "bake_stock_refused",
+        `${product.productName} has no counter stock position.`,
+      );
+    const executed = await executeStockOperation({
+      admin,
+      plane,
+      organisationId,
+      merchantId,
+      actor: change.changedBy,
+      idempotencyKey: change.key,
+      nonce: change.key,
+      action: {
+        kind: "stock_operation",
+        reason: change.reason,
+        operation: {
+          kind: "count_stock",
+          inventoryPositionId: position.id,
+          expectedPositionRevision: position.revision,
+          itemName: product.productName,
+          locationName: position.locationId,
+          onHandAtProposal: null,
+          target: { kind: "aggregate" },
+          change: {
+            kind: "adjustment",
+            direction: change.pieces > 0 ? "increase" : "decrease",
+            quantity: {
+              amount: Math.abs(change.pieces),
+              scale: 0,
+              unit: "each",
+            },
+            reason: "correction",
+          },
         },
       },
-    },
-    now: Date.now(),
-  });
-  if (executed.kind !== "settled")
-    return unavailable("Commerce did not take the stock change. Try again.");
+      now: Date.now(),
+    });
+    switch (executed.kind) {
+      case "settled":
+        return settled(executed.receipt.receiptId);
+      case "indeterminate":
+        return unknown(NO_ANSWER);
+      case "absent":
+        if (!cameLater(executed.refusal))
+          return refuseBake(
+            "bake_stock_refused",
+            refusalWords(product.productName, executed.refusal),
+          );
+    }
+  }
+  return unknown(
+    "The shop's stock changes too fast now. The change was not made. Try again.",
+  );
+}
+
+const NO_ANSWER =
+  "Commerce did not answer, so Pantry does not know yet if the stock changed. Try again: it counts one time.";
+
+/** The pieces that the change of a key moved, or null when none is listed. */
+function piecesOfKey(
+  snapshot: CommerceStockSnapshot,
+  key: string,
+): number | null {
+  const movement = snapshot.movements.find(
+    (candidate) => candidate.idempotencyKey === key,
+  );
+  if (movement === undefined) return null;
+  const { kind, quantity } = movement.change;
+  const pieces = scaledQuantityAmount(quantity);
+  return kind === "increase" ? pieces : -pieces;
+}
+
+/** A refusal that another change caused, or that this key's own receipt did. */
+function cameLater(refusal: CommerceMutationErrorV1 | undefined): boolean {
+  return (
+    refusal?.code === "stale_merchant_revision" ||
+    refusal?.code === "stale_resource_revision" ||
+    refusal?.code === "idempotency_conflict"
+  );
+}
+
+function refusalWords(
+  productName: string,
+  refusal: CommerceMutationErrorV1 | undefined,
+): string {
+  if (
+    refusal?.code === "inventory_count_shortage" ||
+    (refusal?.code === "resource_relationship_invalid" &&
+      refusal.field === "change.quantity.amount")
+  )
+    return `Commerce refused the stock change: some of these ${productName} pieces are sold.`;
+  return `Commerce refused the stock change of ${productName}${refusal === undefined ? "" : ` (${refusal.code})`}.`;
+}
+
+/** Asks for the read of the change, so that the Bakes page shows it soon. */
+async function sendOutboxReconcile(
+  env: Pick<Env, "EVENT_Q">,
+  organisationId: OrganisationId,
+  integrationAccountId: IntegrationAccountId,
+): Promise<void> {
   try {
     await env.EVENT_Q.send(
       createCommerceOutboxReconcileQueueMessage({
         requestId: newRequestId(),
         receivedAt: Date.now(),
         organisationId,
-        integrationAccountId: binding.value.integrationAccountId,
+        integrationAccountId,
       }),
       { contentType: "json" },
     );
   } catch {
     // The scheduled reconciliation reads the change later.
   }
-  return { ok: true, value: { receiptId: executed.receipt.receiptId } };
 }

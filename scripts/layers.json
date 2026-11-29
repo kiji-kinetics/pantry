@@ -198,6 +198,7 @@
     "agent_responsibility_scope": "foundation/agent",
     "app_user": "foundation/tenancy",
     "bake_authority": "areas/kitchen",
+    "bake_hand_record": "areas/kitchen",
     "bake_proposal": "areas/kitchen",
     "bake_run": "areas/kitchen",
     "bake_stock_level": "areas/kitchen",
