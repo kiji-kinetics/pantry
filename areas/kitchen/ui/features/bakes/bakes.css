@@ -1,10 +1,15 @@
-/* The Bakes page: two quiet lists, with a row's facts in a side drawer.
-   Colors come from the portal theme tokens. */
+/* The Bakes page: three views. Bake is in bake-tab.css; the two others are
+   quiet lists, with a row's facts in a side drawer. Colors come from the
+   portal theme tokens. */
 .bakes {
   display: grid;
   gap: 32px;
   max-inline-size: 1080px;
   min-width: 0;
+}
+
+.bakes-views {
+  border-bottom: 1px solid var(--border);
 }
 
 .bakes-section {
@@ -60,6 +65,13 @@
 
 .bakes-field input,
 .bakes-field textarea {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pantry-radius-control);
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
   font-weight: 400;
 }

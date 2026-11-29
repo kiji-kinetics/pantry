@@ -504,7 +504,11 @@ export function bakeBoard(): unknown {
     setBy: "user_owner",
     setAt: NOW - 2 * DAY,
     counterPieces,
-    recipe: { title: product.title, revision: 3 },
+    toBakePieces:
+      counterPieces === null
+        ? null
+        : Math.ceil(Math.max(0, levelPieces - counterPieces) / 6) * 6,
+    recipe: { title: product.title, revision: 3, bakeMinutes: 11 },
   });
   const proposal = (
     index: number,
@@ -551,6 +555,8 @@ export function bakeBoard(): unknown {
     throw new Error("The sample products are missing.");
   return {
     ok: true,
+    readAt: NOW,
+    handRecords: [],
     levels: [
       level(financier, 12, 4),
       level(canele, 8, 9),

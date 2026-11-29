@@ -17,12 +17,15 @@ import {
   productionDemand,
   recipeCollection,
 } from "./kitchen-preview-data";
+import { bakePreviewAnswer, installBakePreview } from "./kitchen-preview-bakes";
 
 /*
  * The Kitchen pages with example data, inside the Portal frame:
  *   ?page=recipes | costs | inventory | production-requests | bakes
  * `?theme=dark` sets the dark appearance. The preview answers each read of
  * the page by patching `window.fetch`; a write answers "not in preview".
+ * `?page=bakes&scenario=hand` is a shop with no robots, whose hand bakes the
+ * preview answers (`kitchen-preview-bakes.ts`).
  */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
@@ -57,18 +60,28 @@ const READS: readonly (readonly [RegExp, () => unknown])[] = [
   [/\/bakes$/u, bakeBoard],
 ];
 
-window.fetch = function previewFetch(input: RequestInfo | URL) {
+const handShop = params.get("scenario") === "hand";
+if (handShop) installBakePreview();
+
+window.fetch = async function previewFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
   const url = new URL(
     String(input instanceof Request ? input.url : input),
     window.location.origin,
   );
   const path = `${url.pathname}${url.search}`;
+  if (handShop) {
+    const body: unknown =
+      typeof init?.body === "string" ? JSON.parse(init.body) : null;
+    const answer = await bakePreviewAnswer(path, body);
+    if (answer !== null) return json(answer.body, answer.status);
+  }
   const read = READS.find(([pattern]) => pattern.test(path));
-  return Promise.resolve(
-    read === undefined
-      ? json({ ok: false, error: "not_in_preview" }, 404)
-      : json(read[1]()),
-  );
+  return read === undefined
+    ? json({ ok: false, error: "not_in_preview" }, 404)
+    : json(read[1]());
 };
 
 function notInPreview(): Promise<unknown> {

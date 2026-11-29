@@ -264,6 +264,257 @@ async function verifyPortalInterface(page) {
     "Today starts one bake by keyboard and leaves the other rows; each problem row opens its page; a quiet day shows no work, and the page fits 320 pixels.",
   );
 
+  // A shop with no robots: Today shows how many to bake and opens Bakes.
+  await page.goto(`${origin}/home-preview.html?scenario=hand`);
+  const handRow = page
+    .getByRole("region", { name: "Bake", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: "Brown butter financier" });
+  await handRow.getByText("48", { exact: true }).waitFor();
+  await handRow.getByRole("link", { name: "Bake", exact: true }).waitFor();
+  if (await handRow.getByRole("button").count())
+    throw new Error("Today records a bake by itself.");
+
+  // The Bake tab: a person records a bake with one press, by keyboard.
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(`${origin}/kitchen-preview.html?page=bakes&scenario=hand`);
+  const productRow = (name) =>
+    page
+      .getByRole("list", { name: "Bakes of today", exact: true })
+      .getByRole("listitem")
+      .filter({ hasText: name });
+  const detailOf = (name) =>
+    productRow(name).locator(".bake-row-detail").innerText();
+  const focusIn = (name) =>
+    productRow(name).evaluate((row) => row.contains(document.activeElement));
+  const press = async (name) => {
+    await page.getByRole("button", { name, exact: true }).focus();
+    await page.keyboard.press("Enter");
+  };
+  const setMode = (mode) =>
+    page.evaluate((value) => {
+      window.bakePreview.mode = value;
+    }, mode);
+  const writesOf = () => page.evaluate(() => window.bakePreview.writes);
+  const fits = async (state) => {
+    if (
+      !(await page.evaluate(
+        "document.documentElement.scrollWidth <= innerWidth",
+      ))
+    )
+      throw new Error(`The Bake tab is too wide: ${state}.`);
+  };
+  const butterName = "Brown butter financier";
+  const oolongName = "Oolong financier";
+  await productRow(butterName).getByText("48", { exact: true }).waitFor();
+  if (
+    await page.getByRole("button", { name: "Robot bakes", exact: true }).count()
+  )
+    throw new Error("A shop with no robot kitchen shows Robot bakes.");
+  const sizes = await productRow(butterName).evaluate((row) => {
+    const size = (selector) => getComputedStyle(row.querySelector(selector));
+    return {
+      name: size(".bake-row-name").fontSize,
+      number: size(".bake-number").fontSize,
+      detail: size(".bake-row-detail").fontSize,
+      button: row.querySelector("button").getBoundingClientRect().height,
+      weights: ["strong", ".bake-row-name", "button"].map((selector) =>
+        Number(size(selector).fontWeight),
+      ),
+    };
+  });
+  if (
+    sizes.name !== "32px" ||
+    sizes.number !== "44px" ||
+    sizes.detail !== "22px" ||
+    sizes.button !== 96 ||
+    sizes.weights.some((weight) => weight > 500)
+  )
+    throw new Error(`The Bake row has wrong sizes: ${JSON.stringify(sizes)}.`);
+
+  // Nothing says that the bake is saved before the Platform says so.
+  await setMode("hold");
+  await press(`Baked 48 ${butterName}`);
+  await page.waitForFunction(() => window.bakePreview.writes.length === 1);
+  if ((await detailOf(butterName)) !== "Saving…")
+    throw new Error(
+      "A bake with no answer does not read as a write that runs.",
+    );
+  if (await page.getByRole("button", { name: `Undo ${butterName}` }).count())
+    throw new Error("A bake with no answer reads as baked.");
+  if (!(await focusIn(butterName)))
+    throw new Error("The focus left the row during the write.");
+  await setMode("answer");
+  await page.evaluate(() => window.bakePreview.release());
+  await page.getByRole("button", { name: `Undo ${butterName}` }).waitFor();
+  if ((await detailOf(butterName)) !== "Baked")
+    throw new Error("A saved bake does not read as baked.");
+  if (!(await focusIn(butterName)))
+    throw new Error("The focus left the row after the write.");
+
+  // Two presses on − make one correction, with the revision that was read.
+  await press(`One less ${butterName}`);
+  await page.keyboard.press("Enter");
+  if ((await detailOf(butterName)) !== "Not saved yet, 2 to waste")
+    throw new Error("A count that was not sent reads as saved.");
+  if ((await writesOf()).length !== 1)
+    throw new Error("A count went out before the person stopped.");
+  await productRow(butterName).getByText("Baked, 2 to waste").waitFor();
+  const afterCount = await writesOf();
+  if (
+    afterCount.length !== 2 ||
+    JSON.stringify(afterCount[1].input) !==
+      JSON.stringify({ action: "correct", revision: 1, goodPieces: 46 }) ||
+    afterCount[1].recordId !== afterCount[0].recordId
+  )
+    throw new Error(`The correction is wrong: ${JSON.stringify(afterCount)}.`);
+  const live = await productRow(butterName)
+    .locator("output")
+    .getAttribute("aria-live");
+  if (live !== "polite") throw new Error("The count is not announced.");
+
+  // A count that waits goes out at once when the page hides.
+  await press(`One more ${butterName}`);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Reflect.deleteProperty(document, "hidden");
+  });
+  const hiddenWrites = await writesOf();
+  if (
+    hiddenWrites.length !== 3 ||
+    hiddenWrites[2].input.goodPieces !== 47 ||
+    hiddenWrites[2].input.revision !== 2
+  )
+    throw new Error("The count did not go out when the page hid.");
+  await productRow(butterName).getByText("Baked, 1 to waste").waitFor();
+
+  // A refused count shows the reason, and the row keeps the saved count.
+  await setMode("sold");
+  await press(`One less ${butterName}`);
+  await productRow(butterName)
+    .getByRole("alert")
+    .getByText(/are sold/)
+    .waitFor();
+  const keptCount = await productRow(butterName).locator("output").innerText();
+  if (!keptCount.startsWith("47"))
+    throw new Error("A refused count stays on the row.");
+  await setMode("answer");
+  await press(`Undo ${butterName}`);
+  await page
+    .getByRole("button", { name: `Baked 48 ${butterName}`, exact: true })
+    .waitFor();
+  const undoWrite = (await writesOf()).at(-1);
+  if (undoWrite.input.action !== "undo" || undoWrite.input.revision !== 3)
+    throw new Error(`The undo is wrong: ${JSON.stringify(undoWrite)}.`);
+  if (!(await focusIn(butterName)))
+    throw new Error("The focus left the row after the undo.");
+
+  // A save that fails stays in its row. Try again sends the same bake.
+  await setMode("offline");
+  await press(`Baked 24 ${oolongName}`);
+  await productRow(oolongName).getByRole("alert").waitFor();
+  await page.screenshot({ path: `${evidence}/bake-failed.png` });
+  if (/Baked/.test(await productRow(oolongName).innerText()))
+    throw new Error("A failed save reads as baked.");
+  const failedWrite = (await writesOf()).at(-1);
+  await press(`Try again: ${oolongName}`);
+  await page.waitForFunction(
+    (recordId) =>
+      window.bakePreview.writes.filter((write) => write.recordId === recordId)
+        .length === 2,
+    failedWrite.recordId,
+  );
+  await productRow(oolongName).getByRole("alert").waitFor();
+  await setMode("answer");
+  await press(`Try again: ${oolongName}`);
+  await productRow(oolongName).getByText("Baked", { exact: true }).waitFor();
+  const retried = (await writesOf()).filter(
+    (write) => write.recordId === failedWrite.recordId,
+  );
+  if (
+    retried.length !== 3 ||
+    retried.some(
+      (write) =>
+        JSON.stringify(write.input) !== JSON.stringify(failedWrite.input),
+    )
+  )
+    throw new Error(`Try again sent another bake: ${JSON.stringify(retried)}.`);
+  if (!(await focusIn(oolongName)))
+    throw new Error("The focus left the row after Try again.");
+
+  // A minute later a product below its level asks again, and its bake is in
+  // the list of today with Undo. A product at its level offers one tray.
+  await press(`Baked 12 Sesame financier`);
+  await page.getByRole("button", { name: "Undo Sesame financier" }).waitFor();
+  for (let pieces = 0; pieces < 6; pieces += 1)
+    await press("One less Sesame financier");
+  await productRow("Sesame financier").getByText("Baked, 6 to waste").waitFor();
+  await page.evaluate(() => window.bakePreview.age(61_000));
+  await press("Bake one tray of Pineapple financier");
+  await press("Baked 12 Pineapple financier");
+  await page
+    .getByRole("button", { name: "Baked 12 Sesame financier", exact: true })
+    .waitFor();
+  const todayList = page.getByRole("region", {
+    name: "Baked today",
+    exact: true,
+  });
+  await todayList.getByText("6 Sesame financier", { exact: true }).waitFor();
+  await page.screenshot({ path: `${evidence}/bake-after.png`, fullPage: true });
+  await press("Undo 6 Sesame financier");
+  await todayList
+    .getByText("6 Sesame financier", { exact: true })
+    .waitFor({ state: "detached" });
+  await productRow(oolongName)
+    .getByText(/Enough\./)
+    .waitFor();
+
+  // A phone, and a viewer who reads the numbers and has no control.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fits("390 pixels, after bakes");
+  await page.goto(`${origin}/kitchen-preview.html?page=bakes&scenario=hand`);
+  await productRow(butterName).getByText("48", { exact: true }).waitFor();
+  await fits("390 pixels");
+  await press(`Baked 48 ${butterName}`);
+  await page.getByRole("button", { name: `Undo ${butterName}` }).waitFor();
+  await fits("390 pixels, baked");
+  await setMode("offline");
+  await press(`Baked 24 ${oolongName}`);
+  await productRow(oolongName).getByRole("alert").waitFor();
+  await fits("390 pixels, a failed save");
+  await page.screenshot({
+    path: `${evidence}/bake-narrow-after.png`,
+    fullPage: true,
+  });
+  await page.goto(
+    `${origin}/kitchen-preview.html?page=bakes&scenario=hand&role=viewer`,
+  );
+  await page.getByText(/Your role reads the bakes/).waitFor();
+  if (await productRow(butterName).getByRole("button").count())
+    throw new Error("A viewer has a control on the Bake tab.");
+
+  // A shop with a robot kitchen keeps its proposals and its authority.
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(`${origin}/kitchen-preview.html?page=bakes`);
+  await productRow(butterName)
+    .getByRole("button", { name: "Open the proposal", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "Proposals", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Approve bake", exact: true })
+    .waitFor();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("combobox", { name: "Authority of Main kitchen", exact: true })
+    .waitFor();
+  checks.push(
+    "The Bake tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
+  );
+
   // The sidebar: nine entries, and the pages of an entry as tabs under its name.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${origin}/shell-preview.html`);

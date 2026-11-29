@@ -25,6 +25,7 @@ const pending: ConfigurationDraftView = {
   state: "pending",
   receiptCode: null,
   requestedByViewer: true,
+  staffMayConfirm: false,
   createdAt: 1,
 };
 

@@ -12,20 +12,24 @@ import {
   SideDrawer,
   useLatestRead,
   useMutation,
+  ViewTabs,
   type CrmColumn,
 } from "@purin-labs/ui/index";
 import { Select } from "@purin-labs/ui/select";
 import { decideBake, readBakes, refusalText, saveBakeLevel } from "./requests";
 import { BakeAuthorityList } from "./authority";
+import { BakeTab } from "./bake-tab";
 import { BakeRunPanel } from "./run-panel";
 import "./bakes.css";
 
 /**
- * The Bakes page of Kitchen (Plan 24 S1). The stock level of each fresh
- * product, which an admin sets, and the bake proposals that a fall of the
- * counter stock opens. A row opens a side drawer. An operator, an admin or the
- * owner approves or rejects an open proposal there, or on its Slack card; a
- * rejection keeps its reason.
+ * The Bakes page of Kitchen (Plan 24), with three views. Bake says how many
+ * pieces to bake and records the bakes that a person makes by hand. Stock
+ * levels holds the level of each fresh product, which an admin sets. Robot
+ * bakes holds the proposals that a fall of the counter stock opens, and the
+ * authority of each kitchen; a shop with no robot kitchen does not see it. An
+ * operator, an admin or the owner approves or rejects an open proposal in its
+ * side drawer, or on its Slack card; a rejection keeps its reason.
  */
 
 const REFRESH_MS = 15_000;
@@ -38,10 +42,13 @@ const STATE_LABELS: Readonly<Record<BakeProposalView["state"], string>> = {
   ended: "Baked",
 };
 
+type BakesView = "bake" | "levels" | "robots";
+
 export function BakesRoute(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
   const { organisationId } = props;
+  const [chosen, setChosen] = React.useState<BakesView>("bake");
   const [levelOpen, setLevelOpen] = React.useState<
     BakeStockLevelView | "new" | null
   >(null);
@@ -73,60 +80,97 @@ export function BakesRoute(
   const { mayEditLevels, mayDecide } = board.access;
   const proposal =
     board.proposals.find((item) => item.proposalId === proposalId) ?? null;
+  const robots = hasRobotKitchen(board);
+  const view = chosen === "robots" && !robots ? "bake" : chosen;
+  const tab = (id: BakesView, label: string) => ({
+    id,
+    label,
+    selected: view === id,
+    select: () => setChosen(id),
+  });
 
   return (
     <div className="bakes">
-      <section className="bakes-section" aria-labelledby="bakes-levels">
-        <div className="bakes-heading">
-          <h2 id="bakes-levels">Stock levels</h2>
-          {mayEditLevels ? (
-            <Button variant="primary" onClick={() => setLevelOpen("new")}>
-              Add level
-            </Button>
-          ) : null}
-        </div>
-        <CrmTable
-          label="Stock levels"
-          rows={board.levels}
-          columns={LEVEL_COLUMNS}
-          rowId={(level) => level.inventoryItemId}
-          rowLabel={(level) => level.productName}
-          onRowClick={(level) => setLevelOpen(level)}
-          emptyTitle="No stock levels"
-          emptyDescription={
-            mayEditLevels
-              ? "Add a level for each fresh product."
-              : "An admin sets the level of each fresh product."
-          }
+      <div className="bakes-views">
+        <ViewTabs
+          label="Bakes views"
+          tabs={[
+            tab("bake", "Bake"),
+            tab("levels", "Stock levels"),
+            ...(robots ? [tab("robots", "Robot bakes")] : []),
+          ]}
         />
-      </section>
-      <section className="bakes-section" aria-labelledby="bakes-authority">
-        <div className="bakes-heading">
-          <h2 id="bakes-authority">Authority</h2>
-        </div>
-        <BakeAuthorityList
+      </div>
+      {view === "bake" ? (
+        <BakeTab
           organisationId={organisationId}
-          authority={board.authority}
-          mayEdit={mayEditLevels}
-          saved={() => void reload()}
+          board={board}
+          arrivedAt={loaded.readAt}
+          reload={reload}
+          openLevels={() => setChosen("levels")}
+          openProposal={(id) => {
+            setChosen("robots");
+            setProposalId(id);
+          }}
         />
-      </section>
-      <section className="bakes-section" aria-labelledby="bakes-proposals">
-        <div className="bakes-heading">
-          <h2 id="bakes-proposals">Proposals</h2>
-        </div>
-        <CrmTable
-          label="Bake proposals"
-          rows={board.proposals}
-          columns={PROPOSAL_COLUMNS}
-          rowId={(item) => item.proposalId}
-          rowLabel={(item) => `${item.productName}, ${item.quantityPieces}`}
-          onRowClick={(item) => setProposalId(item.proposalId)}
-          isRowActive={(item) => item.proposalId === proposalId}
-          emptyTitle="No proposals"
-          emptyDescription="A proposal opens when the counter stock falls below its level."
-        />
-      </section>
+      ) : null}
+      {view === "levels" ? (
+        <section className="bakes-section" aria-labelledby="bakes-levels">
+          <div className="bakes-heading">
+            <h2 id="bakes-levels">Stock levels</h2>
+            {mayEditLevels ? (
+              <Button variant="primary" onClick={() => setLevelOpen("new")}>
+                Add level
+              </Button>
+            ) : null}
+          </div>
+          <CrmTable
+            label="Stock levels"
+            rows={board.levels}
+            columns={robots ? LEVEL_COLUMNS : HAND_LEVEL_COLUMNS}
+            rowId={(level) => level.inventoryItemId}
+            rowLabel={(level) => level.productName}
+            onRowClick={(level) => setLevelOpen(level)}
+            emptyTitle="No stock levels"
+            emptyDescription={
+              mayEditLevels
+                ? "Add a level for each fresh product."
+                : "An admin sets the level of each fresh product."
+            }
+          />
+        </section>
+      ) : null}
+      {view === "robots" ? (
+        <>
+          <section className="bakes-section" aria-labelledby="bakes-authority">
+            <div className="bakes-heading">
+              <h2 id="bakes-authority">Authority</h2>
+            </div>
+            <BakeAuthorityList
+              organisationId={organisationId}
+              authority={board.authority}
+              mayEdit={mayEditLevels}
+              saved={() => void reload()}
+            />
+          </section>
+          <section className="bakes-section" aria-labelledby="bakes-proposals">
+            <div className="bakes-heading">
+              <h2 id="bakes-proposals">Proposals</h2>
+            </div>
+            <CrmTable
+              label="Bake proposals"
+              rows={board.proposals}
+              columns={PROPOSAL_COLUMNS}
+              rowId={(item) => item.proposalId}
+              rowLabel={(item) => `${item.productName}, ${item.quantityPieces}`}
+              onRowClick={(item) => setProposalId(item.proposalId)}
+              isRowActive={(item) => item.proposalId === proposalId}
+              emptyTitle="No proposals"
+              emptyDescription="A proposal opens when the counter stock falls below its level."
+            />
+          </section>
+        </>
+      ) : null}
       <LevelDrawer
         key={
           levelOpen === null || levelOpen === "new"
@@ -156,6 +200,15 @@ export function BakesRoute(
   );
 }
 
+/** The shop has an active gateway, a kitchen with an authority, or a proposal. */
+function hasRobotKitchen(board: BakeBoard): boolean {
+  return (
+    board.kitchenLocations.length > 0 ||
+    board.authority.length > 0 ||
+    board.proposals.length > 0
+  );
+}
+
 const LEVEL_COLUMNS: readonly CrmColumn<BakeStockLevelView>[] = [
   {
     id: "product",
@@ -182,7 +235,7 @@ const LEVEL_COLUMNS: readonly CrmColumn<BakeStockLevelView>[] = [
   },
   {
     id: "group",
-    label: "Mould group",
+    label: "Pieces per tray",
     kind: "number",
     align: "end",
     value: (level) => level.piecesPerGroup,
@@ -192,20 +245,35 @@ const LEVEL_COLUMNS: readonly CrmColumn<BakeStockLevelView>[] = [
     id: "recipe",
     label: "Recipe",
     kind: "text",
-    value: (level) => level.recipe?.title ?? null,
-    render: (level) =>
-      level.recipe === null
-        ? "No applied revision"
-        : `${level.recipe.title}, revision ${level.recipe.revision}`,
+    value: recipeText,
+    render: recipeText,
   },
   {
     id: "kitchen",
-    label: "Kitchen",
+    label: "Baked by",
     kind: "text",
-    value: (level) => level.kitchenLocation,
-    render: (level) => level.kitchenLocation,
+    value: bakerText,
+    render: bakerText,
   },
 ];
+
+/** A shop with no robot kitchen has no recipe workflow and one baker. */
+const HAND_LEVEL_COLUMNS = LEVEL_COLUMNS.filter(
+  (column) => column.id !== "recipe" && column.id !== "kitchen",
+);
+
+function recipeText(level: BakeStockLevelView): string {
+  if (level.workflowId === null) return "No workflow";
+  return level.recipe === null
+    ? "No applied revision"
+    : `${level.recipe.title}, revision ${level.recipe.revision}`;
+}
+
+function bakerText(level: BakeStockLevelView): string {
+  return level.kitchenLocation === null
+    ? "A person, by hand"
+    : `Robots, ${level.kitchenLocation}`;
+}
 
 const PROPOSAL_COLUMNS: readonly CrmColumn<BakeProposalView>[] = [
   {
@@ -270,9 +338,15 @@ type LevelForm = Readonly<{
   inventoryItemId: string;
   levelPieces: string;
   piecesPerGroup: string;
+  baker: "person" | "robots";
   workflowId: string;
   kitchenLocation: string;
 }>;
+
+const BAKERS = [
+  { value: "person", label: "A person, by hand" },
+  { value: "robots", label: "The robots of a kitchen" },
+] as const;
 
 function LevelDrawer(
   props: Readonly<{
@@ -291,6 +365,7 @@ function LevelDrawer(
       existing?.inventoryItemId ?? board.products[0]?.inventoryItemId ?? "",
     levelPieces: String(existing?.levelPieces ?? 12),
     piecesPerGroup: String(existing?.piecesPerGroup ?? 6),
+    baker: (existing?.workflowId ?? null) === null ? "person" : "robots",
     workflowId: existing?.workflowId ?? board.workflows[0]?.workflowId ?? "",
     kitchenLocation:
       existing?.kitchenLocation ?? board.kitchenLocations[0] ?? "",
@@ -308,8 +383,12 @@ function LevelDrawer(
           input.inventoryItemId,
         levelPieces: Number(input.levelPieces),
         piecesPerGroup: Number(input.piecesPerGroup),
-        workflowId: input.workflowId,
-        kitchenLocation: input.kitchenLocation,
+        ...(input.baker === "person"
+          ? { workflowId: null, kitchenLocation: null }
+          : {
+              workflowId: input.workflowId,
+              kitchenLocation: input.kitchenLocation,
+            }),
         expectedRevision: existing?.revision ?? null,
       },
       idempotencyKey,
@@ -328,9 +407,16 @@ function LevelDrawer(
     value: location,
     label: location,
   }));
-  const set = (field: keyof LevelForm) => (value: string | null) => {
-    if (value !== null) setForm((current) => ({ ...current, [field]: value }));
-  };
+  // A shop with no robot kitchen has one way to bake, and no choice to make.
+  const mayChooseRobots =
+    (locationItems.length > 0 && workflowItems.length > 0) ||
+    (existing?.workflowId ?? null) !== null;
+  const byRobots = form.baker === "robots";
+  const set =
+    (field: Exclude<keyof LevelForm, "baker">) => (value: string | null) => {
+      if (value !== null)
+        setForm((current) => ({ ...current, [field]: value }));
+    };
   return (
     <SideDrawer
       open={level !== null}
@@ -372,25 +458,40 @@ function LevelDrawer(
               />
             </label>
             <label className="bakes-field">
-              Pieces in one mould group
+              {byRobots ? "Pieces in one mould group" : "Pieces on one tray"}
               <input
                 inputMode="numeric"
                 value={form.piecesPerGroup}
                 onChange={(event) => set("piecesPerGroup")(event.target.value)}
               />
             </label>
-            <FormSelect
-              label="Recipe workflow"
-              items={workflowItems}
-              value={form.workflowId}
-              onChange={set("workflowId")}
-            />
-            <FormSelect
-              label="Kitchen location"
-              items={locationItems}
-              value={form.kitchenLocation}
-              onChange={set("kitchenLocation")}
-            />
+            {mayChooseRobots ? (
+              <FormSelect
+                label="Baked by"
+                items={BAKERS}
+                value={form.baker}
+                onChange={(value) => {
+                  if (value === "person" || value === "robots")
+                    setForm((current) => ({ ...current, baker: value }));
+                }}
+              />
+            ) : null}
+            {byRobots ? (
+              <>
+                <FormSelect
+                  label="Recipe workflow"
+                  items={workflowItems}
+                  value={form.workflowId}
+                  onChange={set("workflowId")}
+                />
+                <FormSelect
+                  label="Kitchen location"
+                  items={locationItems}
+                  value={form.kitchenLocation}
+                  onChange={set("kitchenLocation")}
+                />
+              </>
+            ) : null}
             {state.kind === "failed" ? (
               <p className="bakes-refusal" role="alert">
                 {refusalText(state.error)}
@@ -401,12 +502,12 @@ function LevelDrawer(
           <dl className="bakes-facts">
             <dt>Level</dt>
             <dd>{existing.levelPieces} pieces</dd>
-            <dt>Mould group</dt>
+            <dt>{byRobots ? "Mould group" : "Tray"}</dt>
             <dd>{existing.piecesPerGroup} pieces</dd>
             <dt>Recipe</dt>
-            <dd>{existing.recipe?.title ?? existing.workflowId}</dd>
-            <dt>Kitchen</dt>
-            <dd>{existing.kitchenLocation}</dd>
+            <dd>{recipeText(existing)}</dd>
+            <dt>Baked by</dt>
+            <dd>{bakerText(existing)}</dd>
           </dl>
         )}
       </div>

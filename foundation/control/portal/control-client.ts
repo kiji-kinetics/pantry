@@ -6,7 +6,13 @@ import {
 } from "@purin-labs/control-api/portal/errors";
 
 export type ControlMutationIntent =
-  string | Readonly<{ kind: "prepared"; idempotencyKey: string }>;
+  | string
+  | Readonly<{
+      kind: "prepared";
+      idempotencyKey: string;
+      /** The write goes out even when the page closes now. It is small. */
+      keepalive?: boolean;
+    }>;
 
 export class ControlApiError extends Error {
   readonly kind: ControlErrorKind;
@@ -361,13 +367,16 @@ export async function controlMutation(
     throw new Error("Your control session expired. Sign in again.");
   }
   // A prepared key keeps nothing of the body: no fingerprint is made or stored.
-  const { intentKey, idempotencyKey } =
-    typeof mutationIntent === "object"
-      ? { intentKey: null, idempotencyKey: mutationIntent.idempotencyKey }
-      : storedMutationIntent(
-          JSON.stringify({ path, method, body, expectedConfigurationVersion }),
-          mutationIntent,
-        );
+  const {
+    intentKey,
+    idempotencyKey,
+    keepalive = false,
+  } = typeof mutationIntent === "object"
+    ? { intentKey: null, ...mutationIntent }
+    : storedMutationIntent(
+        JSON.stringify({ path, method, body, expectedConfigurationVersion }),
+        mutationIntent,
+      );
   const headers: Record<string, string> = {
     "content-type": "application/json",
     "x-pantry-csrf": csrf,
@@ -378,14 +387,15 @@ export async function controlMutation(
       expectedConfigurationVersion,
     );
   }
-  const result = await writeThenForgetReads(() =>
-    fetch(path, {
-      method,
-      headers,
-      body: JSON.stringify(body),
-      signal,
-    }),
-  );
+  // A Worker's own request type has no `keepalive`; the browser's has.
+  const request = {
+    method,
+    headers,
+    body: JSON.stringify(body),
+    signal,
+    ...(keepalive ? { keepalive } : {}),
+  };
+  const result = await writeThenForgetReads(() => fetch(path, request));
   if (intentKey !== null) clearStoredMutationIntent(intentKey, idempotencyKey);
   return result;
 }
@@ -397,7 +407,7 @@ export async function controlMutation(
 function storedMutationIntent(
   fingerprint: string,
   mutationIntent: string | undefined,
-): Readonly<{ intentKey: string; idempotencyKey: string }> {
+): Readonly<{ intentKey: string; idempotencyKey: string; keepalive?: false }> {
   const intentKey = mutationIntent ?? `control:${fingerprint}`;
   const stored = readStoredMutationIntent(intentKey, fingerprint);
   if (stored !== undefined)

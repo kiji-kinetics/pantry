@@ -1,12 +1,15 @@
 import {
   parseBakeBoard,
   parseBakeRunRead,
+  parseHandBakeAnswer,
   type BakeAuthorityInput,
   type BakeBoard,
+  type BakeHandRecordView,
   type BakeRunActionInput,
   type BakeRunRead,
   type BakeDecisionInput,
   type BakeStockLevelInput,
+  type HandBakeInput,
 } from "@purin-labs/kitchen-control-api";
 import { isRecord } from "@purin-labs/std";
 
@@ -79,6 +82,30 @@ export async function decideBake(
   );
 }
 
+/**
+ * One record, correction or undo of a hand bake (Plan 24). The same record id
+ * and revision again finish the same write. It goes out when the page closes.
+ */
+export async function saveHandBake(
+  organisationId: string,
+  recordId: string,
+  input: HandBakeInput,
+  idempotencyKey: string,
+): Promise<BakeHandRecordView> {
+  return parseHandBakeAnswer(
+    await controlMutation(
+      controlPath(
+        organisationId,
+        `bakes/hand-records/${encodeURIComponent(recordId)}`,
+      ),
+      "POST",
+      input,
+      undefined,
+      { kind: "prepared", idempotencyKey, keepalive: true },
+    ),
+  );
+}
+
 /** Plan 24 S4: the one read of a proposal's bake run. */
 export async function readBakeRun(
   organisationId: string,
@@ -114,13 +141,29 @@ export async function actOnBakeRun(
   );
 }
 
-/** The Platform's words for a refused write, or a general sentence. */
-export function refusalText(error: unknown): string {
-  if (
+/**
+ * True when nobody knows if the write reached the stock: no answer, or an
+ * answer that says so. The same write again finishes it. A refusal changed
+ * nothing, and the same write again gets the same refusal.
+ */
+export function endIsUnknown(error: unknown): boolean {
+  return !(
     error instanceof ControlApiError &&
+    error.status !== null &&
+    error.status < 500 &&
+    isRecord(error.details) &&
+    error.details.error !== "bake_stock_unavailable"
+  );
+}
+
+/** The Platform's words for a refused write, or a general sentence. */
+export function refusalText(
+  error: unknown,
+  general = "The change was not saved. Try again.",
+): string {
+  return error instanceof ControlApiError &&
     isRecord(error.details) &&
     typeof error.details.message === "string"
-  )
-    return error.details.message;
-  return "The change was not saved. Try again.";
+    ? error.details.message
+    : general;
 }

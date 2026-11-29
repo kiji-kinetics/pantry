@@ -60,6 +60,18 @@ function configurationRefusalText(code: unknown): string {
     case "offer_price_allowance_stale":
     case "agent_operation_conflict":
       return "The setup changed after this card was written. Ask the agent to set it up again.";
+    case "bake_stock_unavailable":
+      return "Pantry does not know yet if the stock changed. Try again: the bake counts one time.";
+    case "bake_stock_refused":
+      return "Commerce refused the stock change. Nothing changed. Look at the product on the Bakes page.";
+    case "bake_proposal_active":
+      return "This product has a bake proposal. Decide it on the Bakes page first. Nothing changed.";
+    case "bake_hand_record_unsettled":
+      return "Pantry does not know yet if another bake of this product was saved. Finish that one on the Bakes page first.";
+    case "bake_level_missing":
+      return "The stock level of this product changed after this card was written. Ask the agent again.";
+    case "bake_role_insufficient":
+      return "Only an operator, an admin or the owner records a bake. Nothing changed.";
     case "configuration_draft_waits_on_requester":
       return "Only the person who asked can confirm this change.";
     default:

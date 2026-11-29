@@ -50,9 +50,14 @@ function ChatConfigurationDraftCard(
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const draft = answered ?? props.draft;
-  const status = statusOf(draft);
+  const status = statusOf(draft, busy);
+  // A change whose end nobody knows takes the same confirmation again, which
+  // finishes it. It can no longer be discarded.
+  const unfinished = draft.state === "confirmed";
   const mayDecide =
-    context.canManage && draft.requestedByViewer && draft.state === "pending";
+    context.canManage &&
+    draft.requestedByViewer &&
+    (draft.state === "pending" || unfinished);
 
   /** Returns the error for a spoken confirmation, which has no card to read. */
   async function decide(
@@ -88,7 +93,7 @@ function ChatConfigurationDraftCard(
           <SlidersHorizontal size={18} strokeWidth={1.75} />
         </span>
         <h3 id={titleId} className="draft-message-title">
-          Setup change
+          {draft.staffMayConfirm ? "Change to confirm" : "Setup change"}
         </h3>
         <span className="draft-message-status" role="status">
           <span className="draft-message-dot" aria-hidden="true" />
@@ -101,8 +106,9 @@ function ChatConfigurationDraftCard(
       ) : null}
       {draft.state === "pending" && !mayDecide ? (
         <p className="side-case-card-lead">
-          The person who asked for this change must confirm it, as an owner or
-          an admin.
+          {draft.staffMayConfirm
+            ? "The person who asked for this must confirm it, as an operator, an admin or the owner."
+            : "The person who asked for this change must confirm it, as an owner or an admin."}
         </p>
       ) : null}
       {mayDecide ? (
@@ -114,17 +120,19 @@ function ChatConfigurationDraftCard(
             aria-disabled={busy}
             onClick={() => void decide(context.actions.confirm)}
           >
-            {draft.actionLabel}
+            {unfinished ? "Try again" : draft.actionLabel}
           </button>
-          <button
-            type="button"
-            className="draft-message-button"
-            data-tone="secondary"
-            aria-disabled={busy}
-            onClick={() => void decide(context.actions.cancel)}
-          >
-            Discard
-          </button>
+          {unfinished ? null : (
+            <button
+              type="button"
+              className="draft-message-button"
+              data-tone="secondary"
+              aria-disabled={busy}
+              onClick={() => void decide(context.actions.cancel)}
+            >
+              Discard
+            </button>
+          )}
         </div>
       ) : null}
       {mayDecide ? (
@@ -144,6 +152,7 @@ function ChatConfigurationDraftCard(
 
 function statusOf(
   draft: ConfigurationDraftView,
+  busy: boolean,
 ): Readonly<{ tone: string; label: string }> {
   switch (draft.state) {
     case "pending":
@@ -154,7 +163,9 @@ function statusOf(
           : "Waiting for the person who asked",
       };
     case "confirmed":
-      return { tone: "sending", label: "Saving" };
+      return busy || !draft.requestedByViewer
+        ? { tone: "sending", label: "Saving" }
+        : { tone: "sending", label: "Not finished" };
     case "settled":
       return draft.receiptCode === "accepted"
         ? { tone: "sent", label: "Saved" }

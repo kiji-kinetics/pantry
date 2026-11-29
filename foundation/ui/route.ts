@@ -309,7 +309,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     navigationLabel: "Bakes",
     title: "Bakes",
     description:
-      "Set the counter stock level of each fresh product, and decide the bake proposals.",
+      "See how many pieces to bake and record each bake. Set the counter stock level of each fresh product, and decide the bake proposals.",
     titleOnly: true,
     group: "kitchen",
     resource: { kind: "none" },

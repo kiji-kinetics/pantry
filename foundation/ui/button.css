@@ -30,8 +30,10 @@
   font-size: inherit;
 }
 
-/* A disabled button is one whose write runs, so the pointer shows a wait. */
-.pantry-button[data-variant]:disabled {
+/* A disabled button is one whose write runs, so the pointer shows a wait. One
+   that keeps the focus (`focusableWhenDisabled`) has only the attribute. */
+.pantry-button[data-variant]:disabled,
+.pantry-button[data-variant][data-disabled] {
   cursor: wait;
   opacity: 0.55;
 }

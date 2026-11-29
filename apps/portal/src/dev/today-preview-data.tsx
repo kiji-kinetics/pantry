@@ -13,16 +13,19 @@ import {
  *   late    two bakes, two ingredients and two orders wait, a refund waits
  *           for a review, two payments failed, and the commerce source is late
  *   shadow  as late, and the kitchen is in shadow mode
+ *   hand    as late, in a shop with no robots: a person bakes each product
  * The fetch answers each read of Today, and the one write: a started bake.
  */
-type TodayScenario = "quiet" | "late" | "shadow";
+type TodayScenario = "quiet" | "late" | "shadow" | "hand";
 
 const state: { scenario: TodayScenario } = { scenario: "quiet" };
 
 /** The scenario of the address: `?scenario=late`, or quiet. */
 export function todayScenario(search: string): TodayScenario {
   const value = new URLSearchParams(search).get("scenario");
-  return value === "late" || value === "shadow" ? value : "quiet";
+  return value === "late" || value === "shadow" || value === "hand"
+    ? value
+    : "quiet";
 }
 
 /**
@@ -247,18 +250,22 @@ function bakeLevel(
   levelPieces: number,
   counterPieces: number,
 ): unknown {
+  const byHand = state.scenario === "hand";
   return {
     inventoryItemId,
     productName,
     levelPieces,
     piecesPerGroup: 12,
-    workflowId: "financier-bake",
-    kitchenLocation: "Shop kitchen",
+    workflowId: byHand ? null : "financier-bake",
+    kitchenLocation: byHand ? null : "Shop kitchen",
     revision: 1,
     setBy: "Shop owner",
     setAt: BAKE_TIME,
     counterPieces,
-    recipe: { title: "Financier bake", revision: 3 },
+    toBakePieces: Math.ceil(Math.max(0, levelPieces - counterPieces) / 12) * 12,
+    recipe: byHand
+      ? null
+      : { title: "Financier bake", revision: 3, bakeMinutes: 11 },
   };
 }
 
@@ -303,7 +310,7 @@ const startedBakes = new Set<string>();
 
 function bakesResponse(): unknown {
   const proposals =
-    state.scenario !== "quiet"
+    state.scenario === "late" || state.scenario === "shadow"
       ? [
           bakeProposal(
             "a",
@@ -318,6 +325,8 @@ function bakesResponse(): unknown {
       : [];
   return {
     ok: true,
+    readAt: BAKE_TIME,
+    handRecords: [],
     levels: [
       bakeLevel(
         "item_brown_butter",
@@ -358,7 +367,7 @@ function bakesResponse(): unknown {
     })),
     products: [],
     workflows: [],
-    kitchenLocations: ["Shop kitchen"],
+    kitchenLocations: state.scenario === "hand" ? [] : ["Shop kitchen"],
     authority: [
       {
         kitchenLocation: "Shop kitchen",

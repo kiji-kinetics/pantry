@@ -18,11 +18,13 @@ import { runStateWords } from "./run-words";
 
 /**
  * The Bake block of the Today page: each fresh product with a stock level,
- * and how many pieces to bake now. A product with an open proposal shows its
- * quantity, and a person who may decide approves it here, as "Approve bake"
- * does on the Bakes page. The label is "Start" only where an approval sends
- * the bake to the oven; in shadow mode it is "Approve". A product whose
- * counted stock is at its level reads as a quiet row.
+ * and how many pieces to bake now. A product that a person bakes by hand shows
+ * the number of the Platform, and "Bake" opens the Bakes page, which records
+ * the bake. A product with an open proposal shows its quantity, and a person
+ * who may decide approves it here, as "Approve bake" does on the Bakes page.
+ * The label is "Start" only where an approval sends the bake to the oven; in
+ * shadow mode it is "Approve". A product whose counted stock is at its level
+ * reads as a quiet row.
  *
  * The block reads again each minute while the page is on screen. A closed
  * page reads nothing.
@@ -107,7 +109,9 @@ function bakeRows(
  */
 function levelRow(level: BakeStockLevelView, bakesHref: string): WorkListRow {
   const counter = level.counterPieces;
-  const enough = counter !== null && counter >= level.levelPieces;
+  const toBake = level.toBakePieces;
+  const byHand = level.workflowId === null;
+  const enough = toBake === 0;
   const stock =
     counter === null
       ? "The counter stock is not counted."
@@ -115,10 +119,19 @@ function levelRow(level: BakeStockLevelView, bakesHref: string): WorkListRow {
   return {
     id: level.inventoryItemId,
     title: level.productName,
-    note: counter === null || enough ? stock : `${stock}. No bake is proposed.`,
-    amount: enough ? "0" : null,
+    note:
+      toBake === null || enough || byHand
+        ? stock
+        : `${stock}. No bake is proposed.`,
+    amount: enough ? "0" : byHand ? (toBake?.toString() ?? null) : null,
     quiet: enough,
-    action: enough ? null : { kind: "open", label: "Open", to: bakesHref },
+    action: enough
+      ? null
+      : {
+          kind: "open",
+          label: byHand && toBake !== null ? "Bake" : "Open",
+          to: bakesHref,
+        },
     problem: null,
   };
 }
