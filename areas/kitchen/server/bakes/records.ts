@@ -9,11 +9,12 @@ import type {
 
 /**
  * The records of Plan 24 S1: the stock level of each fresh product and the
- * bake proposals. The hand bakes are in `hand-records.ts`. This module is the one writer of `bake_stock_level` and of
- * `bake_proposal.state` (see `bake-proposal.machine.ts`). The two partial
- * unique indexes of `bake_proposal` hold the rule "one active proposal and
- * one waiting proposal for each product"; each write here also checks it, so
- * a second writer at the same time loses its write and changes nothing.
+ * bake proposals. The hand bakes are in `hand-records.ts`. This module is the
+ * one writer of `bake_stock_level` and of `bake_proposal.state` (see
+ * `bake-proposal.machine.ts`). The two partial unique indexes of
+ * `bake_proposal` hold the rule "one active proposal and one waiting proposal
+ * for each product"; each write here also checks it, so a second writer at the
+ * same time loses its write and changes nothing.
  */
 
 /**

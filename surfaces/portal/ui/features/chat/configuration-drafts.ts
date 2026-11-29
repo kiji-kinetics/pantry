@@ -68,6 +68,8 @@ function configurationRefusalText(code: unknown): string {
       return "This product has a bake proposal. Decide it on the Bakes page first. Nothing changed.";
     case "bake_hand_record_unsettled":
       return "Pantry does not know yet if another bake of this product was saved. Finish that one on the Bakes page first.";
+    case "bake_hand_record_recent":
+      return "A bake of this product was recorded less than a minute ago, so this one was not recorded. If it is another bake, ask the agent again.";
     case "bake_level_missing":
       return "The stock level of this product changed after this card was written. Ask the agent again.";
     case "bake_role_insufficient":

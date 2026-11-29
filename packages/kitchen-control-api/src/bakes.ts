@@ -148,6 +148,13 @@ export type BakeHandRecordView = Static<typeof handRecordSchema>;
 
 const handBakeAnswerSchema = Type.Object({ record: handRecordSchema });
 
+/**
+ * The counter stock follows a bake after a moment. Until this age of its
+ * newest bake, a product takes no other one: the page shows the bake, and the
+ * Platform refuses a second record, for example from another tablet.
+ */
+export const HAND_BAKE_FRESH_MS = 60_000;
+
 const authorityMode = Type.Union([
   Type.Literal("shadow"),
   Type.Literal("approval"),

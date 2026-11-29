@@ -12,6 +12,7 @@ import { HAND_BAKE_MACHINE } from "./hand-bake.machine";
 import {
   insertHandRecord,
   isUnsettled,
+  readBlockingHandRecord,
   readHandRecord,
   writeHandEnd,
   writeHandIntent,
@@ -204,13 +205,34 @@ export async function recordHandBake(
   });
   const record = await readHandRecord(db, organisationId, command.recordId);
   if (record === null)
-    return refuse(
-      "bake_hand_record_unsettled",
-      `Pantry does not know yet if another bake of ${level.productName} was saved. Finish that one first.`,
+    return refuseBlocked(
+      await readBlockingHandRecord(
+        db,
+        organisationId,
+        level.inventoryItemId,
+        now,
+      ),
+      level.productName,
     );
   return inserted
     ? finishIntent(db, organisationId, record, ports, now)
     : repeatRecord(db, organisationId, command, record, ports, now);
+}
+
+/** Another bake of the product came first: it waits, or it is a moment old. */
+function refuseBlocked(
+  other: BakeHandRecord | null,
+  productName: string,
+): Result<never, BakeCommandError> {
+  return other !== null && other.state === "recorded"
+    ? refuse(
+        "bake_hand_record_recent",
+        `A bake of ${other.goodPieces} ${productName} was recorded less than a minute ago, so this one was not recorded. If this is another bake, record it in a minute.`,
+      )
+    : refuse(
+        "bake_hand_record_unsettled",
+        `Pantry does not know yet if another bake of ${productName} was saved. Finish that one first.`,
+      );
 }
 
 /** The same press again, for example after a lost answer. */

@@ -141,6 +141,7 @@ const HAND_BAKE_REFUSALS = [
   "bake_quantity_invalid",
   "bake_role_insufficient",
   "bake_hand_record_unsettled",
+  "bake_hand_record_recent",
   "bake_stock_refused",
 ] as const;
 

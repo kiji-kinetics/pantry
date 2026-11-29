@@ -403,6 +403,37 @@ it(
     expect((await hand(operator, robotHand, oneTray)).status).toBe(200);
     expect(await stock()).toBe(18);
 
+    // 9. Another tablet has not read that bake yet, and a person presses Baked
+    //    there. It is the same bake: the stock rises one time. Two presses at
+    //    the same time are one bake too. A minute later it is another bake.
+    const fromTablet = await hand(author, handRecordId(), oneTray);
+    expect(fromTablet.status).toBe(409);
+    expect(fromTablet.body).toMatchObject({
+      error: "bake_hand_record_recent",
+      message: expect.stringMatching(/8 .* less than a minute ago/u),
+    });
+    expect(await stock()).toBe(18);
+    await agePress(organisationId, robotHand);
+    const presses = await Promise.all([
+      hand(operator, handRecordId(), oneTray),
+      hand(author, handRecordId(), oneTray),
+    ]);
+    expect(presses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(await stock()).toBe(26);
+    // A late count of the old bake keeps no new bake away.
+    for (const record of (await board()).handRecords)
+      if (record.state === "recorded")
+        await agePress(organisationId, record.recordId);
+    const late = await hand(operator, robotHand, {
+      action: "correct",
+      revision: 1,
+      goodPieces: 7,
+    });
+    expect(late.status, JSON.stringify(late.body)).toBe(200);
+    expect(await stock()).toBe(25);
+    expect((await hand(operator, handRecordId(), oneTray)).status).toBe(200);
+    expect(await stock()).toBe(33);
+
     const final = await board();
     expect(
       final.handRecords.map(({ recordId, state }) => ({ recordId, state })),
@@ -422,6 +453,7 @@ it(
         sold: sold.body,
         soldUndo: soldUndo.body,
         openProposal: blocked.body,
+        otherTablet: fromTablet.body,
       },
     });
     await writeArtifact("plan-24/hand-bake.json", artifact);
@@ -598,6 +630,21 @@ function handLevel(inventoryItemId: string) {
 
 function handRecordId(): string {
   return `hand_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
+}
+
+/** Makes a press 61 seconds older, as if the person waited a minute. */
+async function agePress(
+  organisationId: string,
+  recordId: string,
+): Promise<void> {
+  await fixtureDatabase()
+    .prepare(
+      `UPDATE bake_hand_record SET recorded_at = recorded_at - 61000,
+              changed_at = changed_at - 61000
+        WHERE organisation_id = ? AND record_id = ?`,
+    )
+    .bind(organisationId, recordId)
+    .run();
 }
 
 function act(

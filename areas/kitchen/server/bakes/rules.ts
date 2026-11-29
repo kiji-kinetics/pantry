@@ -33,6 +33,8 @@ export type BakeCommandError = Readonly<{
     | "bake_hand_record_missing"
     | "bake_hand_record_taken"
     | "bake_hand_record_unsettled"
+    /** Another bake of the product was recorded a moment ago. */
+    | "bake_hand_record_recent"
     | "bake_hand_record_stale"
     | "bake_hand_record_ended"
     /** Commerce refused the stock change: the stock did not change. */
