@@ -2,10 +2,11 @@
 
 Status: proposed on 29 November 2026. The owner chose design A (tickets) the same
 day. D2 to D5 keep their defaults until the owner changes them. Phase 1 is in
-production since 29 November 2026, 10:06 UTC (`dev` `3c1df0ac`), and its measurement
-waits for the live shop. Phase 2 is built and not released. Phases 3 and 4 are not
-built. The file paths are those of `origin/dev` `27d379d1`, and "Facts from the
-code" is the state before phase 1.
+production since 29 November 2026, 10:06 UTC (`dev` `3c1df0ac`), and phase 2 since
+11:55 UTC the same day (`dev` `7c33186b`). The measurement of 10 orders and the hour
+on a real tablet wait for the live shop. Phases 3 and 4 are not built. The file paths
+are those of `origin/dev` `27d379d1`, and "Facts from the code" is the state before
+phase 1.
 
 Owner: Café (spec CAFE-01, "Menus, boards and the order queue").
 Follows: [Plan 40B](history/plan-40B-collaborative-menu-editor.md) phase 3 (the
