@@ -57,8 +57,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Fetch large files from R2
-        # The Kitchen models, the unpinned Kitchen bundles and the equipment manuals
-        # live in R2 (repo-binaries.json, Plan 92). The secrets hold a read-only key.
+        # The Kitchen models, all Kitchen physics bundles and the equipment manuals
+        # live in R2 (repo-binaries.json, Plan 92 and Refactor 16 step 9B). The secrets hold a read-only key.
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
@@ -173,8 +173,8 @@ jobs:
           free -m
 
       - name: Fetch large files from R2
-        # The Kitchen models, the unpinned Kitchen bundles and the equipment manuals
-        # live in R2 (repo-binaries.json, Plan 92). The secrets hold a read-only key.
+        # The Kitchen models, all Kitchen physics bundles and the equipment manuals
+        # live in R2 (repo-binaries.json, Plan 92 and Refactor 16 step 9B). The secrets hold a read-only key.
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}

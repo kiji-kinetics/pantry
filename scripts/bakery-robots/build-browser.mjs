@@ -33,17 +33,23 @@ const manifestPath = join(
 );
 const source = resolve(process.argv[2] ?? "");
 const output = resolve(process.argv[3] ?? "");
-const installPortal = process.argv[4] === "--install-portal";
+const flags = process.argv.slice(4);
+const installPortal = flags.includes("--install-portal");
+const uploadToR2 = flags.includes("--upload");
+const unknownFlags = flags.filter(
+  (flag) => flag !== "--install-portal" && flag !== "--upload",
+);
 const emsdk = process.env.EMSDK;
 
 if (
-  (process.argv.length !== 4 && process.argv.length !== 5) ||
-  (process.argv.length === 5 && !installPortal) ||
+  process.argv.length < 4 ||
+  unknownFlags.length > 0 ||
+  (uploadToR2 && !installPortal) ||
   !emsdk ||
   existsSync(output)
 ) {
   throw new Error(
-    "Activate Emscripten 4.0.10, then run: node build-browser.mjs MUJOCO_SOURCE NEW_OUTPUT_DIRECTORY [--install-portal]",
+    "Activate Emscripten 4.0.10, then run: node build-browser.mjs MUJOCO_SOURCE NEW_OUTPUT_DIRECTORY [--install-portal [--upload]]",
   );
 }
 
@@ -234,6 +240,18 @@ try {
       cwd: root,
       stdio: "inherit",
     });
+    const relativeBundle = `apps/portal/public/bakery-physics/bundles/${bundle.id}`;
+    if (uploadToR2) {
+      execFileSync(
+        process.execPath,
+        [join(root, "scripts/repo-binaries.mjs"), "upload", relativeBundle],
+        { cwd: root, stdio: "inherit" },
+      );
+    } else {
+      console.log(
+        `Upload the new runtime bundle to R2 before committing: node scripts/repo-binaries.mjs upload ${relativeBundle}`,
+      );
+    }
   }
   console.log(`Browser controller: ${output}`);
 } finally {
