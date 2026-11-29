@@ -15,6 +15,11 @@ import { controlPath } from "@purin-labs/control/portal/control-paths";
 
 /** The order queue's calls to the Platform. */
 
+/** A read ends after this, so that a lost connection holds no read open. */
+const READ_LIMIT_MS = 10_000;
+/** A move ends after this, so that its order is not hidden for longer. */
+const MOVE_LIMIT_MS = 15_000;
+
 function queuePath(organisationId: string): string {
   return controlPath(organisationId, "commerce/order-queue");
 }
@@ -27,7 +32,10 @@ export async function readOrderQueue(
   organisationId: string,
   signal: AbortSignal,
 ): Promise<readonly OrderQueueEntry[]> {
-  const raw = await controlRead(queuePath(organisationId), signal);
+  const raw = await controlRead(
+    queuePath(organisationId),
+    endsWithin(signal, READ_LIMIT_MS),
+  );
   const entries = isRecord(raw) ? parseOrderQueueEntries(raw.entries) : null;
   if (entries === null) throw new Error("The order queue answer is not valid.");
   return entries;
@@ -45,7 +53,21 @@ export function advanceOrder(
     { action },
     undefined,
     { kind: "prepared", idempotencyKey },
+    AbortSignal.timeout(MOVE_LIMIT_MS),
   );
+}
+
+/** A signal that ends with `signal`, and at the latest after `limitMs`. */
+function endsWithin(signal: AbortSignal, limitMs: number): AbortSignal {
+  const limit = AbortSignal.timeout(limitMs);
+  const ended = new AbortController();
+  for (const source of [signal, limit])
+    source.addEventListener("abort", () => ended.abort(source.reason), {
+      once: true,
+      signal: ended.signal,
+    });
+  if (signal.aborted) ended.abort(signal.reason);
+  return ended.signal;
 }
 
 export async function readSoldOutItems(

@@ -651,8 +651,8 @@ export {
 export {
   commercePickupCode,
   commercePickupTicketId,
-  type CommercePickupQueueEntryV1,
-  type CommercePickupQueueV1,
+  type CommercePickupQueueEntryV2,
+  type CommercePickupQueueV2,
 } from "@purin-labs/commerce-contracts/records/api-pickup-queue";
 export {
   type CommerceFailedPaymentStepV1,

@@ -1146,7 +1146,13 @@ who paused the plugin ships nothing either.
   oldest first in each stage: `preparing` (`requested`) and `ready`
   (`ready_for_pickup`). Each entry has the order's pickup code, its lines and
   modifiers, the revisions and the payment that staff commands need, and the
-  state of its preparation ticket. It names no buyer. The pickup code comes
+  state of its preparation ticket. It also has `placedAt`, when the buyer
+  placed the order, `expectedBy`, the promise of the fulfillment, and
+  `pickupChosen`, which is true when the buyer chose that time. An order with a
+  chosen time waits: it takes its place 15 minutes before the time, and not
+  before it entered the queue. The answer is `commerce.pickup-queue.v2`. Its
+  objects are open, and the client still reads version 1. The queue names no
+  buyer. The pickup code comes
   from the order's ID (`commercePickupCode`), so a buyer's page and a staff
   screen agree; two open orders can share a code, about once in 26,000 pairs.
 - Sold out today: `POST …/food-service/sold-out-marks` marks one variant as

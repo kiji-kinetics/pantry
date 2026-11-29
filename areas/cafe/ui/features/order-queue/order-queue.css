@@ -7,6 +7,10 @@
   min-width: 0;
 }
 
+.order-queue > .pantry-button {
+  justify-self: start;
+}
+
 .order-queue h2 {
   margin: 0 0 12px;
   color: var(--ink-strong);

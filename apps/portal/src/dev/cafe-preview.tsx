@@ -179,6 +179,12 @@ function orderQueue(): unknown {
     quantity,
     modifiers,
   });
+  const placed = (minutes: number) => ({
+    since: minutesAgo(minutes),
+    placedAt: minutesAgo(minutes),
+    expectedBy: minutesAgo(minutes - 8),
+    pickupChosen: false,
+  });
   return {
     ok: true,
     entries: [
@@ -188,7 +194,7 @@ function orderQueue(): unknown {
         code: "A12",
         channel: "online",
         stage: "preparing",
-        since: minutesAgo(6),
+        ...placed(6),
         preparation: "preparing",
         lines: [line("Café latte", 2, ["Oat milk"]), line("Butter croissant")],
       },
@@ -198,7 +204,7 @@ function orderQueue(): unknown {
         code: "A13",
         channel: "counter",
         stage: "preparing",
-        since: minutesAgo(3),
+        ...placed(3),
         preparation: "not_started",
         lines: [line("Matcha latte", 1, ["Less sweet"])],
       },
@@ -208,7 +214,7 @@ function orderQueue(): unknown {
         code: "A14",
         channel: "online",
         stage: "preparing",
-        since: minutesAgo(0),
+        ...placed(0),
         preparation: "not_needed",
         lines: [line("Brown butter financier", 3)],
       },
@@ -218,7 +224,7 @@ function orderQueue(): unknown {
         code: "A10",
         channel: "online",
         stage: "ready",
-        since: minutesAgo(2),
+        ...placed(2),
         preparation: "completed",
         lines: [line("Cappuccino"), line("Pain au chocolat", 2)],
       },

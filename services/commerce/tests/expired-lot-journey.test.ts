@@ -18,7 +18,7 @@
 // byte for byte for the same commit.
 import type {
   CommerceInventoryPositionV1,
-  CommercePickupQueueEntryV1,
+  CommercePickupQueueEntryV2,
   CommerceStockSnapshot,
 } from "@purin-labs/commerce-client";
 import { expect, it } from "vitest";
@@ -187,7 +187,7 @@ class Kitchen {
   async stepToReady(
     orderId: string,
     name: string,
-  ): Promise<CommercePickupQueueEntryV1["stage"] | string> {
+  ): Promise<CommercePickupQueueEntryV2["stage"] | string> {
     const { admin } = this.#backend;
     for (let step = 0; step < 6; step += 1) {
       const { entry, revision } = await this.queueEntry(orderId);

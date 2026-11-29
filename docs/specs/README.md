@@ -185,6 +185,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 94     | ENG-02      | [plan-94-purin-labs-organisation.md](../history/plan-94-purin-labs-organisation.md)                                       |        4 |
 | Plan 95     | A plan      | [plan-95-pantry-own-accounts.md](../plan-95-pantry-own-accounts.md)                                                       |        0 |
 | Plan 96     | A plan      | [plan-96-gemini-models.md](../plan-96-gemini-models.md)                                                                   |        0 |
+| Plan 97     | A plan      | [plan-97-kitchen-order-screen.md](../plan-97-kitchen-order-screen.md)                                                     |        9 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |

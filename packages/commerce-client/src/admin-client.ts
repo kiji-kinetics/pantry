@@ -70,8 +70,8 @@ import {
   type CommerceBankPayoutsV1,
 } from "@purin-labs/commerce-contracts/records/api-bank-payouts";
 import {
-  parseCommercePickupQueueV1,
-  type CommercePickupQueueV1,
+  parseCommercePickupQueue,
+  type CommercePickupQueueV2,
 } from "@purin-labs/commerce-contracts/records/api-pickup-queue";
 import {
   parseMerchantSnapshot,
@@ -2431,7 +2431,7 @@ export class CommerceAdminClient {
 
   async readPickupQueue(
     merchantId: string,
-  ): Promise<CommerceClientResult<CommercePickupQueueV1>> {
+  ): Promise<CommerceClientResult<CommercePickupQueueV2>> {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/pickup-queue`,
       parsePickupQueue,
@@ -2710,8 +2710,8 @@ function parsePayments(value: unknown): CommercePaymentsV1 {
   return decodeRecord(parseCommercePaymentsV1, value);
 }
 
-function parsePickupQueue(value: unknown): CommercePickupQueueV1 {
-  return decodeRecord(parseCommercePickupQueueV1, value);
+function parsePickupQueue(value: unknown): CommercePickupQueueV2 {
+  return decodeRecord(parseCommercePickupQueue, value);
 }
 
 function parseStorefrontShopName(

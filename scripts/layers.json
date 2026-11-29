@@ -166,6 +166,7 @@
     "scripts/plan-82-g04/": "surfaces/voice",
     "scripts/plan-82-g06/": "surfaces/voice",
     "scripts/plan-84/": "areas/kitchen",
+    "scripts/plan-97/": "areas/cafe",
     "scripts/plan21/": "areas/commerce",
     "scripts/plan40/": "areas/commerce",
     "scripts/production-simulation/": "areas/kitchen",

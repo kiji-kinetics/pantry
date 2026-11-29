@@ -42,7 +42,7 @@ import {
   readFoodServiceResources,
 } from "../plugins/food-service/index.ts";
 import type { CommerceSoldOutMarksV1 } from "@purin-labs/commerce-client";
-import type { CommercePickupQueueV1 } from "@purin-labs/commerce-client";
+import type { CommercePickupQueueV2 } from "@purin-labs/commerce-client";
 
 type SnapshotMerchantRow = Readonly<{
   merchantId: string;
@@ -189,7 +189,7 @@ export class CommerceSnapshotReader {
     );
   }
 
-  readPickupQueue(merchantId: string): CommercePickupQueueV1 | undefined {
+  readPickupQueue(merchantId: string): CommercePickupQueueV2 | undefined {
     const merchant = this.#options.readMerchant(
       requireIdentity(merchantId, "merchantId"),
     );

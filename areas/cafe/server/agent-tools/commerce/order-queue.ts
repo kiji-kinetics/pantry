@@ -55,7 +55,7 @@ const ID_PATTERN = "^[A-Za-z0-9_:-]{1,128}$";
 export const orderQueueRead = defineCafeTool({
   name: "order_queue_read",
   description:
-    "Read the shop's open pickup orders, as staff see them on the order queue page: each order's pickup code, stage, preparation state, lines and fulfillmentId. It names no buyer.",
+    "Read the shop's open pickup orders, as staff see them on the order queue page: each order's pickup code, stage, preparation state, lines and fulfillmentId, when the buyer placed it (placedAt) and when the shop said that it is ready (expectedBy). pickupChosen is true when the buyer chose that time. It names no buyer.",
   input: noArguments(),
   decode: () => null,
   effect: "read",

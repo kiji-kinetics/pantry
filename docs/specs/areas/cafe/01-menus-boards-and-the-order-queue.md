@@ -182,7 +182,10 @@ costs only the next timed read.
 
 - Café › Order queue is one list for a tablet: "To prepare" and "Ready to collect". The
   page reads the queue every 5 s. Each order shows its pickup code (`F-062` form, from
-  `commercePickupCode`), its wait, "QR order" or "Counter", and its lines with modifiers.
+  `commercePickupCode`), its wait since the buyer placed it or the time that the buyer
+  chose ("For 15:00"), "QR order" or "Counter", and its lines with modifiers. An order
+  for a chosen time takes its place 15 minutes before that time. A read ends after 10 s
+  and a move after 15 s. After 12 s with no answer the page says "No connection since".
 - The main action is **Ready**, then **Hand over**. **Start** is optional. Ready walks the
   preparation ticket through what is left, and makes the station `station_counter`
   ("Counter") when the shop has none. Hand over needs the stage `ready` and a payment
@@ -190,6 +193,20 @@ costs only the next timed read.
   costs a repeat, at most 10 steps (`STEP_LIMIT`).
 - A move records a commerce mutation receipt under the request's idempotency key. A
   refusal names the step and the Commerce code (`order_queue_refused`, 409).
+- **Kitchen screen** (`?view=kitchen`) shows the same orders as tickets over the whole
+  screen of a tablet, the oldest at the top left. `useOrderQueue` gives the list and the
+  tickets one read and one set of moves. **Start** gives the full screen, the sound and a
+  screen that does not sleep, because a browser gives them only after a touch. A ticket
+  shows the code, the wait, the lines and **Ready**. It shows no price and no buyer.
+- A move on the kitchen screen is held for 5 s, with **Undo**, because the engine has no
+  move back from `ready_for_pickup`. Pantry sends it when the 5 s end, or at once when
+  the person makes the next move or opens **Set up**. A closed page or a lost connection
+  drops it: nothing was sent, and the order comes back. For 400 ms after the tickets move, a
+  tap on one counts for nothing, so that a second tap does not finish the wrong order.
+- An order is late after 8 minutes, or after the 5 or 12 that the tablet chose
+  (`pantry:kitchen-late-after`), and an order for a chosen time after that time. A new
+  order says "New" for one minute, or until a touch, and one read with new orders makes
+  one sound. With no connection the orders stay on screen and the moves are off.
 - A pickup board is a release with a `pickup_codes` element. The TV player reads
   `/v1/screens/pickup` only for such a release. The route gives any paired screen of the
   shop the codes in `preparing` and in `ready`, with no buyer. The TV
@@ -430,7 +447,7 @@ retention: an archive deletes nothing, and no route deletes a board.
   commerce contract: [the commerce spec](../../../../services/commerce/docs/spec.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `menu-board-screen.test.ts`,
   `cafe-menu-publication.test.ts`, `pi-cafe-menu-publication.test.ts`,
-  `order-queue.test.ts`, `chat-agent-order-queue.test.ts`,
+  `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `chat-agent-order-queue.test.ts`,
   `chat-agent-order-queue-recovery.test.ts`, the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,
   archive, one-allow) and `chat-menu-board-permission-live.test.ts` (a real model).
@@ -438,4 +455,5 @@ retention: an archive deletes nothing, and no route deletes a board.
   `expired-lot-journey.test.ts` and `mcp-server-journey.test.ts`.
 - Browser journeys in `scripts/plan-40b/` (`run-browser.py`): the `browser-*.js` files
   for the screen, the start screen, products, images, archive, the chat, the price card
-  and the agent, and `order-page-journey.js` (`run-order-page-journey.py`).
+  and the agent, and `order-page-journey.js` (`run-order-page-journey.py`). The kitchen
+  screen is in `scripts/plan-97/` (`run-browser.py`).

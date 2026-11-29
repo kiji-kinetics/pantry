@@ -12,7 +12,7 @@ import {
   type CommerceFailedPaymentsV1,
   type CommercePaymentsV1,
   type CommerceOrderTimesV1,
-  type CommercePickupQueueV1,
+  type CommercePickupQueueV2,
   type CommerceCounterCashTenderV1,
 } from "@purin-labs/commerce-client";
 import type { Checkout, CheckoutPaymentAttempt } from "@purin-labs/commerce-contracts";
@@ -268,7 +268,7 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.commerceSnapshots.readSoldOutMarks(merchantId, this.now());
   }
 
-  readPickupQueue(merchantId: string): CommercePickupQueueV1 | undefined {
+  readPickupQueue(merchantId: string): CommercePickupQueueV2 | undefined {
     return this.commerceSnapshots.readPickupQueue(merchantId);
   }
 

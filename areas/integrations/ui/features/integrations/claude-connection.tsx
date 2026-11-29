@@ -6,7 +6,7 @@ import {
   controlRead,
   controlSecretMutation,
 } from "@purin-labs/control/portal/control-client";
-import { Button, ConfirmInPlace } from "@purin-labs/ui/index";
+import { Button, ConfirmInPlace, useNow } from "@purin-labs/ui/index";
 import { StatusChip } from "@purin-labs/ui/page-components";
 import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
 import { openAuthorizationPopup } from "./authorization-popup";
@@ -99,7 +99,8 @@ export function ClaudeConnectionPanel(
   const waiting =
     props.state.kind === "ready" &&
     props.state.view.authorization.kind === "authorizing";
-  const now = useNow(waiting);
+  // Ten seconds are enough: the page counts whole minutes.
+  const now = useNow(10_000, waiting);
   const stage = signInStage(props.state, notice, now);
   const status = stageStatus(stage);
   const controls: Controls = {
@@ -509,29 +510,6 @@ function expiryText(expiresAt: number, now: number): string {
   const minutes = Math.ceil(left / 60_000);
   return `Expires in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
 }
-
-/** The clock, read again every ten seconds while a sign-in waits. */
-function useNow(active: boolean): number {
-  const [now, setNow] = React.useState(Date.now);
-  React.useEffect(tickWhile.bind(null, active, setNow), [active]);
-  return now;
-}
-
-function tickWhile(
-  active: boolean,
-  setNow: React.Dispatch<React.SetStateAction<number>>,
-): () => void {
-  if (!active) return noCleanup;
-  readClock(setNow);
-  const timer = window.setInterval(readClock.bind(null, setNow), 10_000);
-  return window.clearInterval.bind(window, timer);
-}
-
-function readClock(setNow: React.Dispatch<React.SetStateAction<number>>): void {
-  setNow(Date.now());
-}
-
-function noCleanup(): void {}
 
 function updateCode(
   controls: Controls,

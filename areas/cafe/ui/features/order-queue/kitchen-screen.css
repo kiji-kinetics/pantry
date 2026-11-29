@@ -1,0 +1,345 @@
+/* The kitchen screen (Plan 97): tickets for a tablet that staff read from a
+   step away. Text is 19 px or larger. Colours are the Portal tokens. */
+.kitchen-dialog {
+  inline-size: 100vw;
+  block-size: 100dvh;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--pantry-ground);
+}
+
+.kitchen-screen {
+  --kitchen-gap: 14px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 24px 28px;
+  overflow: hidden;
+  background: var(--pantry-ground);
+  color: var(--pantry-ink);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.kitchen-screen h1 {
+  margin: 0;
+  font-family: var(--pantry-font-display);
+  font-size: 40px;
+  font-weight: 300;
+  line-height: 1.1;
+}
+
+.kitchen-screen p,
+.kitchen-screen ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kitchen-screen button.pantry-button {
+  min-block-size: 52px;
+  padding-inline: 24px;
+  font-size: 20px;
+}
+
+.kitchen-screen button.pantry-button[data-variant="secondary"] {
+  background: transparent;
+  box-shadow: var(--pantry-ring);
+}
+
+.kitchen-start {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 32px;
+  inline-size: min(760px, 100%);
+  margin-inline: auto;
+}
+
+.kitchen-start button.pantry-button[data-variant="primary"] {
+  min-block-size: 96px;
+  font-size: 32px;
+  font-weight: 500;
+}
+
+.kitchen-start button.pantry-button[data-variant="link"] {
+  align-self: center;
+}
+
+.kitchen-choice {
+  display: grid;
+  gap: 14px;
+  color: var(--pantry-ink-muted);
+  font-size: 24px;
+}
+
+.kitchen-choice .time-lanes-spans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.kitchen-choice .time-lanes-spans button:not(:where(.pantry-select-trigger)) {
+  min-block-size: 80px;
+  font-size: 26px;
+  font-weight: 400;
+}
+
+.kitchen-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 24px;
+  min-block-size: 52px;
+}
+
+.kitchen-count,
+.kitchen-lost {
+  margin-inline-start: auto;
+  font-size: 22px;
+}
+
+.kitchen-count {
+  color: var(--pantry-ink-muted);
+  white-space: nowrap;
+}
+
+.kitchen-screen .kitchen-lost {
+  margin-inline-start: auto;
+  padding: 10px 22px;
+}
+
+.kitchen-lost,
+.kitchen-alert {
+  border-radius: var(--pantry-radius-notice);
+  background: var(--pantry-danger-surface);
+  color: var(--pantry-danger-text);
+}
+
+.kitchen-screen .kitchen-alert {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 10px 10px 10px 22px;
+  font-size: 22px;
+}
+
+.kitchen-alert strong {
+  font-weight: 500;
+}
+
+.kitchen-alert button.pantry-button[data-variant="secondary"] {
+  flex: none;
+  color: inherit;
+}
+
+.kitchen-screen .kitchen-empty {
+  margin: auto;
+  color: var(--pantry-ink-muted);
+  font-size: 32px;
+}
+
+/* Four tickets in a row and two rows on an 11-inch tablet; a taller screen,
+   such as the same tablet upright, has more rows. */
+.kitchen-tickets {
+  --kitchen-rows: 2;
+  display: grid;
+  flex: 1;
+  grid-auto-flow: row dense;
+  grid-auto-rows: max(
+    230px,
+    calc(
+      (100% - var(--kitchen-gap) * (var(--kitchen-rows) - 1)) /
+        var(--kitchen-rows)
+    )
+  );
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: var(--kitchen-gap);
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.kitchen-ticket {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-block-size: 0;
+  padding: 16px;
+  border: 2px solid var(--pantry-border);
+  border-radius: 18px;
+  background: var(--pantry-paper);
+}
+
+.kitchen-ticket-head {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kitchen-ticket-head strong {
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.kitchen-ticket-head span {
+  color: var(--pantry-ink-muted);
+  font-size: 20px;
+  text-align: end;
+}
+
+.kitchen-ticket[data-new] {
+  border-color: var(--pantry-ink);
+}
+
+.kitchen-ticket[data-new] .kitchen-ticket-head span {
+  color: var(--pantry-ink);
+  font-weight: 500;
+}
+
+.kitchen-ticket[data-late] {
+  border-color: color-mix(
+    in oklch,
+    var(--pantry-warning-text) 60%,
+    var(--pantry-warning-surface)
+  );
+  background: var(--pantry-warning-surface);
+}
+
+.kitchen-ticket[data-late] .kitchen-ticket-head span {
+  color: var(--pantry-warning-text);
+  font-weight: 500;
+}
+
+.kitchen-lines {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.kitchen-lines li {
+  box-sizing: border-box;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-block-size: 44px;
+  padding-block: 5px;
+  font-size: 23px;
+  line-height: 1.2;
+}
+
+.kitchen-lines li > span:first-child {
+  flex: none;
+  min-inline-size: 18px;
+  font-weight: 500;
+}
+
+/* A missed "oat milk" is the costly error: a modifier has the same ink. */
+.kitchen-lines b {
+  display: block;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.kitchen-ticket button.pantry-button[data-variant="primary"] {
+  flex: none;
+  min-block-size: 64px;
+  font-size: 25px;
+  font-weight: 500;
+}
+
+.kitchen-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-block-size: 72px;
+}
+
+.kitchen-ready {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.kitchen-ready > span {
+  flex: none;
+  color: var(--pantry-ink-muted);
+  font-size: 22px;
+}
+
+.kitchen-ready > div {
+  display: flex;
+  gap: 12px;
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+
+.kitchen-ready button.pantry-button[data-variant="secondary"] {
+  flex: none;
+  min-block-size: 68px;
+  font-size: 25px;
+  font-weight: 500;
+}
+
+.kitchen-toast-place {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.kitchen-toast {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-block-size: 72px;
+  padding: 0 10px 0 28px;
+  border-radius: var(--pantry-radius-pill);
+  background: var(--pantry-ink);
+  color: var(--pantry-ground);
+  font-size: 23px;
+}
+
+.kitchen-toast button.pantry-button[data-variant="secondary"] {
+  background: var(--pantry-ground);
+  color: var(--pantry-ink);
+  font-size: 23px;
+  font-weight: 500;
+}
+
+@media (min-height: 960px) {
+  .kitchen-tickets {
+    --kitchen-rows: 3;
+  }
+}
+
+@media (max-width: 640px) {
+  .kitchen-screen {
+    padding: 16px;
+  }
+
+  .kitchen-header {
+    gap: 12px;
+  }
+
+  .kitchen-footer {
+    flex-wrap: wrap;
+  }
+}

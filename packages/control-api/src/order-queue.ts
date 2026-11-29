@@ -73,6 +73,12 @@ export type OrderQueueEntry = Readonly<{
   stage: "preparing" | "ready";
   /** When the pickup entered its stage. */
   since: string;
+  /** When the buyer placed the order. Its wait starts here. */
+  placedAt: string;
+  /** When the shop said that it is ready; null when it did not say. */
+  expectedBy: string | null;
+  /** True when the buyer chose that time, such as 15:00. */
+  pickupChosen: boolean;
   preparation: OrderQueuePreparation;
   lines: readonly Readonly<{
     title: string;
@@ -198,25 +204,19 @@ export function parseOrderQueueEntries(
   return entries;
 }
 
+/** A tablet keeps its page open over a release, so a new field is not an error. */
 function parseEntry(raw: unknown): OrderQueueEntry | null {
   if (
     !isRecord(raw) ||
-    !hasExactKeys(raw, [
-      "fulfillmentId",
-      "orderId",
-      "code",
-      "channel",
-      "stage",
-      "since",
-      "preparation",
-      "lines",
-    ]) ||
     typeof raw.fulfillmentId !== "string" ||
     typeof raw.orderId !== "string" ||
     typeof raw.code !== "string" ||
     (raw.channel !== "online" && raw.channel !== "counter") ||
     (raw.stage !== "preparing" && raw.stage !== "ready") ||
     typeof raw.since !== "string" ||
+    typeof raw.placedAt !== "string" ||
+    (raw.expectedBy !== null && typeof raw.expectedBy !== "string") ||
+    typeof raw.pickupChosen !== "boolean" ||
     !PREPARATION_STATES.includes(raw.preparation) ||
     !Array.isArray(raw.lines)
   )
@@ -225,7 +225,6 @@ function parseEntry(raw: unknown): OrderQueueEntry | null {
   for (const line of raw.lines) {
     if (
       !isRecord(line) ||
-      !hasExactKeys(line, ["title", "quantity", "modifiers"]) ||
       typeof line.title !== "string" ||
       !isNonNegativeInteger(line.quantity) ||
       !Array.isArray(line.modifiers) ||
@@ -245,6 +244,9 @@ function parseEntry(raw: unknown): OrderQueueEntry | null {
     channel: raw.channel,
     stage: raw.stage,
     since: raw.since,
+    placedAt: raw.placedAt,
+    expectedBy: raw.expectedBy,
+    pickupChosen: raw.pickupChosen,
     preparation: raw.preparation as OrderQueuePreparation,
     lines,
   };

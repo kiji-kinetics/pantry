@@ -94,13 +94,14 @@ type PickupOrderLine =
 /**
  * One paid pickup order of a guest buyer through a storefront's buyer API,
  * from the cart to the reconciled payment. Its checkout holds the stock.
- * `key` names the order's idempotency keys.
+ * `key` names the order's idempotency keys, and `pickupAt` is a time that the
+ * buyer chose.
  */
 export async function placePickupOrder(
   merchantId: string,
   storefrontId: string,
   lines: readonly PickupOrderLine[],
-  order: Readonly<{ key: string; email: string }>,
+  order: Readonly<{ key: string; email: string; pickupAt?: string }>,
 ) {
   const buyer = new CommerceStorefrontClient({
     baseUrl: "http://commerce.test",
@@ -133,6 +134,7 @@ export async function placePickupOrder(
         kind: "guest",
         contact: { kind: "email", email: order.email },
       },
+      ...(order.pickupAt === undefined ? {} : { pickupAt: order.pickupAt }),
     }),
   );
   const payment = await required(

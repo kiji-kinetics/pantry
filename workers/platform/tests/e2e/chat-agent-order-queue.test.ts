@@ -230,6 +230,11 @@ it(
     if (taro === undefined)
       throw new Error("The paid order is not in the queue");
     expect(read).toContain(taro.code);
+    // The agent reads the times that the kitchen screen shows.
+    expect(read).toContain(taro.placedAt);
+    expect(taro.expectedBy).not.toBeNull();
+    expect(read).toContain(taro.expectedBy);
+    expect(taro.pickupChosen).toBe(false);
     expect(taro).toMatchObject({ stage: "preparing", orderId });
     journey.fulfillmentId = taro.fulfillmentId;
 

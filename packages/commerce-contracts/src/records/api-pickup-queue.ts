@@ -6,9 +6,10 @@ import {
   NonNegativeInteger,
   PositiveInteger,
 } from "@purin-labs/contract-schema";
-import { normalizedTextSchema } from "./fields.ts";
+import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import {
   ImmutableArray,
+  ReadonlyOpenObject,
   ReadonlyStrictObject,
   wireRecordParser,
 } from "./wire-objects.ts";
@@ -59,7 +60,7 @@ const preparationSchema = Type.Union([
   }),
 ]);
 
-const commercePickupQueueEntryV1Schema = ReadonlyStrictObject({
+const entryFields = {
   orderId: text,
   orderRevision: revision,
   fulfillmentId: text,
@@ -83,21 +84,67 @@ const commercePickupQueueEntryV1Schema = ReadonlyStrictObject({
     }),
   ),
   preparation: preparationSchema,
+};
+
+/**
+ * Version 2 adds the times of an order. Its objects are open: a reader drops a
+ * field that it does not know, so a later field needs no release order.
+ */
+const commercePickupQueueEntryV2Schema = ReadonlyOpenObject({
+  ...entryFields,
+  /** When the buyer placed the order. The wait of an order starts here. */
+  placedAt: utcTimestampSchema,
+  /** When the shop said that it is ready; null in an answer of version 1. */
+  expectedBy: Type.Union([utcTimestampSchema, Type.Null()]),
+  /** True when the buyer chose the time, such as 15:00. */
+  pickupChosen: Type.Boolean(),
 });
-export type CommercePickupQueueEntryV1 = Static<
-  typeof commercePickupQueueEntryV1Schema
+export type CommercePickupQueueEntryV2 = Static<
+  typeof commercePickupQueueEntryV2Schema
 >;
 
-const commercePickupQueueV1Schema = ReadonlyStrictObject({
-  schemaVersion: Type.Literal("commerce.pickup-queue.v1"),
+const commercePickupQueueV2Schema = ReadonlyOpenObject({
+  schemaVersion: Type.Literal("commerce.pickup-queue.v2"),
   merchantId: text,
   merchantRevision: NonNegativeInteger,
-  entries: ImmutableArray(commercePickupQueueEntryV1Schema),
+  entries: ImmutableArray(commercePickupQueueEntryV2Schema),
 });
-export type CommercePickupQueueV1 = Static<
-  typeof commercePickupQueueV1Schema
+export type CommercePickupQueueV2 = Static<
+  typeof commercePickupQueueV2Schema
 >;
 
-export const parseCommercePickupQueueV1 = wireRecordParser(
-  commercePickupQueueV1Schema,
+const parseCommercePickupQueueV2 = wireRecordParser(
+  commercePickupQueueV2Schema,
 );
+
+// Version 1 stays until the engine that sends version 2 is in production: the
+// Platform is released first (Plan 97).
+const parseCommercePickupQueueV1 = wireRecordParser(
+  ReadonlyStrictObject({
+    schemaVersion: Type.Literal("commerce.pickup-queue.v1"),
+    merchantId: text,
+    merchantRevision: NonNegativeInteger,
+    entries: ImmutableArray(ReadonlyStrictObject(entryFields)),
+  }),
+);
+
+/** Reads either version, as version 2. */
+export function parseCommercePickupQueue(
+  value: unknown,
+): ReturnType<typeof parseCommercePickupQueueV2> {
+  const first = parseCommercePickupQueueV1(value);
+  if (!first.ok) return parseCommercePickupQueueV2(value);
+  return {
+    ok: true,
+    value: {
+      ...first.value,
+      schemaVersion: "commerce.pickup-queue.v2",
+      entries: first.value.entries.map((entry) => ({
+        ...entry,
+        placedAt: entry.since,
+        expectedBy: null,
+        pickupChosen: false,
+      })),
+    },
+  };
+}

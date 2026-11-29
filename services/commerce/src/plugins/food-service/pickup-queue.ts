@@ -7,35 +7,53 @@ import {
   parsePayment,
   commercePickupCode,
   commercePickupTicketId,
-  type CommercePickupQueueEntryV1,
-  type CommercePickupQueueV1,
+  type CommercePickupQueueEntryV2,
+  type CommercePickupQueueV2,
 } from "@purin-labs/commerce-client";
+import { ORDER_PLACED_AT_SQL } from "../../commerce-authority/order-times.ts";
 import type { CommerceDatabase } from "../../database.ts";
 import { readPreparationTicket } from "./food-service-store.ts";
 
 type Order = ReturnType<typeof parseOrder>;
 type Fulfillment = ReturnType<typeof parseFulfillment>;
 
+/** Staff start an order this long before the time that its buyer chose. */
+const CHOSEN_PICKUP_LEAD_MS = 15 * 60_000;
+
 export function readPickupQueue(
   database: CommerceDatabase,
   merchantId: string,
   merchantRevision: number,
-): CommercePickupQueueV1 {
+): CommercePickupQueueV2 {
   const rows = database
     .prepare(
       `SELECT fulfillment.fulfillment_snapshot_json AS fulfillmentJson,
-              commerce_order.order_snapshot_json AS orderJson
+              o.order_snapshot_json AS orderJson,
+              ${ORDER_PLACED_AT_SQL} AS placedAt,
+              EXISTS (
+                SELECT 1 FROM checkout_pickup_choice choice
+                WHERE choice.merchant_id = o.merchant_id
+                  AND choice.checkout_id =
+                    json_extract(o.order_snapshot_json, '$.origin.checkoutId')
+              ) AS pickupChosen
        FROM fulfillment
-       JOIN commerce_order
-         ON commerce_order.merchant_id = fulfillment.merchant_id
-        AND commerce_order.resource_id = fulfillment.order_id
+       JOIN commerce_order o
+         ON o.merchant_id = fulfillment.merchant_id
+        AND o.resource_id = fulfillment.order_id
        WHERE fulfillment.merchant_id = ?
          AND fulfillment.fulfillment_kind = 'pickup'
          AND fulfillment.lifecycle_state IN ('requested', 'ready_for_pickup')`,
     )
-    .all<Readonly<{ fulfillmentJson: string; orderJson: string }>>(merchantId);
+    .all<
+      Readonly<{
+        fulfillmentJson: string;
+        orderJson: string;
+        placedAt: string;
+        pickupChosen: number;
+      }>
+    >(merchantId);
   const stations = activeStations(database, merchantId);
-  const entries: CommercePickupQueueEntryV1[] = [];
+  const entries: CommercePickupQueueEntryV2[] = [];
   for (const row of rows) {
     const entry = queueEntry(
       database,
@@ -43,20 +61,34 @@ export function readPickupQueue(
       stations,
       parseOrder(JSON.parse(row.orderJson)),
       parseFulfillment(JSON.parse(row.fulfillmentJson)),
+      { placedAt: row.placedAt, pickupChosen: row.pickupChosen === 1 },
     );
     if (entry !== null) entries.push(entry);
   }
   entries.sort(
     (first, second) =>
-      first.since.localeCompare(second.since) ||
+      queueTime(first) - queueTime(second) ||
       first.fulfillmentId.localeCompare(second.fulfillmentId),
   );
   return {
-    schemaVersion: "commerce.pickup-queue.v1",
+    schemaVersion: "commerce.pickup-queue.v2",
     merchantId,
     merchantRevision,
     entries,
   };
+}
+
+/**
+ * Where an order stands in its queue: when it entered its stage. An order for
+ * a chosen time waits, and comes up shortly before that time.
+ */
+function queueTime(entry: CommercePickupQueueEntryV2): number {
+  const since = Date.parse(entry.since);
+  return entry.stage === "preparing" &&
+    entry.pickupChosen &&
+    entry.expectedBy !== null
+    ? Math.max(since, Date.parse(entry.expectedBy) - CHOSEN_PICKUP_LEAD_MS)
+    : since;
 }
 
 function queueEntry(
@@ -65,7 +97,8 @@ function queueEntry(
   stations: ReadonlyMap<string, string>,
   order: Order,
   fulfillment: Fulfillment,
-): CommercePickupQueueEntryV1 | null {
+  times: Pick<CommercePickupQueueEntryV2, "placedAt" | "pickupChosen">,
+): CommercePickupQueueEntryV2 | null {
   if (fulfillment.kind !== "pickup") return null;
   const lifecycle = fulfillment.lifecycle;
   if (lifecycle.state !== "requested" && lifecycle.state !== "ready_for_pickup")
@@ -87,6 +120,8 @@ function queueEntry(
       lifecycle.state === "requested"
         ? lifecycle.requestedAt
         : lifecycle.readyAt,
+    ...times,
+    expectedBy: fulfillment.expectedBy,
     payment,
     lines: lines.map((line) => ({
       title: line.title,
@@ -114,7 +149,7 @@ function preparationOf(
     fulfillmentId: string;
     locationId: string;
   }>,
-): CommercePickupQueueEntryV1["preparation"] {
+): CommercePickupQueueEntryV2["preparation"] {
   const madeToOrder = lines.some(
     (line) =>
       line.source.kind === "food_service" &&
@@ -147,7 +182,7 @@ function capturedPayment(
   database: CommerceDatabase,
   merchantId: string,
   orderId: string,
-): CommercePickupQueueEntryV1["payment"] {
+): CommercePickupQueueEntryV2["payment"] {
   const row = database
     .prepare(
       `SELECT payment_snapshot_json AS paymentJson FROM payment

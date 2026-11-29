@@ -7,7 +7,7 @@ import type {
   CommerceAdminClient,
   CommerceClientResult,
   CommerceMutationResultV1,
-  CommercePickupQueueEntryV1,
+  CommercePickupQueueEntryV2,
   CommerceSoldOutMarksV1,
 } from "@purin-labs/commerce-client";
 
@@ -77,7 +77,7 @@ const STEP_LIMIT = 10;
 const MARK_ATTEMPT_LIMIT = 4;
 
 export function presentOrderQueueEntry(
-  entry: CommercePickupQueueEntryV1,
+  entry: CommercePickupQueueEntryV2,
 ): OrderQueueEntry {
   return {
     fulfillmentId: entry.fulfillmentId,
@@ -86,6 +86,9 @@ export function presentOrderQueueEntry(
     channel: entry.channel,
     stage: entry.stage,
     since: entry.since,
+    placedAt: entry.placedAt,
+    expectedBy: entry.expectedBy,
+    pickupChosen: entry.pickupChosen,
     preparation: entry.preparation.state,
     lines: entry.lines,
   };
@@ -152,7 +155,7 @@ export async function advanceOrderQueueEntry(
 
 function nextStep(
   client: CommerceAdminClient,
-  entry: CommercePickupQueueEntryV1,
+  entry: CommercePickupQueueEntryV2,
   action: OrderQueueAction,
 ): Step | "done" | "changed" | "no_payment" {
   const target = {

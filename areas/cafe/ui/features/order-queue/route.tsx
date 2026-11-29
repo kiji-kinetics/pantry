@@ -1,61 +1,74 @@
 import React from "react";
+import { useLocation, useNavigate } from "react-router";
 import type {
   OrderQueueAction,
   OrderQueueEntry,
   SoldOutItem,
 } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import { Button, useLatestRead, useMutation } from "@purin-labs/ui/index";
+import { Button, ButtonLink, useLatestRead, useMutation } from "@purin-labs/ui/index";
+import { pageAddress, pageLink } from "@purin-labs/ui/page-address";
+import { KitchenScreen } from "./kitchen-screen";
+import { clockTime, orderTime } from "./order-times";
+import { readSoldOutItems, writeSoldOut } from "./requests";
 import {
-  advanceOrder,
-  readOrderQueue,
-  readSoldOutItems,
-  writeSoldOut,
-} from "./requests";
+  moveRefusal,
+  ORDER_QUEUE_POLL,
+  useOrderQueue,
+  type OrderQueue,
+} from "./use-order-queue";
 import "./order-queue.css";
 
 /**
- * The staff order queue (Plan 40B phase 3): one list of the shop's open
- * pickups for a tablet at the counter. Each order shows its code and what to
- * make, and has one main action. The list reads the shop again every few
- * seconds, so that a new QR order appears with no reload, and a second tablet
- * sees what the first one did. After an action the list reads again, and a
- * poll that started before the action can no longer show the old stage.
+ * The staff order queue (Plan 40B phase 3): the shop's open pickups, as one
+ * list for a tablet at the counter. With `?view=kitchen` the same orders show
+ * as tickets on the whole screen (Plan 97).
  */
-
-const POLL = { everyMs: 5_000 } as const;
-
 export function OrderQueueRoute(props: Readonly<{ organisationId: string }>): React.ReactNode {
   const { organisationId } = props;
-  const readQueue = React.useCallback(
-    (signal: AbortSignal) => readOrderQueue(organisationId, signal),
-    [organisationId],
-  );
-  const { read: queue, reload } = useLatestRead(readQueue, POLL);
-  const advance = useMutation(
-    (action: OrderQueueAction, idempotencyKey: string, fulfillmentId: string) =>
-      advanceOrder(organisationId, fulfillmentId, action, idempotencyKey),
-    reload,
-  );
+  const queue = useOrderQueue(organisationId);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { pathname, search } = pageAddress(location);
+  if (new URLSearchParams(search).get("view") === "kitchen") {
+    const list = pageLink(location, pathname);
+    return <KitchenScreen
+      queue={queue}
+      close={() => void navigate(list.to, { state: list.state, replace: true })}
+    />;
+  }
+  const kitchen = pageLink(location, `${pathname}?view=kitchen`);
+  return <div className="order-queue">
+    <ButtonLink to={kitchen.to} state={kitchen.state}>Kitchen screen</ButtonLink>
+    <OpenOrders queue={queue} />
+    <SoldOutToday organisationId={organisationId} />
+  </div>;
+}
 
-  if (queue.kind === "loading") return <p className="order-queue-note">Reading the open orders…</p>;
-  if (queue.kind === "failed")
+/**
+ * Each order shows its code and what to make, and has one main action.
+ */
+function OpenOrders(props: Readonly<{ queue: OrderQueue }>): React.ReactNode {
+  const { read, advance, now, lostSince } = props.queue;
+  if (read.kind === "loading") return <p className="order-queue-note">Reading the open orders…</p>;
+  if (read.kind === "failed")
     return <p className="order-queue-note" role="alert">The open orders could not be read. This page tries again.</p>;
-  const preparing = queue.value.filter((entry) => entry.stage === "preparing");
-  const ready = queue.value.filter((entry) => entry.stage === "ready");
+  const preparing = read.value.filter((entry) => entry.stage === "preparing");
+  const ready = read.value.filter((entry) => entry.stage === "ready");
   const row = (entry: OrderQueueEntry): React.ReactNode => {
     const state = advance.state(entry.fulfillmentId);
     return <OrderRow
       key={entry.fulfillmentId}
       entry={entry}
-      now={queue.readAt}
+      now={now}
       busy={state.kind === "running"}
-      refusal={state.kind === "failed" ? refusalMessage(state.error) : null}
+      refusal={state.kind === "failed" ? moveRefusal(state.error) : null}
       advance={(target, action) => advance.run(target.fulfillmentId, action).then(ignore)}
     />;
   };
-  return <div className="order-queue">
+  return <>
+    {lostSince === null
+      ? null
+      : <p className="order-queue-refusal" role="alert">No connection since {clockTime(lostSince)}. New orders do not show here.</p>}
     <section aria-label="To prepare">
       <h2>To prepare <span>{preparing.length}</span></h2>
       {preparing.length === 0
@@ -68,8 +81,7 @@ export function OrderQueueRoute(props: Readonly<{ organisationId: string }>): Re
         ? <p className="order-queue-note">No order is ready.</p>
         : <ul>{ready.map(row)}</ul>}
     </section>
-    <SoldOutToday organisationId={props.organisationId} />
-  </div>;
+  </>;
 }
 
 /**
@@ -82,7 +94,7 @@ function SoldOutToday(props: Readonly<{ organisationId: string }>): React.ReactN
     (signal: AbortSignal) => readSoldOutItems(organisationId, signal),
     [organisationId],
   );
-  const { read, reload } = useLatestRead(readItems, POLL);
+  const { read, reload } = useLatestRead(readItems, ORDER_QUEUE_POLL);
   const change = useMutation(
     (item: SoldOutItem, idempotencyKey: string) =>
       writeSoldOut(organisationId, item, idempotencyKey),
@@ -120,7 +132,7 @@ function OrderRow(props: Readonly<{
   return <li className="order-queue-row" data-code={entry.code}>
     <div className="order-queue-code">
       <strong>{entry.code}</strong>
-      <span>{waitLabel(entry.since, props.now)}</span>
+      <span>{orderTime(entry, props.now, NEVER_LATE).label}</span>
       <span>{entry.channel === "online" ? "QR order" : "Counter"}</span>
     </div>
     <ul className="order-queue-lines">
@@ -147,32 +159,7 @@ function OrderRow(props: Readonly<{
   </li>;
 }
 
+/** The list marks no order as late: the kitchen screen does. */
+const NEVER_LATE = Number.POSITIVE_INFINITY;
+
 function ignore(): void {}
-
-function waitLabel(since: string, now: number): string {
-  const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
-  if (minutes === 0) return "Just now";
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
-}
-
-function refusalMessage(error: unknown): string {
-  const code = error instanceof ControlApiError && isRecord(error.details) ? error.details.error : null;
-  switch (code) {
-    case "order_queue_changed":
-      return "Another screen moved this order. The list now shows its new state.";
-    case "order_queue_payment_missing":
-      return "This order has no card payment on record. Check its payment in Orders.";
-    case "order_queue_busy":
-      return "The shop is busy. Try again.";
-    case "order_queue_refused":
-      return error instanceof ControlApiError &&
-        isRecord(error.details) &&
-        error.details.field === "pickupCompletion.lotAvailability"
-        ? "This order's stock has expired. Receive fresh stock, or cancel the order in Orders."
-        : "The shop refused this step. Check the stock for this order and its balance in Orders.";
-    default:
-      return error instanceof Error ? error.message : "This order did not move. Try again.";
-  }
-}
