@@ -1,6 +1,12 @@
 import type { CommerceDatabase } from "../database.ts";
+import { refreshSystemEntityAttributes } from "./commerce-attribute-relation.ts";
 import { foldCommerceUnicodeV1 } from "./lexicon.ts";
 
+/**
+ * Puts an entity in the index that commerce queries read. Every write of a
+ * system entity ends here, after its record, so its attributes follow too. A
+ * custom entity's values come later: its command refreshes them.
+ */
 export function writeCommerceEntityRelationText(
   database: CommerceDatabase,
   merchantId: string,
@@ -42,6 +48,8 @@ export function writeCommerceEntityRelationText(
       folded.value,
       folded.value,
     );
+  if (entityOrigin === "system")
+    refreshSystemEntityAttributes(database, merchantId, entityType, entityId);
 }
 
 export function deleteCommerceEntityRelationText(
@@ -57,6 +65,8 @@ export function deleteCommerceEntityRelationText(
      WHERE merchant_id = ? AND entity_origin = ? AND entity_type = ? AND entity_id = ?`,
     )
     .run(merchantId, entityOrigin, entityType, entityId);
+  if (entityOrigin === "system")
+    refreshSystemEntityAttributes(database, merchantId, entityType, entityId);
 }
 
 function timestampMillis(value: string): number {

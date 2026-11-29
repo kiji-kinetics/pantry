@@ -142,7 +142,7 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
 
   // 6. One more description change: Pantry writes the rows of that event, and
   //    not the rows that it derives from each other record of the shop again.
-  const meter = new WriteMeter();
+  const meter = new WriteMeter({ commerceMerchantId: merchantId });
   await shop.describeProduct("ginger_cookie");
   const oneChange = await meter.during(() => drainOne(organisationId));
   expect(
@@ -151,21 +151,22 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   ).toBeLessThan(rowsBeforeIdle.length / 4);
 
   // 7. Staff count the oat milk below its reorder point, and then above it.
-  //    The policy's own record stays the same, but its low-stock row follows
-  //    the stock position each time. A Shopify shop's queries read these rows.
-  const enough = await lowStockPolicies(organisationId);
+  //    The policy's own record stays the same, but the Portal's answer follows
+  //    the stock at once, with no stop of the merchant's object between. The
+  //    Organisation's own rows, which a Shopify shop's queries read, follow too.
+  const enough = await lowStockPolicies(shop);
   const counted = await meter.during(async () => {
     await countOatMilk(shop, 7_000);
     await drained(organisationId);
   });
-  const low = await lowStockPolicies(organisationId);
+  const low = await lowStockPolicies(shop);
   await countOatMilk(shop, 9_000);
   await drained(organisationId);
-  const refilled = await lowStockPolicies(organisationId);
+  const refilled = await lowStockPolicies(shop);
   expect({ enough, low, refilled }).toEqual({
-    enough: { known: 1, low: 0 },
-    low: { known: 1, low: 1 },
-    refilled: { known: 1, low: 0 },
+    enough: { portal: 0, known: 1, low: 0 },
+    low: { portal: 1, known: 1, low: 1 },
+    refilled: { portal: 0, known: 1, low: 0 },
   });
 
   task.meta.commerceFeedCatchUp = {
@@ -208,12 +209,36 @@ async function drainOne(organisationId: string): Promise<void> {
   });
 }
 
-/** The Organisation's stock policies: how many, and how many are low. */
+/**
+ * How many stock policies the Portal answers as low, and what the Organisation
+ * keeps: how many policies, and how many are low.
+ */
 async function lowStockPolicies(
-  organisationId: string,
+  shop: PlanJourney,
 ): Promise<Readonly<Record<string, unknown>>> {
-  return runInDurableObject(
-    await commerceOrganisationActor(organisationId),
+  const answer = await shop.write("/graph", {
+    query: {
+      kind: "aggregation",
+      source: {
+        kind: "entity_type",
+        entityTypeId: { origin: "system", typeId: "stock_policy" },
+      },
+      filter: {
+        kind: "attribute",
+        filter: {
+          operator: "equals",
+          attributeId: "low_stock",
+          value: { kind: "boolean", value: true },
+        },
+      },
+      aggregation: { kind: "count" },
+    },
+  });
+  const result =
+    isRecord(answer) && isRecord(answer.result) ? answer.result : {};
+  const [count] = Array.isArray(result.aggregations) ? result.aggregations : [];
+  const kept = await runInDurableObject(
+    await commerceOrganisationActor(shop.organisationId),
     (_actor: unknown, state: DurableObjectState) =>
       state.storage.sql
         .exec<{ known: number; low: number }>(
@@ -223,6 +248,7 @@ async function lowStockPolicies(
         )
         .one(),
   );
+  return { portal: isRecord(count) ? Number(count.value) : answer, ...kept };
 }
 
 /** A physical count of the café's oat milk, as staff record it in the Portal. */

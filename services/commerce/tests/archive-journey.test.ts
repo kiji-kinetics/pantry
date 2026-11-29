@@ -11,17 +11,21 @@ import { clientInput } from "./command-input.ts";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 
-import type {
-  CommerceAdminClient,
-  CommerceEventV1,
-  CommerceOrderRecordV1,
+import {
+  CommerceEntityPlaneClient,
+  parseCommerceGraphQuery,
+  type CommerceAdminClient,
+  type CommerceEventV1,
+  type CommerceOrderRecordV1,
 } from "@purin-labs/commerce-client";
 import { expect, it } from "vitest";
 
 import type { ArchiveStore } from "../src/archive.ts";
 import type { WebhookPost, WebhookPostResult } from "../src/webhooks.ts";
 import {
+  BASE_URL,
   Buyer,
+  SERVICE_TOKEN,
   StaffDesk,
   catalogLine,
   merchantId,
@@ -131,6 +135,25 @@ async function archiveOldRecords(): Promise<void> {
       expect(after.source).toBe(archived ? "archived" : "live");
       expect({ ...after, source: "live", archive: null }).toEqual(before.get(orderId));
     }
+    // The lists still open: they show the live records and no archived one.
+    const plane = new CommerceEntityPlaneClient({
+      baseUrl: BASE_URL,
+      serviceToken: SERVICE_TOKEN,
+      fetch: backend.fetch,
+    });
+    const listed: Record<string, readonly string[]> = {};
+    for (const typeId of ["order", "payment", "fulfillment"] as const) {
+      const page = await plane.query({ merchantId, query: everyEntityOf(typeId) });
+      if (!page.ok) throw new Error(`${typeId}: ${JSON.stringify(page.error)}`);
+      listed[typeId] = page.value.entities.map(
+        (entity) => entity.reference.entityId,
+      );
+    }
+    expect([...(listed.order ?? [])].sort()).toEqual(
+      live.map((order) => order.id).sort(),
+    );
+    expect(listed.payment?.length).toBe(live.length);
+    expect(listed.fulfillment?.length).toBe(live.length);
     // The feed returns the same events in the same order.
     const feedAfter = await readFeed(admin);
     expect(feedAfter).toEqual(feedBefore);
@@ -252,6 +275,17 @@ async function restartAfterArchive(): Promise<void> {
     writeEvidence("ARCHIVE_ARTIFACT_DIR", "archive-webhook-gone", evidence);
     backend.close();
   }
+}
+
+function everyEntityOf(typeId: "order" | "payment" | "fulfillment") {
+  return parseCommerceGraphQuery({
+    kind: "entity_type_page",
+    entityTypeId: { origin: "system", typeId },
+    filter: { kind: "all" },
+    sorts: [],
+    pagination: { limit: 100, cursor: null },
+    traversal: { maxDepth: 0, resultLimit: 100 },
+  });
 }
 
 async function readFeed(admin: CommerceAdminClient) {

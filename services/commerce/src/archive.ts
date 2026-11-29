@@ -29,6 +29,8 @@ import {
 import { canonicalJson } from "@purin-labs/std";
 
 import type { CommerceDatabase, CommerceSqlValue } from "./database.ts";
+import { refreshCommerceRelationshipRelation } from "./entity-plane/commerce-relationship-relation.ts";
+import { deleteCommerceEntityRelationText } from "./entity-plane/relation-text.ts";
 import { parseCursor, readEventPage } from "./event-feed.ts";
 
 export interface ArchiveStore {
@@ -443,6 +445,8 @@ export class ArchiveAuthority {
             )
             .run(merchantId, entry.id);
       }
+      if (file.kind === "orders")
+        refreshCommerceRelationshipRelation(database, merchantId);
       return true;
     });
   }
@@ -514,10 +518,20 @@ export class ArchiveAuthority {
   }
 
   #deleteOrder(merchantId: string, orderId: string): void {
-    const shipmentIds = this.#database
-      .prepare("SELECT resource_id AS id FROM shipment WHERE merchant_id = ? AND order_id = ?")
-      .all<Readonly<{ id: string }>>(merchantId, orderId)
-      .map((row) => row.id);
+    const idsOf = (table: "payment" | "fulfillment" | "shipment") =>
+      this.#database
+        .prepare(
+          `SELECT resource_id AS id FROM ${table} WHERE merchant_id = ? AND order_id = ?`,
+        )
+        .all<Readonly<{ id: string }>>(merchantId, orderId)
+        .map((row) => row.id);
+    const shipmentIds = idsOf("shipment");
+    const entities: readonly (readonly [type: string, id: string])[] = [
+      ["order", orderId],
+      ...idsOf("payment").map((id) => ["payment", id] as const),
+      ...idsOf("fulfillment").map((id) => ["fulfillment", id] as const),
+      ...shipmentIds.map((id) => ["shipment", id] as const),
+    ];
     for (const shipmentId of shipmentIds)
       for (const table of ["shipment_label_attempt", "shipment_label_rate"])
         this.#database
@@ -539,6 +553,9 @@ export class ArchiveAuthority {
     this.#database
       .prepare("DELETE FROM commerce_order WHERE merchant_id = ? AND resource_id = ?")
       .run(merchantId, orderId);
+    // A query reads each record that its index names, so the index forgets them.
+    for (const [type, id] of entities)
+      deleteCommerceEntityRelationText(this.#database, merchantId, "system", type, id);
   }
 
   // The oldest events, up to the first one that must stay: one Platform has

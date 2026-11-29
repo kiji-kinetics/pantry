@@ -33,6 +33,7 @@ import {
   FOOD_SERVICE_ENTITY_ROWS,
   foodServiceLatestRevision,
   readLatestFoodServiceResourceJson,
+  readStockPoliciesOfPosition,
 } from "../plugins/food-service/index.ts";
 import { assertNever, isRecord, parseJson } from "@purin-labs/std";
 import { allowedPriceRange } from "../commerce-authority/offer-pricing.ts";
@@ -218,38 +219,7 @@ export function refreshCommerceAttributeRelation(
   const collect = (assignment: AttributeInsert): void => {
     desired.push(attributeRelationRow(assignment));
   };
-  const entities = database
-    .prepare(
-      `SELECT merchant_id AS merchantId, entity_origin AS entityOrigin,
-            entity_type AS entityType, entity_id AS entityId, revision
-     FROM commerce_entity_relation_index
-     WHERE ${ownerPredicate}
-     ORDER BY merchant_id, entity_origin, entity_type, entity_id`,
-    )
-    .all<EntityRelationSourceRow>(...ownerBindings);
-  for (const row of entities) {
-    const reference = parseEntityRef({
-      origin: row.entityOrigin,
-      typeId: row.entityType,
-      entityId: row.entityId,
-    });
-    const attributes = readEntityAttributeRows(database, row, reference);
-    for (const assignment of attributes) {
-      collect({
-        merchantId: row.merchantId,
-        subjectKind: "entity",
-        entityOrigin: row.entityOrigin,
-        entityType: row.entityType,
-        entityId: row.entityId,
-        listId: "",
-        entryId: "",
-        entityRevision: row.revision,
-        attributeId: assignment.attributeId,
-        definitionRevision: assignment.definitionRevision,
-        value: parseAttributeValue(storedValue(assignment)),
-      });
-    }
-  }
+  collectEntityAttributes(database, collect, ownerPredicate, ownerBindings);
   const entries = database
     .prepare(
       `SELECT merchant_id AS merchantId, list_id AS listId, entry_id AS entryId,
@@ -268,6 +238,86 @@ export function refreshCommerceAttributeRelation(
     { predicate: ownerPredicate, bindings: ownerBindings },
     desired,
   );
+}
+
+/**
+ * Brings the attribute rows of one system entity to its current record, after
+ * a write or a removal of that record. A stock policy's `low_stock` comes from
+ * a stock position, so a position brings the policies of its item and location.
+ */
+export function refreshSystemEntityAttributes(
+  database: CommerceDatabase,
+  merchantId: string,
+  entityType: string,
+  entityId: string,
+): void {
+  const predicate = `merchant_id = ? AND entity_origin = 'system'
+    AND entity_type = ? AND entity_id = ?`;
+  const bindings = [merchantId, entityType, entityId];
+  const desired: (readonly CommerceSqlValue[])[] = [];
+  collectEntityAttributes(
+    database,
+    (assignment) => desired.push(attributeRelationRow(assignment)),
+    predicate,
+    bindings,
+  );
+  syncDerivedRelationRows(
+    database,
+    COMMERCE_ATTRIBUTE_RELATION_ROWS,
+    { predicate: `subject_kind = 'entity' AND ${predicate}`, bindings },
+    desired,
+  );
+  if (entityType !== "inventory_position") return;
+  for (const policyId of readStockPoliciesOfPosition(
+    database,
+    merchantId,
+    entityId,
+  ))
+    refreshSystemEntityAttributes(
+      database,
+      merchantId,
+      "stock_policy",
+      policyId,
+    );
+}
+
+/** The attributes of the entities that the predicate selects. */
+function collectEntityAttributes(
+  database: CommerceDatabase,
+  collect: (assignment: AttributeInsert) => void,
+  predicate: string,
+  bindings: readonly CommerceSqlValue[],
+): void {
+  const entities = database
+    .prepare(
+      `SELECT merchant_id AS merchantId, entity_origin AS entityOrigin,
+            entity_type AS entityType, entity_id AS entityId, revision
+     FROM commerce_entity_relation_index
+     WHERE ${predicate}
+     ORDER BY merchant_id, entity_origin, entity_type, entity_id`,
+    )
+    .all<EntityRelationSourceRow>(...bindings);
+  for (const row of entities) {
+    const reference = parseEntityRef({
+      origin: row.entityOrigin,
+      typeId: row.entityType,
+      entityId: row.entityId,
+    });
+    for (const assignment of readEntityAttributeRows(database, row, reference))
+      collect({
+        merchantId: row.merchantId,
+        subjectKind: "entity",
+        entityOrigin: row.entityOrigin,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        listId: "",
+        entryId: "",
+        entityRevision: row.revision,
+        attributeId: assignment.attributeId,
+        definitionRevision: assignment.definitionRevision,
+        value: parseAttributeValue(storedValue(assignment)),
+      });
+  }
 }
 
 export function readCommerceAttributeOrderingValue(
