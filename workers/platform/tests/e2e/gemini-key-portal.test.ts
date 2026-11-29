@@ -31,7 +31,9 @@ import { requireOrganisationId, requireUserId } from "../test-ids";
  * signature, and the next request gives the signature back. A model that the
  * menu does not offer is refused before any request leaves. A fork of the
  * Carbon chat starts a new lineage from the accepted history, and its first
- * request still carries the signature of the earlier call.
+ * request still carries the signature of the earlier call. A key whose prepaid
+ * credit is spent fails its turn (HTTP 402); after the owner adds credit, the
+ * next message in the same chat gets its answer.
  */
 it(
   "runs Portal chats on the organisation's Gemini key and keeps thought signatures across a fork",
@@ -43,6 +45,7 @@ const GEMINI_KEY = "AIzaE2EGeminiKeyPortalJourney0000000001";
 const DEFAULT_CHAT = "conv_6a1f3c2e-9b4d-4e7a-8c5f-1d2e3f4a5b01";
 const CARBON_CHAT = "conv_7b2e4d3f-0c5e-4f8b-9d6a-2e3f4a5b6c02";
 const UNOFFERED_CHAT = "conv_8c3f5e4a-1d6f-4a9c-8e7b-3f4a5b6c7d03";
+const SPENT_CHAT = "conv_9d4a6f5b-2e7a-4b0d-9f8c-4a5b6c7d8e04";
 const SIGNATURE = "c2lnbmF0dXJlLWNhcmJvbi10b29sLWNhbGwtMQ==";
 const REPLY = "Twelve croissants are left for this afternoon.";
 
@@ -155,8 +158,49 @@ async function geminiKeyJourney(test: TestContext): Promise<void> {
     { name: "tool_search", thoughtSignature: SIGNATURE },
   ]);
 
+  // Google refuses a key with no prepaid credit, then the owner adds credit.
+  gemini.creditSpent = true;
+  expect(
+    await sendMessage(session, {
+      conversationId: SPENT_CHAT,
+      requestId: "request_gemini_spent",
+      model: "gemini-4-hydrogen",
+      text: "How many croissants are left?",
+    }),
+  ).toMatchObject({ status: 200 });
+  await expect
+    .poll(readWork.bind(null, session, SPENT_CHAT), { timeout: 30_000 })
+    .not.toBe("working");
+  const spentState = await readWork(session, SPENT_CHAT);
+  expect(gemini.refusals).toBe(1);
+  gemini.creditSpent = false;
+  gemini.answers.push(textAnswer(REPLY));
+  // Portal offers "Retry response" for the failed turn.
+  const retried = await exports.default.fetch(
+    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat`,
+    {
+      method: "POST",
+      headers: commerceHeaders(session),
+      body: JSON.stringify({
+        kind: "retry",
+        conversationId: SPENT_CHAT,
+        requestId: "request_gemini_spent",
+        model: "gemini-4-hydrogen",
+      }),
+    },
+  );
+  expect(retried.status, await retried.clone().text()).toBe(200);
+  await expect
+    .poll(
+      async () =>
+        JSON.stringify((await readChat(session, SPENT_CHAT)).conversation),
+      { timeout: 60_000 },
+    )
+    .toContain(REPLY);
+
   Object.assign(test.task.meta, {
     geminiKeyPortal: {
+      spentState,
       menu: modelIds(menu),
       requests: gemini.requests.map(requestSummary),
       unofferedModel: unoffered,
@@ -193,6 +237,8 @@ function toolSearchAnswer(request: GeminiRequest): readonly unknown[] {
 class FakeGemini {
   readonly requests: GeminiRequest[] = [];
   readonly answers: GeminiAnswer[] = [];
+  creditSpent = false;
+  refusals = 0;
 
   constructor(readonly apiKey: string) {}
 
@@ -216,6 +262,14 @@ class FakeGemini {
       );
     if (request.headers.get("x-goog-api-key") !== this.apiKey)
       return geminiError(400, "INVALID_ARGUMENT", "API key not valid.");
+    if (this.creditSpent) {
+      this.refusals += 1;
+      return geminiError(
+        402,
+        "RESOURCE_EXHAUSTED",
+        "Your prepayment credits are depleted.",
+      );
+    }
     const action = new URL(request.url).pathname.split("/").at(-1) ?? "";
     const [model, method] = action.split(":");
     if (method !== "streamGenerateContent" || model === undefined)

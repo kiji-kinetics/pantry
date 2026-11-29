@@ -7,8 +7,8 @@ them are released: on 21 November 2026 the owner chose to release all of `dev`
 with Plan 95 (`satyr-edge` `55620b6e`, sandbox `cabda285`), so the Hydrogen
 default and Pi 1.6.0 went live before D3. The Gemini key D1 patch was applied
 first. On 22 November 2026 one Portal chat turn and one Slack turn on Gemini 4
-Hydrogen passed in production, in the Plan 95 gate. No Gemini key turn has run
-in production.
+Hydrogen passed in production, in the Plan 95 gate. The one Gemini key
+turn in production failed on 28 November 2026 (HTTP 402, no prepaid credit).
 
 Checked on 28 November 2026: A1 to A3 and B1 to B5 are done, except two items.
 Both wait for the owner (see "The owner's actions"):
@@ -439,18 +439,25 @@ part B.
     AI could not finish this response". The Platform logged
     `embedded_harness_turn_failed` ("Native turn has no accepted final
     response"), so the provider answered with an error.
-  - Cause: by then the owner had linked the project to a billing account in AI
-    Studio. The project was on prepaid billing with no credit, and Google answers
-    each request of the key with HTTP 402 `RESOURCE_EXHAUSTED` ("Your prepayment
-    credits are depleted"). The same requests from this machine got the same 402.
-  - The model exit Worker logged no line for this turn, and none in the week
-    before. Whether its logs reach Workers Logs is not proven.
+  - Cause, proven: the model exit Worker logged `model_exit.forwarded` for this turn
+    at 15:08:22 UTC with the host `generativelanguage.googleapis.com`, the status
+    402 and the data centre NRT (Tokyo). Later requests with the same key from this
+    machine got HTTP 402 `RESOURCE_EXHAUSTED` ("Your prepayment credits are
+    depleted").
+  - So the deployed exit Worker reaches Google from Tokyo with the Organisation's
+    key. Not proven in production: an answer from Gemini, and that Google accepts
+    Pantry's full catalog of 55 tools. The local requests had three tools at most.
+  - The line reached Workers Logs some minutes late: a read right after the turn
+    found none. A search over a full week finds no line at all, so do not use a
+    long search as proof that a request did not happen.
   - Two gaps, fixed on `plan-96` and not deployed: the Platform logged no
     status of a failed model request, and it did not see a Gemini 402 as a spent
     allowance, because Pi gives the Gemini error as JSON and not as text that
     starts with "402". The Session now keeps the HTTP status of the answer, any
     402 counts as a spent allowance, and each failed request writes
     `pi.model_request_failed` with the route, the model and the status, without
+    the error text. `gemini-key-portal.test.ts` proves that a retry in the same
+    chat gets its answer after the owner adds credit.
     the error text.
 
 ### B5. Release part B — released, production proof open
@@ -554,8 +561,10 @@ On `origin/dev` `b710111d`, in a clean worktree:
   for it), then say yes to steps 3 to 5 of B4 again. Until then, the Gemini key
   route has no production proof. Gemini 4 Hydrogen runs for each Organisation
   through Purin AI (OpenRouter). Open.
-- After the test: "Purin workspace" uses Purin AI again since 28 November 2026,
-  and Pantry removed the stored Gemini key. Delete the key at Google. Open.
+- After the test: "Purin workspace" uses Purin AI again since 29 November 2026,
+  02:38 UTC, and Pantry revoked the stored Gemini key in the same second. The key
+  was the source for 11 hours 30 minutes. The logs of that time show one failed turn, the test
+  turn; a log search can miss lines. Delete the key at Google. Open.
 - For A4, one of two actions. Recommended: sign in to `openrouter.ai` in the
   browser pane of the Claude app, so that the agent can read the Activity page.
   Or: make a management key in the OpenRouter settings
