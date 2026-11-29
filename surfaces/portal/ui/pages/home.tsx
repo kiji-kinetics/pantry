@@ -400,10 +400,11 @@ function isPantryHomeBlocker(blocker: HomeBlocker): boolean {
 function attentionRow(links: HomeLinks, item: HomeAttentionItem): WorkListRow {
   /* A row that waits for a review says so with its action. Each other state
    * is a fact that the reason alone does not carry. */
-  const note =
+  const reason =
     item.status === "awaiting_review"
       ? item.reason
       : `${attentionStatusLabel(item.status)}. ${item.reason}`;
+  const note = `${reason} ${item.resource.label}, ${formatObservedAt(item.observedAt)}`;
   return {
     id: `${item.kind}:${item.resource.kind}:${item.observedAt}`,
     title: item.title,

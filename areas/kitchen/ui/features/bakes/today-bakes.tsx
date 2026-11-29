@@ -14,12 +14,15 @@ import {
   type WorkListRow,
 } from "@purin-labs/ui/index";
 import { decideBake, readBakes, refusalText } from "./requests";
+import { runStateWords } from "./run-words";
 
 /**
  * The Bake block of the Today page: each fresh product with a stock level,
  * and how many pieces to bake now. A product with an open proposal shows its
- * quantity, and a person who may decide starts the bake here, as "Approve
- * bake" does on the Bakes page. The other products read as quiet rows.
+ * quantity, and a person who may decide approves it here, as "Approve bake"
+ * does on the Bakes page. The label is "Start" only where an approval sends
+ * the bake to the oven; in shadow mode it is "Approve". A product whose
+ * counted stock is at its level reads as a quiet row.
  *
  * The block reads again each minute while the page is on screen. A closed
  * page reads nothing.
@@ -74,7 +77,7 @@ function bakeContent(
   };
 }
 
-/** The rows with a bake to do come first, in the order of the levels. */
+/** The rows with something to do come first, in the order of the levels. */
 function bakeRows(
   board: BakeBoard,
   bakesHref: string,
@@ -85,68 +88,90 @@ function bakeRows(
     if (proposal.state === "open" || proposal.state === "approved")
       active.set(proposal.inventoryItemId, proposal);
   }
-  const work: WorkListRow[] = [];
-  const quiet: WorkListRow[] = [];
-  for (const level of board.levels) {
+  const rows = board.levels.map((level) => {
     const proposal = active.get(level.inventoryItemId);
-    if (proposal === undefined) quiet.push(quietRow(level));
-    else
-      work.push(
-        proposalRow(proposal, board.access.mayDecide, bakesHref, approval),
-      );
-  }
-  return [...work, ...quiet];
+    return proposal === undefined
+      ? levelRow(level, bakesHref)
+      : proposalRow(proposal, board, bakesHref, approval);
+  });
+  return [
+    ...rows.filter((row) => !row.quiet),
+    ...rows.filter((row) => row.quiet),
+  ];
 }
 
-function quietRow(level: BakeStockLevelView): WorkListRow {
+/**
+ * A product with no active proposal. Only a counted stock at its level means
+ * that there is nothing to bake. A proposal opens on the first fall below the
+ * level, so a stock can be low with none, for example after a rejection.
+ */
+function levelRow(level: BakeStockLevelView, bakesHref: string): WorkListRow {
+  const counter = level.counterPieces;
+  const enough = counter !== null && counter >= level.levelPieces;
+  const stock =
+    counter === null
+      ? "The counter stock is not counted."
+      : `${counter} on the counter, level ${level.levelPieces}`;
   return {
     id: level.inventoryItemId,
     title: level.productName,
-    note:
-      level.counterPieces === null
-        ? "The counter stock is not counted."
-        : `${level.counterPieces} on the counter, level ${level.levelPieces}`,
-    amount: "0",
-    quiet: true,
-    action: null,
+    note: counter === null || enough ? stock : `${stock}. No bake is proposed.`,
+    amount: enough ? "0" : null,
+    quiet: enough,
+    action: enough ? null : { kind: "open", label: "Open", to: bakesHref },
     problem: null,
   };
 }
 
 function proposalRow(
   proposal: BakeProposalView,
-  mayDecide: boolean,
+  board: BakeBoard,
   bakesHref: string,
   approval: Approval,
 ): WorkListRow {
-  const base = {
+  const row: WorkListRow = {
     id: proposal.inventoryItemId,
     title: proposal.productName,
+    note: null,
     amount: String(proposal.quantityPieces),
     quiet: false,
+    action: { kind: "open", label: "Open", to: bakesHref },
+    problem: null,
   };
-  const open = { kind: "open", label: "Open", to: bakesHref } as const;
   if (proposal.state === "approved")
-    return { ...base, note: "The bake runs.", action: open, problem: null };
+    return { ...row, note: approvedNote(proposal, board) };
   if (proposal.oven === null)
-    return {
-      ...base,
-      note: `No oven at ${proposal.kitchenLocation}.`,
-      action: open,
-      problem: null,
-    };
+    return { ...row, note: `No oven at ${proposal.kitchenLocation}.` };
+  // A location with no authority of its own is in shadow mode.
+  const bakes = board.authority.some(
+    (item) =>
+      item.kitchenLocation === proposal.kitchenLocation &&
+      item.mode === "approval",
+  );
+  const stock = `${proposal.stockAvailable} on the counter, level ${proposal.stockLevel}`;
+  const note = bakes ? stock : `${stock}. Shadow mode: the oven gets nothing.`;
+  if (!board.access.mayDecide) return { ...row, note };
   const state = approval.state(proposal.proposalId);
   return {
-    ...base,
-    note: `${proposal.stockAvailable} on the counter, level ${proposal.stockLevel}`,
-    action: mayDecide
-      ? {
-          kind: "write",
-          label: "Start",
-          busy: state.kind === "running",
-          run: () => void approval.run(proposal.proposalId, null),
-        }
-      : open,
+    ...row,
+    note,
+    action: {
+      kind: "write",
+      label: bakes ? "Start" : "Approve",
+      busy: state.kind === "running",
+      run: () => void approval.run(proposal.proposalId, null),
+    },
     problem: state.kind === "failed" ? refusalText(state.error) : null,
   };
+}
+
+/** What became of an approved proposal. An approval alone is not a bake. */
+function approvedNote(proposal: BakeProposalView, board: BakeBoard): string {
+  const run = board.runs.find(
+    (item) => item.proposalId === proposal.proposalId,
+  );
+  if (run === undefined) return "Approved. No run yet.";
+  const name = run.mode === "shadow" ? "Shadow run" : "Bake run";
+  const words = `${name}: ${runStateWords(run).toLowerCase()}.`;
+  return run.problem === null ? words : `${words} ${run.problem.message}`;
 }

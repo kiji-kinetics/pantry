@@ -12,17 +12,17 @@ import {
  *   quiet   nothing to bake, order or pack, and no problem
  *   late    two bakes, two ingredients and two orders wait, a refund waits
  *           for a review, two payments failed, and the commerce source is late
+ *   shadow  as late, and the kitchen is in shadow mode
  * The fetch answers each read of Today, and the one write: a started bake.
  */
-type TodayScenario = "quiet" | "late";
+type TodayScenario = "quiet" | "late" | "shadow";
 
 const state: { scenario: TodayScenario } = { scenario: "quiet" };
 
 /** The scenario of the address: `?scenario=late`, or quiet. */
 export function todayScenario(search: string): TodayScenario {
-  return new URLSearchParams(search).get("scenario") === "late"
-    ? "late"
-    : "quiet";
+  const value = new URLSearchParams(search).get("scenario");
+  return value === "late" || value === "shadow" ? value : "quiet";
 }
 
 /**
@@ -51,7 +51,7 @@ function homeResponse(): unknown {
         environment: "development",
       },
       attention:
-        state.scenario === "late"
+        state.scenario !== "quiet"
           ? [
               {
                 kind: "governed_action",
@@ -82,7 +82,7 @@ function homeResponse(): unknown {
       sourceObservations: [
         {
           kind: "commerce",
-          status: state.scenario === "late" ? "delayed" : "current",
+          status: state.scenario !== "quiet" ? "delayed" : "current",
           observedAt: OBSERVED_AT,
         },
         { kind: "governed_work", status: "current", observedAt: null },
@@ -164,7 +164,7 @@ function order(
 
 /** The open orders, read when the page reads them, so the scenario is set. */
 function openOrders(): readonly unknown[] {
-  return state.scenario === "late"
+  return state.scenario !== "quiet"
     ? [
         order(
           "ord_1048",
@@ -219,16 +219,16 @@ function inventoryResponse(): unknown {
     ok: true,
     rows: [
       supply("butter", "Fermented butter sheets (kg)", {
-        available: state.scenario === "late" ? "1" : "6",
+        available: state.scenario !== "quiet" ? "1" : "6",
         reorderPoint: "2",
         target: "5",
-        status: state.scenario === "late" ? "low" : "healthy",
+        status: state.scenario !== "quiet" ? "low" : "healthy",
       }),
       supply("almond", "Almond flour (kg)", {
-        available: state.scenario === "late" ? "0" : "8",
+        available: state.scenario !== "quiet" ? "0" : "8",
         reorderPoint: "3",
         target: "5",
-        status: state.scenario === "late" ? "out" : "healthy",
+        status: state.scenario !== "quiet" ? "out" : "healthy",
       }),
     ],
     untrackedProducts: [],
@@ -300,7 +300,7 @@ const startedBakes = new Set<string>();
 
 function bakesResponse(): unknown {
   const proposals =
-    state.scenario === "late"
+    state.scenario !== "quiet"
       ? [
           bakeProposal(
             "a",
@@ -320,15 +320,21 @@ function bakesResponse(): unknown {
         "item_brown_butter",
         "Brown butter financier",
         48,
-        state.scenario === "late" ? 6 : 50,
+        state.scenario !== "quiet" ? 6 : 50,
       ),
       bakeLevel(
         "item_oolong",
         "Oolong financier",
         24,
-        state.scenario === "late" ? 4 : 30,
+        state.scenario !== "quiet" ? 4 : 30,
       ),
       bakeLevel("item_pineapple", "Pineapple financier", 24, 30),
+      bakeLevel(
+        "item_sesame",
+        "Sesame financier",
+        24,
+        state.scenario !== "quiet" ? 2 : 30,
+      ),
     ],
     proposals: proposals.map((proposal) => {
       const record = proposal as { proposalId: string };
@@ -336,11 +342,29 @@ function bakesResponse(): unknown {
         ? { ...record, state: "approved" }
         : record;
     }),
-    runs: [],
+    runs: [...startedBakes].map((proposalId) => ({
+      runId: `run_${proposalId}`,
+      proposalId,
+      mode: state.scenario === "shadow" ? "shadow" : "approval",
+      state: "running",
+      problem: null,
+      holdCode: null,
+      startedAt: BAKE_TIME,
+      endedAt: null,
+      goodPieces: null,
+    })),
     products: [],
     workflows: [],
     kitchenLocations: ["Shop kitchen"],
-    authority: [],
+    authority: [
+      {
+        kitchenLocation: "Shop kitchen",
+        mode: state.scenario === "shadow" ? "shadow" : "approval",
+        revision: 1,
+        setBy: "Shop owner",
+        setAt: BAKE_TIME,
+      },
+    ],
     access: { mayEditLevels: true, mayDecide: true },
   };
 }
@@ -381,7 +405,7 @@ async function previewFetch(
     // One query is the open orders; a list of queries is the problem counts.
     return body.includes('"queries"')
       ? json({
-          results: [count(state.scenario === "late" ? "2" : "0"), count("0")],
+          results: [count(state.scenario !== "quiet" ? "2" : "0"), count("0")],
         })
       : json(graphAnswer(openOrders(), []));
   }

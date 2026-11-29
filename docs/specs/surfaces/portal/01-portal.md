@@ -180,11 +180,14 @@ one note, one number at most and one action at most. An action is a write from t
 or a link to the page of the work.
 
 1. **Bake**: each fresh product with a stock level, from the Bakes read. A product with
-   an open bake proposal shows its pieces and **Start**. **Start** approves the proposal,
-   as **Approve bake** does on the Bakes page, for a person who may decide. Each other
-   person, and a proposal with no oven, gets **Open**, which opens Bakes. An approved
-   proposal shows "The bake runs." A product with no active proposal is a muted row with
-   the number 0. The rows with a bake to do come first.
+   an open bake proposal shows its pieces and one action for a person who may decide. The
+   action approves the proposal, as **Approve bake** does on the Bakes page. It reads
+   **Start** where the kitchen is in approval mode, and **Approve** in shadow mode, where
+   the oven gets nothing. Each other person, and a proposal with no oven, gets **Open**,
+   which opens Bakes. An approved proposal shows the mode and the state of its run, in the
+   words of the Bakes page. Only a product whose counted stock is at its level is a muted
+   row with the number 0. A product below its level with no active proposal, or with no
+   count, shows no number and **Open**. The rows with something to do come first.
 2. **Order**: each ingredient and supply that is low or out, by the rule of the stock
    pages. The number is the quantity that fills the stock to its target, in the unit of
    the item. A row opens Purchasing. Products that are low or out are one last row, which

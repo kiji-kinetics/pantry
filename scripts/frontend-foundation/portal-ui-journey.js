@@ -181,7 +181,7 @@ async function verifyPortalInterface(page) {
   await brownButter.getByText("48", { exact: true }).waitFor();
   await brownButter.getByRole("button", { name: "Start", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await brownButter.getByText("The bake runs.", { exact: true }).waitFor();
+  await brownButter.getByText("Bake run: running.", { exact: true }).waitFor();
   if (
     await brownButter
       .getByRole("button", { name: "Start", exact: true })
@@ -224,6 +224,27 @@ async function verifyPortalInterface(page) {
   ) {
     throw new Error("Today exceeds the narrow viewport.");
   }
+  // A low product with no proposal is work to look at, not "nothing to bake".
+  const sesame = bake
+    .getByRole("listitem")
+    .filter({ hasText: "Sesame financier" });
+  await sesame.getByText(/No bake is proposed/).waitFor();
+  if (await sesame.getByText("0", { exact: true }).count())
+    throw new Error("A product below its level reads as nothing to bake.");
+  // In shadow mode an approval sends nothing, so no text may say that it bakes.
+  await page.goto(`${origin}/home-preview.html?scenario=shadow`);
+  const shadowRow = page
+    .getByRole("region", { name: "Bake", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: "Brown butter financier" });
+  await shadowRow.getByRole("button", { name: "Approve", exact: true }).click();
+  await shadowRow.getByText("Shadow run: running.", { exact: true }).waitFor();
+  if (await page.getByRole("button", { name: "Start", exact: true }).count())
+    throw new Error("Shadow mode offers to start a bake.");
+  await page
+    .getByRole("region", { name: "Problems", exact: true })
+    .getByText(/Order #1042, /)
+    .waitFor();
   await page.goto(`${origin}/home-preview.html`);
   await page.getByText("No problems.", { exact: true }).waitFor();
   await page.getByText("Nothing to order.", { exact: true }).waitFor();

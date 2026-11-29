@@ -21,6 +21,7 @@ import {
 } from "@purin-labs/ui/index";
 import { Select } from "@purin-labs/ui/select";
 import { actOnBakeRun, readBakeRun, refusalText } from "./requests";
+import { runStateWords } from "./run-words";
 import "./run-panel.css";
 
 /**
@@ -40,16 +41,6 @@ import "./run-panel.css";
  */
 
 const REFRESH_MS = 3_000;
-
-const RUN_STATE: Readonly<Record<BakeRunRecord["state"], string>> = {
-  not_started: "Not started",
-  running: "Running",
-  paused: "Paused",
-  held: "Held for a person",
-  completed: "Baked, waits for the check",
-  stopped: "Stopped",
-  checked: "Checked",
-};
 
 const TASK_STATE: Readonly<Record<BakeRunTaskView["state"], string>> = {
   planned: "Planned",
@@ -110,9 +101,7 @@ export function BakeRunPanel(
       <div className="bake-run-head">
         <h3>{shadow ? "Shadow run" : "Bake run"}</h3>
         <span className={`bake-run-state bake-run-state-${run.state}`}>
-          {shadow && run.state === "completed"
-            ? "Watched to the end"
-            : RUN_STATE[run.state]}
+          {runStateWords(run)}
         </span>
       </div>
       {shadow ? (
