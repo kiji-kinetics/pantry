@@ -1,52 +1,62 @@
 {
-  "about": "Every Kitchen physics journey of scripts/production-simulation and scripts/bakery-robots (Refactor 16, step 14). run-journeys.mjs runs them, and its --check (pnpm lint:journey-index) refuses a journey file with no row. Tiers: fast runs in less than 300 s, slow takes 300 s or more or a large heap, browser needs a Portal page. lastRun is the last measured time on one Mac; a journey that does not pass gives failure.reason and failure.proof. The set ci is the headless part of the bakery-physics CI job, in its order.",
+  "about": "Every Kitchen physics journey of scripts/production-simulation and scripts/bakery-robots (Refactor 16, step 14). run-journeys.mjs runs them, and its --check (pnpm lint:journey-index) refuses a journey file with no row. Tiers: fast runs in less than 300 s, slow takes 300 s or more or a large heap, browser needs a Portal page. lastRun is the last measured time on one Mac; a journey that does not pass gives failure.reason and failure.proof. A set member @name stands for the members of the set name. CI runs the sets ci-1 to ci-3 in parallel jobs. It runs the sets kitchen-long-1 to kitchen-long-4, the five long browser journeys and the two checks of one of them, when scripts/kitchen-journeys-scope.mjs finds a Kitchen change. Run the set kitchen-long before a Kitchen release.",
   "sets": {
-    "ci": [
+    "ci": ["@ci-1", "@ci-2", "@ci-3"],
+    "ci-1": [
       "two-cell",
       "batch-cycles",
-      "oven-native",
-      "oven-wasm",
-      "spanner-oven-native",
-      "spanner-oven-wasm",
       "oven-engine",
       "financier",
+      "oven-financier",
+      "financier-browser",
+      "financier-browser-artifact",
+      "oven-financier-browser",
+      "oven-engine-browser",
+      "oven-engine-browser-artifact",
+      "batch-recovery-browser"
+    ],
+    "ci-2": [
       "schedule-layout",
       "native-financier",
-      "oven-financier",
       "authoring",
       "material",
       "recovery-native",
       "recovery-wasm",
+      "native-financier-browser",
+      "native-financier-browser-artifact",
+      "robot-selection-browser",
+      "robot-selection-artifacts",
+      "recovery-browser",
+      "recovery-browser-artifact"
+    ],
+    "ci-3": [
+      "oven-native",
+      "oven-wasm",
+      "spanner-oven-native",
+      "spanner-oven-wasm",
       "robot-limits",
       "ur5e-payload-envelope",
       "ingredient-loads",
-      "ur5e-mass-check"
-    ],
-    "ci-browser": [
+      "ur5e-mass-check",
       "rehearsal-presets-browser",
       "rehearsal-presets-artifacts",
-      "robot-selection-browser",
-      "robot-selection-artifacts",
+      "engine-cell-browser",
+      "spanner-oven-browser"
+    ],
+    "kitchen-long": [
+      "@kitchen-long-1",
+      "@kitchen-long-2",
+      "@kitchen-long-3",
+      "@kitchen-long-4"
+    ],
+    "kitchen-long-1": ["oven-workspace-browser"],
+    "kitchen-long-2": ["two-cell-workspace-browser"],
+    "kitchen-long-3": [
       "chat-scheduled-browser",
       "chat-scheduled-artifacts",
-      "ingredient-concurrency",
-      "engine-cell-browser",
-      "financier-browser",
-      "financier-browser-artifact",
-      "native-financier-browser",
-      "native-financier-browser-artifact",
-      "oven-financier-browser",
-      "oven-workspace-browser",
-      "oven-authoring-browser",
-      "oven-engine-browser",
-      "oven-engine-browser-artifact",
-      "batch-recovery-browser",
-      "recovery-browser",
-      "recovery-browser-artifact",
-      "two-cell-workspace-browser",
-      "persistent-chat-browser",
-      "spanner-oven-browser"
-    ]
+      "ingredient-concurrency"
+    ],
+    "kitchen-long-4": ["oven-authoring-browser", "persistent-chat-browser"]
   },
   "journeys": [
     {

@@ -409,6 +409,7 @@ needs new native requests and recordings; an old recording is never reinterprete
   and `production-simulation/verify-persistent-cell.mjs`. The appliance labs are in
   `scripts/bakery-mujoco/` (`verify_rust_appliances.py` and the other `verify_rust_*`
   files). The CI job `bakery-physics` in `.github/workflows/pantry.yml` runs the
-  headless set `ci` and then the browser set `ci-browser`.
+  sets `ci-1` to `ci-3`. For a Kitchen change it also runs the sets `kitchen-long-1` to
+  `kitchen-long-4`. Run the set `kitchen-long` on a Mac before a Kitchen release.
 - E2E journey in `workers/platform/tests/e2e/`: `bakery-runs.test.ts` reads a native
   recording through the shared parser.

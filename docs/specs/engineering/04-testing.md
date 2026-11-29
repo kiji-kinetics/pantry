@@ -306,11 +306,29 @@ HTTP against a disposable backend. To keep the evidence, set
 hand. A draft pull request runs a job only with the label `run-ci`. A push to `dev` does
 not cancel the run in progress. Another pull request cancels its own older run.
 
-| Job              | Steps, in order                                                                                                                                                                                                                                                                                     |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checks`         | Fetch the R2 files. `pnpm async-control:check`, `commerce-data:check`, `pnpm check:packages`, `pnpm lint:static`. On a pull request, the D1 patch check. Platform `check:types` and `check:test-types`, `pnpm test:units`                                                                           |
-| `edge-journeys`  | Four parallel jobs, one for each shard of the Platform journeys. Fetch the R2 files, build async-control, the media contracts, the shop gateway and the controller simulator, and run the shard. A failed shard does not stop the other shards                                                      |
-| `bakery-physics` | Fetch the R2 files, install the tools, and build `bakery-native`. Check the execution bundle, then build the Portal. Run the set `ci` (17 journeys). Start the Portal dev server on port 5194 and run the set `ci-browser` (22 journeys). Upload the reports. A failed upload does not fail the job |
+| Job                    | Steps, in order                                                                                                                                                                                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checks`               | Fetch the R2 files. `pnpm async-control:check`, `commerce-data:check`, `pnpm check:packages`, `pnpm lint:static`. On a pull request, the D1 patch check. Platform `check:types` and `check:test-types`, `pnpm test:units`                                               |
+| `edge-journeys`        | Eight parallel jobs, one for each shard of the Platform journeys. Fetch the R2 files, build async-control, the media contracts, the shop gateway and the controller simulator, and run the shard. A failed shard does not stop the other shards                         |
+| `kitchen-scope`        | `scripts/kitchen-journeys-scope.mjs` chooses the sets: `ci-1` to `ci-3` always, and `kitchen-long-1` to `kitchen-long-4` for a Kitchen change. If the job fails, every set runs                                                                                         |
+| `kitchen-long-not-run` | One visible line when the long journeys do not run. It proves nothing about them                                                                                                                                                                                        |
+| `bakery-physics`       | One parallel job for each set. Fetch the R2 files, install the tools, and build `bakery-native`. Check the execution bundle, then build the Portal. Start the Portal dev server on port 5194 and run the set. Upload the reports. A failed upload does not fail the job |
+
+`tests/e2e-shards.ts` splits the E2E files. It gives each file to the shard with the
+least work, and it holds the time of each file that takes 20 s or more.
+
+The five long browser journeys take about 57 minutes with no graphics card. They are
+`oven-workspace-browser`, `two-cell-workspace-browser`, `chat-scheduled-browser`,
+`oven-authoring-browser` and `persistent-chat-browser`. CI runs them only for a Kitchen
+change, and with them the two checks that read the output of `chat-scheduled-browser`.
+The script reads the module graph of the journeys. A changed file that it cannot classify
+runs them. A run by hand has no base commit, so it runs them, unless its input
+`kitchen_base` names one. Run them on a Mac before a Kitchen release, with the Portal dev
+server on port 5194:
+
+```bash
+node scripts/production-simulation/run-journeys.mjs --set kitchen-long
+```
 
 `.github/workflows/commerce-components.yml` has the job `checks`. It runs
 `pnpm lint:runtime-boundary`, `commerce-data:check`, `pnpm commerce:check` and

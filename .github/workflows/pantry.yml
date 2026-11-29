@@ -10,6 +10,14 @@ on:
   # while it has the label run-ci. "Run workflow" (Actions, Pantry) works only
   # after main holds this file.
   workflow_dispatch:
+    inputs:
+      kitchen_base:
+        description: >-
+          The commit that the last run with the long Kitchen journeys tested.
+          The run skips those journeys when no Kitchen file changed since it.
+          Empty runs them.
+        type: string
+        default: ""
 
 concurrency:
   group: pantry-${{ github.workflow }}-${{ github.ref }}
@@ -134,13 +142,63 @@ jobs:
           pnpm --filter @purin-labs/platform exec
           vitest run --config vitest.e2e.config.ts --shard=${{ matrix.shard }}/8
 
-  bakery-physics:
-    name: Bakery native and browser acceptance
+  kitchen-scope:
+    name: Choose the Kitchen journeys
     if: ${{ !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-ci') }}
     runs-on: ubuntu-latest
-    # The full job takes about 220 minutes on the 2-vCPU runner of a private
-    # repository (17 November 2026). GitHub stops a hosted job at 360 minutes.
-    timeout-minutes: 300
+    outputs:
+      long: ${{ steps.scope.outputs.long }}
+      reason: ${{ steps.scope.outputs.reason }}
+      sets: ${{ steps.scope.outputs.sets }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          # The commits and the file names of the history, with no old content.
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.28.1
+          run_install: false
+
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || inputs.kitchen_base }}
+        run: |
+          pnpm install --frozen-lockfile
+          node scripts/kitchen-journeys-scope.mjs --base "$BASE"
+
+  kitchen-long-not-run:
+    # A visible line of the run. It proves nothing about the journeys.
+    name: "Long Kitchen journeys: not run: no Kitchen change"
+    needs: kitchen-scope
+    if: ${{ needs.kitchen-scope.outputs.long == 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          REASON: ${{ needs.kitchen-scope.outputs.reason }}
+        run: echo "The five long Kitchen browser journeys did not run. $REASON."
+
+  bakery-physics:
+    name: Kitchen journeys (${{ matrix.set }})
+    needs: kitchen-scope
+    # When the choice fails, every set runs. A draft without the label skips the
+    # choice and this job.
+    if: ${{ !cancelled() && needs.kitchen-scope.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The sets of scripts/production-simulation/journeys.json. Each one takes
+        # 9 to 23 minutes on a 4-vCPU runner, beside about 5 minutes of setup.
+        set: ${{ fromJSON(needs.kitchen-scope.outputs.sets || '["ci-1","ci-2","ci-3","kitchen-long-1","kitchen-long-2","kitchen-long-3","kitchen-long-4"]') }}
+    timeout-minutes: 120
     env:
       MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/output/bakery-ci/browsers
@@ -212,14 +270,13 @@ jobs:
           pnpm --filter @purin-labs/commerce-client check:types
           pnpm --filter @purin-labs/bakery-model check:types
 
-      # scripts/production-simulation/journeys.json lists every journey; its set
-      # "ci" holds the headless journeys of this job, in this order. The runner
-      # gives each one a fresh directory under output/bakery-ci, and the browser
-      # step below reads some of them (financier, oven-engine and others).
-      - name: Verify the headless journeys of the index (set ci)
-        run: node scripts/production-simulation/run-journeys.mjs --set ci --output output/bakery-ci --tsx output/bakery-ci/tools/node_modules/.bin/tsx --python python
-
-      - name: Verify browser comparison, chat edits and saved runs
+      # scripts/production-simulation/journeys.json lists every journey with its
+      # command and its time limit. The runner gives each one a fresh directory
+      # under output/bakery-ci, runs a journey that another one reads first, and
+      # runs the rest after a failure, so that one run reports every failure.
+      - name: Verify the Kitchen journeys of the set
+        env:
+          SET: ${{ matrix.set }}
         run: |
           pnpm --filter @purin-labs/portal dev --host 127.0.0.1 --port 5194 --strictPort > output/bakery-ci/vite.log 2>&1 &
           bakery_vite_pid=$!
@@ -243,11 +300,7 @@ jobs:
           }
           if (!ready) throw new Error("The Portal did not start within 30 seconds.");
           JS
-          # The journey index (scripts/production-simulation/journeys.json) holds the
-          # commands, their order and their time limits; set ci-browser is this step.
-          # It reuses the passed journeys of the headless set in output/bakery-ci and
-          # runs the rest after a failure, so that one run reports every failure.
-          node scripts/production-simulation/run-journeys.mjs --set ci-browser --output output/bakery-ci --tsx output/bakery-ci/tools/node_modules/.bin/tsx --python python
+          node scripts/production-simulation/run-journeys.mjs --set "$SET" --output output/bakery-ci --tsx output/bakery-ci/tools/node_modules/.bin/tsx --python python
 
       - name: Retain recordings, traces and acceptance reports
         if: always()
@@ -256,7 +309,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: bakery-physics-${{ github.run_id }}-${{ github.run_attempt }}
+          name: bakery-physics-${{ matrix.set }}-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 14
           if-no-files-found: warn
           path: |

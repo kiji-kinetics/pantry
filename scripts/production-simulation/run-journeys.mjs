@@ -40,9 +40,10 @@
 // waits until GET ready answers, runs the journey, and then stops the server.
 // A server that loads TypeScript sources gives tool "tsx" (the --tsx command).
 //
-// CI runs its journeys through this index: set ci in the headless step and
-// set ci-browser in the browser step of .github/workflows/pantry.yml, so the
-// commands and their time limits have one source. run.timeoutMs of a browser
+// CI runs its journeys through this index: one job for each of the sets ci-1 to
+// ci-3 and, for a Kitchen change, kitchen-long-1 to kitchen-long-4
+// (.github/workflows/pantry.yml), so the commands and their time limits have
+// one source. run.timeoutMs of a browser
 // journey (default 600000) limits its one browser call. --check refuses a
 // limit under 4 times the journey's recorded time on a Mac (lastRun): the
 // 2-vCPU runner draws with SwiftShader up to about 3 times slower (CI run
@@ -225,13 +226,20 @@ function select() {
     return index.journeys.filter((journey) => journey.tier === values.tier);
   }
   const ids =
-    values.set !== undefined ? index.sets[values.set] : values.id.split(",");
+    values.set !== undefined ? membersOf(values.set) : values.id.split(",");
   if (ids === undefined)
     fail(
       `The index has no set ${values.set}. Sets: ${Object.keys(index.sets).join(", ")}.`,
     );
   return ids.map(
     (id) => byId.get(id) ?? fail(`The index has no journey ${id}.`),
+  );
+}
+
+// A member "@name" stands for the members of the set name.
+function membersOf(name) {
+  return index.sets?.[name]?.flatMap((member) =>
+    member.startsWith("@") ? (membersOf(member.slice(1)) ?? []) : [member],
   );
 }
 
@@ -632,6 +640,11 @@ function checkIndex(strict) {
     }
   for (const [name, members] of Object.entries(index.sets ?? {}))
     for (const id of members) {
+      if (id.startsWith("@")) {
+        if (index.sets[id.slice(1)] === undefined)
+          found.push(`set ${name}: no set ${id.slice(1)}`);
+        continue;
+      }
       const journey = byId.get(id);
       if (journey === undefined) found.push(`set ${name}: no journey ${id}`);
       else if (strict && journey.status !== "passes")
@@ -651,11 +664,18 @@ function checkIndex(strict) {
     found.push(
       `${WORKFLOW} runs browser-acceptance.mjs itself; run the journey through a set of ${INDEX}`,
     );
-  for (const [, name] of workflow.matchAll(
-    /run-journeys\.mjs[^\n]*--set (\S+)/gu,
-  ))
-    if (index.sets?.[name] === undefined)
-      found.push(`${WORKFLOW} runs set ${name}, which ${INDEX} does not have`);
+  // The job runs the sets that kitchen-journeys-scope.mjs gives. The list in
+  // the workflow is its answer when that script fails: every numbered set.
+  const named = new Set(
+    [...workflow.matchAll(/"((?:ci|kitchen-long)-\d+)"/gu)].map(
+      ([, name]) => name,
+    ),
+  );
+  for (const name of Object.keys(index.sets ?? {}))
+    if (/-\d+$/u.test(name) && !named.delete(name))
+      found.push(`${WORKFLOW} does not name set ${name}`);
+  for (const name of named)
+    found.push(`${WORKFLOW} names set ${name}, which ${INDEX} does not have`);
   return found;
 }
 

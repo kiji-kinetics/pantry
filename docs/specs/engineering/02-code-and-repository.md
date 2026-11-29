@@ -192,9 +192,10 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
   `merge_group` and by hand. A draft pull request runs a job only with the label
   `run-ci`. The job `checks` fetches the R2 files and runs `pnpm check:packages`,
   `pnpm lint:static`, the D1 patch check on a pull request, the type checks,
-  `pnpm test:units`. The job `edge-journeys` runs the E2E suite as four parallel shards.
-  The job `bakery-physics` runs the native and browser Kitchen journeys. The three jobs
-  share `.github/actions/setup-pantry` and do not wait for each other.
+  `pnpm test:units`. The job `edge-journeys` runs the E2E suite as eight parallel shards.
+  The job `bakery-physics` runs the native and browser Kitchen journeys, one parallel job
+  for each set that the job `kitchen-scope` chooses. The jobs share
+  `.github/actions/setup-pantry`.
 - **`.github/workflows/commerce-components.yml`.** It runs on a pull request that
   changes a commerce path and on each `merge_group`, with
   `pnpm lint:runtime-boundary` and the commerce checks.
