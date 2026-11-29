@@ -554,8 +554,8 @@ On `origin/dev` `b710111d`, in a clean worktree:
   for it), then say yes to steps 3 to 5 of B4 again. Until then, the Gemini key
   route has no production proof. Gemini 4 Hydrogen runs for each Organisation
   through Purin AI (OpenRouter). Open.
-- After the test: select Purin AI again in the AI account of "Purin workspace".
-  Pantry then removes the stored Gemini key. Then delete the key at Google.
+- After the test: "Purin workspace" uses Purin AI again since 28 November 2026,
+  and Pantry removed the stored Gemini key. Delete the key at Google. Open.
 - For A4, one of two actions. Recommended: sign in to `openrouter.ai` in the
   browser pane of the Claude app, so that the agent can read the Activity page.
   Or: make a management key in the OpenRouter settings
