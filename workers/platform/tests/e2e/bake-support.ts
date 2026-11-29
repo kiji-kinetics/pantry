@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
 import type { HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import { importScenario } from "@purin-labs/bakery-workflow";
@@ -7,7 +8,9 @@ import {
   parseBakeBoard,
   type BakeBoard,
   type BakeProposalView,
+  type BakeStockLevelInput,
 } from "@purin-labs/kitchen-control-api";
+import type { ConversationId } from "@purin-labs/control-api";
 import { isRecord } from "@purin-labs/std";
 
 import {
@@ -328,7 +331,7 @@ export function levelOf(inventoryItemId: string) {
 export function putLevel(
   organisationId: string,
   session: IssuedControlSession,
-  level: ReturnType<typeof levelOf>,
+  level: BakeStockLevelInput,
 ) {
   return send(
     `${controlBase(organisationId)}/bakes/levels`,
@@ -410,6 +413,45 @@ export async function writeArtifact(
   expect(response.status, await response.clone().text()).toBe(200);
 }
 
+/**
+ * The Organisation Actor's connection to Commerce loses answers: Commerce
+ * makes the first stock change, its answer is lost, and no receipt can be
+ * read. The commerce engine itself runs as it is.
+ */
+export async function loseCommerceAnswers(
+  organisation: MemoryFixture["organisation"],
+) {
+  let lost = 0;
+  const fetchAndLose: typeof fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const path = new URL(request.url).pathname;
+    if (lost > 0 && path.includes("/command-receipts/"))
+      throw new Error("The connection to Commerce is down.");
+    const response = await env.COMMERCE.fetch(request);
+    if (!path.endsWith("/inventory/reconciliations")) return response;
+    await response.arrayBuffer();
+    lost += 1;
+    throw new Error("The answer of Commerce was lost.");
+  };
+  const original = await runInDurableObject(organisation, (instance) => {
+    const descriptor = Object.getOwnPropertyDescriptor(instance, "env");
+    if (descriptor === undefined) throw new Error("The Actor has no env.");
+    const faulty: unknown = Object.create(
+      Reflect.get(instance, "env") as object,
+      { COMMERCE: { value: { fetch: fetchAndLose } } },
+    );
+    Object.defineProperty(instance, "env", { ...descriptor, value: faulty });
+    return descriptor;
+  });
+  return {
+    lost: () => lost,
+    restore: () =>
+      runInDurableObject(organisation, (instance) => {
+        Object.defineProperty(instance, "env", original);
+      }),
+  };
+}
+
 export type Journey = {
   readonly outputs: Record<string, string[]>;
   readonly offered: Set<string>;
@@ -440,7 +482,7 @@ export async function chatThrough(
   fixture: MemoryFixture,
   person: Member,
   word: string,
-): Promise<void> {
+): Promise<ConversationId> {
   const conversationId = await startChat(fixture, person, word);
   const pause = await pausedRequest(person, fixture.paths.chat, conversationId);
   const allowed = await allowAsPortal(
@@ -457,13 +499,14 @@ export async function chatThrough(
   );
   expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
   await finished(person, conversationId);
+  return conversationId;
 }
 
 export async function chatDirect(
   fixture: MemoryFixture,
   person: Member,
   word: string,
-) {
+): Promise<ConversationId> {
   const conversationId = await startChat(fixture, person, word);
   await finished(person, conversationId);
   return conversationId;

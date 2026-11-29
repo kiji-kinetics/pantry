@@ -27,6 +27,7 @@ import {
 import {
   day,
   decide,
+  loseCommerceAnswers,
   productOf,
   readBoard,
   reconcileFeed,
@@ -241,6 +242,28 @@ async function bakeRunJourney(): Promise<void> {
   expect(
     productOf(await readBoard(organisationId, owner.session)).counterPieces,
   ).toBe(8);
+  // Commerce makes the change and its answer is lost. The check again with
+  // another count is refused with the count that the stock has; the same
+  // check again is one increase.
+  const fault = await loseCommerceAnswers(organisation);
+  const lost = await runAction(
+    organisationId,
+    staff.session,
+    proposal.proposalId,
+    { action: "check", goodPieces: 8 },
+  );
+  expect(lost.body).toMatchObject({ error: "bake_stock_unavailable" });
+  await fault.restore();
+  const otherCount = await runAction(
+    organisationId,
+    staff.session,
+    proposal.proposalId,
+    { action: "check", goodPieces: 5 },
+  );
+  expect(otherCount.body).toMatchObject({
+    error: "bake_stock_refused",
+    message: expect.stringContaining("by 8 pieces"),
+  });
   const checked = await runAction(
     organisationId,
     staff.session,
