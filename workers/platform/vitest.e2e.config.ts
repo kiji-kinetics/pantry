@@ -11,6 +11,7 @@ import { unstable_readConfig } from "wrangler";
 import { commerceFixtureWorkerArtifact } from "./tests/commerce-fixture-worker";
 import { shopGatewayAdapters } from "./tests/shop-gateway-adapters";
 import { writeJourneyArtifact } from "./tests/journey-artifacts";
+import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
 
 const TEST_SECRET_BINDINGS = {
   AIRTABLE_OAUTH_CLIENT_SECRET: "airtable-e2e-secret",
@@ -130,7 +131,7 @@ const TEST_VALUE_BINDINGS = {
 } as const;
 
 export default defineConfig({
-  plugins: [cloudflareTest(cloudflareOptions)],
+  plugins: [cloudflareTest(cloudflareOptions), modulePackPlugin()],
   ssr: {
     resolve: {
       // Native journeys must select the same package exports as Wrangler.
@@ -145,7 +146,9 @@ export default defineConfig({
   },
   test: {
     include: ["tests/e2e/**/*.test.ts"],
-    setupFiles: ["./tests/e2e/setup.ts"],
+    // In this order: the module pack serves the imports of the second file.
+    setupFiles: ["./tests/e2e/module-pack-client.ts", "./tests/e2e/setup.ts"],
+    sequence: { setupFiles: "list" },
     fileParallelism: false,
     retry: 0,
     testTimeout: 30_000,
@@ -245,6 +248,8 @@ async function cloudflareOptions() {
         SHOP_GATEWAY_ADAPTERS: shopGatewayAdapters,
         // The writer of a journey's artifact under output/.
         JOURNEY_ARTIFACTS: writeJourneyArtifact,
+        // The modules of the Worker, kept for the next test file.
+        MODULE_PACK: moduleRequest,
       },
     },
   };

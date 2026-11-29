@@ -36,6 +36,7 @@
         "tests/**/*.test.ts",
         "tests/**/*.type-fixtures.ts",
         "tests/**/*.types.ts",
+        "tests/e2e/module-pack-client.ts",
         "tests/e2e/setup.ts",
         "tests/e2e/runtime-worker.ts",
         "vitest.config.ts",

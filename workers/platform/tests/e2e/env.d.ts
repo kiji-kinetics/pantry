@@ -14,6 +14,8 @@ declare global {
       /** `tests/shop-gateway-adapters.ts`: the real gateway's device adapters. */
       SHOP_GATEWAY_ADAPTERS: Fetcher;
       JOURNEY_ARTIFACTS: Fetcher;
+      /** `tests/module-pack.ts`: the modules that an earlier file received. */
+      MODULE_PACK: Fetcher;
     }
 
     interface GlobalProps {

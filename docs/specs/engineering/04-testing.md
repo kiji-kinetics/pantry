@@ -128,6 +128,11 @@ binding. One file runs at a time, and a failed test does not retry.
 | Outside providers                | The `network` of `tests/e2e/network.ts` (`@msw/cloudflare`). An unhandled socket frame is an error                                                           |
 | Artifacts                        | `JOURNEY_ARTIFACTS` writes one JSON file under `output/`                                                                                                     |
 
+Each file starts a new workerd, and Vitest sends it every module of the Worker.
+`tests/module-pack.ts` keeps the modules that the first file received. The setup file
+`tests/e2e/module-pack-client.ts` reads them with one request, so a later file starts in
+about 2 seconds and not in 10. Each file still evaluates every module itself.
+
 Before each test, `tests/e2e/setup.ts` loads the resident Actors and resets the runtime.
 It then applies the D1 baselines and creates the data root and the two Vault roots.
 
@@ -322,6 +327,7 @@ This subsystem has no D1 table, Actor table, event, capability or agent tool of 
 | `workers/platform/vitest.config.ts`                 | The Platform unit suite. It builds the commerce fixture Worker one time |
 | `workers/platform/vitest.e2e.config.ts`             | The E2E runtime, bindings, fake secrets and placement cells             |
 | `workers/platform/tests/e2e/write-meter.ts`         | The write counter of every binding and the cost for 30 days             |
+| `workers/platform/tests/module-pack.ts`             | The Worker modules that a later E2E file reads with one request         |
 | `workers/platform/tests/journey-artifacts.ts`       | The artifact writer. A path is one `.json` file under `output/`         |
 | `workers/platform/tests/commerce-fixture-worker.ts` | The build and the start of the commerce fixture Worker                  |
 | `workers/platform/tests/shop-gateway-adapters.ts`   | The runs of the real gateway binary and the controller simulator        |
