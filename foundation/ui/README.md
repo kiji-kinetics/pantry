@@ -33,8 +33,8 @@ that title. Each tab is a link to a page with its own address, and the tab of
 the open page has `aria-current="page"`. `open` opens a page in place; a click
 for a new tab goes to the browser. The Portal frame draws it for the pages of
 a sidebar entry (`surfaces/portal/ui/workspace-navigation.tsx`). Use it only
-for pages with their own address. The views inside one page are underlined
-text tabs, so that the two levels look different.
+for pages with their own address. The views inside one page are `ViewTabs`,
+so that the two levels look different.
 
 ```tsx
 <PageHeader
@@ -60,6 +60,24 @@ text tabs, so that the two levels look different.
       open={openPage}
     />
   }
+/>
+```
+
+### ViewTabs
+
+`ViewTabs` shows the views inside one page as underlined text tabs, such as
+Bake, Stock levels and Robot bakes on the Bakes page, or the views of
+Purchasing. The open view is state of the page and has no address, so each tab
+is a button with `aria-pressed`. `attention` gives the number of things that
+wait in a view.
+
+```tsx
+<ViewTabs
+  label="Bakes views"
+  tabs={[
+    { id: "bake", label: "Bake", selected: true, select: openBake },
+    { id: "levels", label: "Stock levels", selected: false, select: openLevels },
+  ]}
 />
 ```
 

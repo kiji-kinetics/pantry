@@ -55,6 +55,7 @@ export {
   type PermissionRequestItem,
 } from "./permission-request";
 export { PageTabs, type PageTab } from "./page-tabs";
+export { ViewTabs, type ViewTab } from "./view-tabs";
 export { PantryMark } from "./pantry-mark";
 export { PurinIcon, PurinMark, type PurinMarkProps } from "./purin-mark";
 export { Popover } from "./popover";

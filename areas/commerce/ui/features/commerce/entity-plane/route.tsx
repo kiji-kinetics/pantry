@@ -1,4 +1,5 @@
 import { OrdersDisplay } from "../../orders/order-time-lanes";
+import { ViewTabs, type ViewTab } from "@purin-labs/ui/index";
 import { Select } from "@purin-labs/ui/select";
 import { commerceOptionItem, renderCommerceSelectParts } from "./select-items";
 import React from "react";
@@ -782,34 +783,35 @@ function CommerceCollectionPanel(
         Views
       </h3>
       <div className="commerce-collection-bar">
-        <div className="commerce-tabs" role="group" aria-label="Views">
-          {props.metadata.views.map(
-            renderCommerceViewTab.bind(null, selection, choose),
-          )}
-          {unpresentedCommerceLists(props.metadata).map(
-            renderCommerceListTab.bind(null, selection, choose),
-          )}
-          {!payoutsTab ? null : (
-            <button
-              type="button"
-              className={
-                showPayouts ? "commerce-tab commerce-tab-active" : "commerce-tab"
-              }
-              aria-pressed={showPayouts}
-              onClick={setPayoutsShown.bind(null, true)}
-            >
-              Payouts
-              {attention === 0 ? null : (
-                <span className="commerce-tab-attention">
-                  {" "}
-                  {attention}
-                  <span className="visually-hidden"> need attention</span>
-                  <span className="commerce-tab-dot" aria-hidden="true" />
-                </span>
-              )}
-            </button>
-          )}
-        </div>
+        <ViewTabs
+          label="Views"
+          tabs={[
+            ...props.metadata.views.map(
+              commerceViewTab.bind(null, selection, choose),
+            ),
+            ...unpresentedCommerceLists(props.metadata).map(
+              commerceListTab.bind(null, selection, choose),
+            ),
+            ...(payoutsTab
+              ? [
+                  {
+                    id: "payouts",
+                    label: "Payouts",
+                    selected: showPayouts,
+                    select: setPayoutsShown.bind(null, true),
+                    ...(attention === 0
+                      ? {}
+                      : {
+                          attention: {
+                            count: attention,
+                            label: "need attention",
+                          },
+                        }),
+                  },
+                ]
+              : []),
+          ]}
+        />
         {props.actions}
       </div>
       <div hidden={showPayouts}>
@@ -878,52 +880,40 @@ function unpresentedCommerceLists(
  * control the operator can see and reach in one action. Selection is page
  * state rather than a route, so these are buttons with a pressed state.
  */
-function renderCommerceViewTab(
+function commerceViewTab(
   selection: CommerceCollectionSelection | null,
   setSelection: React.Dispatch<
     React.SetStateAction<CommerceCollectionSelection | null>
   >,
   view: CommercePublishedResourceMetadata["views"][number],
-): React.ReactNode {
-  const active =
-    selection !== null &&
-    selection.kind === "saved_commerce_view" &&
-    selection.viewId === view.viewId;
-  return (
-    <button
-      type="button"
-      key={String(view.viewId)}
-      className={active ? "commerce-tab commerce-tab-active" : "commerce-tab"}
-      aria-pressed={active}
-      onClick={selectCommerceView.bind(null, setSelection, view.viewId)}
-    >
-      {view.name}
-    </button>
-  );
+): ViewTab {
+  return {
+    id: String(view.viewId),
+    label: view.name,
+    selected:
+      selection !== null &&
+      selection.kind === "saved_commerce_view" &&
+      selection.viewId === view.viewId,
+    select: selectCommerceView.bind(null, setSelection, view.viewId),
+  };
 }
 
-function renderCommerceListTab(
+function commerceListTab(
   selection: CommerceCollectionSelection | null,
   setSelection: React.Dispatch<
     React.SetStateAction<CommerceCollectionSelection | null>
   >,
   list: CommercePublishedResourceMetadata["lists"][number],
-): React.ReactNode {
-  const active =
-    selection !== null &&
-    selection.kind === "commerce_list" &&
-    selection.listId === list.listId;
-  return (
-    <button
-      type="button"
-      key={String(list.listId)}
-      className={active ? "commerce-tab commerce-tab-active" : "commerce-tab"}
-      aria-pressed={active}
-      onClick={selectCommerceList.bind(null, setSelection, list.listId)}
-    >
-      {list.name}
-    </button>
-  );
+): ViewTab {
+  return {
+    id: String(list.listId),
+    label: list.name,
+    selected:
+      selection !== null &&
+      selection.kind === "commerce_list" &&
+      selection.listId === list.listId,
+    select: selectCommerceList.bind(null, setSelection, list.listId),
+  };
 }
 
 function selectCommerceView(
