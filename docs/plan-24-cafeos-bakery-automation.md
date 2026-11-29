@@ -287,8 +287,10 @@ the number to bake (`toBakePieces`), and a person records the bake on the Bakes 
 - Records: the regional table `bake_hand_record` (`areas/kitchen/server/bakes/hand-records.ts`,
   machine `bake_hand_record`). A command writes its intent first, then changes the counter stock
   under the key `bake_<record id>_<revision>`, and then settles the row. A lost answer leaves the
-  row in `recording`, `correcting` or `undoing`, and the same request finishes it. One product has
-  at most one bake that is not settled when a new one is recorded.
+  row in `recording`, `correcting` or `undoing`, and the same request finishes it. A product takes
+  no new bake while one is not settled, and for 60 seconds after one is recorded
+  (`HAND_BAKE_FRESH_MS`), so two tablets record the same bake one time. The check is part of the
+  insert. A late count of an older bake keeps no new bake away.
 - Stock: `changeCounterStock` (`run-ports.ts`) raises or lowers the counter for a hand bake and for
   the check of a bake run. It reads the receipt of the key before each attempt. Before this, the
   check of a run whose answer was lost could not be repeated: Commerce refuses the key with another
@@ -303,7 +305,8 @@ the number to bake (`toBakePieces`), and a person records the bake on the Bakes 
   nobody knows the end, the card stays open and takes the same confirmation again. The agent does
   not correct or undo a bake: each is one press on the row, with the count that the person sees.
 - Idle cost: no cron, alarm or poll on the server. An Organisation with no open page costs nothing.
-  One screen that stays open 12 hours a day costs at most $2.20 for 30 days, and it writes no row.
+  The Bake view reads each 30 seconds while it is on screen. One screen that stays open 12 hours a
+  day costs about $0.90 for 30 days (calculated), and it writes no row.
 - Patch: `workers/platform/scripts/plan-24-hand-bake-d1-patch.sql`, before the release.
 - Proof: `workers/platform/tests/e2e/hand-bake.test.ts` and the Bake step of
   `scripts/frontend-foundation/portal-ui-journey.js`.

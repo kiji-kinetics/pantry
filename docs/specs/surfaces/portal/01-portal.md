@@ -245,11 +245,14 @@ of the page, so the page has one address.
    from a record that the Platform gave. A save that fails stays in its row as an alert
    with **Try again**, which sends the same record id and the same revision. A product at
    its level shows **Bake one tray**. For 60 seconds after a bake, the row of its product
-   shows only the bake, because the counter stock follows the bake after a moment. After
-   that the bake is in the list **Baked today** with **Undo**. A product with an open or
-   approved proposal links to it and takes no hand bake. The page sends no count while a
-   write of the same record runs. Each press keeps the focus in its row. A viewer sees the
-   numbers and no control.
+   shows only the bake, because the counter stock follows the bake after a moment, and the
+   Platform refuses a second record of the product, for example from another tablet. After
+   that the bake is in the list **Baked today** with −, + and **Undo**, because a person
+   counts a bake when it is cool. A count carries the revision that the person saw, so it
+   never overwrites the count of another person. A product with an open or approved
+   proposal links to it and takes no hand bake. The page sends no count while a write of
+   the same record runs. Each press keeps the focus in its row or in the list. When a read
+   fails, the view says how old its numbers are. A viewer sees the numbers and no control.
 2. **Stock levels** is the table of the levels. An admin sets a level in a side drawer. A
    level names a recipe workflow and a kitchen, or neither: then a person bakes the
    product by hand. A shop with no robot kitchen sees no such choice.
@@ -260,7 +263,7 @@ The sizes of Bake are for a tablet on the counter: the name is 32 px, the number
 detail 22 px and the button 96 px high. No number is larger than 44 px, and no weight is
 above 500. The layout follows the width of the list (a container query), so the page
 fits a landscape tablet, a portrait tablet and a phone of 390 px. The page reads again
-each 15 seconds while it is on screen.
+each 30 seconds while it is on screen, and each 15 seconds on Robot bakes.
 
 ### Appearance and preferences
 
