@@ -1492,13 +1492,12 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
 .workflow-scene-label {
   box-sizing: border-box;
   padding: 3px 9px;
-  border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+  /* Every label is an ink chip: black on the light theme, white on dark. */
+  border: 1px solid var(--ink);
   border-radius: 999px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow:
-    0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent),
-    0 4px 14px -6px color-mix(in srgb, var(--ink) 28%, transparent);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 4px 14px -6px color-mix(in srgb, #000 40%, transparent);
   font-size: 11px;
   font-weight: 500;
   line-height: 1.35;
@@ -1536,8 +1535,8 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   margin-left: -4px;
   padding-inline: 3px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  color: var(--ink-2);
+  background: color-mix(in srgb, var(--paper) 18%, transparent);
+  color: var(--paper);
   font-size: 10px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1546,19 +1545,20 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  background: color-mix(in srgb, var(--paper) 40%, transparent);
 }
 .workflow-scene-label-status[data-state="idle"] {
   display: none;
 }
 .workflow-scene-label-status[data-state="running"] {
-  background: var(--ok-text);
+  /* Mid tones, so that a dot reads on a black chip and on a white one. */
+  background: oklch(0.7 0.15 150);
 }
 .workflow-scene-label-status[data-state="ready"] {
-  background: var(--warn-text);
+  background: oklch(0.78 0.15 75);
 }
 .workflow-scene-label-status[data-state="fault"] {
-  background: var(--danger-text);
+  background: oklch(0.64 0.2 27);
 }
 .workflow-scene-label-swatch {
   display: inline-flex;
@@ -1576,7 +1576,7 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   background: var(--swatch);
 }
 .workflow-scene-label-line {
-  color: var(--ink-2);
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
   font-weight: 400;
 }
 .workflow-scene-label:is(
@@ -1588,27 +1588,18 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   cursor: pointer;
 }
 .workflow-scene-label:is([data-hovered="true"], :hover) {
-  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
+  background: color-mix(in srgb, var(--ink) 86%, var(--paper));
 }
-/* What belongs to the selection, such as the station of a selected batch. */
+/* The selection colour rings the selected label and, thinner, the labels
+   that belong to it, such as the station of a selected batch. */
 .workflow-scene-label[data-related="true"] {
+  border-color: var(--spatial-selected, var(--pantry-accent));
+}
+.workflow-scene-label[data-selected="true"] {
   border-color: var(--spatial-selected, var(--pantry-accent));
   box-shadow:
     0 0 0 1px var(--spatial-selected, var(--pantry-accent)),
-    0 4px 14px -6px color-mix(in srgb, var(--ink) 28%, transparent);
-}
-/* A selected object reads as one dark chip: no ring, no extra box. */
-.workflow-scene-label[data-selected="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
-}
-.workflow-scene-label[data-selected="true"] .workflow-scene-label-line {
-  color: color-mix(in srgb, var(--paper) 72%, transparent);
-}
-.workflow-scene-label[data-selected="true"] .workflow-scene-label-badge {
-  background: color-mix(in srgb, var(--paper) 18%, transparent);
-  color: var(--paper);
+    0 4px 14px -6px color-mix(in srgb, #000 40%, transparent);
 }
 /* A label moved off its anchor keeps a short leader back to it. */
 .workflow-scene-label[data-leader="true"]::before,

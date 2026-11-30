@@ -79,12 +79,13 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
 - If the scene does not load, the page says "3D unavailable" and the workflow, the
   timeline and the inspector stay usable. The scene follows `prefers-reduced-motion`.
   The camera has an angled view, a top view and a recenter control.
-- Each station, batch and worker has a one-line label above it (`scene-labels.ts`). A
-  click on a label selects its object without opening the Details panel. The selected
-  label is a dark chip that grows in about 220 ms to show its details: a station shows
+- Each station, batch and worker has a one-line label above it (`scene-labels.ts`). Every
+  label is an ink chip: black on the light theme and white on the dark theme. A click on
+  a label selects its object without opening the Details panel. The selected label gets
+  a ring in the selection colour and grows in about 220 ms to show its details: a station shows
   what it holds and its queue, a batch shows its step, its sub-step, its size and its due
   time, and a worker shows its task or "Free". The labels of related objects, such as
-  the station of the selected batch, get a ring in the selection colour. The selection
+  the station of the selected batch, get a thinner ring in the selection colour. The selection
   colour is the theme accent (`--spatial-selected`) in the labels, the floor plan and
   the 3D outline. The label mode **All** opens every label.
 - The shift workspace opens one dock at a time: `workflow`, `inputs`, `inspector`,
