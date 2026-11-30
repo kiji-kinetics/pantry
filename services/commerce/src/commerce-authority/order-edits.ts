@@ -33,6 +33,7 @@ import {
   type InventoryAllocationOrderCommitPoint,
   type InventoryRequirement,
 } from "@purin-labs/commerce-contracts";
+import { storefrontPercentageTax } from "@purin-labs/commerce-contracts/percentage-tax";
 
 import { buyerSessionDigest } from "../buyer-session.ts";
 import type { BuyerCheckoutProfileClaims } from "./buyer-checkout/types.ts";
@@ -48,7 +49,6 @@ import {
   buildCheckoutQuote,
   resolveCheckoutSelection,
   scaleCheckoutRequirement,
-  storefrontPercentageTax,
   timestampAfterSeconds,
 } from "./checkout-planning.ts";
 import { findResource, orderLineIdFor, sha256 } from "./checkout-shared.ts";

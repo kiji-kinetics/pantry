@@ -5,6 +5,7 @@ import type {
 } from "@purin-labs/control-api";
 import { formatMoneyMinorEnglish } from "@purin-labs/ui/formatting";
 import { Button, SideDrawer } from "@purin-labs/ui/index";
+import { QuantityStepper } from "./quantity-stepper";
 
 export type ModifierDrawerSelection = Readonly<{
   entry: CounterRegisterMenuEntry;
@@ -15,6 +16,8 @@ export type ModifierDrawerSelection = Readonly<{
 export function RegisterModifierDrawer(
   props: Readonly<{
     entry: CounterRegisterMenuEntry | null;
+    /** The most of one basket line. */
+    most: number;
     close: () => void;
     onAdd: (selection: ModifierDrawerSelection) => void;
   }>,
@@ -170,25 +173,15 @@ export function RegisterModifierDrawer(
               </section>
             );
           })}
-          <div className="register-basket-controls">
+          <div className="register-basket-line">
             <span>Quantity</span>
-            <button
-              type="button"
-              className="register-qty-btn"
-              aria-label="Decrease quantity"
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            >
-              −
-            </button>
-            <span>{quantity}</span>
-            <button
-              type="button"
-              className="register-qty-btn"
-              aria-label="Increase quantity"
-              onClick={() => setQuantity((q) => Math.min(20, q + 1))}
-            >
-              +
-            </button>
+            <QuantityStepper
+              of={entry.title}
+              quantity={quantity}
+              least={1}
+              most={props.most}
+              onChange={setQuantity}
+            />
           </div>
         </div>
       )}

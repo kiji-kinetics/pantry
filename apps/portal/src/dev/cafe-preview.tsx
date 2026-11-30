@@ -33,7 +33,8 @@ import {
  *   ?page=menus&tab=items  or &tab=screens: a sheet over the canvas
  *   ?page=order-queue
  *   ?page=register         &sale=card or &sale=cash: a paid sale;
- *                          &pay=none: cash off and no terminal
+ *                          &pay=none: cash off and no terminal;
+ *                          &tax=added: the tax goes on top of the prices
  *   ?page=terminals        &counterSale=card: one counter sale below;
  *                          &scenario=… (see cafe-preview-terminals.ts)
  */
@@ -48,6 +49,7 @@ const page: CafePage =
   PAGES.find((candidate) => candidate === query.get("page")) ?? "menus";
 const noBoards = query.get("scenario") === "start";
 const noPayment = query.get("pay") === "none";
+const taxAdded = query.get("tax") === "added";
 const ORGANISATION = "organisation_cafe_preview";
 const NOW = Date.now();
 const minutesAgo = (minutes: number): string =>
@@ -419,7 +421,11 @@ function registerSnapshot(): unknown {
           menuId: "menu_cafe_main",
           maxQuantityPerLine: 20,
         },
-        tax: { kind: "percentage", basisPoints: 1000, inclusion: "included" },
+        tax: {
+          kind: "percentage",
+          basisPoints: 1000,
+          inclusion: taxAdded ? "added" : "included",
+        },
       },
       menu: {
         menuId: "menu_cafe_main",

@@ -1,4 +1,5 @@
 import { selectInventoryConsumptionPlan } from "@purin-labs/commerce-contracts";
+import { storefrontPercentageTax } from "@purin-labs/commerce-contracts/percentage-tax";
 import {
   convertPrice,
   parseCart,
@@ -2210,39 +2211,6 @@ function checkoutTotal(
   if (withTax === undefined) return undefined;
   const withDuty = safeAdd(withTax, duty);
   return withDuty === undefined ? undefined : safeAdd(withDuty, shipping);
-}
-
-/**
- * The tax in a subtotal under a storefront percentage, and what the buyer
- * pays. An added rate goes on top of the subtotal; an included rate is
- * already in the listed prices, so the buyer pays the subtotal and the tax
- * is the part of it above the net amount.
- */
-export function storefrontPercentageTax(
-  subtotal: number,
-  rule: Readonly<{ basisPoints: number; inclusion?: "added" | "included" }>,
-): Readonly<{ tax: number; total: number }> | undefined {
-  if (rule.inclusion === "included") {
-    const denominator = 10_000n + BigInt(rule.basisPoints);
-    const numerator = BigInt(subtotal) * BigInt(rule.basisPoints);
-    const tax = (numerator * 2n + denominator) / (denominator * 2n);
-    return { tax: Number(tax), total: subtotal };
-  }
-  const tax = percentageOfMinorUnits(subtotal, rule.basisPoints);
-  if (tax === undefined) return undefined;
-  const total = safeAdd(subtotal, tax);
-  return total === undefined ? undefined : { tax, total };
-}
-
-function percentageOfMinorUnits(
-  amountMinor: number,
-  basisPoints: number,
-): number | undefined {
-  const numerator = BigInt(amountMinor) * BigInt(basisPoints);
-  const roundedHalfUp = (numerator + 5_000n) / 10_000n;
-  return roundedHalfUp > BigInt(Number.MAX_SAFE_INTEGER)
-    ? undefined
-    : Number(roundedHalfUp);
 }
 
 export function timestampAfterSeconds(
