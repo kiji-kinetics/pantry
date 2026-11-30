@@ -75,7 +75,7 @@ async (page) => {
   await confirm.waitFor();
   check("nothing is deleted before the second click", deletes.length === 0, deletes);
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();
-  await panel.getByText("A board shows this image: Window. Take it off the board first.", { exact: true }).waitFor({ timeout: 15_000 });
+  await panel.getByText("A menu shows this image: Window. Take it off the menu first.", { exact: true }).waitFor({ timeout: 15_000 });
   check("the delete sent the image", deletes.length === 1 && deletes[0]?.mediaId === IMAGE.mediaId, deletes);
   await capture("01-image-on-board");
   return { result: "passed", checks, captures, deletes };

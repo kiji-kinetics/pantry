@@ -7,7 +7,7 @@ async (page) => {
   // The owner makes two boards and pairs a TV with one of them. The gallery
   // shows both boards with a picture and their screens. The board on the TV
   // has no delete. The owner deletes the other board, which needs a second
-  // press, and restores it from "Deleted boards" on the same sheet. A press on
+  // press, and restores it from "Deleted menus" on the same sheet. A press on
   // a board opens it in the editor. With the TV removed and every board
   // deleted, the start screen leads back to the gallery, which restores one.
   // The address opens the gallery after a reload.
@@ -59,9 +59,9 @@ async (page) => {
     await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
   };
   await make("Counter", "espresso_bar");
-  await page.getByRole("button", { name: "New board", exact: true }).first().click();
+  await page.getByRole("button", { name: "New menu", exact: true }).first().click();
   await make("Window", "blank");
-  const chips = page.getByRole("group", { name: "Boards" }).getByRole("button");
+  const chips = page.getByRole("group", { name: "Menus" }).getByRole("button");
   const titles = async () => (await chips.allTextContents()).map((text) => text.replace(/\d+ screens?$/u, "").trim());
   await until("both boards are in the board list", titles, (list) => list.includes("Window") && list.includes("Counter"));
 
@@ -85,10 +85,10 @@ async (page) => {
   await screens.waitFor({ state: "detached", timeout: 15_000 });
 
   // 1. The gallery lists every board with a picture and its screens.
-  await page.getByRole("button", { name: "All boards", exact: true }).click();
-  const gallery = page.getByRole("region", { name: "All boards" });
+  await page.getByRole("button", { name: "All menus", exact: true }).click();
+  const gallery = page.getByRole("region", { name: "All menus" });
   await gallery.waitFor({ timeout: 15_000 });
-  const active = gallery.getByRole("list", { name: "Boards", exact: true });
+  const active = gallery.getByRole("list", { name: "Menus", exact: true });
   const card = (list, name) => list.getByRole("listitem").filter({ has: page.locator(".menu-board-gallery-name strong", { hasText: name }) });
   const names = async (list) => (await list.getByRole("listitem").locator(".menu-board-gallery-name strong").allTextContents()).sort();
   await until("the gallery lists both boards", () => names(active), (list) => list.join() === "Counter,Window");
@@ -102,15 +102,15 @@ async (page) => {
   check("the board on a screen has no delete", await card(active, "Window").getByRole("button", { name: "Delete Window", exact: true }).isDisabled());
   await capture("01-gallery");
 
-  // 2. A delete needs a second press. The board moves to Deleted boards.
+  // 2. A delete needs a second press. The board moves to Deleted menus.
   await card(active, "Counter").getByRole("button", { name: "Delete", exact: true }).click();
   const question = card(active, "Counter").getByRole("group", { name: "Delete Counter?" });
   await question.waitFor();
   check("nothing is deleted before the second press", (await names(active)).join() === "Counter,Window");
   await capture("02-delete-question");
   await question.getByRole("button", { name: "Delete", exact: true }).click();
-  const deleted = gallery.getByRole("list", { name: "Deleted boards", exact: true });
-  await until("Counter is in Deleted boards", () => names(deleted), (list) => list.join() === "Counter");
+  const deleted = gallery.getByRole("list", { name: "Deleted menus", exact: true });
+  await until("Counter is in Deleted menus", () => names(deleted), (list) => list.join() === "Counter");
   await until("only Window stays in the boards", () => names(active), (list) => list.join() === "Window");
   await until("the board list under the sheet lost Counter", titles, (list) => list.join() === "Window");
   await card(deleted, "Counter").locator('.menu-board-gallery-picture[data-state="ready"]').waitFor({ timeout: 15_000 });
@@ -119,7 +119,7 @@ async (page) => {
   // 3. A restore brings it back, and a press on its picture opens it.
   await card(deleted, "Counter").getByRole("button", { name: "Restore Counter", exact: true }).click();
   await until("Counter is back in the boards", () => names(active), (list) => list.join() === "Counter,Window");
-  check("Deleted boards is gone", (await deleted.count()) === 0);
+  check("Deleted menus is gone", (await deleted.count()) === 0);
   await card(active, "Counter").getByRole("button", { name: "Open Counter", exact: true }).click();
   await gallery.waitFor({ state: "detached", timeout: 15_000 });
   await until("the editor shows Counter", () => chips.filter({ hasText: "Counter" }).getAttribute("aria-pressed"), (value) => value === "true");
@@ -134,24 +134,24 @@ async (page) => {
   await row.getByRole("button", { name: "Remove", exact: true }).click();
   await row.waitFor({ state: "detached", timeout: 15_000 });
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "All boards", exact: true }).click();
+  await page.getByRole("button", { name: "All menus", exact: true }).click();
   await gallery.waitFor({ timeout: 15_000 });
   for (const name of ["Window", "Counter"]) {
     await card(active, name).getByRole("button", { name: "Delete", exact: true }).click();
     await card(active, name).getByRole("group", { name: `Delete ${name}?` }).getByRole("button", { name: "Delete", exact: true }).click();
-    await until(`${name} is in Deleted boards`, () => names(deleted), (list) => list.includes(name));
+    await until(`${name} is in Deleted menus`, () => names(deleted), (list) => list.includes(name));
   }
-  await gallery.getByText("No boards", { exact: true }).waitFor({ timeout: 15_000 });
+  await gallery.getByText("No menus", { exact: true }).waitFor({ timeout: 15_000 });
   await capture("05-all-deleted");
   await gallery.getByRole("button", { name: "Close", exact: true }).click();
   const start = page.locator(".menu-board-start-layer");
-  await start.getByRole("button", { name: "2 deleted boards", exact: true }).click();
+  await start.getByRole("button", { name: "2 deleted menus", exact: true }).click();
   await gallery.waitFor({ timeout: 15_000 });
   await card(deleted, "Window").getByRole("button", { name: "Restore Window", exact: true }).click();
   await until("Window is back", () => names(active), (list) => list.join() === "Window");
 
   // 5. The address names the gallery: a reload opens it again.
-  await page.goto(`${boardUrl}&tab=all-boards`);
+  await page.goto(`${boardUrl}&tab=all-menus`);
   await gallery.waitFor({ timeout: 15_000 });
   await until("the gallery after a reload", () => names(active), (list) => list.join() === "Window");
   check("Counter stays deleted after a reload", (await names(deleted)).join() === "Counter");

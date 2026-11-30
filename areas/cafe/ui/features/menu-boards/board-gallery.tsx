@@ -14,7 +14,7 @@ import "./board-gallery.css";
  * The board gallery (Plan 40B, board removal): every board of the shop on
  * one sheet, each with a small picture, its name and its screens. A press
  * opens a board in the editor. An owner or admin deletes a board that no
- * screen shows, and restores it from "Deleted boards" on the same sheet.
+ * screen shows, and restores it from "Deleted menus" on the same sheet.
  *
  * "Delete" here is the archive of the server: the board leaves the list, the
  * editor and the screen picker, and nothing is destroyed, so Restore brings
@@ -35,7 +35,7 @@ export function parseArchivedBoards(raw: unknown): readonly ArchivedBoard[] {
 /** The active boards that a shop can have (`BOARD_LIMIT` on the server). */
 const BOARD_LIMIT = 12;
 
-const ON_SCREEN_RULE = "A board that a screen shows cannot be deleted. Show another board on that screen first.";
+const ON_SCREEN_RULE = "A menu that a screen shows cannot be deleted. Show another menu on that screen first.";
 
 function refusalMessage(error: unknown): string {
   const refusal = boardArchiveRefusal(error);
@@ -43,11 +43,11 @@ function refusalMessage(error: unknown): string {
     case "menu_board_on_screen":
       return ON_SCREEN_RULE;
     case "menu_board_limit":
-      return `The shop has ${BOARD_LIMIT} boards. Delete one before you restore another.`;
+      return `The shop has ${BOARD_LIMIT} menus. Delete one before you restore another.`;
     default:
       return refusal.code === "organisation_role_insufficient" || refusal.status === 404 || refusal.status === 403
-        ? "Only owners and admins can delete or restore a board."
-        : "The board could not be changed. Try again.";
+        ? "Only owners and admins can delete or restore a menu."
+        : "The menu could not be changed. Try again.";
   }
 }
 
@@ -89,23 +89,23 @@ export function BoardGallery(props: Readonly<{
       : null;
   };
   return <div className="menu-board-start-layer">
-    <section className="menu-board-gallery" aria-label="All boards">
+    <section className="menu-board-gallery" aria-label="All menus">
       <header>
         <div>
-          <h2>Boards</h2>
+          <h2>Menus</h2>
           <p>{props.boards.length} of {BOARD_LIMIT}</p>
         </div>
         <Button variant="primary" onClick={props.onNewBoard}>
           <Plus size={16} aria-hidden="true" />
-          New board
+          New menu
         </Button>
         <Button onClick={props.onClose}>Close</Button>
       </header>
       {props.boards.length === 0 ? <EmptyState
-        title="No boards"
-        description="Make a board, or restore one below."
+        title="No menus"
+        description="Make a menu, or restore one below."
         icon={<LayoutGrid size={20} />}
-      /> : <ul className="menu-board-gallery-grid" aria-label="Boards">
+      /> : <ul className="menu-board-gallery-grid" aria-label="Menus">
         {props.boards.map((board) => <li key={board.boardId} data-open={board.boardId === props.openBoardId ? "" : undefined}>
           <button
             type="button"
@@ -126,7 +126,7 @@ export function BoardGallery(props: Readonly<{
               label="Delete"
               labelVariant="secondary"
               question={`Delete ${board.title}?`}
-              consequence="It moves to Deleted boards. You can restore it."
+              consequence="It moves to Deleted menus. You can restore it."
               confirmLabel="Delete"
               busy={change.busy}
               onConfirm={async () => {
@@ -138,8 +138,8 @@ export function BoardGallery(props: Readonly<{
       </ul>}
       {props.boards.some((board) => board.screens > 0) ? <p className="menu-board-gallery-note">{ON_SCREEN_RULE}</p> : null}
       {props.archived.length === 0 ? null : <>
-        <h3>Deleted boards</h3>
-        <ul className="menu-board-gallery-grid" aria-label="Deleted boards" data-deleted="">
+        <h3>Deleted menus</h3>
+        <ul className="menu-board-gallery-grid" aria-label="Deleted menus" data-deleted="">
           {props.archived.map((board) => <li key={board.boardId}>
             <div className="menu-board-gallery-open">{picture(board.boardId, null)}</div>
             <div className="menu-board-gallery-name">

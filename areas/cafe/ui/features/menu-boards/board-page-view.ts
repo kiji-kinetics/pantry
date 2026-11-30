@@ -24,9 +24,9 @@ export function boardPageView(snapshot: BoardPageSnapshot, path: string): Portal
     return element === undefined ? [] : [element];
   });
   const sections: PortalPageViewSection[] = [{
-    title: "Board",
+    title: "Menu",
     facts: [
-      { label: "Board ID", value: snapshot.boardId },
+      { label: "Menu ID (boardId)", value: snapshot.boardId },
       { label: "Title", value: cell(snapshot.board.title) },
       { label: "Layout", value: snapshot.board.layout },
       { label: "Elements", value: String(all.length) },
@@ -53,7 +53,7 @@ export function boardPageView(snapshot: BoardPageSnapshot, path: string): Portal
     kind: "portal-page-view",
     schemaVersion: 1,
     page: "menu-boards",
-    title: "Menus › Boards",
+    title: "Menus",
     path: path.startsWith("/") ? path.slice(0, 400) : "/menus",
     capturedAt: Date.now(),
     sections,

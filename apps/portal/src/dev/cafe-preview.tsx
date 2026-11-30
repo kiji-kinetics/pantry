@@ -29,7 +29,7 @@ import {
  * boards, so no Worker is needed. Choices:
  *   ?page=menus            the board canvas (the default)
  *   ?page=menus&scenario=start   a shop with no board: the start screen
- *   ?page=menus&tab=all-boards   the gallery of every board, over the canvas
+ *   ?page=menus&tab=all-menus   the gallery of every board, over the canvas
  *   ?page=menus&tab=items  or &tab=screens: a sheet over the canvas
  *   ?page=order-queue
  *   ?page=register         &sale=card or &sale=cash: a paid sale;
@@ -102,7 +102,7 @@ let BOARDS: PreviewBoard[] = noBoards
       },
       {
         boardId: "board_pickup",
-        title: "Pickup board",
+        title: "Pickup codes",
         layout: "canvas_landscape",
         documentRevision: 4,
         release: {

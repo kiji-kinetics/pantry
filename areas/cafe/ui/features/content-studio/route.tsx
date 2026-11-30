@@ -100,7 +100,7 @@ const INITIAL_MENU_VIEW: MenuDraftView = {
  * items, with the shop's publication and serving hours, and the screens.
  * The address names the open sheet as `?tab=items` or `?tab=screens`, as
  * the Menus tabs of before did, and the gallery of every board as
- * `?tab=all-boards`.
+ * `?tab=all-menus`.
  */
 type MenuSheet = "items" | "screens";
 
@@ -121,7 +121,7 @@ export function MenuDraftRoute(
   const page = pageAddress(location);
   const requested = new URLSearchParams(page.search).get("tab");
   const sheet: MenuSheet | null = requested === "items" || requested === "screens" ? requested : null;
-  const open = (next: MenuSheet | "all-boards" | null): void => {
+  const open = (next: MenuSheet | "all-menus" | null): void => {
     const link = pageLink(location, next === null ? page.pathname : `${page.pathname}?tab=${next}`);
     void navigate(link.to, { state: link.state });
   };
@@ -157,8 +157,8 @@ export function MenuDraftRoute(
         organisationId={props.organisationId}
         menuLinks={links}
         sheet={sheetView}
-        gallery={requested === "all-boards"}
-        onGallery={(shown) => open(shown ? "all-boards" : null)}
+        gallery={requested === "all-menus"}
+        onGallery={(shown) => open(shown ? "all-menus" : null)}
         onScreens={() => open("screens")}
       />
       {blocker.state === "blocked" ? (

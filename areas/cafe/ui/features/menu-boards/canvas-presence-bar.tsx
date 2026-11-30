@@ -43,8 +43,8 @@ export function CanvasPresenceBar(props: Readonly<{
     ? undefined
     : agents.find((agent) => agent.sessionId === props.request?.agentSessionId);
   const active = agents.length;
-  return <div className="menu-board-float menu-presence-bar" role="group" aria-label="People and agents on this board">
-    <ul className="menu-presence-avatars" aria-label="On this board">
+  return <div className="menu-board-float menu-presence-bar" role="group" aria-label="People and agents on this menu">
+    <ul className="menu-presence-avatars" aria-label="On this menu">
       {props.participants.map((participant) => <li
         key={participant.sessionId}
         className="menu-presence-person"

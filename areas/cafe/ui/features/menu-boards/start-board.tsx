@@ -59,7 +59,7 @@ const STYLES: Readonly<Record<Use, readonly Option[]>> = {
   counter: DESIGNS.filter((design) => !MENU_BOARD_DESIGNS[design].pickup).map(designOption),
   pickup: [
     ...DESIGNS.filter((design) => MENU_BOARD_DESIGNS[design].pickup).map(designOption),
-    { layout: "pickup_board", start: "template", name: "Pickup board", detail: "Two plain lists of codes" },
+    { layout: "pickup_board", start: "template", name: "Plain", detail: "Two lists of codes" },
   ],
 };
 
@@ -110,10 +110,10 @@ export function StartBoard(props: Readonly<{
     }
     const code = isRecord(raw) ? raw.error : undefined;
     setError(code === "organisation_role_insufficient"
-      ? "Only staff, admins and owners can make a board."
+      ? "Only staff, admins and owners can make a menu."
       : code === "menu_board_limit"
-        ? "This shop has 12 boards. Delete one before you make another."
-        : "The board could not be made. Try again.");
+        ? "This shop has 12 menus. Delete one before you make another."
+        : "The menu could not be made. Try again.");
   };
   const items = props.menu.items.length;
   const sections = props.menu.sections.length;
@@ -183,9 +183,9 @@ export function StartBoard(props: Readonly<{
     </form>
     {props.deleted === undefined || props.deleted === null ? null : <p className="menu-board-start-deleted">
       <button type="button" className="menu-board-text-button" onClick={props.deleted.open}>
-        {props.deleted.count === 1 ? "1 deleted board" : `${props.deleted.count} deleted boards`}
+        {props.deleted.count === 1 ? "1 deleted menu" : `${props.deleted.count} deleted menus`}
       </button>
-      You can restore a deleted board.
+      You can restore a deleted menu.
     </p>}
   </div>;
 }

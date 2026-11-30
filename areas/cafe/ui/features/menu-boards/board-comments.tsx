@@ -98,13 +98,13 @@ async function commentRequest(
 function commentFailure(code: unknown): string {
   switch (code) {
     case "organisation_role_insufficient":
-      return "Only staff, admins and owners can comment on a board.";
+      return "Only staff, admins and owners can comment on a menu.";
     case "menu_board_comment_not_author":
       return "Only the person who wrote a comment can delete it.";
     case "menu_board_comment_limit":
-      return "This board has 300 comments. Delete old ones before you add another.";
+      return "This menu has 300 comments. Delete old ones before you add another.";
     case "menu_board_element_missing":
-      return "That element is not on the board now.";
+      return "That element is not on the menu now.";
     case "menu_board_comment_missing":
       return "That comment was deleted.";
     case "menu_board_comment_invalid":
@@ -231,7 +231,7 @@ export function BoardCommentList(props: Readonly<{
             ? <button type="button" className="secondary" onClick={() => props.onOpen(thread.elementId)}>
               {props.names[element.kind]}
             </button>
-            : <span className="menu-board-comment-off">Not on the board now</span>}
+            : <span className="menu-board-comment-off">Not on the menu now</span>}
           <span className="menu-board-comment-preview">{first?.author.name}: {first?.body}</span>
           {!thread.onBoard && props.editable
             ? <button type="button" className="secondary" onClick={() => void props.comments.resolve(thread.threadId, true)}>Resolve</button>

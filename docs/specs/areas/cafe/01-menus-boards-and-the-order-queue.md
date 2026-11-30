@@ -35,6 +35,10 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 
 ### Boards
 
+- The Portal names a board a menu in all page text: **Menus**, **New menu**, **All menus**,
+  **Deleted menus**, "Menu for this screen". Where a text means the items of the café
+  menu, it says **Menu items**, the name of that sheet. This spec, the code, the API and
+  the agent tools say board. `menu_board_read` tells the agent to say menu to a person.
 - A board is a shared Yjs document (`@purin-labs/menu-board-crdt`) in its own room. It
   holds the title, the layout, the style tokens and at most 48 elements. It never holds a
   price, a tax, stock, availability or order state.
@@ -147,11 +151,11 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `menu_board_limit` when 12 boards are already active. An archived board leaves the
   list, the editor and the screen picker, and its images stop being public. Nothing is
   deleted.
-- The board gallery (**All boards** in the Menus menu and under the board list,
-  `?tab=all-boards`) shows every active board with a picture of its draft, its name, its
+- The board gallery (**All menus** in the Menus menu and under the board list,
+  `?tab=all-menus`) shows every active board with a picture of its draft, its name, its
   screens and its publication. A press on a picture opens the board in the editor. The
   Portal names an archive **Delete** and an archived board a deleted board: **Delete**
-  asks a second time in place, the board moves to **Deleted boards** on the same sheet,
+  asks a second time in place, the board moves to **Deleted menus** on the same sheet,
   and **Restore** brings it back. A board that a screen shows has a disabled **Delete**.
   With every board deleted, the start screen links to the gallery. The gallery reads each
   picture from `GET menu-boards/:boardId/picture`, which answers the title, the layout,

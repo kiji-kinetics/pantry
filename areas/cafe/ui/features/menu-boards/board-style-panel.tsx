@@ -93,7 +93,7 @@ export function BoardStylePanel(props: Readonly<{
   const preset = presetOf(style);
   const toolsName = React.useId();
   const toolsHint = React.useId();
-  return <aside className="menu-boards-drawer menu-board-style" aria-label="Board style">
+  return <aside className="menu-boards-drawer menu-board-style" aria-label="Menu style">
     <header>
       <h3>Style</h3>
       {designTools ? <button
@@ -214,7 +214,7 @@ export function BoardStylePanel(props: Readonly<{
         <Select.Popup>{MENU_BOARD_ITEM_ROWS.map((row) => <Select.Item key={row} value={row}>{ITEM_ROW_NAMES[row]}</Select.Item>)}</Select.Popup>
       </Select.Root>
     </label>
-    <p className="menu-boards-drawer-note">Sizes are board units: a landscape board is 1600 wide.</p></> : null}
+    <p className="menu-boards-drawer-note">Sizes are menu units: a landscape menu is 1600 wide.</p></> : null}
     <div className="menu-board-style-tools">
       <span>
         <strong id={toolsName}>Design tools</strong>
@@ -227,7 +227,7 @@ export function BoardStylePanel(props: Readonly<{
 
 const STEP_NAMES: Readonly<Record<number, string>> = {
   7: "Large display",
-  6: "Board title",
+  6: "Menu title",
   3: "Featured item",
   1: "Item name",
   0: "Text",

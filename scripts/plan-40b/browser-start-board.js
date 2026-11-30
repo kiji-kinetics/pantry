@@ -132,14 +132,14 @@ async (page) => {
   const screens = page.getByRole("group", { name: "Show on", exact: true });
   check("the board shows on its own screen", (await screens.getByRole("button", { name: "TV", exact: true }).getAttribute("aria-pressed")) === "true");
   await screens.getByRole("button", { name: "Tablet", exact: true }).click();
-  await page.getByText("This is how a tablet shows the board. Choose TV to edit.", { exact: true }).waitFor({ timeout: 15_000 });
+  await page.getByText("This is how a tablet shows the menu. Choose TV to edit.", { exact: true }).waitFor({ timeout: 15_000 });
   await capture("06-as-tablet");
   await screens.getByRole("button", { name: "TV", exact: true }).click();
 
   // 6. New board: the pickup use and the plain pickup board.
-  await page.getByRole("button", { name: "New board", exact: true }).click();
+  await page.getByRole("button", { name: "New menu", exact: true }).click();
   await start.waitFor();
-  check("New board offers Cancel", await start.getByRole("button", { name: "Cancel", exact: true }).isVisible());
+  check("New menu offers Cancel", await start.getByRole("button", { name: "Cancel", exact: true }).isVisible());
   await start.locator('input[name="menu-board-use"][value="pickup"]').check();
   await start.locator('input[value="pickup_board:template"]').check();
   await start.getByLabel("Name", { exact: true }).fill("Pickup");
@@ -150,7 +150,7 @@ async (page) => {
   await capture("07-pickup-board");
 
   // 7. New board: a blank canvas.
-  await page.getByRole("button", { name: "New board", exact: true }).click();
+  await page.getByRole("button", { name: "New menu", exact: true }).click();
   await start.waitFor();
   await start.locator('input[value="canvas_landscape:blank"]').check();
   await start.getByLabel("Name", { exact: true }).fill("Table");
@@ -161,7 +161,7 @@ async (page) => {
   await until("the blank canvas has no element", () => page.locator(".menu-canvas-hit").count(), 0);
 
   // 8. Cancel leaves the boards as they were.
-  await page.getByRole("button", { name: "New board", exact: true }).click();
+  await page.getByRole("button", { name: "New menu", exact: true }).click();
   await start.getByRole("button", { name: "Cancel", exact: true }).click();
   await start.waitFor({ state: "detached" });
   const boards = await page.locator(".menu-boards-chips button").count();

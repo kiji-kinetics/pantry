@@ -64,7 +64,7 @@ export function MenuPriceChangeDetails(input: {
         </div>
         <div>
           <dt>Shows on</dt>
-          <dd>Every menu board, screen and the QR order page</dd>
+          <dd>Every menu, screen and the QR order page</dd>
         </div>
       </dl>
     </>

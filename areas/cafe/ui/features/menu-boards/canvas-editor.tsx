@@ -517,7 +517,7 @@ export function CanvasEditor(props: Readonly<{
       key={shape}
       type="button"
       aria-pressed={shownShape === shape}
-      title={shape === layout.shape ? "This board, where you edit it" : `As a ${SHAPE_NAMES[shape].toLowerCase()} shows this board`}
+      title={shape === layout.shape ? "This menu, where you edit it" : `As a ${SHAPE_NAMES[shape].toLowerCase()} shows this menu`}
       onClick={() => setPreviewShape(shape === layout.shape ? null : shape)}
     >
       {SHAPE_SWITCH_NAMES[shape]}
@@ -532,7 +532,7 @@ export function CanvasEditor(props: Readonly<{
     onPointerDownCapture={personInput}
     onWheelCapture={personInput}
     onKeyDownCapture={personInput}
-    aria-label="Board canvas. Drag on the board to select an area. Arrow keys move the selection; Shift moves it further. Drag the empty area or hold Space to pan; Ctrl and the wheel zooms."
+    aria-label="Menu canvas. Drag on the menu to select an area. Arrow keys move the selection; Shift moves it further. Drag the empty area or hold Space to pan; Ctrl and the wheel zooms."
   >
     <BoardViewport
       design={shownSize}
@@ -556,7 +556,7 @@ export function CanvasEditor(props: Readonly<{
             className="menu-board-text-button"
             aria-pressed={!hiddenGuides.has(shape) && previewShape === null}
             disabled={previewShape !== null}
-            title={`Show where a ${SHAPE_NAMES[shape].toLowerCase()} cuts this board`}
+            title={`Show where a ${SHAPE_NAMES[shape].toLowerCase()} cuts this menu`}
             onClick={() => setHiddenGuides((before) => {
               const next = new Set(before);
               if (next.has(shape)) next.delete(shape);
@@ -580,7 +580,7 @@ export function CanvasEditor(props: Readonly<{
       </div>}
     </BoardViewport>
     {previewShape === null ? null : <p className="menu-board-float menu-board-preview-note" role="status">
-      This is how a {SHAPE_NAMES[previewShape].toLowerCase()} shows the board. Choose {SHAPE_SWITCH_NAMES[layout.shape]} to edit.
+      This is how a {SHAPE_NAMES[previewShape].toLowerCase()} shows the menu. Choose {SHAPE_SWITCH_NAMES[layout.shape]} to edit.
     </p>}
     <CanvasAgentStatus marks={agentMarks} />
     {previewShape === null ? <CanvasPresenceBar

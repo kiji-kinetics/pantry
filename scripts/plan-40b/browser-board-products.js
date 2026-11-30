@@ -124,7 +124,7 @@ async (page) => {
   await capture(other, "03-admin-big-price");
 
   // 4. The + button adds it again at the board's centre.
-  await panel.getByRole("button", { name: `Add ${PRODUCT} to the board`, exact: true }).first().click();
+  await panel.getByRole("button", { name: `Add ${PRODUCT} to the menu`, exact: true }).first().click();
   await until("two products on the board", () => products(page).count(), (count) => count === 2);
   await until("the admin sees both", () => products(other).count(), (count) => count === 2);
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });

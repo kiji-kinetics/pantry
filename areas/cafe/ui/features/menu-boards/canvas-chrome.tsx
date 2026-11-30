@@ -64,13 +64,13 @@ export function CanvasMenu(
       items: [
         {
           id: "new-board",
-          label: "New board",
+          label: "New menu",
           icon: <Plus size={16} aria-hidden="true" />,
           onSelect: props.onNewBoard,
         },
         {
           id: "all-boards",
-          label: "All boards",
+          label: "All menus",
           icon: <LayoutGrid size={16} aria-hidden="true" />,
           onSelect: props.onAllBoards,
         },

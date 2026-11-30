@@ -188,7 +188,7 @@ export function commerceActionDetailSummary(details: CommerceActionDetails): str
     case "publish_cafe_menu":
       return "Publish this menu to the shop's screens and order page.";
     case "change_menu_price":
-      return "Change this item's price on every board, screen and the order page.";
+      return "Change this item's price on every menu, screen and the order page.";
     case "refund_order":
       return "Return this money to the customer's payment.";
     case "stock_operation":
