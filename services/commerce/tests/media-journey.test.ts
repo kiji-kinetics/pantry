@@ -10,12 +10,15 @@
 // for byte for the same commit.
 import {
   MEDIA_MAX_BYTES,
+  PATISSERIE_ITEMS,
+  attachFirstProductPhotos,
   type CommerceAdminClient,
   type CommerceMutationResultV1,
   type CommerceProductMediaItemV1,
 } from "@purin-labs/commerce-client";
 import { expect, it } from "vitest";
 
+import { readPatisseriePhotos } from "../scripts/attach-patisserie-photos.ts";
 import type { MediaStore, StoredMedia } from "../src/plugins/media/index.ts";
 import {
   PRODUCT,
@@ -42,6 +45,74 @@ it(
   { timeout: 60_000 },
   productMedia,
 );
+
+// The photo setup of a shop: each of the 24 menu items has a photo file among
+// the storefront's files. A product with no photo gets its file, and a buyer
+// then sees it; a product that has a photo keeps it on a second run with
+// another file; a product that does not exist is named, and the others go on.
+it(
+  "gives a product with no photo its file from the shop's own photos, and keeps a photo that is there",
+  { timeout: 60_000 },
+  photoSetup,
+);
+
+async function photoSetup(): Promise<void> {
+  const files = await readPatisseriePhotos(
+    new URL("../../../apps/storefront/public/products/patisserie", import.meta.url)
+      .pathname,
+  );
+  expect(files.withoutFile).toEqual([]);
+  expect(files.photos.map((photo) => photo.altText)).toEqual(
+    PATISSERIE_ITEMS.map((item) => item.title),
+  );
+  const [hazelnut, pear] = [
+    files.photos.find((photo) => photo.mediaId === "media_patisserie_financier_hazelnut"),
+    files.photos.find((photo) => photo.mediaId === "media_patisserie_pastry_pear"),
+  ];
+  if (hazelnut === undefined || pear === undefined) throw new Error("A menu photo is missing");
+
+  const backend = await startBackend({ media: new MemoryBucket() });
+  try {
+    const { admin, buyer, fetch } = backend;
+    await new MediaStaff(admin).createTea();
+
+    const first = await required(
+      attachFirstProductPhotos(admin, merchantId, [
+        { ...hazelnut, productId: PRODUCT },
+        { ...pear, productId: "product_not_in_the_shop" },
+      ]),
+    );
+    expect(first.attached).toEqual([PRODUCT]);
+    expect(first.kept).toEqual([]);
+    expect(first.refused.map((refusal) => refusal.productId)).toEqual([
+      "product_not_in_the_shop",
+    ]);
+
+    // A buyer sees the photo on every variant, with the file's own bytes.
+    const listings = teaListings(await catalogFor(buyer));
+    expect(listings.map((listing) => listing.media.map((media) => media.altText))).toEqual([
+      ["Hazelnut financier"],
+      ["Hazelnut financier"],
+      ["Hazelnut financier"],
+      ["Hazelnut financier"],
+    ]);
+    const url = listings[0]?.media[0]?.url;
+    if (url === undefined) throw new Error("The catalog has no photo");
+    const served = await fetch(url);
+    expect([served.status, served.headers.get("content-type")]).toEqual([200, "image/webp"]);
+    expect(Buffer.from(await served.arrayBuffer()).equals(Buffer.from(hazelnut.bytes))).toBe(true);
+
+    // A second run with another file changes nothing for the tea.
+    const second = await required(
+      attachFirstProductPhotos(admin, merchantId, [{ ...pear, productId: PRODUCT }]),
+    );
+    expect(second).toEqual({ attached: [], kept: [PRODUCT], refused: [] });
+    const after = teaListings(await catalogFor(buyer));
+    expect(after[0]?.media.map((media) => media.url)).toEqual([url]);
+  } finally {
+    backend.close();
+  }
+}
 
 async function productMedia(): Promise<void> {
   const bucket = new MemoryBucket();

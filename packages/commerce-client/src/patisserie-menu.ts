@@ -1046,7 +1046,10 @@ export const PATISSERIE_SUPPLIES: readonly PatisserieSupplyItem[] = [
 
 const patisserieVariantId = (item: PatisserieItem): string =>
   `variant_patisserie_${item.slug}`;
-const productId = (item: PatisserieItem) => `product_patisserie_${item.slug}`;
+/** The product of one menu item; its photo file has the item's slug. */
+export const patisserieProductId = (item: PatisserieItem): string =>
+  `product_patisserie_${item.slug}`;
+const productId = patisserieProductId;
 const offerId = (item: PatisserieItem) => `offer_patisserie_${item.slug}_cafe`;
 const inventoryItemId = (item: PatisserieItem) =>
   `inventory_patisserie_${item.slug}`;

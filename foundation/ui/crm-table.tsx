@@ -732,7 +732,15 @@ export class CrmTable<Row> extends React.Component<
             }
           />
         )}
-        <div className="crm-table-status" role="status">
+        <div
+          className={
+            // The empty state already says that no record is in view.
+            this.props.rows.length === 0
+              ? "crm-table-status crm-sr-only"
+              : "crm-table-status"
+          }
+          role="status"
+        >
           {this.props.rows.length}{" "}
           {this.props.rows.length === 1 ? "record" : "records"} in view
           {count > 0 ? ` · ${count} selected in view` : ""}

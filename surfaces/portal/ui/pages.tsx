@@ -391,6 +391,11 @@ function renderRegister(page: PageContext): React.ReactNode {
   return (
     <RegisterRoute
       organisationId={page.state.organisation.organisation.organisationId}
+      countersHref={workspacePagePath(
+        page.state.organisation.membership.organisationHandle,
+        page.state.workspace.workspaceHandle,
+        "terminals",
+      )}
     />
   );
 }

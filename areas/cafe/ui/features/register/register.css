@@ -31,8 +31,19 @@
   background: var(--paper);
 }
 
-.register-ticket h2 {
+.register-ticket h2,
+.register-tender-section h3 {
   margin: 0;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* The basket with no line, and a counter with no way to take a payment. */
+.register-ticket-note {
+  margin: 0;
+  color: var(--ink-2);
 }
 
 .register-header-bar {
@@ -55,12 +66,14 @@
   gap: 8px;
 }
 
+/* The Portal's button ring draws the edge of each key. The clear border
+   keeps an edge in forced colours, where a ring is not drawn. */
 .register-tab,
 .register-tile,
 .register-quick-btn,
 .register-method-btn,
 .register-qty-btn {
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -77,9 +90,17 @@
 .register-tab[aria-selected="true"],
 .register-method-btn[aria-pressed="true"],
 .register-quick-btn[aria-pressed="true"] {
-  border-color: var(--ink);
   background: var(--ink);
+  box-shadow: none;
   color: var(--paper);
+}
+
+@media (forced-colors: active) {
+  .register-tab[aria-selected="true"],
+  .register-method-btn[aria-pressed="true"],
+  .register-quick-btn[aria-pressed="true"] {
+    border-color: Highlight;
+  }
 }
 
 /* The menu keys: large tap targets for the counter tablet. */
@@ -94,14 +115,18 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
   min-height: 112px;
   padding: 14px;
   text-align: left;
+  white-space: normal;
   border-radius: 12px;
 }
 
-.register-tile:hover:not(:disabled) {
-  border-color: var(--ink-3);
+@media (hover: hover) {
+  .register-tile:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+  }
 }
 
 .register-tile:disabled {
@@ -109,10 +134,17 @@
   cursor: not-allowed;
 }
 
+/* A long name takes a second line; the key keeps its size. */
 .register-tile-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-weight: 600;
   font-size: 0.96rem;
   line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .register-tile-meta {
@@ -153,7 +185,7 @@
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--border);
 }
 
 .register-basket-info {
@@ -171,6 +203,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The count keeps its width from 1 to 20, so the keys do not move. */
+.register-basket-controls > span {
+  min-width: 2ch;
+  text-align: center;
 }
 
 .register-qty-btn {
@@ -205,12 +244,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--hairline);
-}
-
-.register-tender-section h3 {
-  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 
 .register-quick-row,

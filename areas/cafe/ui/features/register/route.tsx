@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router";
 import type {
   CounterRegisterBasketLine,
   CounterRegisterMenuEntry,
@@ -38,7 +39,11 @@ const REGISTER_POLL = { everyMs: 10_000 } as const;
 const JPY_QUICK_BILLS = [1_000, 5_000, 10_000] as const;
 
 export function RegisterRoute(
-  props: Readonly<{ organisationId: string }>,
+  props: Readonly<{
+    organisationId: string;
+    /** Counters & payments, where a person turns on cash or adds a terminal. */
+    countersHref?: string;
+  }>,
 ): React.ReactNode {
   const loadRegister = React.useCallback(
     () => readCounterRegister(props.organisationId),
@@ -571,7 +576,9 @@ export function RegisterRoute(
               ) : null}
             </div>
 
-            {basket.length === 0 ? null : (
+            {basket.length === 0 ? (
+              <p className="register-ticket-note">No items yet.</p>
+            ) : (
               <ul className="register-basket-list">
                 {basket.map((line) => (
                   <li
@@ -748,6 +755,19 @@ export function RegisterRoute(
                       : `Charge terminal · ${paymentMethodLabel(paymentMethod)}`}
                 </Button>
               </div>
+            ) : null}
+
+            {!canCash && !canTerminal ? (
+              <p className="register-ticket-note">
+                This counter has no way to take a payment.{" "}
+                {props.countersHref === undefined ? (
+                  "Turn on cash or add a terminal in Counters & payments."
+                ) : (
+                  <Link to={props.countersHref}>
+                    Turn on cash or add a terminal
+                  </Link>
+                )}
+              </p>
             ) : null}
           </>
         )}

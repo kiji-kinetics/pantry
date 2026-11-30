@@ -59,6 +59,15 @@ export function parseMerchantScriptArguments(
       "--merchant",
       "merchant_",
     ),
+    ...commerceTarget(env),
+  };
+}
+
+/** The Commerce Worker's address and service token, from the environment. */
+export function commerceTarget(
+  env: NodeJS.ProcessEnv,
+): Pick<MerchantScriptArguments, "baseUrl" | "serviceToken"> {
+  return {
     baseUrl: requireUrl(env.COMMERCE_BASE_URL),
     serviceToken: requireSecret(env.COMMERCE_SERVICE_TOKEN),
   };

@@ -226,6 +226,10 @@ kind. The action kinds are:
   their stock and recipes, and publishes that menu. A shop that the Portal provisions has
   no menu, so the script then publishes the first one, for the sales channel and the
   pickup location of `storefront_cafe`, at all hours.
+- `attach:patisserie-photos` in `services/commerce` gives each of the 24 products that
+  has no photo its file `<slug>.webp` from the storefront's own files, as one image for
+  every variant. A product that has a photo keeps it, so a second run changes nothing.
+  The Portal then shows the photo on Products, on Recipes and in Costs & margins.
 - The Worker `purin-shop` serves the application at `shop.purin.io`. It sends `/v1/*`
   and `/health` to the engine through a service binding.
 - Punter (`scripts/punter`) is a buyer with no admin credential. `scenario:pickup` buys

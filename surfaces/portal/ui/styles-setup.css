@@ -1277,6 +1277,12 @@
   border-top: 0;
 }
 
+/* Under the List / Timeline switch, the search sits as near as the table
+   sits under the search. */
+.orders-display + .commerce-entity-list {
+  margin-top: 20px;
+}
+
 .commerce-load-more {
   min-height: 40px;
   padding: 0 16px;

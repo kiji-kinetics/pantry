@@ -1333,7 +1333,7 @@ function CommerceEntityTable(
           ? `No ${title.toLocaleLowerCase()} yet`
           : `No ${title.toLocaleLowerCase()} match “${props.queryText.trim()}”`,
         props.queryText.trim().length === 0
-          ? "Records appear here as soon as the connected commerce system syncs them."
+          ? `New ${title.toLocaleLowerCase()} show here.`
           : "Check the spelling, or clear the search to see everything.",
       )}
       {props.state.result.nextCursor === null ? null : (

@@ -15,6 +15,12 @@
 .recipes-toolbar {
   justify-content: space-between;
 }
+/* The link to the next tab is a quiet link, also after a visit. */
+.recipes-toolbar-actions a {
+  color: var(--ink-2);
+  font-size: 14px;
+  text-underline-offset: 3px;
+}
 .recipes-page h2 {
   margin: 0;
   font-size: 22px;
@@ -61,9 +67,9 @@
 .recipe-list-item {
   display: flex;
   align-items: center;
-  gap: 8px 24px;
+  gap: 8px 14px;
   width: 100%;
-  padding: 14px 0;
+  padding: 12px 0;
   border: 0;
   border-radius: 0;
   background: none;

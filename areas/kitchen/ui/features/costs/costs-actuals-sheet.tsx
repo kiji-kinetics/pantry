@@ -25,7 +25,7 @@ import {
   peerCellStyle,
   type PresenceIndex,
 } from "./costs-sheet-presence";
-import { ProductOrb } from "./costs-ui";
+import { ProductThumb } from "../product-thumb";
 
 const ACTUALS_WINDOW_ITEMS = [
   { value: "7", label: "Last 7 days" },
@@ -746,7 +746,7 @@ function ActualsStatusOrb(
       </span>
     );
   }
-  return <ProductOrb title={row.productTitle} imageUrl={row.imageUrl} />;
+  return <ProductThumb title={row.productTitle} imageUrl={row.imageUrl} />;
 }
 
 function formatCategoryName(section: string): string {

@@ -84,7 +84,17 @@ type Product = Readonly<{
   /** Grams of each supply in one batch. */
   inputs: readonly (readonly [string, number])[];
   batchYield: number;
+  /** A shop photo; a product with none shows its gradient. */
+  photo?: string;
 }>;
+
+/** A photo of the shop's menu, served from the storefront's own files. */
+function shopPhoto(name: string): string {
+  return new URL(
+    `../../../storefront/public/products/patisserie/${name}-320.webp`,
+    import.meta.url,
+  ).href;
+}
 
 const PRODUCTS: readonly Product[] = [
   {
@@ -92,6 +102,7 @@ const PRODUCTS: readonly Product[] = [
     title: "Brown butter financier",
     priceMinor: 420,
     recipeId: "recipe_financier",
+    photo: shopPhoto("financier_hazelnut"),
     dailyUnits: 36,
     inputs: [
       ["item_butter", 300],
@@ -120,6 +131,7 @@ const PRODUCTS: readonly Product[] = [
     title: "Sablé breton",
     priceMinor: 320,
     recipeId: "recipe_sable",
+    photo: shopPhoto("pastry_pear"),
     dailyUnits: 30,
     inputs: [
       ["item_butter", 250],
@@ -249,7 +261,7 @@ export function costsOverview(): unknown {
       finishedGoodItemId: `${product.id}_stock`,
       directPackagingInputs: [],
       defaultDailyUnits: product.dailyUnits,
-      imageUrl: null,
+      imageUrl: product.photo ?? null,
     })),
     measuredWaste: {
       windowDays: 30,

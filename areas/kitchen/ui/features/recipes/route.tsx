@@ -23,6 +23,7 @@ import {
 import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
 import { SideDrawer } from "@purin-labs/ui/index";
 import { RecipeEditor } from "./editor";
+import { ProductThumb } from "../product-thumb";
 import "./styles.css";
 import type { Variant } from "@purin-labs/type-utils";
 
@@ -39,6 +40,8 @@ type State =
       kind: "ready";
       collection: RecipeCollection;
       recipeCosts: ReadonlyMap<string, CalculatedRecipeCost>;
+      /** The photo of the product that a recipe makes, by recipe. */
+      recipePhotos: ReadonlyMap<string, string>;
       currency: string;
       query: string;
       selected: RecipeRevision | null;
@@ -70,6 +73,7 @@ class RecipesWorkspace extends React.Component<Props, State> {
       const collection = parseRecipeCollection(rawRecipes);
       let currency = "JPY";
       const recipeCosts = new Map<string, CalculatedRecipeCost>();
+      const recipePhotos = new Map<string, string>();
       if (rawCosts !== null) {
         try {
           const overview = parseCostsOverview(rawCosts);
@@ -77,6 +81,16 @@ class RecipesWorkspace extends React.Component<Props, State> {
           const calculated = calculateBakeryCostsAndMargins({ overview });
           for (const entry of calculated.recipes) {
             recipeCosts.set(entry.recipeId, entry);
+          }
+          // A recipe has no photo of its own: it shows its product's photo.
+          for (const product of overview.products) {
+            const photo = product.imageUrl ?? null;
+            if (
+              product.recipeId !== null &&
+              photo !== null &&
+              !recipePhotos.has(product.recipeId)
+            )
+              recipePhotos.set(product.recipeId, photo);
           }
         } catch {
           // Keep recipes available even when cost terms are not ready.
@@ -87,6 +101,7 @@ class RecipesWorkspace extends React.Component<Props, State> {
           kind: "ready",
           collection,
           recipeCosts,
+          recipePhotos,
           currency,
           query: "",
           selected: null,
@@ -215,6 +230,15 @@ class RecipesWorkspace extends React.Component<Props, State> {
           aria-haspopup="dialog"
           onClick={this.select.bind(this, recipe)}
         >
+          <ProductThumb
+            title={recipe.name}
+            imageUrl={
+              this.state.kind === "ready"
+                ? this.state.recipePhotos.get(recipe.recipeId)
+                : undefined
+            }
+            size="row"
+          />
           <span className="recipe-list-main">
             <strong>{recipe.name}</strong>
             <span>{facts.join(" · ")}</span>
@@ -397,6 +421,7 @@ function readyState(
     kind: "ready",
     collection,
     recipeCosts: previous.recipeCosts,
+    recipePhotos: previous.recipePhotos,
     currency: previous.currency,
     query,
     selected,

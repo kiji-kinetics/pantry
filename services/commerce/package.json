@@ -12,6 +12,7 @@
     "rebuild:plan22-phase3-cafe": "node --experimental-strip-types --env-file-if-exists=../../.env.local scripts/rebuild-plan22-phase3-cafe.ts",
     "configure:plan22-phase4-shipping": "node --experimental-strip-types --env-file-if-exists=../../.env.local scripts/configure-plan22-phase4-shipping.ts",
     "configure:patisserie-menu": "node --experimental-strip-types --env-file-if-exists=../../.env.local scripts/configure-patisserie-menu.ts",
+    "attach:patisserie-photos": "node --experimental-strip-types --env-file-if-exists=../../.env.local scripts/attach-patisserie-photos.ts",
     "set:shop-name": "node --experimental-strip-types --env-file-if-exists=../../.env.local scripts/set-shop-name.ts",
     "seed:cafe": "pnpm rebuild:plan22-phase3-cafe",
     "dev": "node ../../scripts/run-worker.mjs commerce dev local",

@@ -2,7 +2,8 @@
 // at shop.purin.io. Each bake is a finished good with its own stock and
 // batch recipe; each drink is made to order from a recipe whose ingredients and
 // cups are stocked at the café. Every item has a listed offer on the café sales
-// channel and one entry on the café menu.
+// channel and one entry on the café menu. `attach:patisserie-photos` then
+// gives each product its photo.
 import {
   CommerceAdminClient,
   CommerceEntityPlaneClient,
@@ -10,7 +11,7 @@ import {
   configurePatisserieMenu,
   includeStorefrontTax,
 } from "@purin-labs/commerce-client";
-import { isMainModule } from "./merchant-script.ts";
+import { commerceTarget, isMainModule } from "./merchant-script.ts";
 
 type SetupArguments = Readonly<{
   merchantId: string;
@@ -99,22 +100,11 @@ function parseArguments(
   ) {
     throw new Error("--included-tax must be basis points from 0 to 10000");
   }
-  const baseUrl = env.COMMERCE_BASE_URL;
-  if (baseUrl === undefined) throw new Error("COMMERCE_BASE_URL is required");
-  const parsed = new URL(baseUrl);
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("COMMERCE_BASE_URL must use http or https");
-  }
-  const serviceToken = env.COMMERCE_SERVICE_TOKEN;
-  if (serviceToken === undefined || serviceToken.length === 0) {
-    throw new Error("COMMERCE_SERVICE_TOKEN is required");
-  }
   return {
     merchantId,
     organisationId,
     stockDays,
     includedTax,
-    baseUrl: parsed.toString(),
-    serviceToken,
+    ...commerceTarget(env),
   };
 }
