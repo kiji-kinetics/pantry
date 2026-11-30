@@ -534,6 +534,10 @@ function requestFromEntry(
         itemIdentity.bind(null, String(entry.entityRef.entityId)),
       )?.name ?? String(entry.entityRef.entityId),
     locationId: fields.locationId,
+    locationName:
+      snapshot.commerce.resources.locations.find(
+        (location) => String(location.id) === fields.locationId,
+      )?.name ?? fields.locationId,
     recipeId: fields.recipeId,
     recipeRevision: fields.recipeRevision,
     quantity: fields.quantity,

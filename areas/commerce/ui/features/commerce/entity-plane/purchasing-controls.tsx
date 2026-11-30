@@ -5,6 +5,7 @@ import type {
   CommerceListEntry,
 } from "@purin-labs/commerce-contracts";
 
+import { Button, EmptyState } from "@purin-labs/ui/index";
 import { Notice } from "@purin-labs/ui/page-components";
 import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
 import {
@@ -103,27 +104,22 @@ export function PurchasingControls(
   if (props.mutate === undefined) return null;
   if (!props.active) {
     return props.canManage ? (
-      <section
-        className="commerce-actions"
-        aria-labelledby="purchasing-activation-title"
-      >
-        <div className="commerce-actions-lead">
-          <h3 id="purchasing-activation-title">Set up purchasing</h3>
-          <p>
-            Track who you buy from and what needs reordering. This adds a
-            supplier directory and a replenishment queue to this workspace.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="connection-primary-action"
-          disabled={intent.kind === "saving"}
-          onClick={activatePurchasingFromPanel.bind(null, props, setIntent)}
-        >
-          {intent.kind === "saving" ? "Setting up…" : "Set up purchasing"}
-        </button>
-        {renderPurchasingIntent(intent)}
-      </section>
+      <EmptyState
+        title="Set up purchasing"
+        description="Track who you buy from and what needs reordering. This adds a supplier directory and a replenishment queue to this workspace."
+        actions={
+          <>
+            <Button
+              variant="primary"
+              disabled={intent.kind === "saving"}
+              onClick={activatePurchasingFromPanel.bind(null, props, setIntent)}
+            >
+              {intent.kind === "saving" ? "Setting up…" : "Set up purchasing"}
+            </Button>
+            {renderPurchasingIntent(intent)}
+          </>
+        }
+      />
     ) : (
       <Notice tone="warning" announcement="polite">
         A workspace administrator needs to set up purchasing before this page

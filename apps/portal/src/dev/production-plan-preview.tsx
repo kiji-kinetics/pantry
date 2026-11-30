@@ -265,6 +265,7 @@ function Preview(): React.ReactNode {
           <ProductionPlanPanel
             organisationId="organisation_preview"
             locationId="location_cafe"
+            locationName="Café"
             requests={REQUESTS}
             settledRequestIds={[]}
             canOperate
@@ -289,6 +290,7 @@ function previewRequest(
     itemId: `item_${id}`,
     name,
     locationId: "location_cafe",
+    locationName: "Café",
     recipeId: `recipe_${id}`,
     recipeRevision: 1,
     quantity: { amount, scale: 0, unit: "each" },

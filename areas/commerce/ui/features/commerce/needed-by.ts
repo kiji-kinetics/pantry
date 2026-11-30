@@ -39,6 +39,6 @@ export function formatNeededBy(value: string): string {
   return instant.getHours() === 0 &&
     instant.getMinutes() === 0 &&
     instant.getSeconds() === 0
-    ? instant.toLocaleDateString()
-    : instant.toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+    ? instant.toLocaleDateString([], { dateStyle: "medium" })
+    : instant.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }

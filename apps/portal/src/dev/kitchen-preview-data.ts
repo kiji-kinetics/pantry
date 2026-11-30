@@ -437,6 +437,7 @@ function productionRequest(spec: RequestSpec) {
     itemId: `${spec.product.id}_stock`,
     name: spec.product.title,
     locationId: "location_kitchen",
+    locationName: "Main kitchen",
     recipeId: spec.product.recipeId,
     recipeRevision: 3,
     quantity: { amount: spec.quantity, scale: 0, unit: "each" },

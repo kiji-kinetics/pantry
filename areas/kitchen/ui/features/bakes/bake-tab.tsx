@@ -387,13 +387,14 @@ function RowControls(props: RowProps): React.ReactNode {
       return null;
     case "proposal":
       return (
-        <Button
-          variant="link"
-          className="bake-link"
-          onClick={() => props.openProposal(view.proposal.proposalId)}
-        >
-          Open the proposal
-        </Button>
+        <div className="bake-row-controls">
+          <Button
+            className="bake-button"
+            onClick={() => props.openProposal(view.proposal.proposalId)}
+          >
+            Open proposal
+          </Button>
+        </div>
       );
     case "unknown":
       return mayBake ? (

@@ -35,6 +35,8 @@ import {
 type Props = Readonly<{
   organisationId: string;
   locationId: string;
+  /** The name that a person reads for the location. */
+  locationName: string;
   /** The location's requests that wait for acceptance. */
   requests: readonly InventoryProductionRequest[];
   /** The location's loaded requests that no longer wait for acceptance. */
@@ -207,10 +209,10 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
       <section
         ref={this.#surface}
         className="production-plan"
-        aria-label={`Production plan for ${this.props.locationId}`}
+        aria-label={`Production plan for ${this.props.locationName}`}
       >
         <header className="production-plan-header">
-          <h2>Plan for {this.props.locationId}</h2>
+          <h2>Plan for {this.props.locationName}</h2>
           <p role="status">{planStatus(view)}</p>
           {this.props.canOperate && (
             <Button

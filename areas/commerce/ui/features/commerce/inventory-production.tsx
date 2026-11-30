@@ -1,5 +1,5 @@
 import { usePagePhotos } from "@purin-labs/ui/product-photos";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { EmptyState, ProductThumb } from "@purin-labs/ui/index";
 import { Select } from "@purin-labs/ui/select";
 import React from "react";
 import { Link } from "react-router";
@@ -1141,9 +1141,11 @@ export class InventoryProductionRequestsPage extends React.Component<
         <div className="stock-production-request-actions">
           <StatusChip status={productionRequestStatus(request.status)} />
           <Link
+            className="stock-production-request-link"
+            aria-label={`Stock of ${request.name}`}
             to={`${this.props.productsHref}?inventoryItem=${encodeURIComponent(request.itemId)}`}
           >
-            Open product stock
+            Stock
           </Link>
           {this.props.canOperate && request.status !== "scheduled" && (
             <button
@@ -1196,6 +1198,10 @@ export class InventoryProductionRequestsPage extends React.Component<
             <ProductionPlanPanel
               organisationId={this.props.organisationId}
               locationId={locationId}
+              locationName={
+                requests.find((request) => request.locationId === locationId)
+                  ?.locationName ?? "this location"
+              }
               requests={requests.filter(waitsAtLocation.bind(null, locationId))}
               settledRequestIds={requests
                 .filter(settledAtLocation.bind(null, locationId))
@@ -1231,7 +1237,10 @@ export class InventoryProductionRequestsPage extends React.Component<
           )}
         {state.demand.kind === "ready" &&
           (requests.length === 0 ? (
-            <p>No production requests.</p>
+            <EmptyState
+              title="No production requests"
+              description="A request to make a product shows here."
+            />
           ) : (
             <ul className="stock-production-requests">
               {requests.map(this.renderRequest.bind(this))}
@@ -1337,7 +1346,7 @@ function recipeOption(recipe: InventoryProductionRecipe) {
 function completedBatch(
   batch: InventoryProductionRequest["batches"][number],
 ): string {
-  return `Batch ${batch.id}: ${formatProductionQuantity(
+  return `${formatProductionQuantity(
     batch.actualYield.amount / 10 ** batch.actualYield.scale,
     batch.actualYield.unit,
   )} made`;
@@ -1409,20 +1418,20 @@ function selectedLocation(): string | null {
 /** The locations whose requests wait for acceptance, for the plan links. */
 function planLocations(
   requests: readonly InventoryProductionRequest[],
-): string[] {
-  const locations = new Set<string>();
+): [id: string, name: string][] {
+  const locations = new Map<string, string>();
   for (const request of requests) {
     if (request.status === "requested") {
-      locations.add(request.locationId);
+      locations.set(request.locationId, request.locationName);
     }
   }
-  return [...locations].sort();
+  return [...locations].sort(([, a], [, b]) => a.localeCompare(b));
 }
 
-function planLocationLink(locationId: string): React.ReactNode {
+function planLocationLink([id, name]: [string, string]): React.ReactNode {
   return (
-    <Link key={locationId} to={`?location=${encodeURIComponent(locationId)}`}>
-      Plan for {locationId}
+    <Link key={id} to={`?location=${encodeURIComponent(id)}`}>
+      Plan for {name}
     </Link>
   );
 }
