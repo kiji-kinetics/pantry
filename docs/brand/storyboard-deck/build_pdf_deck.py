@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""Build the 10-page 16:9 Seams Pantry (or Purin) storyboard PDF deck.
+"""Build the 16:9 Purin Storyboard PDF deck (English or Japanese).
 
-Uses local Hanken Grotesk woff2 fonts, the brand wordmark SVG, and Headless
-Chrome --print-to-pdf. Intentionally avoids CSS box-shadow blur on .art-card
-so Chromium's Skia PDF exporter never emits grey bounding rectangles in macOS
-PDFKit / Apple Preview.
+Page, page-label and figure numbers come from each page's position in the
+manifest, so a slide can move without renumbering its text.
+
+Uses local Hanken Grotesk woff2 fonts, the Purin wordmark SVG, the official
+Purin palette (#301D17 Cat, #F0B141 Custard, #B54D1F Caramel, #FBF0DC Cream),
+and Headless Chrome --print-to-pdf. Intentionally avoids CSS box-shadow blur
+on .art-card so Chromium's Skia PDF exporter never emits grey bounding
+rectangles in macOS PDFKit / Apple Preview.
 
 Usage:
   python3 docs/brand/storyboard-deck/build_pdf_deck.py
   python3 docs/brand/storyboard-deck/build_pdf_deck.py \
-      docs/brand/storyboard-deck/pdf_manifest.json \
-      docs/brand/storyboard-deck/seams_storyboard_deck.pdf
-  python3 docs/brand/storyboard-deck/build_pdf_deck.py \
-      --brand-name Purin --product-name "Purin Pantry" --host purin.io \
-      --wordmark /path/to/purin-wordmark.svg \
-      docs/brand/storyboard-deck/pdf_manifest.json \
-      docs/brand/storyboard-deck/purin_storyboard_deck.pdf
+      docs/brand/storyboard-deck/pdf_manifest.ja.json
 """
 
 from __future__ import annotations
@@ -139,42 +137,60 @@ def esc(text: str) -> str:
 
 def render_page(
     page: dict,
+    number: int,
     total_pages: int,
     brand: dict,
-    wordmark_uri: str,
+    deck: dict,
+    wordmark_html: str,
     base_dir: Path,
 ) -> str:
-    img_path = (base_dir / page["image"]).resolve()
-    if not img_path.is_file():
-        raise FileNotFoundError(f"Missing slide illustration: {img_path}")
-    img_uri = data_uri(img_path, image_mime(img_path))
-    num = f"{page['number']:02d}"
+    """Render one slide. Page, label and figure numbers come from the page position."""
+    num = f"{number:02d}"
     tot = f"{total_pages:02d}"
     host = esc(brand["host"])
-    layer = esc(page["layer"])
+    product = esc(brand["product"])
+    tagline = esc(brand["tagline"])
+    foot_brand = product if host.lower() == brand["company"].lower() else f"{host} · {product}"
     kicker = esc(page["kicker"])
     headline = esc(page["headline"])
     body = esc(page["body"])
-    caption = esc(page.get("caption", ""))
+    tone = esc(page.get("tone", "custard"))
+    page_label = esc(
+        deck.get("page_label_format", "Page {num} · {label}").format(
+            num=num, label=page.get("pitch_label", "")
+        )
+    )
+    caption = (
+        esc(deck.get("caption_format", "Fig. {num} — {caption}").format(num=num, caption=page["caption"]))
+        if page.get("caption")
+        else ""
+    )
     pitch_badge = (
-        '<span class="pitch-pill"><span class="pitch-dot"></span>6-SLIDE WEB CUT</span>'
+        f'<span class="pitch-pill"><span class="pitch-dot"></span>'
+        f'{esc(deck.get("pitch_badge_label", "6-SLIDE WEB CUT"))}</span>'
         if page.get("pitch_cut_6")
-        else f'<span class="slide-meta">{esc(page.get("pitch_label", ""))}</span>'
+        else f'<span class="slide-meta">{page_label}</span>'
     )
 
-    layout = page.get("layout", "split")
+    def art(variant: str, with_caption: bool) -> str:
+        img_path = (base_dir / page["image"]).resolve()
+        if not img_path.is_file():
+            raise FileNotFoundError(f"Missing slide illustration: {img_path}")
+        img_uri = data_uri(img_path, image_mime(img_path))
+        figcaption = f'\n  <figcaption class="art-caption">{caption}</figcaption>' if with_caption else ""
+        return f"""<figure class="art-frame art-frame--{variant}">
+  <div class="art-card art-card--{variant}">
+    <img src="{img_uri}" alt="{esc(page['id'])}" />
+  </div>{figcaption}
+</figure>"""
 
-    if layout == "cover":
-        pills_html = "".join(
-            f'<span class="cover-chip">{esc(pill)}</span>'
-            for pill in page.get("pills", [])
-        )
-        return f"""<section class="slide slide--cover">
+    def slide(variant: str, stage_html: str, foot_left: str, foot_right: str) -> str:
+        return f"""<section class="slide slide--{variant}">
   <header class="topbar">
     <div class="topbar__left">
-      <img class="wordmark" src="{wordmark_uri}" alt="{esc(brand['company'])}" />
+      {wordmark_html}
       <span class="topbar__sep">/</span>
-      <span class="topbar__layer">{layer}</span>
+      <span class="topbar__layer">{esc(page["layer"])}</span>
     </div>
     <div class="topbar__right">
       {pitch_badge}
@@ -182,71 +198,76 @@ def render_page(
     </div>
   </header>
 
-  <div class="cover-stage">
+  {stage_html}
+
+  <footer class="footbar">
+    <span>{foot_left}</span>
+    <span>{foot_right}</span>
+  </footer>
+</section>"""
+
+    def cards(items: list[dict], kind: str, fields: tuple[str, ...]) -> str:
+        return "".join(
+            f'<div class="{kind}{" " + kind + "--later" if item.get("later") else ""}">'
+            + "".join(
+                f'<div class="{kind}__{field}">{esc(item[field])}</div>'
+                for field in fields
+                if item.get(field)
+            )
+            + "</div>"
+            for item in items
+        )
+
+    layout = page.get("layout", "split")
+
+    if layout == "cover":
+        pills_html = "".join(
+            f'<span class="cover-chip">{esc(pill)}</span>' for pill in page.get("pills", [])
+        )
+        stage = f"""<div class="cover-stage">
     <div class="cover-copy">
       <p class="kicker">{kicker}</p>
       <h1 class="cover-title">{headline}</h1>
       <p class="cover-body">{body}</p>
       <div class="cover-chips">{pills_html}</div>
     </div>
-    <figure class="art-frame art-frame--cover">
-      <div class="art-card art-card--cover">
-        <img src="{img_uri}" alt="{esc(page['id'])}" />
-      </div>
-      <figcaption class="art-caption">{caption}</figcaption>
-    </figure>
-  </div>
+    {art("cover", with_caption=True)}
+  </div>"""
+        return slide("cover", stage, foot_brand, tagline)
 
-  <footer class="footbar">
-    <span>{host} · {esc(brand['product'])}</span>
-    <span>{esc(brand['tagline'])}</span>
-  </footer>
-</section>"""
-
-    if layout == "close":
-        outcomes_html = "".join(
-            f"""<div class="outcome-card">
-  <div class="outcome-card__title">{esc(item['title'])}</div>
-  <div class="outcome-card__detail">{esc(item['detail'])}</div>
-</div>"""
-            for item in page.get("outcomes", [])
-        )
-        return f"""<section class="slide slide--close">
-  <header class="topbar">
-    <div class="topbar__left">
-      <img class="wordmark" src="{wordmark_uri}" alt="{esc(brand['company'])}" />
-      <span class="topbar__sep">/</span>
-      <span class="topbar__layer">{layer}</span>
-    </div>
-    <div class="topbar__right">
-      {pitch_badge}
-      <span class="page-num">{num} / {tot}</span>
-    </div>
-  </header>
-
-  <div class="close-stage">
-    <div class="close-top">
-      <figure class="art-frame art-frame--close">
-        <div class="art-card art-card--close">
-          <img src="{img_uri}" alt="{esc(page['id'])}" />
-        </div>
-      </figure>
-      <div class="close-copy">
-        <p class="kicker">{kicker}</p>
+    if layout in ("close", "economics"):
+        if layout == "close":
+            copy = f"""<p class="kicker">{kicker}</p>
         <h2 class="close-title">{headline}</h2>
-        <p class="close-body">{body}</p>
+        <p class="close-body">{body}</p>"""
+            grid = f'<div class="outcomes-grid">{cards(page.get("outcomes", []), "outcome-card", ("title", "detail"))}</div>'
+        else:
+            copy = f"""<span class="tone-badge tone-badge--{tone}">{kicker}</span>
+        <h2 class="econ-title">{headline}</h2>
+        <p class="econ-body">{body}</p>"""
+            grid = f'<div class="metrics-grid">{cards(page.get("metrics", []), "metric-card", ("value", "label", "detail"))}</div>'
+        stage = f"""<div class="close-stage">
+    <div class="close-top">
+      {art("close", with_caption=False)}
+      <div class="close-copy">
+        {copy}
       </div>
     </div>
-    <div class="outcomes-grid">{outcomes_html}</div>
-  </div>
+    {grid}
+  </div>"""
+        return slide(layout, stage, f"{foot_brand} · {tagline}", caption)
 
-  <footer class="footbar">
-    <span>{host} · {esc(brand['tagline'])}</span>
-    <span>{caption}</span>
-  </footer>
-</section>"""
+    if layout == "modules":
+        stage = f"""<div class="modules-stage">
+    <div class="editorial-col">
+      <span class="tone-badge tone-badge--{tone}">{kicker}</span>
+      <h2 class="split-title">{headline}</h2>
+      <p class="split-body">{body}</p>
+    </div>
+    <div class="modules-grid">{cards(page.get("modules", []), "module-card", ("group", "name", "detail"))}</div>
+  </div>"""
+        return slide("modules", stage, foot_brand, page_label)
 
-    tone = page.get("tone", "evergreen")
     facts_html = "".join(
         f"""<div class="fact-row">
   <span class="fact-row__label">{esc(fact['label'])}</span>
@@ -254,40 +275,17 @@ def render_page(
 </div>"""
         for fact in page.get("facts", [])
     )
-    return f"""<section class="slide slide--split">
-  <header class="topbar">
-    <div class="topbar__left">
-      <img class="wordmark" src="{wordmark_uri}" alt="{esc(brand['company'])}" />
-      <span class="topbar__sep">/</span>
-      <span class="topbar__layer">{layer}</span>
-    </div>
-    <div class="topbar__right">
-      {pitch_badge}
-      <span class="page-num">{num} / {tot}</span>
-    </div>
-  </header>
-
-  <div class="split-stage">
-    <figure class="art-frame art-frame--split">
-      <div class="art-card art-card--split">
-        <img src="{img_uri}" alt="{esc(page['id'])}" />
-      </div>
-      <figcaption class="art-caption">{caption}</figcaption>
-    </figure>
+    stage = f"""<div class="split-stage">
+    {art("split", with_caption=True)}
 
     <aside class="editorial-col">
-      <span class="tone-badge tone-badge--{esc(tone)}">{kicker}</span>
+      <span class="tone-badge tone-badge--{tone}">{kicker}</span>
       <h2 class="split-title">{headline}</h2>
       <p class="split-body">{body}</p>
       <div class="facts-list">{facts_html}</div>
     </aside>
-  </div>
-
-  <footer class="footbar">
-    <span>{host} · {esc(brand['product'])}</span>
-    <span>{esc(page.get('pitch_label', ''))}</span>
-  </footer>
-</section>"""
+  </div>"""
+    return slide("split", stage, foot_brand, page_label)
 
 
 def build_html(manifest: dict, base_dir: Path) -> str:
@@ -297,21 +295,36 @@ def build_html(manifest: dict, base_dir: Path) -> str:
     height_in = deck.get("page_height_in", 9)
 
     fonts_dir = (base_dir / brand["fonts_dir"]).resolve()
-    wordmark_path = (base_dir / brand["wordmark_svg"]).resolve()
-    if not wordmark_path.is_file():
-        raise FileNotFoundError(f"Missing wordmark SVG: {wordmark_path}")
-
     font_css = build_font_css(fonts_dir)
-    wordmark_uri = data_uri(wordmark_path, image_mime(wordmark_path))
+
+    wordmark_svg = brand.get("wordmark_svg") or ""
+    if wordmark_svg:
+        wordmark_path = (base_dir / wordmark_svg).resolve()
+        if not wordmark_path.is_file():
+            raise FileNotFoundError(f"Missing wordmark SVG: {wordmark_path}")
+        if wordmark_path.suffix.lower() == ".svg":
+            svg_text = wordmark_path.read_text(encoding="utf-8").replace(
+                "currentColor", "#301D17"
+            )
+            wordmark_uri = (
+                "data:image/svg+xml;base64,"
+                + base64.b64encode(svg_text.encode("utf-8")).decode("ascii")
+            )
+        else:
+            wordmark_uri = data_uri(wordmark_path, image_mime(wordmark_path))
+        wordmark_html = f'<img class="wordmark" src="{wordmark_uri}" alt="{esc(brand["company"])}" />'
+    else:
+        wordmark_html = f'<span class="wordmark-text">{esc(brand["company"].lower())}</span>'
 
     pages = manifest["pages"]
+    lang = esc(deck.get("lang", "en"))
     slides_html = "\n".join(
-        render_page(page, len(pages), brand, wordmark_uri, base_dir)
-        for page in pages
+        render_page(page, number, len(pages), brand, deck, wordmark_html, base_dir)
+        for number, page in enumerate(pages, start=1)
     )
 
     return f"""<!doctype html>
-<html lang="en">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8" />
 <title>{esc(deck['title'])}</title>
@@ -329,20 +342,77 @@ def build_html(manifest: dict, base_dir: Path) -> str:
   padding: 0;
 }}
 
+/* Official Purin palette: Cat #301D17 · Custard #F0B141 · Caramel #B54D1F · Cream #FBF0DC */
 html, body {{
   width: {width_in}in;
-  background: #faf7f2;
-  color: #12110f;
-  font-family: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #FDF9F2;
+  color: #301D17;
+  font-family: "Hanken Grotesk", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }}
 
+html[lang="ja"] body {{
+  font-feature-settings: "palt" 1;
+}}
+
+html[lang="ja"] .cover-title {{
+  font-size: 38px;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  word-break: auto-phrase;
+  line-break: strict;
+}}
+
+html[lang="ja"] .split-title {{
+  font-size: 27px;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  word-break: auto-phrase;
+  line-break: strict;
+}}
+
+html[lang="ja"] .close-title,
+html[lang="ja"] .econ-title {{
+  font-size: 30px;
+  line-height: 1.26;
+  letter-spacing: -0.015em;
+  word-break: auto-phrase;
+  line-break: strict;
+}}
+
+html[lang="ja"] .cover-body,
+html[lang="ja"] .split-body,
+html[lang="ja"] .close-body,
+html[lang="ja"] .econ-body {{
+  font-size: 14.5px;
+  line-height: 1.72;
+  line-break: strict;
+}}
+
+html[lang="ja"] .fact-row {{
+  grid-template-columns: 124px 1fr;
+}}
+
+html[lang="ja"] .fact-row__label {{
+  letter-spacing: 0.04em;
+  text-transform: none;
+}}
+
+html[lang="ja"] .fact-row__value {{
+  font-size: 13px;
+  line-height: 1.55;
+}}
+
+html[lang="ja"] .metric-card__value {{
+  font-size: 18px;
+}}
+
 .slide {{
   width: {width_in}in;
   height: {height_in}in;
-  background: #faf7f2;
+  background: #FDF9F2;
   padding: 0.44in 0.56in 0.36in;
   display: flex;
   flex-direction: column;
@@ -364,7 +434,7 @@ html, body {{
   align-items: center;
   justify-content: space-between;
   padding-bottom: 0.16in;
-  border-bottom: 1px solid #e6dfd5;
+  border-bottom: 1px solid #EAE0D0;
   flex: 0 0 auto;
 }}
 
@@ -375,13 +445,21 @@ html, body {{
 }}
 
 .wordmark {{
-  height: 18px;
+  height: 26px;
   width: auto;
   display: block;
 }}
 
+.wordmark-text {{
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: #301D17;
+}}
+
 .topbar__sep {{
-  color: #c4bbb0;
+  color: #CFC1AE;
   font-size: 13px;
   font-weight: 400;
 }}
@@ -389,7 +467,7 @@ html, body {{
 .topbar__layer {{
   font-size: 12.5px;
   font-weight: 500;
-  color: #5c564e;
+  color: #69584C;
   letter-spacing: -0.01em;
 }}
 
@@ -405,8 +483,9 @@ html, body {{
   gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #e4f0eb;
-  color: #2f5c52;
+  background: #FBF0DC;
+  border: 1px solid #EED6AE;
+  color: #8E3A14;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -417,7 +496,7 @@ html, body {{
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #157f5f;
+  background: #F0B141;
 }}
 
 .slide-meta {{
@@ -425,14 +504,14 @@ html, body {{
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #8f877d;
+  color: #8E7B6D;
 }}
 
 .page-num {{
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #12110f;
+  color: #301D17;
   font-variant-numeric: tabular-nums;
 }}
 
@@ -447,8 +526,8 @@ html, body {{
   width: 100%;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid #dfd7cc;
-  background: #faf7f2;
+  border: 1px solid #E3D5C0;
+  background: #FDF9F2;
   box-shadow: none;
 }}
 
@@ -463,7 +542,7 @@ html, body {{
   margin-top: 10px;
   font-size: 11.5px;
   font-weight: 400;
-  color: #777169;
+  color: #7D6B5E;
   letter-spacing: -0.005em;
 }}
 
@@ -493,7 +572,7 @@ html, body {{
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #537f75;
+  color: #B54D1F;
   margin-bottom: 14px;
 }}
 
@@ -502,7 +581,7 @@ html, body {{
   font-weight: 500;
   line-height: 1.06;
   letter-spacing: -0.036em;
-  color: #12110f;
+  color: #301D17;
   margin-bottom: 20px;
 }}
 
@@ -510,7 +589,7 @@ html, body {{
   font-size: 16px;
   font-weight: 400;
   line-height: 1.6;
-  color: #44403b;
+  color: #4F3E35;
   margin-bottom: 26px;
 }}
 
@@ -523,11 +602,11 @@ html, body {{
 .cover-chip {{
   padding: 5px 11px;
   border-radius: 999px;
-  background: #f1ece4;
-  border: 1px solid #e2dad0;
+  background: #FBF0DC;
+  border: 1px solid #EBDAC0;
   font-size: 11.5px;
   font-weight: 500;
-  color: #3d3934;
+  color: #301D17;
 }}
 
 /* Split storyboard layout */
@@ -562,14 +641,24 @@ html, body {{
   margin-bottom: 16px;
 }}
 
+.tone-badge--custard {{
+  background: #FBF0DC;
+  color: #8E3A14;
+}}
+
+.tone-badge--caramel {{
+  background: #FAE8DC;
+  color: #9A3D17;
+}}
+
 .tone-badge--evergreen {{
-  background: #e4f0eb;
-  color: #2f5c52;
+  background: #E4F0EB;
+  color: #2F5C52;
 }}
 
 .tone-badge--amber {{
-  background: #f6e7d4;
-  color: #92460c;
+  background: #FBF0DC;
+  color: #8E3A14;
 }}
 
 .split-title {{
@@ -577,7 +666,7 @@ html, body {{
   font-weight: 500;
   line-height: 1.13;
   letter-spacing: -0.032em;
-  color: #12110f;
+  color: #301D17;
   margin-bottom: 16px;
 }}
 
@@ -585,13 +674,13 @@ html, body {{
   font-size: 15px;
   font-weight: 400;
   line-height: 1.6;
-  color: #44403b;
+  color: #4F3E35;
   margin-bottom: 24px;
 }}
 
 .facts-list {{
   width: 100%;
-  border-top: 1px solid #e2dbd1;
+  border-top: 1px solid #E8DCCB;
 }}
 
 .fact-row {{
@@ -599,7 +688,7 @@ html, body {{
   grid-template-columns: 118px 1fr;
   gap: 14px;
   padding: 12px 0;
-  border-bottom: 1px solid #e8e2d9;
+  border-bottom: 1px solid #EFE5D6;
   align-items: baseline;
 }}
 
@@ -608,17 +697,17 @@ html, body {{
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #777169;
+  color: #7D6B5E;
 }}
 
 .fact-row__value {{
   font-size: 13.5px;
   font-weight: 500;
   line-height: 1.42;
-  color: #1e1c1a;
+  color: #301D17;
 }}
 
-/* Close layout */
+/* Close & economics layouts */
 .close-stage {{
   flex: 1 1 auto;
   display: flex;
@@ -640,31 +729,35 @@ html, body {{
   aspect-ratio: 16 / 9;
 }}
 
-.close-title {{
-  font-size: 36px;
+.close-title,
+.econ-title {{
+  font-size: 34px;
   font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-  color: #12110f;
+  line-height: 1.12;
+  letter-spacing: -0.034em;
+  color: #301D17;
   margin-bottom: 16px;
 }}
 
-.close-body {{
-  font-size: 15.5px;
+.close-body,
+.econ-body {{
+  font-size: 15px;
   font-weight: 400;
   line-height: 1.6;
-  color: #44403b;
+  color: #4F3E35;
 }}
 
-.outcomes-grid {{
+.outcomes-grid,
+.metrics-grid {{
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
 }}
 
-.outcome-card {{
-  background: #f3eee6;
-  border: 1px solid #e3dcd2;
+.outcome-card,
+.metric-card {{
+  background: #FBF4E8;
+  border: 1px solid #EADCC8;
   border-radius: 10px;
   padding: 16px 18px;
 }}
@@ -673,7 +766,7 @@ html, body {{
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: #12110f;
+  color: #301D17;
   margin-bottom: 4px;
 }}
 
@@ -681,7 +774,93 @@ html, body {{
   font-size: 12.5px;
   font-weight: 400;
   line-height: 1.45;
-  color: #5c564e;
+  color: #69584C;
+}}
+
+.metric-card__value {{
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #B54D1F;
+  margin-bottom: 4px;
+}}
+
+.metric-card__label {{
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #301D17;
+  margin-bottom: 4px;
+}}
+
+.metric-card__detail {{
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: #69584C;
+}}
+
+/* Modules layout — product map without artwork; "later" cards use a dashed edge */
+.modules-stage {{
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1fr 1.55fr;
+  gap: 0.48in;
+  align-items: center;
+  padding: 0.22in 0 0.14in;
+  min-height: 0;
+}}
+
+.modules-grid {{
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}}
+
+.module-card {{
+  background: #FBF4E8;
+  border: 1px solid #EADCC8;
+  border-radius: 10px;
+  padding: 14px 18px;
+}}
+
+.module-card--later {{
+  background: #FDF9F2;
+  border: 1px dashed #D3BFA4;
+}}
+
+.module-card__group {{
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #B54D1F;
+  margin-bottom: 4px;
+}}
+
+.module-card__name {{
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: #301D17;
+  margin-bottom: 4px;
+}}
+
+.module-card__detail {{
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: #69584C;
+}}
+
+html[lang="ja"] .module-card__group {{
+  letter-spacing: 0.04em;
+  text-transform: none;
+}}
+
+html[lang="ja"] .module-card__detail {{
+  line-height: 1.55;
+  line-break: strict;
 }}
 
 /* Footer */
@@ -690,10 +869,10 @@ html, body {{
   align-items: center;
   justify-content: space-between;
   padding-top: 0.14in;
-  border-top: 1px solid #e6dfd5;
+  border-top: 1px solid #EAE0D0;
   font-size: 11px;
   font-weight: 400;
-  color: #8a8278;
+  color: #8E7B6D;
   flex: 0 0 auto;
 }}
 </style>
@@ -707,7 +886,7 @@ html, body {{
 
 def main() -> None:
     script_dir = Path(__file__).resolve().parent
-    parser = argparse.ArgumentParser(description="Build 16:9 storyboard PDF deck.")
+    parser = argparse.ArgumentParser(description="Build 16:9 Purin Storyboard PDF deck.")
     parser.add_argument(
         "manifest",
         nargs="?",
@@ -717,8 +896,8 @@ def main() -> None:
     parser.add_argument(
         "output",
         nargs="?",
-        default=str(script_dir / "seams_storyboard_deck.pdf"),
-        help="Output PDF path",
+        default=None,
+        help="Output PDF path (defaults to purin_storyboard.pdf or purin_storyboard_ja.pdf)",
     )
     parser.add_argument("--brand-name", help="Override company name (e.g. Purin)")
     parser.add_argument("--product-name", help="Override product name (e.g. Purin Pantry)")
@@ -729,11 +908,20 @@ def main() -> None:
     args = parser.parse_args()
 
     manifest_path = Path(args.manifest).resolve()
-    output_path = Path(args.output).resolve()
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest = apply_brand_overrides(manifest, args)
+
+    if args.output:
+        output_path = Path(args.output).resolve()
+    else:
+        lang = manifest.get("deck", {}).get("lang", "en")
+        default_name = (
+            "purin_storyboard_ja.pdf"
+            if lang == "ja"
+            else "purin_storyboard.pdf"
+        )
+        output_path = (script_dir / default_name).resolve()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     html_doc = build_html(manifest, manifest_path.parent)
     chrome = find_chrome()
