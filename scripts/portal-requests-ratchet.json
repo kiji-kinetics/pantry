@@ -1,7 +1,6 @@
 {
   "files": {
     "areas/cafe/ui/features/content-studio/route.tsx": 5,
-    "areas/cafe/ui/features/menu-boards/board-archive.tsx": 1,
     "areas/cafe/ui/features/menu-boards/board-comments.tsx": 2,
     "areas/cafe/ui/features/menu-boards/board-history.tsx": 2,
     "areas/cafe/ui/features/menu-boards/boards-panel.tsx": 3,

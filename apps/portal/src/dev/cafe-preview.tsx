@@ -15,6 +15,7 @@ import {
 import {
   MENU_ITEMS,
   installPreviewRooms,
+  previewBoardPicture,
   savedMenu,
 } from "./cafe-preview-rooms";
 import {
@@ -28,6 +29,7 @@ import {
  * boards, so no Worker is needed. Choices:
  *   ?page=menus            the board canvas (the default)
  *   ?page=menus&scenario=start   a shop with no board: the start screen
+ *   ?page=menus&tab=all-boards   the gallery of every board, over the canvas
  *   ?page=menus&tab=items  or &tab=screens: a sheet over the canvas
  *   ?page=order-queue
  *   ?page=register         &sale=card or &sale=cash: a paid sale;
@@ -62,7 +64,26 @@ const PRICES: Readonly<Record<string, number>> = {
   item_canele: 400,
 };
 
-const BOARDS = noBoards
+type PreviewBoard = Readonly<{
+  boardId: string;
+  title: string;
+  layout: string;
+  documentRevision: number;
+  release: Readonly<{
+    releaseRevision: number;
+    documentRevision: number;
+    publishedAt: number;
+  }> | null;
+  screens: number;
+}>;
+type PreviewArchivedBoard = Readonly<{
+  boardId: string;
+  title: string;
+  archivedAt: number;
+}>;
+
+// The gallery deletes and restores a board in the page's own lists.
+let BOARDS: PreviewBoard[] = noBoards
   ? []
   : [
       {
@@ -89,20 +110,65 @@ const BOARDS = noBoards
         },
         screens: 1,
       },
+      {
+        boardId: "board_weekend",
+        title: "Weekend bakes",
+        layout: "canvas_landscape",
+        documentRevision: 4,
+        release: null,
+        screens: 0,
+      },
     ];
 
+let ARCHIVED: PreviewArchivedBoard[] = [
+  {
+    boardId: "board_autumn",
+    title: "Autumn specials",
+    archivedAt: NOW - 20 * 86_400_000,
+  },
+];
+
 function menuBoards(): unknown {
-  return {
-    ok: true,
-    boards: BOARDS,
-    archivedBoards: [
+  return { ok: true, boards: BOARDS, archivedBoards: ARCHIVED };
+}
+
+function boardTitle(boardId: string): string {
+  return (
+    BOARDS.find((board) => board.boardId === boardId)?.title ??
+    ARCHIVED.find((board) => board.boardId === boardId)?.title ??
+    "Board"
+  );
+}
+
+/** The gallery's Delete (an archive) or Restore, as the Worker answers it. */
+function setBoardArchived(boardId: string, body: unknown): Promise<Response> {
+  const archived =
+    typeof body === "string" && body.includes('"archived":true');
+  const board = BOARDS.find((candidate) => candidate.boardId === boardId);
+  const gone = ARCHIVED.find((candidate) => candidate.boardId === boardId);
+  if (archived && board !== undefined) {
+    if (board.screens > 0)
+      return json({ ok: false, error: "menu_board_on_screen" }, 409);
+    BOARDS = BOARDS.filter((candidate) => candidate !== board);
+    ARCHIVED = [
+      { boardId, title: board.title, archivedAt: Date.now() },
+      ...ARCHIVED,
+    ];
+  } else if (!archived && gone !== undefined) {
+    ARCHIVED = ARCHIVED.filter((candidate) => candidate !== gone);
+    BOARDS = [
+      ...BOARDS,
       {
-        boardId: "board_autumn",
-        title: "Autumn specials",
-        archivedAt: NOW - 20 * 86_400_000,
+        boardId,
+        title: gone.title,
+        layout: "canvas_landscape",
+        documentRevision: 4,
+        release: null,
+        screens: 0,
       },
-    ],
-  };
+    ];
+  }
+  return json({ ok: true, boardId, archived });
 }
 
 function facts(): unknown {
@@ -468,6 +534,16 @@ window.fetch = function previewFetch(
   const sale = /\/commerce\/counter-sales\/([^/]+)$/u.exec(url.pathname)?.[1];
   if (sale !== undefined && (init?.method ?? "GET") === "GET")
     return json(counterSale(decodeURIComponent(sale)));
+  const board = /\/menu-boards\/([^/]+)\/(picture|archive)$/u.exec(
+    url.pathname,
+  );
+  if (board?.[2] === "picture")
+    return json({
+      ok: true,
+      picture: previewBoardPicture(board[1] ?? "", boardTitle(board[1] ?? "")),
+    });
+  if (board?.[2] === "archive" && init?.method === "POST")
+    return setBoardArchived(board[1] ?? "", init.body);
   const terminals = terminalPreviewRead(url.pathname);
   if (terminals !== undefined && (init?.method ?? "GET") === "GET")
     return json(terminals);
@@ -477,8 +553,13 @@ window.fetch = function previewFetch(
   return json({ ok: false, error: "not_in_preview" }, 404);
 };
 
+// A control write needs the session's token; this page answers the write.
+document.cookie = "pantry_csrf=preview; path=/";
+
 installPreviewRooms(
-  new Map(BOARDS.map((board) => [board.boardId, board.title])),
+  new Map(
+    [...BOARDS, ...ARCHIVED].map((board) => [board.boardId, board.title]),
+  ),
 );
 
 function previewLogout(): Promise<void> {

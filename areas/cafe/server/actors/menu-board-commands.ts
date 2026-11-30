@@ -57,6 +57,8 @@ async function runCommand(
           archivedBoards: parts.boards.archivedBoards(),
         },
       };
+    case "board_picture":
+      return parts.boards.picture(command.boardId);
     case "set_board_archived":
       return parts.boards.setArchived({
         organisationId: scope.organisationId,

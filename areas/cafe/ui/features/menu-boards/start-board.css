@@ -300,3 +300,15 @@
     padding: 20px 16px;
   }
 }
+
+/* With every board deleted, the way to the gallery shows under the sheet. */
+.menu-board-start-deleted {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 1080px;
+  margin: 12px auto 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}

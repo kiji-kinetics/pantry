@@ -127,6 +127,15 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `menu_board_limit` when 12 boards are already active. An archived board leaves the
   list, the editor and the screen picker, and its images stop being public. Nothing is
   deleted.
+- The board gallery (**All boards** in the Menus menu and under the board list,
+  `?tab=all-boards`) shows every active board with a picture of its draft, its name, its
+  screens and its publication. A press on a picture opens the board in the editor. The
+  Portal names an archive **Delete** and an archived board a deleted board: **Delete**
+  asks a second time in place, the board moves to **Deleted boards** on the same sheet,
+  and **Restore** brings it back. A board that a screen shows has a disabled **Delete**.
+  With every board deleted, the start screen links to the gallery. The gallery reads each
+  picture from `GET menu-boards/:boardId/picture`, which answers the title, the layout,
+  the style and the placed elements of an active or an archived board.
 - A new board over the limit of 12 active boards gets 409 `menu_board_limit`.
 - An owner or an admin deletes a library image only when no board shows it in its draft
   or its newest release, also an archived board (409 `media_on_board`). Commerce keeps an
@@ -335,6 +344,7 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET menu-boards/:boardId/socket`                                                 | Viewer (read), operator (edit) | The board's room                                          |
 | `POST menu-boards/:boardId/releases`                                              | Operator                       | Publish `documentRevision` over `expectedReleaseRevision` |
 | `POST menu-boards/:boardId/archive`                                               | Admin                          | `archived: true` or `false`                               |
+| `GET menu-boards/:boardId/picture`                                                | Viewer                         | The draft of a board, also archived, for the gallery      |
 | `GET`, `POST` `menu-boards/:boardId/comments`; `PATCH`, `DELETE` `…/comments/:id` | Viewer, operator               | Threads; add; resolve; delete an own comment              |
 | `GET`, `POST` `menu-boards/:boardId/versions`; `POST …/versions/:id/restore`      | Viewer, operator               | List, name and restore versions                           |
 | `GET`, `POST` `menu-screens`; `PUT`, `DELETE` `menu-screens/:screenId`            | Viewer, operator               | List; pair by code; show another board; end the pairing   |
@@ -392,7 +402,9 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 
 When a board keeps 40 versions, the oldest automatic versions go first, then the oldest
 others. The newest named version always stays. A board and its releases have no other
-retention: an archive deletes nothing, and no route deletes a board.
+retention: an archive deletes nothing, and no route deletes a board. The gallery's
+**Delete** is an archive: a permanent delete would destroy the draft, the versions, the
+comments and the releases, and no person asked for that.
 
 - **Information flow.** Every member reads a draft, so an agent edit is an exit into a
   shared draft. `passSharedDraftExit` checks the turn's flow binding with the scope
@@ -468,6 +480,7 @@ retention: an archive deletes nothing, and no route deletes a board.
 - In `services/commerce/tests/`: `sold-out-and-slots-journey.test.ts`,
   `expired-lot-journey.test.ts` and `mcp-server-journey.test.ts`.
 - Browser journeys in `scripts/plan-40b/` (`run-browser.py`): the `browser-*.js` files
-  for the screen, the start screen, products, images, archive, the chat, the price card
+  for the screen, the start screen, products, images, the image delete, the gallery
+  (delete and restore), the chat, the price card
   and the agent, and `order-page-journey.js` (`run-order-page-journey.py`). The kitchen
   screen is in `scripts/plan-97/` (`run-browser.py`).

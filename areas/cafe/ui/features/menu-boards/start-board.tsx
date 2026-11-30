@@ -67,8 +67,8 @@ export function StartBoard(props: Readonly<{
   onCreated: (boardId: string) => Promise<void>;
   /** The menu's size, beside the designed menus. */
   menuSize: Readonly<{ items: number; sections: number }>;
-  /** The archived boards, when every board is archived, to restore one. */
-  archived?: React.ReactNode;
+  /** The deleted boards, when the shop has no other board: the way to the gallery. */
+  deleted?: Readonly<{ count: number; open: () => void }> | null;
 }>): React.ReactNode {
   const [chosen, setChosen] = React.useState<string>(`${CANVAS}:espresso_bar`);
   const [title, setTitle] = React.useState("Morning menu");
@@ -143,7 +143,12 @@ export function StartBoard(props: Readonly<{
       </footer>
       {error === null ? null : <p className="description-draft-error" role="alert">{error}</p>}
     </form>
-    {props.archived}
+    {props.deleted === undefined || props.deleted === null ? null : <p className="menu-board-start-deleted">
+      <button type="button" className="menu-board-text-button" onClick={props.deleted.open}>
+        {props.deleted.count === 1 ? "1 deleted board" : `${props.deleted.count} deleted boards`}
+      </button>
+      You can restore a deleted board.
+    </p>}
   </div>;
 }
 

@@ -1,15 +1,11 @@
 async (page) => {
-  // Board removal and image delete in the board editor (Plan 40B), in a
-  // real browser against a local Worker with its own D1 (the Plan 74
-  // harness). The archive and restore go through the real Worker routes.
+  // Image delete in the board editor (Plan 40B), in a real browser against a
+  // local Worker with its own D1 (the Plan 74 harness). In the Images panel,
+  // a delete asks a second time and names the board that shows the image.
+  // browser-board-gallery.js covers the delete and the restore of a board.
   //
-  // The owner makes two boards, archives one and restores it from the
-  // Archived list. With every board archived, the start screen shows and the
-  // Archived list still restores. In the Images panel, a delete asks a second
-  // time and names the board that shows the image.
-  //
-  // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-40b/browser-board-archive.js \
-  //   --entry /menus-preview.html --artifacts output/playwright/plan-40b-archive
+  // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-40b/browser-board-image-delete.js \
+  //   --entry /menus-preview.html --artifacts output/playwright/plan-40b-image-delete
   //
   // The harness Worker has no shop, so this browser answers the shop's image
   // list and the image delete; pi-menu-board-archive.test.ts proves those
@@ -70,40 +66,8 @@ async (page) => {
     await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
   };
   await make("Window");
-  await page.getByRole("button", { name: "New board", exact: true }).first().click();
-  await make("Counter");
-  const chips = page.getByRole("group", { name: "Boards" }).getByRole("button");
-  const titles = async () => (await chips.allTextContents()).map((text) => text.replace(/\d+ screens?$/u, "").trim());
-  await until("both boards are listed", titles, (list) => list.includes("Window") && list.includes("Counter"));
 
-  // 1. Archive the open board; it moves to the Archived list.
-  await chips.filter({ hasText: "Counter" }).click();
-  await page.getByRole("button", { name: "Archive Counter", exact: true }).click();
-  const archived = page.getByRole("region", { name: "Archived boards" });
-  await archived.waitFor({ timeout: 15_000 });
-  await until("only Window stays in the board list", titles, (list) => list.length === 1 && list[0] === "Window");
-  check("Counter is in the Archived list", (await archived.getByText("Counter", { exact: true }).count()) === 1);
-  await capture("01-archived");
-
-  // 2. Restore it: it comes back and opens.
-  await archived.getByRole("button", { name: "Restore Counter", exact: true }).click();
-  await until("Counter is back in the board list", titles, (list) => list.includes("Counter"));
-  await until("the restored board opens", () => chips.filter({ hasText: "Counter" }).getAttribute("aria-pressed"), (value) => value === "true");
-  check("the Archived list is gone", (await page.getByRole("region", { name: "Archived boards" }).count()) === 0);
-
-  // 3. Archive both: the start screen shows, and Restore still works.
-  for (const name of ["Counter", "Window"]) {
-    await chips.filter({ hasText: name }).click();
-    await page.getByRole("button", { name: `Archive ${name}`, exact: true }).click();
-    await until(`${name} leaves the board list`, titles, (list) => !list.includes(name));
-  }
-  await page.locator(".menu-board-start").waitFor({ timeout: 15_000 });
-  await capture("02-all-archived");
-  await page.getByRole("region", { name: "Archived boards" }).getByRole("button", { name: "Restore Window", exact: true }).click();
-  await page.locator(".menu-board-start").waitFor({ state: "detached", timeout: 15_000 });
-  await until("Window is back", titles, (list) => list.length === 1 && list[0] === "Window");
-
-  // 4. An image delete asks a second time, and the refusal names the board.
+  // An image delete asks a second time, and the refusal names the board.
   await page.getByRole("tab", { name: "Images", exact: true }).click();
   const panel = page.getByRole("region", { name: "Images" });
   await panel.getByRole("button", { name: "Delete Window bake from the shop", exact: true }).click();
@@ -113,6 +77,6 @@ async (page) => {
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await panel.getByText("A board shows this image: Window. Take it off the board first.", { exact: true }).waitFor({ timeout: 15_000 });
   check("the delete sent the image", deletes.length === 1 && deletes[0]?.mediaId === IMAGE.mediaId, deletes);
-  await capture("03-image-on-board");
+  await capture("01-image-on-board");
   return { result: "passed", checks, captures, deletes };
 }

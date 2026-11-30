@@ -39,6 +39,20 @@ type MenuBoardReleaseSummary = Readonly<{
   publishedAt: number;
 }>;
 
+/**
+ * A board's draft as the board gallery draws it: the title, the layout, the
+ * style and the placed elements. The gallery reads it for an active board
+ * and for an archived one.
+ */
+export type MenuBoardPicture = Readonly<{
+  boardId: string;
+  documentRevision: number;
+  title: string;
+  layout: MenuBoardLayout;
+  style: MenuBoardStyle;
+  elements: readonly MenuBoardElement[];
+}>;
+
 /** One paired screen in the Portal's screen list. */
 export type MenuScreenSummary = Readonly<{
   screenId: string;
@@ -469,6 +483,42 @@ export function parseMenuBoardSummaries(
     });
   }
   return boards;
+}
+
+export function parseMenuBoardPicture(value: unknown): MenuBoardPicture | null {
+  if (
+    !isRecord(value) ||
+    !hasExactKeys(value, [
+      "boardId",
+      "documentRevision",
+      "title",
+      "layout",
+      "style",
+      "elements",
+    ]) ||
+    !isShortId(value.boardId) ||
+    !isPositiveInteger(value.documentRevision) ||
+    !isMenuBoardText(value.title) ||
+    !isMenuBoardLayout(value.layout) ||
+    !Array.isArray(value.elements)
+  )
+    return null;
+  const style = parseMenuBoardStyle(value.style);
+  if (style === null) return null;
+  const elements: MenuBoardElement[] = [];
+  for (const raw of value.elements) {
+    const element = parseMenuBoardElement(raw);
+    if (element === null) return null;
+    elements.push(element);
+  }
+  return {
+    boardId: value.boardId,
+    documentRevision: value.documentRevision,
+    title: value.title,
+    layout: value.layout,
+    style,
+    elements,
+  };
 }
 
 export function parseMenuScreenSummaries(

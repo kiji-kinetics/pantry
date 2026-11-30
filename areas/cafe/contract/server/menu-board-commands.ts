@@ -4,6 +4,7 @@ import type {
   MenuBoardVersionSummary,
 } from "@purin-labs/control-api";
 import type {
+  MenuBoardPicture,
   MenuBoardRelease,
   MenuBoardSummary,
   MenuScreenSummary,
@@ -24,6 +25,8 @@ import type { Result } from "@purin-labs/kernel/result";
  */
 export type MenuBoardCommand =
   | Readonly<{ kind: "list_boards" }>
+  // The board gallery: one board's draft, also of an archived board.
+  | Readonly<{ kind: "board_picture"; boardId: string }>
   | Readonly<{
       kind: "create_board";
       title: string;
@@ -119,6 +122,10 @@ export type MenuBoardCommandResults = Readonly<{
       archivedBoards: readonly ArchivedMenuBoard[];
     }>,
     never
+  >;
+  board_picture: Result<
+    MenuBoardPicture,
+    Readonly<{ code: "menu_board_missing" | "menu_board_unavailable" }>
   >;
   set_board_archived: MenuBoardArchiveResult;
   media_on_boards: Result<Readonly<{ boards: readonly string[] }>, never>;

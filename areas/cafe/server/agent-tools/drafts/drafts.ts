@@ -440,7 +440,7 @@ export const menuBoardHistory = defineMenuTool({
 export const menuBoardArchive = defineMenuTool({
   name: "menu_board_archive",
   description:
-    "Archive a menu board, or restore an archived board, as an owner or admin does from the board menu. Give boardId and archived: true to archive, false to restore. " +
+    "Archive a menu board, or restore an archived board, as an owner or admin does with Delete and Restore in the board gallery (All boards). The Portal names an archive Delete and an archived board a deleted board: use this tool when a person asks to delete a board. Give boardId and archived: true to archive, false to restore. " +
     "An archived board leaves the board list and the screen picker, and its images stop being public; its draft, versions, comments and releases stay, so a restore brings it back as it was. " +
     "Only an owner or admin may do this. A board that a screen shows cannot be archived: the person first shows another board on that screen. Ask the person before you archive a board, and tell them that they can restore it. " +
     "menu_board_read with boardId null lists the boards and the archived boards.",

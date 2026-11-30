@@ -1,0 +1,168 @@
+/* The board gallery (Plan 40B): one sheet on the canvas ground with every
+   board of the shop, and the deleted boards below. */
+
+.menu-board-gallery {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px 32px 32px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--float-shadow, var(--shadow-card));
+}
+
+.menu-board-gallery > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu-board-gallery > header > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.menu-board-gallery h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.menu-board-gallery > header p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-board-gallery h3 {
+  margin: 8px 0 -8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.menu-board-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-board-gallery-grid > li {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* The picture is the button that opens the board. */
+.menu-board-gallery .menu-board-gallery-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: none;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.menu-board-gallery button.menu-board-gallery-open {
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.menu-board-gallery button.menu-board-gallery-open:is(:hover, :focus-visible) {
+  border-color: var(--ink-2);
+}
+
+.menu-board-gallery button.menu-board-gallery-open:focus-visible {
+  outline: 2px solid var(--accent, var(--ink));
+  outline-offset: 2px;
+}
+
+.menu-board-gallery-grid > li[data-open] .menu-board-gallery-open {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.menu-board-gallery-picture {
+  display: block;
+  aspect-ratio: 16 / 10;
+  pointer-events: none;
+}
+
+.menu-board-gallery-grid[data-deleted] .menu-board-gallery-picture {
+  opacity: 0.55;
+}
+
+.menu-board-gallery-name {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.menu-board-gallery-name strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.menu-board-gallery-name span {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.menu-board-gallery-name span[data-on-screen] {
+  color: var(--ink);
+}
+
+.menu-board-gallery-detail,
+.menu-board-gallery-note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.menu-board-gallery-note {
+  margin-top: -8px;
+}
+
+.menu-board-gallery-grid > li > .pantry-button {
+  margin-top: 4px;
+}
+
+.menu-board-gallery-grid .pantry-confirm {
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .menu-board-gallery {
+    padding: 20px 16px 24px;
+  }
+
+  .menu-board-gallery > header {
+    flex-wrap: wrap;
+  }
+}

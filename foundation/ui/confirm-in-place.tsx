@@ -17,6 +17,12 @@ export type ConfirmInPlaceProps = {
    * a resume after a pause.
    */
   readonly variant?: "danger" | "primary" | "secondary";
+  /**
+   * The look of the idle button, when it differs from the action. Use
+   * `secondary` in a list or a grid that has one such button for each
+   * record, so that the page is not full of red buttons.
+   */
+  readonly labelVariant?: "danger" | "primary" | "secondary";
   readonly busy: boolean;
   readonly onConfirm: (
     event: React.MouseEvent<HTMLButtonElement>,
@@ -39,7 +45,7 @@ export function ConfirmInPlace(props: ConfirmInPlaceProps): React.ReactNode {
   if (!confirming) {
     return (
       <Button
-        variant={variant}
+        variant={props.labelVariant ?? variant}
         disabled={props.busy}
         onClick={setFlag.bind(null, setConfirming, true)}
       >

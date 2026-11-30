@@ -476,7 +476,7 @@ export async function createMenuBoardForEmbeddedHarness(
 /**
  * An agent archives a board that no screen shows, or restores an archived
  * board (Plan 40B, board removal), as an owner or admin does from the
- * board menu. The person who asked must be an owner or admin. An archive
+ * board gallery. The person who asked must be an owner or admin. An archive
  * deletes nothing, so a restore undoes it.
  */
 export async function archiveMenuBoardForEmbeddedHarness(

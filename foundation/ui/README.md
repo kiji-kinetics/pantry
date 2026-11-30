@@ -198,7 +198,8 @@ after a pause. The first press replaces the button with the question, the
 consequence and two buttons, in place. Only the second press runs
 `onConfirm`. No dialog opens over the page or the drawer. `variant` is
 `danger` by default; use `primary` or `secondary` for an action that removes
-nothing. `data` gives the confirm button `data-*` attributes, for a page
+nothing. `labelVariant` changes only the idle button: use `secondary` where a
+grid has one such button for each record. `data` gives the confirm button `data-*` attributes, for a page
 action that reads its record from the button.
 
 ```tsx
