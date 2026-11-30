@@ -1,5 +1,5 @@
-/* The Workflow catalog: a filter for each tier with its count, on one row,
-   then a framed list of rows under each shown tier's full name. */
+/* The Workflow catalog: a filter for each kind of workflow with its count, on
+   one row, then a framed list of rows under the name of each shown kind. */
 .workflow-catalog {
   display: grid;
   gap: 10px;
@@ -61,7 +61,7 @@
 }
 .workflow-catalog-row:where(button) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 16px;
+  grid-template-columns: 36px minmax(0, 1fr) auto 16px;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -82,9 +82,36 @@
   outline: 2px solid var(--focus, var(--ink));
   outline-offset: -2px;
 }
-/* The arrow keeps its column when a row has no tag. */
-.workflow-catalog-row > svg {
+/* The picture is first in the row. It follows the name in the document, so
+   that the name starts what a screen reader says. */
+.workflow-catalog-picture {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+}
+/* What a person eats or drinks has the warm tone of the shop. */
+.workflow-catalog-picture:is([data-kind="drink"], [data-kind="bake"]) {
+  background: color-mix(in oklch, var(--pantry-link) 12%, var(--paper));
+  color: var(--pantry-link);
+}
+.workflow-catalog-name {
+  grid-column: 2;
+  grid-row: 1;
+}
+.workflow-catalog-row > :is(.workflow-catalog-tag, .workflow-catalog-kit) {
   grid-column: 3;
+  grid-row: 1;
+}
+/* The arrow keeps its column when a row has no tag and no equipment. */
+.workflow-catalog-row > svg {
+  grid-column: 4;
+  grid-row: 1;
   color: var(--ink-3, var(--ink-2));
 }
 .workflow-catalog-name {
@@ -115,5 +142,13 @@
   color: var(--ink-2);
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
+}
+.workflow-catalog-kit {
+  max-inline-size: 132px;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }

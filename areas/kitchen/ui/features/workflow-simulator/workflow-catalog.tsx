@@ -1,5 +1,25 @@
 import React from "react";
-import { ChevronRight } from "lucide-react";
+import {
+  Blend,
+  Bot,
+  ChevronRight,
+  Coffee,
+  CookingPot,
+  Croissant,
+  Droplets,
+  FlaskConical,
+  Flame,
+  FolderOpen,
+  Gauge,
+  Gift,
+  Leaf,
+  Milk,
+  Repeat,
+  Store,
+  Sunrise,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import "./workflow-catalog.css";
 
 /** A view that the Workflow catalog opens in the production workspace. */
@@ -21,131 +41,154 @@ export type CatalogSection =
   | "appliance-rehearsals"
   | "shared-runs";
 
-/** The tier of a workflow: one action, one recipe task, or a loop or shift. */
-type CatalogTier = "action" | "task" | "loop";
+/** What a workflow is for: a drink, a bake, a robot move, or a shift. */
+type CatalogKind = "drink" | "bake" | "robot" | "shift";
 
-/**
- * The tiers in the order of the catalog: the short name of each filter, and
- * the full name of each group heading.
- */
-const TIERS: readonly Readonly<{
-  tier: CatalogTier;
-  filter: string;
-  heading: string;
-}>[] = [
-  { tier: "action", filter: "Tier 1", heading: "Tier 1 · Actions" },
-  { tier: "task", filter: "Tier 2", heading: "Tier 2 · Recipe tasks" },
-  { tier: "loop", filter: "Tier 3", heading: "Tier 3 · Loops and shifts" },
+/** The kinds in the order of the catalog: the name of each filter and group. */
+const KINDS: readonly Readonly<{ kind: CatalogKind; label: string }>[] = [
+  { kind: "drink", label: "Drinks" },
+  { kind: "bake", label: "Bakes" },
+  { kind: "robot", label: "Robots" },
+  { kind: "shift", label: "Shifts" },
 ];
 
 type CatalogEntry = Readonly<{
-  tier: CatalogTier;
-  /**
-   * The tag of a tier 3 row, which tells a loop, a shift and the saved runs
-   * apart. The tier names every action and recipe task, so they have none.
-   */
-  tag?: "Loop" | "Shift" | "Saved";
+  kind: CatalogKind;
+  /** The picture of the row. A screen reader does not hear it. */
+  icon: LucideIcon;
   name: string;
-  /** One line under the name: the main equipment, or the size of a shift. */
-  fact: string;
+  /** One line under the name: what the workflow does. */
+  does: string;
+  /** A short note at the end of the row: the main equipment. */
+  kit?: string;
+  /** The tag of a shift row, which tells a loop, a shift and the saved runs apart. */
+  tag?: "Loop" | "Shift" | "Saved";
 }>;
 
 type CatalogEntryId = CatalogSection | "financier-morning";
 
 /**
  * Each workflow of the catalog: its name, which the production workspace also
- * shows in its top bar, and its one fact line. The view that a row opens
- * shows the rest of the equipment.
+ * shows in its top bar, its picture and what it does. The view that a row
+ * opens shows the rest of the equipment.
  */
 const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
-  "rehearsal-production": {
-    tier: "action",
-    name: "Robot tray rehearsal",
-    fact: "Tray A → Tray B · rack handoff",
-  },
-  "spanner-oven-cobot": {
-    tier: "action",
-    name: "Spanner-oven cobot (MBCO-4ME)",
-    fact: "FR10 · UR5e · CRX-10iA/L · Browser MuJoCo",
-  },
-  "appliance-rehearsals": {
-    tier: "action",
-    name: "Appliance rehearsals",
-    fact: "Linea Classic S · Eagle One",
-  },
   siphon: {
-    tier: "task",
+    kind: "drink",
+    icon: FlaskConical,
     name: "Siphon coffee",
-    fact: "Hario ECA-3-B",
+    does: "Brew a siphon coffee",
+    kit: "Hario ECA-3-B",
   },
   "pour-over": {
-    tier: "task",
+    kind: "drink",
+    icon: Droplets,
     name: "Pour-over",
-    fact: "FR10 · gooseneck kettle",
+    does: "A robot pours a filter coffee",
+    kit: "FR10 · kettle",
   },
   espresso: {
-    tier: "task",
+    kind: "drink",
+    icon: Coffee,
     name: "Espresso",
-    fact: "Linea Classic S",
+    does: "Pull an espresso for each order",
+    kit: "Linea Classic S",
   },
   latte: {
-    tier: "task",
+    kind: "drink",
+    icon: Milk,
     name: "Caffe latte",
-    fact: "FR10 · steam wand",
+    does: "Steam the milk and pour a latte",
+    kit: "FR10 · steam wand",
   },
   "black-sesame": {
-    tier: "task",
+    kind: "drink",
+    icon: Blend,
     name: "Black sesame milk",
-    fact: "WSG60 · Vitamix · Severin",
+    does: "Grind, blend and serve twelve drinks",
+    kit: "WSG60 · Vitamix",
   },
   "ginger-tea": {
-    tier: "task",
+    kind: "drink",
+    icon: Leaf,
     name: "Ginger tea and milk tea",
-    fact: "FR10 · two pans",
+    does: "Make ginger tea and milk tea in two pans",
+    kit: "FR10 · two pans",
   },
   "financier-batter": {
-    tier: "task",
+    kind: "bake",
+    icon: CookingPot,
     name: "Financier batter",
-    fact: "Maruzen hob · Ohaus scale · Hobart HL200",
+    does: "Weigh and mix the batter",
+    kit: "Hob · scale · mixer",
   },
   "financier-bake": {
-    tier: "task",
+    kind: "bake",
+    icon: Flame,
     name: "Financier bake",
-    fact: "Matsunaga 8P · Maruzen MBCO-5E",
+    does: "Fill the moulds and bake a tray",
+    kit: "Matsunaga 8P",
   },
   "financier-pack": {
-    tier: "task",
+    kind: "bake",
+    icon: Gift,
     name: "Financier pack",
-    fact: "Wire grid · gift box",
+    does: "Cool the financiers and pack a gift box",
+    kit: "Wire grid",
   },
   "pastry-bench": {
-    tier: "task",
+    kind: "bake",
+    icon: Croissant,
     name: "Pie pastry",
-    fact: "Shortcrust · puff lid",
+    does: "Make shortcrust pies with a puff lid",
+  },
+  "rehearsal-production": {
+    kind: "robot",
+    icon: Bot,
+    name: "Robot tray rehearsal",
+    does: "A robot moves a tray from rack to rack",
+  },
+  "spanner-oven-cobot": {
+    kind: "robot",
+    icon: Wrench,
+    name: "Spanner-oven cobot (MBCO-4ME)",
+    does: "A robot moves a tray from oven to rack",
+    kit: "3 robot models",
+  },
+  "appliance-rehearsals": {
+    kind: "robot",
+    icon: Gauge,
+    name: "Appliance rehearsals",
+    does: "Practise doses and cup handling",
+    kit: "Linea · Eagle One",
   },
   "financier-morning": {
-    tier: "loop",
+    kind: "shift",
+    icon: Sunrise,
     tag: "Shift",
     name: "Financier morning",
-    fact: "Batter to vitrine refill",
+    does: "Batter to vitrine refill",
   },
   "active-production": {
-    tier: "loop",
+    kind: "shift",
+    icon: Repeat,
     tag: "Loop",
     name: "Financier batches with robot",
-    fact: "Batch A → Batch B → Batch C · robot handoffs",
+    does: "Three batches with robot handoffs",
   },
   "cafe-shift": {
-    tier: "loop",
+    kind: "shift",
+    icon: Store,
     tag: "Shift",
     name: "Café shift",
-    fact: "Financiers and espresso · 2 robots",
+    does: "Financiers and espresso · 2 robots",
   },
   "shared-runs": {
-    tier: "loop",
+    kind: "shift",
+    icon: FolderOpen,
     tag: "Saved",
     name: "Shared production runs",
-    fact: "Open or compare saved runs",
+    does: "Open or compare saved runs",
   },
 };
 
@@ -185,57 +228,61 @@ export function workspaceTitle(
 /** One row of the catalog: the workflow, a fact that the caller knows, and what the row opens. */
 export type CatalogRow = Readonly<{
   id: CatalogEntryId;
-  /** A fact from the loaded run, in place of the fixed one. */
+  /** A fact from the loaded run, in place of what the workflow does. */
   fact?: string;
   open(): void;
 }>;
 
 /**
- * The Workflow catalog: a filter for each tier with its count, on one row,
- * then a group for each tier shown: the tier's full name, then a framed list
- * of rows (a name, one fact and, in tier 3, a tag). All shows every group.
- * The Workflow panel of the floor plan and the production workspace share it.
+ * The Workflow catalog: a filter for each kind of workflow with its count, on
+ * one row, then a group for each kind shown: its name, then a framed list of
+ * rows. A row has a picture, the name, what the workflow does, and at its end
+ * the main equipment or, for a shift, a tag. All shows every group. The
+ * Workflow panel of the floor plan and the production workspace share it.
  */
 export function WorkflowCatalog(
   props: Readonly<{ rows: readonly CatalogRow[] }>,
 ): React.ReactNode {
-  const [tier, setTier] = React.useState<CatalogTier | "all">("all");
+  const [kind, setKind] = React.useState<CatalogKind | "all">("all");
   const headingPrefix = React.useId();
   return (
     <div className="workflow-catalog">
       <div
         className="workflow-catalog-filters"
         role="group"
-        aria-label="Workflow tiers"
+        aria-label="Workflow kinds"
       >
         <CatalogFilter
           label="All"
           count={props.rows.length}
-          pressed={tier === "all"}
-          select={() => setTier("all")}
+          pressed={kind === "all"}
+          select={() => setKind("all")}
         />
-        {TIERS.map((group) => (
-          <CatalogFilter
-            key={group.tier}
-            label={group.filter}
-            count={rowsOfTier(props.rows, group.tier).length}
-            pressed={tier === group.tier}
-            select={() => setTier(group.tier)}
-          />
-        ))}
+        {KINDS.map((group) => {
+          const count = rowsOfKind(props.rows, group.kind).length;
+          return count === 0 ? null : (
+            <CatalogFilter
+              key={group.kind}
+              label={group.label}
+              count={count}
+              pressed={kind === group.kind}
+              select={() => setKind(group.kind)}
+            />
+          );
+        })}
       </div>
-      {TIERS.filter((group) => tier === "all" || group.tier === tier).map(
+      {KINDS.filter((group) => kind === "all" || group.kind === kind).map(
         (group) => {
-          const rows = rowsOfTier(props.rows, group.tier);
+          const rows = rowsOfKind(props.rows, group.kind);
           if (rows.length === 0) return null;
-          const headingId = `${headingPrefix}-${group.tier}`;
+          const headingId = `${headingPrefix}-${group.kind}`;
           return (
             <section
-              key={group.tier}
+              key={group.kind}
               className="workflow-catalog-group"
               aria-labelledby={headingId}
             >
-              <h4 id={headingId}>{group.heading}</h4>
+              <h4 id={headingId}>{group.label}</h4>
               <CatalogRows rows={rows} />
             </section>
           );
@@ -245,11 +292,11 @@ export function WorkflowCatalog(
   );
 }
 
-function rowsOfTier(
+function rowsOfKind(
   rows: readonly CatalogRow[],
-  tier: CatalogTier,
+  kind: CatalogKind,
 ): readonly CatalogRow[] {
-  return rows.filter((row) => CATALOG[row.id].tier === tier);
+  return rows.filter((row) => CATALOG[row.id].kind === kind);
 }
 
 function CatalogFilter(
@@ -260,7 +307,7 @@ function CatalogFilter(
     select: () => void;
   }>,
 ): React.ReactNode {
-  // A screen reader hears "Tier 1 2 workflows", not "Tier 1 2".
+  // A screen reader hears "Drinks 6 workflows", not "Drinks 6".
   return (
     <button type="button" aria-pressed={props.pressed} onClick={props.select}>
       {props.label}{" "}
@@ -281,6 +328,7 @@ function CatalogRows(
     <ul className="workflow-catalog-rows">
       {props.rows.map((row) => {
         const entry = CATALOG[row.id];
+        const Icon = entry.icon;
         return (
           <li key={row.id}>
             <button
@@ -288,13 +336,24 @@ function CatalogRows(
               className="workflow-catalog-row"
               onClick={row.open}
             >
+              {/* The name comes first for a screen reader and for a journey
+                  that finds the row by the start of its name. */}
               <span className="workflow-catalog-name">
                 <strong>{entry.name}</strong>
-                <span>{row.fact ?? entry.fact}</span>
+                <span>{row.fact ?? entry.does}</span>
               </span>
-              {entry.tag === undefined ? null : (
+              <span
+                className="workflow-catalog-picture"
+                data-kind={entry.kind}
+                aria-hidden="true"
+              >
+                <Icon size={18} />
+              </span>
+              {entry.tag !== undefined ? (
                 <span className="workflow-catalog-tag">{entry.tag}</span>
-              )}
+              ) : entry.kit !== undefined ? (
+                <span className="workflow-catalog-kit">{entry.kit}</span>
+              ) : null}
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           </li>

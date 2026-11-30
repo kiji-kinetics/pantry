@@ -28,11 +28,12 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
 | `rehearsal`  | "Robot tray rehearsal"         | Named trays (A to P) with native operations on the shared cell                     |
 
 - The Workflow panel opens on the catalog (`workflow-catalog.tsx`): one row of
-  filters with counts ("All", "Tier 1", "Tier 2", "Tier 3"), then a group for each
-  tier under its full name ("Tier 1 · Actions", "Tier 2 · Recipe tasks", "Tier 3 ·
-  Loops and shifts"): a framed list with a row for each workflow, its name and one
-  fact. "All" shows the three groups; a tier filter shows that tier's group. A tier 3
-  row also has a tag (Loop, Shift or Saved), because the tier holds more than one
+  filters with counts ("All", "Drinks", "Bakes", "Robots", "Shifts"), then a
+  group for each kind under its name: a framed list with a row for each workflow.
+  A row has a picture, the name, one line that says what the workflow does, and at
+  its end the main equipment. "All" shows every group; a filter shows the group of
+  its kind. A row of "Shifts" has a tag in place of the equipment (Loop, Shift or
+  Saved), because the group holds more than one
   kind. The floor plan's panel and the production workspace share the catalog. A row
   opens its view. The production
   workspace's top bar shows the name of the view that its panel shows (a recipe form,
