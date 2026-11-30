@@ -535,8 +535,15 @@ export class ProductionWorkspace extends React.Component<
     this.mounted = false;
     this.generation++;
     this.unsubscribeTime?.();
-    this.scene.dispose();
+    // React can mount the same instance again (StrictMode does it at once in
+    // development); the next mount must load a new scene.
+    this.disposeScene();
     this.props.persistentOvenVisible(false);
+  }
+  /** Frees the scene; the next updateScene mounts a new one. */
+  disposeScene(): void {
+    this.scene.dispose();
+    this.sceneMounted = false;
   }
   update(patch: Partial<State>): void {
     this.props.changed(patch);

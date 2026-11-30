@@ -66,6 +66,14 @@ async function verifyRecordingRehearsalBrowser(page) {
     .locator(".production-browser-run p")
     .filter({ hasText: "Every native operation has a result" })
     .waitFor();
+  // A person sees the rehearsal in its scene; the scene must not stay
+  // "loading" (the workspace lost its scene when React mounted it again).
+  await waitForProductionScene(page);
+  const scene = await page
+    .locator(".production-scene")
+    .getAttribute("data-scene-status");
+  if (scene !== "ready")
+    throw new Error(`The rehearsal scene is ${scene}, not ready.`);
   await editInputs(page);
   const legends = await page
     .locator(".production-panel fieldset legend")
@@ -84,6 +92,7 @@ async function verifyRecordingRehearsalBrowser(page) {
       "Escape closes the setup panel",
       "a saved rehearsal run is redirected to Multi-tray rehearsal",
       "Rehearse this recording opens tray A with its results accepted",
+      "the rehearsal's production scene loads",
       "Back to examples returns to the viewer with the recording open",
     ],
   };
