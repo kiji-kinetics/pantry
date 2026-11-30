@@ -416,6 +416,9 @@ Work:
     ticket shows the subtotal with the count of items, the tax amount and the
     total; a tax that is added on top is in the total, with the rule that the
     engine quotes with (`@purin-labs/commerce-contracts/percentage-tax`).
+    The Portal part is in production since 2026-11-30. The commerce engine
+    release is not needed for it: the engine keeps the same rule, and only its
+    import moved.
   - Post-sale state: large `F-xxx` pickup code, one-tap **Hand over now** (for
     counter pastries) or **Send to queue** (for made-to-order drinks visible on
     `Order queue` and `/tv` pickup boards), **Print receipt**, and **New sale**.
