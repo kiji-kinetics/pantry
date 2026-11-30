@@ -1,4 +1,5 @@
 import React from "react";
+import { PantryMark } from "@purin-labs/ui/pantry-mark";
 
 type PublicDocument = "privacy" | "terms" | "deletion" | "contact";
 
@@ -87,12 +88,7 @@ function PublicDocumentHeader(props: {
         href="/docs/privacy"
         aria-label="Purin Pantry policies home"
       >
-        <img
-          src="/brand/pantry-mark-dark-32.png"
-          width="28"
-          height="28"
-          alt=""
-        />
+        <PantryMark className="public-doc-brand-mark" />
         <span>Purin Pantry</span>
       </a>
       <nav className="public-doc-nav" aria-label="Policies">

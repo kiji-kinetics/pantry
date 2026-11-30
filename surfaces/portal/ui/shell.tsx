@@ -60,6 +60,7 @@ import { useConsoleSidebarPreference } from "./use-console-sidebar-preference";
 import { ConsoleToolsProvider } from "@purin-labs/ui/console-tools";
 import type { ToolbarItem } from "@purin-labs/ui/overflow-toolbar";
 import { HoverLabel } from "@purin-labs/ui/hover-label";
+import { PantryMark } from "@purin-labs/ui/pantry-mark";
 import {
   AccountMenu,
   waitingRequestsText,
@@ -670,11 +671,7 @@ function PortalBrand(props: {
       aria-label="Purin Pantry organisations"
       inert={props.inert}
     >
-      <img
-        className="portal-brand-mark"
-        src="/brand/pantry-mark-dark-32.png"
-        alt=""
-      />
+      <PantryMark className="portal-brand-mark" />
       <span className="portal-brand-copy">Purin Pantry</span>
     </Link>
   );

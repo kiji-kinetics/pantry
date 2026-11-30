@@ -221,8 +221,9 @@ h1[tabindex="-1"]:focus {
   text-decoration: none;
 }
 
-.public-doc-brand img {
-  display: block;
+.public-doc-brand-mark {
+  width: 28px;
+  height: 28px;
 }
 
 .public-doc-nav,

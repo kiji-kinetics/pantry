@@ -9,12 +9,14 @@
 //         foundation/ui/purin-mark.css            the motion for the PurinMark component
 //         areas/integrations/server/control/routes/integrations/purin-icon.ts
 //                                                      the icon for the pages that the Worker serves
+//         apps/portal/public/brand/favicon.*, apple-touch-icon.png
+//                                                      the Portal's browser tab and home screen icons
 //
 // The PNG and ICO files need `sharp` (see icon-pack.mjs). If it is missing, run
 // with --no-png for the other files; the PNG and ICO files in the icon pack
 // then stay as they are.
 
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import prettier from "prettier";
@@ -27,6 +29,7 @@ const root = path.resolve(
 const logoDir = path.join(root, "docs/brand/purin-logo");
 const packDir = path.join(logoDir, "icon-pack");
 const uiDir = path.join(root, "foundation/ui");
+const portalBrandDir = path.join(root, "apps/portal/public/brand");
 const workerIconFile = path.join(
   root,
   "areas/integrations/server/control/routes/integrations/purin-icon.ts",
@@ -261,6 +264,15 @@ await writeIconPack({
   save,
   withPng,
 });
+
+/* ---------- Portal icons ---------- */
+// The Portal serves its own copy of the browser tab and home screen icons.
+// Without `sharp` the PNG and ICO files in the pack stay, so the copy works.
+for (const file of ["favicon.svg", "favicon.ico", "apple-touch-icon.png"]) {
+  const target = path.join(portalBrandDir, file);
+  await copyFile(path.join(packDir, file), target);
+  written.push(path.relative(root, target));
+}
 
 /* ---------- Portal component data ---------- */
 const generated =

@@ -297,9 +297,10 @@ by the owner's decision. Its model fails the macOS voice check of
 owner's first wake in production worked; no recording of real voices has scored it yet
 (`real-voices.py`).
 
-**The mark:** the Portal and the docs still show the goat mark (`pantry-mark-*`,
-`PantryMark`). Only the provider callback page shows the Purin cat. No feature uses the
-exported `PurinMark` and `PurinIcon`.
+**The mark:** the Portal shows the Purin cat. `PantryMark` draws `PurinMark` on the light
+theme and `PurinIcon` on the dark theme, and the browser tab shows the cat favicon. The
+provider callback page shows the cat icon. The documentation site (`apps/docs`) still
+shows the goat mark (`pantry-mark-*`).
 
 **Stored names renamed in November 2026:** the preference area `bakeryos` is `kitchen`
 (a global D1 patch moves the rows of `user_preferences`), the home view version

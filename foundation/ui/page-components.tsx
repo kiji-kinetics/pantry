@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
+import { PantryMark } from "./pantry-mark";
 
 export function PageHeader(props: {
   readonly title: string;
@@ -537,8 +538,8 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "builtin_commerce":
-      // The Pantry ram mark, same asset the console header uses.
-      return <img src="/brand/pantry-mark-dark-64.png" alt="" />;
+      // The Purin cat mark, as in the sidebar.
+      return <PantryMark />;
     case "codex":
       // OpenAI blossom sourced from developers.openai.com.
       return (

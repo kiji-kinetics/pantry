@@ -1,4 +1,13 @@
-/* Two class names outrank an avatar's own `> img { display: block }`. */
+/* A caller's class sets the size. Without one, the mark fills its box. The
+   `:where` keeps this rule below every caller's class. */
+:where(.pantry-mark) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  flex: none;
+}
+
+/* Two class names outrank a container's own `> svg { display: block }`. */
 .pantry-mark.pantry-mark-on-dark {
   display: none;
 }
