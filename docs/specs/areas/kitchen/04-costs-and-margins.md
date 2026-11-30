@@ -39,6 +39,12 @@ with the person's role checks and receipts. One deterministic engine in
 - The product drawer (`CostsBomDrawer`) shows the recipe bill of materials (BOM) of one
   product. It shows each line from the supplier pack to the unit cost, with a link to
   Kitchen › Recipes. The BOM lines are read-only on this page.
+- A product row shows the product's first photo, or a gradient from its name when the
+  product has no photo (`ProductThumb`). Kitchen › Recipes shows the same picture on a
+  recipe row: a recipe has no photo of its own, so it shows the photo of the product
+  that it makes.
+- The page uses the Portal page frame and the Portal colour tokens of the person's
+  theme: paper cards on the page ground.
 - The lots drawer (`CostsLotsDrawer`, a `SideDrawer`) shows the lots of one stock item,
   their invoice costs, the on-hand coverage, the lot variance and the price
   sensitivity. Its product rows open the Margins tab with that product.

@@ -670,9 +670,14 @@ export {
 } from "@purin-labs/commerce-contracts/records/api-bank-payouts";
 
 export {
+  attachFirstProductPhotos,
+  type ProductPhotoFile,
+} from "./product-photos.ts";
+export {
   PATISSERIE_ITEMS,
   PATISSERIE_SUPPLIES,
   configurePatisserieMenu,
   includeStorefrontTax,
+  patisserieProductId,
   patisserieRecipeId,
 } from "./patisserie-menu.ts";

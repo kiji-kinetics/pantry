@@ -154,7 +154,9 @@ export function commerceStatusChip(
 
 /**
  * Tone for the published status vocabularies in use today (export coordination
- * stages, replenishment lifecycle, priority). An unrecognised merchant-defined
+ * stages, replenishment lifecycle, priority, order lifecycle). An order in
+ * work is "info", a part-done order is "warning", a done order is "success",
+ * and a cancelled order stays neutral. An unrecognised merchant-defined
  * option stays neutral rather than guessing a severity.
  */
 function commerceStatusTone(optionId: string): StatusChipStatus["kind"] {
@@ -162,6 +164,7 @@ function commerceStatusTone(optionId: string): StatusChipStatus["kind"] {
     case "delivered":
     case "received":
     case "ready":
+    case "fulfilled":
       return "success";
     case "exception":
     case "late":
@@ -171,10 +174,14 @@ function commerceStatusTone(optionId: string): StatusChipStatus["kind"] {
     case "partial":
     case "needs_review":
     case "high":
+    case "partially_fulfilled":
       return "warning";
     case "in_transit":
     case "requested":
     case "expected":
+    case "pending_confirmation":
+    case "confirmed":
+    case "fulfillment_pending":
       return "info";
     default:
       return "neutral";

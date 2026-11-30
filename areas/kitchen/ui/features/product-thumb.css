@@ -1,0 +1,42 @@
+/* The picture of one product in a Kitchen list: a photo, or a gradient orb
+   when the product has no photo. */
+.product-thumb {
+  --product-thumb-size: 30px;
+  --product-thumb-radius: 7px;
+  display: block;
+  flex-shrink: 0;
+  inline-size: var(--product-thumb-size);
+  block-size: var(--product-thumb-size);
+  border-radius: var(--product-thumb-radius);
+  background: var(--surface);
+  object-fit: cover;
+  /* A photo paints over an inset shadow, so an outline draws its edge. */
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+[data-portal-theme="dark"] .product-thumb {
+  outline-color: oklch(1 0 0 / 0.1);
+}
+
+.product-thumb[data-size="row"] {
+  --product-thumb-size: 44px;
+  --product-thumb-radius: 10px;
+}
+
+.product-thumb-orb {
+  position: relative;
+  border-radius: 999px;
+}
+
+.product-thumb-orb::after {
+  content: "";
+  position: absolute;
+  inset: 10%;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 30% 28%,
+    rgba(255, 255, 255, 0.56),
+    transparent 62%
+  );
+}

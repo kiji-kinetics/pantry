@@ -30,7 +30,8 @@ import {
  *   ?page=menus&scenario=start   a shop with no board: the start screen
  *   ?page=menus&tab=items  or &tab=screens: a sheet over the canvas
  *   ?page=order-queue
- *   ?page=register         &sale=card or &sale=cash: a paid sale
+ *   ?page=register         &sale=card or &sale=cash: a paid sale;
+ *                          &pay=none: cash off and no terminal
  *   ?page=terminals        &counterSale=card: one counter sale below;
  *                          &scenario=… (see cafe-preview-terminals.ts)
  */
@@ -44,6 +45,7 @@ type CafePage = (typeof PAGES)[number];
 const page: CafePage =
   PAGES.find((candidate) => candidate === query.get("page")) ?? "menus";
 const noBoards = query.get("scenario") === "start";
+const noPayment = query.get("pay") === "none";
 const ORGANISATION = "organisation_cafe_preview";
 const NOW = Date.now();
 const minutesAgo = (minutes: number): string =>
@@ -251,6 +253,20 @@ function soldOut(): unknown {
   };
 }
 
+/** A counter with no terminal, as `?pay=none` shows it. */
+const NO_TERMINAL = {
+  assigned: false,
+  provider: null,
+  assignmentRevision: null,
+  targetKind: null,
+  deviceId: null,
+  gatewayId: null,
+  deviceSourceKey: null,
+  ready: false,
+  blockedReason: null,
+  supportedMethods: [],
+} as const;
+
 function registerSnapshot(): unknown {
   const entry = (
     id: string,
@@ -304,7 +320,7 @@ function registerSnapshot(): unknown {
       policy: {
         revision: 2,
         currency: "JPY",
-        cashEnabled: true,
+        cashEnabled: !noPayment,
         catalogScope: {
           kind: "published_menu",
           menuId: "menu_cafe_main",
@@ -336,23 +352,26 @@ function registerSnapshot(): unknown {
               entry("item_pain", "Pain au chocolat", "pastries"),
               entry("item_financier", "Brown butter financier", "pastries"),
               entry("item_canele", "Canelé", "pastries"),
+              entry("item_apple", "Apple cinnamon hotcake financier", "pastries"),
             ],
           },
         ],
       },
-      terminal: {
-        assigned: true,
-        provider: "square_terminal",
-        assignmentRevision: 1,
-        targetKind: "paired_physical",
-        deviceId: "device_front",
-        gatewayId: null,
-        deviceSourceKey: null,
-        ready: true,
-        blockedReason: null,
-        supportedMethods: ["card", "felica", "qr_code"],
-      },
-      openQueueCount: 4,
+      terminal: noPayment
+        ? NO_TERMINAL
+        : {
+            assigned: true,
+            provider: "square_terminal",
+            assignmentRevision: 1,
+            targetKind: "paired_physical",
+            deviceId: "device_front",
+            gatewayId: null,
+            deviceSourceKey: null,
+            ready: true,
+            blockedReason: null,
+            supportedMethods: ["card", "felica", "qr_code"],
+          },
+      openQueueCount: noPayment ? 0 : 4,
       openOrders: [],
     },
   };

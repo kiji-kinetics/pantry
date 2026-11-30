@@ -12,7 +12,7 @@ import {
 } from "@purin-labs/ui/formatting";
 import { SideDrawer } from "@purin-labs/ui/index";
 import { formatCostQuantity } from "./api";
-import { ProductOrb } from "./costs-ui";
+import { ProductThumb } from "../product-thumb";
 
 export function CostsBomDrawer(
   props: Readonly<{
@@ -70,7 +70,7 @@ export function CostsBomDrawer(
       className="costs-bom-side-drawer"
       title={
         <span className="costs-bom-head-lead">
-          <ProductOrb
+          <ProductThumb
             title={product.productTitle}
             imageUrl={product.imageUrl}
           />

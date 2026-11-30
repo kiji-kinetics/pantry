@@ -139,7 +139,8 @@ import {
   peerCellStyle,
   type PresenceIndex,
 } from "./costs-sheet-presence";
-import { CostsAssumptionsPopover, CostsKpiStrip, ProductOrb } from "./costs-ui";
+import { CostsAssumptionsPopover, CostsKpiStrip } from "./costs-ui";
+import { ProductThumb } from "../product-thumb";
 import "./styles.css";
 import type { Variant } from "@purin-labs/type-utils";
 
@@ -2154,7 +2155,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                 });
               }}
             >
-              <ProductOrb title={row.productTitle} imageUrl={row.imageUrl} />
+              <ProductThumb title={row.productTitle} imageUrl={row.imageUrl} />
               <div className="costs-product-meta">
                 <span className="costs-product-title">{row.productTitle}</span>
                 <span className="costs-product-sub">{meta}</span>
@@ -2611,7 +2612,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
               : `${formatSectionName(row.productType)} · to order`;
           return (
             <div className="costs-product-cell">
-              <ProductOrb title={row.productTitle} imageUrl={row.imageUrl} />
+              <ProductThumb title={row.productTitle} imageUrl={row.imageUrl} />
               <div className="costs-product-meta">
                 <span className="costs-product-title">{row.productTitle}</span>
                 <span className="costs-product-sub">{sub}</span>

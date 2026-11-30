@@ -145,7 +145,7 @@ function pageContent(name: PreviewPage): React.ReactNode {
 function KitchenPreview(): React.ReactNode {
   return (
     <div className="portal-shell portal-shell-workspace">
-      <main className="portal-main">
+      <main className="portal-main" data-page={page}>
         <div className="portal-main-inner">
           <WorkspacePageHeading
             workspace={{
