@@ -3,7 +3,10 @@ import {
   COLLABORATION_PONG,
 } from "@purin-labs/collaboration";
 import { MenuBoardDoc } from "@purin-labs/menu-board-crdt";
-import { menuBoardStartStyle } from "@purin-labs/menu-board-crdt/board";
+import {
+  menuBoardStartStyle,
+  type MenuBoardDesign,
+} from "@purin-labs/menu-board-crdt/board";
 import {
   encodeMenuBoardServerMessage,
   parseMenuBoardClientMessage,
@@ -104,16 +107,27 @@ function menuDocument(): MenuDraftDoc {
   return created.value;
 }
 
-function boardDocument(title: string, menu: MenuDraftSnapshot): MenuBoardDoc {
+/** The designed menu that each preview board starts from. */
+const BOARD_DESIGNS: Readonly<Record<string, MenuBoardDesign>> = {
+  board_pickup: "matcha_bar",
+  board_weekend: "bakery_counter",
+  board_autumn: "bakery_counter",
+};
+
+function boardDocument(
+  title: string,
+  menu: MenuDraftSnapshot,
+  design: MenuBoardDesign = "espresso_bar",
+): MenuBoardDoc {
   const created = MenuBoardDoc.create(title, "canvas_landscape");
   if (!created.ok) throw new Error("The preview board could not be made.");
-  const style = menuBoardStartStyle("espresso_bar");
+  const style = menuBoardStartStyle(design);
   if (style !== null) created.value.setStyle(style);
   for (const element of templateElements(
     title,
     "canvas_landscape",
     menu,
-    "espresso_bar",
+    design,
   ))
     created.value.addElement(element);
   return created.value;
@@ -198,9 +212,29 @@ function menuRoom(): Room {
 
 const boards = new Map<string, MenuBoardDoc>();
 
-function boardRoom(boardId: string, title: string): Room {
-  const document = boards.get(boardId) ?? boardDocument(title, menu.read());
+function previewBoard(boardId: string, title: string): MenuBoardDoc {
+  const document =
+    boards.get(boardId) ??
+    boardDocument(title, menu.read(), BOARD_DESIGNS[boardId]);
   boards.set(boardId, document);
+  return document;
+}
+
+/** What the picture route answers for the board gallery. */
+export function previewBoardPicture(boardId: string, title: string): unknown {
+  const board = previewBoard(boardId, title).read();
+  return {
+    boardId,
+    documentRevision: 4,
+    title: board.title,
+    layout: board.layout,
+    style: board.style,
+    elements: board.elements,
+  };
+}
+
+function boardRoom(boardId: string, title: string): Room {
+  const document = previewBoard(boardId, title);
   const room = {
     revision: 4,
     receive(socket: PreviewSocket, frame: string): void {

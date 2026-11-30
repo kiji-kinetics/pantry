@@ -58,10 +58,10 @@ export function BoardHistoryPanel(props: Readonly<{
     return false;
   };
   const versions = history.kind === "ready" ? history.versions : [];
-  return <aside className="menu-boards-drawer menu-board-history" aria-label="Board history">
+  return <aside className="menu-boards-drawer menu-board-history" aria-label="Menu history">
     <header>
       <div>
-        <span>Board</span>
+        <span>Menu</span>
         <h3>History</h3>
       </div>
       <button type="button" className="secondary" onClick={props.onClose}>Done</button>
@@ -120,7 +120,7 @@ function versionName(version: MenuBoardVersionSummary): string {
     case "published":
       return `Published: ${version.label}`;
     case "created":
-      return "Board made";
+      return "Menu made";
     case "before_restore":
       return "Before a restore";
     case "auto":

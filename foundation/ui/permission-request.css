@@ -134,6 +134,12 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   object-fit: cover;
 }
 
+/* The bare cat mark sits inside the tile; its cream icon fills the tile. */
+.permission-request-avatar > .pantry-mark-on-light {
+  width: 64%;
+  height: 64%;
+}
+
 .permission-request-connector {
   display: grid;
   place-items: center;

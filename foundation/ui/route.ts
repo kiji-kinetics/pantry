@@ -1,40 +1,12 @@
 import type { FileContextProvider } from "@purin-labs/contracts";
 import { assertNever } from "@purin-labs/std";
-import { surfaceAreaTitle } from "@purin-labs/control-api";
+import {
+  PORTAL_PAGE_LABELS,
+  surfaceAreaTitle,
+  type PortalPage,
+} from "@purin-labs/control-api";
 
-export type WorkspaceDetailPage =
-  | "overview"
-  | "chat"
-  | "inbox"
-  | "checkout"
-  | "products"
-  | "menus"
-  | "order-queue"
-  | "register"
-  | "terminals"
-  | "recipes"
-  | "costs"
-  | "inventory"
-  | "production-requests"
-  | "orders"
-  | "payments"
-  | "payouts"
-  | "suppliers"
-  | "workflow-simulator"
-  | "devices"
-  | "bakes"
-  | "agents"
-  | "brain"
-  | "knowledge"
-  | "activity"
-  | "tests"
-  | "integrations"
-  | "vault"
-  | "api-keys"
-  | "jev"
-  | "billing"
-  | "access"
-  | "settings";
+export type WorkspaceDetailPage = PortalPage;
 
 /** The surface area of a page: where a chat or an agent action took place. */
 export type WorkspaceNavigationGroupName =
@@ -86,13 +58,16 @@ export type WorkspaceNavigationEntry = {
 
 /**
  * One group of sidebar entries. Every group has a name; the sidebar shows the
- * name as a heading only when the group is `headed`.
+ * name as a heading only when the group is `headed`. A group holds its
+ * entries in sets, one set for each job; a thin line separates two sets.
+ * A set of one entry between two lines reads as a stray row: a group with
+ * more than one set gives each set two entries or more.
  */
 type WorkspaceNavigationSection = {
   readonly id: string;
   readonly label: string;
   readonly headed: boolean;
-  readonly entries: readonly WorkspaceNavigationEntry[];
+  readonly sets: readonly (readonly WorkspaceNavigationEntry[])[];
 };
 
 const WORKSPACE_PAGE_DESCRIPTORS: Record<
@@ -102,7 +77,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   overview: {
     page: "overview",
     segment: "",
-    navigationLabel: "Today",
+    navigationLabel: PORTAL_PAGE_LABELS.overview,
     title: "Today",
     description: "See what to bake, order and pack today, and what went wrong.",
     titleOnly: true,
@@ -112,7 +87,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   chat: {
     page: "chat",
     segment: "chat",
-    navigationLabel: "Chat",
+    navigationLabel: PORTAL_PAGE_LABELS.chat,
     title: "Chat",
     description: "Talk to your connected AI and connect the apps you need.",
     group: "Workspace",
@@ -121,7 +96,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   inbox: {
     page: "inbox",
     segment: "inbox",
-    navigationLabel: "Inbox",
+    navigationLabel: PORTAL_PAGE_LABELS.inbox,
     title: "Inbox",
     description: "Read your connected mail in the workspace.",
     group: "Workspace",
@@ -130,7 +105,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   checkout: {
     page: "checkout",
     segment: "checkout",
-    navigationLabel: "Checkout",
+    navigationLabel: PORTAL_PAGE_LABELS.checkout,
     title: "Checkout",
     description: "How do customers buy from this storefront?",
     group: "commerce",
@@ -139,7 +114,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   products: {
     page: "products",
     segment: "products",
-    navigationLabel: "Products",
+    navigationLabel: PORTAL_PAGE_LABELS.products,
     title: "Products",
     description:
       "Manage products for sale online and review finished-product availability.",
@@ -157,7 +132,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   menus: {
     page: "menus",
     segment: "menus",
-    navigationLabel: "Menus",
+    navigationLabel: PORTAL_PAGE_LABELS.menus,
     title: "Menus",
     description: "Build and review the menu for in-store service.",
     titleOnly: true,
@@ -167,7 +142,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   "order-queue": {
     page: "order-queue",
     segment: "order-queue",
-    navigationLabel: "Order queue",
+    navigationLabel: PORTAL_PAGE_LABELS["order-queue"],
     title: "Order queue",
     description: "Prepare open orders, mark them ready and hand them over.",
     titleOnly: true,
@@ -177,7 +152,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   register: {
     page: "register",
     segment: "register",
-    navigationLabel: "Register",
+    navigationLabel: PORTAL_PAGE_LABELS.register,
     title: "Register",
     description:
       "Ring up counter orders from the published menu and take cash or terminal payments.",
@@ -188,7 +163,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   terminals: {
     page: "terminals",
     segment: "terminals",
-    navigationLabel: "Counters & payments",
+    navigationLabel: PORTAL_PAGE_LABELS.terminals,
     title: "Counters & payments",
     description: "Manage in-store payment terminals and card-present payments.",
     titleOnly: true,
@@ -198,7 +173,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   recipes: {
     page: "recipes",
     segment: "recipes",
-    navigationLabel: "Recipes",
+    navigationLabel: PORTAL_PAGE_LABELS.recipes,
     title: "Recipes",
     description:
       "Browse recipes, set ingredient quantities, and define each batch yield.",
@@ -209,7 +184,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   costs: {
     page: "costs",
     segment: "costs",
-    navigationLabel: "Costs & margins",
+    navigationLabel: PORTAL_PAGE_LABELS.costs,
     title: "Costs & margins",
     description:
       "Model daily production batches, supplier pack prices, waste, and net product margins.",
@@ -220,7 +195,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   inventory: {
     page: "inventory",
     segment: "inventory",
-    navigationLabel: "Ingredients & supplies",
+    navigationLabel: PORTAL_PAGE_LABELS.inventory,
     title: "Ingredients & supplies",
     description:
       "See what’s available, what’s running low, and what needs replenishing.",
@@ -231,7 +206,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   payouts: {
     page: "payouts",
     segment: "payouts",
-    navigationLabel: "Payouts",
+    navigationLabel: PORTAL_PAGE_LABELS.payouts,
     title: "Payouts",
     description: "When your card sales reach the bank.",
     group: "commerce",
@@ -240,7 +215,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   payments: {
     page: "payments",
     segment: "payments",
-    navigationLabel: "Payments",
+    navigationLabel: PORTAL_PAGE_LABELS.payments,
     title: "Payments",
     description: "Card payments, and whether a declined buyer paid later.",
     group: "commerce",
@@ -249,7 +224,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   orders: {
     page: "orders",
     segment: "orders",
-    navigationLabel: "Orders",
+    navigationLabel: PORTAL_PAGE_LABELS.orders,
     title: "Orders",
     description:
       "Track payment, fulfillment, and problems for customer orders.",
@@ -267,7 +242,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   suppliers: {
     page: "suppliers",
     segment: "suppliers",
-    navigationLabel: "Purchasing",
+    navigationLabel: PORTAL_PAGE_LABELS.suppliers,
     title: "Purchasing",
     description:
       "Manage suppliers, supplied items, and purchasing work for low stock.",
@@ -285,7 +260,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   "production-requests": {
     page: "production-requests",
     segment: "production-requests",
-    navigationLabel: "Production requests",
+    navigationLabel: PORTAL_PAGE_LABELS["production-requests"],
     title: "Production requests",
     description:
       "Accept and schedule product demand and review confirmed output.",
@@ -296,7 +271,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   "workflow-simulator": {
     page: "workflow-simulator",
     segment: "workflow-simulator",
-    navigationLabel: "Simulator",
+    navigationLabel: PORTAL_PAGE_LABELS["workflow-simulator"],
     title: "Simulator",
     description:
       "Replay a bakery shift, inspect resource queues, and compare an oven outage.",
@@ -307,7 +282,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   devices: {
     page: "devices",
     segment: "devices",
-    navigationLabel: "Devices",
+    navigationLabel: PORTAL_PAGE_LABELS.devices,
     title: "Devices",
     description: "See each device in the shop and which ones need attention.",
     titleOnly: true,
@@ -317,7 +292,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   bakes: {
     page: "bakes",
     segment: "bakes",
-    navigationLabel: "Bakes",
+    navigationLabel: PORTAL_PAGE_LABELS.bakes,
     title: "Bakes",
     description:
       "See how many pieces to bake and record each bake. Set the counter stock level of each fresh product, and decide the bake proposals.",
@@ -328,7 +303,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   agents: {
     page: "agents",
     segment: "agents",
-    navigationLabel: "Agents",
+    navigationLabel: PORTAL_PAGE_LABELS.agents,
     title: "Agents",
     description:
       "Delegate café work. Choose when agents run and which actions need your approval.",
@@ -338,7 +313,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   integrations: {
     page: "integrations",
     segment: "integrations",
-    navigationLabel: "Integrations",
+    navigationLabel: PORTAL_PAGE_LABELS.integrations,
     title: "Integrations",
     description: "Connect the apps your shop uses.",
     group: "Settings",
@@ -347,7 +322,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   vault: {
     page: "vault",
     segment: "vault",
-    navigationLabel: "Vault",
+    navigationLabel: PORTAL_PAGE_LABELS.vault,
     title: "Vault",
     description:
       "Logins and contact info for agents. Agents never see a saved password.",
@@ -357,7 +332,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   "api-keys": {
     page: "api-keys",
     segment: "api-keys",
-    navigationLabel: "API keys",
+    navigationLabel: PORTAL_PAGE_LABELS["api-keys"],
     title: "API keys",
     description: "Keys for your own systems. Each change records its key.",
     group: "Settings",
@@ -366,7 +341,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   jev: {
     page: "jev",
     segment: "jev",
-    navigationLabel: "Jev",
+    navigationLabel: PORTAL_PAGE_LABELS.jev,
     title: "Jev",
     description:
       "Choose which Purin Pantry features may send data to TypeSafe Jev.",
@@ -376,7 +351,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   billing: {
     page: "billing",
     segment: "billing",
-    navigationLabel: "Billing",
+    navigationLabel: PORTAL_PAGE_LABELS.billing,
     title: "Billing",
     description:
       "See the Jev use of this month, paid use and the monthly spending limit.",
@@ -387,7 +362,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   brain: {
     page: "brain",
     segment: "brain",
-    navigationLabel: "Brain",
+    navigationLabel: PORTAL_PAGE_LABELS.brain,
     title: "Brain",
     description:
       "Review what the agents have learned and decide what they may use.",
@@ -397,7 +372,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   knowledge: {
     page: "knowledge",
     segment: "knowledge",
-    navigationLabel: "Knowledge",
+    navigationLabel: PORTAL_PAGE_LABELS.knowledge,
     title: "Knowledge",
     description:
       "Review what the agents have learned and decide what they may use.",
@@ -407,7 +382,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   activity: {
     page: "activity",
     segment: "activity",
-    navigationLabel: "Activity",
+    navigationLabel: PORTAL_PAGE_LABELS.activity,
     title: "Activity",
     description: "See what the agents did in each case, step by step.",
     group: "Agents",
@@ -416,7 +391,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   tests: {
     page: "tests",
     segment: "tests",
-    navigationLabel: "Tests",
+    navigationLabel: PORTAL_PAGE_LABELS.tests,
     title: "Tests",
     description: "Check that the agents still give the right answers.",
     group: "Agents",
@@ -425,7 +400,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   access: {
     page: "access",
     segment: "access",
-    navigationLabel: "Access and data flow",
+    navigationLabel: PORTAL_PAGE_LABELS.access,
     title: "Access and data flow",
     description:
       "Choose who can use your connected data and where it can be shared.",
@@ -435,7 +410,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   settings: {
     page: "settings",
     segment: "settings",
-    navigationLabel: "Workspace settings",
+    navigationLabel: PORTAL_PAGE_LABELS.settings,
     title: "Workspace settings",
     description: "Manage members, roles, and workspace access.",
     titleOnly: true,
@@ -470,106 +445,119 @@ const WORKSPACE_ROUTE_PATTERN = buildWorkspaceRoutePattern(
 
 /**
  * The sidebar: Today, the pages of the shop under "Pantry", the simulation
- * and the devices under "Gantry", then the pages around them. Every page of
- * the Portal that a person opens from the sidebar is in one entry. The
- * `group` of a page descriptor is its surface area, not its entry.
+ * and the devices under "Gantry", then the pages around them. "Pantry" has
+ * two sets: the work of the day (what people order and what the shop still
+ * makes), then what the shop sells and holds (the menu, the products and
+ * their stock). Every page of the
+ * Portal that a person opens from the sidebar is in one entry. The `group`
+ * of a page descriptor is its surface area, not its entry.
  */
 export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
   {
     id: "today",
     label: "Today",
     headed: false,
-    entries: [
-      { id: "today", label: "Today", icon: "overview", pages: ["overview"] },
+    sets: [
+      [{ id: "today", label: "Today", icon: "overview", pages: ["overview"] }],
     ],
   },
   {
     id: "pantry",
     label: "Pantry",
     headed: true,
-    entries: [
-      {
-        id: "orders",
-        label: "Orders",
-        icon: "orders",
-        pages: ["orders", "order-queue", "payments", "payouts"],
-      },
-      {
-        id: "register",
-        label: "Register",
-        icon: "register",
-        pages: ["register"],
-      },
-      { id: "menus", label: "Menus", icon: "menus", pages: ["menus"] },
-      {
-        id: "products",
-        label: "Products",
-        icon: "products",
-        pages: ["products", "recipes", "costs"],
-      },
-      {
-        id: "kitchen",
-        label: "Kitchen",
-        icon: "bakes",
-        pages: ["bakes", "production-requests"],
-      },
-      {
-        id: "stock",
-        label: "Stock",
-        icon: "inventory",
-        pages: ["inventory", "suppliers"],
-      },
+    sets: [
+      [
+        {
+          id: "orders",
+          label: "Orders",
+          icon: "orders",
+          pages: ["orders", "order-queue", "payments", "payouts"],
+        },
+        {
+          id: "register",
+          label: "Register",
+          icon: "register",
+          pages: ["register"],
+        },
+        { id: "bakes", label: "Bakes", icon: "bakes", pages: ["bakes"] },
+      ],
+      [
+        { id: "menus", label: "Menus", icon: "menus", pages: ["menus"] },
+        {
+          id: "products",
+          label: "Products",
+          icon: "products",
+          pages: ["products", "recipes", "costs"],
+        },
+        // A production request asks for a batch of a product for stock, as
+        // a purchase asks for supplies: both are tabs of Stock.
+        {
+          id: "stock",
+          label: "Stock",
+          icon: "inventory",
+          pages: ["inventory", "suppliers", "production-requests"],
+        },
+      ],
     ],
   },
   {
     id: "gantry",
     label: "Gantry",
     headed: true,
-    entries: [
-      {
-        id: "simulator",
-        label: "Simulator",
-        icon: "workflow-simulator",
-        pages: ["workflow-simulator"],
-      },
-      { id: "devices", label: "Devices", icon: "devices", pages: ["devices"] },
+    sets: [
+      [
+        {
+          id: "simulator",
+          label: "Simulator",
+          icon: "workflow-simulator",
+          pages: ["workflow-simulator"],
+        },
+        {
+          id: "devices",
+          label: "Devices",
+          icon: "devices",
+          pages: ["devices"],
+        },
+      ],
     ],
   },
   {
     id: "workspace",
     label: "Workspace",
     headed: false,
-    entries: [
-      { id: "inbox", label: "Inbox", icon: "inbox", pages: ["inbox"] },
-      {
-        id: "agents",
-        label: "Agents",
-        icon: "agents",
-        pages: ["agents", "knowledge"],
-      },
-      {
-        id: "settings",
-        label: "Settings",
-        icon: "settings",
-        pages: [
-          "integrations",
-          "checkout",
-          "terminals",
-          "vault",
-          "api-keys",
-          "jev",
-          "billing",
-          "access",
-          "settings",
-        ],
-      },
+    sets: [
+      [
+        { id: "inbox", label: "Inbox", icon: "inbox", pages: ["inbox"] },
+        {
+          id: "agents",
+          label: "Agents",
+          icon: "agents",
+          pages: ["agents", "knowledge"],
+        },
+        {
+          id: "settings",
+          label: "Settings",
+          icon: "settings",
+          pages: [
+            "integrations",
+            "checkout",
+            "terminals",
+            "vault",
+            "api-keys",
+            "jev",
+            "billing",
+            "access",
+            "settings",
+          ],
+        },
+      ],
     ],
   },
 ];
 
 /** Every sidebar entry, in the order of the sidebar. */
 export const WORKSPACE_NAVIGATION_ENTRIES: readonly WorkspaceNavigationEntry[] =
-  WORKSPACE_NAVIGATION.flatMap((section) => section.entries);
+  WORKSPACE_NAVIGATION.flatMap((section) => section.sets.flat());
 
 /** The sidebar entry that holds a page; null for a page outside the sidebar. */
 export function workspaceNavigationEntry(

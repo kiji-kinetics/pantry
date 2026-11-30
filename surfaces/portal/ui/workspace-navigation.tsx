@@ -22,7 +22,7 @@ import {
  */
 
 type Attention = NonNullable<
-  ConsoleSidebarNavigationGroup["items"][number]["attention"]
+  ConsoleSidebarNavigationGroup["sets"][number][number]["attention"]
 >;
 
 /** What waits behind a page, shown on its sidebar entry and on its tab. */
@@ -68,18 +68,23 @@ export function workspaceSidebarGroups(
     id: section.id,
     label: section.label,
     headed: section.headed,
-    items: section.entries.map((entry) => ({
-      id: entry.id,
-      label: entry.label,
-      to: workspacePagePath(
-        workspace.organisationHandle,
-        workspace.workspaceHandle,
-        entry.pages[0],
-      ),
-      icon: workspaceNavigationIcon(entry.icon),
-      status: entry === activeEntry ? "active" : "available",
-      attention: entryAttention(entry, attention),
-    })),
+    sets: section.sets.map((entries) =>
+      entries.map((entry) => ({
+        id: entry.id,
+        label: entry.label,
+        to: workspacePagePath(
+          workspace.organisationHandle,
+          workspace.workspaceHandle,
+          entry.pages[0],
+        ),
+        icon: workspaceNavigationIcon(entry.icon),
+        status: entry === activeEntry ? "active" : "available",
+        // The label of an agent's navigation shows on the entry of the page
+        // that it opened (`surfaceCommandTarget`).
+        surfaceTarget: `nav:${entry === activeEntry && activePage !== null ? activePage : entry.pages[0]}`,
+        attention: entryAttention(entry, attention),
+      })),
+    ),
   }));
 }
 

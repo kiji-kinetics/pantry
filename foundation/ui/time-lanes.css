@@ -493,6 +493,38 @@
   gap: var(--pantry-space-4);
 }
 
+/* The view of a period: what needs attention, the timeline and its notes. */
+.time-lanes-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pantry-space-4);
+}
+
+/* While the next period loads, the view of the period before stays. It dims
+   only when the read takes longer than a moment, so a quick read or a kept
+   answer changes the view with no flash. The new view comes back at once. */
+.time-lanes-view,
+.time-lanes-summary {
+  transition: opacity 120ms ease-out;
+}
+
+.time-lanes-view[data-waiting],
+.time-lanes-summary[data-waiting] {
+  opacity: 0.45;
+  transition-delay: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .time-lanes-view,
+  .time-lanes-summary {
+    transition-duration: 0s;
+  }
+
+  .time-lanes-spans button:not(:where(.pantry-select-trigger)) {
+    transition: none;
+  }
+}
+
 .time-lanes-toolbar {
   container-type: inline-size;
   display: flex;
@@ -513,6 +545,8 @@
   box-shadow: var(--pantry-button-ring);
 }
 
+/* The pressed span changes as fast as a page tab does: a slower fade leaves
+   two half-pressed spans on screen while a person steps through them. */
 .time-lanes-spans button:not(:where(.pantry-select-trigger)) {
   min-height: var(--lanes-control-inner);
   padding: 0 var(--pantry-space-3);
@@ -522,6 +556,9 @@
   color: var(--ink-2);
   font-weight: 500;
   box-shadow: none;
+  transition:
+    background-color 75ms ease-out,
+    color 75ms ease-out;
 }
 
 .time-lanes-spans button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {

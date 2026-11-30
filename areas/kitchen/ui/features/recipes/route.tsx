@@ -23,7 +23,7 @@ import {
 import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
 import { SideDrawer } from "@purin-labs/ui/index";
 import { RecipeEditor } from "./editor";
-import { ProductThumb } from "../product-thumb";
+import { ProductThumb } from "@purin-labs/ui/index";
 import "./styles.css";
 import type { Variant } from "@purin-labs/type-utils";
 

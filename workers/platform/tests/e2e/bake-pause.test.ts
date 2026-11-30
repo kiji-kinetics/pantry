@@ -333,7 +333,7 @@ it(
     network.use(
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        replyToModel.bind(null, journey, agentScripts),
+        replyToModel.bind(null, journey, agentScripts.bind(null, journey)),
       ),
     );
     const kitchen = await equipCobotKitchen({

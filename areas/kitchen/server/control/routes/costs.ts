@@ -4,13 +4,19 @@ import {
   parseSupplyCostWrite,
   type CostsSheetSaved,
 } from "@purin-labs/kitchen-control-api";
-import { readCostsOverview } from "../../cost-commands";
 import {
-  saveCostsSheet,
   saveLotCost,
   saveSupplyCost,
   type CostsSaveRefusal,
 } from "../../costs-sheet-save";
+import {
+  readCostsPage,
+  runCostsGoogleSheetAction,
+  saveCostsSheetAndPushGoogleSheet,
+  type CostsGoogleSheetAction,
+  type CostsGoogleSheetContext,
+  type CostsGoogleSheetSyncError,
+} from "../../costs-google-sheets/sync";
 import { controlSessionCostsSheetSettlement } from "../../costs-sheet-settlement";
 import type { Env } from "@purin-labs/kernel/env";
 import { createCommerceEntityPlaneClient } from "@purin-labs/area-commerce-contract/server/client";
@@ -54,27 +60,61 @@ export async function handleCosts(
   }
 
   if (request.method === "GET") {
-    const overview = await readCostsOverview({
-      adminClient: access.value.client,
-      entityPlaneClient,
-      organisationId: String(access.value.authorized.organisationId),
-      merchantId: access.value.binding.merchantId,
-      nowMs: Date.now(),
-      db: regionalDb,
-      canEditPrices,
-      commerceBaseUrl: env.COMMERCE_BASE_URL,
+    const page = await readCostsPage({
+      env,
+      scope: access.value.authorized.executionScope,
+      overview: {
+        adminClient: access.value.client,
+        entityPlaneClient,
+        organisationId: String(access.value.authorized.organisationId),
+        merchantId: access.value.binding.merchantId,
+        nowMs: Date.now(),
+        db: regionalDb,
+        canEditPrices,
+        commerceBaseUrl: env.COMMERCE_BASE_URL,
+      },
     });
-    if (!overview.ok) {
-      return overview.error.code === "commerce_scope_mismatch"
-        ? controlError("commerce_scope_mismatch", 502)
-        : controlError("commerce_unavailable", 503);
-    }
-    return controlJson(overview.value);
+    return page.ok ? controlJson(page.value) : sheetsErrorResponse(page.error);
   }
 
   const body = await readJsonRecord(request);
   if (!body.ok) {
     return controlError("supply_cost_invalid", 422);
+  }
+
+  const sheetAction = parseGoogleSheetAction(body.value);
+  if (sheetAction !== null) {
+    const mutation = await resolveInventoryMutation(
+      request,
+      env,
+      access.value,
+      body.value,
+      `costs.${sheetAction.kind}`,
+    );
+    if (!mutation.ok) {
+      return mutation.response;
+    }
+    const session = mutation.value.authorized.authenticated.session;
+    const nowMs = Date.now();
+    const ran = await runCostsGoogleSheetAction(
+      sheetContext(env, mutation.value, entityPlaneClient, canEditPrices),
+      sheetAction.kind === "google_sheets_pull"
+        ? {
+            kind: "google_sheets_pull",
+            origin: {
+              kind: "control_session",
+              controlSessionId: session.controlSessionId,
+            },
+            deadlineAt: nowMs + 30_000,
+          }
+        : sheetAction,
+    );
+    return ran.ok
+      ? finishInventoryOperation(request, env, mutation.value, {
+          ok: true,
+          ...ran.value,
+        })
+      : sheetsErrorResponse(ran.error);
   }
 
   if (body.value.kind === "save_sheet") {
@@ -94,11 +134,14 @@ export async function handleCosts(
     if (!mutation.ok) {
       return mutation.response;
     }
-    const saved = await saveCostsSheet({
-      ...saveContext(env, mutation.value, entityPlaneClient),
-      sheet,
-      canEditPrices,
-    });
+    const saved = await saveCostsSheetAndPushGoogleSheet(
+      {
+        ...saveContext(env, mutation.value, entityPlaneClient),
+        sheet,
+        canEditPrices,
+      },
+      sheetContext(env, mutation.value, entityPlaneClient, canEditPrices),
+    );
     if (!saved.ok) {
       return refusalResponse(saved.error);
     }
@@ -162,6 +205,89 @@ export async function handleCosts(
     ok: true,
     ...saved.value,
   });
+}
+
+function sheetsErrorResponse(error: CostsGoogleSheetSyncError): Response {
+  return controlJson(
+    {
+      ok: false,
+      error: error.code,
+      detail: error.detail,
+    },
+    error.status,
+  );
+}
+
+/**
+ * A Sheets action of the page, or null for another body. A pull gets its
+ * origin from the person's session when it runs.
+ */
+function parseGoogleSheetAction(
+  body: Readonly<Record<string, unknown>>,
+):
+  | Exclude<CostsGoogleSheetAction, { kind: "google_sheets_pull" }>
+  | Readonly<{ kind: "google_sheets_pull" }>
+  | null {
+  switch (body.kind) {
+    case "google_sheets_create":
+      return {
+        kind: body.kind,
+        title:
+          typeof body.title === "string" && body.title.trim().length > 0
+            ? body.title.trim().slice(0, 200)
+            : null,
+      };
+    case "google_sheets_link":
+      return {
+        kind: body.kind,
+        spreadsheet:
+          typeof body.spreadsheetIdOrUrl === "string"
+            ? body.spreadsheetIdOrUrl
+            : "",
+        pushNow: body.pushNow !== false,
+        autoPushOnSave: body.autoPushOnSave !== false,
+      };
+    case "google_sheets_push":
+    case "google_sheets_pull":
+      return { kind: body.kind };
+    case "google_sheets_settings":
+      return {
+        kind: body.kind,
+        autoPushOnSave:
+          typeof body.autoPushOnSave === "boolean" ? body.autoPushOnSave : null,
+        unlink: body.unlink === true,
+      };
+    default:
+      return null;
+  }
+}
+
+function sheetContext(
+  env: Env,
+  mutation: InventoryControlMutation,
+  entityPlaneClient: NonNullable<
+    ReturnType<typeof createCommerceEntityPlaneClient>
+  >,
+  canEditPrices: boolean,
+): CostsGoogleSheetContext {
+  const nowMs = Date.now();
+  const scope = mutation.authorized.executionScope;
+  return {
+    env,
+    scope,
+    userId: mutation.identity.userId,
+    nowMs,
+    overview: {
+      adminClient: mutation.client,
+      entityPlaneClient,
+      organisationId: String(scope.organisationId),
+      merchantId: mutation.binding.merchantId,
+      nowMs,
+      db: scope.database,
+      canEditPrices,
+      commerceBaseUrl: env.COMMERCE_BASE_URL,
+    },
+  };
 }
 
 function saveContext(

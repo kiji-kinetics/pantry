@@ -1,3 +1,4 @@
+import { ProductThumb } from "@purin-labs/ui/index";
 import React from "react";
 import { ArrowUpRight, Receipt } from "lucide-react";
 import {
@@ -243,6 +244,8 @@ export function renderSupplyLotCostCell(
 
 export function CostsLotsDrawer(
   props: Readonly<{
+    /** The products of the workbook, for the photo of a "used in" row. */
+    products: CostsOverview["products"];
     open: boolean;
     item: SupplyCostItem | null;
     usage: CalculatedSupplyUsage | null;
@@ -582,6 +585,14 @@ export function CostsLotsDrawer(
                     className="costs-supply-sku-row"
                     onClick={() => props.onSelectProduct?.(impact.productId)}
                   >
+                    <ProductThumb
+                      title={impact.productTitle}
+                      imageUrl={
+                        props.products.find(
+                          (product) => product.productId === impact.productId,
+                        )?.imageUrl
+                      }
+                    />
                     <div className="costs-bom-ing-meta">
                       <span className="costs-bom-ing-name">
                         {impact.productTitle}

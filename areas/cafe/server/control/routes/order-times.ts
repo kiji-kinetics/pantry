@@ -1,3 +1,4 @@
+import { readCafeVariantPhotos } from "@purin-labs/area-cafe-contract/server/menu-publication";
 import type { OrderTimesWindow } from "@purin-labs/control-api";
 
 import type { Env } from "@purin-labs/kernel/env";
@@ -57,14 +58,31 @@ export async function handleOrderTimesControlRoute(
     return controlError("order_times_window_invalid", 422);
   const context = await resolveMerchantControlContext(env, authorized);
   if (context instanceof Response) return context;
-  const times = await context.client.readOrderTimes(context.merchantId, {
-    start: new Date(from).toISOString(),
-    end: new Date(to).toISOString(),
-  });
+  const [times, photos] = await Promise.all([
+    context.client.readOrderTimes(context.merchantId, {
+      start: new Date(from).toISOString(),
+      end: new Date(to).toISOString(),
+    }),
+    readCafeVariantPhotos(
+      context.client,
+      context.merchantId,
+      env.COMMERCE_BASE_URL,
+    ),
+  ]);
   if (!times.ok) return controlError("commerce_unavailable", 503);
   const window: OrderTimesWindow = {
     truncated: times.value.truncated,
-    orders: times.value.orders,
+    orders: times.value.orders.map((order) => ({
+      ...order,
+      lines: order.lines.map((line) => ({
+        title: line.title,
+        quantity: line.quantity,
+        image:
+          line.variantId === undefined
+            ? null
+            : (photos.get(line.variantId) ?? null),
+      })),
+    })),
   };
   return controlJson({ ok: true, ...window });
 }

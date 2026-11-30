@@ -15,6 +15,7 @@
       "types": "./src/commerce-relationship-references.ts",
       "default": "./src/commerce-relationship-references.ts"
     },
+    "./percentage-tax": "./src/percentage-tax.ts",
     "./unicode": "./src/unicode.ts",
     "./commerce-boundary": "./src/commerce-boundary.ts",
     "./lab-normalizer": "./src/lab-normalizer.ts",

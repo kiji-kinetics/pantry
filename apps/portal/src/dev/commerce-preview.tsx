@@ -9,6 +9,7 @@
  *   ?page=checkout | products | orders | payments | payouts | suppliers
  *   &scenario=populated | empty          (checkout also: fresh or retry)
  *   &resource=<id>                       a product, order or supplier record
+ *   &latency=<ms>                        the wait of a period read (250)
  */
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -1123,6 +1124,29 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
   };
 }
 
+/**
+ * The wait of a read of one period, as a shop far from the server has it:
+ * `&latency=<ms>`, 250 when the address gives none. A read that the page
+ * cancelled ends as the browser ends it.
+ */
+function periodReadDelay(init: RequestInit | undefined): Promise<void> {
+  const given = Number(
+    new URLSearchParams(window.location.search).get("latency") ?? "250",
+  );
+  const wait = Number.isFinite(given) && given >= 0 ? given : 250;
+  const signal = init?.signal ?? null;
+  return new Promise((resolve, reject) => {
+    const cancelled = (): void =>
+      reject(new DOMException("The read was cancelled.", "AbortError"));
+    if (signal?.aborted === true) return cancelled();
+    const timer = setTimeout(resolve, wait);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(timer);
+      cancelled();
+    });
+  });
+}
+
 function installCommerceFetchStub(scenario: Scenario): void {
   const original = window.fetch.bind(window);
   window.fetch = commercePreviewFetch.bind(null, original, scenario, {
@@ -1150,16 +1174,26 @@ async function commercePreviewFetch(
   if (url.includes("/commerce/inventory"))
     return jsonResponse(previewInventory(scenario));
   if (url.includes("/commerce/costs")) return jsonResponse({ ok: false }, 404);
-  if (url.includes("/commerce/payments?"))
+  if (url.includes("/commerce/payments?")) {
+    await periodReadDelay(init);
     return jsonResponse(
       scenario === "empty"
         ? { truncated: false, steps: [] }
         : previewPayments(url),
     );
-  if (url.includes("/commerce/bank-payouts?"))
+  }
+  if (url.includes("/commerce/bank-payouts?")) {
+    await periodReadDelay(init);
     return jsonResponse(previewBankPayouts(url, scenario));
-  if (url.includes("/commerce/order-times?"))
-    return jsonResponse(previewOrderTimes(url));
+  }
+  if (url.includes("/commerce/order-times?")) {
+    await periodReadDelay(init);
+    return jsonResponse(
+      scenario === "empty"
+        ? { truncated: false, orders: [] }
+        : previewOrderTimes(url),
+    );
+  }
   if (url.includes("/commerce/priced-offers")) {
     return jsonResponse({
       ok: true,

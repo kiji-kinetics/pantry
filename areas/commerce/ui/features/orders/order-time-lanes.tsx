@@ -14,7 +14,6 @@ import {
   usePeriod,
   usePeriodRange,
   usePeriodRead,
-  useWiderWhenEmpty,
   ViewSwitch,
   type PeriodControl,
   type PeriodWindow,
@@ -120,7 +119,12 @@ function orderItem(
           : duration(end - start),
     suffixTone: late > 0 ? "red" : "grey",
     tone,
-    avatar: { tone, letter: order.channel === "online" ? "O" : "C" },
+    avatar: {
+      tone,
+      letter: order.channel === "online" ? "O" : "C",
+      // The photo of the first line's product, when it has one.
+      image: order.lines[0]?.image?.url,
+    },
     waits: [],
     parent: null,
     muted: order.stage === "finished" && late === 0,
@@ -237,15 +241,12 @@ function OrderTimes(props: {
       readOrderTimes(organisationId, window, signal),
     [organisationId],
   );
-  const read = usePeriodRead(control.period, reader, {
+  const read = usePeriodRead(control, reader, {
+    record: `order-times:${organisationId}`,
     loading: "Loading the order times",
     failed: "The order times could not be read.",
+    empty: (window) => window.orders.length === 0,
   });
-  useWiderWhenEmpty(
-    control,
-    read.window,
-    read.value !== null && read.value.orders.length === 0,
-  );
   return (
     <OrderTimeLanes
       control={control}

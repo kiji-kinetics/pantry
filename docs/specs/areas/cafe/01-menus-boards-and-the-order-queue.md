@@ -35,6 +35,10 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 
 ### Boards
 
+- The Portal names a board a menu in all page text: **Menus**, **New menu**, **All menus**,
+  **Deleted menus**, "Menu for this screen". Where a text means the items of the café
+  menu, it says **Menu items**, the name of that sheet. This spec, the code, the API and
+  the agent tools say board. `menu_board_read` tells the agent to say menu to a person.
 - A board is a shared Yjs document (`@purin-labs/menu-board-crdt`) in its own room. It
   holds the title, the layout, the style tokens and at most 48 elements. It never holds a
   price, a tax, stock, availability or order state.
@@ -64,6 +68,13 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `template` needs a `canvas_*` layout, else 422 `menu_board_invalid`. The template and
   the designs fill the board from the menu draft. Night market shows the order codes and
   the QR code. The Portal start screen makes only landscape boards.
+- The Portal start screen is **Design a menu**. The person chooses where people see the
+  menu: **Above the counter** (Espresso bar, Bakery counter, Matcha) or **Pickup codes**
+  (Night market, and the plain `pickup_board` layout). Each style card draws the board
+  that the choice makes, with the typed name, the menu draft and the live prices, from
+  the same template as the server. **Start from a blank canvas** stays as one choice. The
+  screen does not offer the `template` start or the other fixed layouts; the API and
+  `menu_board_create` keep them, and the design tools change a layout later.
 
 ### The board editor
 
@@ -71,8 +82,21 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   to other elements and to the board, else to an 8-unit grid. Alt stops the snap, Shift
   keeps the ratio, and the arrow keys nudge by 1 (10 with Shift).
 - The editor has multi-select, a marquee, align and distribute, a layers list, duplicate,
-  remove, rulers, W × H badges and red distance numbers. "Show on" previews the board on
-  the other screen shapes, and dashed guide bands show each shape's width.
+  remove, rulers, W × H badges and red distance numbers. The screen switch in the toolbar
+  (**TV**, **Portrait TV**, **Tablet**) shows the board on its own screen, where a person
+  edits it, or as another screen shape shows it.
+- The editor opens without the design tools. The **Design tools** switch in the style
+  panel shows them: the rulers, the dashed guide bands of each screen shape, the size
+  badges and distance numbers, align and distribute, the layer order buttons, the layout
+  select of a free canvas, the exact position and constraints of an element, the four
+  colours with their contrast, the type scale and the item rows. Without them the style
+  panel has the presets, the two fonts and three text sizes (`typeBase` 16, 18 or 22),
+  and a contrast below 4.5 : 1 still shows. The choice is the person's own, in
+  `localStorage` (`pantry:menu-board-design-tools`). A board with a fixed layout always
+  has its layout select.
+- A layer names its menu section with the product count, and its product with the item
+  name. A board that no screen shows has **Choose a screen** beside its publication line,
+  which opens the Screens sheet.
 - Undo belongs to each person. The Portal keeps the inverse of each own edit, at most 100
   steps (`HISTORY_LIMIT`). Typing in one field within 1 s is one step
   (`HISTORY_MERGE_MS`). Undo applies the inverse as a new edit. It writes back only the
@@ -127,6 +151,15 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `menu_board_limit` when 12 boards are already active. An archived board leaves the
   list, the editor and the screen picker, and its images stop being public. Nothing is
   deleted.
+- The board gallery (**All menus** in the Menus menu and under the board list,
+  `?tab=all-menus`) shows every active board with a picture of its draft, its name, its
+  screens and its publication. A press on a picture opens the board in the editor. The
+  Portal names an archive **Delete** and an archived board a deleted board: **Delete**
+  asks a second time in place, the board moves to **Deleted menus** on the same sheet,
+  and **Restore** brings it back. A board that a screen shows has a disabled **Delete**.
+  With every board deleted, the start screen links to the gallery. The gallery reads each
+  picture from `GET menu-boards/:boardId/picture`, which answers the title, the layout,
+  the style and the placed elements of an active or an archived board.
 - A new board over the limit of 12 active boards gets 409 `menu_board_limit`.
 - An owner or an admin deletes a library image only when no board shows it in its draft
   or its newest release, also an archived board (409 `media_on_board`). Commerce keeps an
@@ -335,6 +368,7 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET menu-boards/:boardId/socket`                                                 | Viewer (read), operator (edit) | The board's room                                          |
 | `POST menu-boards/:boardId/releases`                                              | Operator                       | Publish `documentRevision` over `expectedReleaseRevision` |
 | `POST menu-boards/:boardId/archive`                                               | Admin                          | `archived: true` or `false`                               |
+| `GET menu-boards/:boardId/picture`                                                | Viewer                         | The draft of a board, also archived, for the gallery      |
 | `GET`, `POST` `menu-boards/:boardId/comments`; `PATCH`, `DELETE` `…/comments/:id` | Viewer, operator               | Threads; add; resolve; delete an own comment              |
 | `GET`, `POST` `menu-boards/:boardId/versions`; `POST …/versions/:id/restore`      | Viewer, operator               | List, name and restore versions                           |
 | `GET`, `POST` `menu-screens`; `PUT`, `DELETE` `menu-screens/:screenId`            | Viewer, operator               | List; pair by code; show another board; end the pairing   |
@@ -392,7 +426,9 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 
 When a board keeps 40 versions, the oldest automatic versions go first, then the oldest
 others. The newest named version always stays. A board and its releases have no other
-retention: an archive deletes nothing, and no route deletes a board.
+retention: an archive deletes nothing, and no route deletes a board. The gallery's
+**Delete** is an archive: a permanent delete would destroy the draft, the versions, the
+comments and the releases, and no person asked for that.
 
 - **Information flow.** Every member reads a draft, so an agent edit is an exit into a
   shared draft. `passSharedDraftExit` checks the turn's flow binding with the scope
@@ -408,6 +444,12 @@ retention: an archive deletes nothing, and no route deletes a board.
   shop reads them.
 - **No code on a screen.** A board has no code component. The image route answers with
   `default-src 'none'; sandbox` and `nosniff`.
+- **Product photos.** A product has one first photo, and each place shows that photo: a
+  Menus item row, a Register key, a line of the order queue and of the kitchen screen, and
+  a row of "Sold out today". The Platform adds the photo to each answer
+  (`cafeProductPhotos`, `cafeVariantPhotos`); a failed photo read leaves the rows without
+  photos. Other Portal lists (bakes, production requests, the Products table) read the
+  photos one time for the page (`ProductPhotosProvider` of the commerce contract).
 - **Plan 90** owns the Register. It sells from the same published café menu, and its
   counter orders appear in the order queue as "Counter". CAFE-01 does not describe the
   Register, the terminals or the counter receipt.
@@ -468,6 +510,7 @@ retention: an archive deletes nothing, and no route deletes a board.
 - In `services/commerce/tests/`: `sold-out-and-slots-journey.test.ts`,
   `expired-lot-journey.test.ts` and `mcp-server-journey.test.ts`.
 - Browser journeys in `scripts/plan-40b/` (`run-browser.py`): the `browser-*.js` files
-  for the screen, the start screen, products, images, archive, the chat, the price card
+  for the screen, the start screen, products, images, the image delete, the gallery
+  (delete and restore), the chat, the price card
   and the agent, and `order-page-journey.js` (`run-order-page-journey.py`). The kitchen
   screen is in `scripts/plan-97/` (`run-browser.py`).

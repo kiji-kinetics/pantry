@@ -1,6 +1,6 @@
 import React from "react";
 import { useChatAgentRequest } from "@purin-labs/collaboration/portal/agent-request";
-import { History, Plus, Redo2, Undo2 } from "lucide-react";
+import { History, LayoutGrid, Plus, Redo2, Undo2 } from "lucide-react";
 import {
   parseMenuBoardSummaries,
   parseMenuScreenFacts,
@@ -36,8 +36,9 @@ import { PromptEdit } from "./prompt-edit";
 import { BoardCommentList, CommentPins, ElementComments, useBoardComments, type BoardComments } from "./board-comments";
 import { CanvasEditor, CanvasPlacementFields, ELEMENT_NAMES, participantColor, unstackPlacements } from "./canvas-editor";
 import { BoardViewport } from "./board-viewport";
+import { useDesignTools } from "./design-tools";
 import { StartBoard } from "./start-board";
-import { ArchiveBoardButton, ArchivedBoards, parseArchivedBoards, type ArchivedBoard } from "./board-archive";
+import { BoardGallery, parseArchivedBoards, type ArchivedBoard } from "./board-gallery";
 import { CanvasConsole, CanvasMenu } from "./canvas-chrome";
 import { useCanvasChrome } from "@purin-labs/ui/console-tools";
 import { createPortal } from "react-dom";
@@ -74,9 +75,9 @@ const LAYOUT_NAMES: Readonly<Record<MenuBoardLayout, string>> = {
   three_columns: "Three columns · landscape TV",
   two_columns: "Two columns · landscape TV",
   portrait_list: "List · portrait TV",
-  pickup_board: "Pickup board · landscape TV",
+  pickup_board: "Pickup codes · landscape TV",
   tablet_two_columns: "Two columns · tablet",
-  portrait_pickup: "Pickup board · portrait TV",
+  portrait_pickup: "Pickup codes · portrait TV",
   canvas_landscape: "Free canvas · landscape TV",
   canvas_portrait: "Free canvas · portrait TV",
   canvas_tablet: "Free canvas · tablet",
@@ -114,6 +115,11 @@ export function MenuBoardsPanel(props: Readonly<{
   menuLinks?: React.ReactNode;
   /** An open sheet over the canvas: the menu items or the screens. */
   sheet?: React.ReactNode;
+  /** Whether the gallery of every board shows over the canvas; the address names it. */
+  gallery: boolean;
+  onGallery: (shown: boolean) => void;
+  /** Opens the Screens sheet, for a board that no screen shows yet. */
+  onScreens?: () => void;
 }>): React.ReactNode {
   const sheetOpen = props.sheet !== undefined && props.sheet !== null;
   const [boards, setBoards] = React.useState<BoardsState>({ kind: "loading" });
@@ -121,6 +127,7 @@ export function MenuBoardsPanel(props: Readonly<{
   const [menu, setMenu] = React.useState<MenuDraftSnapshot>(EMPTY_MENU);
   const [facts, setFacts] = React.useState<MenuScreenFacts | null>(null);
   const [creating, setCreating] = React.useState(false);
+  const { gallery, onGallery: setGallery } = props;
   const [layersHost, setLayersHost] = React.useState<HTMLElement | null>(null);
   // A product that is not on the menu goes into the menu draft first.
   const addToMenu = useMenuDraftAdder(props.organisationId, setMenu);
@@ -151,27 +158,27 @@ export function MenuBoardsPanel(props: Readonly<{
   const list = boards.kind === "ready" ? boards.boards : [];
   const board = list.find((candidate) => candidate.boardId === selected) ?? null;
   // The start layer covers the board list, so the sheet links move onto it.
-  const starting = creating || (boards.kind === "ready" && list.length === 0);
+  const archived = boards.kind === "ready" ? boards.archived : [];
+  const starting = !gallery && (creating || (boards.kind === "ready" && list.length === 0));
+  const openGallery = (): void => {
+    setCreating(false);
+    setGallery(true);
+  };
+  const startBoard = (): void => {
+    setGallery(false);
+    setCreating(true);
+  };
   // On a wide screen the Portal draws no rail and no top bar here: the
   // workspace draws its own menu and the console's tools.
   const chrome = useCanvasChrome();
-  const archivedList = <ArchivedBoards
-    organisationId={props.organisationId}
-    boards={boards.kind === "ready" ? boards.archived : []}
-    onRestored={async (boardId) => {
-      setCreating(false);
-      setSelected(boardId);
-      await reload();
-    }}
-  />;
-  return <section className="menu-board-workspace" aria-label="Boards" data-canvas-chrome={chrome === null ? undefined : ""}><div className="menu-board-workspace-body">
-    {chrome === null ? null : <CanvasMenu chrome={chrome} title={board?.title ?? null} onNewBoard={setCreating.bind(null, true)} />}
+  return <section className="menu-board-workspace" aria-label="Menus" data-canvas-chrome={chrome === null ? undefined : ""}><div className="menu-board-workspace-body">
+    {chrome === null ? null : <CanvasMenu chrome={chrome} title={board?.title ?? null} onNewBoard={startBoard} onAllBoards={openGallery} />}
     {chrome === null ? null : <CanvasConsole chrome={chrome} />}
-    <aside className="menu-board-panel menu-board-panel-start" aria-label="Boards and layers">
+    <aside className="menu-board-panel menu-board-panel-start" aria-label="Menus and layers">
       {starting ? null : props.menuLinks}
-      <section className="menu-board-panel-section menu-boards-list" aria-label="Board list">
+      <section className="menu-board-panel-section menu-boards-list" aria-label="Menu list">
         <header>
-          <h3>Boards</h3>
+          <h3>Menus</h3>
           <button
             type="button"
             className="menu-board-text-button"
@@ -179,13 +186,13 @@ export function MenuBoardsPanel(props: Readonly<{
             onClick={setCreating.bind(null, !creating)}
           >
             <Plus size={14} aria-hidden="true" />
-            New board
+            New menu
           </button>
         </header>
         {boards.kind === "failed" ? <p className="description-draft-error" role="alert">
-          The boards could not be loaded. Reload the page.
+          The menus could not be loaded. Reload the page.
         </p> : null}
-        {list.length > 0 ? <div className="menu-boards-chips" role="group" aria-label="Boards">
+        {list.length > 0 ? <div className="menu-boards-chips" role="group" aria-label="Menus">
           {list.map((summary) => <button
             key={summary.boardId}
             type="button"
@@ -196,32 +203,40 @@ export function MenuBoardsPanel(props: Readonly<{
             <span>{summary.screens === 1 ? "1 screen" : `${summary.screens} screens`}</span>
           </button>)}
         </div> : null}
-        {board === null ? null : <ArchiveBoardButton
-          key={board.boardId}
-          organisationId={props.organisationId}
-          boardId={board.boardId}
-          title={board.title}
-          screens={board.screens}
-          onArchived={async () => {
-            setSelected(null);
-            await reload();
-          }}
-        />}
+        {list.length === 0 ? null : <button type="button" className="menu-board-text-button menu-boards-all" onClick={openGallery}>
+          <LayoutGrid size={14} aria-hidden="true" />
+          All menus
+        </button>}
       </section>
-      {list.length === 0 ? null : archivedList}
       <div className="menu-board-layers-host" ref={setLayersHost} />
     </aside>
     {starting ? <StartBoard
       organisationId={props.organisationId}
       menuLinks={props.menuLinks}
       onCancel={list.length === 0 ? null : () => setCreating(false)}
-      menuSize={{ items: menu.items.length, sections: menu.sections.length }}
-      archived={list.length === 0 ? archivedList : null}
+      menu={menu}
+      facts={facts}
+      deleted={list.length === 0 && archived.length > 0 ? { count: archived.length, open: openGallery } : null}
       onCreated={async (boardId) => {
         setCreating(false);
         setSelected(boardId);
         await reload();
       }}
+    /> : null}
+    {gallery && boards.kind === "ready" ? <BoardGallery
+      organisationId={props.organisationId}
+      boards={list}
+      archived={archived}
+      openBoardId={board?.boardId ?? null}
+      menu={menu}
+      facts={facts}
+      onOpen={(boardId) => {
+        setSelected(boardId);
+        setGallery(false);
+      }}
+      onNewBoard={startBoard}
+      onClose={() => setGallery(false)}
+      onChanged={reload}
     /> : null}
     {board === null ? <div className="menu-board-viewport menu-board-viewport-empty" /> : <BoardEditor
       key={board.boardId}
@@ -232,6 +247,7 @@ export function MenuBoardsPanel(props: Readonly<{
       layersHost={layersHost}
       addToMenu={addToMenu}
       onPublished={reload}
+      {...(props.onScreens === undefined ? {} : { onScreens: props.onScreens })}
     />}
     {props.sheet}
   </div></section>;
@@ -255,11 +271,15 @@ function BoardEditor(props: Readonly<{
   layersHost: HTMLElement | null;
   addToMenu: (product: Readonly<{ productId: string; name: string }>) => Promise<string | null>;
   onPublished: () => Promise<void>;
+  onScreens?: () => void;
 }>): React.ReactNode {
   const surface = React.useRef<HTMLDivElement>(null);
   // Plan 40B phase 7: the person's own chat request, for the presence bar.
   const agentRequest = useChatAgentRequest();
   const [toolsHost, setToolsHost] = React.useState<HTMLElement | null>(null);
+  const [shapeHost, setShapeHost] = React.useState<HTMLElement | null>(null);
+  // Off until the person turns them on: the editor opens as a menu.
+  const [designTools, setDesignTools] = useDesignTools();
   const [layersSlot, setLayersSlot] = React.useState<HTMLElement | null>(null);
   const [leftTab, setLeftTab] = React.useState<"layers" | "products" | "images">("layers");
   // The shop's images, for the Images tab and the board's image elements.
@@ -373,7 +393,7 @@ function BoardEditor(props: Readonly<{
       ? product.itemId
       : await props.addToMenu({ productId: product.productId, name: product.name });
     if (itemId === null) {
-      setProductError(`${product.name} could not be added to the menu draft. Add it on Items, then try again.`);
+      setProductError(`${product.name} could not be added to Menu items. Add it there, then try again.`);
       return;
     }
     const added = productElement(board, itemId, point);
@@ -445,7 +465,7 @@ function BoardEditor(props: Readonly<{
       onOpen={select}
       editable={editable}
     />
-    <BoardStylePanel style={board.style} editable={editable} client={client} />
+    <BoardStylePanel style={board.style} editable={editable} client={client} designTools={designTools} onDesignTools={setDesignTools} />
   </div> : <ElementDrawer
     element={element}
     layout={board.layout}
@@ -455,6 +475,7 @@ function BoardEditor(props: Readonly<{
     client={client}
     comments={comments}
     prompt={prompt}
+    designTools={designTools}
     elements={[...board.elements, ...board.unplaced]}
     onClose={() => select(null)}
     onRemove={() => {
@@ -487,6 +508,8 @@ function BoardEditor(props: Readonly<{
       onSelect={selectMany}
       toolsHost={toolsHost}
       layersHost={layersSlot}
+      shapeHost={shapeHost}
+      designTools={designTools}
       drop={productDrop}
       stageChildren={pins}
       stageRef={boardArea}
@@ -509,8 +532,12 @@ function BoardEditor(props: Readonly<{
         />
       </div>}
     </BoardViewport>}
-    <div className="menu-board-float menu-board-toolbar menu-boards-toolbar" role="toolbar" aria-label="Board tools">
-      <label className="menu-board-toolbar-field">
+    <div className="menu-board-float menu-board-toolbar menu-boards-toolbar" role="toolbar" aria-label="Menu tools">
+      {canvas ? <>
+        <span className="menu-board-toolbar-shape" ref={setShapeHost} />
+        <span className="menu-board-toolbar-divider" aria-hidden="true" />
+      </> : null}
+      {designTools || !canvas ? <><label className="menu-board-toolbar-field">
         <span>Layout</span>
         <Select.Root
           items={LAYOUT_NAMES}
@@ -524,7 +551,7 @@ function BoardEditor(props: Readonly<{
           <Select.Popup>{(Object.keys(LAYOUT_NAMES) as MenuBoardLayout[]).map((key) => <Select.Item key={key} value={key}>{LAYOUT_NAMES[key]}</Select.Item>)}</Select.Popup>
         </Select.Root>
       </label>
-      <span className="menu-board-toolbar-divider" aria-hidden="true" />
+      <span className="menu-board-toolbar-divider" aria-hidden="true" /></> : null}
       <label className="menu-board-toolbar-field">
         <span>Add</span>
         <Select.Root
@@ -558,7 +585,7 @@ function BoardEditor(props: Readonly<{
     </div>
     <aside className="menu-board-panel menu-board-panel-end" aria-label="Inspector">
       <header className="menu-board-panel-actions">
-        <span className="menu-board-people" aria-label={others.length === 0 ? "Only you on this board" : `${others.length + 1} people on this board`}>
+        <span className="menu-board-people" aria-label={others.length === 0 ? "Only you on this menu" : `${others.length + 1} people on this menu`}>
           {others.slice(0, 4).map((participant) => <span
             key={participant.sessionId}
             className="menu-board-person"
@@ -593,11 +620,14 @@ function BoardEditor(props: Readonly<{
         </button>
       </header>
       <p className="menu-boards-publish">
-        {release === null
+        <span>{release === null
           ? "Not published yet."
-          : `Published revision ${release.releaseRevision}${changed ? " · changes not published" : ""}.`}
+          : `Published revision ${release.releaseRevision}${changed ? " · changes not published" : ""}.`}</span>
+        {props.summary.screens === 0 && props.onScreens !== undefined ? <button type="button" className="menu-board-text-button" onClick={props.onScreens}>
+          Choose a screen
+        </button> : null}
       </p>
-      <div className="menu-board-align-row" ref={setToolsHost} />
+      {designTools ? <div className="menu-board-align-row" ref={setToolsHost} /> : null}
       <div className="menu-board-panel-body">{inspector}</div>
     </aside>
     {left}
@@ -626,7 +656,7 @@ function BoardEditor(props: Readonly<{
       {publish.kind === "published" ? <p className="menu-board-float content-studio-published" role="status">
         Published revision {publish.releaseRevision}. Screens change within a few seconds.
       </p> : null}
-      {!editable ? <p className="menu-board-float menu-boards-hint">You can see this board. Staff, admins and owners can change it.</p> : null}
+      {!editable ? <p className="menu-board-float menu-boards-hint">You can see this menu. Staff, admins and owners can change it.</p> : null}
     </div>
   </div>;
 }
@@ -689,6 +719,8 @@ function ElementDrawer(props: Readonly<{
   comments: BoardComments;
   /** Prompt to edit for the selected element (slice 9). */
   prompt: React.ReactNode;
+  /** The exact position, size and constraints of a canvas element show. */
+  designTools: boolean;
   /** Every element of the board, for the stack fields (slice 8). */
   elements: readonly MenuBoardElement[];
   onClose: () => void;
@@ -735,19 +767,19 @@ function ElementDrawer(props: Readonly<{
       <label>
         <span>Item rows</span>
         <Select.Root
-          items={{ "": `The board’s default (${ITEM_ROW_NAMES[props.style.itemRow ?? "line"].toLowerCase()})`, ...ITEM_ROW_NAMES }}
+          items={{ "": `The menu’s default (${ITEM_ROW_NAMES[props.style.itemRow ?? "line"].toLowerCase()})`, ...ITEM_ROW_NAMES }}
           value={element.row ?? ""}
           disabled={!props.editable}
           onValueChange={(value) => { if (value !== null) change("row", value); }}
         >
           <Select.Trigger><Select.Value /></Select.Trigger>
           <Select.Popup>
-            <Select.Item value="">The board’s default ({ITEM_ROW_NAMES[props.style.itemRow ?? "line"].toLowerCase()})</Select.Item>
+            <Select.Item value="">The menu’s default ({ITEM_ROW_NAMES[props.style.itemRow ?? "line"].toLowerCase()})</Select.Item>
             {MENU_BOARD_ITEM_ROWS.map((row) => <Select.Item key={row} value={row}>{ITEM_ROW_NAMES[row]}</Select.Item>)}
           </Select.Popup>
         </Select.Root>
       </label>
-      <p className="menu-boards-drawer-note">Items, prices and sold-out marks come from the published menu.</p>
+      <p className="menu-boards-drawer-note">Items, prices and sold-out marks come from the published Menu items.</p>
     </> : null}
     {element.kind === "featured" ? <>
       <div className="menu-board-looks" role="group" aria-label="Look">
@@ -807,7 +839,7 @@ function ElementDrawer(props: Readonly<{
     {placement.frameId === "stack"
       ? <StackChildFields element={element} placement={placement} elements={props.elements} editable={props.editable} client={props.client} />
       : placement.frameId === "canvas"
-      ? <CanvasPlacementFields element={element} placement={placement} editable={props.editable} client={props.client} />
+      ? props.designTools ? <CanvasPlacementFields element={element} placement={placement} editable={props.editable} client={props.client} /> : null
       : <label>
         <span>Place</span>
         <Select.Root
@@ -844,7 +876,7 @@ function ElementDrawer(props: Readonly<{
         </button>
       </>}
       <button type="button" className="secondary" disabled={!props.editable} onClick={props.onRemove}>
-        Remove from board
+        Remove this element
       </button>
     </div>
     <ElementComments elementId={element.id} comments={props.comments} editable={props.editable} />
@@ -970,7 +1002,7 @@ async function publishBoard(
       kind: "failed",
       message: shown.kind === "changed"
         ? publishFailure({ error: "menu_board_changed" })
-        : "The board could not be read. Try again.",
+        : "The menu could not be read. Try again.",
     });
     return;
   }
@@ -979,7 +1011,7 @@ async function publishBoard(
     ? listed.boards.find((candidate) => candidate.boardId === summary.boardId)
     : undefined;
   if (current === undefined) {
-    setPublish({ kind: "failed", message: "The board could not be read. Try again." });
+    setPublish({ kind: "failed", message: "The menu could not be read. Try again." });
     return;
   }
   const answer = await controlAnswer(
@@ -1000,19 +1032,19 @@ async function publishBoard(
 function publishFailure(raw: unknown): string {
   switch (isRecord(raw) ? raw.error : undefined) {
     case "organisation_role_insufficient":
-      return "Only staff, admins and owners can publish a board.";
+      return "Only staff, admins and owners can publish a menu.";
     case "menu_board_changed":
-      return "Someone else changed the board. Check the preview, then publish again.";
+      return "Someone else changed the menu. Check the preview, then publish again.";
     case "menu_board_release_conflict":
-      return "Someone changed or published the board at the same time. Check the preview, then publish again.";
+      return "Someone changed or published the menu at the same time. Check the preview, then publish again.";
     case "menu_board_unplaced":
       return "Move the elements that have no place, then publish.";
     case "menu_board_empty":
       return "Add at least one element, then publish.";
     case "menu_board_binding_missing":
-      return "An element names a menu section or an item that the menu no longer has. Choose another one, then publish.";
+      return "An element names a section or an item that is no longer in Menu items. Choose another one, then publish.";
     default:
-      return "The board could not be published. Try again.";
+      return "The menu could not be published. Try again.";
   }
 }
 

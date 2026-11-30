@@ -52,7 +52,6 @@ import {
   patisserieRecipeId,
 } from "@purin-labs/commerce-client";
 
-import { accessControlPath } from "./access-route-support";
 import { publishCafeMenu } from "./cafe-order-support";
 import {
   lastCalledTool,
@@ -86,6 +85,7 @@ import {
 } from "./slack-journey-support";
 import {
   agentReceipts,
+  allowHeldStep,
   chatDirect,
   finished,
   messageWord,
@@ -2849,31 +2849,6 @@ async function readPortalCosts(
   const response = await fetchCosts(person, organisationPath, "GET");
   expect(response.status, await response.clone().text()).toBe(200);
   return parseCostsOverview(await response.json());
-}
-
-async function allowHeldStep(fixture: MemoryFixture): Promise<void> {
-  const base = accessControlPath(fixture.organisationId);
-  const headers = commerceHeaders(fixture.author.session);
-  const list = await exports.default.fetch(`${base}/permission-requests`, {
-    headers,
-  });
-  expect(list.status).toBe(200);
-  const body: unknown = await list.json();
-  if (!isRecord(body) || !Array.isArray(body.heldOutputs)) {
-    throw new Error("Pending list invalid");
-  }
-  const held: unknown = body.heldOutputs.at(-1);
-  if (!isRecord(held) || typeof held.requestId !== "string")
-    {throw new Error("No held step");}
-  const decided = await exports.default.fetch(
-    `${base}/held-outputs/${held.requestId}/decision`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ decision: "allow" }),
-    },
-  );
-  expect(decided.status, await decided.clone().text()).toBe(200);
 }
 
 async function chatApproved(

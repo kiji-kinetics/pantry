@@ -42,7 +42,10 @@ import {
   type ReplenishmentPayableSummary,
 } from "@purin-labs/area-commerce-contract/server/supplier-payables";
 import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import { productPhotos, saleOffers } from "@purin-labs/area-kitchen-contract/server/inventory-overview";
+import {
+  readShopProductPhotos,
+  saleOffers,
+} from "@purin-labs/area-kitchen-contract/server/inventory-overview";
 
 const WINDOW_DAYS = 30;
 const DAY_MS = 86_400_000;
@@ -89,8 +92,6 @@ export async function readCostsOverview(
   | Readonly<{ ok: true; value: CostsOverview }>
   | Readonly<{ ok: false; error: CostReadError }>
 > {
-  const base = input.commerceBaseUrl?.trim().replace(/\/+$/u, "");
-  const hasPublicBase = base !== undefined && base.length > 0;
   const [
     snapshotResult,
     metadataResult,
@@ -99,8 +100,7 @@ export async function readCostsOverview(
     costPlan,
     lotInvoiceCosts,
     replenishmentPayables,
-    mediaLibraryResult,
-    storefrontsResult,
+    photos,
     handBakes,
   ] = await Promise.all([
     input.adminClient.readStockSnapshot(input.merchantId),
@@ -124,12 +124,11 @@ export async function readCostsOverview(
           input.merchantId,
         )
       : Promise.resolve(new Map<string, ReplenishmentPayableSummary>()),
-    hasPublicBase
-      ? input.adminClient.listMedia(input.merchantId)
-      : Promise.resolve(null),
-    hasPublicBase
-      ? input.adminClient.listStorefrontIds(input.merchantId)
-      : Promise.resolve(null),
+    readShopProductPhotos(
+      input.adminClient,
+      input.merchantId,
+      input.commerceBaseUrl,
+    ),
     input.db !== undefined
       ? readHandBakePieces(
           input.db,
@@ -184,21 +183,6 @@ export async function readCostsOverview(
       onHandQuantity: onHandByItemId.get(item.id) ?? null,
     }),
   );
-
-  const storefrontId =
-    storefrontsResult !== null && storefrontsResult.ok
-      ? storefrontsResult.value[0]
-      : undefined;
-  const photos =
-    hasPublicBase &&
-    mediaLibraryResult !== null &&
-    mediaLibraryResult.ok &&
-    storefrontId !== undefined
-      ? productPhotos(
-          mediaLibraryResult.value,
-          `${base}/v1/public/merchants/${encodeURIComponent(input.merchantId)}/storefronts/${encodeURIComponent(storefrontId)}/media`,
-        )
-      : undefined;
 
   const products = buildCostProductLinks(snapshot, photos);
   const currency = detectPrimaryCurrency(products, items);

@@ -73,7 +73,7 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
       The screens could not be loaded. Reload the page.
     </p> : null}
     {state.kind === "ready" && boards.length === 0 ? <p className="content-studio-menu-empty">
-      Make a board first, then add the screen that plays it.
+      Make a menu first, then add the screen that plays it.
     </p> : null}
     {state.kind === "ready" && boards.length > 0 && screens.length === 0 ? <p className="content-studio-menu-empty">
       No screens yet.
@@ -124,7 +124,7 @@ function ScreenRow(props: Readonly<{
         if (value !== null) props.onAssign(value);
       }}
     >
-      <Select.Trigger aria-label={`Board for ${screen.name}`}><Select.Value /></Select.Trigger>
+      <Select.Trigger aria-label={`Menu for ${screen.name}`}><Select.Value /></Select.Trigger>
       <Select.Popup>{props.boards.map((board) => <Select.Item key={board.boardId} value={board.boardId}>{board.title}</Select.Item>)}</Select.Popup>
     </Select.Root>
     {confirming ? <div className="menu-screens-confirm">
@@ -199,7 +199,7 @@ function PairDialog(props: Readonly<{
         <input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} required />
       </label>
       <label>
-        <span>Board for this screen</span>
+        <span>Menu for this screen</span>
         <Select.Root items={props.boards.map((board) => ({ value: board.boardId, label: board.title }))} value={boardId} onValueChange={(value) => { if (value !== null) setBoardId(value); }}>
           <Select.Trigger><Select.Value /></Select.Trigger>
           <Select.Popup>{props.boards.map((board) => <Select.Item key={board.boardId} value={board.boardId}>{board.title}</Select.Item>)}</Select.Popup>
@@ -231,7 +231,7 @@ function pairFailure(code: unknown): string {
     case "menu_screen_limit":
       return "This shop has 40 screens. Remove one before you add another.";
     case "menu_board_missing":
-      return "This board no longer exists. Choose another board.";
+      return "This menu no longer exists. Choose another menu.";
     default:
       return "The screen could not be paired. Try again.";
   }

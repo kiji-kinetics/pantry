@@ -3,6 +3,8 @@
  * through this one module; each tool keeps its own file.
  */
 export {
+  costsGoogleSheetPull,
+  costsGoogleSheetPush,
   costsPlanSave,
   costsRead,
   costsSheetEdit,

@@ -37,6 +37,7 @@ import {
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { ask } from "./chat-permission-support";
 import { commerceHeaders } from "./commerce-support";
+import { accessControlPath } from "./access-route-support";
 import {
   PUBLIC_ORIGIN,
   controlReadHeaders,
@@ -430,6 +431,31 @@ export async function startChat(
   return conversationId;
 }
 
+/** The owner allows the one step that the exit check holds. */
+export async function allowHeldStep(fixture: MemoryFixture): Promise<void> {
+  const base = accessControlPath(fixture.organisationId);
+  const headers = commerceHeaders(fixture.author.session);
+  const list = await exports.default.fetch(`${base}/permission-requests`, {
+    headers,
+  });
+  expect(list.status).toBe(200);
+  const body: unknown = await list.json();
+  if (!isRecord(body) || !Array.isArray(body.heldOutputs))
+    throw new Error("Pending list invalid");
+  const held: unknown = body.heldOutputs.at(-1);
+  if (!isRecord(held) || typeof held.requestId !== "string")
+    throw new Error("No held step");
+  const decided = await exports.default.fetch(
+    `${base}/held-outputs/${held.requestId}/decision`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ decision: "allow" }),
+    },
+  );
+  expect(decided.status, await decided.clone().text()).toBe(200);
+}
+
 /** One chat message that needs no prompt. A pause fails the poll. */
 export async function chatDirect(
   fixture: MemoryFixture,
@@ -643,4 +669,21 @@ async function readPageCommand(
       return parsed.value;
   }
   return null;
+}
+
+/** How many page commands of the person's Organisation reached a browser. */
+export async function pageCommandCount(
+  person: Pick<Member, "organisationId">,
+): Promise<number> {
+  const scope = await requireOrganisationExecutionScope(
+    env,
+    person.organisationId,
+  );
+  const row = await scope.database
+    .prepare(
+      "SELECT COUNT(*) AS count FROM bakery_surface_effect_delivery WHERE organisation_id = ? AND json_extract(effect_json, '$.command.kind') = 'page_command'",
+    )
+    .bind(person.organisationId)
+    .first<{ count: number }>();
+  return row?.count ?? 0;
 }

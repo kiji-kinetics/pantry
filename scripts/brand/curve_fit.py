@@ -7,6 +7,9 @@ few cubic curves.
 Needs numpy, scipy and contourpy.
 """
 
+import json
+import re
+
 import numpy as np
 from contourpy import contour_generator
 from scipy import ndimage as ndi
@@ -122,11 +125,51 @@ def number(v):
     return ("%.1f" % v).rstrip("0").rstrip(".")
 
 
-def fit_closed(p, err):
-    """One closed outline to an SVG path of cubic curves."""
-    p = resample(p)
+def calm_stretch(q, sigma):
+    """A stretch of an outline made smooth. Its two ends do not move."""
+    if len(q) < 8:
+        return q
+    pad = min(len(q) - 1, int(sigma * 4))
+    return np.c_[
+        tuple(
+            ndi.gaussian_filter1d(
+                np.pad(q[:, k], pad, mode="reflect", reflect_type="odd"),
+                sigma,
+                mode="nearest",
+            )[pad:-pad]
+            for k in (0, 1)
+        )
+    ]
+
+
+def calmed(p, cs, sigma):
+    """A closed outline made smooth along its length. The corners `cs` do not move."""
+    if not cs:
+        return np.c_[
+            ndi.gaussian_filter1d(p[:, 0], sigma, mode="wrap"),
+            ndi.gaussian_filter1d(p[:, 1], sigma, mode="wrap"),
+        ]
     n = len(p)
-    cs = corners(p)
+    return np.vstack(
+        [
+            calm_stretch(np.array([p[j % n] for j in range(a, b + 1)]), sigma)[:-1]
+            for a, b in zip(cs, cs[1:] + [cs[0] + n])
+        ]
+    )
+
+
+def fit_closed(p, err, find_corners=corners, calm=0.0):
+    """One closed outline to an SVG path of cubic curves.
+
+    `find_corners` gives the points that stay sharp. `calm` is how far a
+    smoothing reaches along each stretch between two corners, in the units of
+    `p`: it removes the pixel wobble of a small source image.
+    """
+    p = resample(p)
+    if calm:
+        p = calmed(p, find_corners(p), calm)
+    n = len(p)
+    cs = find_corners(p)
     if not cs:
         t = norm(p[2] - p[-2])
         segs = fit(np.r_[p, p[:1]], t, -t, err)
@@ -142,16 +185,29 @@ def fit_closed(p, err):
     return d + "Z"
 
 
-def outlines(mask, scale, tolerance):
+def outlines(mask, scale, tolerance, find_corners=corners, calm=0.0):
     """The closed outlines of a mask as SVG paths, the longest first.
 
     `scale` turns pixels into output units. `tolerance` is the largest distance
-    from the outline to a curve, in output units.
+    from the outline to a curve, in output units. `fit_closed` describes
+    `find_corners` and `calm`.
     """
     field = ndi.gaussian_filter(mask.astype(float), 1.6)
     lines = contour_generator(z=field).lines(0.5)
     return [
-        fit_closed((ln[:-1] + 0.5) * scale, tolerance**2)
+        fit_closed((ln[:-1] + 0.5) * scale, tolerance**2, find_corners, calm)
         for ln in sorted(lines, key=len, reverse=True)
         if len(ln) >= 40
     ]
+
+
+def paths_json(out):
+    """The traced curves as JSON text, as Prettier formats it."""
+    text = json.dumps(out, indent=2)
+    # a list of numbers goes on one line
+    text = re.sub(
+        r"\[\s+((?:-?[\d.]+,\s+)*-?[\d.]+)\s+\]",
+        lambda m: "[" + ", ".join(m.group(1).split()).replace(",,", ",") + "]",
+        text,
+    )
+    return text + "\n"

@@ -1,7 +1,7 @@
 import React from "react";
 import type { OrderQueueEntry } from "@purin-labs/control-api";
 import { cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
-import { Button, ViewSwitch } from "@purin-labs/ui/index";
+import { Button, ProductThumb, ViewSwitch } from "@purin-labs/ui/index";
 import { useArrivals, useTapGuard } from "./kitchen-arrivals";
 import { useKitchenDevice } from "./kitchen-device";
 import { useKitchenMoves } from "./kitchen-moves";
@@ -310,6 +310,13 @@ function Ticket(
         {entry.lines.map((line, index) => (
           <li key={index}>
             <span>{line.quantity}</span>
+            {line.image === null ? null : (
+              <ProductThumb
+                title={line.title}
+                imageUrl={line.image.url}
+                size="row"
+              />
+            )}
             <span>
               {line.title}
               {line.modifiers.length === 0 ? null : (

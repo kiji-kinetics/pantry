@@ -17,8 +17,9 @@ import type {
 import type { BakeCommand, BakeCommandOutcome } from "../bakes/commands";
 import type { BakeCommandError } from "../bakes/rules";
 import type {
-  CostsSheetAgentEdit,
+  CostsGoogleSheetLinkRecord,
   CostsSheetDraftRead,
+  CostsSheetEdit,
   CostsSheetSettleInput,
 } from "./costs-sheet-draft";
 import type { ProductionPlanSharedTarget } from "./production-plan";
@@ -56,18 +57,27 @@ export interface OrganisationKitchenRpc {
       OrganisationCommandFailure | Readonly<{ code: CostsSheetFailureCode }>
     >
   >;
-  editCostsSheetDraft(input: CostsSheetAgentEdit): Promise<
+  editCostsSheetDraft(
+    input: CostsSheetEdit,
+  ): Promise<
     Result<
       CostsSheetDraftRead,
       | OrganisationCommandFailure
-      | Readonly<{
-          code:
-            | CostsSheetFailureCode
-            | "organisation_placement_conflict"
-            | "stored_access_ended";
-        }>
+      | Readonly<{ code: CostsSheetFailureCode }>
+      | RoomChangeFailure
     >
   >;
+  readCostsGoogleSheetLink(
+    input: Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<
+    Result<CostsGoogleSheetLinkRecord | null, OrganisationCommandFailure>
+  >;
+  writeCostsGoogleSheetLink(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      record: CostsGoogleSheetLinkRecord | null;
+    }>,
+  ): Promise<Result<null, OrganisationCommandFailure>>;
   settleCostsSheetDraft(
     input: CostsSheetSettleInput,
   ): Promise<

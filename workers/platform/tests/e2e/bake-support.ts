@@ -472,32 +472,49 @@ export function toolValue(raw: string): Record<string, unknown> {
   return value;
 }
 
-export function lastOutput(journey: Journey, word: string): string {
+export function lastOutput(
+  journey: Pick<Journey, "outputs">,
+  word: string,
+): string {
   const output = journey.outputs[word]?.at(-1);
   if (output === undefined) throw new Error(`No output for ${word}`);
   return output;
 }
 
+/**
+ * One chat message that pauses on `pauses` requests, one after the other,
+ * and the person allows each one in place.
+ */
 export async function chatThrough(
   fixture: MemoryFixture,
   person: Member,
   word: string,
+  pauses = 1,
 ): Promise<ConversationId> {
   const conversationId = await startChat(fixture, person, word);
-  const pause = await pausedRequest(person, fixture.paths.chat, conversationId);
-  const allowed = await allowAsPortal(
-    person.organisationId,
-    person.session,
-    pause.id,
-  );
-  expect(allowed.status, await allowed.clone().text()).toBe(200);
-  const resumed = await resumeChat(
-    person,
-    fixture.paths.chat,
-    conversationId,
-    pause.id,
-  );
-  expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
+  let previous: string | null = null;
+  for (let count = 0; count < pauses; count += 1) {
+    const pause = await pausedRequest(
+      person,
+      fixture.paths.chat,
+      conversationId,
+      previous,
+    );
+    const allowed = await allowAsPortal(
+      person.organisationId,
+      person.session,
+      pause.id,
+    );
+    expect(allowed.status, await allowed.clone().text()).toBe(200);
+    const resumed = await resumeChat(
+      person,
+      fixture.paths.chat,
+      conversationId,
+      pause.id,
+    );
+    expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
+    previous = pause.id;
+  }
   await finished(person, conversationId);
   return conversationId;
 }
@@ -515,13 +532,13 @@ export async function chatDirect(
 let replies = 0;
 
 /**
- * The fake model of a bake agent journey: it calls each word's tool, asks
+ * The fake model of an agent journey (bakes, costs): it calls each word's tool, asks
  * for the tool's capability when the turn does not offer it, and keeps each
  * tool output. It only answers; the tools produce every outcome.
  */
 export async function replyToModel(
-  journey: Journey,
-  scripts: (journey: Journey) => Readonly<Record<string, Script>>,
+  journey: Pick<Journey, "outputs" | "offered">,
+  scripts: () => Readonly<Record<string, Script>>,
   { request }: Parameters<HttpResponseResolver>[0],
 ): Promise<Response> {
   const body: unknown = await request.json();
@@ -531,7 +548,7 @@ export async function replyToModel(
   const reply = (text: string): Response =>
     openRouterText(JSON.stringify({ kind: "reply", text }), id);
   for (const name of offeredToolNames(body)) journey.offered.add(name);
-  const all = scripts(journey);
+  const all = scripts();
   const word = messageWord(body, Object.keys(all));
   const script = all[word];
   if (script === undefined) throw new Error(`No script for ${word}`);

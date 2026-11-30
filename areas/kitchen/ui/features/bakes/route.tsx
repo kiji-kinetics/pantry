@@ -1,3 +1,5 @@
+import { usePagePhotos } from "@purin-labs/ui/product-photos";
+import { ProductThumb } from "@purin-labs/ui/index";
 import React from "react";
 import {
   HAND_BAKE_FRESH_MS,
@@ -218,13 +220,30 @@ function hasRobotKitchen(board: BakeBoard): boolean {
   );
 }
 
+/** The product of a level, with the photo that Products shows. */
+function LevelProduct(
+  props: Readonly<{ level: BakeStockLevelView }>,
+): React.ReactNode {
+  const photo = usePagePhotos().byInventoryItem.get(
+    props.level.inventoryItemId,
+  );
+  return (
+    <span className="bakes-level-product">
+      {photo === undefined ? null : (
+        <ProductThumb title={props.level.productName} imageUrl={photo} />
+      )}
+      {props.level.productName}
+    </span>
+  );
+}
+
 const LEVEL_COLUMNS: readonly CrmColumn<BakeStockLevelView>[] = [
   {
     id: "product",
     label: "Product",
     kind: "text",
     value: (level) => level.productName,
-    render: (level) => level.productName,
+    render: (level) => <LevelProduct level={level} />,
   },
   {
     id: "level",

@@ -266,7 +266,7 @@ export type PersistentOvenCell = PersistentCellBase &
     robot: RobotModel;
     ingredients: IngredientLoad;
   }>;
-type PersistentSpannerOvenCell = PersistentCellBase &
+export type PersistentSpannerOvenCell = PersistentCellBase &
   Readonly<{
     fixture: "persistent-spanner-oven-rack/1";
     robot: RobotModel;

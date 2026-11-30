@@ -17,14 +17,11 @@ Each layer becomes a mask, and `curve_fit.py` turns its outline into a few
 cubic curves. `eyes.py` makes the eyes a little taller than the eyes of the image.
 """
 
-import json
-import re
-
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-from curve_fit import outlines as mask_outlines
+from curve_fit import outlines as mask_outlines, paths_json
 from eyes import eye_holes, eye_outline
 
 SOURCE = "docs/brand/purin-logo/source.jpg"
@@ -130,15 +127,8 @@ def main():
         "caramel": outlines(caramel_out),
         "gap": outlines(gap)[0],
     }
-    text = json.dumps(out, indent=2)
-    # a list of numbers goes on one line, as Prettier formats it
-    text = re.sub(
-        r"\[\s+((?:-?[\d.]+,\s+)*-?[\d.]+)\s+\]",
-        lambda m: "[" + ", ".join(m.group(1).split()).replace(",,", ",") + "]",
-        text,
-    )
     with open(OUTPUT, "w") as handle:
-        handle.write(text + "\n")
+        handle.write(paths_json(out))
     print("wrote", OUTPUT, {k: len(v) for k, v in out.items() if k in ("face", "caramel")})
 
 

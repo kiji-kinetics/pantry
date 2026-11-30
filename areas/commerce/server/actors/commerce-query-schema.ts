@@ -1,4 +1,10 @@
-import { COMMERCE_ENTITY_ATTRIBUTE_RELATION } from "@purin-labs/commerce-query-sqlite";
+import {
+  COMMERCE_ATTRIBUTE_RELATION_ROWS,
+  COMMERCE_ENTITY_ATTRIBUTE_RELATION,
+  COMMERCE_RELATIONSHIP_RELATION_ROWS,
+  type DerivedRelationValue,
+  syncDerivedRelationRows,
+} from "@purin-labs/commerce-query-sqlite";
 import { normalizeCommerceUnicodeV1 } from "@purin-labs/commerce-contracts/unicode";
 import type {
   SystemCommerceEntityKind,
@@ -25,8 +31,7 @@ import type {
 } from "@purin-labs/area-commerce-contract/server/commerce-projection";
 
 export type { CommerceRelationshipRelationRow } from "@purin-labs/area-commerce-contract/server/commerce-projection";
-const COMMERCE_ATTRIBUTE_INDEX_TABLE =
-  "commerce_entity_attribute_relation_index";
+const COMMERCE_ATTRIBUTE_INDEX_TABLE = COMMERCE_ATTRIBUTE_RELATION_ROWS.table;
 const COMMERCE_ATTRIBUTE_FILTER_INDEX =
   "commerce_entity_attribute_relation_filter_idx";
 const COMMERCE_ATTRIBUTE_ORDER_INDEX =
@@ -250,23 +255,7 @@ function validateCommerceAttributeRelation(sql: SqlStorage): void {
     )
     .toArray()
     .map((row) => row.name);
-  const expectedColumns = [
-    "merchant_id",
-    "subject_kind",
-    "entity_origin",
-    "entity_type",
-    "entity_id",
-    "list_id",
-    "entry_id",
-    "entity_revision",
-    "attribute_id",
-    "definition_revision",
-    "value_kind",
-    "comparable_text",
-    "comparable_integer",
-    "comparable_real",
-    "comparable_boolean",
-  ];
+  const expectedColumns = COMMERCE_ATTRIBUTE_RELATION_ROWS.columns;
   if (
     columns.length !== expectedColumns.length ||
     columns.some((column, index) => column !== expectedColumns[index])
@@ -306,24 +295,25 @@ function validateCommerceAttributeRelation(sql: SqlStorage): void {
   }
 }
 
-export function rebuildCommerceRelationshipRelationsForOwner(
+type CommerceRelationSource = Readonly<{
+  integrationAccountId: string;
+  projectionKind: string;
+  canonicalId: string;
+  revision: number;
+  projectionJson: string;
+}>;
+
+/**
+ * Makes the owner's relationship and attribute rows equal to what its
+ * projections say. It writes only the rows that a change of a projection
+ * changed: an Organisation object runs it after each applied delivery.
+ */
+export function refreshCommerceRelationsForOwner(
   sql: SqlStorage,
   merchantId: string,
 ): void {
-  sql.exec(
-    `DELETE FROM commerce_relationship_relation_index WHERE merchant_id = ?`,
-    merchantId,
-  );
   const projections = sql
-    .exec<
-      Readonly<{
-        readonly integrationAccountId: string;
-        readonly projectionKind: string;
-        readonly canonicalId: string;
-        readonly revision: number;
-        readonly projectionJson: string;
-      }>
-    >(
+    .exec<CommerceRelationSource>(
       `SELECT integration_account_id AS integrationAccountId,
             projection_kind AS projectionKind,
             canonical_id AS canonicalId,
@@ -334,141 +324,102 @@ export function rebuildCommerceRelationshipRelationsForOwner(
       merchantId,
     )
     .toArray();
-  for (const projection of projections) {
-    const relationships = materializeBlotterRelationshipRows(projection);
-    for (const relationship of relationships) {
-      writeCommerceRelationshipRelation(sql, relationship);
-    }
-  }
-  rebuildCommerceAttributeRelationsForOwner(sql, merchantId);
+  const database = derivedRelationDatabase(sql);
+  const owner = { predicate: "merchant_id = ?", bindings: [merchantId] };
+  syncDerivedRelationRows(
+    database,
+    {
+      table: "commerce_relationship_relation_index",
+      ...COMMERCE_RELATIONSHIP_RELATION_ROWS,
+    },
+    owner,
+    projections
+      .flatMap(materializeBlotterRelationshipRows)
+      .map((row) =>
+        COMMERCE_RELATIONSHIP_RELATION_ROWS.columns.map(
+          (column) => row[column],
+        ),
+      ),
+  );
+  syncDerivedRelationRows(
+    database,
+    COMMERCE_ATTRIBUTE_RELATION_ROWS,
+    owner,
+    projections
+      .flatMap((projection) => materializeAttributeRows(sql, projection))
+      .map((row) =>
+        COMMERCE_ATTRIBUTE_RELATION_ROWS.columns.map((column) => row[column]),
+      ),
+  );
 }
 
-type CommerceAttributeRelationWrite = Readonly<{
-  merchant_id: string;
-  subject_kind: "entity" | "list_entry";
-  entity_origin: "system";
-  entity_type: string;
-  entity_id: string;
-  list_id: string;
-  entry_id: string;
-  entity_revision: number;
-  attribute_id: string;
-  definition_revision: number;
-  value_kind: string;
-  comparable_text: string | null;
-  comparable_integer: number | null;
-  comparable_real: number | null;
-  comparable_boolean: number | null;
-}>;
-
-function rebuildCommerceAttributeRelationsForOwner(
+function derivedRelationDatabase(
   sql: SqlStorage,
-  merchantId: string,
-): void {
-  sql.exec(
-    `DELETE FROM commerce_entity_attribute_relation_index WHERE merchant_id = ?`,
-    merchantId,
-  );
-  const projections = sql
-    .exec<
-      Readonly<{
-        readonly integrationAccountId: string;
-        readonly projectionKind: string;
-        readonly canonicalId: string;
-        readonly revision: number;
-        readonly projectionJson: string;
-      }>
-    >(
-      `SELECT integration_account_id AS integrationAccountId,
-            projection_kind AS projectionKind, canonical_id AS canonicalId,
-            revision, projection_json AS projectionJson
-       FROM commerce_projection
-      WHERE integration_account_id = ?`,
-      merchantId,
-    )
-    .toArray();
-  for (const projection of projections) {
-    const body = projectionBody(projection.projectionJson);
-    if (body === null || !isPositiveInteger(projection.revision)) continue;
-    const entityType = entityTypeForProjectionKind(projection.projectionKind);
-    if (entityType === null) continue;
-    const lifecycle = lifecycleAttribute(body.lifecycle);
-    if (lifecycle !== null) {
-      writeCommerceAttributeRelation(sql, {
-        merchant_id: merchantId,
-        subject_kind: "entity",
-        entity_origin: "system",
-        entity_type: entityType,
-        entity_id: projection.canonicalId,
-        list_id: "",
-        entry_id: "",
-        entity_revision: projection.revision,
-        attribute_id: "lifecycle",
-        definition_revision: 1,
-        value_kind: "status",
-        comparable_text: lifecycle,
-        comparable_integer: null,
-        comparable_real: null,
-        comparable_boolean: null,
-      });
-    }
-    if (projection.projectionKind === "stock_policy") {
-      writeCommerceAttributeRelation(sql, {
-        merchant_id: merchantId,
-        subject_kind: "entity",
-        entity_origin: "system",
-        entity_type: entityType,
-        entity_id: projection.canonicalId,
-        list_id: "",
-        entry_id: "",
-        entity_revision: projection.revision,
-        attribute_id: "low_stock",
-        definition_revision: 1,
-        value_kind: "boolean",
-        comparable_text: null,
-        comparable_integer: null,
-        comparable_real: null,
-        comparable_boolean: isLowStock(sql, merchantId, body) ? 1 : 0,
-      });
-    }
-  }
+): Parameters<typeof syncDerivedRelationRows>[0] {
+  return {
+    prepare: (query) => ({
+      all: (...bindings) =>
+        sql
+          .exec<Record<string, DerivedRelationValue>>(query, ...bindings)
+          .toArray(),
+      run: (...bindings) => sql.exec(query, ...bindings),
+    }),
+  };
 }
 
-function writeCommerceAttributeRelation(
+type CommerceAttributeRelationWrite = Readonly<
+  Record<
+    (typeof COMMERCE_ATTRIBUTE_RELATION_ROWS.columns)[number],
+    DerivedRelationValue
+  >
+>;
+
+function materializeAttributeRows(
   sql: SqlStorage,
-  attribute: CommerceAttributeRelationWrite,
-): void {
-  sql.exec(
-    `INSERT INTO commerce_entity_attribute_relation_index (
-       merchant_id, subject_kind, entity_origin, entity_type, entity_id,
-       list_id, entry_id, entity_revision, attribute_id, definition_revision,
-       value_kind, comparable_text, comparable_integer, comparable_real, comparable_boolean
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (
-       merchant_id, subject_kind, entity_origin, entity_type, entity_id,
-       list_id, entry_id, entity_revision, attribute_id
-     ) DO UPDATE SET definition_revision = excluded.definition_revision,
-       value_kind = excluded.value_kind,
-       comparable_text = excluded.comparable_text,
-       comparable_integer = excluded.comparable_integer,
-       comparable_real = excluded.comparable_real,
-       comparable_boolean = excluded.comparable_boolean`,
-    attribute.merchant_id,
-    attribute.subject_kind,
-    attribute.entity_origin,
-    attribute.entity_type,
-    attribute.entity_id,
-    attribute.list_id,
-    attribute.entry_id,
-    attribute.entity_revision,
-    attribute.attribute_id,
-    attribute.definition_revision,
-    attribute.value_kind,
-    attribute.comparable_text,
-    attribute.comparable_integer,
-    attribute.comparable_real,
-    attribute.comparable_boolean,
-  );
+  projection: CommerceRelationSource,
+): readonly CommerceAttributeRelationWrite[] {
+  const body = projectionBody(projection.projectionJson);
+  const entityType = entityTypeForProjectionKind(projection.projectionKind);
+  if (
+    body === null ||
+    !isPositiveInteger(projection.revision) ||
+    entityType === null
+  )
+    return [];
+  const subject = {
+    merchant_id: projection.integrationAccountId,
+    subject_kind: "entity",
+    entity_origin: "system",
+    entity_type: entityType,
+    entity_id: projection.canonicalId,
+    list_id: "",
+    entry_id: "",
+    entity_revision: projection.revision,
+    definition_revision: 1,
+    comparable_text: null,
+    comparable_integer: null,
+    comparable_real: null,
+    comparable_boolean: null,
+  };
+  const rows: CommerceAttributeRelationWrite[] = [];
+  const lifecycle = lifecycleAttribute(body.lifecycle);
+  if (lifecycle !== null)
+    rows.push({
+      ...subject,
+      attribute_id: "lifecycle",
+      value_kind: "status",
+      comparable_text: lifecycle,
+    });
+  if (projection.projectionKind === "stock_policy")
+    rows.push({
+      ...subject,
+      attribute_id: "low_stock",
+      value_kind: "boolean",
+      comparable_boolean: isLowStock(sql, projection.integrationAccountId, body)
+        ? 1
+        : 0,
+    });
+  return rows;
 }
 
 function entityTypeForProjectionKind(value: string): string | null {
@@ -575,13 +526,7 @@ function quantity(value: unknown): CommerceQuantity | null {
 }
 
 function materializeBlotterRelationshipRows(
-  input: Readonly<{
-    readonly integrationAccountId: string;
-    readonly projectionKind: string;
-    readonly canonicalId: string;
-    readonly revision: number;
-    readonly projectionJson: string;
-  }>,
+  input: CommerceRelationSource,
 ): readonly CommerceRelationshipRelationWrite[] {
   const body = projectionBody(input.projectionJson);
   if (body === null || !isPositiveInteger(input.revision)) {
@@ -693,50 +638,6 @@ function materializeBlotterRelationshipRows(
       provenance_json: JSON.stringify(provenance),
     } satisfies CommerceRelationshipRelationWrite;
   });
-}
-
-function writeCommerceRelationshipRelation(
-  sql: SqlStorage,
-  relationship: CommerceRelationshipRelationWrite,
-): void {
-  sql.exec(
-    `INSERT INTO commerce_relationship_relation_index (
-       merchant_id, relationship_origin, relationship_id, relationship_revision,
-       definition_origin, definition_id, definition_revision, sensitivity,
-       source_origin, source_type_id, source_entity_id,
-       target_origin, target_type_id, target_entity_id, payload_json, provenance_json
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (merchant_id, relationship_origin, relationship_id) DO UPDATE SET
-       relationship_revision = excluded.relationship_revision,
-       definition_origin = excluded.definition_origin,
-       definition_id = excluded.definition_id,
-       definition_revision = excluded.definition_revision,
-       sensitivity = excluded.sensitivity,
-       source_origin = excluded.source_origin,
-       source_type_id = excluded.source_type_id,
-       source_entity_id = excluded.source_entity_id,
-       target_origin = excluded.target_origin,
-       target_type_id = excluded.target_type_id,
-       target_entity_id = excluded.target_entity_id,
-       payload_json = excluded.payload_json,
-       provenance_json = excluded.provenance_json`,
-    relationship.merchant_id,
-    relationship.relationship_origin,
-    relationship.relationship_id,
-    relationship.relationship_revision,
-    relationship.definition_origin,
-    relationship.definition_id,
-    relationship.definition_revision,
-    relationship.sensitivity,
-    relationship.source_origin,
-    relationship.source_type_id,
-    relationship.source_entity_id,
-    relationship.target_origin,
-    relationship.target_type_id,
-    relationship.target_entity_id,
-    relationship.payload_json,
-    relationship.provenance_json,
-  );
 }
 
 function addProjectionEdge(

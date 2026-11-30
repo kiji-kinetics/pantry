@@ -55,13 +55,17 @@ import {
   settingsMatch,
 } from "./production-workspace-queries";
 
+/** A recipe or oven workspace takes the place of the production. */
+function leaveForWorkspace(workspace: ProductionWorkspace): void {
+  workspace.props.playback.pause();
+  workspace.props.stopSimulation();
+  workspace.props.persistentOvenVisible(true);
+  workspace.disposeScene();
+}
+
 export const productionRecipeViews = {
   showOven(this: ProductionWorkspace, source: OvenRunSource): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ oven: source });
   },
 
@@ -94,11 +98,7 @@ export const productionRecipeViews = {
   },
 
   showSiphon(this: ProductionWorkspace, recipe: SiphonRecipeConfig): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ siphon: recipe });
   },
 
@@ -108,11 +108,7 @@ export const productionRecipeViews = {
   },
 
   showLatte(this: ProductionWorkspace, recipe: LatteRecipeConfig): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ latte: recipe });
   },
 
@@ -125,11 +121,7 @@ export const productionRecipeViews = {
     this: ProductionWorkspace,
     recipe: BlackSesameCobotRecipeConfig,
   ): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ blackSesame: recipe });
   },
 
@@ -142,11 +134,7 @@ export const productionRecipeViews = {
     this: ProductionWorkspace,
     recipe: GingerTeaCobotRecipeConfig,
   ): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ gingerTea: recipe });
   },
 
@@ -159,11 +147,7 @@ export const productionRecipeViews = {
     this: ProductionWorkspace,
     recipe: FinancierBatterRecipeConfig,
   ): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ financierBatter: recipe });
   },
 
@@ -176,11 +160,7 @@ export const productionRecipeViews = {
     this: ProductionWorkspace,
     recipe: FinancierBakeRecipeConfig,
   ): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ financierBake: recipe });
   },
 
@@ -193,11 +173,7 @@ export const productionRecipeViews = {
     this: ProductionWorkspace,
     recipe: FinancierPackRecipeConfig,
   ): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ financierPack: recipe });
   },
 
@@ -210,11 +186,7 @@ export const productionRecipeViews = {
     this: ProductionWorkspace,
     recipe: PastryBenchRecipeConfig,
   ): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ pastryBench: recipe });
   },
 
@@ -227,11 +199,7 @@ export const productionRecipeViews = {
     this: ProductionWorkspace,
     recipe: CafeShiftRecipeConfig,
   ): void {
-    this.props.playback.pause();
-    this.props.stopSimulation();
-    this.props.persistentOvenVisible(true);
-    this.scene.dispose();
-    this.sceneMounted = false;
+    leaveForWorkspace(this);
     this.setState({ cafeShift: recipe });
   },
 

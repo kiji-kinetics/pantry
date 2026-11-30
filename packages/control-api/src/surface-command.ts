@@ -5,6 +5,7 @@ import {
   textLimit,
 } from "@purin-labs/contract-schema";
 import { KITCHEN_SURFACE } from "./surface-observation.ts";
+import { PORTAL_OPEN_PAGES } from "./portal-pages.ts";
 
 /**
  * A command that the agent runs on a Portal page in the person's browser
@@ -15,6 +16,16 @@ import { KITCHEN_SURFACE } from "./surface-observation.ts";
  */
 export const COSTS_SURFACE = "costs";
 export const REGISTER_SURFACE = "register";
+
+/**
+ * The Portal frame around every page. Its command opens a page beside the
+ * chat, as the person's click on the navigation does. It goes to the frame,
+ * not to a page instance, so it names no target.
+ */
+export const PORTAL_SURFACE = "portal";
+
+/** The command of the Portal frame. */
+export const PORTAL_NAVIGATION_COMMANDS = ["open_page"] as const;
 
 export const COSTS_TABS = [
   "margins",
@@ -124,6 +135,13 @@ const registerViewCommandSchema = Type.Union([
   }),
 ]);
 
+const portalNavigationCommandSchema = Type.Object({
+  name: Type.Literal("open_page"),
+  page: Type.Union(PORTAL_OPEN_PAGES.map((page) => Type.Literal(page))),
+  /** The record to open on Products, Orders or Purchasing. */
+  recordId: Type.Optional(identifier),
+});
+
 const pageCommandBindingSchema = Type.Object({
   browserInstanceId: textLimit(Type.String({ minLength: 1, maxLength: 160 })),
   conversationId: textLimit(Type.String({ minLength: 1, maxLength: 160 })),
@@ -168,6 +186,14 @@ const surfacePageCommandSchema = Type.Union([
     command: registerViewCommandSchema,
     agentLabel: textLimit(Type.String({ minLength: 1, maxLength: 60 })),
   }),
+  Type.Object({
+    kind: Type.Literal("page_command"),
+    schemaVersion: Type.Literal(1),
+    surface: Type.Literal(PORTAL_SURFACE),
+    binding: pageCommandBindingSchema,
+    command: portalNavigationCommandSchema,
+    agentLabel: textLimit(Type.String({ minLength: 1, maxLength: 60 })),
+  }),
 ]);
 
 export type CostsViewCommand = Static<typeof costsViewCommandSchema>;
@@ -175,8 +201,14 @@ export type PastryBenchViewCommand = Static<
   typeof pastryBenchViewCommandSchema
 >;
 export type RegisterViewCommand = Static<typeof registerViewCommandSchema>;
+export type PortalNavigationCommand = Static<
+  typeof portalNavigationCommandSchema
+>;
 export type PageViewCommand =
-  CostsViewCommand | PastryBenchViewCommand | RegisterViewCommand;
+  | CostsViewCommand
+  | PastryBenchViewCommand
+  | RegisterViewCommand
+  | PortalNavigationCommand;
 export type SurfacePageCommandV1 = Static<typeof surfacePageCommandSchema>;
 
 const decodeSurfacePageCommand = recordParser(surfacePageCommandSchema);
@@ -190,8 +222,14 @@ export function parseSurfacePageCommand(
 
 export function pageViewCommandSurface(
   command: PageViewCommand,
-): typeof COSTS_SURFACE | typeof KITCHEN_SURFACE | typeof REGISTER_SURFACE {
+):
+  | typeof COSTS_SURFACE
+  | typeof KITCHEN_SURFACE
+  | typeof REGISTER_SURFACE
+  | typeof PORTAL_SURFACE {
   switch (command.name) {
+    case "open_page":
+      return PORTAL_SURFACE;
     case "open_tab":
     case "filter_category":
     case "select_product":
@@ -213,6 +251,9 @@ export function pageViewCommandSurface(
  */
 export function surfaceCommandTarget(command: PageViewCommand): string {
   switch (command.name) {
+    // The navigation entry of the page that the agent opened.
+    case "open_page":
+      return `nav:${command.page}`;
     case "open_tab":
       return `tab:${command.tab}`;
     case "filter_category":

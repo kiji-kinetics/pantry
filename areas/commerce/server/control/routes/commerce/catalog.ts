@@ -2,7 +2,7 @@ import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/
 import type { Env } from "@purin-labs/kernel/env";
 import {
   connectedStockOverview,
-  productPhotos,
+  readShopProductPhotos,
 } from "@purin-labs/area-kitchen-contract/server/inventory-overview";
 import type { Result } from "@purin-labs/kernel/result";
 import {
@@ -71,19 +71,11 @@ export async function handleCommerceInventory(
   if (snapshot.value.commerce.merchantId !== merchant.merchantId)
     return controlError("commerce_scope_mismatch", 502);
   // A missing photo must not hide the stock, so a failed read leaves none.
-  const [library, storefronts] = await Promise.all([
-    client.listMedia(merchant.merchantId),
-    client.listStorefrontIds(merchant.merchantId),
-  ]);
-  const base = env.COMMERCE_BASE_URL?.trim().replace(/\/+$/u, "");
-  const storefrontId = storefronts.ok ? storefronts.value[0] : undefined;
-  const photos =
-    library.ok && base !== undefined && storefrontId !== undefined
-      ? productPhotos(
-          library.value,
-          `${base}/v1/public/merchants/${encodeURIComponent(merchant.merchantId)}/storefronts/${encodeURIComponent(storefrontId)}/media`,
-        )
-      : undefined;
+  const photos = await readShopProductPhotos(
+    client,
+    merchant.merchantId,
+    env.COMMERCE_BASE_URL,
+  );
   return controlJson({
     ok: true,
     ...connectedStockOverview(snapshot.value, photos),

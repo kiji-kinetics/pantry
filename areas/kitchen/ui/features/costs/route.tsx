@@ -62,6 +62,7 @@ import {
   costsError,
   costsPath,
   partlySavedNotice,
+  savedNotice,
   type CostsMutation,
 } from "./api";
 import {
@@ -140,7 +141,8 @@ import {
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { CostsAssumptionsPopover, CostsKpiStrip } from "./costs-ui";
-import { ProductThumb } from "../product-thumb";
+import { ProductThumb } from "@purin-labs/ui/index";
+import { CostsGoogleSheetsPopover } from "./costs-google-sheets-popover";
 import "./styles.css";
 import type { Variant } from "@purin-labs/type-utils";
 
@@ -151,6 +153,7 @@ type Props = Readonly<{
   recipesHref: string;
   productsHref: string;
   suppliesHref: string;
+  integrationsHref: string;
 }>;
 
 type FocusedCell = Readonly<{
@@ -858,7 +861,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
 
     try {
       const path = costsPath(this.props.organisationId);
-      await this.props.mutate(
+      const saveResponse = await this.props.mutate(
         path,
         {
           kind: "save_sheet",
@@ -890,9 +893,10 @@ export class CostsPage extends React.PureComponent<Props, State> {
           `${built.lotWrites.length} lot ${built.lotWrites.length === 1 ? "invoice" : "invoices"}`,
         );
       }
+      const saved = savedNotice(`Saved ${parts.join(", ")}.`, saveResponse);
       this.sheetClient?.clearHistory();
       forgetControlReads();
-      await this.load(`Saved ${parts.join(", ")}.`);
+      await this.load(saved.notice, saved.isError);
     } catch (error) {
       if (!this.mounted || this.state.kind !== "ready") return;
       // A refused save can keep the records that saved before the refusal:
@@ -911,6 +915,14 @@ export class CostsPage extends React.PureComponent<Props, State> {
       });
     }
   }
+
+  private readonly reloadWithNotice = async (
+    notice: string,
+    isError: boolean,
+  ): Promise<void> => {
+    forgetControlReads();
+    await this.load(notice, isError);
+  };
 
   render(): React.ReactNode {
     const state = this.state;
@@ -1134,6 +1146,15 @@ export class CostsPage extends React.PureComponent<Props, State> {
             Price {currencySymbol} is what-if
           </span>
         )}
+        <CostsGoogleSheetsPopover
+          organisationId={this.props.organisationId}
+          mutate={this.props.mutate}
+          status={state.overview.googleSheet}
+          canEdit={canEdit}
+          saving={state.saving}
+          integrationsHref={this.props.integrationsHref}
+          onDone={this.reloadWithNotice}
+        />
         {canEdit && (
           <span
             className="costs-history-group"
@@ -1817,6 +1838,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
           />
 
           <CostsLotsDrawer
+            products={state.overview.products}
             open={showLotsDrawer}
             item={selectedSupplyItem}
             usage={selectedSupplyUsage}

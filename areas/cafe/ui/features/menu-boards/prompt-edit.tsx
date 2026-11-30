@@ -133,7 +133,7 @@ export function PromptEdit(props: Readonly<{
     if (instruction.length === 0 || props.selection.length === 0) return;
     const names = props.selection.map((element) => props.names[element.kind].toLowerCase()).join(", ");
     setText("");
-    await sendWords(`${instruction}\n\n(About the selected ${names} on the board “${props.board.title}”.)`, null);
+    await sendWords(`${instruction}\n\n(About the selected ${names} on the menu “${props.board.title}”.)`, null);
   };
   /** The person allows the held step and asks again with the same words. */
   const allow = async (held: string, previous: Variant<Ask, "asked">): Promise<void> => {
@@ -169,7 +169,7 @@ export function PromptEdit(props: Readonly<{
     {asked === null ? null : <div className="menu-board-prompt-result" role="status">
       <p>{asked.reply === null ? "Sous Chef is working on it…" : asked.reply}</p>
       {asked.held === null ? null : <>
-        <p>Sous Chef needs your permission to put the words of this chat on the shared board.</p>
+        <p>Sous Chef needs your permission to put the words of this chat on the shared menu.</p>
         <button type="button" className="secondary" onClick={() => void allow(asked.held ?? "", asked)}>
           Allow and ask again
         </button>
@@ -191,7 +191,7 @@ export function PromptEdit(props: Readonly<{
         </button>
       </> : null}
       {asked.undone ? <>
-        <p>Undone. Your board has the words again.</p>
+        <p>Undone. Your menu has the words again.</p>
         <button
           type="button"
           className="secondary"

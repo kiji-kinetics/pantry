@@ -13,9 +13,7 @@ import {
 } from "@purin-labs/control-api";
 import { createBakerySurfaceReceipt } from "@purin-labs/bakery-model/bakery-surface";
 import { isRecord } from "@purin-labs/std";
-import { env } from "cloudflare:workers";
 
-import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   createConversation,
   installMemoryFixture,
@@ -27,6 +25,7 @@ import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import {
   finished,
   lastToolCallName,
+  pageCommandCount,
   pendingPageCommand,
 } from "./chat-journey-support";
 
@@ -322,18 +321,4 @@ function send(
       ? {}
       : { surfaceObservation: message.surfaceObservation }),
   });
-}
-
-async function pageCommandCount(author: Member): Promise<number> {
-  const scope = await requireOrganisationExecutionScope(
-    env,
-    author.organisationId,
-  );
-  const row = await scope.database
-    .prepare(
-      "SELECT COUNT(*) AS count FROM bakery_surface_effect_delivery WHERE organisation_id = ? AND json_extract(effect_json, '$.command.kind') = 'page_command'",
-    )
-    .bind(author.organisationId)
-    .first<{ count: number }>();
-  return row?.count ?? 0;
 }

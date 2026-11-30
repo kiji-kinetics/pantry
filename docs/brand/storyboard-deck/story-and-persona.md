@@ -1,54 +1,107 @@
-# Target Persona, Product Story & 6-Step Connection Framework
+# Purin Brand Persona, Customer Personas & Storyboard Framework
 
-Date: 2026-11-19
-Product: **Seams Pantry** ("the bakery operating system")
-Deck assets: [`pdf_manifest.json`](pdf_manifest.json), [`build_pdf_deck.py`](build_pdf_deck.py), [`storyboard-slideshow.md`](storyboard-slideshow.md)
+Date: 2026-11-30
+Brand: **Purin** (`purin.io`)
+Product: **Purin Pantry** ("the operating system for modern bakeries & cafés" — the same line as the `purin.io` hero)
+Deck assets: [`pdf_manifest.json`](pdf_manifest.json), [`pdf_manifest.ja.json`](pdf_manifest.ja.json), [`build_pdf_deck.py`](build_pdf_deck.py), [`storyboard-slideshow.md`](storyboard-slideshow.md), [`storyboard-slideshow.ja.md`](storyboard-slideshow.ja.md)
 
-## 1. Audience Beachhead
+---
 
-Independent craft pâtisseries, bakeries, and cafés (`1–3 shops`, `2–8 staff`) making multi-batch fresh bakes and packaged gift lines in-house, selling across a live café counter, QR order pages, and online gift commerce.
+## 1. Purin Brand Persona & Identity
 
-- **Business reference:** A Tokyo-grade pâtisserie & coffee shop selling fresh morning bakes (savoury pies, four brown-butter financier flavours) and packaged gift boxes alongside specialty drinks.
-- **Why this beachhead works:** Every morning combines tight physical kitchen constraints (one convection oven, one stand mixer, one undercounter warewasher, four bench induction hobs, one reach-in chiller) with high-margin fresh + gift commerce.
+### The Symbol — Cat & Custard Pudding
 
-## 2. Target Personas
+The Purin mark is a dark cat watching a custard pudding ([`docs/brand/purin-logo/README.md`](../purin-logo/README.md)): **the cat is the cause, the pudding is the effect.**
+
+- **Official Palette:** Cat `#301D17` (deep espresso ink), Custard `#F0B141` (warm golden butter/custard), Caramel `#B54D1F` (toasted Maillard caramel), Cream `#FBF0DC` (milk-cream surface).
+- **What the symbol says:** Quietly observant, fiercely attentive to exact texture and timing, playful yet disciplined — never loud, sterile, or factory-cold.
+
+### Brand Personality & Promise
+
+- **Archetype:** *The Calm Craft Partner* — the observant companion beside the pastry bench who remembers every lot, timer, and margin so the maker stays in flow.
+- **Core Promise:** **Artisan craft without the 4:00 AM burnout.** Purin Pantry runs kitchen automation and café operations today with zero hardware CapEx. Purin Gantry comes later: smart kitchen sensors first, then cobots.
+- **Tone of Voice (English):** Plain, physical, grounded in real bench numbers (`25 g`, `180 g`, `48h`, `25 m²`, `170 °C → 200 °C`). Zero SaaS buzzwords, zero sci-fi hype, active and warm.
+- **Tone of Voice (Japanese):** 飾らない現場の言葉で語る、職人の隣にいる頼れる相棒。専門数値（`25 g`・`48時間冷蔵`・`25 m²`）を丁寧に置き、誇張や工場的な冷たさを避ける。Product names stay in English (`Purin Pantry`, `Sous Chef`, `Purin Checkout`, `Purin Gantry`, `Purin Mitten`, `Artisan Eyes`).
+
+### What Purin Rejects
+
+- **Not industrial bread factories:** No `200 m²` tunnel ovens, no `5 kg` hopper purge waste, and no emulsifiers or preservatives that ruin browned-butter edges.
+- **Not sterile restaurant ERPs:** No dashboard clutter that forces flour-covered hands to tap through five spreadsheets mid-bake.
+- **Not standalone 20/100 "cute toy" robots:** A cobot arm without live stock, FIFO cold-hold state, oven slot scheduling, and human approvals only turns the baker into a robot attendant.
+
+---
+
+## 2. Target Segment & Commercial Wedge
+
+**Beachhead:** **Small bakeries and small café owners** (typically `2–3` people) — making it easier for them to run and automate their store operations. Purin's own `25 m²` Tokyo Flagship #1 is the first test kitchen. Small restaurants come next.
+
+- **Why small bakeries and cafés:**
+  - They cannot hire their way out of `04:00 AM` starts, stale over-bakes vs. `14:00` sell-outs, and founder lock-in.
+  - They run the register, menus, stock, supplier mail, and chat in separate apps. One system with agents replaces that sprawl.
+  - A competitive price (`~$20/month` plus usage fees) makes adoption easy. Pantry runs on Cloudflare pay-per-use, so cost follows usage.
+- **Two revenue streams:**
+  - **Flagship #1:** the founder's own `25 m²` Tokyo pâtisserie and café. It is first the in-house test kitchen where Purin Pantry is built and proven, and opens as a licensed café after food permits. Daily coffee and fresh bakes (brown-butter financiers `¥250–¥320` on the Pantry Register, savoury beef pies `¥1,600`) build gravity; packaged gift boxes carry the margin.
+  - **Purin Pantry SaaS:** sold to other small bakeries and cafés once it is proven in Flagship #1.
+
+### Product Structure & Seams Pivot
+
+| Layer | What it does | When |
+| --- | --- | --- |
+| **Purin Pantry** | Kitchen automation and café operations management: Today, Orders, Register, Menus, Products, Kitchen, Stock, Inbox | Now |
+| **Sous Chef** | Agents inside Pantry. The Seams agent infrastructure, applied to bakery and café operations. Every module has an API; owners can plug in Claude, Codex, or Slack. Supplier orders, refunds, and price changes wait for owner approval | Now |
+| **Purin Checkout** | Café POS checkout inside Pantry. Uses the open-source **Seams Wallet SDK** as a feature to connect Square, KOMOJU, or GMO; the provider processes each card payment | Now |
+| **Purin Gantry** | Robotics and smart kitchen: smart kitchen sensors and appliance reports first (`Artisan Eyes` oven camera), then cobot automation of workflows (ceiling cobot, `Purin Mitten`), verified in MuJoCo before any hardware purchase | Later |
+
+Robotics orchestration and shift simulation are part of Purin Gantry and come later. Decks must never claim that robots run in production today.
+
+---
+
+## 3. Customer Personas
 
 ### Persona A — Mika (Owner-Maker)
 
-- **Role:** Founder, head pastry maker, and daily operator of a 1-shop Tokyo pâtisserie & café with 3–5 staff.
-- **Daily reality:** Wakes at 04:00 AM to start doughs and fillings, spends hours prepping across mismatched bowls, worries that a rushed tray drifts off-spec when she steps to the counter, and stays past 19:30 scrubbing pans and reconciling stock across counter POS and online gift orders.
-- **What she wants:** Craft consistency without burnout — bake high-margin financiers, pies, and gift boxes that taste identical on Tuesday and Saturday, keep counter and online stock honest, and lock the door at 18:00.
+- **Role:** Founder, head pâtissière, and daily operator of a small `25 m²` Tokyo bakery-café that she runs with Ken (2–3 people at peak) and a growing online gift line.
+- **Daily reality:** Wakes at 04:00 AM for doughs and fillings, battles midday sell-outs vs. afternoon stale waste, watches gift-box packing eat hours after close, and cannot take a day off because crust colour and batter tolerances live only in her hands.
+- **What she wants:** Identical artisan quality on Tuesday and Saturday whether she is at the bench or taking a day off, one system in place of separate apps, live counter-to-gift stock honesty, and locking the door at 18:00.
 
 ### Persona B — Ken (Shift Lead)
 
-- **Role:** Morning shift lead who runs the ovens, financier line, and espresso bar while Mika handles purchasing, customers, and recipes.
-- **Daily reality:** Hands are covered in flour and butter; cannot tap through five spreadsheets mid-bake to check whether the hazelnut batter needs 180 g pre-browned butter, when the 200 °C pie changeover starts, or whether the black sesame concentrate lot is still inside its 48-hour hold.
-- **What he wants:** One clear shift sequence, hands-free voice answers at the bench, zero flavour carry-over between batches, and predictable warewasher turnarounds so the sink stays empty.
+- **Role:** Morning shift lead running ovens, financiers, pies, and espresso while Mika handles purchasing, seasonal menus, and guests.
+- **Daily reality:** Flour-and-butter hands cannot tap spreadsheets mid-bake; 90-second financier windows create constant clock stress when the espresso bar surges.
+- **What he wants:** One synchronized shift sequence, hands-free voice answers at the bench, zero flavour carry-over, and scheduled warewasher cycles so the sink never piles up.
 
-## 3. Four Founder Bench Pain Points
+---
 
-The entire storyboard narrative starts at the physical workbench rather than an abstract software dashboard:
+## 4. Core Bench Pain Points & Orchestration Matrix
 
-| # | Physical Bench Pain Point | Operational Root Cause | Seams Pantry Solution | Codebase Recipe / Plan Grounding |
+Owner scoring (2026-11-19) prioritized **freshness waste vs. midday sell-outs (`8/10`)**, **gift-pack tedium & founder lock-in (`7/10`)**, and **split-second timer anxiety (`6/10`)** alongside the core bench trio (`04:00 AM` starts, long prep, dish work). Heat/burns and heavy lifting (`3/10`) remain quiet side benefits rather than headline claims.
+
+| # | Pain Point (Priority) | Live Software Layer (`Purin Pantry` · `Sous Chef` · `Purin Checkout`) | Later Physical Layer (`Purin Gantry`: sensors first, then cobots · `Plan 24+`) | Grounding |
 | --- | --- | --- | --- | --- |
-| 1 | **Waking up at 04:00 AM** | Making doughs, braised fillings, and drink concentrates from scratch before opening | Shift prep into a tracked afternoon mise-en-place (`13:00–16:52`) with cold holds (`48h` shortcrust & bar bases, `72h` braised fillings at ≤5 °C) | [`docs/recipes/bar-mise-en-place.md`](../../recipes/bar-mise-en-place.md), [`docs/recipes/pies.md`](../../recipes/pies.md) |
-| 2 | **Preparation takes hours** | Sequential single-bowl weighing and hob bottlenecks block the whole morning shift | Direct-to-pan weighing on the Ohaus scale (`1,320 g` shortcrust, `780 g` per braising pan) and parallel Vollrath induction + Hobart HL200 + Hoshizaki timelines | [`docs/recipes/pies.md`](../../recipes/pies.md), Kitchen resource timeline (`Plan 42`) |
-| 3 | **Batch-to-batch drift** | Unmeasured butter water loss, eye-balled cavity fills, and missed oven changeovers | `180 g` pre-brown butter check (`~22 g` water loss), `25 g` Matsunaga 8-cavity fill guards (`75–80%` depth), `170 °C → 200 °C` declared oven changeovers, and held-batch dispositions | [`docs/recipes/financiers.md`](../../recipes/financiers.md), `Plan 61C` |
-| 4 | **Washing (`洗い物` sink mountains)** | Random flavour order forces extra bowl swaps and piles pans in the sink by noon | Fewest-bowl flavour sequencing (`Hazelnut → Coffee → Matcha → Black sesame`) paired with scheduled Winterhalter UC-L warewasher turnarounds between mixes | [`docs/recipes/financiers.md`](../../recipes/financiers.md), [`docs/recipes/pies.md`](../../recipes/pies.md) |
+| 1 | **Freshness waste vs. midday sell-outs (`8/10`)** | Live Register, QR, and online stock (`Plan 40B` / `90`), weekday/weekend demand forecasts (`Plan 86`), and bake-to-stock proposals (`Plan 24 S1`) with instant `SOLD OUT` sync | **Cold-Cassette → Gantry → Oven:** Pulls one chilled `≤5 °C` cassette on stock drop and bakes 8 fresh financiers in ~15 min | `Plan 40B`, `Plan 86`, `Plan 24` |
+| 2 | **Gift-pack tedium & founder lock-in (`7/10`)** | Versioned recipe workflows (`Plan 84`), exact milligram mass balances, held-batch checks (`Plan 61C`), and `Brain` (`Plan 42J`) transfer craft out of the founder's head | **Artisan Eyes + Gift-Pack Cell:** Oven vision + IR lock exact crust colour; compact benchtop cell seals pouches, prints lot dates, and packs gift boxes | `Plan 84`, `Plan 61C`, `Plan 42J` |
+| 3 | **Split-second timer anxiety (`6/10`)** | Synchronized Kitchen timeline (`Plan 42`) and hands-free shop voice (`Plan 82`) call every simmer, chill, `170 °C → 200 °C` oven changeover, and cold hold | **Closed-loop Artisan Eyes + Gantry Unload:** Live Maillard browning vision + IR sensor end each bake on target and unload hot trays to a wire rack | `Plan 42`, `Plan 82`, `Plan 24` |
+| 4 | **04:00 AM starts, long prep & dish work (core 3)** | Tracked afternoon mise-en-place (`13:00–16:52`, `48h`/`72h` cold holds), direct-to-pan weighing across 4 induction hobs, light-to-dark flavour order, and scheduled Winterhalter UC-L cycles | **Overhead Tray Loop + Dry-Clean Dock:** Ceiling rail shuttles used cassettes through a fast crumb-brush / air-knife / oil-mist cycle back to chill | [`bar-mise-en-place.md`](../../recipes/bar-mise-en-place.md), [`pies.md`](../../recipes/pies.md), [`financiers.md`](../../recipes/financiers.md) |
 
-## 4. The 6-Step Product Connection Framework
+---
 
-How the physical bench story connects naturally to the Seams product stack (and maps directly to the **6-slide web pitch cut**):
+## 5. The 6-Slide Web Pitch Cut (Aligned to Top Pain Points)
 
-1. **Step 1 — Anchor on craft (Slide 01 · Story):** Lead with the sunlit pâtisserie bench — fresh bakes, gift boxes, and coffee — not software screens.
-2. **Step 2 — Kill the 04:00 AM alarm (Slide 03 · No 4 AM):** Show how tracked afternoon mise-en-place (`13:00–16:52`, `48h`/`72h` cold holds) gives bakers their mornings back.
-3. **Step 3 — Lock 25 g craft consistency (Slide 05 · 25g Consistency):** Prove precision at the bench (`180 g` pre-brown butter, `25 g` Matsunaga cavity fill guards, exact milligram mass balance) with Kitchen workflows and Costs & margins (`Plan 86`).
-4. **Step 4 — Clear the sink mountain (Slide 06 · Washing):** Show operational empathy that only real bakers recognize — fewest-bowl flavour order and scheduled warewasher cycles.
-5. **Step 5 — Rehearse human-governed automation (Slide 09 · Gantry & Mitten):** Introduce **Seams Gantry** (ceiling cobots & smart ovens, simulation first under `Plan 24`) and **Seams Mitten** (insulated tray handling) under the exact same human approvals and receipts as **Sous Chef** and **Seams Checkout**.
-6. **Step 6 — Close at 6:00 PM on time (Slide 10 · 6:00 PM Close):** Land the human payoff — counter, QR, and gift stock reconciled, kitchen spotless, tomorrow's cold holds chilled, and the owner walking home at 18:00.
+For `purin.io` and short investor/operator walkthroughs, the **6-slide pitch cut** shows what Purin Pantry does today:
 
-## 5. Brand Portability Note (`Seams` → `Purin`)
+1. **Slide 01 — Story (Cover):** The `purin.io` hero line ("the operating system for modern bakeries & cafés") beside the sunlit bench — financiers, savoury pies, ribboned gift boxes, and coffee.
+2. **Slide 03 — One System:** Module cards (Today, Orders & Register, Menus, Products & Kitchen, Stock, Inbox, Sous Chef) replace the shop's separate apps; Purin Gantry is marked as later.
+3. **Slide 04 — No 4 AM:** Afternoon mise-en-place (`13:00–16:52`) with `48h`/`72h` tracked cold holds replaces 04:00 AM alarms.
+4. **Slide 08 — Sous Chef:** Seams agent infrastructure applied to the bakery; open agent APIs (Claude, Codex) and owner approvals for supplier orders, refunds, and price changes.
+5. **Slide 09 — Live Counter & Zero Waste (`8/10` top pain point):** Real-time Register, QR, menu boards, and gift stock trigger fresh micro-bakes; Purin Checkout uses the Seams Wallet SDK to connect Square, KOMOJU, or GMO.
+6. **Slide 11 — 6:00 PM Close:** The human payoff — spotless kitchen, reconciled margins, tomorrow's `48h` holds chilled, doors flip to `CLOSED` at 18:00.
 
-- None of the 10 storyboard illustrations inside `images/` contain any brand wordmark or company text — only universal kitchen labels (`4:00`, `48h`, `25g`, `BUTTER`, `FLOUR`, `MENU`, `SOLD OUT`, `CLOSED`, `6:00`).
-- All product and company names (`Seams`, `Seams Pantry`, `Sous Chef`, `Seams Checkout`, `Seams Gantry`, `Seams Mitten`) live exclusively in `pdf_manifest.json` and the HTML/CSS chrome of `build_pdf_deck.py`.
-- Re-exporting the PDF after the post-hackathon `Purin` brand lock requires zero image redraws.
+*(The full **12-slide deck** adds Slide 02 Bench Reality, Slide 05 Parallel Prep, Slide 06 25g Consistency, Slide 07 Washing, **Slide 10 Purin Gantry (Later)**, and **Slide 12 Business Model — two revenue streams and `~$20/month` SaaS pricing**.)*
+
+---
+
+## 6. Visual & Asset Portability Rules
+
+- The 12-slide deck uses 11 illustrations; Slide 03 (One System) uses module cards without artwork. Page and figure numbers come from slide order, so image file names keep their original numbers.
+- None of the 11 storyboard illustrations inside `images/` contain brand text — only universal kitchen stamps (`4:00`, `48h`, `25g`, `BUTTER`, `FLOUR`, `MENU`, `SOLD OUT`, `CLOSED`, `6:00`), so English and Japanese decks share all artwork with zero redraws.
+- All brand chrome (`purin-wordmark.svg` in `#301D17`, Purin Cream/Custard/Caramel palette, product names) lives in `pdf_manifest.json`, `pdf_manifest.ja.json`, and `build_pdf_deck.py`.

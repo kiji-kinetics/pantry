@@ -38,6 +38,8 @@ import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/ex
 import { defineToolFamily } from "@purin-labs/agent-tools/define-tool";
 import { ToolRequestError } from "@purin-labs/agent-tools/errors";
 import type {
+  CostsGoogleSheetPullTool,
+  CostsGoogleSheetPushTool,
   CostsPlanSaveTool,
   CostsReadTool,
   CostsSheetEditTool,
@@ -390,6 +392,8 @@ export type KitchenToolServices = {
   readonly saveLotCost?: LotCostSaveTool;
   readonly saveCostsPlan: CostsPlanSaveTool;
   readonly editCostsSheet: CostsSheetEditTool;
+  readonly pushCostsGoogleSheet: CostsGoogleSheetPushTool;
+  readonly pullCostsGoogleSheet: CostsGoogleSheetPullTool;
   readonly readSuppliers: SupplierReadTool;
   readonly createSupplier: SupplierCreateTool;
   readonly readRecipeWorkflow: RecipeWorkflowReadTool;

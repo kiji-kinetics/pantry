@@ -10,6 +10,7 @@ import type {
 } from "@purin-labs/commerce-contracts";
 import { productDeleteBlock } from "@purin-labs/commerce-client";
 import type {
+  CommerceAdminClient,
   CommerceResourcesV1,
   CommerceMediaLibraryV1,
   CommerceInventoryPositionV1,
@@ -28,6 +29,45 @@ export function inventoryQuantity(quantity: Quantity): string {
 }
 
 const NO_PHOTOS: ProductPhotos = { revision: 0, items: [] };
+
+/**
+ * The public address where one storefront of a merchant serves its images,
+ * with no "/" at the end. A buyer's browser reads an image there. This is
+ * the one place that builds this address.
+ */
+export function storefrontMediaBase(
+  commerceBase: string,
+  merchantId: string,
+  storefrontId: string,
+): string {
+  const base = commerceBase.trim().replace(/\/+$/u, "");
+  return `${base}/v1/public/merchants/${encodeURIComponent(merchantId)}/storefronts/${encodeURIComponent(storefrontId)}/media`;
+}
+
+/**
+ * Each product's photos, at the address of the shop's first storefront.
+ * Undefined when the engine's address is unknown, the shop has no storefront,
+ * or a read fails: a list then shows its rows without photos.
+ */
+export async function readShopProductPhotos(
+  client: Pick<CommerceAdminClient, "listMedia" | "listStorefrontIds">,
+  merchantId: string,
+  commerceBase: string | undefined,
+): Promise<ReadonlyMap<string, ProductPhotos> | undefined> {
+  if (commerceBase === undefined || commerceBase.trim().length === 0)
+    return undefined;
+  const [library, storefronts] = await Promise.all([
+    client.listMedia(merchantId),
+    client.listStorefrontIds(merchantId),
+  ]);
+  const storefrontId = storefronts.ok ? storefronts.value[0] : undefined;
+  return library.ok && storefrontId !== undefined
+    ? productPhotos(
+        library.value,
+        storefrontMediaBase(commerceBase, merchantId, storefrontId),
+      )
+    : undefined;
+}
 
 /**
  * Each product's photos in the shop's order. A buyer reads the same public

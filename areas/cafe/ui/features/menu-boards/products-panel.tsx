@@ -72,7 +72,7 @@ export function ProductsPanel(props: Readonly<{
       event.dataTransfer.setData("text/plain", product.name);
       event.dataTransfer.effectAllowed = "copy";
     }}
-    title={props.editable ? "Drag onto the board" : undefined}
+    title={props.editable ? "Drag onto the menu" : undefined}
   >
     {photo === null
       ? <span className="menu-board-product-mark" aria-hidden="true">{product.name.slice(0, 1).toUpperCase()}</span>
@@ -84,7 +84,7 @@ export function ProductsPanel(props: Readonly<{
     <button
       type="button"
       className="menu-board-icon-button"
-      aria-label={`Add ${product.name} to the board`}
+      aria-label={`Add ${product.name} to the menu`}
       disabled={!props.editable}
       onClick={() => props.onAdd(product)}
     >

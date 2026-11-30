@@ -128,3 +128,10 @@
   min-width: 0;
   font-weight: 500;
 }
+
+/* A level's product, with its photo before the name. */
+.bakes-level-product {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

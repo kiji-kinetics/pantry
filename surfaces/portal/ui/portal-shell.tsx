@@ -17,7 +17,7 @@ import {
 } from "@purin-labs/ui/route";
 import { signInPath } from "@purin-labs/control/portal/control-paths";
 import { PortalFrame } from "./shell";
-import { ButtonLink } from "@purin-labs/ui/index";
+import { ButtonLink, PantryMark } from "@purin-labs/ui/index";
 import {
   PageHeader,
   PageSkeleton,
@@ -90,13 +90,7 @@ export function SignIn(): React.ReactNode {
     <main id="portal-content" className="signin-shell" tabIndex={-1}>
       <section className="signin-access" aria-labelledby="signin-title">
         <div className="signin-brand" aria-label="Purin Pantry">
-          <img
-            className="signin-brand-mark"
-            src="/brand/pantry-mark-dark-32.png"
-            alt=""
-            width={28}
-            height={28}
-          />
+          <PantryMark className="signin-brand-mark" />
           <div className="signin-brand-copy">
             <strong>Purin Pantry</strong>
             <span className="portal-brand-subtitle">

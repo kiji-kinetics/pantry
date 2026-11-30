@@ -1,6 +1,7 @@
 import { DraftLeaveDialog } from "@purin-labs/collaboration/portal/draft-leave-dialog";
 import { Select } from "@purin-labs/ui/select";
 import { Button, SideDrawer } from "@purin-labs/ui/index";
+import { ProductThumb } from "@purin-labs/ui/index";
 import React from "react";
 import {
   MENU_HOUR_DAYS,
@@ -98,7 +99,8 @@ const INITIAL_MENU_VIEW: MenuDraftView = {
  * The sheets that open over the Menus canvas (Plan 40B): the menu draft's
  * items, with the shop's publication and serving hours, and the screens.
  * The address names the open sheet as `?tab=items` or `?tab=screens`, as
- * the Menus tabs of before did.
+ * the Menus tabs of before did, and the gallery of every board as
+ * `?tab=all-menus`.
  */
 type MenuSheet = "items" | "screens";
 
@@ -119,7 +121,7 @@ export function MenuDraftRoute(
   const page = pageAddress(location);
   const requested = new URLSearchParams(page.search).get("tab");
   const sheet: MenuSheet | null = requested === "items" || requested === "screens" ? requested : null;
-  const open = (next: MenuSheet | null): void => {
+  const open = (next: MenuSheet | "all-menus" | null): void => {
     const link = pageLink(location, next === null ? page.pathname : `${page.pathname}?tab=${next}`);
     void navigate(link.to, { state: link.state });
   };
@@ -151,7 +153,14 @@ export function MenuDraftRoute(
   </SideDrawer>;
   return (
     <div className="content-studio-stack">
-      <MenuBoardsPanel organisationId={props.organisationId} menuLinks={links} sheet={sheetView} />
+      <MenuBoardsPanel
+        organisationId={props.organisationId}
+        menuLinks={links}
+        sheet={sheetView}
+        gallery={requested === "all-menus"}
+        onGallery={(shown) => open(shown ? "all-menus" : null)}
+        onScreens={() => open("screens")}
+      />
       {blocker.state === "blocked" ? (
         <DraftLeaveDialog blocker={blocker} draftName="menu draft" />
       ) : null}
@@ -639,7 +648,7 @@ function renderMenuSection(
     </div>
     <div className="content-studio-menu-items">
       {items.length === 0 ? <p className="content-studio-menu-empty">No items.</p> : null}
-      {items.map(renderMenuItem.bind(null, client, draft, readOnly))}
+      {items.map(renderMenuItem.bind(null, client, draft, readOnly, products))}
     </div>
   </div>;
 }
@@ -648,8 +657,10 @@ function renderMenuItem(
   client: React.RefObject<MenuDraftClient | null>,
   draft: MenuDraftSnapshot,
   readOnly: boolean,
+  products: readonly CafeMenuProduct[],
   item: MenuItem,
 ): React.ReactNode {
+  const photo = products.find((product) => product.productId === item.productId)?.image ?? null;
   return <article
     key={item.id}
     className="content-studio-menu-item"
@@ -659,6 +670,7 @@ function renderMenuItem(
     onBlur={clearMenuSelection.bind(null, client)}
   >
     <span className="content-studio-menu-grip" aria-hidden="true">⋮⋮</span>
+    <ProductThumb title={item.displayName} imageUrl={photo?.url} size="row" />
     <input
       aria-label={`Name of ${item.displayName}`}
       value={item.displayName}

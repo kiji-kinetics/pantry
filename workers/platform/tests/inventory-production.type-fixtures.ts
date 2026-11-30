@@ -6,6 +6,7 @@ const request: InventoryProductionRequest = {
   name: "Cookie production",
   itemId: "cookies",
   locationId: "cafe",
+  locationName: "Café",
   recipeId: "recipe",
   recipeRevision: 1,
   quantity: { amount: 24, scale: 0, unit: "each" },

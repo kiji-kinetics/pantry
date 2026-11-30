@@ -206,7 +206,8 @@ export const menuBoardRead = defineMenuTool({
   description:
     "Read the shop's menu boards, the Purin Pantry screens on TVs and tablets: each board's draft (title, layout, elements and their frames), its documentRevision, its newest release and its screen count. " +
     "Give boardId null for every board; then archivedBoards lists the archived boards (boardId, title, archivedAt), which menu_board_archive can restore. The result lists the shop's images (mediaId and altText) for menu_board_edit add_image. It also lists the menu items: the items of the menu draft and every item on the published menu, also when the shop has no board, with each item's live price, wasPrice (the earlier price of a deal, or null) and availability, as the screens show them now. Use an item's itemId for menu_board_propose_price. " +
-    "A board holds no price. Prices come from the shop's offers.",
+    "A board holds no price. Prices come from the shop's offers. " +
+    "The Portal names a board a menu: its page is Menus, with New menu, All menus and Deleted menus. When you write to a person, say menu for a board, and say menu items for the items of the café menu.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -440,7 +441,7 @@ export const menuBoardHistory = defineMenuTool({
 export const menuBoardArchive = defineMenuTool({
   name: "menu_board_archive",
   description:
-    "Archive a menu board, or restore an archived board, as an owner or admin does from the board menu. Give boardId and archived: true to archive, false to restore. " +
+    "Archive a menu board, or restore an archived board, as an owner or admin does with Delete and Restore in the gallery (All menus). The Portal names an archive Delete and an archived board a deleted menu: use this tool when a person asks to delete a menu or a board. Give boardId and archived: true to archive, false to restore. " +
     "An archived board leaves the board list and the screen picker, and its images stop being public; its draft, versions, comments and releases stay, so a restore brings it back as it was. " +
     "Only an owner or admin may do this. A board that a screen shows cannot be archived: the person first shows another board on that screen. Ask the person before you archive a board, and tell them that they can restore it. " +
     "menu_board_read with boardId null lists the boards and the archived boards.",
@@ -492,7 +493,7 @@ function parseMenuBoardArchiveArgs(raw: unknown): MenuBoardArchiveRequest {
 export const menuBoardCreate = defineMenuTool({
   name: "menu_board_create",
   description:
-    "Make a new menu board for the shop's screens, as a person does from Boards, New board. Give title (the board's name), layout and start. " +
+    "Make a new menu board for the shop's screens, as a person does with New menu on the Menus page. Give title (the board's name), layout and start. " +
     "layout: three_columns, two_columns or pickup_board for a landscape TV; portrait_list or portrait_pickup for a portrait TV; tablet_two_columns for a tablet; canvas_landscape, canvas_portrait or canvas_tablet for a free canvas in that shape. " +
     "start: template fills the layout from the shop's menu (sections, a featured item, the order QR code). blank is an empty free canvas. A designed menu is a free canvas with a style and an item row, filled from the menu: espresso_bar (dark, gold prices, dot leaders), bakery_counter (paper, the description under each name), matcha_bar (green, tiles) or night_market (the order codes and the QR code). Every start except template needs a canvas_* layout. " +
     "The board starts as a draft: screens show it only when a person publishes it. Returns the board's summary with its boardId; read it with menu_board_read.",

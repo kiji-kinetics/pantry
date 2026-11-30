@@ -99,7 +99,7 @@ function targetName(
   // A new element that the model still writes has no ID yet.
   if (action.elementIds.length === 0 && action.kind === "create")
     return action.field === "text" ? "a text" : "an element";
-  if (action.elementIds.length === 0) return action.field === "title" ? "the board's name" : "the board";
+  if (action.elementIds.length === 0) return action.field === "title" ? "the menu's name" : "the menu";
   if (element === undefined) return action.field === "text" ? "a text" : "an element";
   const detail = elementDetail(element).trim();
   const name = detail.length === 0 ? names[element.kind] : detail;

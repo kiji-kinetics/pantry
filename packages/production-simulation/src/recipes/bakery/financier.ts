@@ -711,10 +711,13 @@ export async function compileOvenFinancier(
     });
   const cell = parseNativeCell(definition);
   if (!cell.ok) return err({ code: "incompatible_cell", subject: cell.error });
-  if (cell.value.fixture !== "persistent-oven-rack/1")
+  if (
+    cell.value.fixture !== "persistent-oven-rack/1" &&
+    cell.value.fixture !== "persistent-spanner-oven-rack/1"
+  )
     return err({
       code: "incompatible_cell",
-      subject: "The full route requires the persistent oven-rack fixture",
+      subject: "The full route requires a persistent oven-rack fixture",
     });
   return ok(await compileRecipe(input, { kind: "oven", cell: cell.value }));
 }

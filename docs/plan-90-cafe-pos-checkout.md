@@ -410,6 +410,15 @@ Work:
     (`Exact`, `¥1,000`, `¥5,000`, `¥10,000`) with live change preview for
     **Cash**, and **Charge terminal** (with method picker when the terminal
     supports Card / FeliCa / QR).
+  - Count keys (2026-11-30): a tap on a tile adds one; a tile that is in the
+    basket shows its count on a second key, which takes one back. A basket
+    line shows the price of one, the line amount and two 44px count keys. The
+    ticket shows the subtotal with the count of items, the tax amount and the
+    total; a tax that is added on top is in the total, with the rule that the
+    engine quotes with (`@purin-labs/commerce-contracts/percentage-tax`).
+    The Portal part is in production since 2026-11-30. The commerce engine
+    release is not needed for it: the engine keeps the same rule, and only its
+    import moved.
   - Post-sale state: large `F-xxx` pickup code, one-tap **Hand over now** (for
     counter pastries) or **Send to queue** (for made-to-order drinks visible on
     `Order queue` and `/tv` pickup boards), **Print receipt**, and **New sale**.

@@ -17,7 +17,10 @@ import {
   type PreparedProductionReplacement,
 } from "./production-draft.ts";
 import type { PreparedRehearsalReview } from "./rehearsal-edits.ts";
-import { summarizeRun, type RunSummary } from "@purin-labs/production-simulation/simulator/run-comparison";
+import {
+  summarizeRun,
+  type RunSummary,
+} from "@purin-labs/production-simulation/simulator/run-comparison";
 export type SceneLabelMode = "auto" | "all" | "off";
 import { sessionPlaybackSnapshot } from "@purin-labs/production-simulation/simulator/playback-state";
 import type { PlaybackSnapshot } from "@purin-labs/production-simulation/simulator/playback-state";
@@ -28,7 +31,10 @@ import {
   type SettingsResult,
 } from "@purin-labs/bakery-model/bakery";
 
-import { runProcedure, type ProcedureRun } from "@purin-labs/production-simulation/simulator/procedure";
+import {
+  runProcedure,
+  type ProcedureRun,
+} from "@purin-labs/production-simulation/simulator/procedure";
 import {
   simulate,
   simulateProduction,
@@ -298,6 +304,11 @@ export type BakeryWorkspaceAction =
       operationId: string;
     }>
   | Readonly<{
+      kind: "productionBrowserReset";
+      previous: ProductionWorkcells;
+      next: ProductionWorkcells;
+    }>
+  | Readonly<{
       kind: "workspaceRunSaveStarted";
       runKind: RunSnapshotKind;
       organisationId: string;
@@ -458,10 +469,7 @@ export type SimulatorViewState = Readonly<{
 }>;
 
 /** View choices a person keeps between visits. */
-type SimulatorViewPreferences = Pick<
-  SimulatorViewState,
-  "labels" | "minimap"
->;
+type SimulatorViewPreferences = Pick<SimulatorViewState, "labels" | "minimap">;
 
 export const defaultViewPreferences: SimulatorViewPreferences = {
   labels: "auto",
@@ -1499,6 +1507,39 @@ export function applyBakeryWorkspaceAction(
               operation.attempt.kind === "awaiting-evidence"
                 ? `Running ${operation.id} in this browser.`
                 : `Browser result accepted for ${operation.id}. Production recomputed through the same scheduler.`,
+          },
+        },
+        state,
+      );
+    }
+    case "productionBrowserReset": {
+      if (state.workspace.kind !== "production") return state;
+      const session = state.workspace.production;
+      if (
+        session.data.kind !== "ready" ||
+        session.data.plan !== action.previous
+      )
+        return state;
+      const run = simulateProduction(action.next, state.run.layout);
+      const reset: ProductionReady = {
+        kind: "ready",
+        plan: action.next,
+        run,
+      };
+      return applyBakeryWorkspaceAction(
+        {
+          kind: "productionSessionChanged",
+          patch: {
+            data: reset,
+            preview:
+              session.preview !== null &&
+              session.preview.plan === action.previous
+                ? reset
+                : session.preview,
+            cursor: { time: 0, playback: "paused" },
+            pending: { kind: "none" },
+            notice:
+              "Previous native results cleared. Running MuJoCo in this browser.",
           },
         },
         state,

@@ -37,6 +37,10 @@ scope, event kind and state machine. This spec does not repeat it.
   the archive runs at most once a day. When nothing is due, the alarm writes only that
   next alarm. With nothing left to move, the object keeps no alarm for the archive, and
   its next alarm of another kind arms one.
+- Each write of a system entity puts it in the query index and refreshes its own
+  attribute rows (`src/entity-plane/relation-text.ts`). A stock position also refreshes
+  `low_stock` of the policies of its item and location. Only a changed row is written.
+  The archive takes an order, its payments, fulfillments and shipments out of the index.
 - The merchant object also serves an MCP server (`src/mcp-server.ts`). Its tools call
   the same API, and it lists only the tools of the caller's scopes.
 - `pnpm lint:commerce-spec` refuses a route, scope or event kind that the contract does

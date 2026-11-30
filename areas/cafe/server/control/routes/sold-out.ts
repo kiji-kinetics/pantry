@@ -77,7 +77,7 @@ async function readSoldOutItems(
   );
   if (read instanceof Response) return read;
   const { context } = read;
-  const menu = await readCafeSoldOutMenu(context);
+  const menu = await readCafeSoldOutMenu(context, env.COMMERCE_BASE_URL);
   if (menu === null) return controlError("commerce_unavailable", 503);
   return controlJson({ ok: true, items: menu.items });
 }

@@ -1,3 +1,5 @@
+import { usePagePhotos } from "@purin-labs/ui/product-photos";
+import { ProductThumb } from "@purin-labs/ui/index";
 import { OrdersDisplay } from "../../orders/order-time-lanes";
 import { ViewTabs, type ViewTab } from "@purin-labs/ui/index";
 import { Select } from "@purin-labs/ui/select";
@@ -1146,6 +1148,21 @@ function commerceEntityIcon(typeId: string, size: number): React.ReactNode {
   }
 }
 
+/** A product's photo when it has one; else the icon of the record type. */
+function EntityPicture(
+  props: Readonly<{ entity: CommerceEntity }>,
+): React.ReactNode {
+  const typeId = String(props.entity.reference.typeId);
+  const photo = usePagePhotos().byProduct.get(
+    String(props.entity.reference.entityId),
+  );
+  return typeId === "product" && photo !== undefined ? (
+    <ProductThumb title={commerceEntityName(props.entity)} imageUrl={photo} />
+  ) : (
+    commerceEntityIcon(typeId, 16)
+  );
+}
+
 function renderCommerceEntityName(
   resourceHref: CommerceEntityPlaneRouteProps["resourceHref"],
   entity: CommerceEntity,
@@ -1154,7 +1171,7 @@ function renderCommerceEntityName(
   const identity = (
     <CrmIdentity
       label={commerceEntityName(entity)}
-      icon={commerceEntityIcon(String(entity.reference.typeId), 16)}
+      icon={<EntityPicture entity={entity} />}
     />
   );
   return link === null ? identity : <Link to={link}>{identity}</Link>;

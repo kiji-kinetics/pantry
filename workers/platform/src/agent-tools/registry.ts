@@ -78,6 +78,8 @@ import {
   bakeRunPause,
   bakeRunRead,
   bakeStockLevelProposal,
+  costsGoogleSheetPull,
+  costsGoogleSheetPush,
   costsPlanSave,
   costsRead,
   costsSheetEdit,
@@ -103,6 +105,7 @@ import {
   messageLinkRead,
 } from "@purin-labs/agent-tools/messages/messages";
 import { slackMessageProposal } from "@purin-labs/surface-slack/server/agent-tools/slack/slack";
+import { portalOpenPage } from "@purin-labs/surface-portal/server/agent-tools/portal/navigation";
 import { pendingDecisionsRead } from "@purin-labs/agent-tools/decisions/decisions";
 import {
   followUp,
@@ -149,6 +152,8 @@ export const TOOLS = [
   lotCostSave,
   costsPlanSave,
   costsSheetEdit,
+  costsGoogleSheetPush,
+  costsGoogleSheetPull,
   supplierRead,
   supplierCreate,
   recipeWorkflowRead,
@@ -198,11 +203,13 @@ export const TOOLS = [
   handBakeProposal,
   kitchenScheduleRun,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
-  // Costs & margins, the Pastry Bench and Café › Register.
+  // Costs & margins, the Pastry Bench, Café › Register and the navigation of
+  // the Portal frame.
   ...SURFACE_TOOL_LIST,
   ...COSTS_VIEW_TOOLS,
   ...PASTRY_BENCH_VIEW_TOOLS,
   ...REGISTER_VIEW_TOOLS,
+  portalOpenPage,
   // The tools that a turn offers by its origin.
   memoryProposal,
   followUp,

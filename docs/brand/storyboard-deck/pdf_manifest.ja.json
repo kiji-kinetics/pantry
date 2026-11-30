@@ -1,0 +1,391 @@
+{
+  "brand": {
+    "company": "Purin",
+    "product": "Purin Pantry",
+    "short_product": "Pantry",
+    "agent": "Sous Chef",
+    "checkout": "Purin Checkout",
+    "gantry": "Purin Gantry",
+    "mitten": "Purin Mitten",
+    "host": "purin.io",
+    "tagline": "モダンなベーカリーとカフェのためのOS。",
+    "wordmark_svg": "../purin-logo/purin-wordmark.svg",
+    "fonts_dir": "fonts"
+  },
+  "deck": {
+    "title": "Purin ストーリーボード",
+    "lang": "ja",
+    "pitch_badge_label": "6枚ピッチ版",
+    "page_label_format": "{num} · {label}",
+    "caption_format": "Fig. {num} — {caption}",
+    "page_width_in": 16,
+    "page_height_in": 9
+  },
+  "pages": [
+    {
+      "id": "cover",
+      "layout": "cover",
+      "pitch_cut_6": true,
+      "pitch_label": "ストーリー",
+      "layer": "Purin Pantry · ベーカリーOS",
+      "kicker": "小さなベーカリーとカフェのために",
+      "headline": "Purin Pantry：モダンなベーカリーとカフェのためのOS。",
+      "body": "Sous Chefエージェントが、ショップ、受信箱、生産計画を運営します。重要な変更は、あなたの承認を待ちます。Purin Pantryは、小さなベーカリーやカフェのオーナーが店を回し、業務を自動化するのを助けます。東京の25 m²の店を2人で回すミカとケンも、18時に店を閉めます。",
+      "image": "images/slide-01-cover.jpg",
+      "caption": "焼きたてのフィナンシェ、セイボリーパイ、ギフトボックス、ドリップ珈琲が並ぶ朝の作業台。",
+      "pills": [
+        "Purin Pantry · 厨房＆カフェ運営",
+        "Sous Chef · エージェント＆承認",
+        "Purin Checkout · レジ＆QR",
+        "Purin Gantry · スマートキッチン（今後）"
+      ]
+    },
+    {
+      "id": "four-pain-points",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "現場のリアル",
+      "layer": "Purin Pantry · 小さなベーカリーとカフェ",
+      "kicker": "小さなベーカリーとカフェ · 2〜3人体制",
+      "tone": "caramel",
+      "headline": "現場のボトルネックと分断された注意力が、小さなベーカリーとカフェの成長を止める。",
+      "body": "2〜3人で回す小さなベーカリーやカフェは、人を増やして解決できません。オーナーのミカやシフトリーダーのケンは、廃棄と昼過ぎ完売の板挟み、ギフト梱包、属人化、早朝仕込み、そして業務ごとに分かれたアプリという同じ壁にぶつかります。",
+      "image": "images/slide-02-four-pain-points.jpg",
+      "caption": "夜明け前のアラーム、煩雑な仕込み台、焼きムラ、シンクに積み上がるボウル。",
+      "facts": [
+        {
+          "label": "01 · 廃棄と完売",
+          "value": "朝3時の作りすぎは夕方に劣化し、少量焼成は14時に棚が空になる"
+        },
+        {
+          "label": "02 · 梱包と属人化",
+          "value": "個包装と箱詰めに数時間が消え、焼き色の勘はオーナーの手から出ない"
+        },
+        {
+          "label": "03 · 時間と洗い物",
+          "value": "90秒で乾く焼成不安、早朝4時出勤、昼に積み上がる洗い物の山"
+        },
+        {
+          "label": "04 · ツールの分断",
+          "value": "レジ、メニュー、在庫、仕入れメール、チャットが別々のアプリ"
+        }
+      ]
+    },
+    {
+      "id": "one-system",
+      "layout": "modules",
+      "pitch_cut_6": true,
+      "pitch_label": "ひとつのシステム",
+      "layer": "Purin Pantry · 厨房とカフェの運営",
+      "kicker": "Purin Pantry · ひとつのシステム",
+      "tone": "custard",
+      "headline": "エージェントが動かすひとつのシステムが、バラバラな業務ツールを置き換える。",
+      "body": "Purin Pantryは、小さなベーカリーやカフェのオーナーが店を回し、業務を自動化しやすくします。厨房の自動化とカフェの運営管理をひとつにまとめ、Sous Chefエージェントがすべてのモジュールをまたいで働きます。仕入れ発注・返金・価格変更はオーナーの承認を待ちます。",
+      "modules": [
+        {
+          "group": "Pantry",
+          "name": "Today",
+          "detail": "今日焼くもの、出す注文、承認待ちの変更をまとめた日次ブリーフ"
+        },
+        {
+          "group": "Pantry",
+          "name": "Orders & Register",
+          "detail": "Purin Checkoutで店頭・テーブルQR・オンライン注文。カードはSquare、KOMOJU、GMOと連携"
+        },
+        {
+          "group": "Pantry",
+          "name": "Menus",
+          "detail": "TVやタブレット用のメニューボードを作成し、QRコードで事前注文を受け付け"
+        },
+        {
+          "group": "Pantry",
+          "name": "Products & Kitchen",
+          "detail": "レシピ、ポーション、原価と粗利。厨房は何をいくつ作るかが分かる"
+        },
+        {
+          "group": "Pantry",
+          "name": "Stock",
+          "detail": "在庫量とFIFOロットを管理し、発注のタイミングを通知"
+        },
+        {
+          "group": "Pantry",
+          "name": "Inbox",
+          "detail": "仕入れ先と顧客のメールを一か所に。返信はエージェントが下書きし、承認後に送信"
+        },
+        {
+          "group": "Agents",
+          "name": "Sous Chef",
+          "detail": "Seamsのエージェント基盤をベーカリー・カフェ業務に応用。チャット、Slack、店内音声、Claude・Codex向けAPI"
+        },
+        {
+          "group": "Gantry · 今後",
+          "name": "Smart kitchen",
+          "detail": "まず厨房センサーと機器のレポート、その後に協働ロボットによる作業の自動化",
+          "later": true
+        }
+      ]
+    },
+    {
+      "id": "no-4am",
+      "layout": "split",
+      "pitch_cut_6": true,
+      "pitch_label": "朝4時ゼロ",
+      "layer": "Purin Pantry · Kitchen",
+      "kicker": "課題 01 · 早朝4時の出勤",
+      "tone": "custard",
+      "headline": "早朝4時の起床を、追跡管理された午後の仕込みへ切り替える。",
+      "body": "13:00〜16:52の午後の仕込みで、黒ごまペースト、ジンジャー煎じ液、パイのブリゼ生地、煮込みフィリングを冷蔵保持ロットへ格納。翌朝シフト終了時点でも全ロットが製造22〜26時間以内で、鮮度基準内に収まります。",
+      "image": "images/slide-03-no-4am.jpg",
+      "caption": "13:00〜16:52の午後仕込みを48時間・72時間ラベルで冷蔵管理。",
+      "facts": [
+        {
+          "label": "午後の仕込み",
+          "value": "1名で13:00〜16:52に完了。翌朝は成形・充填・焼成だけに集中"
+        },
+        {
+          "label": "48時間冷蔵",
+          "value": "パイ生地（1,320 g）、黒ごまベース（1,520 g）、ジンジャー抽出液"
+        },
+        {
+          "label": "72時間冷蔵",
+          "value": "ステーキ＆ペッパーとビーフブルギニョンのフィリング（5 °C以下）"
+        }
+      ]
+    },
+    {
+      "id": "direct-to-pan",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "並列仕込み",
+      "layer": "Purin Pantry · Kitchen",
+      "kicker": "課題 02 · 長時間の仕込み",
+      "tone": "custard",
+      "headline": "鍋へ直接計量し、IH・ミキサー・冷蔵庫を並列に動かす。",
+      "body": "Ohaus Ranger 3000スケール、Hobart HL200ミキサー、Vollrath IH 4台など、店ごとの実機に合わせてレシピをスケジュール化。煮込み鍋へ直接計量するため、90分の煮込み中もフィナンシェ生地やドリンク仕込みが止まりません。",
+      "image": "images/slide-04-direct-to-pan.jpg",
+      "caption": "鍋への直接計量と、4台のIHコンロによる並列煮込み。",
+      "facts": [
+        {
+          "label": "鍋へ直接計量",
+          "value": "1 L鍋にフィリング780 g（パイ3個×260 g）を移し替えボウルなしで計量"
+        },
+        {
+          "label": "並列ライン",
+          "value": "IH 4台で煮込みながら、HL200で生地を練り、オーブンは170 °Cで稼働"
+        },
+        {
+          "label": "温度切替",
+          "value": "Maruzen MBCO-5Eの170 °C（フィナンシェ）→200 °C（パイ）切替を明示"
+        }
+      ]
+    },
+    {
+      "id": "25g-consistency",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "25gの再現性",
+      "layer": "Purin Pantry · Kitchen",
+      "kicker": "課題 03 · バッチごとのブレ",
+      "tone": "custard",
+      "headline": "焦がし前180 gバターと1型25 g管理で、外カリ中しっとりを固定する。",
+      "body": "フィナンシェは焦がす前の無塩バター180 g計量（水分約22 g蒸発・補充なし）から始まり、松永製作所の浅型8個取りに1型25 gずつ充填。保留バッチ検査により、焼き色や生地のズレが店頭に出る前に止まります。",
+      "image": "images/slide-05-25g-consistency.jpg",
+      "caption": "スケール上の25 g充填チェックと4種のフレーバー素材。",
+      "facts": [
+        {
+          "label": "焦がし前計量",
+          "value": "無塩バター180 gを事前計量し、ミリグラム単位の質量収支を保持"
+        },
+        {
+          "label": "25 g充填基準",
+          "value": "松永浅型キャビティの75〜80%充填（12〜15分で初回焼き色確認）"
+        },
+        {
+          "label": "4種の味",
+          "value": "ヘーゼルナッツ ¥320 · コーヒー ¥250 · 抹茶 ¥320 · 黒ごま ¥300"
+        }
+      ]
+    },
+    {
+      "id": "washing",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "洗い物ゼロへ",
+      "layer": "Purin Pantry · Kitchen",
+      "kicker": "課題 04 · 洗い物の山",
+      "tone": "custard",
+      "headline": "最小ボウル順と自動洗浄スケジュールで、シンクの山をなくす。",
+      "body": "色移り・香り移りを防ぐフレーバー順でボウル交換を減らし、仕込みの合間にWinterhalter UC-L食洗機の稼働枠をタイムラインへ組み込みます。次のバッチが必要な時には清潔なボウルが戻り、閉店時の洗い物残業が消えます。",
+      "image": "images/slide-06-washing.jpg",
+      "caption": "順序通りに並んだ素材、ボウル1つ、稼働サイクル済みの食洗機。",
+      "facts": [
+        {
+          "label": "最小ボウル順",
+          "value": "ヘーゼルナッツ → コーヒー → 抹茶 → 黒ごまの順で色・香り移りを防止"
+        },
+        {
+          "label": "洗浄枠の組込",
+          "value": "Winterhalter UC-Lの洗浄サイクルを設備タイムラインへ自動配置"
+        },
+        {
+          "label": "作業台の状態",
+          "value": "昼のシンク滞留ゼロ。午後の仕込み前にステンレス台がリセット完了"
+        }
+      ]
+    },
+    {
+      "id": "sous-chef",
+      "layout": "split",
+      "pitch_cut_6": true,
+      "pitch_label": "Sous Chef",
+      "layer": "Purin Pantry · Sous Chef",
+      "kicker": "承認つきエージェント · 属人化の解消",
+      "tone": "custard",
+      "headline": "ハンズフリーのSous Chefが時計を管理し、職人の基準をチームへ渡す。",
+      "body": "Sous Chefは、Seamsのエージェント基盤をベーカリーとカフェの運営に特化させたものです。Portalチャット、Slack、店舗ローカル音声を通じ、煮込み・温度切替・冷蔵期限を案内。バージョン管理されたレシピで、シフトリーダーでもミカと同じ品質を再現できます。Pantryの全モジュールにエージェント用APIがあり、ClaudeやCodex、自社のエージェントも接続できます。",
+      "image": "images/slide-07-sous-chef.jpg",
+      "caption": "オーブン・冷蔵庫・レシピ・原価台帳を繋ぐハンズフリーの厨房連携。",
+      "facts": [
+        {
+          "label": "時計計算ゼロ",
+          "value": "同期タイムラインと音声通知が温度切替や冷蔵期限をリアルタイム案内"
+        },
+        {
+          "label": "脱・属人化",
+          "value": "版管理レシピ、グラム基準、保留チェックでオーナー不在時も品質維持"
+        },
+        {
+          "label": "オープンAPI",
+          "value": "全モジュールにAPI。Claude、Codex、自社のエージェントを接続可能"
+        },
+        {
+          "label": "オーナー承認",
+          "value": "エージェントは権限内で動作。仕入れ発注・返金・価格変更はオーナーが承認"
+        }
+      ]
+    },
+    {
+      "id": "pantry-counter",
+      "layout": "split",
+      "pitch_cut_6": true,
+      "pitch_label": "店頭＆ギフト",
+      "layer": "Purin Checkout · PantryのカフェPOS",
+      "kicker": "最重要課題 · 廃棄ゼロと14時完売の解消",
+      "tone": "custard",
+      "headline": "店頭・QR・ギフト在庫を同期し、売れた分だけ焼きたてを回す。",
+      "body": "Purin Checkoutは、Purin Pantryの中でカフェのPOS会計を担います。レジ、テーブルQR注文、オンラインギフトを単一在庫で統合。棚が減り始めると次の少量焼成を提案し、最後の1個が売れると全チャネルを即座にSOLD OUTへ切り替えます。",
+      "image": "images/slide-08-pantry-counter.jpg",
+      "caption": "店頭在庫・テーブルQR・リボン掛けギフトボックスがリアルタイム同期。",
+      "facts": [
+        {
+          "label": "在庫連動焼成",
+          "value": "店頭の減りに応じて、売り切れる前に次の焼成バッチを自動提案"
+        },
+        {
+          "label": "作りすぎ廃棄ゼロ",
+          "value": "平日・週末の需要予測で、早朝3時の過剰焼成と夕方のロスを削減"
+        },
+        {
+          "label": "メニューとQR",
+          "value": "TV・タブレットのメニューボードからQR事前注文を同じ注文フローへ"
+        },
+        {
+          "label": "決済連携",
+          "value": "オープンソースのSeams Wallet SDKでSquare・KOMOJU・GMOと連携。カード決済の処理は各決済事業者が行う"
+        }
+      ]
+    },
+    {
+      "id": "gantry-later",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "Purin Gantry（今後）",
+      "layer": "Purin Gantry · スマートキッチン＆ロボット · 今後",
+      "kicker": "今後の展開 · まずセンサー、次に協働ロボット",
+      "tone": "caramel",
+      "headline": "Purin Gantryは次の段階。まずセンサー、その後に協働ロボット。",
+      "body": "現在はPantryが厨房の自動化とカフェの運営管理を担います。Purin Gantryは、その次に来るロボット＆スマートキッチンの層です。店頭在庫や冷蔵ロットを知らない単体ロボットはデモで止まるため、GantryはPantryがすでに持つ情報の上に作ります。",
+      "image": "images/slide-09-gantry-and-mitten.jpg",
+      "caption": "オーブンカメラと壁のタブレットがまずPantryへ報告。天井の協働ロボットは次の段階。",
+      "facts": [
+        {
+          "label": "1 · センサー",
+          "value": "オーブン、冷蔵庫、Artisan Eyesのオーブンカメラが焼成と保管のデータを報告"
+        },
+        {
+          "label": "2 · 協働ロボット",
+          "value": "天井設置の協働ロボットとPurin Mittenが、天板とオーブンの作業を担当"
+        },
+        {
+          "label": "シミュレーション先行",
+          "value": "各ロボット作業はMuJoCoで検証してから機材を購入"
+        }
+      ]
+    },
+    {
+      "id": "six-pm-close",
+      "layout": "close",
+      "pitch_cut_6": true,
+      "pitch_label": "18時定時閉店",
+      "layer": "Purin Pantry · すべてのシフトを美しく終える",
+      "kicker": "日々の成果 · 18:00",
+      "headline": "18時にCLOSEDを掲げる。明日の仕込みはもう冷蔵庫の中。",
+      "body": "トレイはきれいに売り切れ、食洗機の最終サイクルも終了。日次の粗利精算が終わり、翌日の48時間冷蔵ロットは5 °Cで待機しています。ミカは定時に鍵を閉めて帰路につきます。",
+      "image": "images/slide-10-six-pm-close.jpg",
+      "caption": "清潔な厨房と翌日の冷蔵仕込みを残し、18時に静かに店を閉める。",
+      "outcomes": [
+        {
+          "title": "早朝4時ゼロ",
+          "detail": "午後仕込みを48〜72時間冷蔵保持"
+        },
+        {
+          "title": "廃棄・機会損失ゼロ",
+          "detail": "実売在庫に連動した焼きたて少量焼成"
+        },
+        {
+          "title": "毎回クラフト品質",
+          "detail": "25 g基準と保留バッチ検査"
+        },
+        {
+          "title": "オーナー不在でも回る",
+          "detail": "版管理レシピ、洗浄自動化、高速ギフト梱包"
+        }
+      ]
+    },
+    {
+      "id": "flagship-economics",
+      "layout": "economics",
+      "pitch_cut_6": false,
+      "pitch_label": "1号店と収益モデル",
+      "layer": "Purin 1号店 · 収益モデル",
+      "kicker": "2つの収益源 · まずソフトウェア事業",
+      "tone": "caramel",
+      "headline": "収益源は2つ。自社ベーカリーカフェと、Purin PantryのSaaS。",
+      "body": "東京の25 m²の自社パティスリー＆カフェ（5.46 × 4.58 m）は、まずPurin Pantryを開発・実証する社内テストキッチンです。食品営業許可の取得後に、カフェとして営業します。その後、Pantryを他の小さなベーカリーやカフェへSaaSとして提供します。Cloudflare上で動くため、コストは利用量に応じて決まり、価格を低く保てます。",
+      "image": "images/slide-11-flagship-studio.jpg",
+      "caption": "2人で回すカフェカウンター、ギフト、厨房を25 m²に収めた東京1号店。",
+      "metrics": [
+        {
+          "value": "月額 約3,000円",
+          "label": "Pantry SaaS",
+          "detail": "競争力のある月額料金（約20ドル）＋従量課金。小さなベーカリーとカフェ向け"
+        },
+        {
+          "value": "25 m²",
+          "label": "1号店テストキッチン",
+          "detail": "全モジュールをまずここで実証。営業許可の取得後にカフェとして営業"
+        },
+        {
+          "value": "ギフト粗利",
+          "label": "店舗収益",
+          "detail": "店頭珈琲で集客し、オンライン＆手土産ボックスで利益を確保"
+        },
+        {
+          "value": "次の展開",
+          "label": "小さな飲食店",
+          "detail": "同じOSを他の小さな飲食店へ。Gantryのハードは今後"
+        }
+      ]
+    }
+  ]
+}

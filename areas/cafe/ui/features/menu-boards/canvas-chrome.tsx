@@ -1,5 +1,12 @@
 import React from "react";
-import { ChevronDown, House, Plus, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  House,
+  LayoutGrid,
+  Plus,
+  Search,
+} from "lucide-react";
 import type { CanvasChrome } from "@purin-labs/ui/console-tools";
 import {
   ActionMenu,
@@ -21,6 +28,8 @@ export function CanvasMenu(
     /** The open board's name, as the file name in a design tool. */
     title: string | null;
     onNewBoard: () => void;
+    /** Opens the gallery of every board. */
+    onAllBoards: () => void;
   }>,
 ): React.ReactNode {
   const sections: ActionMenuSection[] = [
@@ -55,15 +64,32 @@ export function CanvasMenu(
       items: [
         {
           id: "new-board",
-          label: "New board",
+          label: "New menu",
           icon: <Plus size={16} aria-hidden="true" />,
           onSelect: props.onNewBoard,
+        },
+        {
+          id: "all-boards",
+          label: "All menus",
+          icon: <LayoutGrid size={16} aria-hidden="true" />,
+          onSelect: props.onAllBoards,
         },
       ],
     },
   ];
   return (
     <div className="menu-board-float menu-board-canvas-menu">
+      {props.chrome.home === null ? null : (
+        <button
+          type="button"
+          className="menu-board-canvas-back"
+          aria-label="Back to home"
+          title="Back to home"
+          onClick={props.chrome.home.open}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+        </button>
+      )}
       <ActionMenu
         label="Menus"
         trigger={

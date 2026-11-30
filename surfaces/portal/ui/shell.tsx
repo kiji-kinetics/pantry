@@ -37,7 +37,10 @@ const PermissionRequestsDrawer = React.lazy(
 );
 import { ChatUnderlay, type WorkspaceChat } from "./features/chat/underlay";
 import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import { useSurfaceOnScreen } from "@purin-labs/ui/features/surface-observation";
+import {
+  useAgentNavigation,
+  useSurfaceOnScreen,
+} from "@purin-labs/ui/features/surface-observation";
 import {
   ConsoleSidebarToggle,
   ConsoleSidebarTooltip,
@@ -60,6 +63,7 @@ import { useConsoleSidebarPreference } from "./use-console-sidebar-preference";
 import { ConsoleToolsProvider } from "@purin-labs/ui/console-tools";
 import type { ToolbarItem } from "@purin-labs/ui/overflow-toolbar";
 import { HoverLabel } from "@purin-labs/ui/hover-label";
+import { PantryMark } from "@purin-labs/ui/pantry-mark";
 import {
   AccountMenu,
   waitingRequestsText,
@@ -114,6 +118,16 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
     [pagePathname],
   );
   const openPage = useOpenPage(props.sidebar?.chatOpen ?? false);
+  // The agent opens a page as the person's click on the navigation does.
+  useAgentNavigation(
+    props.workspace === undefined
+      ? null
+      : {
+          organisationHandle: props.workspace.organisationHandle,
+          workspaceHandle: props.workspace.workspaceHandle,
+          open: openPage,
+        },
+  );
   const [chatFullscreen, setChatFullscreen] = React.useState(false);
   // Full-screen chat starts with the rail collapsed. Expanding it there does
   // not change the stored sidebar preference.
@@ -670,11 +684,7 @@ function PortalBrand(props: {
       aria-label="Purin Pantry organisations"
       inert={props.inert}
     >
-      <img
-        className="portal-brand-mark"
-        src="/brand/pantry-mark-dark-32.png"
-        alt=""
-      />
+      <PantryMark className="portal-brand-mark" />
       <span className="portal-brand-copy">Purin Pantry</span>
     </Link>
   );

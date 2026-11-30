@@ -7,8 +7,9 @@
   max-width: none;
 }
 
-/* The workbook's colours are the Portal tokens of the person's theme. */
-:where(.costs-sheet-page, .costs-assumptions-popover) {
+/* The workbook's colours are the Portal tokens of the person's theme. A
+   popover renders outside the page, so it takes the tokens too. */
+:where(.costs-sheet-page, .costs-assumptions-popover, .costs-sheets-popover) {
   --costs-bg: var(--paper);
   --costs-subtle: color-mix(in oklch, var(--paper), var(--surface) 55%);
   --costs-hover: var(--pantry-hover);
@@ -40,7 +41,7 @@
 
 /* In the dark theme the cards sit flat on the ground. */
 [data-portal-theme="dark"]
-  :where(.costs-sheet-page, .costs-assumptions-popover) {
+  :where(.costs-sheet-page, .costs-assumptions-popover, .costs-sheets-popover) {
   --costs-bg: var(--ground);
   --costs-subtle: var(--surface);
   --costs-border-strong: var(--hairline);
@@ -277,7 +278,7 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #10b981;
+  background: var(--costs-pos-ink);
   flex-shrink: 0;
 }
 
@@ -286,7 +287,7 @@
 }
 
 .costs-presence-status[data-sync-state="failed"] .costs-status-dot {
-  background: #ef4444;
+  background: var(--costs-neg-ink);
 }
 
 .costs-presence-status[data-sync-state="connecting"] .costs-status-dot,
@@ -718,8 +719,8 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Assumptions Popover (Base UI Popover.Popup) */
-.pantry-popover-popup.costs-assumptions-popover {
+/* The Assumptions and Google Sheets popovers (Base UI Popover.Popup) */
+.pantry-popover-popup:is(.costs-assumptions-popover, .costs-sheets-popover) {
   width: 344px;
   padding: 16px;
   border-radius: 12px;
@@ -2420,7 +2421,7 @@ button:where(.pantry-select-trigger).costs-forecast-select {
 }
 
 .costs-legend-swatch.is-profit {
-  background: #10b981;
+  background: var(--costs-pos-ink);
 }
 
 .costs-legend-swatch.is-lump {
@@ -2505,6 +2506,161 @@ button:where(.pantry-select-trigger).costs-forecast-select {
 .costs-forecast-mini-tag.is-warn {
   background: var(--costs-warn-bg);
   color: var(--costs-warn-ink);
+}
+
+/* Google Sheets two-way sync popover */
+.costs-sheets-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--costs-border);
+  background: var(--costs-bg);
+  color: var(--costs-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.costs-sheets-trigger:hover {
+  background: var(--costs-hover);
+  border-color: var(--costs-border-strong);
+  color: var(--costs-ink);
+}
+
+.costs-sheets-trigger.is-linked {
+  color: var(--costs-ink);
+}
+
+.costs-sheets-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--costs-pos-ink);
+}
+
+.costs-sheets-dot.is-error {
+  background: var(--costs-neg-ink);
+}
+
+.costs-sheets-body,
+.costs-sheets-connect-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.costs-sheets-linked-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--costs-border);
+  background: var(--costs-subtle);
+}
+
+.costs-sheets-linked-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.costs-sheets-linked-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--costs-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.costs-sheets-open-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--costs-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  flex-shrink: 0;
+}
+
+.costs-sheets-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--costs-ink-muted);
+}
+
+.costs-sheets-error-note {
+  margin: 2px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--costs-neg-bg);
+  color: var(--costs-neg-ink);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.costs-sheets-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.costs-sheets-account,
+.costs-sheets-muted {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--costs-ink-2);
+}
+
+.costs-sheets-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--costs-ink-muted);
+}
+
+.costs-sheets-divider::before,
+.costs-sheets-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--costs-border-soft);
+}
+
+.costs-sheets-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.costs-sheets-url-input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--costs-border);
+  background: var(--costs-bg);
+  color: var(--costs-ink);
+  font-size: 12px;
+}
+
+.costs-sheets-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid var(--costs-border-soft);
 }
 
 /* Responsive adjustments */

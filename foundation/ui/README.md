@@ -198,7 +198,8 @@ after a pause. The first press replaces the button with the question, the
 consequence and two buttons, in place. Only the second press runs
 `onConfirm`. No dialog opens over the page or the drawer. `variant` is
 `danger` by default; use `primary` or `secondary` for an action that removes
-nothing. `data` gives the confirm button `data-*` attributes, for a page
+nothing. `labelVariant` changes only the idle button: use `secondary` where a
+grid has one such button for each record. `data` gives the confirm button `data-*` attributes, for a page
 action that reads its record from the button.
 
 ```tsx
@@ -663,8 +664,12 @@ tile, so it reads on a light surface and on a dark surface.
 `purin-mark-paths.ts` and `purin-mark.css` are generated. To change the
 curves, the colours or the motion, edit `scripts/brand/build-purin-logo.mjs`
 and run it. [The Purin logo folder](../../docs/brand/purin-logo/README.md)
-holds the SVG files and the icon pack. `PantryMark` still draws the goat mark
-on every Portal surface, until the brand switch.
+holds the SVG files and the icon pack.
+
+`PantryMark` is the Portal brand: the sidebar, the sign-in page, the policy
+pages and the avatar of the agent. It shows `PurinMark` on the light theme and
+`PurinIcon` on the dark theme. A caller's class sets its size; without one, it
+fills its box.
 
 ### Identity tiles
 
@@ -882,9 +887,24 @@ const { read, reload, retry } = useLatestRead(readList, {
 });
 ```
 
-`usePeriodRead(period, read, words)` is `useLatestRead` for a page with a
+`usePeriodRead(control, read, options)` is `useLatestRead` for a page with a
 period picker: it reads the window of the period in view and gives the
 `TimeLanesStatus` of the read.
+
+- The tab keeps each answer under `options.record`, which names what the reads
+  answer and for whom (`payments:<organisation>`). A period that was read in
+  the last five minutes shows its answer at once, also after the page closed
+  and opened again. The hook reads it again when the answer is older than two
+  seconds. A failed read drops the kept answer and shows the failure. The
+  answers go with `forgetControlReads`.
+- With `options.empty`, an empty day opens the week and an empty week opens the
+  month, until a person chooses a period. The status stays `loading` meanwhile,
+  so the page shows no empty shorter period. A page that holds its records
+  calls `useWiderWhenEmpty`, which changes the span before the browser paints.
+- `TimeLanesFrame` shows the skeleton only for the first read. While a later
+  period loads, the view of the period before stays, inert, and dims when the
+  read takes longer than 180 ms. The toolbar keeps its summary and its Fit
+  control, so a change of period swaps the view one time.
 
 `useMutation(write, settled)` runs one write for each key at a time, for
 example one order on the queue. The state of a key is `idle`, `running` or

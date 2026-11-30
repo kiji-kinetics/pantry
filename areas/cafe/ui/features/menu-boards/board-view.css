@@ -301,8 +301,11 @@
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  /* The column follows the text size, so that a code stays on one line in a
+     style with a larger type scale: 3.65em is 190px at the default 52px. */
+  grid-template-columns: repeat(auto-fill, minmax(3.65em, 1fr));
   gap: 16px 24px;
+  white-space: nowrap;
   font-size: var(--board-step-5, 52px);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -310,7 +313,7 @@
 }
 
 .menu-board-pickup[data-stage="ready"] .menu-board-pickup-codes {
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(3.45em, 1fr));
   font-size: var(--board-step-7, 84px);
   color: var(--board-ink, #f2ebdd);
 }

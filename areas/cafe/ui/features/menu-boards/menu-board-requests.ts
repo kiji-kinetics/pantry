@@ -3,9 +3,75 @@ import type {
   MenuItem,
   MenuSection,
 } from "@purin-labs/menu-draft-crdt";
+import {
+  parseMenuBoardPicture,
+  type MenuBoardPicture,
+} from "@purin-labs/cafe-control-api";
 import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@purin-labs/std";
-import { controlRead } from "@purin-labs/control/portal/control-client";
+import {
+  controlMutation,
+  controlRead,
+  controlRefusal,
+} from "@purin-labs/control/portal/control-client";
 import { controlPath } from "@purin-labs/control/portal/control-paths";
+
+/**
+ * The calls of the board gallery. A read for `useLatestRead` and a write for
+ * `useMutation` fail with an error.
+ */
+
+/** A board's draft, for its picture in the gallery; also of an archived board. */
+export async function readBoardPicture(
+  organisationId: string,
+  boardId: string,
+  signal: AbortSignal,
+): Promise<MenuBoardPicture> {
+  const raw = await controlRead(
+    controlPath(
+      organisationId,
+      `menu-boards/${encodeURIComponent(boardId)}/picture`,
+    ),
+    signal,
+  );
+  const picture = isRecord(raw) ? parseMenuBoardPicture(raw.picture) : null;
+  if (picture === null) throw new Error("The board picture is not valid.");
+  return picture;
+}
+
+/**
+ * Archives a board or restores it (Plan 40B, board removal). The gallery
+ * names an archive "Delete". It fails when Pantry refuses.
+ */
+export async function setBoardArchived(
+  organisationId: string,
+  boardId: string,
+  archived: boolean,
+  idempotencyKey: string,
+): Promise<void> {
+  await controlMutation(
+    controlPath(
+      organisationId,
+      `menu-boards/${encodeURIComponent(boardId)}/archive`,
+    ),
+    "POST",
+    { archived },
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
+}
+
+/** Why Pantry refused `setBoardArchived`: its error code, or the status. */
+export function boardArchiveRefusal(
+  error: unknown,
+): Readonly<{ code: string | null; status: number | null }> {
+  const refused = controlRefusal(error);
+  const code =
+    refused !== null && isRecord(refused.body) ? refused.body.error : null;
+  return {
+    code: typeof code === "string" ? code : null,
+    status: refused?.status ?? null,
+  };
+}
 
 /** The shop's saved menu draft, which names the sections and items. */
 export async function readMenuDraft(

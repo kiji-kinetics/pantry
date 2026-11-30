@@ -82,8 +82,8 @@ export function TvPlayer(): React.ReactNode {
           <div className="tv-message">
             <h1>{state.feed?.screen.name ?? "Paired"}</h1>
             <p>
-              This screen is paired. Publish its board in Purin Pantry, under
-              Menus › Boards.
+              This screen is paired. Publish its menu in Purin Pantry, under
+              Menus.
             </p>
           </div>
         );

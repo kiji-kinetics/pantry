@@ -20,7 +20,7 @@ import {
 import { OrganisationDO } from "../src/actors/organisation";
 import {
   materializeCommerceRelationText,
-  rebuildCommerceRelationshipRelationsForOwner,
+  refreshCommerceRelationsForOwner,
 } from "@purin-labs/area-commerce/server/actors/commerce-query-schema";
 import {
   buildCommerceGraphQueryPlanRequest,
@@ -73,7 +73,7 @@ describe("OrganisationActor normalized commerce relation", () => {
         },
       }),
     );
-    rebuildCommerceRelationshipRelationsForOwner(sql, "integration_attributes");
+    refreshCommerceRelationsForOwner(sql, "integration_attributes");
 
     expect(
       sql
@@ -329,7 +329,7 @@ describe("OrganisationActor normalized commerce relation", () => {
         },
       }),
     );
-    rebuildCommerceRelationshipRelationsForOwner(sql, integrationAccountId);
+    refreshCommerceRelationsForOwner(sql, integrationAccountId);
 
     expect(
       sql

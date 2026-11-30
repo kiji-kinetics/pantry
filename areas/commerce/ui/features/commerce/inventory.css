@@ -43,8 +43,7 @@
   font-size: 22px;
   font-weight: 600;
 }
-.stock-toolbar a,
-.stock-tools-link {
+.stock-toolbar a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -52,8 +51,7 @@
   color: var(--ink-2);
   text-decoration: none;
 }
-.stock-toolbar a:hover,
-.stock-tools-link:hover {
+.stock-toolbar a:hover {
   color: var(--ink);
   text-decoration: underline;
 }
@@ -575,7 +573,10 @@
   align-items: center;
   gap: 8px var(--pantry-space-4);
 }
-.stock-production-request a,
+.stock-production-request-link {
+  color: var(--ink-2);
+  font-size: 14px;
+}
 .production-plan-locations a {
   color: var(--pantry-link);
   text-underline-offset: 3px;

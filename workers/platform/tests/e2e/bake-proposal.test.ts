@@ -294,7 +294,7 @@ it(
     network.use(
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        replyToModel.bind(null, journey, scripts),
+        replyToModel.bind(null, journey, scripts.bind(null, journey)),
       ),
     );
     const shop = await openCounterShop(organisationId, author.userId);

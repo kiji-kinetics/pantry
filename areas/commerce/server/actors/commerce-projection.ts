@@ -22,7 +22,7 @@ import {
 } from "./commerce-schema-baseline";
 import {
   createCommerceQuerySchema,
-  rebuildCommerceRelationshipRelationsForOwner,
+  refreshCommerceRelationsForOwner,
 } from "./commerce-query-schema";
 import {
   isNonNegativeInteger,
@@ -669,10 +669,7 @@ export function applyCommerceDelivery(
     );
   }
   if (outcomes.some(isAppliedObservationOutcome)) {
-    rebuildCommerceRelationshipRelationsForOwner(
-      sql,
-      input.integrationAccountId,
-    );
+    refreshCommerceRelationsForOwner(sql, input.integrationAccountId);
     advanceCommerceProjectionWatermark(sql, input);
   }
   const lowStockFacts = deriveLowStockCueFacts(

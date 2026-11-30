@@ -17,11 +17,6 @@ type Host = Readonly<{
   run(): Run | null;
   /** Writes a coarse playback change to React state. */
   commit(update: PlaybackUpdate): void;
-  /**
-   * false while a view still reads the time from React state: the
-   * recording viewer draws its robot from it, so it commits each frame.
-   */
-  coarse(): boolean;
 }>;
 
 /**
@@ -74,7 +69,6 @@ export class SimulatorPlayback {
   private update(update: PlaybackUpdate): void {
     this.time.set(update.time);
     const commit =
-      !this.host.coarse() ||
       update.playback !== this.host.snapshot().playback ||
       this.step(update.time) !== this.step(this.committed);
     if (!commit) return;

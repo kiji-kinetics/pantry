@@ -81,6 +81,8 @@ const entryFields = {
       title: text,
       quantity: NonNegativeInteger,
       modifiers: ImmutableArray(text),
+      /** The variant that the line sells, so an app can show its photo. */
+      variantId: Type.Optional(text),
     }),
   ),
   preparation: preparationSchema,

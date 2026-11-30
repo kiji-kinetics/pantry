@@ -257,6 +257,10 @@ async (page) => {
     return tag;
   }
 
+  function designToolsOn() {
+    window.localStorage.setItem("pantry:menu-board-design-tools", "on");
+  }
+
   async function run() {
     const session = await page.request.post(`${WORKER}/test/session?user=Owner`);
     if (!session.ok()) throw new Error("Session failed for Owner");
@@ -265,13 +269,15 @@ async (page) => {
     await enableCapability("commerce.menu_draft.read");
     await enableCapability("commerce.menu_draft.edit");
     await page.addInitScript(recordFrames);
+    // The rulers are a design tool: this journey reads them.
+    await page.addInitScript(designToolsOn);
     const url = `${PORTAL}/menu-chat-preview.html?organisation=${fixtures.organisationId}&preferenceUser=${owner.userId}`;
     await page.goto(url);
-    const start = page.getByRole("form", { name: "Start a board" });
+    const start = page.getByRole("form", { name: "Design a menu" });
     await start.waitFor({ timeout: 60_000 });
-    await start.locator(`input[value="canvas_landscape:template"]`).check();
+    await start.locator(`input[value="canvas_landscape:espresso_bar"]`).check();
     await start.getByLabel("Name", { exact: true }).fill("Spring board");
-    await start.getByRole("button", { name: "Create board", exact: true }).click();
+    await start.getByRole("button", { name: "Create menu", exact: true }).click();
     await page.locator(".menu-canvas-hit").first().waitFor({ timeout: 30_000 });
     const boards = (await (await page.request.get(
       `${PORTAL}/v1/control/organisations/${fixtures.organisationId}/menu-boards`,
@@ -287,6 +293,7 @@ async (page) => {
     if (!otherSession.ok()) throw new Error("Session failed for the viewer");
     const otherUser = await otherSession.json();
     await other.addInitScript(recordFrames);
+    await other.addInitScript(designToolsOn);
     await other.goto(`${PORTAL}/menu-chat-preview.html?organisation=${fixtures.organisationId}&preferenceUser=${otherUser.userId}`);
     await other.locator(".menu-canvas-hit").first().waitFor({ timeout: 60_000 });
     const timeline = [];

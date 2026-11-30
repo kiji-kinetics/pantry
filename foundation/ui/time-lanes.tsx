@@ -42,7 +42,12 @@ export type TimeLanesItem = Readonly<{
   suffixTone: TimeLanesTone | null;
   tone: TimeLanesTone;
   /** A letter in a rounded square, or a person in a circle. */
-  avatar: Readonly<{ tone: TimeLanesTone; letter: string | null }>;
+  avatar: Readonly<{
+    tone: TimeLanesTone;
+    letter: string | null;
+    /** A photo in place of the letter, such as the product of an order. */
+    image?: string | undefined;
+  }>;
   /** Spans that wait for a person; they show hatched over the bar. */
   waits: readonly Readonly<{ from: number; to: number | null }>[];
   /** The item that started this one, joined by a line. */
@@ -170,8 +175,11 @@ export type PeriodControl = Readonly<{
   onSpan: (span: TimeSpan) => void;
   /** To the period before, or to the period after. */
   onStep: (by: -1 | 1) => void;
-  /** To the next longer span, unless a person chose the period. */
-  widen: (from: TimeSpan) => void;
+  /**
+   * Opens the next longer span after `from`. It is null when a person chose
+   * the period, and at the month: the period then stays as it is.
+   */
+  widen: ((from: TimeSpan) => void) | null;
 }>;
 
 /** The period of a length that holds a time. A week starts on Monday. */
@@ -241,10 +249,11 @@ export function usePeriod(
       ),
     [],
   );
+  const widens = !state.chosen && state.span !== "month";
   return React.useMemo(
-    () => ({ period, onSpan, onStep, widen }),
+    () => ({ period, onSpan, onStep, widen: widens ? widen : null }),
     // The period is a new object on each render; its values name it.
-    [period.span, period.from, period.to, onSpan, onStep, widen],
+    [period.span, period.from, period.to, onSpan, onStep, widen, widens],
   );
 }
 
@@ -252,18 +261,24 @@ export function usePeriod(
  * Opens on a longer span when the day holds nothing, so that a quiet shop sees
  * its week or its month and not an empty page. `read` names the window that the
  * caller read, because an earlier read is not an answer about this period.
+ *
+ * It answers true when it opens the longer span now. The span changes before
+ * the browser paints, so the empty shorter period never shows; a caller that
+ * reads each period shows its loading state for this answer.
  */
 export function useWiderWhenEmpty(
   control: PeriodControl,
   read: Readonly<{ from: number; to: number }> | null,
   empty: boolean,
-): void {
-  const { period, widen } = control;
-  const current =
+): boolean {
+  const { period } = control;
+  const answered =
     read !== null && read.from === period.from && read.to === period.to;
-  React.useEffect(() => {
-    if (current && empty) widen(period.span);
-  }, [current, empty, period.span, widen]);
+  const widen = answered && empty ? control.widen : null;
+  React.useLayoutEffect(() => {
+    widen?.(period.span);
+  }, [widen, period.span]);
+  return widen !== null;
 }
 
 /** The words of a timeline: "this week", or "in October 2026" for another. */
@@ -1453,6 +1468,25 @@ function Avatar(props: {
   readonly mid: number;
 }): React.ReactNode {
   const { avatar, x, mid } = props;
+  const clip = React.useId();
+  if (avatar.image !== undefined)
+    return (
+      <g className="time-lanes-avatar" data-tone={avatar.tone}>
+        <clipPath id={clip}>
+          <rect x={x} y={mid - AVATAR / 2} width={AVATAR} height={AVATAR} rx={6} />
+        </clipPath>
+        <rect x={x} y={mid - AVATAR / 2} width={AVATAR} height={AVATAR} rx={6} />
+        <image
+          href={avatar.image}
+          x={x}
+          y={mid - AVATAR / 2}
+          width={AVATAR}
+          height={AVATAR}
+          preserveAspectRatio="xMidYMid slice"
+          clipPath={`url(#${clip})`}
+        />
+      </g>
+    );
   if (avatar.letter === null)
     return (
       <g className="time-lanes-avatar" data-tone={avatar.tone}>

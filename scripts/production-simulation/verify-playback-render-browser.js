@@ -1,8 +1,10 @@
 // Playback render budget (Refactor 16, step 13). For one recipe production
-// (Caffe Latte) and for the workflow simulator's shift replay, the journey
-// counts React commits and WebGL frames while the run plays, and WebGL frames
-// while it is paused. A paused, unchanged scene draws no frame, and playback
-// time does not pass through React state on each frame.
+// (Caffe Latte), the workflow simulator's shift replay and the recording
+// viewer (Robot rehearsal, the "Table to rack" example), the journey counts
+// React commits and WebGL frames while the run plays, and WebGL frames while
+// it is paused. A paused, unchanged scene draws no frame, and playback
+// time does not pass through React state on each frame. In the recording
+// viewer, Next event after the pause goes forward from the paused time.
 //
 // React commits: a minimal __REACT_DEVTOOLS_GLOBAL_HOOK__ that the page sees
 // before React loads. Frames: wrappers of the draw and clear calls of the
@@ -25,7 +27,11 @@ async function verifyPlaybackRenderBrowser(page) {
     page,
     `${origin}/workflow-preview.html`,
   );
-  const report = { recipe, simulator };
+  const recording = await measureRecordingViewer(
+    page,
+    `${origin}/workflow-preview.html`,
+  );
+  const report = { recipe, simulator, recording };
   // The browser console keeps the numbers in the CI log, also on a failure.
   await page.evaluate(function logReport(text) {
     console.log(`[bakery-acceptance] playback render ${text}`);
@@ -38,6 +44,10 @@ async function verifyPlaybackRenderBrowser(page) {
       failures.push(`${name}: the clock did not advance`);
     if (row.paused.frames !== 0)
       failures.push(`${name}: ${row.paused.frames} frames while paused`);
+    if (row.nextEvent !== undefined && !(row.nextEvent.to > row.nextEvent.from))
+      failures.push(
+        `${name}: Next event went from ${row.nextEvent.from} s to ${row.nextEvent.to} s after the pause`,
+      );
     // Without a GPU a frame takes about one second, so one commit for each
     // frame is also about one commit each second. The gate compares the
     // commits with the frames: a commit at a run event or a stage change is
@@ -221,4 +231,64 @@ async function measureShiftReplay(page, url) {
   await page.waitForTimeout(1000);
   const paused = await sampleWindow(page, 10000, clock);
   return { name: "Workflow simulator shift replay", playing, paused };
+}
+
+async function measureRecordingViewer(page, url) {
+  await page.goto(url);
+  await openRecordingViewer(page);
+  const viewer = page.locator(".physics-replay");
+  await viewer.getByRole("button", { name: /^Table to rack/ }).click();
+  await viewer
+    .getByRole("button", { name: "Rehearse this recording", exact: true })
+    .waitFor();
+  // The viewer loads its own scene; a person waits until it shows the robot.
+  await page.waitForFunction(
+    function recordingSceneDrawn() {
+      return (
+        window.__renderCounters.frames > 0 &&
+        document.querySelector(".physics-scene-status") === null
+      );
+    },
+    null,
+    { timeout: 240000, polling: 250 },
+  );
+  await progress(page, "recording scene drawn");
+  await page.waitForTimeout(1500);
+  const position = viewer.getByRole("slider", {
+    name: "Recording position",
+    exact: true,
+  });
+  async function clock() {
+    return Number(await position.inputValue());
+  }
+  const controls = viewer.getByRole("group", {
+    name: "Playback controls",
+    exact: true,
+  });
+  await controls
+    .getByRole("button", { name: "Play recording", exact: true })
+    .click();
+  await page.waitForTimeout(500);
+  const playing = await sampleWindow(page, 5000, clock);
+  await controls.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.waitForTimeout(1000);
+  const paused = await sampleWindow(page, 10000, clock);
+  await page.screenshot({ path: "playback-render-recording.png" });
+  // React state holds no frame time, but a pause keeps the time that the
+  // person sees: Next event goes forward from it.
+  const from = await clock();
+  await controls
+    .getByRole("button", { name: "Next event", exact: true })
+    .click();
+  let to = from;
+  for (let attempt = 0; attempt < 40 && to === from; attempt++) {
+    await page.waitForTimeout(250);
+    to = await clock();
+  }
+  return {
+    name: "Recording viewer, Table to rack",
+    playing,
+    paused,
+    nextEvent: { from, to },
+  };
 }

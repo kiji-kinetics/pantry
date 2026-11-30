@@ -6,15 +6,6 @@
   --portal-selected: var(--pantry-selected);
 }
 
-[data-portal-theme="dark"]
-  :is(
-    .portal-brand-mark,
-    .signin-brand-mark,
-    .provider-tile-builtin_commerce img
-  ) {
-  filter: invert(1);
-}
-
 .portal-shell-workspace {
   --portal-header-top: 48px;
 }

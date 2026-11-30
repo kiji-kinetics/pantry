@@ -66,15 +66,43 @@ export type CostsSheetDraftRead = Readonly<{
   cells: readonly CostsSheetCell[];
 }>;
 
-export type CostsSheetAgentEdit = Readonly<{
-  agent: CollaborationAgent;
-  execution: SessionTurnExecution;
+/**
+ * Who changes the shared sheet: a person on the Costs & margins page, or the
+ * agent of a chat turn, whose label the room shows on the first changed cell.
+ */
+export type CostsSheetChangeOrigin =
+  | Readonly<{ kind: "control_session"; controlSessionId: ControlSessionId }>
+  | Readonly<{
+      kind: "session_turn";
+      execution: SessionTurnExecution;
+      agent: CollaborationAgent;
+      operationId: string;
+    }>;
+
+/** An edit of draft cells: an agent's edit, or a pull from a linked Google Sheet. */
+export type CostsSheetEdit = Readonly<{
   organisationId: OrganisationId;
   changes: readonly CostsSheetCellChange[];
-  targetCellKey: string;
-  operationId: string;
   userId: UserId;
   deadlineAt: number;
+  origin: CostsSheetChangeOrigin;
+}>;
+
+/**
+ * The Google Sheet that a person linked to Costs & margins (KIT-04). The
+ * Organisation Actor keeps one row; times are epoch milliseconds.
+ */
+export type CostsGoogleSheetLinkRecord = Readonly<{
+  spreadsheetId: string;
+  spreadsheetUrl: string;
+  title: string;
+  integrationAccountId: string;
+  autoPushOnSave: boolean;
+  lastPushedAt: number | null;
+  lastPulledAt: number | null;
+  lastSyncError: string | null;
+  updatedByUserId: string;
+  updatedAt: number;
 }>;
 
 export type CostsSheetSettleInput = Readonly<{
@@ -83,15 +111,7 @@ export type CostsSheetSettleInput = Readonly<{
   clearPriceCells?: boolean;
   savedAtMs: number;
   userId: UserId;
-  origin:
-    | Readonly<{ kind: "control_session"; controlSessionId: ControlSessionId }>
-    | Readonly<{
-        kind: "session_turn";
-        execution: SessionTurnExecution;
-        /** The agent that saved, shown on the first saved cell. */
-        agent: CollaborationAgent;
-        operationId: string;
-      }>;
+  origin: CostsSheetChangeOrigin;
 }>;
 
 export class CostsSheetRooms {
@@ -208,7 +228,7 @@ export class CostsSheetRooms {
   }
 
   async edit(
-    input: CostsSheetAgentEdit,
+    input: CostsSheetEdit,
     scope: OrganisationExecutionScope,
   ): Promise<
     Result<
@@ -223,31 +243,117 @@ export class CostsSheetRooms {
       }>
     >
   > {
+    if (input.changes.length === 0) {
+      return this.read();
+    }
     const created = this.#storage.transactionSync(
       initializeCostsSheet.bind(null, this.#storage.sql, input.userId, false),
     );
     if (!created.ok) {
       return created;
     }
-    const operationId = await sha256Hex(input.operationId);
     const edited = await this.#room(input.organisationId).mutate(
       {
         scope,
-        origin: { kind: "session_turn", execution: input.execution },
+        origin: mutationOrigin(input.origin),
         userId: input.userId,
         deadlineAt: input.deadlineAt,
       },
-      applyAgentSheetChanges.bind(null, this.#storage.sql, input),
-      {
-        agent: input.agent,
-        operationId,
-        target: input.targetCellKey,
-      },
+      applySheetCellChanges.bind(
+        null,
+        this.#storage.sql,
+        input.changes,
+        input.userId,
+      ),
+      await agentLabel(
+        input.origin,
+        input.changes.map((change) => change.cellKey),
+      ),
     );
     if (!edited.ok) {
       return edited;
     }
     return this.read();
+  }
+
+  readGoogleSheetLink(): CostsGoogleSheetLinkRecord | null {
+    const row = this.#storage.sql
+      .exec(
+        `SELECT spreadsheet_id, spreadsheet_url, title, integration_account_id,
+                auto_push_on_save, last_pushed_at, last_pulled_at, last_sync_error,
+                updated_by_app_user, updated_at
+           FROM costs_google_sheet_link
+          WHERE singleton_id = ?`,
+        COSTS_SHEET_ID,
+      )
+      .toArray()[0];
+    if (
+      row === undefined ||
+      typeof row.spreadsheet_id !== "string" ||
+      typeof row.spreadsheet_url !== "string" ||
+      typeof row.title !== "string" ||
+      typeof row.integration_account_id !== "string"
+    ) {
+      return null;
+    }
+    return {
+      spreadsheetId: row.spreadsheet_id,
+      spreadsheetUrl: row.spreadsheet_url,
+      title: row.title,
+      integrationAccountId: row.integration_account_id,
+      autoPushOnSave: Number(row.auto_push_on_save) !== 0,
+      lastPushedAt:
+        typeof row.last_pushed_at === "number" ? row.last_pushed_at : null,
+      lastPulledAt:
+        typeof row.last_pulled_at === "number" ? row.last_pulled_at : null,
+      lastSyncError:
+        typeof row.last_sync_error === "string" && row.last_sync_error.length > 0
+          ? row.last_sync_error
+          : null,
+      updatedByUserId: String(row.updated_by_app_user ?? ""),
+      updatedAt: Number(row.updated_at ?? 0),
+    };
+  }
+
+  /** Replaces the link, or removes it with null. */
+  writeGoogleSheetLink(record: CostsGoogleSheetLinkRecord | null): void {
+    if (record === null) {
+      this.#storage.sql.exec(
+        "DELETE FROM costs_google_sheet_link WHERE singleton_id = ?",
+        COSTS_SHEET_ID,
+      );
+      return;
+    }
+    this.#storage.sql.exec(
+      `INSERT INTO costs_google_sheet_link (
+         singleton_id, spreadsheet_id, spreadsheet_url, title,
+         integration_account_id, auto_push_on_save,
+         last_pushed_at, last_pulled_at, last_sync_error,
+         updated_by_app_user, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(singleton_id) DO UPDATE SET
+         spreadsheet_id = excluded.spreadsheet_id,
+         spreadsheet_url = excluded.spreadsheet_url,
+         title = excluded.title,
+         integration_account_id = excluded.integration_account_id,
+         auto_push_on_save = excluded.auto_push_on_save,
+         last_pushed_at = excluded.last_pushed_at,
+         last_pulled_at = excluded.last_pulled_at,
+         last_sync_error = excluded.last_sync_error,
+         updated_by_app_user = excluded.updated_by_app_user,
+         updated_at = excluded.updated_at`,
+      COSTS_SHEET_ID,
+      record.spreadsheetId,
+      record.spreadsheetUrl,
+      record.title,
+      record.integrationAccountId,
+      record.autoPushOnSave ? 1 : 0,
+      record.lastPushedAt,
+      record.lastPulledAt,
+      record.lastSyncError,
+      record.updatedByUserId,
+      record.updatedAt,
+    );
   }
 
   async settleSaved(
@@ -271,22 +377,10 @@ export class CostsSheetRooms {
     if (!created.ok) {
       return created;
     }
-    const origin: CollaborationMutationOrigin =
-      input.origin.kind === "control_session"
-        ? {
-            kind: "control_session",
-            controlSessionId: input.origin.controlSessionId,
-          }
-        : {
-            kind: "session_turn",
-            execution: input.origin.execution,
-          };
-    // The preset cell has no place on the page; label the first real cell.
-    const target = input.cellKeys.find(isLabelledCell);
     return this.#room(input.organisationId).mutate(
       {
         scope,
-        origin,
+        origin: mutationOrigin(input.origin),
         userId: input.userId,
         deadlineAt: Date.now() + 30_000,
       },
@@ -298,13 +392,7 @@ export class CostsSheetRooms {
         input.clearPriceCells === true,
         input.userId,
       ),
-      input.origin.kind === "session_turn" && target !== undefined
-        ? {
-            agent: input.origin.agent,
-            operationId: await sha256Hex(input.origin.operationId),
-            target,
-          }
-        : null,
+      await agentLabel(input.origin, input.cellKeys),
     );
   }
 
@@ -414,6 +502,32 @@ class CostsSheetBacking
   }
 }
 
+function mutationOrigin(
+  origin: CostsSheetChangeOrigin,
+): CollaborationMutationOrigin {
+  return origin.kind === "control_session"
+    ? { kind: "control_session", controlSessionId: origin.controlSessionId }
+    : { kind: "session_turn", execution: origin.execution };
+}
+
+/**
+ * The agent's label on the first changed cell that the page shows. The preset
+ * cell has no place on the page, so the label goes on the first real cell.
+ */
+async function agentLabel(
+  origin: CostsSheetChangeOrigin,
+  cellKeys: readonly string[],
+) {
+  const target = cellKeys.find(isLabelledCell);
+  return origin.kind === "session_turn" && target !== undefined
+    ? {
+        agent: origin.agent,
+        operationId: await sha256Hex(origin.operationId),
+        target,
+      }
+    : null;
+}
+
 function encodeRoomServerMessage(
   message: CollaborationRoomServerMessage<
     CostsSheetUpdate,
@@ -453,6 +567,19 @@ function createCostsSheetSchema(sql: SqlStorage): void {
     revision INTEGER NOT NULL CHECK (revision > 0),
     updated_by_app_user TEXT NOT NULL,
     created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS costs_google_sheet_link (
+    singleton_id TEXT PRIMARY KEY CHECK (singleton_id = 'costs-sheet'),
+    spreadsheet_id TEXT NOT NULL,
+    spreadsheet_url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    integration_account_id TEXT NOT NULL,
+    auto_push_on_save INTEGER NOT NULL DEFAULT 1,
+    last_pushed_at INTEGER,
+    last_pulled_at INTEGER,
+    last_sync_error TEXT,
+    updated_by_app_user TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   )`);
 }
@@ -543,9 +670,10 @@ function compactSheet(sql: SqlStorage, userId: UserId): SheetResult<null> {
   }
 }
 
-function applyAgentSheetChanges(
+function applySheetCellChanges(
   sql: SqlStorage,
-  input: CostsSheetAgentEdit,
+  changes: readonly CostsSheetCellChange[],
+  userId: UserId,
 ): Result<
   Readonly<{ value: null; update: CostsSheetUpdate | null }>,
   Readonly<{ code: CostsSheetFailureCode }>
@@ -556,7 +684,7 @@ function applyAgentSheetChanges(
   }
   const document = stored.value.document;
   try {
-    const applied = document.setCells(input.changes);
+    const applied = document.setCells(changes);
     if (!applied.ok) {
       return applied;
     }
@@ -565,7 +693,7 @@ function applyAgentSheetChanges(
       if (!state.ok) {
         return state;
       }
-      persistSheet(sql, state.value.encode(), input.userId);
+      persistSheet(sql, state.value.encode(), userId);
     }
     return { ok: true, value: { value: null, update: applied.value } };
   } finally {

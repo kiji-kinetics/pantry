@@ -5,7 +5,10 @@ import {
   quarterTurnDegrees,
 } from "@purin-labs/bakery-model/bakery-surface";
 import { canonicalJson, assertNever } from "@purin-labs/std";
-import type { SurfacePageCommandV1 } from "@purin-labs/control-api";
+import {
+  PORTAL_SURFACE,
+  type SurfacePageCommandV1,
+} from "@purin-labs/control-api";
 import type { HarnessTurnLease } from "@purin-labs/contracts";
 import {
   createBakerySurfaceEffect,
@@ -1539,12 +1542,21 @@ function pageReceiptIsValid(
   if (receipt.outcome.kind === "page_rejected") return true;
   if (receipt.outcome.kind !== "page_completed") return false;
   const observation = receipt.outcome.observation;
-  return (
-    observation.surface === command.surface &&
-    observation.instance?.surfaceSessionId ===
-      command.target.surfaceSessionId &&
+  const captured =
     observation.capturedAt >= deadlineAt - SURFACE_EFFECT_TTL_MS &&
-    observation.capturedAt <= now + SURFACE_EFFECT_TTL_MS
+    observation.capturedAt <= now + SURFACE_EFFECT_TTL_MS;
+  // A navigation names no page instance: it answers with the page it opened.
+  if (command.surface === PORTAL_SURFACE)
+    return (
+      captured &&
+      observation.surface === command.command.page &&
+      (command.command.recordId === undefined ||
+        observation.record?.id === command.command.recordId)
+    );
+  return (
+    captured &&
+    observation.surface === command.surface &&
+    observation.instance?.surfaceSessionId === command.target.surfaceSessionId
   );
 }
 

@@ -736,11 +736,6 @@ export class InventoryPage extends React.Component<Props, State> {
                 onChange={this.changeDisplay.bind(this)}
               />
             )}
-            {products ? null : (
-              <a className="stock-tools-link" href={this.props.suppliersHref}>
-                Purchasing <ArrowUpRight size={16} aria-hidden="true" />
-              </a>
-            )}
           </div>
           {timeline ? null : (
             <div className="commerce-filter-bar" aria-label="Stock filters">

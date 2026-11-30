@@ -87,3 +87,25 @@ export function readLatestFoodServiceResourceJson(
     .get<Readonly<{ resourceJson: string }>>(merchantId, kind, resourceId)
     ?.resourceJson;
 }
+
+/** The stock policies of the item and the location of one stock position. */
+export function readStockPoliciesOfPosition(
+  database: CommerceDatabase,
+  merchantId: string,
+  inventoryPositionId: string,
+): readonly string[] {
+  return database
+    .prepare(
+      `SELECT policy.resource_id AS policyId
+       FROM inventory_position AS position
+       JOIN food_service_resource AS policy
+         ON policy.merchant_id = position.merchant_id
+        AND policy.resource_kind = 'stock_policy'
+        AND ${foodServiceLatestRevision("policy")}
+        AND json_extract(policy.resource_json, '$.inventoryItemId') = position.inventory_item_id
+        AND json_extract(policy.resource_json, '$.locationId') = position.location_id
+      WHERE position.merchant_id = ? AND position.inventory_position_id = ?`,
+    )
+    .all<Readonly<{ policyId: string }>>(merchantId, inventoryPositionId)
+    .map((row) => row.policyId);
+}

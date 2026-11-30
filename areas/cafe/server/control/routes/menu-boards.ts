@@ -42,6 +42,7 @@ import type { Variant } from "@purin-labs/type-utils";
  *   GET  …/menu-boards/:boardId/socket       the board's shared draft
  *   POST …/menu-boards/:boardId/releases     publish the draft seen (operator)
  *   POST …/menu-boards/:boardId/archive      archive or restore (admin)
+ *   GET  …/menu-boards/:boardId/picture      the draft, for the gallery (viewer)
  *   GET  …/menu-screens                      list (viewer)
  *   POST …/menu-screens                      pair a screen by its code (operator)
  *   PUT  …/menu-screens/:screenId            show another board (operator)
@@ -65,6 +66,7 @@ export type MenuBoardControlRoute = Readonly<{
     | Readonly<{ kind: "facts" }>
     | Readonly<{ kind: "board_releases"; boardId: string }>
     | Readonly<{ kind: "board_archive"; boardId: string }>
+    | Readonly<{ kind: "board_picture"; boardId: string }>
     | Readonly<{ kind: "board_comments"; boardId: string }>
     | Readonly<{ kind: "board_comment"; boardId: string; commentId: string }>
     | Readonly<{ kind: "board_versions"; boardId: string }>
@@ -83,7 +85,7 @@ export function matchMenuBoardControlRoute(
   pathname: string,
 ): MenuBoardControlRoute | null {
   const match =
-    /^\/v1\/control\/organisations\/([^/]+)\/(menu-boards|menu-screens)(?:\/([A-Za-z0-9_-]{1,128})(?:\/(releases|comments|versions|archive)(?:\/([A-Za-z0-9_:-]{1,128})(?:\/(restore))?)?)?)?$/u.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/(menu-boards|menu-screens)(?:\/([A-Za-z0-9_-]{1,128})(?:\/(releases|comments|versions|archive|picture)(?:\/([A-Za-z0-9_:-]{1,128})(?:\/(restore))?)?)?)?$/u.exec(
       pathname,
     );
   if (match === null) return null;
@@ -137,6 +139,12 @@ export function matchMenuBoardControlRoute(
         kind: "menuBoards",
         organisationIdRaw,
         target: { kind: "board_archive", boardId: id },
+      };
+    if (match[4] === "picture")
+      return {
+        kind: "menuBoards",
+        organisationIdRaw,
+        target: { kind: "board_picture", boardId: id },
       };
     return match[4] === "releases"
       ? {
@@ -192,6 +200,8 @@ export async function handleMenuBoardControlRoute(
     return handleVersionRoute(request, env, route.organisationIdRaw, route.target);
   if (route.target.kind === "board_archive")
     return handleArchiveRoute(request, env, route.organisationIdRaw, route.target.boardId);
+  if (route.target.kind === "board_picture")
+    return handlePictureRoute(request, env, route.organisationIdRaw, route.target.boardId);
   const read = request.method === "GET";
   if (
     !read &&
@@ -668,6 +678,42 @@ async function handleArchiveRoute(
       return controlError(changed.error.code, 503);
     default:
       return changed.error satisfies never;
+  }
+}
+
+/**
+ * One board's draft for the board gallery, which draws a small picture of
+ * each board. Every member reads it, as every member reads the draft in the
+ * editor. An archived board answers too.
+ */
+async function handlePictureRoute(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  boardId: string,
+): Promise<Response> {
+  if (request.method !== "GET") return controlError("method_not_allowed", 405);
+  const authorized = await authorizeOrganisationRequest(
+    request,
+    env,
+    organisationIdRaw,
+    "viewer",
+    false,
+  );
+  if (!authorized.ok) return authorized.response;
+  const read = await command(env, authorized, {
+    kind: "board_picture",
+    boardId,
+  });
+  if (read.ok) return controlJson({ ok: true, picture: read.value });
+  switch (read.error.code) {
+    case "menu_board_missing":
+      return controlError(read.error.code, 404);
+    case "menu_board_unavailable":
+    case "organisation_placement_conflict":
+      return controlError(read.error.code, 503);
+    default:
+      return read.error satisfies never;
   }
 }
 

@@ -3,6 +3,7 @@
 // only while a listed product shows it, so the Platform serves a board's
 // image itself: to the board editor under the person's session, and to a
 // TV only while a published board names it.
+import { storefrontMediaBase } from "@purin-labs/area-kitchen-contract/server/inventory-overview";
 import type { Env } from "@purin-labs/kernel/env";
 import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
 import { resolveOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
@@ -25,8 +26,7 @@ export function cafeMediaBaseFor(
   commerceBase: string,
   merchantId: string,
 ): string {
-  const base = commerceBase.trim().replace(/\/+$/u, "");
-  return `${base}/v1/public/merchants/${encodeURIComponent(merchantId)}/storefronts/${encodeURIComponent(CAFE_STOREFRONT_ID)}/media/`;
+  return `${storefrontMediaBase(commerceBase, merchantId, CAFE_STOREFRONT_ID)}/`;
 }
 
 /**

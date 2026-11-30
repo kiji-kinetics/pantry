@@ -377,7 +377,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceSupplyCostSave]: {
     label: "Save supplier pack prices and cost plan",
     description:
-      "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.",
+      "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Push the saved model to the Google Sheet that a person linked there, and pull the Sheet's edits into the draft. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.",
     category: "commerce",
     risk: "external_effect",
     target: "platform",

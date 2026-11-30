@@ -12,7 +12,6 @@ import {
   usePeriod,
   usePeriodRange,
   usePeriodRead,
-  useWiderWhenEmpty,
   type PeriodControl,
   type TimeLanesItem,
   type TimeLanesSection,
@@ -219,15 +218,12 @@ export function PayoutTimeline(props: {
       readPayoutsInWindow(organisationId, window),
     [organisationId],
   );
-  const read = usePeriodRead(control.period, reader, {
+  const read = usePeriodRead(control, reader, {
+    record: `supplier-payouts:${organisationId}`,
     loading: "Loading the payouts",
     failed: "The payout timeline could not be read.",
+    empty: (window) => window.payouts.length === 0,
   });
-  useWiderWhenEmpty(
-    control,
-    read.window,
-    read.value !== null && read.value.payouts.length === 0,
-  );
   return (
     <PayoutLanes
       control={control}

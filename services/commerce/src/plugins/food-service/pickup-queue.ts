@@ -10,7 +10,10 @@ import {
   type CommercePickupQueueEntryV2,
   type CommercePickupQueueV2,
 } from "@purin-labs/commerce-client";
-import { ORDER_PLACED_AT_SQL } from "../../commerce-authority/order-times.ts";
+import {
+  ORDER_PLACED_AT_SQL,
+  orderLineVariant,
+} from "../../commerce-authority/order-times.ts";
 import type { CommerceDatabase } from "../../database.ts";
 import { readPreparationTicket } from "./food-service-store.ts";
 
@@ -130,6 +133,7 @@ function queueEntry(
         line.source.kind === "food_service"
           ? line.source.modifiers.map((modifier) => modifier.name)
           : [],
+      ...orderLineVariant(line),
     })),
     preparation: preparationOf(database, merchantId, stations, lines, {
       orderId: order.id,

@@ -123,6 +123,8 @@ export type InventoryProductionRequest = Readonly<{
   itemId: string;
   name: string;
   locationId: string;
+  /** The name of the location; its id when the shop has no such location. */
+  locationName: string;
   recipeId: string;
   recipeRevision: number;
   quantity: Quantity;
@@ -244,6 +246,7 @@ function parseRequest(value: unknown): InventoryProductionRequest {
     itemId: text(value.itemId),
     name: text(value.name),
     locationId: text(value.locationId),
+    locationName: text(value.locationName),
     recipeId: text(value.recipeId),
     recipeRevision: value.recipeRevision,
     quantity: parseInventoryQuantity(value.quantity),

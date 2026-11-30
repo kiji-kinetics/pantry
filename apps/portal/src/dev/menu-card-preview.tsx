@@ -71,7 +71,7 @@ createRoot(root).render(
         </span>
       </div>
       <p className="action-summary">
-        Change this item's price on every board, screen and the order page.
+        Change this item's price on every menu, screen and the order page.
       </p>
       <MenuPriceChangeDetails
         details={{

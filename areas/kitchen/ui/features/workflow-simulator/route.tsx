@@ -18,8 +18,11 @@ import {
   canPrepareWorkcell,
   type PreparedWorkcell,
 } from "./workcell-preparation";
-import { rehearsalFromRecording, rehearsalSettings } from "@purin-labs/production-simulation/simulator/rehearsal-presets";
-import { applyPlaybackAction } from "./playback-actions";
+import {
+  rehearsalFromRecording,
+  rehearsalSettings,
+} from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+import { applyPlaybackAction, withLiveTime } from "./playback-actions";
 import type { BakeryPlaybackAction } from "@purin-labs/bakery-model/bakery-surface";
 import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
 import {
@@ -192,6 +195,7 @@ function commitPreparedSurfaceCommand(
   origin: BakerySurfaceCommandOrigin,
   commit: SurfaceCommit,
   cancelledEffects: ReadonlyMap<string, number>,
+  time: number,
   state: State,
 ): State | null {
   if (origin.kind === "agent_effect" && cancelledEffects.has(origin.effectId)) {
@@ -203,16 +207,21 @@ function commitPreparedSurfaceCommand(
     };
     return state;
   }
-  const transition = commitBakerySurfaceCommand(state, prepared, origin);
+  const transition = commitBakerySurfaceCommand(
+    prepared.kind === "playback" ? withLiveTime(state, time) : state,
+    prepared,
+    origin,
+  );
   commit.transition = transition;
   return transition.kind === "applied" ? transition.state : state;
 }
 
 function commitPlaybackAction(
   action: BakeryPlaybackAction,
+  time: number,
   state: State,
 ): State | null {
-  const result = applyPlaybackAction(action, state);
+  const result = applyPlaybackAction(action, withLiveTime(state, time));
   return result.kind === "applied" ? result.state : null;
 }
 
@@ -295,9 +304,6 @@ export default class WorkflowSimulatorRoute extends React.Component<
       snapshot: () => simulatorPlaybackSnapshot(this.state),
       run: this.playingRun.bind(this),
       commit: this.applyPlaybackUpdate.bind(this),
-      coarse: () =>
-        this.state.workspace.kind === "production" ||
-        this.state.replay.kind === "workflow",
     });
     this.runShift = this.runShift.bind(this);
     this.discardAssumptions = this.discardAssumptions.bind(this);
@@ -559,7 +565,9 @@ export default class WorkflowSimulatorRoute extends React.Component<
       return Promise.reject(
         new Error("The persistent oven workspace has no agent surface yet."),
       );
-    return captureBakerySurface(this.state);
+    return captureBakerySurface(
+      withLiveTime(this.state, this.playback.time.get()),
+    );
   }
   private persistentOvenVisible(visible: boolean): void {
     if (!this.mounted || visible === this.ovenVisible) return;
@@ -1035,6 +1043,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
         origin,
         commit,
         this.cancelledSurfaceEffects,
+        this.playback.time.get(),
       ),
       this.finishSurfaceCommit.bind(this, prepared, commit, resolve, reject),
     );
@@ -2079,17 +2088,24 @@ export default class WorkflowSimulatorRoute extends React.Component<
     });
   }
   private controlPlayback(action: BakeryPlaybackAction): void {
-    this.setState(commitPlaybackAction.bind(null, action));
+    this.setState(
+      commitPlaybackAction.bind(null, action, this.playback.time.get()),
+    );
   }
   private visibility(): void {
     if (document.hidden) this.playback.pause();
   }
-  /** The run whose events step the coarse playback time. */
+  /**
+   * The run whose events step the coarse playback time. A recording has no
+   * run events, so its clock reaches React state at play and pause only.
+   */
   private playingRun(): Run | null {
     const workspace = this.state.workspace;
-    if (workspace.kind !== "production") return activeRun(this.state);
-    const data = workspace.production.data;
-    return data.kind === "ready" ? data.run : null;
+    if (workspace.kind === "production") {
+      const data = workspace.production.data;
+      return data.kind === "ready" ? data.run : null;
+    }
+    return this.state.replay.kind === "workflow" ? activeRun(this.state) : null;
   }
   /** The bakery scene follows the live time of the shift replay. */
   private followTime(): void {
@@ -2281,6 +2297,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     if (
       workspace.kind !== "production" ||
       workspace.production.data.kind !== "ready" ||
+      workspace.production.readOnly.length > 0 ||
       workspace.production.pending.kind !== "none" ||
       workspace.production.rehearsalReview !== null ||
       workspace.production.replacement !== null ||
@@ -2294,11 +2311,33 @@ export default class WorkflowSimulatorRoute extends React.Component<
       this.state.run.layout,
       {
         commit: this.commitBrowserProductionRun.bind(this, generation),
+        reset: this.resetBrowserProductionRun.bind(this, generation),
         progress: this.browserProgress.bind(this, generation),
         finished: this.browserRunFinished.bind(this),
         failed: this.browserFailed.bind(this),
       },
     );
+  }
+  private resetBrowserProductionRun(
+    generation: number,
+    previous: ProductionWorkcells,
+    next: ProductionWorkcells,
+  ): Promise<boolean> {
+    if (!this.mounted) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      this.setState(
+        (state) =>
+          !this.mounted ||
+          generation !== this.browserRunGeneration ||
+          !this.browserProduction.running
+            ? state
+            : applyBakeryWorkspaceAction(
+                { kind: "productionBrowserReset", previous, next },
+                state,
+              ),
+        this.browserProductionCommitted.bind(this, next, resolve),
+      );
+    });
   }
   private async commitBrowserProductionRun(
     generation: number,

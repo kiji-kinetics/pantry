@@ -625,15 +625,15 @@ function inverseOf(
 function failureMessage(code: MenuBoardFailureCode): string {
   switch (code) {
     case "access_revoked":
-      return "Board editing access ended.";
+      return "Menu editing access ended.";
     case "collection_limit":
     case "text_too_long":
     case "record_conflict":
-      return "That board change could not be applied. Refresh the board and try again.";
+      return "That change could not be applied. Refresh the menu and try again.";
     case "room_full":
-      return "This board already has 20 connected sessions.";
+      return "This menu already has 20 connected sessions.";
     case "storage_unavailable":
-      return "The board room is temporarily unavailable.";
+      return "The shared menu is temporarily unavailable.";
     case "invalid_state":
     case "invalid_update":
     case "invalid_state_vector":
@@ -642,7 +642,7 @@ function failureMessage(code: MenuBoardFailureCode): string {
     case "state_too_large":
     case "state_vector_too_large":
     case "invalid_message":
-      return "The shared board could not be synchronized. Reload the page.";
+      return "The shared menu could not be synchronized. Reload the page.";
     default:
       return assertNever(code, "Unexpected board client branch");
   }

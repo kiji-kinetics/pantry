@@ -112,3 +112,39 @@
   gap: 8px;
   color: var(--ink-2);
 }
+
+/* The simple panel: three text sizes, and the switch of the design tools. */
+.menu-board-style-size {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.menu-board-style-size .menu-board-looks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.menu-board-style .menu-board-style-tools {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.menu-board-style-tools > span:first-child {
+  display: grid;
+  gap: 2px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.menu-board-style-tools strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}

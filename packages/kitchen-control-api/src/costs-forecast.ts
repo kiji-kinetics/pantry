@@ -2,6 +2,7 @@ import { Type, type Static } from "typebox";
 import { NonNegativeInteger } from "@purin-labs/contract-schema";
 import {
   calculateBakeryCostsAndMargins,
+  currencyMinorDigits,
   defaultCostAssumptions,
   type CostScenarioAssumptions,
   type CostsOverview,
@@ -62,26 +63,6 @@ export const costForecastPlanSchema = Type.Object({
 
 export type CostForecastPlan = Static<typeof costForecastPlanSchema>;
 
-const ZERO_DECIMAL_FORECAST_CURRENCIES = new Set([
-  "BIF",
-  "CLP",
-  "DJF",
-  "GNF",
-  "ISK",
-  "JPY",
-  "KMF",
-  "KRW",
-  "MGA",
-  "PYG",
-  "RWF",
-  "UGX",
-  "VND",
-  "VUV",
-  "XAF",
-  "XOF",
-  "XPF",
-]);
-
 const PRESET_FORECAST_DEMAND_CURVES: Readonly<
   Record<Exclude<ForecastDemandCurve, "custom">, ForecastWeekDemandPct>
 > = {
@@ -114,9 +95,7 @@ export function presetDemandCurveValues(
 }
 
 function defaultCostForecastPlan(currency = "JPY"): CostForecastPlan {
-  const isZeroDecimal = ZERO_DECIMAL_FORECAST_CURRENCIES.has(
-    currency.toUpperCase(),
-  );
+  const isZeroDecimal = currencyMinorDigits(currency) === 0;
   return {
     openingCashMinor: isZeroDecimal ? 6_400_000 : 4_500_000,
     demandCurve: "seasonal_holiday",

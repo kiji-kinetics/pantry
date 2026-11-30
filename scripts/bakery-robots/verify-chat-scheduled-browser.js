@@ -40,6 +40,8 @@ async function verifyScheduledChatParity(page) {
       // the receipt of an effect that is no simulation. A slow machine gets
       // more time to start an effect (see `enqueue`).
       enqueuedAt: new Map(),
+      deadlineByEffectId: new Map(),
+      settledAtByEffectId: new Map(),
       slowestReceiptMs: 0,
       writes: [],
       saveRequests: [],
@@ -62,6 +64,7 @@ async function verifyScheduledChatParity(page) {
         return Response.json({ ok: true, effects: fixture.effects });
       if (url.pathname.endsWith("/receipt")) {
         const receipt = JSON.parse(init.body).receipt;
+        fixture.settledAtByEffectId.set(receipt.effectId, Date.now());
         for (const pending of fixture.effects) {
           if (pending.effect.effectId !== receipt.effectId) continue;
           const enqueuedAt = fixture.enqueuedAt.get(receipt.effectId);
@@ -158,6 +161,7 @@ async function verifyScheduledChatParity(page) {
       });
       fixture.effects.push({ effect });
       fixture.enqueuedAt.set(effect.effectId, Date.now());
+      fixture.deadlineByEffectId.set(effect.effectId, effect.deadlineAt);
       fixture.deadlines.push(effect.deadlineAt);
       console.info(
         "[bakery-acceptance]",
@@ -248,19 +252,27 @@ async function verifyScheduledChatParity(page) {
     }, command);
     await settled(id);
     return page.evaluate(function read(effectId) {
-      return window.chatParityAcceptance.receipts.find(function matches(item) {
+      const fixture = window.chatParityAcceptance;
+      const receipt = fixture.receipts.find(function matches(item) {
         return item.effectId === effectId;
       });
+      return {
+        receipt,
+        deadlineAt: fixture.deadlineByEffectId.get(effectId) ?? Infinity,
+        settledAt: fixture.settledAtByEffectId.get(effectId) ?? 0,
+      };
     }, id);
   }
   async function run(command) {
-    let receipt = await deliver(command);
+    let delivery = await deliver(command);
     // "effect_expired" says that the page did not start the effect before
-    // the deadline of this harness. It says nothing about the product. A
-    // slow machine then sends the same command again, as a new effect with
-    // the longest deadline (CI runs 45096966722 and 45107749694 expired
-    // `prepare_workcell` in each run).
-    for (let again = 0; again < 2 && expiredBeforeStart(receipt); again++) {
+    // the deadline of this harness. If the bridge starts right before the
+    // deadline and the clock crosses it during `surfaceEffectIsPending`, the
+    // route rejects before applying any change with `stale_surface` and
+    // "Workspace access could not be verified." (CI run 46392232323). Neither
+    // says anything about the product. A slow machine then sends the same
+    // command again, as a new effect with the longest deadline.
+    for (let again = 0; again < 2 && expiredBeforeApply(delivery); again++) {
       // The expired receipt is no result of the journey, so it leaves the
       // record that the evidence reads.
       await page.evaluate(function allowSlowStart(expiredId) {
@@ -269,9 +281,10 @@ async function verifyScheduledChatParity(page) {
         fixture.receipts = fixture.receipts.filter(function kept(item) {
           return item.effectId !== expiredId;
         });
-      }, receipt.effectId);
-      receipt = await deliver(command);
+      }, delivery.receipt.effectId);
+      delivery = await deliver(command);
     }
+    const receipt = delivery.receipt;
     const result = receipt.outcome.result;
     if (receipt.outcome.kind !== "completed" || result.kind !== "succeeded")
       throw new Error(`${command.kind}: ${JSON.stringify(receipt.outcome)}`);
@@ -926,10 +939,16 @@ async function serveWorkspaceStyles(route) {
   });
 }
 
-function expiredBeforeStart(receipt) {
+function expiredBeforeApply(delivery) {
+  const outcome = delivery.receipt.outcome;
+  if (outcome.kind === "delivery_failed" && outcome.code === "effect_expired")
+    return true;
   return (
-    receipt.outcome.kind === "delivery_failed" &&
-    receipt.outcome.code === "effect_expired"
+    delivery.settledAt >= delivery.deadlineAt &&
+    outcome.kind === "completed" &&
+    outcome.result.kind === "rejected" &&
+    outcome.result.code === "stale_surface" &&
+    outcome.result.message.startsWith("Workspace access could not be verified.")
   );
 }
 

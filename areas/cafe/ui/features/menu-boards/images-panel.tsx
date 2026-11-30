@@ -89,7 +89,7 @@ export function ImagesPanel(props: Readonly<{
     setRemoval({
       busy: false,
       message: body.error === "media_on_board"
-        ? `A board shows this image: ${boards.join(", ")}. Take it off the board first.`
+        ? `A menu shows this image: ${boards.join(", ")}. Take it off the menu first.`
         : body.error === "media_on_product"
           ? "A product shows this image. Take it off the product on the Products page first."
           : answer.status === 403 || answer.status === 404 && body.error !== "media_missing"
@@ -142,7 +142,7 @@ export function ImagesPanel(props: Readonly<{
         key={image.mediaId}
         className="menu-board-image-tile"
         draggable={props.editable}
-        title={props.editable ? "Drag onto the board" : undefined}
+        title={props.editable ? "Drag onto the menu" : undefined}
         onDragStart={(event) => {
           event.dataTransfer.setData(IMAGE_DRAG_TYPE, JSON.stringify(image));
           event.dataTransfer.effectAllowed = "copy";
@@ -152,7 +152,7 @@ export function ImagesPanel(props: Readonly<{
         <button
           type="button"
           className="menu-board-icon-button"
-          aria-label={`Add ${image.altText.length > 0 ? image.altText : "this image"} to the board`}
+          aria-label={`Add ${image.altText.length > 0 ? image.altText : "this image"} to the menu`}
           disabled={!props.editable}
           onClick={() => props.onAdd(image)}
         >

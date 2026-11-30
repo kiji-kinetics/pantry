@@ -15,6 +15,7 @@ import {
 import {
   MENU_ITEMS,
   installPreviewRooms,
+  previewBoardPicture,
   savedMenu,
 } from "./cafe-preview-rooms";
 import {
@@ -28,10 +29,12 @@ import {
  * boards, so no Worker is needed. Choices:
  *   ?page=menus            the board canvas (the default)
  *   ?page=menus&scenario=start   a shop with no board: the start screen
+ *   ?page=menus&tab=all-menus   the gallery of every board, over the canvas
  *   ?page=menus&tab=items  or &tab=screens: a sheet over the canvas
  *   ?page=order-queue
  *   ?page=register         &sale=card or &sale=cash: a paid sale;
- *                          &pay=none: cash off and no terminal
+ *                          &pay=none: cash off and no terminal;
+ *                          &tax=added: the tax goes on top of the prices
  *   ?page=terminals        &counterSale=card: one counter sale below;
  *                          &scenario=… (see cafe-preview-terminals.ts)
  */
@@ -46,6 +49,7 @@ const page: CafePage =
   PAGES.find((candidate) => candidate === query.get("page")) ?? "menus";
 const noBoards = query.get("scenario") === "start";
 const noPayment = query.get("pay") === "none";
+const taxAdded = query.get("tax") === "added";
 const ORGANISATION = "organisation_cafe_preview";
 const NOW = Date.now();
 const minutesAgo = (minutes: number): string =>
@@ -62,7 +66,26 @@ const PRICES: Readonly<Record<string, number>> = {
   item_canele: 400,
 };
 
-const BOARDS = noBoards
+type PreviewBoard = Readonly<{
+  boardId: string;
+  title: string;
+  layout: string;
+  documentRevision: number;
+  release: Readonly<{
+    releaseRevision: number;
+    documentRevision: number;
+    publishedAt: number;
+  }> | null;
+  screens: number;
+}>;
+type PreviewArchivedBoard = Readonly<{
+  boardId: string;
+  title: string;
+  archivedAt: number;
+}>;
+
+// The gallery deletes and restores a board in the page's own lists.
+let BOARDS: PreviewBoard[] = noBoards
   ? []
   : [
       {
@@ -79,7 +102,7 @@ const BOARDS = noBoards
       },
       {
         boardId: "board_pickup",
-        title: "Pickup board",
+        title: "Pickup codes",
         layout: "canvas_landscape",
         documentRevision: 4,
         release: {
@@ -89,20 +112,65 @@ const BOARDS = noBoards
         },
         screens: 1,
       },
+      {
+        boardId: "board_weekend",
+        title: "Weekend bakes",
+        layout: "canvas_landscape",
+        documentRevision: 4,
+        release: null,
+        screens: 0,
+      },
     ];
 
+let ARCHIVED: PreviewArchivedBoard[] = [
+  {
+    boardId: "board_autumn",
+    title: "Autumn specials",
+    archivedAt: NOW - 20 * 86_400_000,
+  },
+];
+
 function menuBoards(): unknown {
-  return {
-    ok: true,
-    boards: BOARDS,
-    archivedBoards: [
+  return { ok: true, boards: BOARDS, archivedBoards: ARCHIVED };
+}
+
+function boardTitle(boardId: string): string {
+  return (
+    BOARDS.find((board) => board.boardId === boardId)?.title ??
+    ARCHIVED.find((board) => board.boardId === boardId)?.title ??
+    "Board"
+  );
+}
+
+/** The gallery's Delete (an archive) or Restore, as the Worker answers it. */
+function setBoardArchived(boardId: string, body: unknown): Promise<Response> {
+  const archived =
+    typeof body === "string" && body.includes('"archived":true');
+  const board = BOARDS.find((candidate) => candidate.boardId === boardId);
+  const gone = ARCHIVED.find((candidate) => candidate.boardId === boardId);
+  if (archived && board !== undefined) {
+    if (board.screens > 0)
+      return json({ ok: false, error: "menu_board_on_screen" }, 409);
+    BOARDS = BOARDS.filter((candidate) => candidate !== board);
+    ARCHIVED = [
+      { boardId, title: board.title, archivedAt: Date.now() },
+      ...ARCHIVED,
+    ];
+  } else if (!archived && gone !== undefined) {
+    ARCHIVED = ARCHIVED.filter((candidate) => candidate !== gone);
+    BOARDS = [
+      ...BOARDS,
       {
-        boardId: "board_autumn",
-        title: "Autumn specials",
-        archivedAt: NOW - 20 * 86_400_000,
+        boardId,
+        title: gone.title,
+        layout: "canvas_landscape",
+        documentRevision: 4,
+        release: null,
+        screens: 0,
       },
-    ],
-  };
+    ];
+  }
+  return json({ ok: true, boardId, archived });
 }
 
 function facts(): unknown {
@@ -180,6 +248,10 @@ function orderQueue(): unknown {
     title,
     quantity,
     modifiers,
+    image:
+      Object.values(REGISTER_PHOTOS).find(
+        (photo) => photo.altText === title,
+      ) ?? null,
   });
   const placed = (minutes: number) => ({
     since: minutesAgo(minutes),
@@ -253,6 +325,28 @@ function soldOut(): unknown {
   };
 }
 
+/** A shop photo of the storefront's own files, for a Register key. */
+function registerPhoto(file: string, altText: string) {
+  return {
+    url: new URL(
+      `../../../storefront/public/products/patisserie/${file}-320.webp`,
+      import.meta.url,
+    ).href,
+    altText,
+  };
+}
+
+/** Some keys have a photo and some have none, as in a real shop. */
+const REGISTER_PHOTOS: Readonly<
+  Record<string, ReturnType<typeof registerPhoto>>
+> = {
+  item_latte: registerPhoto("drink_caffe_latte", "Café latte"),
+  item_matcha: registerPhoto("drink_matcha_latte", "Matcha latte"),
+  item_hojicha: registerPhoto("drink_houjicha_latte", "Hojicha latte"),
+  item_financier: registerPhoto("financier_hazelnut", "Brown butter financier"),
+  item_apple: registerPhoto("financier_apple_cinnamon", "Apple cinnamon hotcake financier"),
+};
+
 /** A counter with no terminal, as `?pay=none` shows it. */
 const NO_TERMINAL = {
   assigned: false,
@@ -280,6 +374,7 @@ function registerSnapshot(): unknown {
     variantId: `variant_${id}`,
     title,
     description: null,
+    image: REGISTER_PHOTOS[id] ?? null,
     unitPrice: { amountMinor: PRICES[id] ?? 500, currency: "JPY" },
     soldOutUntil:
       id === "item_canele" ? new Date(NOW + 3_600_000).toISOString() : null,
@@ -326,7 +421,11 @@ function registerSnapshot(): unknown {
           menuId: "menu_cafe_main",
           maxQuantityPerLine: 20,
         },
-        tax: { kind: "percentage", basisPoints: 1000, inclusion: "included" },
+        tax: {
+          kind: "percentage",
+          basisPoints: 1000,
+          inclusion: taxAdded ? "added" : "included",
+        },
       },
       menu: {
         menuId: "menu_cafe_main",
@@ -468,6 +567,16 @@ window.fetch = function previewFetch(
   const sale = /\/commerce\/counter-sales\/([^/]+)$/u.exec(url.pathname)?.[1];
   if (sale !== undefined && (init?.method ?? "GET") === "GET")
     return json(counterSale(decodeURIComponent(sale)));
+  const board = /\/menu-boards\/([^/]+)\/(picture|archive)$/u.exec(
+    url.pathname,
+  );
+  if (board?.[2] === "picture")
+    return json({
+      ok: true,
+      picture: previewBoardPicture(board[1] ?? "", boardTitle(board[1] ?? "")),
+    });
+  if (board?.[2] === "archive" && init?.method === "POST")
+    return setBoardArchived(board[1] ?? "", init.body);
   const terminals = terminalPreviewRead(url.pathname);
   if (terminals !== undefined && (init?.method ?? "GET") === "GET")
     return json(terminals);
@@ -477,8 +586,13 @@ window.fetch = function previewFetch(
   return json({ ok: false, error: "not_in_preview" }, 404);
 };
 
+// A control write needs the session's token; this page answers the write.
+document.cookie = "pantry_csrf=preview; path=/";
+
 installPreviewRooms(
-  new Map(BOARDS.map((board) => [board.boardId, board.title])),
+  new Map(
+    [...BOARDS, ...ARCHIVED].map((board) => [board.boardId, board.title]),
+  ),
 );
 
 function previewLogout(): Promise<void> {

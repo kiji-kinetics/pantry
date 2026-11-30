@@ -44,6 +44,8 @@ type ConsoleSidebarNavigationItem = {
   readonly to: string;
   readonly icon: ConsoleSidebarIcon;
   readonly status: "active" | "available" | "disabled";
+  /** Where an agent's label shows when the agent opens this entry's page. */
+  readonly surfaceTarget?: string;
   /**
    * What waits behind this entry, when something does: the number beside
    * the label, and the words that say what it counts.
@@ -60,7 +62,8 @@ export type ConsoleSidebarNavigationGroup = {
   readonly label: string;
   /** The sidebar shows the name as a heading over the group. */
   readonly headed: boolean;
-  readonly items: readonly ConsoleSidebarNavigationItem[];
+  /** The entries, one set for each job. A thin line separates two sets. */
+  readonly sets: readonly (readonly ConsoleSidebarNavigationItem[])[];
 };
 
 export type ConsoleSidebarResolvedLink = {
@@ -183,6 +186,7 @@ function renderNavigationItem(
           href={resolved.href}
           onClick={handleNavigationClick.bind(null, item, resolved, onNavigate)}
           aria-current={item.status === "active" ? "page" : undefined}
+          data-surface-target={item.surfaceTarget}
           aria-disabled={disabled || undefined}
           aria-label={
             attention === undefined
@@ -240,16 +244,18 @@ function renderNavigationGroup(
           {group.label}
         </p>
       ) : null}
-      <ul className="console-nav-list">
-        {group.items.map(
-          renderNavigationItem.bind(
-            null,
-            context.state,
-            context.resolveLink,
-            context.onNavigate,
-          ),
-        )}
-      </ul>
+      {group.sets.map((items) => (
+        <ul className="console-nav-list" key={items[0]?.id}>
+          {items.map(
+            renderNavigationItem.bind(
+              null,
+              context.state,
+              context.resolveLink,
+              context.onNavigate,
+            ),
+          )}
+        </ul>
+      ))}
     </section>
   );
 }

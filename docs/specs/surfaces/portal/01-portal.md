@@ -59,15 +59,21 @@ puts 28 of them in the eleven entries of the sidebar, in four groups:
 | Today     | Today     | Today (none)                                                                                                                                                                                                      |
 | Pantry    | Orders    | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                |
 | Pantry    | Register  | Register `register`                                                                                                                                                                                               |
+| Pantry    | Bakes     | Bakes `bakes`                                                                                                                                                                                                     |
 | Pantry    | Menus     | Menus `menus`                                                                                                                                                                                                     |
 | Pantry    | Products  | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                   |
-| Pantry    | Kitchen   | Bakes `bakes`, Production requests `production-requests`                                                                                                                                                          |
-| Pantry    | Stock     | Ingredients & supplies `inventory`, Purchasing `suppliers`                                                                                                                                                        |
+| Pantry    | Stock     | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                             |
 | Gantry    | Simulator | Simulator `workflow-simulator`                                                                                                                                                                                    |
 | Gantry    | Devices   | Devices `devices`                                                                                                                                                                                                 |
 | Workspace | Inbox     | Inbox `inbox`                                                                                                                                                                                                     |
 | Workspace | Agents    | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                            |
 | Workspace | Settings  | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
+
+"Pantry" holds its entries in three sets, one for each job, with a gap between two
+sets: Orders, Register and Bakes (what people order and what the shop still makes), Menus
+(the design of the menu), and Products and Stock (products, recipes, margins, supplies and
+the requests that fill the stock). A production request asks for a batch of a product
+for stock, so it is a tab of Stock beside Purchasing.
 
 The sidebar link of an entry opens its first page. No address changed when the entries
 replaced the product tabs. The surface area of a page (Commerce, Café, Kitchen, Workspace,

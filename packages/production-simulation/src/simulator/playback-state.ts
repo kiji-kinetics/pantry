@@ -503,11 +503,19 @@ function sourceEnd(source: RecordingSource, recording: PhysicsReplay): number {
 export function recordingSampleTime(
   document: Variant<RecordingDocument, "ready">,
 ): number {
+  return recordingSampleTimeAt(document, document.replay.time);
+}
+
+/** The recording's own time at a playback time, for a view of the live clock. */
+export function recordingSampleTimeAt(
+  document: Variant<RecordingDocument, "ready">,
+  time: number,
+): number {
   return Math.max(
     0,
     Math.min(
       recordingDuration(document.recording),
-      document.replay.time - recordingReplayStart(document),
+      time - recordingReplayStart(document),
     ),
   );
 }

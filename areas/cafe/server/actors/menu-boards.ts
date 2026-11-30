@@ -3,6 +3,7 @@ import type {
   MenuBoardVersionSummary,
 } from "@purin-labs/control-api";
 import type {
+  MenuBoardPicture,
   MenuBoardRelease,
   MenuBoardReleaseItem,
   MenuBoardReleaseSection,
@@ -1059,6 +1060,42 @@ export class MenuBoardRooms {
         archivedBoards: listArchivedBoards(this.#storage.sql),
       },
     };
+  }
+
+  /**
+   * A board's draft for the board gallery. An archived board answers too:
+   * the gallery shows it beside its Restore.
+   */
+  picture(
+    boardId: string,
+  ): Result<
+    MenuBoardPicture,
+    Readonly<{ code: "menu_board_missing" | "menu_board_unavailable" }>
+  > {
+    if (
+      !isMenuBoardId(boardId) ||
+      boardArchiveState(this.#storage.sql, boardId) === "missing"
+    )
+      return { ok: false, error: { code: "menu_board_missing" } };
+    const stored = readBoard(this.#storage.sql, boardId);
+    if (!stored.ok)
+      return { ok: false, error: { code: "menu_board_unavailable" } };
+    try {
+      const board = stored.value.document.read();
+      return {
+        ok: true,
+        value: {
+          boardId,
+          documentRevision: stored.value.revision,
+          title: board.title,
+          layout: board.layout,
+          style: board.style,
+          elements: board.elements,
+        },
+      };
+    } finally {
+      stored.value.document.destroy();
+    }
   }
 
   archivedBoards(): ArchivedMenuBoard[] {

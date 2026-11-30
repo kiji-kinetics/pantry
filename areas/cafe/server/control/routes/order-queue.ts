@@ -1,3 +1,4 @@
+import { readCafeVariantPhotos } from "@purin-labs/area-cafe-contract/server/menu-publication";
 import { isOrderQueueAction } from "@purin-labs/control-api";
 
 import { signalShopScreens } from "../../menu-screen-signal";
@@ -104,11 +105,20 @@ async function readOrderQueue(
   );
   if (read instanceof Response) return read;
   const { context } = read;
-  const queue = await context.client.readPickupQueue(context.merchantId);
+  const [queue, photos] = await Promise.all([
+    context.client.readPickupQueue(context.merchantId),
+    readCafeVariantPhotos(
+      context.client,
+      context.merchantId,
+      env.COMMERCE_BASE_URL,
+    ),
+  ]);
   if (!queue.ok) return controlError("commerce_unavailable", 503);
   return controlJson({
     ok: true,
-    entries: queue.value.entries.map(presentOrderQueueEntry),
+    entries: queue.value.entries.map((entry) =>
+      presentOrderQueueEntry(entry, photos),
+    ),
   });
 }
 

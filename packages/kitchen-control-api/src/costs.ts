@@ -275,6 +275,27 @@ const costsActualsSnapshotSchema = Type.Object({
 
 export type CostsActualsSnapshot = Static<typeof costsActualsSnapshotSchema>;
 
+const costsGoogleSheetLinkSchema = Type.Object({
+  spreadsheetId: text,
+  spreadsheetUrl: text,
+  title: text,
+  autoPushOnSave: Type.Boolean(),
+  lastPushedAt: nullableText,
+  lastPulledAt: nullableText,
+  lastSyncError: nullableText,
+});
+
+/** The Google Sheet that a person linked to Costs & margins. */
+export type CostsGoogleSheetLink = Static<typeof costsGoogleSheetLinkSchema>;
+
+const costsGoogleSheetStatusSchema = Type.Object({
+  driveConnected: Type.Boolean(),
+  driveAccountEmail: nullableText,
+  link: Type.Union([costsGoogleSheetLinkSchema, Type.Null()]),
+});
+
+export type CostsGoogleSheetStatus = Static<typeof costsGoogleSheetStatusSchema>;
+
 const costsOverviewSchema = Type.Object({
   ok: Type.Literal(true),
   merchantRevision: nonNegativeInt,
@@ -294,6 +315,7 @@ const costsOverviewSchema = Type.Object({
   costPlan: organisationCostPlanSchema,
   lots: Type.Optional(Type.Array(supplyLotCostSchema)),
   actuals: Type.Optional(costsActualsSnapshotSchema),
+  googleSheet: Type.Optional(costsGoogleSheetStatusSchema),
 });
 
 export type CostsOverview = Static<typeof costsOverviewSchema>;
@@ -397,6 +419,8 @@ const costsSheetWriteResultSchema = Type.Object({
   updatedOfferCount: nonNegativeInt,
   updatedSupplyCount: nonNegativeInt,
   updatedLotCount: Type.Optional(nonNegativeInt),
+  googleSheetPushed: Type.Optional(Type.Boolean()),
+  googleSheetSyncError: Type.Optional(nullableText),
 });
 
 export type CostsSheetWriteResult = Static<typeof costsSheetWriteResultSchema>;
@@ -2612,6 +2636,7 @@ const ZERO_DECIMAL_CURRENCY_CODES: ReadonlySet<string> = new Set([
   "CLP",
   "DJF",
   "GNF",
+  "ISK",
   "JPY",
   "KMF",
   "KRW",
@@ -2702,7 +2727,8 @@ function resolveSupplyActivePack(
   };
 }
 
-function currencyMinorDigits(currency: string): number {
+/** The digits of a currency's minor unit: 0 for JPY, 2 for EUR. */
+export function currencyMinorDigits(currency: string): number {
   return ZERO_DECIMAL_CURRENCY_CODES.has(currency.toUpperCase()) ? 0 : 2;
 }
 

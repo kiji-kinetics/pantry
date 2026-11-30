@@ -12,7 +12,7 @@ import {
 } from "@purin-labs/ui/formatting";
 import { SideDrawer } from "@purin-labs/ui/index";
 import { formatCostQuantity } from "./api";
-import { ProductThumb } from "../product-thumb";
+import { ProductThumb } from "@purin-labs/ui/index";
 
 export function CostsBomDrawer(
   props: Readonly<{

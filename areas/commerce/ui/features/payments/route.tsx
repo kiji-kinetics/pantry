@@ -8,7 +8,6 @@ import {
   TimeLanesNote,
   usePeriod,
   usePeriodRead,
-  useWiderWhenEmpty,
   type PeriodWindow,
 } from "@purin-labs/ui/index";
 import { PaymentLanes, type PaymentStep } from "./payment-lanes";
@@ -29,15 +28,12 @@ export function PaymentsRoute(
       readPayments(organisationId, window, signal),
     [organisationId],
   );
-  const read = usePeriodRead(control.period, reader, {
+  const read = usePeriodRead(control, reader, {
+    record: `payments:${organisationId}`,
     loading: "Loading the payments",
     failed: "The payments could not be read.",
+    empty: (day) => day.steps.length === 0,
   });
-  useWiderWhenEmpty(
-    control,
-    read.window,
-    read.value !== null && read.value.steps.length === 0,
-  );
   const taken = takenWords(read.value?.steps ?? []);
   return (
     <section aria-label="Payments">

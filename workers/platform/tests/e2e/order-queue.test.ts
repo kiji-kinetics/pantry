@@ -690,7 +690,7 @@ async function failedPaymentsJourney({ task }: TestContext): Promise<void> {
   const timed = parseOrderTimes(times.body);
   expect(timed.orders.map((order) => order.orderId)).toEqual([orderId]);
   expect(timed.orders[0]?.lines).toEqual([
-    { title: "Taro Milk Tea", quantity: 1 },
+    { title: "Taro Milk Tea", quantity: 1, image: null },
   ]);
   expect(JSON.stringify(times.body)).not.toContain(BUYER_EMAIL);
   expect((await send(timesPath, viewer.session, "GET")).body).toMatchObject({

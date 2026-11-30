@@ -9,6 +9,7 @@ import type {
 } from "@purin-labs/control-api";
 import type { CounterSale } from "@purin-labs/control-api/portal/counter-sale";
 import { Button, EmptyState, useLatestRead } from "@purin-labs/ui/index";
+import { ProductThumb } from "@purin-labs/ui/index";
 import {
   cancelCounterSaleCollection,
   collectCounterSale,
@@ -25,7 +26,9 @@ import {
 } from "../terminals/counter-sale-api";
 import { SaleFacts } from "../terminals/sale-facts";
 import { formatMoneyMinorEnglish as formatMoney } from "@purin-labs/ui/formatting";
+import { storefrontPercentageTax } from "@purin-labs/commerce-contracts/percentage-tax";
 import { RegisterModifierDrawer } from "./modifier-drawer";
+import { QuantityStepper } from "./quantity-stepper";
 import { ReceiptPrintControl } from "./receipt-print";
 import { RegisterPageViewSource } from "./register-surface";
 import {
@@ -37,6 +40,8 @@ import "./register.css";
 
 const REGISTER_POLL = { everyMs: 10_000 } as const;
 const JPY_QUICK_BILLS = [1_000, 5_000, 10_000] as const;
+/** The most of one line, when the counter's policy gives no limit. */
+const LINE_QUANTITY_LIMIT = 20;
 
 export function RegisterRoute(
   props: Readonly<{
@@ -128,15 +133,16 @@ export function RegisterRoute(
         0,
       );
       const unitPriceMinor = entry.unitPrice.amountMinor + deltaMinor;
+      const most = lineQuantityLimit(snapshotRef.current);
       setBasket((prev) => {
         const existing = prev.find((line) => line.lineKey === lineKey);
-        if (existing !== undefined) {
-          return prev.map((line) =>
-            line.lineKey === lineKey
-              ? { ...line, quantity: Math.min(20, line.quantity + quantity) }
-              : line,
+        if (existing !== undefined)
+          return withLineQuantity(
+            prev,
+            lineKey,
+            existing.quantity + quantity,
+            most,
           );
-        }
         return [
           ...prev,
           {
@@ -146,13 +152,21 @@ export function RegisterRoute(
             title: entry.title,
             modifierOptionIds: sortedIds,
             modifierLabels: chosenOptions.map((opt) => opt.name),
-            quantity,
+            quantity: Math.min(most, quantity),
             unitPriceMinor,
             currency: entry.unitPrice.currency,
           },
         ];
       });
       setErrorMessage(null);
+    },
+    [],
+  );
+
+  const setLineQuantity = React.useCallback(
+    (lineKey: string, quantity: number) => {
+      const most = lineQuantityLimit(snapshotRef.current);
+      setBasket((prev) => withLineQuantity(prev, lineKey, quantity, most));
     },
     [],
   );
@@ -199,25 +213,17 @@ export function RegisterRoute(
           return { kind: "done" as const };
         }
         case "register_update_line":
-          setBasket((prev) =>
-            prev.map((line) =>
-              line.lineKey === command.lineKey
-                ? { ...line, quantity: command.quantity }
-                : line,
-            ),
-          );
+          setLineQuantity(command.lineKey, command.quantity);
           return { kind: "done" as const };
         case "register_remove_line":
-          setBasket((prev) =>
-            prev.filter((line) => line.lineKey !== command.lineKey),
-          );
+          setLineQuantity(command.lineKey, 0);
           return { kind: "done" as const };
         case "register_clear_basket":
           setBasket([]);
           return { kind: "done" as const };
       }
     },
-    [addEntryToBasket],
+    [addEntryToBasket, setLineQuantity],
   );
 
   const surfaceRef = React.useRef<RegisterPageViewSource | null>(null);
@@ -262,10 +268,25 @@ export function RegisterRoute(
   const activeSection =
     snapshot.menu.sections.find((s) => s.sectionId === selectedSectionId) ??
     snapshot.menu.sections[0]!;
-  const basketTotalMinor = basket.reduce(
+  const subtotalMinor = basket.reduce(
     (sum, line) => sum + line.unitPriceMinor * line.quantity,
     0,
   );
+  const itemCount = basket.reduce((sum, line) => sum + line.quantity, 0);
+  // The engine quotes the sale with the same rule, so the ticket shows the
+  // tax and the amount to pay before the sale opens.
+  const taxRule =
+    snapshot.policy?.tax.kind === "percentage" ? snapshot.policy.tax : null;
+  const taxed =
+    taxRule === null ? undefined : storefrontPercentageTax(subtotalMinor, taxRule);
+  const basketTotalMinor = taxed?.total ?? subtotalMinor;
+  const most = lineQuantityLimit(snapshot);
+  const inBasket = new Map<string, number>();
+  for (const line of basket)
+    inBasket.set(
+      line.menuEntryId,
+      (inBasket.get(line.menuEntryId) ?? 0) + line.quantity,
+    );
   const parsedCashMinor = parseCashMinor(cashInput, basketTotalMinor);
   const changeDueMinor =
     parsedCashMinor !== null && parsedCashMinor >= basketTotalMinor
@@ -282,6 +303,14 @@ export function RegisterRoute(
       return;
     }
     addEntryToBasket(entry, [], 1);
+  }
+
+  /** Takes one of an entry back: from the line of it that was added last. */
+  function takeOne(menuEntryId: string): void {
+    const line = [...basket]
+      .reverse()
+      .find((candidate) => candidate.menuEntryId === menuEntryId);
+    if (line !== undefined) setLineQuantity(line.lineKey, line.quantity - 1);
   }
 
   async function handleCashSale(): Promise<void> {
@@ -515,28 +544,59 @@ export function RegisterRoute(
         </div>
 
         <div className="register-grid">
-          {activeSection.entries.map((entry) => (
-            <button
-              key={entry.menuEntryId}
-              type="button"
-              className="register-tile"
-              data-surface-target={`register:item:${entry.menuEntryId}`}
-              disabled={!entry.available || activeSale !== null}
-              onClick={() => onTileClick(entry)}
-            >
-              <span className="register-tile-title">{entry.title}</span>
-              <span className="register-tile-meta">
-                <span className="register-tile-price">
-                  {formatMoney(entry.unitPrice.amountMinor, entry.unitPrice.currency)}
-                </span>
-                {!entry.available ? (
-                  <span className="register-sold-out-badge">Sold out</span>
-                ) : entry.modifierGroups.length > 0 ? (
-                  <span>Options</span>
-                ) : null}
-              </span>
-            </button>
-          ))}
+          {activeSection.entries.map((entry) => {
+            const count = inBasket.get(entry.menuEntryId) ?? 0;
+            return (
+              <div
+                key={entry.menuEntryId}
+                className="register-tile"
+                data-surface-target={`register:item:${entry.menuEntryId}`}
+              >
+                <button
+                  type="button"
+                  className="register-tile-add"
+                  disabled={!entry.available || activeSale !== null}
+                  onClick={() => onTileClick(entry)}
+                >
+                  <span className="register-tile-head">
+                    <span className="register-tile-title">{entry.title}</span>
+                    {entry.image === null ? null : (
+                      <ProductThumb
+                        title={entry.title}
+                        imageUrl={entry.image.url}
+                        size="row"
+                      />
+                    )}
+                  </span>
+                  <span className="register-tile-meta">
+                    <span className="register-tile-price">
+                      {formatMoney(
+                        entry.unitPrice.amountMinor,
+                        entry.unitPrice.currency,
+                      )}
+                    </span>
+                    {!entry.available ? (
+                      <span className="register-sold-out-badge">Sold out</span>
+                    ) : entry.modifierGroups.length > 0 && count === 0 ? (
+                      <span>Options</span>
+                    ) : null}
+                  </span>
+                </button>
+                {count === 0 ? null : (
+                  <button
+                    type="button"
+                    className="register-tile-less"
+                    aria-label={`Take one ${entry.title} out, ${String(count)} in the basket`}
+                    disabled={activeSale !== null}
+                    onClick={() => takeOne(entry.menuEntryId)}
+                  >
+                    <span aria-hidden="true">−</span>
+                    <span className="register-tile-count">{count}</span>
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -586,77 +646,60 @@ export function RegisterRoute(
                     className="register-basket-row"
                     data-surface-target={`register:line:${line.lineKey}`}
                   >
-                    <div className="register-basket-info">
+                    <div className="register-basket-line">
                       <strong>{line.title}</strong>
-                      {line.modifierLabels.length > 0 ? (
-                        <span className="register-basket-mods">
-                          {line.modifierLabels.join(" · ")}
-                        </span>
-                      ) : null}
-                      <span>
+                      <span className="register-basket-amount">
                         {formatMoney(
                           line.unitPriceMinor * line.quantity,
                           line.currency,
                         )}
                       </span>
                     </div>
-                    <div className="register-basket-controls">
-                      <button
-                        type="button"
-                        className="register-qty-btn"
-                        aria-label={`Decrease ${line.title}`}
-                        onClick={() =>
-                          setBasket((prev) =>
-                            prev
-                              .map((l) =>
-                                l.lineKey === line.lineKey
-                                  ? { ...l, quantity: l.quantity - 1 }
-                                  : l,
-                              )
-                              .filter((l) => l.quantity > 0),
-                          )
+                    <div className="register-basket-line">
+                      <span className="register-basket-detail">
+                        {[
+                          ...line.modifierLabels,
+                          `${formatMoney(line.unitPriceMinor, line.currency)} each`,
+                        ].join(" · ")}
+                      </span>
+                      <QuantityStepper
+                        of={line.title}
+                        quantity={line.quantity}
+                        least={0}
+                        most={most}
+                        onChange={(quantity) =>
+                          setLineQuantity(line.lineKey, quantity)
                         }
-                      >
-                        −
-                      </button>
-                      <span>{line.quantity}</span>
-                      <button
-                        type="button"
-                        className="register-qty-btn"
-                        aria-label={`Increase ${line.title}`}
-                        onClick={() =>
-                          setBasket((prev) =>
-                            prev.map((l) =>
-                              l.lineKey === line.lineKey
-                                ? { ...l, quantity: Math.min(20, l.quantity + 1) }
-                                : l,
-                            ),
-                          )
-                        }
-                      >
-                        +
-                      </button>
+                      />
                     </div>
                   </li>
                 ))}
               </ul>
             )}
 
-            <div className="register-totals">
-              <div className="register-total-row register-total-grand">
-                <span>Total</span>
-                <span>{formatMoney(basketTotalMinor, snapshot.currency)}</span>
-              </div>
-              {snapshot.policy?.tax.kind === "percentage" ? (
-                <div className="register-total-row register-total-tax">
-                  <span>Tax</span>
-                  <span>
-                    {(snapshot.policy.tax.basisPoints / 100).toFixed(0)}%{" "}
-                    {snapshot.policy.tax.inclusion === "included" ? "included" : "added"}
-                  </span>
+            <dl className="register-totals">
+              {basket.length === 0 ? null : (
+                <div className="register-total-row">
+                  <dt>
+                    Subtotal · {itemCount} {itemCount === 1 ? "item" : "items"}
+                  </dt>
+                  <dd>{formatMoney(subtotalMinor, snapshot.currency)}</dd>
                 </div>
-              ) : null}
-            </div>
+              )}
+              {basket.length === 0 || taxRule === null || taxed === undefined ? null : (
+                <div className="register-total-row">
+                  <dt>
+                    Tax {taxRateWords(taxRule.basisPoints)}
+                    {taxRule.inclusion === "included" ? ", included" : ""}
+                  </dt>
+                  <dd>{formatMoney(taxed.tax, snapshot.currency)}</dd>
+                </div>
+              )}
+              <div className="register-total-row register-total-grand">
+                <dt>Total</dt>
+                <dd>{formatMoney(basketTotalMinor, snapshot.currency)}</dd>
+              </div>
+            </dl>
 
             {canCash ? (
               <div className="register-tender-section">
@@ -775,6 +818,7 @@ export function RegisterRoute(
 
       <RegisterModifierDrawer
         entry={drawerEntry}
+        most={most}
         close={() => setDrawerEntry(null)}
         onAdd={({ entry, modifierOptionIds, quantity }) =>
           addEntryToBasket(entry, modifierOptionIds, quantity)
@@ -912,6 +956,35 @@ function parseCashMinor(raw: string, defaultTotal: number): number | null {
   if (trimmed.length === 0) return defaultTotal > 0 ? defaultTotal : null;
   const parsed = Number(trimmed);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+/** The most of one basket line: the limit of the counter's policy. */
+function lineQuantityLimit(snapshot: CounterRegisterSnapshot | null): number {
+  const scope = snapshot?.policy?.catalogScope;
+  return scope?.kind === "published_menu"
+    ? scope.maxQuantityPerLine
+    : LINE_QUANTITY_LIMIT;
+}
+
+/** A basket with one line at a new count. A count of zero removes the line. */
+function withLineQuantity(
+  basket: readonly CounterRegisterBasketLine[],
+  lineKey: string,
+  quantity: number,
+  most: number,
+): readonly CounterRegisterBasketLine[] {
+  return basket.flatMap((line) =>
+    line.lineKey !== lineKey
+      ? [line]
+      : quantity <= 0
+        ? []
+        : [{ ...line, quantity: Math.min(most, quantity) }],
+  );
+}
+
+/** A tax rate in words: 1000 basis points are "10%", 725 are "7.25%". */
+function taxRateWords(basisPoints: number): string {
+  return `${String(Number((basisPoints / 100).toFixed(2)))}%`;
 }
 
 /** The counter's terminal as one fact: none, not ready, or what takes the card. */

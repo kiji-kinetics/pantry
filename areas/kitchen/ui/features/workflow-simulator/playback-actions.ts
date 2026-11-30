@@ -16,6 +16,24 @@ export function playbackAvailable(state: SimulatorState): boolean {
   return simulatorPlaybackSnapshot(state).end > 0;
 }
 
+/**
+ * The state at the live playback time. While a run plays, React state holds
+ * only a coarse time, so a playback action and a capture of the surface start
+ * from the time that the person sees.
+ */
+export function withLiveTime(
+  state: SimulatorState,
+  time: number,
+): SimulatorState {
+  const snapshot = simulatorPlaybackSnapshot(state);
+  return snapshot.playback === "playing" && snapshot.time !== time
+    ? applySimulatorReplayAction(
+        { kind: "frameUpdated", time, playback: "playing" },
+        state,
+      )
+    : state;
+}
+
 export function applyPlaybackAction(
   action: BakeryPlaybackAction,
   state: SimulatorState,
