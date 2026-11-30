@@ -50,6 +50,29 @@ const KITCHEN = [
   "services/commerce/",
 ];
 
+/**
+ * The physics, the models and the journeys themselves. The quick tier of
+ * scripts/ci-scope.mjs runs the Kitchen sets only for a change of these or of
+ * a Kitchen file in the module graph. Another Kitchen file, for example an
+ * inventory route, has Platform journeys, and a shared Portal component waits
+ * for the full run.
+ */
+const PHYSICS = [
+  "apps/portal/public/bakery-physics/",
+  "apps/portal/workflow-preview.html",
+  "assets/",
+  "crates/bakery-native/",
+  "crates/cobot-protocol/",
+  "packages/bakery-model/",
+  "packages/bakery-workflow/",
+  "packages/production-simulation/",
+  "repo-binaries.json",
+  "scripts/bakery-mujoco/",
+  "scripts/bakery-robots/",
+  "scripts/kitchen-journeys-scope.mjs",
+  "scripts/production-simulation/",
+];
+
 /** The journeys load a file of these only when the module graph holds it. */
 const OUTSIDE =
   /^(?:apps\/[^/]+\/src\/|apps\/[^/]+\/[^/]+\.html$|(?:areas|foundation|integrations|packages|surfaces|workers|services|crates|scripts|docs|recipes)\/|[^/]+\.md$|knip\.json$|\.gitignore$)/u;
@@ -67,15 +90,13 @@ const PROGRAMS = [
   "scripts/bakery-robots/browser-acceptance.mjs",
 ];
 
-const { values } = parseArgs({
-  options: { base: { type: "string" }, explain: { type: "string" } },
-});
 const index = JSON.parse(readFileSync(join(root, INDEX), "utf8"));
 const binaries = JSON.parse(
   readFileSync(join(root, "repo-binaries.json"), "utf8"),
 );
 
-async function decide(base) {
+/** The answer for base..HEAD. scripts/ci-scope.mjs calls it for a tiered run. */
+export async function decideKitchen(base, { physicsOnly = false } = {}) {
   if (base === undefined || base === "")
     return { long: true, reason: "the run names no base commit" };
   let changes;
@@ -90,13 +111,21 @@ async function decide(base) {
   const graph = await moduleGraph();
   for (const change of changes) {
     const kind = classify(change, graph);
+    if (physicsOnly && !inPhysics(change.path, graph)) continue;
     if (kind !== "outside")
       return { long: true, reason: `${change.path} is ${kind}` };
   }
   return {
     long: false,
-    reason: `no Kitchen change in ${changes.length} changed files since ${base.slice(0, 8)}`,
+    reason: `no ${physicsOnly ? "Kitchen physics" : "Kitchen"} change in ${changes.length} changed files since ${base.slice(0, 8)}`,
   };
+}
+
+function inPhysics(path, graph) {
+  return (
+    PHYSICS.some((prefix) => path.startsWith(prefix)) ||
+    (graph.has(path) && path.startsWith("areas/kitchen/"))
+  );
 }
 
 function classify({ path, deleted }, graph) {
@@ -234,7 +263,7 @@ function longJourneys() {
   return setsNamed("kitchen-long-").flatMap((name) => index.sets[name]);
 }
 
-function setsNamed(prefix) {
+export function setsNamed(prefix) {
   return Object.keys(index.sets).filter((name) => name.startsWith(prefix));
 }
 
@@ -259,7 +288,12 @@ function report({ long, reason }) {
   }
 }
 
-if (values.explain !== undefined) {
-  const graph = await moduleGraph();
-  console.log(classify({ path: values.explain, deleted: false }, graph));
-} else report(await decide(values.base));
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { values } = parseArgs({
+    options: { base: { type: "string" }, explain: { type: "string" } },
+  });
+  if (values.explain !== undefined) {
+    const graph = await moduleGraph();
+    console.log(classify({ path: values.explain, deleted: false }, graph));
+  } else report(await decideKitchen(values.base));
+}

@@ -194,7 +194,7 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
   `pnpm lint:static`, the D1 patch check on a pull request, the type checks,
   `pnpm test:units`. The job `edge-journeys` runs the E2E suite as eight parallel shards.
   The job `bakery-physics` runs the native and browser Kitchen journeys, one parallel job
-  for each set that the job `kitchen-scope` chooses. The jobs share
+  for each set that the job `scope` chooses. The jobs share
   `.github/actions/setup-pantry`.
 - **`.github/workflows/commerce-components.yml`.** It runs on a pull request that
   changes a commerce path and on each `merge_group`, with

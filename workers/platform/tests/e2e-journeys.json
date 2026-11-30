@@ -1,0 +1,320 @@
+{
+  "about": "The Platform journeys (workers/platform/tests/e2e/*.test.ts) for CI. scripts/ci-scope.mjs reads this file to choose the journeys of a run, and tests/e2e-shards.ts reads the seconds. A journey name is its file name with no .test.ts. A pattern is a name, or a prefix with a final *. `node scripts/ci-scope.mjs --check` fails when a journey is in no group, or when a name or a pattern matches no journey.",
+  "seconds": {
+    "about": "The seconds of each journey that took 20 s or more in CI run 46363035711 (30 November 2026). An old number makes the shards less equal and changes nothing else.",
+    "mail-inbox": 232,
+    "bake-faults": 217,
+    "inventory-operations": 155,
+    "bake-pause": 145,
+    "bakery-agent-canvas": 114,
+    "bake-cafe-day": 105,
+    "portal-chat-finalization": 95,
+    "kitchen-order-signal": 92,
+    "costs-and-margins": 59,
+    "remote-mcp": 47,
+    "pi-sdk-actor": 42,
+    "order-queue": 34,
+    "session-quarantine-end": 36,
+    "regional-onboarding": 34,
+    "bake-approval-gate": 33,
+    "collaboration-drafts": 32,
+    "slack-commerce-approval": 26,
+    "slack-streamed-answer": 29,
+    "organisation-case-context-collection-placement": 30,
+    "chat-agent-order-lifecycle": 29,
+    "bake-shadow": 27,
+    "hand-bake": 29,
+    "bake-run": 28,
+    "durable-codemode-faults": 26,
+    "projects": 21,
+    "cobot-gateway": 24,
+    "chat-fork-connected": 23,
+    "durable-codemode-recovery": 20
+  },
+  "smoke": {
+    "about": "These run in every tier: the idle tenant cost, the money and access guards, and one short journey of each area.",
+    "journeys": [
+      "idle-tenant-cost",
+      "stripe-in-commerce",
+      "square-in-commerce",
+      "plan-95-stripe-billing",
+      "counter-register-journey",
+      "paid-receipt-outbox",
+      "commerce-write-permission",
+      "commerce-app-access",
+      "member-removal-access",
+      "organisation-archive-access",
+      "provider-removed-access",
+      "memory-access",
+      "case-context-discovery-access",
+      "bakery-procedure-access",
+      "slack-viewer-refusal",
+      "chat-permission-request",
+      "slack-permission-request",
+      "project-ifc",
+      "outside-written-effect",
+      "slack-actor-journey",
+      "new-organisation-first-chat",
+      "chat-execution",
+      "pi-sdk-effect",
+      "organisation-setup",
+      "cafe-menu-publication",
+      "mail-inbox-reconnect",
+      "device-fleet",
+      "vault-items",
+      "kitchen-order-screen",
+      "portal-chat-approval-wait",
+      "inbox-whatsapp"
+    ]
+  },
+  "everyJourney": {
+    "about": "A change under one of these paths runs every journey, in every tier.",
+    "paths": [
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "patches/",
+      "workers/platform/vitest.e2e.config.ts",
+      "workers/platform/wrangler",
+      "workers/platform/migrations-",
+      "workers/platform/tests/e2e-",
+      "workers/platform/tests/commerce-fixture-worker.ts",
+      "workers/platform/tests/shop-gateway-adapters.ts",
+      "workers/platform/tests/journey-artifacts.ts",
+      "workers/platform/tests/module-pack.ts"
+    ]
+  },
+  "noJourney": {
+    "about": "A change that matches one of these expressions selects no journey: documents, the Portal and the other browser code, scripts, and the unit tests. The lint, type and unit jobs still read them.",
+    "expressions": [
+      "^docs/",
+      "^recipes/",
+      "^output/",
+      "^\\.agents/",
+      "^\\.codex/",
+      "^\\.claude/",
+      "^\\.githooks/",
+      "^\\.github/",
+      "\\.md$",
+      "^apps/",
+      "^(?:areas|surfaces)/[^/]+/ui/",
+      "^foundation/ui/",
+      "^packages/frontend-theme",
+      "^scripts/",
+      "^assets/",
+      "^workers/platform/tests/(?!e2e/)"
+    ]
+  },
+  "groups": {
+    "about": "Each group has the paths of its area and the journeys that enter that area. A change under a path runs the journeys of the group. A journey can be in several groups. The group core has no path: a change that matches no list (the foundation, the Worker, a shared package, a root file) is a core change. In the tier quick a core change adds no journey to the smoke set. In the tier affected it runs every journey.",
+    "cafe": {
+      "paths": [
+        "areas/cafe/",
+        "packages/cafe-control-api/",
+        "packages/menu-board-crdt/",
+        "packages/menu-draft-crdt/"
+      ],
+      "journeys": [
+        "cafe-*",
+        "menu-board-*",
+        "pi-menu-board-*",
+        "pi-cafe-*",
+        "chat-menu-board-*",
+        "order-*",
+        "counter-*",
+        "kitchen-order-*",
+        "paid-receipt-outbox",
+        "portal-order-cancel",
+        "chat-agent-order-*"
+      ]
+    },
+    "kitchen": {
+      "paths": [
+        "areas/kitchen/",
+        "packages/bakery-model/",
+        "packages/bakery-workflow/",
+        "packages/production-simulation/",
+        "packages/kitchen-control-api/",
+        "packages/costs-sheet-crdt/",
+        "packages/production-plan-crdt/",
+        "packages/workflow-canvas-crdt/",
+        "crates/bakery-native/"
+      ],
+      "journeys": [
+        "bake-*",
+        "bakery-*",
+        "hand-bake",
+        "cobot-gateway",
+        "costs-and-margins",
+        "chat-costs-commands",
+        "recipes",
+        "production-plan-*",
+        "schedule-runs",
+        "chat-kitchen-observation",
+        "chat-pastry-bench",
+        "canvas-chat-signals",
+        "kitchen-files-erasure",
+        "kitchen-schedule-slack",
+        "inventory-operations",
+        "chat-agent-recipes-suppliers",
+        "chat-agent-stock-report",
+        "pi-stock-actions"
+      ]
+    },
+    "commerce": {
+      "paths": [
+        "areas/commerce/",
+        "areas/integrations/shopify/",
+        "integrations/shopify/",
+        "services/commerce/",
+        "packages/commerce-client/",
+        "packages/commerce-contracts/",
+        "packages/commerce-control-api/",
+        "packages/commerce-query-sqlite/",
+        "packages/product-description-crdt/"
+      ],
+      "journeys": [
+        "commerce-*",
+        "pi-commerce-*",
+        "pi-merchant-plugin",
+        "product-*",
+        "products-page-actions",
+        "square-in-commerce",
+        "stripe-in-commerce",
+        "slack-commerce-approval",
+        "slack-offer-price-change",
+        "purged-organisation-commerce",
+        "portal-supplier-payout-read",
+        "slack-supplier-payout-audience",
+        "description-draft-reconnect",
+        "chat-agent-order-*",
+        "portal-order-cancel",
+        "paid-receipt-outbox",
+        "counter-register-journey",
+        "cafe-menu-publication",
+        "order-queue"
+      ]
+    },
+    "inbox": {
+      "paths": [
+        "areas/inbox/",
+        "surfaces/email/",
+        "surfaces/whatsapp/",
+        "packages/inbox-control-api/",
+        "packages/mail-reply-crdt/",
+        "packages/email-draft-crdt/"
+      ],
+      "journeys": [
+        "mail-*",
+        "mailbox-*",
+        "gmail-*",
+        "inbox-whatsapp",
+        "whatsapp-*",
+        "slack-email-draft-label",
+        "slack-message-draft"
+      ]
+    },
+    "brain": {
+      "paths": ["areas/brain/"],
+      "journeys": ["memory-*", "eval-commands", "case-execution-journey"]
+    },
+    "integrations": {
+      "paths": [
+        "areas/integrations/",
+        "services/custom-connector-fetch/",
+        "services/message-link-fetch/",
+        "crates/custom-connector-fetch/",
+        "crates/message-link-fetch/"
+      ],
+      "journeys": [
+        "airtable-*",
+        "custom-connector-*",
+        "providers-*",
+        "provider-*",
+        "remote-mcp",
+        "claude-oauth",
+        "message-link-*",
+        "chat-agent-message-link",
+        "chat-documentation-link",
+        "outside-written-*"
+      ]
+    },
+    "devices": {
+      "paths": [
+        "areas/devices/",
+        "services/shop-gateway/",
+        "crates/shop-gateway/",
+        "crates/cobot-protocol/"
+      ],
+      "journeys": [
+        "device-*",
+        "devices-page",
+        "counter-receipt-printer",
+        "cobot-gateway",
+        "counter-register-journey"
+      ]
+    },
+    "organisation": {
+      "paths": ["areas/organisation/"],
+      "journeys": [
+        "organisation-*",
+        "new-organisation-first-chat",
+        "regional-onboarding",
+        "member-removal-access",
+        "plan-88-jev-*",
+        "plan-95-stripe-billing",
+        "sign-in-retention",
+        "user-preferences",
+        "purged-organisation-*",
+        "model-key-removal",
+        "gemini-key-portal",
+        "chatgpt-subscription-*",
+        "claude-model-choice-portal",
+        "platform-model-change",
+        "shared-organisation-rows"
+      ]
+    },
+    "slack": {
+      "paths": ["surfaces/slack/", "workers/platform/src/slack-ingress/"],
+      "journeys": [
+        "slack-*",
+        "kitchen-schedule-slack",
+        "production-plan-slack",
+        "provider-refusal-slack",
+        "chatgpt-subscription-slack"
+      ]
+    },
+    "voice": {
+      "paths": ["surfaces/voice/", "services/shop-voice/"],
+      "journeys": ["voice-control"]
+    },
+    "core": {
+      "paths": [],
+      "journeys": [
+        "action-mutation-origin",
+        "actor-*",
+        "case-*",
+        "chat-*",
+        "checkpoint-*",
+        "collaboration-drafts",
+        "control-receipt-placement",
+        "cue-claim-sweep",
+        "durable-codemode-*",
+        "file-session-origin",
+        "goal-*",
+        "grant-*",
+        "idle-tenant-cost",
+        "pi-native-steering",
+        "pi-sdk-*",
+        "placement-move",
+        "policy-publication-placement",
+        "portal-chat-*",
+        "project-*",
+        "projects",
+        "proposal-staging-origin",
+        "session-*",
+        "unregistered-actors",
+        "vault-*"
+      ]
+    }
+  }
+}

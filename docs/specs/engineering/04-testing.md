@@ -302,29 +302,78 @@ HTTP against a disposable backend. To keep the evidence, set
 
 ### What CI runs
 
-`.github/workflows/pantry.yml` runs on a pull request to `main`, on `merge_group` and by
-hand. A draft pull request runs a job only with the label `run-ci`. A push to `dev` does
-not cancel the run in progress. Another pull request cancels its own older run.
+`.github/workflows/pantry.yml` runs on a pull request to `main`, on `merge_group`, each
+night and by hand. A draft pull request runs a job only with the label `run-ci`. A push
+to `dev` does not cancel the run in progress. Another pull request cancels its own older
+run.
 
-| Job                    | Steps, in order                                                                                                                                                                                                                                                         |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checks`               | Fetch the R2 files. `pnpm async-control:check`, `commerce-data:check`, `pnpm check:packages`, `pnpm lint:static`. On a pull request, the D1 patch check. Platform `check:types` and `check:test-types`, `pnpm test:units`                                               |
-| `edge-journeys`        | Eight parallel jobs, one for each shard of the Platform journeys. Fetch the R2 files, build async-control, the media contracts, the shop gateway and the controller simulator, and run the shard. A failed shard does not stop the other shards                         |
-| `kitchen-scope`        | `scripts/kitchen-journeys-scope.mjs` chooses the sets: `ci-1` to `ci-3` always, and `kitchen-long-1` to `kitchen-long-4` for a Kitchen change. If the job fails, every set runs                                                                                         |
-| `kitchen-long-not-run` | One visible line when the long journeys do not run. It proves nothing about them                                                                                                                                                                                        |
-| `bakery-physics`       | One parallel job for each set. Fetch the R2 files, install the tools, and build `bakery-native`. Check the execution bundle, then build the Portal. Start the Portal dev server on port 5194 and run the set. Upload the reports. A failed upload does not fail the job |
+A release does not need every journey (owner's decision, 30 November 2026). Each run has
+a tier, and `scripts/ci-scope.mjs` chooses what the tier tests:
 
-`tests/e2e-shards.ts` splits the E2E files. It gives each file to the shard with the
-least work, and it holds the time of each file that takes 20 s or more.
+| Tier       | Platform journeys                                   | Kitchen sets                                                                         | Use                                                                 |
+| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `quick`    | The smoke set and the journeys of each changed area | `ci-1` to `ci-3`, only for a change of the Kitchen physics                           | A development release                                               |
+| `affected` | As `quick`, but a core change runs every journey    | `ci-1` to `ci-3` and `kitchen-long-1` to `kitchen-long-4`, only for a Kitchen change | A release with a large change of the foundation or the Worker       |
+| `full`     | Every journey, in eight shards                      | `ci-1` to `ci-3` always. The long sets for a Kitchen change, or with no base commit  | The nightly run, a pull request to `main`, the merge queue, by hand |
+
+- `quick` and `affected` compare the commit with a base commit: the commit that
+  production runs. With no base that git can read, the run is `full`.
+- A change of only documents runs the lints and no other job.
+- `workers/platform/tests/e2e-journeys.json` is the journey index. It holds the smoke
+  set, the groups and the seconds of each long journey. A group has the paths of an area
+  and the journeys that enter that area. The smoke set runs in every tier: the idle tenant
+  cost, the money and access guards, and one short journey of each area.
+- A core change is a change that no list of the index names: the foundation, the Worker,
+  a shared package or a root file. In `quick` it adds no journey to the smoke set. The
+  nightly run tests it in full.
+- A change of the lock file, of a D1 baseline, of the Worker profile or of the E2E
+  runtime runs every journey in every tier. A changed journey file runs. A changed support
+  file of `tests/e2e` runs each journey that loads it.
+- `node scripts/ci-scope.mjs --check` fails when a journey is in no group. So add a new
+  journey file to a group, or give it a name that a group pattern matches.
+  `node scripts/ci-scope.mjs --explain <path>` shows what one path selects.
+- The nightly run starts at 18:23 UTC and tests `dev`. It tests nothing when `dev` has no
+  commit in the last 25 hours. GitHub reads the schedule only from the file on `main`.
+
+Start a run by hand:
+
+```bash
+gh workflow run pantry.yml -R purin-labs/pantry --ref dev -f tier=quick -f base=<commit that production runs>
+gh workflow run pantry.yml -R purin-labs/pantry --ref dev -f tier=affected -f base=<commit that production runs>
+gh workflow run pantry.yml -R purin-labs/pantry --ref dev -f tier=full
+```
+
+| Job                    | Steps, in order                                                                                                                                                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scope`                | `scripts/ci-scope.mjs` chooses the tier, the journeys, the number of shards and the Kitchen sets. If the job fails, every job runs everything, and the gate fails                                                                                           |
+| `lint`                 | Fetch the R2 files. `pnpm lint:static`, the check of the journey index. On a pull request, the D1 patch check                                                                                                                                               |
+| `types`                | `pnpm async-control:check`, `commerce-data:check`, `pnpm check:packages`, Platform `check:types` and `check:test-types`                                                                                                                                     |
+| `units`                | Build async-control and the media contracts, then `pnpm test:units`                                                                                                                                                                                         |
+| `edge-journeys`        | One parallel job for each shard. Build async-control, the media contracts, the shop gateway and the controller simulator, and run the journeys of the shard. A failed shard does not stop the other shards                                                  |
+| `kitchen-long-not-run` | One visible line when the long journeys do not run. It proves nothing about them                                                                                                                                                                            |
+| `bakery-physics`       | One parallel job for each Kitchen set. Install the tools, and build `bakery-native`. Check the execution bundle, then build the Portal. Start the Portal dev server on port 5194 and run the set. Upload the reports. A failed upload does not fail the job |
+| `gate`                 | The job `Release gate`. It passes only when each job that the tier chose passed. It prints the tier, the commit, the base and the number of journeys                                                                                                        |
+
+The title of a run names its tier and its base, for example
+`Pantry quick since 41eee9bf`. A release reads it with
+`gh run view <id> --json displayTitle,conclusion,headSha`.
+[The deploy runbook](../../runbooks/platform-production-deploy.md) gives the rule.
+
+The jobs keep two caches: the program `wasm-pack`, and the cargo builds with the MuJoCo
+SDK. A branch reads the caches of its own runs and of `main`.
+
+`tests/e2e-shards.ts` splits the journeys of a run. It gives each file to the shard with
+the least work, and it reads the seconds of each long file from the journey index.
+`scripts/ci-scope.mjs` gives a shard about 150 seconds of journeys, with a maximum of
+eight shards.
 
 The five long browser journeys take about 57 minutes with no graphics card. They are
 `oven-workspace-browser`, `two-cell-workspace-browser`, `chat-scheduled-browser`,
-`oven-authoring-browser` and `persistent-chat-browser`. CI runs them only for a Kitchen
-change, and with them the two checks that read the output of `chat-scheduled-browser`.
-The script reads the module graph of the journeys. A changed file that it cannot classify
-runs them. A run by hand has no base commit, so it runs them, unless its input
-`kitchen_base` names one. Run them on a Mac before a Kitchen release, with the Portal dev
-server on port 5194:
+`oven-authoring-browser` and `persistent-chat-browser`. They are the sets
+`kitchen-long-1` to `kitchen-long-4`, with the two checks that read the output of
+`chat-scheduled-browser`. `scripts/kitchen-journeys-scope.mjs` reads the module graph of
+the journeys. A changed file that it cannot classify runs them. Run them on a Mac before
+a Kitchen release, with the Portal dev server on port 5194:
 
 ```bash
 node scripts/production-simulation/run-journeys.mjs --set kitchen-long

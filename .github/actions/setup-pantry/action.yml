@@ -4,8 +4,17 @@ description: >-
   Run actions/checkout first.
 
 inputs:
+  rust:
+    description: >-
+      "false" for a job that runs no cargo and no wasm-pack, for example the lints.
+    default: "true"
   rust-components:
     description: The extra Rust components, for example rustfmt.
+    default: ""
+  rust-cache:
+    description: >-
+      A name for the cache of the cargo builds of the job, for example
+      "journeys". Empty keeps no cache. Jobs that build the same crates share a name.
     default: ""
   r2-access-key-id:
     description: The read-only R2 key id.
@@ -21,6 +30,7 @@ runs:
   using: composite
   steps:
     - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+      if: inputs.rust == 'true'
       with:
         toolchain: 1.97.0
         targets: wasm32-unknown-unknown
@@ -49,6 +59,34 @@ runs:
         R2_ENDPOINT: ${{ inputs.r2-endpoint }}
       run: node scripts/repo-binaries.mjs fetch --jobs 16
 
+    # A build of wasm-pack from source took 80 s in each of 16 jobs (run
+    # 46363035711), so the cache keeps the program.
+    - name: Restore pinned wasm-pack
+      id: wasm-pack
+      if: inputs.rust == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/.cargo/bin/wasm-pack
+        key: wasm-pack-0.13.1-${{ runner.os }}-${{ runner.arch }}
+
     - name: Install pinned wasm-pack
+      if: inputs.rust == 'true' && steps.wasm-pack.outputs.cache-hit != 'true'
       shell: bash
       run: cargo install wasm-pack --version 0.13.1 --locked
+
+    # The crates of the registry do not change between runs: cargo then builds
+    # only the crates of this repository again (their files are new in each
+    # checkout). The MuJoCo SDK is in the cache, because the controller
+    # simulator links it.
+    - name: Restore the cargo builds
+      if: inputs.rust == 'true' && inputs.rust-cache != ''
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          target
+          crates/bakery-native/target
+          output/bakery-ci/sdk
+        key: cargo-${{ inputs.rust-cache }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'crates/bakery-native/Cargo.lock', 'scripts/bakery-robots/install-native-sdk.mjs', '.github/actions/setup-pantry/action.yml') }}
