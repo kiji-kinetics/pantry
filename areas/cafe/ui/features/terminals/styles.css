@@ -142,7 +142,7 @@
 }
 
 .terminal-row + .terminal-row {
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--border);
 }
 
 .terminal-row-identity {

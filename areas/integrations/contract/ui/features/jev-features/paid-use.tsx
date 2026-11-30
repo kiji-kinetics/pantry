@@ -229,7 +229,8 @@ export function PaidUseSection(props: {
         ]}
       />
       {note === null ? null : (
-        <p className="jev-warning" role="status">
+        // Not a fault: paid use waits for billing, as Settings › Billing says.
+        <p className="jev-muted" role="status">
           {note}
         </p>
       )}

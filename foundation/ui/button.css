@@ -8,6 +8,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* An icon stands clear of its label. */
+  gap: 6px;
   min-height: 40px;
   padding: 0 16px;
   border: 0;

@@ -3,7 +3,6 @@
 .vault-page {
   display: grid;
   gap: var(--pantry-space-3);
-  max-inline-size: 760px;
 }
 
 .vault-toolbar {

@@ -9,6 +9,11 @@
   }
 }
 
+/* The page grid sets the space between the lines. */
+.billing-page p {
+  margin: 0;
+}
+
 .billing-action {
   display: flex;
   flex-wrap: wrap;

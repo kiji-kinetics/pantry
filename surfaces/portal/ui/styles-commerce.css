@@ -497,6 +497,12 @@
   color: var(--ink-2);
   background: var(--surface);
 }
+/* In the list of systems, the workspace tile has the size of an app tile. */
+.access35-system-row > .access35-system-tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
 .access35-system-name,
 .access35-recipient-name {
   flex: 1;

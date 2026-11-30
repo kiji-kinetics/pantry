@@ -1333,6 +1333,7 @@ function PreviewApp(): React.ReactNode {
     >
       <main
         className="portal-main"
+        data-entry={page === "checkout" ? "settings" : undefined}
         style={{ padding: "24px", height: "100vh", overflowY: "auto" }}
       >
         <div className="portal-main-inner">

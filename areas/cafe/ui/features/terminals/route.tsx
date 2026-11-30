@@ -110,7 +110,11 @@ export function TerminalOperationsPanel(
       ) : (
         <div className="terminal-toolbar">
           <p className="terminal-panel-timestamp">
-            As of {new Date(operations.generatedAt).toLocaleString()}
+            As of{" "}
+            {new Date(operations.generatedAt).toLocaleTimeString([], {
+              hour: "numeric",
+              minute: "2-digit",
+            })}
           </p>
           {block === null ? (
             addButton

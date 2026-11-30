@@ -1633,7 +1633,8 @@ button:not(:where(.pantry-select-trigger)).confirming:hover {
 
 /* ---------- danger zone ---------- */
 
-.danger-band {
+/* The rule above the band has the page width; the text keeps its measure. */
+.danger-band > div {
   max-width: 720px;
 }
 
