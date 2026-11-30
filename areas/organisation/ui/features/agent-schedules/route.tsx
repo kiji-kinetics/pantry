@@ -14,7 +14,6 @@ import {
   TimeLanesNote,
   usePeriod,
   usePeriodRead,
-  useWiderWhenEmpty,
   type TimePeriod,
 } from "@purin-labs/ui/index";
 import {
@@ -52,9 +51,17 @@ export function AgentSchedulesPanel(props: {
     },
     [organisationId, operations, transport],
   );
-  const read = usePeriodRead(control.period, reader, {
+  const read = usePeriodRead(control, reader, {
+    record: `agent-schedules:${organisationId}`,
     loading: "Loading the scheduled runs",
     failed: executionErrorMessage,
+    empty: (value, period) =>
+      scheduleLanes(
+        value.snapshot,
+        value.runs,
+        period,
+        nowIn(period, Date.now()),
+      ).runs.length === 0,
   });
   const now = nowIn(control.period, Date.now());
   const lanes =
@@ -66,11 +73,6 @@ export function AgentSchedulesPanel(props: {
           control.period,
           now,
         );
-  useWiderWhenEmpty(
-    control,
-    read.window,
-    read.value !== null && lanes.runs.length === 0,
-  );
   const withheld = read.value?.runs.withheld ?? 0;
   return (
     <section className="agent-schedules" aria-labelledby="agent-schedules">

@@ -364,7 +364,8 @@ export function BankPayoutsRoute(props: {
       ),
     [organisationId],
   );
-  const read = usePeriodRead(control.period, reader, {
+  const read = usePeriodRead(control, reader, {
+    record: `bank-payouts:${organisationId}`,
     loading: "Loading the payouts",
     failed: "The payouts could not be read.",
   });

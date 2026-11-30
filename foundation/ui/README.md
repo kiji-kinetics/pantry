@@ -887,9 +887,24 @@ const { read, reload, retry } = useLatestRead(readList, {
 });
 ```
 
-`usePeriodRead(period, read, words)` is `useLatestRead` for a page with a
+`usePeriodRead(control, read, options)` is `useLatestRead` for a page with a
 period picker: it reads the window of the period in view and gives the
 `TimeLanesStatus` of the read.
+
+- The tab keeps each answer under `options.record`, which names what the reads
+  answer and for whom (`payments:<organisation>`). A period that was read in
+  the last five minutes shows its answer at once, also after the page closed
+  and opened again. The hook reads it again when the answer is older than two
+  seconds. A failed read drops the kept answer and shows the failure. The
+  answers go with `forgetControlReads`.
+- With `options.empty`, an empty day opens the week and an empty week opens the
+  month, until a person chooses a period. The status stays `loading` meanwhile,
+  so the page shows no empty shorter period. A page that holds its records
+  calls `useWiderWhenEmpty`, which changes the span before the browser paints.
+- `TimeLanesFrame` shows the skeleton only for the first read. While a later
+  period loads, the view of the period before stays, inert, and dims when the
+  read takes longer than 180 ms. The toolbar keeps its summary and its Fit
+  control, so a change of period swaps the view one time.
 
 `useMutation(write, settled)` runs one write for each key at a time, for
 example one order on the queue. The state of a key is `idle`, `running` or

@@ -175,8 +175,11 @@ export type PeriodControl = Readonly<{
   onSpan: (span: TimeSpan) => void;
   /** To the period before, or to the period after. */
   onStep: (by: -1 | 1) => void;
-  /** To the next longer span, unless a person chose the period. */
-  widen: (from: TimeSpan) => void;
+  /**
+   * Opens the next longer span after `from`. It is null when a person chose
+   * the period, and at the month: the period then stays as it is.
+   */
+  widen: ((from: TimeSpan) => void) | null;
 }>;
 
 /** The period of a length that holds a time. A week starts on Monday. */
@@ -246,10 +249,11 @@ export function usePeriod(
       ),
     [],
   );
+  const widens = !state.chosen && state.span !== "month";
   return React.useMemo(
-    () => ({ period, onSpan, onStep, widen }),
+    () => ({ period, onSpan, onStep, widen: widens ? widen : null }),
     // The period is a new object on each render; its values name it.
-    [period.span, period.from, period.to, onSpan, onStep, widen],
+    [period.span, period.from, period.to, onSpan, onStep, widen, widens],
   );
 }
 
@@ -257,18 +261,24 @@ export function usePeriod(
  * Opens on a longer span when the day holds nothing, so that a quiet shop sees
  * its week or its month and not an empty page. `read` names the window that the
  * caller read, because an earlier read is not an answer about this period.
+ *
+ * It answers true when it opens the longer span now. The span changes before
+ * the browser paints, so the empty shorter period never shows; a caller that
+ * reads each period shows its loading state for this answer.
  */
 export function useWiderWhenEmpty(
   control: PeriodControl,
   read: Readonly<{ from: number; to: number }> | null,
   empty: boolean,
-): void {
-  const { period, widen } = control;
-  const current =
+): boolean {
+  const { period } = control;
+  const answered =
     read !== null && read.from === period.from && read.to === period.to;
-  React.useEffect(() => {
-    if (current && empty) widen(period.span);
-  }, [current, empty, period.span, widen]);
+  const widen = answered && empty ? control.widen : null;
+  React.useLayoutEffect(() => {
+    widen?.(period.span);
+  }, [widen, period.span]);
+  return widen !== null;
 }
 
 /** The words of a timeline: "this week", or "in October 2026" for another. */

@@ -14,7 +14,6 @@ import {
   usePeriod,
   usePeriodRange,
   usePeriodRead,
-  useWiderWhenEmpty,
   ViewSwitch,
   type PeriodControl,
   type PeriodWindow,
@@ -242,15 +241,12 @@ function OrderTimes(props: {
       readOrderTimes(organisationId, window, signal),
     [organisationId],
   );
-  const read = usePeriodRead(control.period, reader, {
+  const read = usePeriodRead(control, reader, {
+    record: `order-times:${organisationId}`,
     loading: "Loading the order times",
     failed: "The order times could not be read.",
+    empty: (window) => window.orders.length === 0,
   });
-  useWiderWhenEmpty(
-    control,
-    read.window,
-    read.value !== null && read.value.orders.length === 0,
-  );
   return (
     <OrderTimeLanes
       control={control}
