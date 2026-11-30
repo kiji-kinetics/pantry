@@ -1,5 +1,5 @@
 {
-  "bucket": "satyr-repo-binaries-apac",
+  "bucket": "purin-artifacts",
   "files": {
     "docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json": {
       "sha256": "2b6ae00ad78cc05e7fe084cbdab396cb08f0ab85d7bf94dae8670c12567a2ab4",

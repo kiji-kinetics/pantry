@@ -441,8 +441,8 @@ pnpm install
 cargo check --workspace
 ```
 
-Large files live in the R2 bucket `satyr-repo-binaries-apac`, not in git: the
-Kitchen models in `assets/`, the Kitchen physics bundles in
+Large files live in the R2 bucket `purin-artifacts` (Purin Industries Cloudflare
+account), not in git: the Kitchen models in `assets/`, the Kitchen physics bundles in
 `apps/portal/public/bakery-physics` that no pin names (git keeps the pinned
 runtime bundle and its execution bundles; `pnpm lint:physics-bundle` checks it),
 the equipment manuals in `docs/equipment` and other large files ([Plan 92](docs/plan-92-new-pantry-repository.md)).
