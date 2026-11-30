@@ -11,6 +11,10 @@ import {
   parseFoodServiceObservation,
   parsePayment,
 } from "@purin-labs/commerce-client";
+import {
+  COMMERCE_ATTRIBUTE_RELATION_ROWS,
+  syncDerivedRelationRows,
+} from "@purin-labs/commerce-query-sqlite";
 import type { CommerceDatabase, CommerceSqlValue } from "../database.ts";
 import { storedValue, type StoredAttributeRow } from "./entities.ts";
 import {
@@ -24,12 +28,12 @@ import {
   explainUsesIndex,
   normalizeRelationSql as normalizeSql,
   relationTableHasIndex,
-  syncDerivedRelationRows,
 } from "./relation-schema.ts";
 import {
   FOOD_SERVICE_ENTITY_ROWS,
   foodServiceLatestRevision,
   readLatestFoodServiceResourceJson,
+  readStockPoliciesOfPosition,
 } from "../plugins/food-service/index.ts";
 import { assertNever, isRecord, parseJson } from "@purin-labs/std";
 import { allowedPriceRange } from "../commerce-authority/offer-pricing.ts";
@@ -142,36 +146,6 @@ CREATE INDEX IF NOT EXISTS commerce_entity_attribute_relation_order_idx
   );
 `;
 
-const ATTRIBUTE_RELATION_COLUMNS = [
-  "merchant_id",
-  "subject_kind",
-  "entity_origin",
-  "entity_type",
-  "entity_id",
-  "list_id",
-  "entry_id",
-  "entity_revision",
-  "attribute_id",
-  "definition_revision",
-  "value_kind",
-  "comparable_text",
-  "comparable_integer",
-  "comparable_real",
-  "comparable_boolean",
-] as const;
-
-const ATTRIBUTE_RELATION_KEY_COLUMNS = [
-  "merchant_id",
-  "subject_kind",
-  "entity_origin",
-  "entity_type",
-  "entity_id",
-  "list_id",
-  "entry_id",
-  "entity_revision",
-  "attribute_id",
-] as const;
-
 export function initializeCommerceAttributeRelation(
   database: CommerceDatabase,
 ): void {
@@ -245,23 +219,91 @@ export function refreshCommerceAttributeRelation(
   const collect = (assignment: AttributeInsert): void => {
     desired.push(attributeRelationRow(assignment));
   };
+  collectEntityAttributes(database, collect, ownerPredicate, ownerBindings);
+  const entries = database
+    .prepare(
+      `SELECT merchant_id AS merchantId, list_id AS listId, entry_id AS entryId,
+            revision AS entryRevision, entity_origin AS entityOrigin,
+            entity_type_id AS entityType, entity_id AS entityId
+     FROM commerce_list_entry
+     WHERE lifecycle_state = 'active' AND ${merchantId === undefined ? "1 = 1" : "merchant_id = ?"}
+     ORDER BY merchant_id, list_id, entry_id`,
+    )
+    .all<ListEntrySourceRow>(...ownerBindings);
+  for (const entry of entries)
+    materializeListEntryAttributes(database, collect, entry);
+  syncDerivedRelationRows(
+    database,
+    COMMERCE_ATTRIBUTE_RELATION_ROWS,
+    { predicate: ownerPredicate, bindings: ownerBindings },
+    desired,
+  );
+}
+
+/**
+ * Brings the attribute rows of one system entity to its current record, after
+ * a write or a removal of that record. A stock policy's `low_stock` comes from
+ * a stock position, so a position brings the policies of its item and location.
+ */
+export function refreshSystemEntityAttributes(
+  database: CommerceDatabase,
+  merchantId: string,
+  entityType: string,
+  entityId: string,
+): void {
+  const predicate = `merchant_id = ? AND entity_origin = 'system'
+    AND entity_type = ? AND entity_id = ?`;
+  const bindings = [merchantId, entityType, entityId];
+  const desired: (readonly CommerceSqlValue[])[] = [];
+  collectEntityAttributes(
+    database,
+    (assignment) => desired.push(attributeRelationRow(assignment)),
+    predicate,
+    bindings,
+  );
+  syncDerivedRelationRows(
+    database,
+    COMMERCE_ATTRIBUTE_RELATION_ROWS,
+    { predicate: `subject_kind = 'entity' AND ${predicate}`, bindings },
+    desired,
+  );
+  if (entityType !== "inventory_position") return;
+  for (const policyId of readStockPoliciesOfPosition(
+    database,
+    merchantId,
+    entityId,
+  ))
+    refreshSystemEntityAttributes(
+      database,
+      merchantId,
+      "stock_policy",
+      policyId,
+    );
+}
+
+/** The attributes of the entities that the predicate selects. */
+function collectEntityAttributes(
+  database: CommerceDatabase,
+  collect: (assignment: AttributeInsert) => void,
+  predicate: string,
+  bindings: readonly CommerceSqlValue[],
+): void {
   const entities = database
     .prepare(
       `SELECT merchant_id AS merchantId, entity_origin AS entityOrigin,
             entity_type AS entityType, entity_id AS entityId, revision
      FROM commerce_entity_relation_index
-     WHERE ${ownerPredicate}
+     WHERE ${predicate}
      ORDER BY merchant_id, entity_origin, entity_type, entity_id`,
     )
-    .all<EntityRelationSourceRow>(...ownerBindings);
+    .all<EntityRelationSourceRow>(...bindings);
   for (const row of entities) {
     const reference = parseEntityRef({
       origin: row.entityOrigin,
       typeId: row.entityType,
       entityId: row.entityId,
     });
-    const attributes = readEntityAttributeRows(database, row, reference);
-    for (const assignment of attributes) {
+    for (const assignment of readEntityAttributeRows(database, row, reference))
       collect({
         merchantId: row.merchantId,
         subjectKind: "entity",
@@ -275,32 +317,7 @@ export function refreshCommerceAttributeRelation(
         definitionRevision: assignment.definitionRevision,
         value: parseAttributeValue(storedValue(assignment)),
       });
-    }
   }
-  const entries = database
-    .prepare(
-      `SELECT merchant_id AS merchantId, list_id AS listId, entry_id AS entryId,
-            revision AS entryRevision, entity_origin AS entityOrigin,
-            entity_type_id AS entityType, entity_id AS entityId
-     FROM commerce_list_entry
-     WHERE lifecycle_state = 'active' AND ${merchantId === undefined ? "1 = 1" : "merchant_id = ?"}
-     ORDER BY merchant_id, list_id, entry_id`,
-    )
-    .all<ListEntrySourceRow>(...ownerBindings);
-  for (const entry of entries)
-    materializeListEntryAttributes(database, collect, entry);
-  // Two assignments with one key keep the later one, as the earlier upsert did.
-  syncDerivedRelationRows(
-    database,
-    {
-      table: "commerce_entity_attribute_relation_index",
-      columns: ATTRIBUTE_RELATION_COLUMNS,
-      keyColumns: ATTRIBUTE_RELATION_KEY_COLUMNS,
-      ownerPredicate,
-      ownerBindings,
-    },
-    desired,
-  );
 }
 
 export function readCommerceAttributeOrderingValue(
@@ -1522,12 +1539,12 @@ function assertAttributeRelation(
   assertExactRelationColumns(
     database,
     "commerce_entity_attribute_relation",
-    ATTRIBUTE_RELATION_COLUMNS,
+    COMMERCE_ATTRIBUTE_RELATION_ROWS.columns,
   );
   assertExactRelationColumns(
     database,
     "commerce_entity_attribute_relation_index",
-    ATTRIBUTE_RELATION_COLUMNS,
+    COMMERCE_ATTRIBUTE_RELATION_ROWS.columns,
   );
   for (const index of [
     "commerce_entity_attribute_relation_filter_idx",

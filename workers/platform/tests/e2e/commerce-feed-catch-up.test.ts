@@ -3,6 +3,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@purin-labs/std";
+import { parseInventoryReceiptContext } from "@purin-labs/kitchen-control-api";
 import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
 import {
   parseIntegrationAccountId,
@@ -20,6 +21,7 @@ import {
   connectCommerceFixture,
 } from "./commerce-support";
 import { PlanJourney } from "./production-plan-support";
+import { WriteMeter } from "./write-meter";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -138,6 +140,35 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   const known = await sendForApproval(shop, merchantId, "ginger_cookie");
   expect(known.error).not.toBe("commerce_action_projection_missing");
 
+  // 6. One more description change: Pantry writes the rows of that event, and
+  //    not the rows that it derives from each other record of the shop again.
+  const meter = new WriteMeter({ commerceMerchantId: merchantId });
+  await shop.describeProduct("ginger_cookie");
+  const oneChange = await meter.during(() => drainOne(organisationId));
+  expect(
+    oneChange["rows ORGANISATION"],
+    JSON.stringify(oneChange),
+  ).toBeLessThan(rowsBeforeIdle.length / 4);
+
+  // 7. Staff count the oat milk below its reorder point, and then above it.
+  //    The policy's own record stays the same, but the Portal's answer follows
+  //    the stock at once, with no stop of the merchant's object between. The
+  //    Organisation's own rows, which a Shopify shop's queries read, follow too.
+  const enough = await lowStockPolicies(shop);
+  const counted = await meter.during(async () => {
+    await countOatMilk(shop, 7_000);
+    await drained(organisationId);
+  });
+  const low = await lowStockPolicies(shop);
+  await countOatMilk(shop, 9_000);
+  await drained(organisationId);
+  const refilled = await lowStockPolicies(shop);
+  expect({ enough, low, refilled }).toEqual({
+    enough: { portal: 0, known: 1, low: 0 },
+    low: { portal: 1, known: 1, low: 1 },
+    refilled: { portal: 0, known: 1, low: 0 },
+  });
+
   task.meta.commerceFeedCatchUp = {
     firstBacklog: firstBacklog.length,
     interrupted: { kind: interrupted.kind, cursorAfter: "third event" },
@@ -151,7 +182,103 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
     },
     outbox,
     productKnown: known.error !== "commerce_action_projection_missing",
+    writes: { projectionRows: rowsBeforeIdle.length, oneChange, counted },
+    lowStockPolicies: { enough, low, refilled },
   };
+  await env.JOURNEY_ARTIFACTS.fetch(
+    "http://artifacts/commerce/feed-catch-up.json",
+    { method: "PUT", body: JSON.stringify(task.meta.commerceFeedCatchUp) },
+  );
+}
+
+/** One reader run that drains the feed. */
+async function drained(organisationId: string) {
+  const run = await reconcile(organisationId, undefined);
+  expect(run, JSON.stringify(run)).toMatchObject({
+    kind: "drained",
+    rejected: 0,
+  });
+  return run;
+}
+
+/** One reader run that applies exactly one event. */
+async function drainOne(organisationId: string): Promise<void> {
+  expect(await drained(organisationId)).toMatchObject({
+    acknowledged: 1,
+    replayed: 0,
+  });
+}
+
+/**
+ * How many stock policies the Portal answers as low, and what the Organisation
+ * keeps: how many policies, and how many are low.
+ */
+async function lowStockPolicies(
+  shop: PlanJourney,
+): Promise<Readonly<Record<string, unknown>>> {
+  const answer = await shop.write("/graph", {
+    query: {
+      kind: "aggregation",
+      source: {
+        kind: "entity_type",
+        entityTypeId: { origin: "system", typeId: "stock_policy" },
+      },
+      filter: {
+        kind: "attribute",
+        filter: {
+          operator: "equals",
+          attributeId: "low_stock",
+          value: { kind: "boolean", value: true },
+        },
+      },
+      aggregation: { kind: "count" },
+    },
+  });
+  const result =
+    isRecord(answer) && isRecord(answer.result) ? answer.result : {};
+  const [count] = Array.isArray(result.aggregations) ? result.aggregations : [];
+  const kept = await runInDurableObject(
+    await commerceOrganisationActor(shop.organisationId),
+    (_actor: unknown, state: DurableObjectState) =>
+      state.storage.sql
+        .exec<{ known: number; low: number }>(
+          `SELECT COUNT(*) AS known, SUM(comparable_boolean) AS low
+           FROM commerce_entity_attribute_relation
+           WHERE entity_type = 'stock_policy' AND attribute_id = 'low_stock'`,
+        )
+        .one(),
+  );
+  return { portal: isRecord(count) ? Number(count.value) : answer, ...kept };
+}
+
+/** A physical count of the café's oat milk, as staff record it in the Portal. */
+async function countOatMilk(shop: PlanJourney, amount: number): Promise<void> {
+  const stock = await shop.stock();
+  const position = stock.commerce.resources.inventoryPositions.find(
+    (candidate) =>
+      candidate.inventoryItemId === "inventory_oat_milk" &&
+      candidate.locationId === "location_cafe",
+  );
+  if (position === undefined) throw new Error("Oat milk position missing");
+  const context = parseInventoryReceiptContext(
+    await shop.read(`/inventory/receipts?position=${position.id}`),
+  );
+  const lot = context.lots[0];
+  await shop.write("/inventory/reconciliations", {
+    merchantRevision: context.merchantRevision,
+    inventoryPositionId: context.inventoryPositionId,
+    inventoryPositionRevision: context.inventoryPositionRevision,
+    target:
+      lot === undefined
+        ? { kind: "aggregate" }
+        : { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
+    change: {
+      kind: "count",
+      observedQuantity: { amount, scale: 0, unit: context.unit },
+      explanation: "Physical count of the oat milk",
+    },
+    requestedAt: new Date().toISOString(),
+  });
 }
 
 /** Each projection row with the time its own row was last validated. */

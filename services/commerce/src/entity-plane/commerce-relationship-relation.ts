@@ -10,9 +10,11 @@ import type {
   SystemRelationshipDefinitionKind,
 } from "@purin-labs/commerce-contracts";
 import {
+  COMMERCE_RELATIONSHIP_RELATION_ROWS,
   compileCommerceRelationshipTraversalStepSql,
   type CommerceSqliteBinding,
   type CommerceSqliteRelationshipTraversalPlan,
+  syncDerivedRelationRows,
 } from "@purin-labs/commerce-query-sqlite";
 import type { CommerceDatabase, CommerceSqlValue } from "../database.ts";
 import {
@@ -38,7 +40,6 @@ import {
   explainUsesIndex,
   normalizeRelationSql as normalizeSql,
   relationTableHasIndex,
-  syncDerivedRelationRows,
 } from "./relation-schema.ts";
 import { latestFoodServiceResources } from "../plugins/food-service/index.ts";
 import type { VariantBy } from "@purin-labs/type-utils";
@@ -130,24 +131,11 @@ CREATE INDEX IF NOT EXISTS commerce_relationship_relation_target
   );
 `;
 
-const RELATIONSHIP_RELATION_COLUMNS = [
-  "merchant_id",
-  "relationship_origin",
-  "relationship_id",
-  "relationship_revision",
-  "definition_origin",
-  "definition_id",
-  "definition_revision",
-  "sensitivity",
-  "source_origin",
-  "source_type_id",
-  "source_entity_id",
-  "target_origin",
-  "target_type_id",
-  "target_entity_id",
-  "payload_json",
-  "provenance_json",
-] as const;
+const RELATIONSHIP_RELATION = {
+  table: "commerce_relationship_relation",
+  ...COMMERCE_RELATIONSHIP_RELATION_ROWS,
+} as const;
+const RELATIONSHIP_RELATION_COLUMNS = RELATIONSHIP_RELATION.columns;
 
 export function initializeCommerceRelationshipRelation(
   database: CommerceDatabase,
@@ -292,13 +280,8 @@ export function refreshCommerceRelationshipRelation(
     );
   syncDerivedRelationRows(
     database,
-    {
-      table: "commerce_relationship_relation",
-      columns: RELATIONSHIP_RELATION_COLUMNS,
-      keyColumns: ["merchant_id", "relationship_origin", "relationship_id"],
-      ownerPredicate,
-      ownerBindings,
-    },
+    RELATIONSHIP_RELATION,
+    { predicate: ownerPredicate, bindings: ownerBindings },
     desired,
   );
   refreshCommerceAttributeRelation(database, merchantId);

@@ -31,8 +31,10 @@ The commerce lab runs six deterministic scenarios with no provider credential.
   `delete` removes the row and writes a tombstone at that revision. An older upsert is
   then `out_of_order`. A newer upsert removes the tombstone and makes the record again.
   "Same content" compares canonical JSON without `provenance.observedAt`.
-- If a delivery applies a change, the actor builds the relation indexes of that
-  integration account again. It also adds 1 to `accepted_projection_sequence` in
+- If a delivery applies a change, the actor calculates the relation indexes of that
+  integration account again, and writes only the rows that differ
+  (`syncDerivedRelationRows` in `packages/commerce-query-sqlite`, which the engine
+  also uses). It also adds 1 to `accepted_projection_sequence` in
   `commerce_projection_watermark`. A query plan names this sequence.
 - A feed drain that ends writes one row in `commerce_projection_sync`; it does not
   stamp each record. The `validatedAt` of a record is the later of the two times.
