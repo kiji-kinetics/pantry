@@ -25,11 +25,14 @@ export function templateElements(
   menu: MenuDraftSnapshot,
   start: MenuBoardStart = "template",
 ): MenuBoardElement[] {
-  // The start screen (Plan 40B): a blank canvas has no element, and a
-  // designed pickup board shows the order codes on the canvas.
+  // The start screen (Plan 40B): a blank canvas has no element, a designed
+  // menu shows a band of photos for each section, and a designed pickup
+  // board shows the order codes on the canvas.
   if (start === "blank") return [];
-  if (start !== "template" && MENU_BOARD_DESIGNS[start].pickup)
-    return canvasPickupElements(title, layout);
+  if (start !== "template")
+    return MENU_BOARD_DESIGNS[start].arrangement === "pickup"
+      ? canvasPickupElements(title, layout)
+      : photoCanvasElements(title, layout, menu);
   if (layout === "pickup_board" || layout === "portrait_pickup")
     return pickupElements(title);
   return MENU_BOARD_LAYOUTS[layout].canvas
@@ -198,6 +201,67 @@ function canvasElements(
         { horizontal: "right", vertical: "bottom" },
       ),
     ),
+  );
+  return elements;
+}
+
+const PHOTO_HEADER_HEIGHT = 180;
+const PHOTO_QR_WIDTH = 420;
+
+/**
+ * A designed menu on a free canvas: a quiet heading, then one band for each
+ * menu section across the whole board, where each item shows its photo
+ * (the item row of the design). The order QR code sits beside the heading,
+ * or at the foot of a portrait board. The bands stretch with the screen, so
+ * the board fills a portrait TV and a tablet too.
+ */
+function photoCanvasElements(
+  title: string,
+  layout: MenuBoardLayout,
+  menu: MenuDraftSnapshot,
+): MenuBoardElement[] {
+  const shape = MENU_BOARD_LAYOUTS[layout].shape;
+  const size = MENU_BOARD_SCREEN_SIZES[shape];
+  const portrait = shape === "portrait";
+  const inner = size.width - 2 * MARGIN;
+  const bottom = size.height - MARGIN;
+  let order = 0;
+  const place = (
+    rect: MenuBoardRect,
+    constraints: MenuBoardConstraints,
+  ): MenuBoardCanvasPlacement => ({ frameId: "canvas", order: order++, rect, constraints });
+  const headingWidth = portrait ? inner : inner - PHOTO_QR_WIDTH - GAP;
+  const elements: MenuBoardElement[] = [
+    heading(
+      title,
+      menu,
+      place(
+        { x: MARGIN, y: MARGIN, width: headingWidth, height: PHOTO_HEADER_HEIGHT },
+        { horizontal: "stretch", vertical: "top" },
+      ),
+    ),
+  ];
+  const qr: MenuBoardRect = portrait
+    ? { x: MARGIN, y: bottom - PHOTO_HEADER_HEIGHT, width: inner, height: PHOTO_HEADER_HEIGHT }
+    : { x: size.width - MARGIN - PHOTO_QR_WIDTH, y: MARGIN, width: PHOTO_QR_WIDTH, height: PHOTO_HEADER_HEIGHT };
+  const top = MARGIN + PHOTO_HEADER_HEIGHT + GAP;
+  const listBottom = portrait ? bottom - PHOTO_HEADER_HEIGHT - GAP : bottom;
+  const height = sideLength(listBottom - top, menu.sections.length);
+  menu.sections.forEach((section, index) =>
+    elements.push(
+      sectionElement(
+        section.id,
+        place(
+          { x: MARGIN, y: top + index * (height + GAP), width: inner, height },
+          { horizontal: "stretch", vertical: "scale" },
+        ),
+      ),
+    ),
+  );
+  elements.push(
+    orderQr(place(qr, portrait
+      ? { horizontal: "stretch", vertical: "bottom" }
+      : { horizontal: "right", vertical: "top" })),
   );
   return elements;
 }

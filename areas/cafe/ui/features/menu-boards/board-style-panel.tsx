@@ -50,6 +50,9 @@ export const ITEM_ROW_NAMES: Readonly<Record<MenuBoardItemRow, string>> = {
   stacked: "Description under the name",
   price_first: "Price first",
   tiles: "Tiles",
+  poster: "Photo cards",
+  catalogue: "Photos with numbers",
+  gallery: "Photos on the ground",
 };
 
 const FONT_NAMES: Readonly<Record<MenuBoardFontFamily, string>> = {

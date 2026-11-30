@@ -43,7 +43,7 @@ export const MENU_ITEMS = [
   {
     id: "item_cappuccino",
     productId: "product_cappuccino",
-    displayName: "Cappuccino",
+    displayName: "Espresso",
     description: "",
     sectionId: "coffee",
   },
@@ -64,14 +64,14 @@ export const MENU_ITEMS = [
   {
     id: "item_croissant",
     productId: "product_croissant",
-    displayName: "Butter croissant",
+    displayName: "Apple danish",
     description: "Fermented butter, baked each morning.",
     sectionId: "pastries",
   },
   {
     id: "item_pain",
     productId: "product_pain",
-    displayName: "Pain au chocolat",
+    displayName: "Pear danish",
     description: "",
     sectionId: "pastries",
   },
@@ -85,7 +85,7 @@ export const MENU_ITEMS = [
   {
     id: "item_canele",
     productId: "product_canele",
-    displayName: "Canelé",
+    displayName: "Matcha financier",
     description: "",
     sectionId: "pastries",
   },
@@ -109,15 +109,15 @@ function menuDocument(): MenuDraftDoc {
 
 /** The designed menu that each preview board starts from. */
 const BOARD_DESIGNS: Readonly<Record<string, MenuBoardDesign>> = {
-  board_pickup: "matcha_bar",
-  board_weekend: "bakery_counter",
-  board_autumn: "bakery_counter",
+  board_pickup: "night_market",
+  board_weekend: "catalogue",
+  board_autumn: "gallery",
 };
 
 function boardDocument(
   title: string,
   menu: MenuDraftSnapshot,
-  design: MenuBoardDesign = "espresso_bar",
+  design: MenuBoardDesign = "poster",
 ): MenuBoardDoc {
   const created = MenuBoardDoc.create(title, "canvas_landscape");
   if (!created.ok) throw new Error("The preview board could not be made.");

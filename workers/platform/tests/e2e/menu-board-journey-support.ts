@@ -194,9 +194,36 @@ export function redactIds(text: string): string {
     );
 }
 
-export async function dropFromDraft(
+export function dropFromDraft(
   session: IssuedControlSession,
   itemId: string,
+): Promise<void> {
+  return changeDraft(session, "drop-matcha", (draft) => draft.deleteItem(itemId));
+}
+
+/** Adds sections to the shared menu draft, as a person does on Menu items. */
+export function addDraftSections(
+  session: IssuedControlSession,
+  titles: readonly string[],
+): Promise<void> {
+  return changeDraft(session, "add-sections", (draft) => {
+    let last: ReturnType<MenuDraftDoc["addSection"]> | null = null;
+    titles.forEach((title, order) => {
+      last = draft.addSection({ id: `section_${title.toLowerCase()}`, title, order });
+    });
+    if (last === null) throw new Error("No section to add");
+    return last;
+  });
+}
+
+/**
+ * One change of the shared menu draft through its socket, as a person's
+ * editor sends it. The change reads the synced draft and returns its update.
+ */
+async function changeDraft(
+  session: IssuedControlSession,
+  updateId: string,
+  change: (draft: MenuDraftDoc) => ReturnType<MenuDraftDoc["deleteItem"]>,
 ): Promise<void> {
   const socket = await openSocket(
     `${BASE}/collaboration/menu-draft/socket`,
@@ -216,15 +243,19 @@ export async function dropFromDraft(
     });
     if (sync.kind !== "sync_response") throw new Error("No menu sync");
     applied(draft.apply(sync.missingUpdate));
-    const removed = draft.deleteItem(itemId);
-    if (!removed.ok) throw new Error(removed.error.code);
-    const update = removed.value;
+    const before = draft.stateVector();
+    if (!before.ok) throw new Error(before.error.code);
+    const changed = change(draft);
+    if (!changed.ok) throw new Error(changed.error.code);
+    // Every change since the sync, as one update.
+    const update = draft.syncUpdate(before.value);
+    if (!update.ok) throw new Error(update.error.code);
     await nextDraftMessage(socket, "update_accepted", () =>
       socket.send(
         encodeMenuDraftClientMessage({
           kind: "submit_update",
-          updateId: "drop-matcha",
-          update,
+          updateId,
+          update: update.value,
         }),
       ),
     );

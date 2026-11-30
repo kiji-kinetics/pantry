@@ -397,11 +397,18 @@ function renderSection(context: RenderContext, sectionId: string, note: string, 
   </>;
 }
 
+/** The item rows that put each item's photo first (the designed menus). */
+const PHOTO_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["poster", "catalogue", "gallery"]);
+
+/** The item rows that show an item's description under its name. */
+const DESCRIBED_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["stacked", "tiles", "catalogue", "gallery"]);
+
 /**
  * One instance of the item-row component (Plan 40B phase 5). Every variant
  * shows the same facts: the name, the live price or deal, and the sold-out
- * mark; "stacked" and "tiles" also show the description, and "tiles"
- * shows the product's photo.
+ * mark. "stacked", "tiles", "catalogue" and "gallery" also show the
+ * description. "tiles" shows the product's photo when it has one; a photo
+ * row always keeps a photo's place, so that the cards of a band line up.
  */
 function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoardReleaseItem): React.ReactNode {
   const entry = context.entries?.get(item.itemId);
@@ -412,19 +419,27 @@ function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoa
     : entry === undefined
       ? null
       : renderPrice(context, entry);
-  const description = (row === "stacked" || row === "tiles") && item.description.length > 0
+  const description = DESCRIBED_ROWS.has(row) && item.description.length > 0
     ? <span className="menu-board-item-description">{item.description}</span>
     : null;
-  // A tile shows the product's photo from the shop (Plan 40B), when it has one.
-  const photo = row === "tiles" && entry?.image != null ? renderPhoto(entry.image, item.name) : null;
+  // A tile or a photo row shows the product's photo from the shop (Plan
+  // 40B), when it has one.
+  const photoRow = PHOTO_ROWS.has(row);
+  const photo = (row === "tiles" || photoRow) && entry?.image != null
+    ? renderPhoto(entry.image, item.name)
+    : photoRow ? <span className="menu-board-photo menu-board-photo-empty" aria-hidden="true" /> : null;
   return <li
     key={item.itemId}
     className="menu-board-item"
     data-row={row}
-    data-photo={photo === null ? undefined : "true"}
+    data-photo={entry?.image != null && photo !== null ? "true" : undefined}
     data-sold-out={soldOut ? "true" : undefined}
   >
     {photo}
+    {photoRow ? <span className="menu-board-item-label">
+      <span className="menu-board-item-copy">{name}{description}</span>
+      {price}
+    </span> : null}
     {row === "price_first" ? <>{price}{name}</> : null}
     {row === "line" ? <>{name}{price}</> : null}
     {row === "leader" ? <>{name}<span className="menu-board-item-leader" aria-hidden="true" />{price}</> : null}

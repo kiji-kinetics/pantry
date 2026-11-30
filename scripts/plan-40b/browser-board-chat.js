@@ -52,7 +52,7 @@ async (page) => {
   await page.goto(`${PORTAL}/menus-preview.html?organisation=${fixtures.organisationId}&tab=boards`);
   const start = page.locator(".menu-board-start");
   await start.waitFor({ timeout: 15_000 });
-  await start.locator('input[value="canvas_landscape:espresso_bar"]').check();
+  await start.locator('input[value="canvas_landscape:poster"]').check();
   await start.getByRole("button", { name: "Create menu", exact: true }).click();
   await start.waitFor({ state: "detached", timeout: 15_000 });
   await page.locator(".menu-canvas-hit").first().waitFor({ timeout: 15_000 });

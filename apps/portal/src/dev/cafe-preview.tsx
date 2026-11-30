@@ -55,6 +55,20 @@ const NOW = Date.now();
 const minutesAgo = (minutes: number): string =>
   new Date(NOW - minutes * 60_000).toISOString();
 
+// Product photos from the public storefront of the Purin shop, so that a
+// designed menu shows its photos in the preview.
+const PHOTO_BASE = "https://shop.purin.io/products/patisserie/";
+const PHOTOS: Readonly<Record<string, string>> = {
+  item_latte: "drink_caffe_latte.webp",
+  item_cappuccino: "drink_espresso.webp",
+  item_matcha: "drink_matcha_latte.webp",
+  item_hojicha: "drink_houjicha_latte.webp",
+  item_croissant: "pastry_apple.webp",
+  item_pain: "pastry_pear.webp",
+  item_financier: "financier_hazelnut.webp",
+  item_canele: "financier_matcha.webp",
+};
+
 const PRICES: Readonly<Record<string, number>> = {
   item_latte: 620,
   item_cappuccino: 600,
@@ -173,6 +187,14 @@ function setBoardArchived(boardId: string, body: unknown): Promise<Response> {
   return json({ ok: true, boardId, archived });
 }
 
+function photoOf(
+  itemId: string,
+  altText: string,
+): Readonly<{ url: string; altText: string }> | null {
+  const file = PHOTOS[itemId];
+  return file === undefined ? null : { url: `${PHOTO_BASE}${file}`, altText };
+}
+
 function facts(): unknown {
   return {
     ok: true,
@@ -182,6 +204,7 @@ function facts(): unknown {
         menuEntryId: item.id,
         price: { amountMinor: PRICES[item.id] ?? 500, currency: "JPY" },
         availability: item.id === "item_canele" ? "unavailable" : "available",
+        image: photoOf(item.id, item.displayName),
       })),
       orderUrl: "https://kissa-purin.order.purin.io/",
     },

@@ -58,7 +58,7 @@ async (page) => {
     await sheet.waitFor({ state: "detached", timeout: 15_000 });
     await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
   };
-  await make("Counter", "espresso_bar");
+  await make("Counter", "poster");
   await page.getByRole("button", { name: "New menu", exact: true }).first().click();
   await make("Window", "blank");
   const chips = page.getByRole("group", { name: "Menus" }).getByRole("button");

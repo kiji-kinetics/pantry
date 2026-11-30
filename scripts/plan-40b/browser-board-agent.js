@@ -275,7 +275,7 @@ async (page) => {
     await page.goto(url);
     const start = page.getByRole("form", { name: "Design a menu" });
     await start.waitFor({ timeout: 60_000 });
-    await start.locator(`input[value="canvas_landscape:espresso_bar"]`).check();
+    await start.locator(`input[value="canvas_landscape:poster"]`).check();
     await start.getByLabel("Name", { exact: true }).fill("Spring board");
     await start.getByRole("button", { name: "Create menu", exact: true }).click();
     await page.locator(".menu-canvas-hit").first().waitFor({ timeout: 30_000 });

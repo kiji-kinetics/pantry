@@ -371,6 +371,9 @@ export const MENU_BOARD_ID_PROPS: Readonly<
  * The variants of the item-row component, which repeats for every item of a
  * section: the name and the price on one line, with dot leaders between
  * them, stacked over the description, with the price first, or as tiles.
+ * The photo rows put each item's photo first: on a card with a label strip
+ * (poster), over a rule with a number and the notes (catalogue), or on the
+ * ground with the name under it (gallery).
  */
 export const MENU_BOARD_ITEM_ROWS = [
   "line",
@@ -378,6 +381,9 @@ export const MENU_BOARD_ITEM_ROWS = [
   "stacked",
   "price_first",
   "tiles",
+  "poster",
+  "catalogue",
+  "gallery",
 ] as const;
 export type MenuBoardItemRow = (typeof MENU_BOARD_ITEM_ROWS)[number];
 
@@ -1007,7 +1013,7 @@ export function parseMenuBoardStyle(value: unknown): MenuBoardStyle | null {
 /** Ready-made sets of tokens that a person starts from. */
 export const MENU_BOARD_STYLE_PRESETS: Readonly<
   Record<
-    "espresso" | "paper" | "matcha" | "night_market",
+    "espresso" | "studio" | "linen" | "gallery" | "night_market",
     Readonly<{ name: string; style: Required<Omit<MenuBoardStyle, "itemRow">> }>
   >
 > = {
@@ -1024,30 +1030,43 @@ export const MENU_BOARD_STYLE_PRESETS: Readonly<
       typeRatio: "1.25",
     },
   },
-  paper: {
-    name: "Paper",
+  studio: {
+    name: "Studio",
     style: {
-      background: "#f4efe4",
+      background: "#f6f5f3",
       surface: "#ffffff",
-      ink: "#1f1a14",
-      accent: "#9a3412",
-      fontDisplay: "serif",
+      ink: "#2a2927",
+      accent: "#2a2927",
+      fontDisplay: "sans",
       fontBody: "sans",
       typeBase: 18,
+      typeRatio: "1.2",
+    },
+  },
+  linen: {
+    name: "Linen",
+    style: {
+      background: "#e9e8e4",
+      surface: "#e9e8e4",
+      ink: "#262522",
+      accent: "#262522",
+      fontDisplay: "sans",
+      fontBody: "sans",
+      typeBase: 16,
       typeRatio: "1.25",
     },
   },
-  matcha: {
-    name: "Matcha",
+  gallery: {
+    name: "Gallery",
     style: {
-      background: "#1d2b1f",
-      surface: "#263829",
-      ink: "#eef3e6",
-      accent: "#b7d38a",
-      fontDisplay: "rounded",
-      fontBody: "rounded",
-      typeBase: 19,
-      typeRatio: "1.2",
+      background: "#e5e5e3",
+      surface: "#e5e5e3",
+      ink: "#2f2f2e",
+      accent: "#7b7b78",
+      fontDisplay: "sans",
+      fontBody: "sans",
+      typeBase: 17,
+      typeRatio: "1.25",
     },
   },
   night_market: {
@@ -1089,9 +1108,9 @@ function luminance(color: string): number {
 export const MENU_BOARD_STARTS = [
   "template",
   "blank",
-  "espresso_bar",
-  "bakery_counter",
-  "matcha_bar",
+  "poster",
+  "catalogue",
+  "gallery",
   "night_market",
 ] as const;
 export type MenuBoardStart = (typeof MENU_BOARD_STARTS)[number];
@@ -1109,15 +1128,18 @@ export const MENU_BOARD_DESIGNS: Readonly<
       detail: string;
       preset: keyof typeof MENU_BOARD_STYLE_PRESETS;
       itemRow: MenuBoardItemRow;
-      /** A pickup design shows the order codes, not the menu. */
-      pickup: boolean;
+      /**
+       * What the board shows: the menu in bands of photos, one band for each
+       * section, or the order codes of a pickup board.
+       */
+      arrangement: "photos" | "pickup";
     }>
   >
 > = {
-  espresso_bar: { name: "Espresso bar", detail: "Dark, gold prices", preset: "espresso", itemRow: "leader", pickup: false },
-  bakery_counter: { name: "Bakery counter", detail: "Paper, a line under each name", preset: "paper", itemRow: "stacked", pickup: false },
-  matcha_bar: { name: "Matcha", detail: "Green, tiles", preset: "matcha", itemRow: "tiles", pickup: false },
-  night_market: { name: "Night market", detail: "Pickup codes and the QR code", preset: "night_market", itemRow: "line", pickup: true },
+  poster: { name: "Poster", detail: "One photo on each card", preset: "studio", itemRow: "poster", arrangement: "photos" },
+  catalogue: { name: "Catalogue", detail: "Photos with a number and notes", preset: "linen", itemRow: "catalogue", arrangement: "photos" },
+  gallery: { name: "Gallery", detail: "Rows of photos by section", preset: "gallery", itemRow: "gallery", arrangement: "photos" },
+  night_market: { name: "Night market", detail: "Pickup codes and the QR code", preset: "night_market", itemRow: "line", arrangement: "pickup" },
 };
 
 /** A start other than the template needs a free canvas layout. */

@@ -1,10 +1,10 @@
 // Plan 40B, the start screen: a new board starts from a layout's template,
 // a blank free canvas or a designed menu. The owner makes a blank canvas
 // and a Night market board through the Portal's route; a viewer is
-// refused, and a design on a fixed layout is refused. Sous Chef makes a Matcha
+// refused, and a design on a fixed layout is refused. Sous Chef makes a Gallery
 // board for a portrait TV with menu_board_create: a wrong start comes back
-// in words that it can act on, and the board that it makes has the Matcha
-// style, tiles, and the elements of the template of its shape. People open the board
+// in words that it can act on, and the board that it makes has the Gallery
+// style, its photo row, and one band across the board for each section. People open the board
 // in its room and see what Sous Chef made.
 import { expect, it, type TestContext } from "vitest";
 import {
@@ -18,6 +18,7 @@ import {
   BoardPeer,
   boardIdOf,
   delivered,
+  addDraftSections,
   installBoardJourney,
   redactIds,
   send,
@@ -55,9 +56,12 @@ it(
     const fixed = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
       title: "Wrong",
       layout: "three_columns",
-      start: "matcha_bar",
+      start: "gallery",
     });
     expect([fixed.status, fixed.body]).toEqual([422, { ok: false, error: "menu_board_invalid" }]);
+
+    // The menu gets two more sections, so that a design has three bands.
+    await addDraftSections(journey.owner, ["Coffee", "Pastries"]);
 
     // The owner makes a blank canvas and a Night market board.
     const blank = await made(journey.owner, { title: "Blank", layout: "canvas_tablet", start: "blank" });
@@ -76,12 +80,12 @@ it(
     ]);
     expect(night.elements.every((element) => element.placement.frameId === "canvas")).toBe(true);
 
-    // Sous Chef makes a Matcha board for the window TV.
+    // Sous Chef makes a Gallery board for the window TV.
     await sendListingMessage(
       "app_mention",
       "EvCreateUrk",
       ROOT_TS,
-      "<@U0PANTRY> Make a Matcha menu board for the portrait TV in the window. Call it Window.",
+      "<@U0PANTRY> Make a Gallery menu board for the portrait TV in the window. Call it Window.",
     );
     await expect
       .poll(delivered.bind(null, journey.slack), { timeout: 45_000 })
@@ -94,10 +98,20 @@ it(
     try {
       const board = peer.read();
       expect(board.layout).toBe("canvas_portrait");
-      expect(board.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.matcha.style, itemRow: "tiles" });
-      // The design places the same elements as the template, in its style.
-      expect(board.elements.map((element) => element.kind)).toEqual(templateKinds);
-      expect(board.elements.at(-1)?.kind).toBe("order_qr");
+      expect(board.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.gallery.style, itemRow: "gallery" });
+      // The design shows each section of the template as one band across the
+      // whole board, with no featured item, and the QR code at the foot.
+      const sections = templateKinds.filter((kind) => kind === "section").length;
+      // A new draft starts with one section; the journey added two.
+      expect(sections).toBe(3);
+      expect(board.elements.map((element) => element.kind)).toEqual([
+        "heading",
+        ...Array.from({ length: sections }, () => "section"),
+        "order_qr",
+      ]);
+      const bands = board.elements.flatMap((element) =>
+        element.kind === "section" && element.placement.frameId === "canvas" ? [element.placement.rect] : []);
+      expect(bands.every((rect) => rect.x === 48 && rect.width === 720 - 2 * 48)).toBe(true);
       task.meta.menuBoardCreate = {
         substituted: [
           "model provider (deterministic OpenRouter transport)",
@@ -156,14 +170,14 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       // A designed menu on a fixed layout: the tool says what fits.
       return openRouterToolCall(
         "menu_board_create",
-        { title: "Window", layout: "portrait_list", start: "matcha_bar" },
+        { title: "Window", layout: "portrait_list", start: "gallery" },
         "cr_wrong",
       );
     case 3:
       expect(last).toContain("need a canvas_* layout");
       return openRouterToolCall(
         "menu_board_create",
-        { title: "Window", layout: "canvas_portrait", start: "matcha_bar" },
+        { title: "Window", layout: "canvas_portrait", start: "gallery" },
         "cr_make",
       );
     case 4:

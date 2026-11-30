@@ -504,3 +504,175 @@
   height: 100%;
   background: var(--board-rule, #2e2922);
 }
+
+/* The photo rows of the designed menus: each item's photo first, in equal
+   columns that fill the band of its section. A band wraps to a second row
+   when its items do not fit in one. */
+.menu-board-canvas-element.menu-board-element-section:has(> .menu-board-items:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"])) {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-board-items:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 24px;
+  margin: 14px 0 0;
+}
+
+.menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0;
+  border: 0;
+}
+
+.menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-photo {
+  flex: 1 1 auto;
+  min-height: 0;
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+
+.menu-board-photo-empty {
+  display: block;
+}
+
+.menu-board-item-label {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.menu-board-item-label .menu-board-item-name {
+  overflow-wrap: anywhere;
+}
+
+.menu-board-item-label :is(.menu-board-item-name, .menu-board-price) {
+  font-size: var(--board-step-0, 18px);
+}
+
+/* Poster: the photo on a white card with a strip for the name and price. */
+.menu-board-item[data-row="poster"] {
+  padding: 12px 12px 0;
+  border-radius: 4px;
+  background: var(--board-surface, #ffffff);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--board-ink, #2a2927) 10%, transparent);
+}
+
+.menu-board-item[data-row="poster"] .menu-board-photo {
+  border-radius: 2px;
+}
+
+.menu-board-item[data-row="poster"] .menu-board-item-label {
+  padding: 14px 4px;
+}
+
+.menu-board-item[data-row="poster"] .menu-board-item-name {
+  font-weight: 600;
+}
+
+/* Catalogue: the photo, a thin rule, the number and name, and the notes. */
+.menu-board-items[data-row="catalogue"] {
+  counter-reset: catalogue;
+}
+
+.menu-board-item[data-row="catalogue"] {
+  counter-increment: catalogue;
+  gap: 14px;
+}
+
+.menu-board-item[data-row="catalogue"] .menu-board-photo {
+  border-radius: 0;
+}
+
+.menu-board-item[data-row="catalogue"] .menu-board-item-label {
+  padding-top: 10px;
+  border-top: 1px solid var(--board-rule-strong, #4a443a);
+}
+
+.menu-board-item[data-row="catalogue"] .menu-board-item-name::before {
+  content: counter(catalogue, decimal-leading-zero) "/ ";
+}
+
+.menu-board-item[data-row="catalogue"] :is(.menu-board-item-name, .menu-board-price) {
+  font-weight: 500;
+}
+
+.menu-board-item:is([data-row="catalogue"], [data-row="gallery"]) .menu-board-item-description {
+  font-size: var(--board-step-m1, 14px);
+  line-height: 1.35;
+}
+
+/* Gallery: the section's name at the left, and each photo on the ground
+   with its name and notes under it. */
+.menu-board-canvas-element.menu-board-element-section:has(> .menu-board-items[data-row="gallery"]) {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 32px;
+}
+
+.menu-board-element-section:has(> .menu-board-items[data-row="gallery"]) > .menu-board-section-title {
+  grid-column: 1;
+  font-size: var(--board-step-4, 42px);
+  font-weight: 300;
+  letter-spacing: 0;
+  text-transform: lowercase;
+  color: var(--board-accent, #7b7b78);
+}
+
+.menu-board-element-section:has(> .menu-board-items[data-row="gallery"]) > .menu-board-note {
+  grid-column: 1;
+  align-self: start;
+}
+
+.menu-board-items[data-row="gallery"] {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 0;
+}
+
+.menu-board-item[data-row="gallery"] {
+  gap: 12px;
+}
+
+.menu-board-item[data-row="gallery"] .menu-board-photo {
+  border-radius: 6px;
+  box-shadow: 0 12px 20px -14px color-mix(in srgb, var(--board-ink, #2f2f2e) 60%, transparent);
+}
+
+.menu-board-item[data-row="gallery"] .menu-board-item-name {
+  font-weight: 600;
+}
+
+.menu-board-item[data-row="gallery"] .menu-board-price {
+  color: var(--board-muted-62, #8a8a88);
+}
+
+/* Every card of a band keeps the same room for its text, so that the photos
+   and the rules line up: one line for the name and two for the notes. */
+.menu-board-item:is([data-row="catalogue"], [data-row="gallery"]) .menu-board-item-copy {
+  min-height: calc(var(--board-step-0, 18px) * 1.25 + var(--board-step-m1, 14px) * 1.35 * 2 + 4px);
+}
+
+.menu-board-item:is([data-row="catalogue"], [data-row="gallery"]) .menu-board-item-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.menu-board-item-label .menu-board-item-name {
+  line-height: 1.25;
+}

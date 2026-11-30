@@ -63,18 +63,26 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   unplaced element cannot be published (`menu_board_unplaced`).
 - Style tokens: `background`, `surface`, `ink` and `accent` (`#rrggbb`), `fontDisplay`
   and `fontBody` (`serif`, `sans`, `rounded`, `mono`), `typeBase` (12 to 32), `typeRatio`
-  (1.125 to 1.5) and `itemRow`. The presets are Espresso, Paper, Matcha and Night market.
+  (1.125 to 1.5) and `itemRow`. The presets are Espresso (the default look), Studio, Linen, Gallery and Night
+  market.
   A board with no token keeps the default look. The contrast warning below 4.5 : 1 does
   not stop a publication.
-- Item rows: `line`, `leader`, `stacked`, `price_first` and `tiles`. The board sets the
-  default with `itemRow`, and a section can set its own `row`.
-- A new board starts from one of `template`, `blank`, `espresso_bar`, `bakery_counter`,
-  `matcha_bar` and `night_market` (`MENU_BOARD_STARTS`). Each start other than
-  `template` needs a `canvas_*` layout, else 422 `menu_board_invalid`. The template and
-  the designs fill the board from the menu draft. Night market shows the order codes and
-  the QR code. The Portal start screen makes only landscape boards.
+- Item rows: `line`, `leader`, `stacked`, `price_first`, `tiles`, `poster`, `catalogue`
+  and `gallery`. The board sets the default with `itemRow`, and a section can set its own
+  `row`. The last three put each item's photo first, in equal columns that fill the band
+  of the section: `poster` on a white card with a strip for the name and the price,
+  `catalogue` over a thin rule with a number, the name and the description, and
+  `gallery` on the ground with the section's name at the left. An item with no photo
+  keeps a blank place, so that the cards of a band line up.
+- A new board starts from one of `template`, `blank`, `poster`, `catalogue`, `gallery`
+  and `night_market` (`MENU_BOARD_STARTS`). Each start other than `template` needs a
+  `canvas_*` layout, else 422 `menu_board_invalid`. The template and the designs fill the
+  board from the menu draft. Poster, Catalogue and Gallery show the heading, the order QR
+  code beside it (at the foot of a portrait board), and one band across the board for
+  each section, in their preset and their photo row. Night market shows the order codes
+  and the QR code. The Portal start screen makes only landscape boards.
 - The Portal start screen is **Design a menu**. The person chooses where people see the
-  menu: **Above the counter** (Espresso bar, Bakery counter, Matcha) or **Pickup codes**
+  menu: **Above the counter** (Poster, Catalogue, Gallery) or **Pickup codes**
   (Night market, and the plain `pickup_board` layout). Each style card draws the board
   that the choice makes, with the typed name, the menu draft and the live prices, from
   the same template as the server. **Start from a blank canvas** stays as one choice. The
