@@ -200,3 +200,33 @@
 .menu-canvas-layers li[data-in-stack="true"] {
   padding-left: 16px;
 }
+
+/* The screen switch in the toolbar: the board on its own screen or another. */
+.menu-canvas-shape-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.menu-canvas-shape-switch button:not(:where(.pantry-select-trigger)) {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-canvas-shape-switch button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--ink) 14%, transparent);
+}

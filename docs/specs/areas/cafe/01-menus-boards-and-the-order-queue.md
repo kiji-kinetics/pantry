@@ -64,6 +64,13 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `template` needs a `canvas_*` layout, else 422 `menu_board_invalid`. The template and
   the designs fill the board from the menu draft. Night market shows the order codes and
   the QR code. The Portal start screen makes only landscape boards.
+- The Portal start screen is **Design a menu**. The person chooses where people see the
+  menu: **Above the counter** (Espresso bar, Bakery counter, Matcha) or **Pickup codes**
+  (Night market, and the plain `pickup_board` layout). Each style card draws the board
+  that the choice makes, with the typed name, the menu draft and the live prices, from
+  the same template as the server. **Start from a blank canvas** stays as one choice. The
+  screen does not offer the `template` start or the other fixed layouts; the API and
+  `menu_board_create` keep them, and the design tools change a layout later.
 
 ### The board editor
 
@@ -71,8 +78,21 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   to other elements and to the board, else to an 8-unit grid. Alt stops the snap, Shift
   keeps the ratio, and the arrow keys nudge by 1 (10 with Shift).
 - The editor has multi-select, a marquee, align and distribute, a layers list, duplicate,
-  remove, rulers, W × H badges and red distance numbers. "Show on" previews the board on
-  the other screen shapes, and dashed guide bands show each shape's width.
+  remove, rulers, W × H badges and red distance numbers. The screen switch in the toolbar
+  (**TV**, **Portrait TV**, **Tablet**) shows the board on its own screen, where a person
+  edits it, or as another screen shape shows it.
+- The editor opens without the design tools. The **Design tools** switch in the style
+  panel shows them: the rulers, the dashed guide bands of each screen shape, the size
+  badges and distance numbers, align and distribute, the layer order buttons, the layout
+  select of a free canvas, the exact position and constraints of an element, the four
+  colours with their contrast, the type scale and the item rows. Without them the style
+  panel has the presets, the two fonts and three text sizes (`typeBase` 16, 18 or 22),
+  and a contrast below 4.5 : 1 still shows. The choice is the person's own, in
+  `localStorage` (`pantry:menu-board-design-tools`). A board with a fixed layout always
+  has its layout select.
+- A layer names its menu section with the product count, and its product with the item
+  name. A board that no screen shows has **Choose a screen** beside its publication line,
+  which opens the Screens sheet.
 - Undo belongs to each person. The Portal keeps the inverse of each own edit, at most 100
   steps (`HISTORY_LIMIT`). Typing in one field within 1 s is one step
   (`HISTORY_MERGE_MS`). Undo applies the inverse as a new edit. It writes back only the

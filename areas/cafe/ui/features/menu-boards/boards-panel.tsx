@@ -36,6 +36,7 @@ import { PromptEdit } from "./prompt-edit";
 import { BoardCommentList, CommentPins, ElementComments, useBoardComments, type BoardComments } from "./board-comments";
 import { CanvasEditor, CanvasPlacementFields, ELEMENT_NAMES, participantColor, unstackPlacements } from "./canvas-editor";
 import { BoardViewport } from "./board-viewport";
+import { useDesignTools } from "./design-tools";
 import { StartBoard } from "./start-board";
 import { BoardGallery, parseArchivedBoards, type ArchivedBoard } from "./board-gallery";
 import { CanvasConsole, CanvasMenu } from "./canvas-chrome";
@@ -117,6 +118,8 @@ export function MenuBoardsPanel(props: Readonly<{
   /** Whether the gallery of every board shows over the canvas; the address names it. */
   gallery: boolean;
   onGallery: (shown: boolean) => void;
+  /** Opens the Screens sheet, for a board that no screen shows yet. */
+  onScreens?: () => void;
 }>): React.ReactNode {
   const sheetOpen = props.sheet !== undefined && props.sheet !== null;
   const [boards, setBoards] = React.useState<BoardsState>({ kind: "loading" });
@@ -211,7 +214,8 @@ export function MenuBoardsPanel(props: Readonly<{
       organisationId={props.organisationId}
       menuLinks={props.menuLinks}
       onCancel={list.length === 0 ? null : () => setCreating(false)}
-      menuSize={{ items: menu.items.length, sections: menu.sections.length }}
+      menu={menu}
+      facts={facts}
       deleted={list.length === 0 && archived.length > 0 ? { count: archived.length, open: openGallery } : null}
       onCreated={async (boardId) => {
         setCreating(false);
@@ -243,6 +247,7 @@ export function MenuBoardsPanel(props: Readonly<{
       layersHost={layersHost}
       addToMenu={addToMenu}
       onPublished={reload}
+      {...(props.onScreens === undefined ? {} : { onScreens: props.onScreens })}
     />}
     {props.sheet}
   </div></section>;
@@ -266,11 +271,15 @@ function BoardEditor(props: Readonly<{
   layersHost: HTMLElement | null;
   addToMenu: (product: Readonly<{ productId: string; name: string }>) => Promise<string | null>;
   onPublished: () => Promise<void>;
+  onScreens?: () => void;
 }>): React.ReactNode {
   const surface = React.useRef<HTMLDivElement>(null);
   // Plan 40B phase 7: the person's own chat request, for the presence bar.
   const agentRequest = useChatAgentRequest();
   const [toolsHost, setToolsHost] = React.useState<HTMLElement | null>(null);
+  const [shapeHost, setShapeHost] = React.useState<HTMLElement | null>(null);
+  // Off until the person turns them on: the editor opens as a menu.
+  const [designTools, setDesignTools] = useDesignTools();
   const [layersSlot, setLayersSlot] = React.useState<HTMLElement | null>(null);
   const [leftTab, setLeftTab] = React.useState<"layers" | "products" | "images">("layers");
   // The shop's images, for the Images tab and the board's image elements.
@@ -456,7 +465,7 @@ function BoardEditor(props: Readonly<{
       onOpen={select}
       editable={editable}
     />
-    <BoardStylePanel style={board.style} editable={editable} client={client} />
+    <BoardStylePanel style={board.style} editable={editable} client={client} designTools={designTools} onDesignTools={setDesignTools} />
   </div> : <ElementDrawer
     element={element}
     layout={board.layout}
@@ -466,6 +475,7 @@ function BoardEditor(props: Readonly<{
     client={client}
     comments={comments}
     prompt={prompt}
+    designTools={designTools}
     elements={[...board.elements, ...board.unplaced]}
     onClose={() => select(null)}
     onRemove={() => {
@@ -498,6 +508,8 @@ function BoardEditor(props: Readonly<{
       onSelect={selectMany}
       toolsHost={toolsHost}
       layersHost={layersSlot}
+      shapeHost={shapeHost}
+      designTools={designTools}
       drop={productDrop}
       stageChildren={pins}
       stageRef={boardArea}
@@ -521,7 +533,11 @@ function BoardEditor(props: Readonly<{
       </div>}
     </BoardViewport>}
     <div className="menu-board-float menu-board-toolbar menu-boards-toolbar" role="toolbar" aria-label="Board tools">
-      <label className="menu-board-toolbar-field">
+      {canvas ? <>
+        <span className="menu-board-toolbar-shape" ref={setShapeHost} />
+        <span className="menu-board-toolbar-divider" aria-hidden="true" />
+      </> : null}
+      {designTools || !canvas ? <><label className="menu-board-toolbar-field">
         <span>Layout</span>
         <Select.Root
           items={LAYOUT_NAMES}
@@ -535,7 +551,7 @@ function BoardEditor(props: Readonly<{
           <Select.Popup>{(Object.keys(LAYOUT_NAMES) as MenuBoardLayout[]).map((key) => <Select.Item key={key} value={key}>{LAYOUT_NAMES[key]}</Select.Item>)}</Select.Popup>
         </Select.Root>
       </label>
-      <span className="menu-board-toolbar-divider" aria-hidden="true" />
+      <span className="menu-board-toolbar-divider" aria-hidden="true" /></> : null}
       <label className="menu-board-toolbar-field">
         <span>Add</span>
         <Select.Root
@@ -604,11 +620,14 @@ function BoardEditor(props: Readonly<{
         </button>
       </header>
       <p className="menu-boards-publish">
-        {release === null
+        <span>{release === null
           ? "Not published yet."
-          : `Published revision ${release.releaseRevision}${changed ? " · changes not published" : ""}.`}
+          : `Published revision ${release.releaseRevision}${changed ? " · changes not published" : ""}.`}</span>
+        {props.summary.screens === 0 && props.onScreens !== undefined ? <button type="button" className="menu-board-text-button" onClick={props.onScreens}>
+          Choose a screen
+        </button> : null}
       </p>
-      <div className="menu-board-align-row" ref={setToolsHost} />
+      {designTools ? <div className="menu-board-align-row" ref={setToolsHost} /> : null}
       <div className="menu-board-panel-body">{inspector}</div>
     </aside>
     {left}
@@ -700,6 +719,8 @@ function ElementDrawer(props: Readonly<{
   comments: BoardComments;
   /** Prompt to edit for the selected element (slice 9). */
   prompt: React.ReactNode;
+  /** The exact position, size and constraints of a canvas element show. */
+  designTools: boolean;
   /** Every element of the board, for the stack fields (slice 8). */
   elements: readonly MenuBoardElement[];
   onClose: () => void;
@@ -818,7 +839,7 @@ function ElementDrawer(props: Readonly<{
     {placement.frameId === "stack"
       ? <StackChildFields element={element} placement={placement} elements={props.elements} editable={props.editable} client={props.client} />
       : placement.frameId === "canvas"
-      ? <CanvasPlacementFields element={element} placement={placement} editable={props.editable} client={props.client} />
+      ? props.designTools ? <CanvasPlacementFields element={element} placement={placement} editable={props.editable} client={props.client} /> : null
       : <label>
         <span>Place</span>
         <Select.Root

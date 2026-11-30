@@ -91,6 +91,13 @@ const SHAPE_NAMES: Readonly<Record<MenuBoardScreenShape, string>> = {
   tablet: "Tablet",
 };
 
+/** The short names of the screen switch in the toolbar. */
+const SHAPE_SWITCH_NAMES: Readonly<Record<MenuBoardScreenShape, string>> = {
+  landscape: "TV",
+  portrait: "Portrait TV",
+  tablet: "Tablet",
+};
+
 const HORIZONTAL_CONSTRAINTS: readonly Readonly<{ value: MenuBoardHorizontalConstraint; label: string }>[] = [
   { value: "left", label: "Keep the left edge" },
   { value: "right", label: "Keep the right edge" },
@@ -154,6 +161,10 @@ export function CanvasEditor(props: Readonly<{
   toolsHost: HTMLElement | null;
   /** The side panel, where the layers list goes. */
   layersHost: HTMLElement | null;
+  /** The board editor's toolbar, where the screen switch goes. */
+  shapeHost: HTMLElement | null;
+  /** The rulers, guides, size badges, alignment tools and layer order show. */
+  designTools: boolean;
   /** Drawn on the board's stage (comment pins). */
   stageChildren?: React.ReactNode;
   stageRef?: React.RefObject<HTMLDivElement | null>;
@@ -425,7 +436,7 @@ export function CanvasEditor(props: Readonly<{
         ? { left: guide.at, top: 0, height: size.height, width: Math.max(1, 1 / scale) }
         : { top: guide.at, left: 0, width: size.width, height: Math.max(1, 1 / scale) }}
     />)}
-    {previewShape === null ? <CanvasMeasures boxes={measured} rects={rects} design={design} scale={scale} /> : null}
+    {previewShape === null && props.designTools ? <CanvasMeasures boxes={measured} rects={rects} design={design} scale={scale} /> : null}
     {previewShape === null ? <CanvasAgents marks={agentMarks} scale={scale} /> : null}
     {remote.flatMap((participant) => participant.pointer === null ? [] : [<div
       key={`pointer:${participant.sessionId}`}
@@ -462,7 +473,7 @@ export function CanvasEditor(props: Readonly<{
   const canStack = stackable(elements, selected).length >= 2;
   // The tools for a selection sit at the top of the inspector, as in Figma;
   // they need two or more elements.
-  const tools = props.editable && props.toolsHost !== null ? createPortal(<span
+  const tools = props.editable && props.designTools && props.toolsHost !== null ? createPortal(<span
     className="menu-canvas-toolbar"
     role="group"
     aria-label="Canvas tools"
@@ -487,11 +498,31 @@ export function CanvasEditor(props: Readonly<{
     participants={remote}
     agents={agentMarks}
     design={design}
+    content={props.content}
+    designTools={props.designTools}
     onSelect={(id, extend) => props.onSelect(extend
       ? selected.has(id) ? props.selection.filter((other) => other !== id) : [...props.selection, id]
       : [id])}
     onRestack={(direction) => props.client.current?.placeElements(restack(elements, selected, direction))}
   />, props.layersHost);
+  // The screen switch: the board on its own screen, where a person edits
+  // it, or as another screen shows it.
+  const shownShape = previewShape ?? layout.shape;
+  const shapeSwitch = props.shapeHost === null ? null : createPortal(<span
+    className="menu-canvas-shape-switch"
+    role="group"
+    aria-label="Show on"
+  >
+    {[layout.shape, ...otherShapes(layout.shape)].map((shape) => <button
+      key={shape}
+      type="button"
+      aria-pressed={shownShape === shape}
+      title={shape === layout.shape ? "This board, where you edit it" : `As a ${SHAPE_NAMES[shape].toLowerCase()} shows this board`}
+      onClick={() => setPreviewShape(shape === layout.shape ? null : shape)}
+    >
+      {SHAPE_SWITCH_NAMES[shape]}
+    </button>)}
+  </span>, props.shapeHost);
   const shownSize = previewShape === null ? design : MENU_BOARD_SCREEN_SIZES[previewShape];
   return <div
     ref={root}
@@ -508,15 +539,15 @@ export function CanvasEditor(props: Readonly<{
       fitKey={`${props.fitKey}:${previewShape ?? "design"}`}
       stageChildren={previewShape === null ? (width: number) => <>
         {props.stageChildren}
-        {screenGuides(layout.shape, design, width, hiddenGuides)}
-        <CanvasRulers width={width} design={design} ranges={rulerRanges} />
+        {props.designTools ? screenGuides(layout.shape, design, width, hiddenGuides) : null}
+        {props.designTools ? <CanvasRulers width={width} design={design} ranges={rulerRanges} /> : null}
       </> : null}
       stageRef={props.stageRef}
       label={`${props.board.title} · ${SHAPE_NAMES[previewShape ?? layout.shape]}`}
       onBackgroundClick={() => props.onSelect([])}
       follow={followed}
       {...(props.drop === undefined ? {} : { drop: props.drop })}
-      footer={<>
+      {...(props.designTools ? { footer: <>
         <span className="menu-canvas-guides" role="group" aria-label="Screen guides">
           <span className="menu-canvas-guides-label">Guides</span>
           {otherShapes(layout.shape).map((shape) => <button
@@ -537,24 +568,7 @@ export function CanvasEditor(props: Readonly<{
             {SHAPE_NAMES[shape]}
           </button>)}
         </span>
-        <label className="menu-canvas-preview-shape">
-        <span>Show on</span>
-        <Select.Root
-          items={{ ...SHAPE_NAMES, design: `This board (${SHAPE_NAMES[layout.shape]})` }}
-          value={previewShape ?? "design"}
-          onValueChange={(value) => {
-            if (value === null) return;
-            setPreviewShape(value === "design" ? null : value as MenuBoardScreenShape);
-          }}
-        >
-          <Select.Trigger variant="ghost"><Select.Value /></Select.Trigger>
-          <Select.Popup>
-            <Select.Item value="design">This board ({SHAPE_NAMES[layout.shape]})</Select.Item>
-            {(Object.keys(SHAPE_NAMES) as MenuBoardScreenShape[]).filter((shape) => shape !== layout.shape).map((shape) => <Select.Item key={shape} value={shape}>{SHAPE_NAMES[shape]}</Select.Item>)}
-          </Select.Popup>
-        </Select.Root>
-      </label>
-      </>}
+      </> } : {})}
     >
       {(width) => <div style={{ width }}>
         <ScaledBoard
@@ -566,7 +580,7 @@ export function CanvasEditor(props: Readonly<{
       </div>}
     </BoardViewport>
     {previewShape === null ? null : <p className="menu-board-float menu-board-preview-note" role="status">
-      This is how a {SHAPE_NAMES[previewShape].toLowerCase()} shows the board: each element keeps its constraints. Choose “This board” to edit.
+      This is how a {SHAPE_NAMES[previewShape].toLowerCase()} shows the board. Choose {SHAPE_SWITCH_NAMES[layout.shape]} to edit.
     </p>}
     <CanvasAgentStatus marks={agentMarks} />
     {previewShape === null ? <CanvasPresenceBar
@@ -580,6 +594,7 @@ export function CanvasEditor(props: Readonly<{
     /> : null}
     {tools}
     {layers}
+    {shapeSwitch}
   </div>;
 }
 
@@ -651,6 +666,9 @@ function LayersPanel(props: Readonly<{
   participants: readonly MenuBoardPresenceView[];
   agents: readonly CanvasAgentMark[];
   design: BoardSize;
+  /** The menu copy of the board, for the names of sections and products. */
+  content: BoardContent;
+  designTools: boolean;
   onSelect: (elementId: string, extend: boolean) => void;
   onRestack: (direction: "front" | "back" | "forward" | "backward") => void;
 }>): React.ReactNode {
@@ -677,7 +695,7 @@ function LayersPanel(props: Readonly<{
             onClick={(event) => props.onSelect(element.id, event.shiftKey || event.metaKey || event.ctrlKey)}
           >
             <span className="menu-canvas-layer-name">{ELEMENT_NAMES[element.kind]}</span>
-            <span className="menu-canvas-layer-detail">{layerDetail(element)}</span>
+            <span className="menu-canvas-layer-detail">{layerDetail(element, props.content, props.designTools)}</span>
             {editors.map((participant) => <span
               key={participant.sessionId}
               className="menu-canvas-layer-editor"
@@ -698,12 +716,12 @@ function LayersPanel(props: Readonly<{
         </li>;
       })}
     </ol>
-    <div className="menu-canvas-layer-actions">
+    {props.designTools ? <div className="menu-canvas-layer-actions">
       <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("front")}>To front</button>
       <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("forward")}>Forward</button>
       <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("backward")}>Backward</button>
       <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("back")}>To back</button>
-    </div>
+    </div> : null}
   </aside>;
 }
 
@@ -1042,24 +1060,32 @@ function handleStyle(rect: MenuBoardRect, handle: Handle, scale: number): React.
   return { left: x - size / 2, top: y - size / 2, width: size, height: size };
 }
 
-function layerDetail(element: MenuBoardElement): string {
+/** What a layer shows, in the words of the menu: its section, its product, its text. */
+function layerDetail(element: MenuBoardElement, content: BoardContent, designTools: boolean): string {
   switch (element.kind) {
     case "heading":
       return element.title;
     case "text":
       return element.text;
-    case "featured":
-      return element.label;
+    case "featured": {
+      const item = content.items.find((candidate) => candidate.itemId === element.itemId)?.name ?? "";
+      return element.label.length === 0 || item.length === 0 ? `${element.label}${item}` : `${element.label} · ${item}`;
+    }
     case "order_qr":
       return element.title;
     case "pickup_codes":
       return element.title;
-    case "section":
-      return element.note;
+    case "section": {
+      const section = content.sections.find((candidate) => candidate.sectionId === element.sectionId);
+      if (section === undefined) return element.note;
+      return `${section.title} · ${section.itemIds.length === 1 ? "1 product" : `${section.itemIds.length} products`}`;
+    }
     case "image":
       return element.altText;
     case "stack":
-      return `${element.direction === "vertical" ? "Down" : "Across"} · gap ${element.gap} · padding ${element.padding}`;
+      return designTools
+        ? `${element.direction === "vertical" ? "Down" : "Across"} · gap ${element.gap} · padding ${element.padding}`
+        : element.direction === "vertical" ? "Down" : "Across";
     default:
       return element satisfies never;
   }

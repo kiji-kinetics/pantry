@@ -1,60 +1,69 @@
 import React from "react";
+import type { MenuScreenFacts } from "@purin-labs/cafe-control-api";
 import {
   MENU_BOARD_DESIGNS,
-  MENU_BOARD_STYLE_PRESETS,
   MENU_BOARD_TEXT_LIMIT,
+  menuBoardStartStyle,
   type MenuBoardDesign,
   type MenuBoardLayout,
   type MenuBoardStart,
 } from "@purin-labs/menu-board-crdt/board";
+import { templateElements } from "@purin-labs/menu-board-crdt/templates";
+import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
 import { isRecord } from "@purin-labs/std";
+import { Button } from "@purin-labs/ui/index";
+import { MonitorPlay, Ticket } from "lucide-react";
 import { controlAnswer, controlWrite } from "@purin-labs/control/portal/control-client";
 import { controlPath } from "@purin-labs/control/portal/control-paths";
+import { SAMPLE_PICKUP, ScaledBoard, draftBoardContent } from "./board-view";
 import "./start-board.css";
 
 /**
- * The start screen of a new board (Plan 40B). The person picks a blank
- * canvas, a layout or a designed menu, and names the board. Every start is
- * a landscape board: the canvas's constraints and screen guides fit it to a
- * portrait TV and a tablet, and the toolbar's Layout changes it later. A
- * designed menu is a free canvas with a style preset, filled from the
- * shop's menu on the server, so that the agent's menu_board_create makes
- * the same board.
+ * The start screen of a new board (Plan 40B): "Design a menu". The person
+ * says where people see the menu, picks a style and names the board. Each
+ * style card draws the board that the choice makes, from the shop's own
+ * menu and live prices: the card and the server use the same template, so
+ * the agent's menu_board_create makes the same board. Every start is a
+ * landscape board; the editor's design tools change the layout later, and
+ * a blank canvas stays as one quiet choice.
  */
+
+/** Where people see the menu. */
+type Use = "counter" | "pickup";
 
 type Option = Readonly<{
   layout: MenuBoardLayout;
   start: MenuBoardStart;
   name: string;
   detail: string;
-  /** How the card draws its picture. */
-  picture: "blank" | "canvas" | "three" | "featured" | "pickup" | MenuBoardDesign;
 }>;
 
 const CANVAS: MenuBoardLayout = "canvas_landscape";
 
-/** The fixed layouts, after the blank and free canvases. */
-const LAYOUTS: readonly Option[] = [
-  { layout: "three_columns", start: "template", name: "Three columns", detail: "One column for each section", picture: "three" },
-  { layout: "two_columns", start: "template", name: "Featured item", detail: "A list and one big card", picture: "featured" },
-  { layout: "pickup_board", start: "template", name: "Pickup board", detail: "Preparing and ready codes", picture: "pickup" },
+const USES: readonly Readonly<{ use: Use; name: string; detail: string; icon: React.ReactNode }>[] = [
+  { use: "counter", name: "Above the counter", detail: "A TV that people read", icon: <MonitorPlay size={20} aria-hidden="true" /> },
+  { use: "pickup", name: "Pickup codes", detail: "Preparing and ready orders", icon: <Ticket size={20} aria-hidden="true" /> },
 ];
 
 const DESIGNS = Object.keys(MENU_BOARD_DESIGNS) as MenuBoardDesign[];
 
-const LAYOUT_OPTIONS: readonly Option[] = [
-  { layout: CANVAS, start: "blank", name: "Blank", detail: "An empty canvas", picture: "blank" },
-  { layout: CANVAS, start: "template", name: "Free canvas", detail: "Your sections, placed anywhere", picture: "canvas" },
-  ...LAYOUTS,
-];
-
-const DESIGN_OPTIONS: readonly Option[] = DESIGNS.map((design) => ({
+const designOption = (design: MenuBoardDesign): Option => ({
   layout: CANVAS,
   start: design,
   name: MENU_BOARD_DESIGNS[design].name,
   detail: MENU_BOARD_DESIGNS[design].detail,
-  picture: design,
-}));
+});
+
+/** The styles of each use: the designed menus, and the plain pickup board. */
+const STYLES: Readonly<Record<Use, readonly Option[]>> = {
+  counter: DESIGNS.filter((design) => !MENU_BOARD_DESIGNS[design].pickup).map(designOption),
+  pickup: [
+    ...DESIGNS.filter((design) => MENU_BOARD_DESIGNS[design].pickup).map(designOption),
+    { layout: "pickup_board", start: "template", name: "Pickup board", detail: "Two plain lists of codes" },
+  ],
+};
+
+const BLANK: Option = { layout: CANVAS, start: "blank", name: "Blank canvas", detail: "" };
 
 const keyOf = (option: Option): string => `${option.layout}:${option.start}`;
 
@@ -65,17 +74,24 @@ export function StartBoard(props: Readonly<{
   /** Null when the shop has no board yet. */
   onCancel: (() => void) | null;
   onCreated: (boardId: string) => Promise<void>;
-  /** The menu's size, beside the designed menus. */
-  menuSize: Readonly<{ items: number; sections: number }>;
+  /** The shop's menu and its live prices, for the pictures of the styles. */
+  menu: MenuDraftSnapshot;
+  facts: MenuScreenFacts | null;
   /** The deleted boards, when the shop has no other board: the way to the gallery. */
   deleted?: Readonly<{ count: number; open: () => void }> | null;
 }>): React.ReactNode {
-  const [chosen, setChosen] = React.useState<string>(`${CANVAS}:espresso_bar`);
+  const [use, setUse] = React.useState<Use>("counter");
+  const [chosen, setChosen] = React.useState<string>(keyOf(STYLES.counter[0] ?? BLANK));
   const [title, setTitle] = React.useState("Morning menu");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const options = [...LAYOUT_OPTIONS, ...DESIGN_OPTIONS];
-  const option = options.find((candidate) => keyOf(candidate) === chosen) ?? options[0];
+  const styles = STYLES[use];
+  const option = [...styles, BLANK].find((candidate) => keyOf(candidate) === chosen) ?? styles[0];
+  const chooseUse = (next: Use): void => {
+    setUse(next);
+    const first = STYLES[next][0];
+    if (first !== undefined) setChosen(keyOf(first));
+  };
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     if (option === undefined) return;
@@ -96,50 +112,72 @@ export function StartBoard(props: Readonly<{
     setError(code === "organisation_role_insufficient"
       ? "Only staff, admins and owners can make a board."
       : code === "menu_board_limit"
-        ? "This shop has 12 boards. Remove one before you make another."
+        ? "This shop has 12 boards. Delete one before you make another."
         : "The board could not be made. Try again.");
   };
-  const card = (candidate: Option): React.ReactNode => <label key={keyOf(candidate)} className="menu-board-start-card">
-    <input
-      type="radio"
-      name="menu-board-start"
-      value={keyOf(candidate)}
-      data-layout={candidate.layout}
-      checked={keyOf(candidate) === chosen}
-      onChange={() => setChosen(keyOf(candidate))}
-    />
-    <span className="menu-board-start-picture" aria-hidden="true">
-      <Picture picture={candidate.picture} />
-    </span>
-    <span className="menu-board-start-name">{candidate.name}</span>
-    <span className="menu-board-start-detail">{candidate.detail}</span>
-  </label>;
+  const items = props.menu.items.length;
+  const sections = props.menu.sections.length;
+  const shownTitle = title.trim().length === 0 ? "Menu" : title.trim();
   return <div className="menu-board-start-layer">
-    <form className="menu-boards-new menu-board-start" aria-label="Start a board" onSubmit={(event) => void submit(event)}>
-      {props.menuLinks === undefined ? null : <div className="menu-board-start-tabs">{props.menuLinks}</div>}
+    <form className="menu-boards-new menu-board-start" aria-label="Design a menu" onSubmit={(event) => void submit(event)}>
       <header>
-        <h2>Start a board</h2>
+        <div>
+          <h2>Design a menu</h2>
+          <p>{items === 1 ? "1 product" : `${items} products`} · {sections === 1 ? "1 section" : `${sections} sections`}</p>
+        </div>
+        {props.menuLinks === undefined ? null : <div className="menu-board-start-tabs">{props.menuLinks}</div>}
       </header>
-      <fieldset className="menu-board-start-grid" data-count={LAYOUT_OPTIONS.length}>
-        <legend>Layout</legend>
-        {LAYOUT_OPTIONS.map(card)}
+      <fieldset className="menu-board-start-grid">
+        <legend>Where do people see it?</legend>
+        {USES.map((entry) => <label key={entry.use} className="menu-board-start-card menu-board-start-use">
+          <input
+            type="radio"
+            name="menu-board-use"
+            value={entry.use}
+            checked={use === entry.use}
+            onChange={() => chooseUse(entry.use)}
+          />
+          <span className="menu-board-start-icon">{entry.icon}</span>
+          <span className="menu-board-start-name">{entry.name}</span>
+          <span className="menu-board-start-detail">{entry.detail}</span>
+        </label>)}
       </fieldset>
-      <fieldset className="menu-board-start-grid" data-count={DESIGNS.length}>
-        <legend>
-          Designed menu
-          <span>{props.menuSize.items === 1 ? "1 product" : `${props.menuSize.items} products`} · {props.menuSize.sections === 1 ? "1 section" : `${props.menuSize.sections} sections`}</span>
-        </legend>
-        {DESIGN_OPTIONS.map(card)}
+      <fieldset className="menu-board-start-grid">
+        <legend>Pick a style</legend>
+        {styles.map((candidate) => <label key={keyOf(candidate)} className="menu-board-start-card">
+          <input
+            type="radio"
+            name="menu-board-start"
+            value={keyOf(candidate)}
+            data-layout={candidate.layout}
+            checked={keyOf(candidate) === chosen}
+            onChange={() => setChosen(keyOf(candidate))}
+          />
+          <StylePicture option={candidate} title={shownTitle} menu={props.menu} facts={props.facts} />
+          <span className="menu-board-start-name">{candidate.name}</span>
+          <span className="menu-board-start-detail">{candidate.detail}</span>
+        </label>)}
       </fieldset>
       <footer>
-        <label>
+        <label className="menu-board-start-title">
           <span>Name</span>
           <input value={title} maxLength={MENU_BOARD_TEXT_LIMIT} required onChange={(event) => setTitle(event.target.value)} />
         </label>
-        {props.onCancel === null ? null : <button type="button" className="menu-board-text-button" onClick={props.onCancel}>Cancel</button>}
-        <button type="submit" className="menu-boards-primary" disabled={busy || title.trim().length === 0 || option === undefined}>
-          {busy ? "Creating…" : "Create board"}
-        </button>
+        <label className="menu-board-start-blank">
+          <input
+            type="radio"
+            name="menu-board-start"
+            value={keyOf(BLANK)}
+            data-layout={BLANK.layout}
+            checked={keyOf(BLANK) === chosen}
+            onChange={() => setChosen(keyOf(BLANK))}
+          />
+          Start from a blank canvas
+        </label>
+        {props.onCancel === null ? null : <Button onClick={props.onCancel}>Cancel</Button>}
+        <Button type="submit" variant="primary" disabled={busy || title.trim().length === 0 || option === undefined}>
+          {busy ? "Creating…" : "Create menu"}
+        </Button>
       </footer>
       {error === null ? null : <p className="description-draft-error" role="alert">{error}</p>}
     </form>
@@ -152,42 +190,29 @@ export function StartBoard(props: Readonly<{
   </div>;
 }
 
-/** A small drawing of a start: a wireframe, or a designed menu in its colours. */
-function Picture(props: Readonly<{ picture: Option["picture"] }>): React.ReactNode {
-  const frame = "menu-board-start-frame menu-board-start-frame-landscape";
-  switch (props.picture) {
-    case "blank":
-      return <span className={`${frame} menu-board-start-blank`}>+</span>;
-    case "canvas":
-      return <span className={`${frame} menu-board-start-wire`}>
-        <i className="bar" /><span className="free"><i /><i /><i /></span>
-      </span>;
-    case "three":
-      return <span className={`${frame} menu-board-start-wire`}>
-        <i className="bar" />
-        <span className="cols" data-cols={3}>
-          {Array.from({ length: 3 }, (_, index) => <span key={index}><i /><i /><i /></span>)}
-        </span>
-      </span>;
-    case "featured":
-      return <span className={`${frame} menu-board-start-wire`}>
-        <i className="bar" /><span className="cols" data-cols="featured"><span><i /><i /><i /><i /></span><span className="card" /></span>
-      </span>;
-    case "pickup":
-      return <span className={`${frame} menu-board-start-wire`}>
-        <i className="bar" /><span className="cols" data-cols="2"><span><i /><i /></span><span className="ready"><i /><i /></span></span>
-      </span>;
-    default: {
-      const design = MENU_BOARD_DESIGNS[props.picture];
-      const style = MENU_BOARD_STYLE_PRESETS[design.preset].style;
-      return <span
-        className={`${frame} menu-board-start-design`}
-        style={{ background: style.background, color: style.ink, "--accent": style.accent } as React.CSSProperties}
-      >
-        <i className="eyebrow" />
-        <b>{design.pickup ? "Order here" : "Menu"}</b>
-        {Array.from({ length: 3 }, (_, index) => <span key={index} className="row"><i /><i className="price" /></span>)}
-      </span>;
-    }
-  }
+/** The board that a style makes, drawn small from the shop's own menu. */
+function StylePicture(props: Readonly<{
+  option: Option;
+  title: string;
+  menu: MenuDraftSnapshot;
+  facts: MenuScreenFacts | null;
+}>): React.ReactNode {
+  const { option, title, menu } = props;
+  const content = React.useMemo(() => draftBoardContent({
+    title,
+    layout: option.layout,
+    style: startStyle(option.start),
+    elements: templateElements(title, option.layout, menu, option.start),
+  }, menu), [option, title, menu]);
+  return <span className="menu-board-start-picture" aria-hidden="true" inert>
+    <ScaledBoard content={content} facts={{ facts: props.facts, verified: true, pickup: SAMPLE_PICKUP }} fill />
+  </span>;
+}
+
+/** The style tokens that a start sets, as the server sets them on the new board. */
+function startStyle(start: MenuBoardStart): Record<string, string | number> {
+  const style: Record<string, string | number> = {};
+  for (const [token, value] of Object.entries(menuBoardStartStyle(start) ?? {}))
+    if (value !== null && value !== undefined) style[token] = value;
+  return style;
 }

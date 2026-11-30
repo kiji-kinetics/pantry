@@ -159,6 +159,7 @@ export function MenuDraftRoute(
         sheet={sheetView}
         gallery={requested === "all-boards"}
         onGallery={(shown) => open(shown ? "all-boards" : null)}
+        onScreens={() => open("screens")}
       />
       {blocker.state === "blocked" ? (
         <DraftLeaveDialog blocker={blocker} draftName="menu draft" />

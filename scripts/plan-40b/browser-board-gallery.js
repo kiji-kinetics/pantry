@@ -54,11 +54,11 @@ async (page) => {
     await sheet.waitFor({ timeout: 15_000 });
     await sheet.locator(`input[value="canvas_landscape:${start}"]`).check();
     await sheet.getByLabel("Name", { exact: true }).fill(name);
-    await sheet.getByRole("button", { name: "Create board", exact: true }).click();
+    await sheet.getByRole("button", { name: "Create menu", exact: true }).click();
     await sheet.waitFor({ state: "detached", timeout: 15_000 });
     await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
   };
-  await make("Counter", "template");
+  await make("Counter", "espresso_bar");
   await page.getByRole("button", { name: "New board", exact: true }).first().click();
   await make("Window", "blank");
   const chips = page.getByRole("group", { name: "Boards" }).getByRole("button");

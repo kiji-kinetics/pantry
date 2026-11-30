@@ -465,7 +465,7 @@
 }
 
 /* Zoom, top right of the canvas, beside the inspector, as in Figma; the
-   guides and "Show on" sit at the bottom left. */
+   screen guides of the design tools sit at the bottom left. */
 .menu-board-zoom,
 .menu-board-view-footer {
   position: absolute;
@@ -503,25 +503,6 @@
 
 .menu-board-zoom-level:hover {
   background: var(--surface);
-}
-
-.menu-board-view-footer .menu-canvas-preview-shape {
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 0 4px;
-  padding-left: 8px;
-  border-left: 1px solid var(--border);
-  color: var(--ink-2);
-  font-size: 12px;
-}
-
-.menu-board-view-footer .menu-canvas-preview-shape button:where(.pantry-select-trigger) {
-  min-height: 28px;
-  border-radius: var(--pantry-radius-control);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
 }
 
 .menu-board-preview-note {
@@ -609,6 +590,10 @@
 }
 
 .menu-board-panel-end > .menu-boards-publish {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0;
   padding: 6px 12px;
   border-bottom: 1px solid var(--border);

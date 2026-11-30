@@ -1,5 +1,6 @@
 import React from "react";
 import { Select } from "@purin-labs/ui/select";
+import { Switch } from "@purin-labs/ui/index";
 import {
   MENU_BOARD_ITEM_ROWS,
   MENU_BOARD_STYLE_PRESETS,
@@ -21,7 +22,19 @@ import "./board-style-panel.css";
  * A board's style tokens (Plan 40B phase 5): a preset, four colours, the
  * fonts of headings and text, and the type scale. Every board, screen and
  * preview reads the same tokens. A token that is not set keeps the default.
+ *
+ * Without the design tools the panel shows the presets, the two fonts and
+ * three text sizes. The design tools add the exact colours with their
+ * contrast, the type scale and the item rows. A contrast that is hard to
+ * read shows in both.
  */
+
+/** The three text sizes of the simple panel, as the base of the type scale. */
+const TEXT_SIZES: readonly Readonly<{ name: string; base: number; upTo: number }>[] = [
+  { name: "Small", base: 16, upTo: 16 },
+  { name: "Medium", base: 18, upTo: 20 },
+  { name: "Large", base: 22, upTo: Number.POSITIVE_INFINITY },
+];
 
 const COLOR_NAMES: Readonly<Record<MenuBoardColorToken, string>> = {
   background: "Background",
@@ -64,8 +77,10 @@ export function BoardStylePanel(props: Readonly<{
   style: MenuBoardStyle;
   editable: boolean;
   client: React.RefObject<MenuBoardClient | null>;
+  designTools: boolean;
+  onDesignTools: (on: boolean) => void;
 }>): React.ReactNode {
-  const { style } = props;
+  const { style, designTools } = props;
   const set = (changes: Partial<Record<keyof MenuBoardStyle, string | number | null>>): void => {
     props.client.current?.setStyle(changes);
   };
@@ -76,17 +91,19 @@ export function BoardStylePanel(props: Readonly<{
   const base = resolved.typeBase;
   const ratio = Number(resolved.typeRatio);
   const preset = presetOf(style);
+  const toolsName = React.useId();
+  const toolsHint = React.useId();
   return <aside className="menu-boards-drawer menu-board-style" aria-label="Board style">
     <header>
       <h3>Style</h3>
-      <button
+      {designTools ? <button
         type="button"
         className="secondary"
         disabled={!props.editable || Object.keys(style).length === 0}
         onClick={() => set(Object.fromEntries(MENU_BOARD_STYLE_TOKENS.map((token) => [token, null])))}
       >
         Use the default
-      </button>
+      </button> : null}
     </header>
     <div className="menu-board-style-presets" role="group" aria-label="Presets">
       {(Object.keys(MENU_BOARD_STYLE_PRESETS) as (keyof typeof MENU_BOARD_STYLE_PRESETS)[]).map((key) => {
@@ -107,7 +124,7 @@ export function BoardStylePanel(props: Readonly<{
         </button>;
       })}
     </div>
-    <fieldset className="menu-board-style-colors">
+    {designTools ? <fieldset className="menu-board-style-colors">
       <legend>Colours</legend>
       {(Object.keys(COLOR_NAMES) as MenuBoardColorToken[]).map((token) => <label key={token}>
         <input
@@ -119,10 +136,10 @@ export function BoardStylePanel(props: Readonly<{
         <span>{COLOR_NAMES[token]}</span>
         <code>{resolved[token]}</code>
       </label>)}
-    </fieldset>
-    <ContrastLine label="Text on the background" ratio={textContrast} />
-    <ContrastLine label="Text on cards" ratio={cardContrast} />
-    <ContrastLine label="Accent on the background" ratio={accentContrast} />
+    </fieldset> : null}
+    <ContrastLine label="Text on the background" ratio={textContrast} always={designTools} />
+    <ContrastLine label="Text on cards" ratio={cardContrast} always={designTools} />
+    <ContrastLine label="Accent on the background" ratio={accentContrast} always={designTools} />
     <label>
       <span>Headings</span>
       <Select.Root items={FONT_NAMES} value={resolved.fontDisplay} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set({ fontDisplay: value }); }}>
@@ -137,7 +154,21 @@ export function BoardStylePanel(props: Readonly<{
         <Select.Popup>{(Object.keys(FONT_NAMES) as MenuBoardFontFamily[]).map((family) => <Select.Item key={family} value={family}>{FONT_NAMES[family]}</Select.Item>)}</Select.Popup>
       </Select.Root>
     </label>
-    <div className="menu-board-style-type">
+    {designTools ? null : <div className="menu-board-style-size">
+      <span id="menu-board-text-size">Text size</span>
+      <div className="menu-board-looks" role="group" aria-labelledby="menu-board-text-size">
+        {TEXT_SIZES.map((size, index) => <button
+          key={size.name}
+          type="button"
+          aria-pressed={base <= size.upTo && base > (TEXT_SIZES[index - 1]?.upTo ?? 0)}
+          disabled={!props.editable}
+          onClick={() => set({ typeBase: size.base })}
+        >
+          {size.name}
+        </button>)}
+      </div>
+    </div>}
+    {designTools ? <><div className="menu-board-style-type">
       <label>
         <span>Text size</span>
         <input
@@ -183,7 +214,14 @@ export function BoardStylePanel(props: Readonly<{
         <Select.Popup>{MENU_BOARD_ITEM_ROWS.map((row) => <Select.Item key={row} value={row}>{ITEM_ROW_NAMES[row]}</Select.Item>)}</Select.Popup>
       </Select.Root>
     </label>
-    <p className="menu-boards-drawer-note">Sizes are board units: a landscape board is 1600 wide.</p>
+    <p className="menu-boards-drawer-note">Sizes are board units: a landscape board is 1600 wide.</p></> : null}
+    <div className="menu-board-style-tools">
+      <span>
+        <strong id={toolsName}>Design tools</strong>
+        <span id={toolsHint}>Rulers, alignment, layout, exact colours and sizes</span>
+      </span>
+      <Switch checked={designTools} onCheckedChange={props.onDesignTools} aria-labelledby={toolsName} aria-describedby={toolsHint} />
+    </div>
   </aside>;
 }
 
@@ -196,8 +234,9 @@ const STEP_NAMES: Readonly<Record<number, string>> = {
   [-1]: "Small text",
 };
 
-function ContrastLine(props: Readonly<{ label: string; ratio: number }>): React.ReactNode {
+function ContrastLine(props: Readonly<{ label: string; ratio: number; always: boolean }>): React.ReactNode {
   const readable = props.ratio >= READABLE_CONTRAST;
+  if (readable && !props.always) return null;
   return <p className="menu-board-style-contrast" data-readable={readable ? "true" : "false"} role={readable ? undefined : "status"}>
     <span>{props.label}</span>
     <strong>{props.ratio.toFixed(1)} : 1</strong>
