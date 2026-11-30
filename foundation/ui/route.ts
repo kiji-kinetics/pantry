@@ -87,7 +87,9 @@ export type WorkspaceNavigationEntry = {
 /**
  * One group of sidebar entries. Every group has a name; the sidebar shows the
  * name as a heading only when the group is `headed`. A group holds its
- * entries in sets, one set for each job; a gap separates two sets.
+ * entries in sets, one set for each job; a thin line separates two sets.
+ * A set of one entry between two lines reads as a stray row: a group with
+ * more than one set gives each set two entries or more.
  */
 type WorkspaceNavigationSection = {
   readonly id: string;
@@ -472,8 +474,9 @@ const WORKSPACE_ROUTE_PATTERN = buildWorkspaceRoutePattern(
 /**
  * The sidebar: Today, the pages of the shop under "Pantry", the simulation
  * and the devices under "Gantry", then the pages around them. "Pantry" has
- * three sets: the work of the day (what people order and what the shop still
- * makes), the menu, and the products with their stock. Every page of the
+ * two sets: the work of the day (what people order and what the shop still
+ * makes), then what the shop sells and holds (the menu, the products and
+ * their stock). Every page of the
  * Portal that a person opens from the sidebar is in one entry. The `group`
  * of a page descriptor is its surface area, not its entry.
  */
@@ -506,8 +509,8 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
         },
         { id: "bakes", label: "Bakes", icon: "bakes", pages: ["bakes"] },
       ],
-      [{ id: "menus", label: "Menus", icon: "menus", pages: ["menus"] }],
       [
+        { id: "menus", label: "Menus", icon: "menus", pages: ["menus"] },
         {
           id: "products",
           label: "Products",

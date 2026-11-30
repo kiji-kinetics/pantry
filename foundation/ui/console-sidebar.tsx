@@ -60,7 +60,7 @@ export type ConsoleSidebarNavigationGroup = {
   readonly label: string;
   /** The sidebar shows the name as a heading over the group. */
   readonly headed: boolean;
-  /** The entries, one set for each job. A gap separates two sets. */
+  /** The entries, one set for each job. A thin line separates two sets. */
   readonly sets: readonly (readonly ConsoleSidebarNavigationItem[])[];
 };
 

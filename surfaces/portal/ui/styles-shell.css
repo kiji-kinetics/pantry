@@ -423,7 +423,8 @@
     padding var(--portal-sidebar-motion) var(--portal-sidebar-layout-ease);
 }
 
-.console-sidebar-group + .console-sidebar-group::before {
+.console-sidebar-group + .console-sidebar-group::before,
+.console-nav-list + .console-nav-list::before {
   position: absolute;
   top: 0;
   inset-inline: 10px;
@@ -473,10 +474,29 @@
   list-style: none;
 }
 
-/* A group holds one list for each job of the shop. A gap separates two
-   lists, also on the collapsed rail. */
+/* A group holds one list for each job of the shop. A thin line separates
+   two lists, also on the collapsed rail. The line is always there, so the
+   space is seen as a border between two jobs and not as a fault. It has the
+   same space above and below: 6px, the line, 6px. */
 .console-nav-list + .console-nav-list {
-  margin-top: 8px;
+  position: relative;
+  margin-top: 7px;
+  transition: margin-top var(--portal-sidebar-item-motion)
+    var(--portal-sidebar-layout-ease);
+}
+
+.console-nav-list + .console-nav-list::before {
+  top: -7px;
+  opacity: 1;
+  transform: none;
+}
+
+/* The collapsed rail has no gap in a group, so the list brings the space
+   over the line too. */
+.console-sidebar[data-mode="rail"][data-state="collapsed"]
+  .console-nav-list
+  + .console-nav-list {
+  margin-top: 13px;
 }
 
 .console-nav-item {
@@ -1381,6 +1401,8 @@ textarea:focus-visible {
   .console-sidebar-group,
   .console-sidebar-group + .console-sidebar-group::before,
   .console-sidebar-group-heading,
+  .console-nav-list,
+  .console-nav-list + .console-nav-list::before,
   .console-nav-item,
   .console-nav-label,
   .console-nav-icon,
