@@ -40,6 +40,8 @@ import type {
   Timestamp,
 } from "./types";
 import type { ContextVisibility } from "@purin-labs/authority/authorization/access-grants/types";
+import { isPartitionAtOtherRevision } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+import type { RequestAuthority } from "@purin-labs/contracts";
 
 type AssemblyCandidate = {
   readonly organisationId: string;
@@ -54,6 +56,8 @@ type AssemblyCandidate = {
   readonly retrievalEvidence: ContextRetrievalEvidence;
   readonly fromTail: boolean;
   readonly replayAuthority: CaseContextReplayAuthority | null;
+  /** The authority that wrote a tail entry. A projection names none. */
+  readonly writtenUnder: RequestAuthority | null;
 };
 
 /**
@@ -92,7 +96,7 @@ type ContextReadRequestFields = Pick<
   ContextReadFields,
   | "organisationId"
   | "caseId"
-  | "authorityPartitionDigest"
+  | "authorityPartition"
   | "contextVisibility"
   | "query"
   | "itemLimit"
@@ -107,7 +111,7 @@ function searchWorkspaceProjections(
     organisationId: fields.organisationId,
     visibility: fields.contextVisibility.map(toProjectionVisibility),
     sourceKind: "all",
-    authorityPartitionDigest: fields.authorityPartitionDigest,
+    authorityPartitionDigest: fields.authorityPartition.digest,
     query: fields.query,
     limit: fields.itemLimit,
   });
@@ -119,7 +123,7 @@ function readCaseTail(
   return fields.tailReader.readTail({
     organisationId: fields.organisationId,
     caseId: fields.caseId,
-    authorityPartitionDigest: fields.authorityPartitionDigest,
+    authorityPartition: fields.authorityPartition,
     visibility: fields.contextVisibility,
     limit: fields.itemLimit,
   });
@@ -282,6 +286,7 @@ async function projectionCandidate(
     fromTail: false,
     replayAuthority:
       "replayAuthority" in projection ? projection.replayAuthority : null,
+    writtenUnder: null,
   };
 }
 
@@ -308,6 +313,7 @@ async function tailCandidate(
     ),
     fromTail: true,
     replayAuthority: tail.replayAuthority,
+    writtenUnder: tail.writtenUnder,
   };
 }
 
@@ -315,7 +321,7 @@ async function candidateIsAdmitted(
   permit: AuthorizedContextRead,
   candidate: AssemblyCandidate,
 ): Promise<boolean> {
-  if (!candidateReplayAuthorityMatches(permit, candidate)) return false;
+  if (!(await candidateReplayAuthorityMatches(permit, candidate))) return false;
   if (!candidateIsTrusted(candidate)) return false;
   return labelIsAdmitted(permit, candidate.inputLabel, null);
 }
@@ -362,10 +368,10 @@ async function labelIsAdmitted(
   return decision.kind === "admit";
 }
 
-function candidateReplayAuthorityMatches(
+async function candidateReplayAuthorityMatches(
   permit: AuthorizedContextRead,
   candidate: AssemblyCandidate,
-): boolean {
+): Promise<boolean> {
   if (candidate.replayAuthority === null) {
     return candidate.source.kind === "file_segment";
   }
@@ -375,7 +381,15 @@ function candidateReplayAuthorityMatches(
     case "authority_partition":
       return (
         candidate.replayAuthority.authorityPartitionDigest ===
-        permit.authorityPartitionDigest
+          permit.authorityPartitionDigest ||
+        // The tail of the turn's own Case also gives the entries of this
+        // partition at another membership revision.
+        (candidate.writtenUnder !== null &&
+          (await isPartitionAtOtherRevision(
+            candidate.replayAuthority.authorityPartitionDigest,
+            candidate.writtenUnder,
+            permit.authorityPartition,
+          )))
       );
   }
 }

@@ -5,6 +5,7 @@ import type {
   CaseAssignmentLifecycle,
   CaseBinding,
   CaseContent,
+  AuthorityPartition,
   RequestAuthority,
   UserMessage,
 } from "@purin-labs/contracts";
@@ -35,6 +36,10 @@ import {
   parseContextVisibility as parseStoredContextVisibility,
 } from "@purin-labs/authority/authorization/access-grants/visibility";
 import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import {
+  isPartitionAtOtherRevision,
+  partitionDigestAtRevision,
+} from "@purin-labs/authority/authorization/access-grants/turn-authority";
 import type { Result } from "@purin-labs/kernel/result";
 import {
   createCurrentSourceFlowLabel,
@@ -304,12 +309,13 @@ export async function readCaseContextSource(
         )
         .toArray()[0] ?? null;
     if (row === null) return { ok: false, error: { code: "source_missing" } };
-    return contextSourceFromJournalRow(
+    const entry = await journalRowContext(
       organisationId.value,
       caseId.value,
       row,
       input.source,
     );
+    return entry.ok ? { ok: true, value: entry.value.source } : entry;
   } catch {
     return { ok: false, error: { code: "storage_failure" } };
   }
@@ -337,12 +343,18 @@ export async function enqueueCaseContextProjection(
   return true;
 }
 
-async function contextSourceFromJournalRow(
+/** One journal entry as a context source, with the authority that wrote it. */
+type JournalRowContext = Readonly<{
+  source: CaseContextSource;
+  writtenUnder: RequestAuthority;
+}>;
+
+async function journalRowContext(
   organisationId: OrganisationId,
   caseId: string,
   row: ContextJournalRow,
   source: CaseContextSource["source"],
-): Promise<Result<CaseContextSource, CaseContextSourceReaderError>> {
+): Promise<Result<JournalRowContext, CaseContextSourceReaderError>> {
   let rawContent: unknown;
   let rawAuthority: unknown;
   let rawVisibility: unknown;
@@ -389,15 +401,18 @@ async function contextSourceFromJournalRow(
   return {
     ok: true,
     value: {
-      organisationId,
-      source,
-      sourceRevision: row.sequence,
-      replayAuthority,
-      contentDigest: row.digest,
-      content,
-      visibility,
-      inputLabel: inputLabel.value.toJSON(),
-      observedAt: row.accepted_at,
+      source: {
+        organisationId,
+        source,
+        sourceRevision: row.sequence,
+        replayAuthority,
+        contentDigest: row.digest,
+        content,
+        visibility,
+        inputLabel: inputLabel.value.toJSON(),
+        observedAt: row.accepted_at,
+      },
+      writtenUnder: authority.value.requestAuthority,
     },
   };
 }
@@ -411,7 +426,7 @@ export async function readCaseContextTail(
   if (
     !organisationId.ok ||
     !caseId.ok ||
-    !isSha256Hex(input.authorityPartitionDigest) ||
+    !isSha256Hex(input.authorityPartition.digest) ||
     !Number.isSafeInteger(input.limit) ||
     input.limit < 1 ||
     input.limit > 100
@@ -429,6 +444,16 @@ export async function readCaseContextTail(
     "CASE WHEN json_valid(journal.authority_scope_json) " +
     "THEN json_extract(journal.authority_scope_json, '$.authorityPartitionDigest') ELSE NULL END";
   try {
+    // An entry of this partition at another membership revision also
+    // replays. Its digest is in the list, so the limit counts only the
+    // entries that replay.
+    const partitionDigests = await partitionDigestsAtWriterRevisions(
+      sql,
+      input.authorityPartition,
+    );
+    const digestPlaceholders = partitionDigests
+      .map((_digest, index) => `?${allowed.size + 4 + index}`)
+      .join(", ");
     const rows = sql
       .exec<ContextJournalRow>(
         `SELECT journal.sequence, journal.entry_id, journal.digest, journal.preview,
@@ -441,46 +466,52 @@ export async function readCaseContextTail(
           AND journal.visibility_key IN (${placeholders})
           AND (
             ${scopeKind} = 'partition_independent'
-            OR (${scopeKind} = 'authority_partition' AND ${scopeDigest} = ?${allowed.size + 3})
+            OR (${scopeKind} = 'authority_partition' AND ${scopeDigest} IN (${digestPlaceholders}))
           )
         ORDER BY journal.sequence DESC
-        LIMIT ?${allowed.size + 4}`,
+        LIMIT ?${allowed.size + 3}`,
         organisationId.value,
         caseId.value,
         ...allowed,
-        input.authorityPartitionDigest,
         input.limit,
+        ...partitionDigests,
       )
       .toArray();
     const candidates: CaseContextTailCandidate[] = [];
     for (const row of rows) {
-      const source = await contextSourceFromJournalRow(
+      const entry = await journalRowContext(
         organisationId.value,
         caseId.value,
         row,
         { kind: "case_entry", caseId: caseId.value, entryId: row.entry_id },
       );
+      if (!entry.ok) continue;
+      const { source, writtenUnder } = entry.value;
       if (
-        !source.ok ||
-        !allowed.has(contextVisibilityKey(source.value.visibility)) ||
-        !replayAuthorityMatchesPartition(
-          source.value.replayAuthority,
-          input.authorityPartitionDigest,
+        !allowed.has(contextVisibilityKey(source.visibility)) ||
+        !(
+          source.replayAuthority.kind === "partition_independent" ||
+          (await isPartitionAtOtherRevision(
+            source.replayAuthority.authorityPartitionDigest,
+            writtenUnder,
+            input.authorityPartition,
+          ))
         ) ||
-        !(await contextSourceDigestMatches(source.value))
+        !(await contextSourceDigestMatches(source))
       )
         continue;
-      const boundedExcerpt = boundedContextExcerpt(source.value.content);
+      const boundedExcerpt = boundedContextExcerpt(source.content);
       if (boundedExcerpt === null) continue;
       candidates.push({
-        organisationId: source.value.organisationId,
-        source: source.value.source,
-        replayAuthority: source.value.replayAuthority,
-        sourceRevision: source.value.sourceRevision,
-        contentDigest: source.value.contentDigest,
+        organisationId: source.organisationId,
+        source: source.source,
+        replayAuthority: source.replayAuthority,
+        writtenUnder,
+        sourceRevision: source.sourceRevision,
+        contentDigest: source.contentDigest,
         boundedExcerpt,
-        inputLabel: source.value.inputLabel,
-        observedAt: source.value.observedAt,
+        inputLabel: source.inputLabel,
+        observedAt: source.observedAt,
       });
       if (candidates.length === input.limit) break;
     }
@@ -528,18 +559,47 @@ function parseCaseContextReplayAuthority(
   }
 }
 
-function replayAuthorityMatchesPartition(
-  authority: CaseContextReplayAuthority,
-  authorityPartitionDigest: string,
-): boolean {
-  switch (authority.kind) {
-    case "partition_independent":
-      return true;
-    case "authority_partition":
-      return authority.authorityPartitionDigest === authorityPartitionDigest;
-    default:
-      return assertNever(authority);
+/** The most membership revisions of one Case that the tail reads back. */
+const MAX_REPLAYED_REVISIONS = 16;
+
+/**
+ * The digest of `partition` itself and of `partition` at each other
+ * membership revision of a writer of this Case with its kind and role.
+ */
+async function partitionDigestsAtWriterRevisions(
+  sql: SqlStorage,
+  partition: AuthorityPartition,
+): Promise<readonly string[]> {
+  const key = partition.key;
+  if (key.kind !== "direct_conversation" && key.kind !== "shared_conversation")
+    return [partition.digest];
+  const revisions = sql
+    .exec<{ revision: number }>(
+      `SELECT DISTINCT json_extract(request_authority_json, '$.membershipRevision') AS revision
+         FROM case_journal
+        WHERE json_valid(request_authority_json)
+          AND json_extract(request_authority_json, '$.kind') = ?
+          AND json_extract(request_authority_json, '$.role') = ?
+          AND json_extract(request_authority_json, '$.membershipRevision') <> ?
+        ORDER BY revision DESC
+        LIMIT ?`,
+      key.kind,
+      key.role,
+      key.membershipRevision,
+      MAX_REPLAYED_REVISIONS,
+    )
+    .toArray();
+  const digests = [partition.digest];
+  for (const { revision } of revisions) {
+    if (!Number.isSafeInteger(revision)) continue;
+    const digest = await partitionDigestAtRevision(
+      partition,
+      key.kind,
+      revision,
+    );
+    if (digest !== null) digests.push(digest);
   }
+  return digests;
 }
 
 export async function contextSourceDigestMatches(
