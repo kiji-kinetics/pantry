@@ -448,7 +448,8 @@ does not display invented zeroes.
 Charts are in `foundation/ui/charts.tsx`, drawn with [visx](https://visx.airbnb.tech/):
 `PaceChart`, `Ring`, `LevelBar`, `ShareBar` and `DayBars`, inside a `ChartCard`. Import
 them from `@purin-labs/ui/charts`. A chart takes numbers that the page calculated; it
-reads nothing. The accent color is the value that the chart is about, green is "ahead" or
+reads nothing. The accent color is the value that the chart is about, green
+(`--pantry-chart-ok`, a matcha green that is lighter than the green of text) is "ahead" or
 "enough", red is "behind" or "out", and gray is the comparison. Colors come from the
 Portal tokens and mix in `oklab`. Add a new chart there, on visx; do not add a second
 chart library.

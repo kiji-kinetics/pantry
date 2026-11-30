@@ -2,7 +2,14 @@
    with a gray in oklch turns toward red. */
 :root {
   --pantry-chart-track: color-mix(in oklab, var(--ink) 9%, var(--paper));
-  --pantry-chart-ok: color-mix(in oklab, var(--ok-text) 60%, var(--paper));
+  /* The green of a meter that is full or ahead: a matcha green, lighter than
+     the green of text, so that a full ring does not weigh more than its
+     picture. */
+  --pantry-chart-ok: oklch(0.7 0.13 138);
+}
+
+[data-portal-theme="dark"] {
+  --pantry-chart-ok: oklch(0.78 0.13 138);
 }
 
 /* ----- the card ----- */

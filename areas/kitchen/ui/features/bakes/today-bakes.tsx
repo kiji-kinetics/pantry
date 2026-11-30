@@ -35,7 +35,8 @@ import "./today-bakes.css";
  * counted stock is at its level is no work, so it has no row.
  *
  * `TodayCounter` is the "On the counter" card: each product with a level, its
- * photo in a ring that shows the counter stock against the level.
+ * photo in a ring that fills with the counter stock against the level, and
+ * one word for what happens next.
  *
  * `TodayBakeBoard` reads the board for both, again each minute while the
  * page is on screen. A closed page reads nothing.
@@ -230,7 +231,7 @@ export function TodayCounter(
         {ordered.slice(0, SHOWN_PRODUCTS).map(({ level, state }) => (
           <li key={level.inventoryItemId}>
             <Ring
-              size={76}
+              size={92}
               share={
                 level.counterPieces === null
                   ? 0
@@ -245,12 +246,14 @@ export function TodayCounter(
               />
             </Ring>
             <strong>{level.productName}</strong>
-            <span>
+            <span className="today-counter-count">
               {level.counterPieces === null
                 ? `Level ${level.levelPieces}`
                 : `${level.counterPieces} of ${level.levelPieces}`}
             </span>
-            <span data-tone={state.tone}>{state.words}</span>
+            <span className="today-counter-state" data-tone={state.tone}>
+              {state.words}
+            </span>
           </li>
         ))}
       </ul>

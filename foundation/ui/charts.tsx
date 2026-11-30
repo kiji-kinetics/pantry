@@ -19,7 +19,7 @@ import "./charts.css";
  */
 
 const ACCENT = "var(--pantry-accent)";
-const OK = "var(--ok-text)";
+const OK = "var(--pantry-chart-ok)";
 const BAD = "var(--danger-text)";
 
 /** One frame for a chart: its title, its facts in one line, and the chart. */
