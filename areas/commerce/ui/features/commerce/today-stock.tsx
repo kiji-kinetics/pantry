@@ -16,9 +16,11 @@ import "./today.css";
 /**
  * The stock of the Today page, from one read of the inventory.
  *
- * `TodayStock` is the Order rows of the To do list: each ingredient and
- * supply that is low or out, by the rule of the stock pages (`needsReorder`).
- * A row opens Purchasing, where the person orders. Products that are low or
+ * `TodayStock` is the Order rows of the To do list: the ingredients and
+ * supplies that are low or out, by the rule of the stock pages
+ * (`needsReorder`). One item is a row with the quantity to order; more items
+ * are one row with their names. The row opens Purchasing, where the person
+ * orders. Products that are low or
  * out are one last row, which opens Products: a shop bakes some of them and
  * buys others.
  *
@@ -89,12 +91,24 @@ function stockContent(
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
   const short = loaded.value.filter(needsReorder);
+  const supplies = short.filter((row) => row.kind === "supply");
+  const products = short.length - supplies.length;
   const rows: WorkListRow[] = [];
-  let products = 0;
-  for (const row of short) {
-    if (row.kind === "supply") rows.push(supplyRow(row, purchasingHref));
-    else products += 1;
-  }
+  const [only] = supplies;
+  // One item is a row with its quantity. More items are one row with their
+  // names: Purchasing shows the quantity of each one.
+  if (supplies.length === 1 && only !== undefined)
+    rows.push(supplyRow(only, purchasingHref));
+  else if (supplies.length > 1)
+    rows.push({
+      id: "supplies",
+      title: `${supplies.length} items to order`,
+      note: supplies.map((row) => row.name).join(", "),
+      amount: null,
+      quiet: false,
+      action: { kind: "open", label: "Open", to: purchasingHref },
+      problem: null,
+    });
   if (products > 0)
     rows.push({
       id: "products",

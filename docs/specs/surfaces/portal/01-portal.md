@@ -190,8 +190,9 @@ Today is the first page of a workspace. It shows what needs the person, then how
 does. A line above the list says the day and how many rows wait.
 
 **To do** is one `WorkList` (`foundation/ui/work-list.tsx`). Each source of work gives its
-rows with `WorkRows`, and each row starts with its kind. A row has a title, one note, one
-number at most and one action at most. An action is a write from this page or a link to
+rows with `WorkRows`, and each row starts with its kind. A row is one line: a title, then
+one note in muted text, one number at most and one action at most. A note that is too
+long for the line ends in an ellipsis; on a phone the note is below the title. An action is a write from this page or a link to
 the page of the work. A row with nothing to do is not in the list, and a list with no row
 says "Nothing needs you now." A source whose read fails is one row that says so. The
 kinds come in this order.
@@ -208,10 +209,10 @@ kinds come in this order.
    active proposal, or a product with no count, shows no number and **Open**. A product
    that a person bakes by hand shows the number of the Platform and **Bake**, which opens
    Bakes: Today records no bake. A product whose counted stock is at its level has no row.
-3. **Order**: each ingredient and supply that is low or out, by the rule of the stock
-   pages. The number is the quantity that fills the stock to its target, in the unit of
-   the item. A row opens Purchasing. Products that are low or out are one last row, which
-   opens Products.
+3. **Order**: the ingredients and supplies that are low or out, by the rule of the stock
+   pages. One item is a row with the quantity that fills its stock to its target, in the
+   unit of the item. More items are one row with their number and their names. The row
+   opens Purchasing. Products that are low or out are one last row, which opens Products.
 4. **Pack**: one row with the number of the customer orders that are not fulfilled and
    not cancelled. Its note names the order that waited longest. With one order the row
    opens that order, and with more it opens Orders. Today reads one page of 50 orders and

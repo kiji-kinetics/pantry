@@ -208,7 +208,14 @@ async function verifyPortalInterface(page) {
   ) {
     throw new Error("A started bake changed the row of another product.");
   }
-  await todoRow("Almond flour").getByText("5", { exact: true }).waitFor();
+  // Two items to order are one row with their names, and it opens Purchasing.
+  const toOrder = todoRow("2 items to order");
+  await toOrder.getByText(/Almond flour \(kg\)/).waitFor();
+  const purchasing = await toOrder
+    .getByRole("link", { name: "Open", exact: true })
+    .getAttribute("href");
+  if (purchasing === null || !purchasing.endsWith("/suppliers"))
+    throw new Error("The row of the items to order does not open Purchasing.");
   const failedPayments = await todoRow("2 payments failed")
     .getByRole("link", { name: "Open", exact: true })
     .getAttribute("href");

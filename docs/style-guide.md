@@ -429,8 +429,9 @@ their visible labels collapse. Incomplete workspaces may show their setup checkl
 
 Today is the first page of a workspace. Its order is fixed: what needs the person, then
 how the shop does. **To do** is one `WorkList`; its rows come in the order **Approve**,
-**Bake**, **Order**, **Pack**, **Problem**, and each row starts with its kind. A row has a
-title, one note, one number at most and one action at most. A second number or a second
+**Bake**, **Order**, **Pack**, **Problem**, and each row starts with its kind. A row is one
+line: a title, one note, one number at most and one action at most. Work of one kind with
+no action on this page is one row with its number, so the list stays short. A second number or a second
 action belongs on the page that the row opens. A row with nothing to do is not in the
 list.
 

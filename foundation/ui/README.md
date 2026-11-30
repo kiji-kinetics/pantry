@@ -269,8 +269,9 @@ needs a swipe or drag gesture, add it to `SideDrawer`.
 
 `WorkList` is one list of work for a person, as To do on the Today page. Its
 children are `WorkRows`, one for each source of work: Approve, Bake, Order,
-Pack, Problem. A row is one thing to do. It starts with the kind of its source
-and has a title, one note, one number at most and one action at most. An action
+Pack, Problem. A row is one thing to do, on one line. It starts with the kind
+of its source and has a title, one note in muted text after it, one number at
+most and one action at most. On a phone the note is below the title. An action
 is `write` (a button that changes a record from this page, with `busy` while the
 write runs) or `open` (a link to the page where the person does the work). A
 `quiet` row has nothing to do, so the list does not show it. The `content` of a

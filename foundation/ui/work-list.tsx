@@ -46,8 +46,8 @@ const WorkListCounts = React.createContext<
 >(null);
 
 /**
- * One list of work for a person: each row is one thing to do, with one number
- * at most and one action at most. Its children are `WorkRows`, one for each
+ * One list of work for a person: each row is one thing to do, on one line,
+ * with one number at most and one action at most. Its children are `WorkRows`, one for each
  * source of work, so that the areas of the Portal fill one list. A list with
  * no row shows the `empty` line.
  */
