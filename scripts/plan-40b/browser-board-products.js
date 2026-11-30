@@ -87,7 +87,7 @@ async (page) => {
   const panel = page.getByRole("region", { name: "Products" });
   const row = panel.locator(".menu-board-product", { hasText: PRODUCT });
   await row.waitFor({ timeout: 15_000 });
-  check("the product is not on the menu yet", (await row.textContent()).includes("Adds it to the menu draft"));
+  check("the product is not on the menu yet", (await row.textContent()).includes("Adds it to Menu items"));
   const thumbnail = row.locator("img.menu-board-product-mark");
   await thumbnail.waitFor({ timeout: 15_000 });
   check("the panel shows the product's photo", await until("the panel photo loads", () => photoLoaded(thumbnail), Boolean));
@@ -103,7 +103,7 @@ async (page) => {
   await until("the product shows on the board", () => products(page).count(), (count) => count === 1);
   check("the card names the product", (await products(page).first().textContent()).includes(PRODUCT));
   await until("the panel lists it on the menu draft", () => panel.locator(".menu-board-product", { hasText: PRODUCT }).first().textContent(),
-    (text) => text.includes("Not on the published menu yet"));
+    (text) => text.includes("Not published in Menu items yet"));
   const drawer = page.getByRole("complementary", { name: "Selected product" });
   await drawer.waitFor();
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });

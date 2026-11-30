@@ -104,7 +104,7 @@ export function ProductsPanel(props: Readonly<{
           {items.map((item) => {
             const entry = entries.get(item.id);
             const line = entry === undefined
-              ? "Not on the published menu yet"
+              ? "Not published in Menu items yet"
               : entry.availability === "unavailable"
                 ? `${money(entry.price)} · sold out today`
                 : money(entry.price);
@@ -114,11 +114,11 @@ export function ProductsPanel(props: Readonly<{
         </ul>
       </div>)}
       {others.length > 0 ? <div>
-        <h4>Not on the menu</h4>
+        <h4>Not in Menu items</h4>
         <ul>
           {others.map((product) => row(
             { kind: "product", productId: product.productId, name: product.title },
-            "Adds it to the menu draft",
+            "Adds it to Menu items",
             product.productId,
             product.image,
           ))}

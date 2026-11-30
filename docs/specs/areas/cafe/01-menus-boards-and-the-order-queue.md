@@ -39,6 +39,9 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   **Deleted menus**, "Menu for this screen". Where a text means the items of the café
   menu, it says **Menu items**, the name of that sheet. This spec, the code, the API and
   the agent tools say board. `menu_board_read` tells the agent to say menu to a person.
+  The **Menu items** sheet says items for the café menu: **Publish items**, "The items
+  could not be published". The permission prompts of an agent still say "the shared menu
+  draft".
 - A board is a shared Yjs document (`@purin-labs/menu-board-crdt`) in its own room. It
   holds the title, the layout, the style tokens and at most 48 elements. It never holds a
   price, a tax, stock, availability or order state.

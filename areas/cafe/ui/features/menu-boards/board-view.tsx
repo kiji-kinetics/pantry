@@ -381,7 +381,7 @@ function renderPickupCode(code: string, index: number): React.ReactNode {
 
 function renderSection(context: RenderContext, sectionId: string, note: string, row: MenuBoardItemRow): React.ReactNode {
   const section = context.content.sections.find((candidate) => candidate.sectionId === sectionId);
-  if (section === undefined) return <p className="menu-board-missing">This menu section is not on the menu.</p>;
+  if (section === undefined) return <p className="menu-board-missing">This section is not in Menu items.</p>;
   const items = section.itemIds.flatMap((itemId) => {
     const item = context.content.items.find((candidate) => candidate.itemId === itemId);
     // With live facts, the board shows only the items on the published menu.
@@ -445,7 +445,7 @@ function renderProduct(context: RenderContext, itemId: string, look: "row" | "ti
   const entry = context.entries?.get(itemId);
   if (context.notServing) return null;
   if (item === undefined || (context.entries !== null && entry === undefined))
-    return <p className="menu-board-missing">This product is not on the menu.</p>;
+    return <p className="menu-board-missing">This product is not in Menu items.</p>;
   if (look !== "price") {
     const row = look === "row" ? "leader" : "tiles";
     return <ul className="menu-board-items menu-board-product-items" data-row={row}>
@@ -468,7 +468,7 @@ function renderFeatured(context: RenderContext, itemId: string, label: string, n
   const entry = context.entries?.get(itemId);
   if (context.notServing) return null;
   if (item === undefined || (context.entries !== null && entry === undefined))
-    return <p className="menu-board-missing">The featured item is not on the menu.</p>;
+    return <p className="menu-board-missing">The featured item is not in Menu items.</p>;
   const soldOut = entry?.availability === "unavailable";
   const photo = entry?.image != null ? renderPhoto(entry.image, item.name) : null;
   return <div
