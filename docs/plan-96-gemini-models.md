@@ -413,8 +413,8 @@ part B.
      must come, and the Workers Logs must show `model_exit.forwarded` with the
      host `generativelanguage.googleapis.com`, the status 200 and the data
      centre of Google (`provider_colo`).
-  5. The owner selects the earlier source again (Purin AI). Pantry has no way to
-     remove a stored model key, so the owner then deletes the test key at Google.
+  5. The owner selects the earlier source again (Purin AI). The change revokes the
+     stored key (FND-04). The owner then deletes the test key at Google.
 - Result of steps 1 and 2 on 28 November 2026: the owner gave a key of a Google Cloud
   project with no billing (the free tier). The key is in
   `.env.local`.
@@ -450,7 +450,7 @@ part B.
   - The line reached Workers Logs some minutes late: a read right after the turn
     found none. A search over a full week finds no line at all, so do not use a
     long search as proof that a request did not happen.
-  - Two gaps, fixed on `plan-96` and not deployed: the Platform logged no
+  - Two gaps, fixed on `dev` on 2026-11-30 and not deployed: the Platform logged no
     status of a failed model request, and it did not see a Gemini 402 as a spent
     allowance, because Pi gives the Gemini error as JSON and not as text that
     starts with "402". The Session now keeps the HTTP status of the answer, any
@@ -458,7 +458,6 @@ part B.
     `pi.model_request_failed` with the route, the model and the status, without
     the error text. `gemini-key-portal.test.ts` proves that a retry in the same
     chat gets its answer after the owner adds credit.
-    the error text.
 
 ### B5. Release part B — released, production proof open
 

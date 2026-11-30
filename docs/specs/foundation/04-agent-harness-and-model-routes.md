@@ -419,10 +419,12 @@ Boundaries:
 - OpenAI documents no allowance header for "Sign in with ChatGPT". The Session traces
   the `x-` header names of the first answer (`session.chatgpt_agent_response_headers`).
 - The container forwards a request when its trace read fails, with the colo `unknown`.
-- Plan 96 has open steps: the live check of a Gemini key turn through the deployed exit
-  Worker, and the comparison of the OpenRouter spend after the change of the default.
-- No route removes a stored model key. A key leaves the Vault only when another key of
-  the same provider replaces it. A change of the source keeps the key.
+- Plan 96 has open steps: an answer from Gemini on an Organisation's key in production,
+  and the comparison of the OpenRouter spend after the change of the default. The turn
+  of 2026-11-28 reached Google through the deployed exit Worker and got HTTP 402: the
+  key's project had no prepaid credit.
+- No route removes a stored model key while its source stays selected. A key leaves the
+  Vault only with a change of the source or with a new key of the same provider.
 - The Wrangler files have a `local` and a `production` profile, and no staging profile.
 - A turn that runs while an admin removes its key stops with the general failure text.
   It does not name the removed key.

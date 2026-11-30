@@ -348,8 +348,9 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   interrupted cold transfer, a refused profile, save and reopen) has no single
   repository journey with a portable evidence packet.
 - **Calibration.** Plans 61A and 61E have no observed production data. Timings, payloads
-  and release criteria are assumptions. Unattended server execution of a shift is not
-  built: a closed browser does not continue a run.
+  and release criteria are assumptions. A browser run does not continue on the server
+  when its page closes. The server runs a schedule only for the agent tool
+  `kitchen_schedule_run`, from stored physics summaries (KIT-02).
 - **Plan 84 later slices.** Bounded retry, a tray reject route, a typed node reference in
   `AdmissionProblem` and a shared review by a second admin are not built. A failure
   preset (`check`) stays in its animation and does not lower to a scripted decision.

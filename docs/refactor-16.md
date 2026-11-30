@@ -1,14 +1,14 @@
 # Refactor 16 — Satyr Kitchen physics: faster runs, one runtime, builds out of git
 
 Date: 2026-11-15.
-Status: in progress. Steps 1 to 7, 9, 10 and 11 to 15 are done (Steps 1 to 7, 8A,
-10 and 11 to 15 are on `dev`; Step 9B is on `refactor-16-step-9b-r2-bundles`). The
-owner accepted D4 and D7 on 2026-11-28, and part 8A of step 8 is on `dev` (PR 9): a
-saved run continues on the present engine. Part 8B (the removal of the old bundles)
-waits for a release. The owner accepted D6 on 2026-11-28, and step 10 is on `dev`
-(PR 10). The owner accepted D1 option (d) on 2026-11-29, and step 9B moved all
-engine bundles to the private R2 bucket through `repo-binaries.json`. Only part 8B
-and the rest of step 16 remain. The plan was rewritten on 2026-11-15 after a second review. The findings
+Status: in progress. Steps 1 to 7, 8A and 9 to 15 are done, on `dev` and in
+production since 2026-11-29: 8A at 06:04 UTC (`dev` `27d379d1`), 9B and 10 at
+11:56 UTC (`dev` `7c33186b`). The owner accepted D4 and D7 on 2026-11-28: a saved
+run continues on the present engine (part 8A, PR 9). The owner accepted D6 on
+2026-11-28 (step 10, PR 10) and D1 option (d) on 2026-11-29 (step 9B, PR 11: all
+engine bundles in the private R2 bucket through `repo-binaries.json`). Only part 8B
+and the rest of step 16 remain. Part 8B (the removal of the old bundles) waits until
+one saved run continues by replay in production. The plan was rewritten on 2026-11-15 after a second review. The findings
 come from a read-only review of the MuJoCo system on `dev` at `6fdcee0c3`, and from
 six read-only code reviews after it. "Checked" means that the code was read or the
 count was run at that commit. No journey reproduced a fault.
@@ -298,7 +298,7 @@ The phases are:
 | 2     | 5    | One runtime path                                                       | A4, Step 4         | 6 days     | Plan 70E          | —                   | Done 2026-11-17; on `dev`                                               |
 | 2     | 6    | One safe MuJoCo core in Rust                                           | Step 5A–5F         | 5–6 days   | Plans 42B and 70A | D2 (6F)             | Done 2026-11-17; on `dev`                                               |
 | 2     | 7    | Check each operation against the robot's limits                        | A6                 | 4 days     | Plan 70           | —                   | Done 2026-11-17; on `dev`                                               |
-| 3     | 8    | A saved run does not pin a build                                       | A3                 | 4 days     | Plan 70B          | —                   | 8A done 2026-11-28 on `dev` (PR 9); 8B waits for a release              |
+| 3     | 8    | A saved run does not pin a build                                       | A3                 | 4 days     | Plan 70B          | —                   | 8A done 2026-11-28, live 2026-11-29 (PR 9); 8B waits for a replay       |
 | 3     | 9    | Engine builds and captures out of git; clean build path                | Step 2             | 2–3 days   | Plan 70B, R10 0B  | —                   | Done 2026-11-29 (9A 2026-11-17; 9B under D1d 2026-11-29; 9C by Plan 92) |
 | 4     | 10   | The agent runs a schedule with no open browser                         | A7                 | 5 days     | Plan 81           | —                   | Done 2026-11-29; on `dev` (PR 10)                                       |
 | 4     | 11   | A smaller start                                                        | A10, Step 4 (part) | 4 days     | Plan 70E          | —                   | Done 2026-11-17; on `dev`                                               |
@@ -586,6 +586,15 @@ result.
 Done when: a chat journey from Slack with no open page gets the answer, and a person
 without the right stays refused.
 
+Result, 2026-11-29 ([evidence](evidence/refactor-16/step-10.md)), on `dev` with PR
+10: the agent tool `kitchen_schedule_run` (capability `kitchen.schedule.run`) runs a
+schedule in the Worker with a recorded executor and no physics engine. A browser run
+stores the summary of each native operation in R2 one time. A task with a stored
+summary takes its recorded time and is `verified`; a task with none takes its declared
+time and is `not_verified`. The journey `kitchen-schedule-slack` answers "Can we make
+60 financiers by 9:00?" from Slack with no open page, and a viewer and a person with no
+grant stay refused.
+
 ### Step 11 — A smaller start (F15, F16, F27)
 
 - One pack for each model, compiled models, one hash and lazy scene imports.
@@ -718,7 +727,7 @@ simulator. Each Rust step is one engine release.
     (d) all bundles in the private bucket, through `repo-binaries.json`, with no
     public address and no new secret. It is the recommendation now. Cost: about 0.5
     day. The deploy guard and the fetch exist (step 9B). **Accepted by the owner on
-    2026-11-29: option (d).** Step 9B is done on `refactor-16-step-9b-r2-bundles`.
+    2026-11-29: option (d).** Step 9B is on `dev` (PR 11), in production since 2026-11-29.
 - **D2. Substeps for models of 0.5 ms and 1 ms** (the open decision of Plan 70A).
   - Recommendation: admit a whole number of substeps, with events and checkpoints
     on the 2 ms tick. The station cells already step in this way. Cost: 0.5 day for

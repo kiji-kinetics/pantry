@@ -432,10 +432,11 @@ The boundaries:
 
 ## Open work
 
-- **Billing (Plan 95 step 6).** The code has no plan catalogue, no
-  `organisation_billing_account`, no Stripe Checkout and no billing webhook. It has no
-  `billing.account.*` capability and no agent read tool for billing. Paid use of Jev
-  is closed (`JEV_PAID_USE_OPEN` is false). The plan is always `beta`.
+- **Billing (Plan 95 step 6).** The plan catalogue, `organisation_billing_account`,
+  Stripe Checkout, the billing webhook, the capabilities `billing.account.read` and
+  `billing.account.manage` and the agent read tool `billing_account_read` are built
+  (ORG-02). Paid use of Jev stays closed on every deployment until the Purin Stripe
+  account exists. The plan is always `beta`.
 - **Other ceremonies.** `webauthn_step_up` and `seams_nep413` parse, but no route makes
   them. `/v1/admin/person-roles` writes the `approve` role, and no approval reads it.
   The policy binding of an approval is always `unversioned_default`.

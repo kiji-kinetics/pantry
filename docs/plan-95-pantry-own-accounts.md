@@ -2,8 +2,9 @@
 
 Status: steps 1 to 5 done, 22 November 2026. The owner decided the five
 decisions on 20 November 2026 (see "Decisions"). Steps 1 to 5 are done and in
-production (see their "results" sections). Step 6 is built on the branch
-`plan-95` (28 November 2026) and not released. Billing stays closed until the
+production (see their "results" sections). Step 6 is in production since
+29 November 2026, 06:04 UTC (`dev` `27d379d1`), with its D1 patch and the
+capability backfill (see "Step 6 release"). Billing stays closed until the
 owner makes the Purin Stripe account; journey J7 waits for it.
 
 - The owner decided on 20 November 2026: the Seams Wallet and its Console are
@@ -727,9 +728,9 @@ above:
 - The session "Console Pantry service removal" (Refactor 260) knows that
   Pantry binds no Console.
 
-### 6. Stripe billing — built, closed until the Stripe account exists
+### 6. Stripe billing — released, closed until the Stripe account exists
 
-Built on 28 November 2026, on the branch `plan-95`. Journey J6 passes. Journey
+Built on 28 November 2026 and released on 29 November 2026. Journey J6 passes. Journey
 J7 and the switch to live keys wait for the Purin Stripe account of
 decision 3, which the owner makes. No deployment has the Stripe values, so
 paid use is closed everywhere (`priced: false`), as before.
@@ -849,13 +850,19 @@ Not done:
 - Pantry computes the charge for the limit, and Stripe prices the invoice.
   The two can differ by the rounding of one cent.
 
-Before a release:
+#### Step 6 release
 
-- Apply `workers/platform/scripts/plan-95-billing-account-d1-patch.sql` to
-  each regional database (`pantry-organisation-apac` in production).
-- Apply the SQL of `node scripts/capability-policy-backfill-sql.mjs` to each
-  regional database, for the two billing capabilities.
-- The release can go out with no Stripe value: billing stays closed.
+Released on 29 November 2026, 06:00 to 06:04 UTC, with the whole `dev`
+`27d379d1` (`pantry` `a146f1d3`):
+
+- `workers/platform/scripts/plan-95-billing-account-d1-patch.sql` and the
+  SQL of `node scripts/capability-policy-backfill-sql.mjs` for the two
+  billing capabilities (4 rows, each disabled) are applied to
+  `pantry-organisation-apac`. A new regional database takes both before its
+  first release.
+- The release has no Stripe value, so billing is closed. An unsigned post to
+  `/webhooks/stripe-billing` answers 503.
+- Not checked after the release: a chat turn and a Slack message.
 
 To open billing (the owner, then one J7 run):
 

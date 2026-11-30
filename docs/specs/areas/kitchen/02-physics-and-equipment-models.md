@@ -332,11 +332,19 @@ needs new native requests and recordings; an old recording is never reinterprete
   A saved espresso rehearsal still continues only on the runtime bundle that made it
   (`BAKERY_APPLIANCE_BUILDS`, `retain-appliance-builds.mjs`). The lint and the
   production upload refuse a build that lacks a bundle that a retained execution
-  manifest names. The old bundles stay in the repository until a saved run continues
-  by replay in production; their removal is the second part of step 8.
+  manifest names. The old bundles stay in R2 and in `repo-binaries.json` until a saved
+  run continues by replay in production; their removal is the second part of step 8.
   The result cache is per browser origin and can be lost.
 - **Cost.** The server runs no physics, so an idle Organisation costs nothing here.
   The engine loads only when a person or the agent starts a job.
+- **Schedules with no open page** (Refactor 16 step 10). A browser run in a managed
+  workspace stores the summary of each native operation one time
+  (`POST …/bakery/physics-summaries`, operator or higher), as one immutable R2 object
+  under `bakery-workflows/<org>/physics-summaries/`. The agent tool
+  `kitchen_schedule_run` (capability `kitchen.schedule.run`) runs a schedule in the
+  Worker with a recorded executor and no physics engine. A native task with a stored
+  summary takes its recorded time and is `verified`. A task with none takes its
+  declared time and is `not_verified`.
 - **Out of scope:** fluid flow, heat transfer as physics, baking chemistry, mixing
   quality; hot tray handling; door actuation and latch forces; hardware drivers and
   dispatch; depth sensors; robot learning; mobile robots.
@@ -362,14 +370,13 @@ needs new native requests and recordings; an old recording is never reinterprete
   are deferred. Each appliance keeps its calibration gaps, for example door axes of the
   RT-120SNJ, HL200 and MS-30 travel and drive ratios, and the Vollrath and WSG60
   dimension conflicts. Robot load qualification is deferred.
-- **Shared execution and depth.** No server or heavy-executor job runs physics. Depth
-  recordings with observed frames are not built.
+- **Shared execution and depth.** No server or heavy-executor job runs physics: a
+  schedule on the server uses only stored summaries. Depth recordings with observed
+  frames are not built.
 - **Refactor 16:** the second part of step 8 (the removal of the old bundles, and a
-  saved espresso rehearsal without a pinned runtime), the move of step 9B (every bundle
-  in R2), step 10 (agent runs with no open browser) and the rest of step 16 (builders
-  as data). Recipe appliance results do not reach the
-  schedule. The `bakery-physics` CI job tests the pinned bundle; it does not build the
-  Emscripten bundle again.
+  saved espresso rehearsal without a pinned runtime) and the rest of step 16 (builders
+  as data). Recipe appliance results do not reach the schedule. The `bakery-physics`
+  CI job tests the pinned bundle; it does not build the Emscripten bundle again.
 
 ## Sources
 
