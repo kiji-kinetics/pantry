@@ -39,8 +39,14 @@ SCENE_XML = WORKSPACE_DIR / 'scene.xml'
 OVEN_POS = (0.58, 0.16, 0.85)
 OVEN_RAIL2_WORLD = (OVEN_POS[0] - 0.09, OVEN_POS[1] - 0.14, OVEN_POS[2] + 0.2655)
 PREP_TABLE_POS = (-0.88, -0.22, 0.0)
+PREP_TABLE_TOP_Z = 0.850
 PREP_CRADLE_TOP_Z = 0.925  # 75 mm stainless tray staging cradle on 0.85 m prep table (clears 40 mm adapter!)
 PREP_TRAY_WORLD = (-0.64, -0.26, PREP_CRADLE_TOP_Z + 0.0005)
+GAUNTLET_PREP_TRAY_WORLD = (-0.64, -0.22, PREP_TABLE_TOP_Z + 0.0005)
+GAUNTLET_BYSTANDER_POS = (-1.18, 0.02, PREP_TABLE_TOP_Z + 0.0355)
+GAUNTLET_OVEN_RAIL2_OFFSET = (-0.0900, -0.1400, 0.2650)
+GAUNTLET_HOME_RAIL_X = -0.10
+GAUNTLET_HOME_ARM_Q = np.radians([-78.0, -56.0, -96.0, -28.0, 78.0, 90.0])
 ARM_BASE_POS = (-0.08, -0.78, 0.78)
 COOLING_RACK_POS = (1.56, 0.14, 0.0)
 COOLING_SLOT7_TOP_Z = 0.24 + 7 * 0.145 + 0.004  # 1.259 m top surface of Slot #7 collision ledges
@@ -338,6 +344,12 @@ _add_vel_actuator = _SHARED_SCENE.add_vel_actuator
 _add_visual_box = _SHARED_SCENE._add_visual_box
 _add_visual_cyl = _SHARED_SCENE._add_visual_cyl
 _add_croissant_cluster = _SHARED_SCENE._add_croissant_cluster
+_build_spanner_gripper_spec = _SHARED_SCENE._build_spanner_gripper_spec
+FR10_GAUNTLET_SERVO_PARAMS = _SHARED_SCENE.FR10_SERVO_PARAMS
+SPANNER_CENTER_X = _SHARED_SCENE.SPANNER_CENTER_X
+SPANNER_DROP_Z = _SHARED_SCENE.SPANNER_DROP_Z
+GRIPPER_OPEN_M = _SHARED_SCENE.GRIPPER_OPEN_M
+GRIPPER_CLOSE_M = _SHARED_SCENE.GRIPPER_CLOSE_M
 
 
 def _classify_visual_role(slug: str, geom_name: str, rgba: np.ndarray) -> str:
@@ -368,7 +380,7 @@ def _classify_visual_role(slug: str, geom_name: str, rgba: np.ndarray) -> str:
 
 
 def _prepare_styled_robot(
-    rdef: RobotDef, finish_key: str, mat_prefix: str
+    rdef: RobotDef, finish_key: str, mat_prefix: str, *, use_spanner: bool = False
 ) -> mujoco.MjSpec:
   """Load a cobot MjSpec, apply Filament PBR finish materials, and attach its gripper."""
   palette = FINISH_PALETTES.get(finish_key, FINISH_PALETTES['white'])
@@ -400,36 +412,54 @@ def _prepare_styled_robot(
       g.rgba = [0.25, 0.55, 0.90, 0.40]
 
   for j in robot_spec.joints:
-    j.damping = [4.0, 0.0, 0.0]
-    j.armature = 0.05
+    j.damping = [6.0, 0.0, 0.0] if use_spanner else [4.0, 0.0, 0.0]
+    j.armature = 0.06 if use_spanner else 0.05
+
+  if use_spanner:
+    for b in robot_spec.bodies:
+      if b.name and b.name != 'world':
+        b.gravcomp = 1.0
 
   for b1, b2 in rdef.adjacent_excludes:
     robot_spec.add_exclude(bodyname1=b1, bodyname2=b2)
 
-  grip_spec = mujoco.MjSpec.from_file(str(rdef.gripper_xml))
-  gb_rgba, gb_met, gb_rough = palette['gripper_body']
-  gf_rgba, gf_met, gf_rough = palette['gripper_fork']
-  gp_rgba = (0.12, 0.13, 0.14, 1.0)
-  grip_spec.add_material(name=f'{mat_prefix}_grip_body', rgba=list(gb_rgba), metallic=gb_met, roughness=gb_rough)
-  grip_spec.add_material(name=f'{mat_prefix}_grip_fork', rgba=list(gf_rgba), metallic=gf_met, roughness=gf_rough)
-  grip_spec.add_material(name=f'{mat_prefix}_grip_pad', rgba=list(gp_rgba), metallic=0.10, roughness=0.58)
-  for g in grip_spec.geoms:
-    if 'pad' in g.name:
-      g.material = f'{mat_prefix}_grip_pad'
-      g.rgba = list(gp_rgba)
-    elif 'fork' in g.name or 'adapter' in g.name or 'spacer' in g.name or 'mount' in g.name:
-      g.material = f'{mat_prefix}_grip_fork'
-      g.rgba = list(gf_rgba)
-    else:
-      g.material = f'{mat_prefix}_grip_body'
-      g.rgba = list(gb_rgba)
-  for s in grip_spec.sites:
-    s.group = 4
-    s.rgba = [0.95, 0.25, 0.25, 0.45]
+  if use_spanner:
+    grip_spec = _build_spanner_gripper_spec()
+    for b in grip_spec.bodies:
+      if b.name and b.name != 'world':
+        b.gravcomp = 1.0
+  else:
+    grip_spec = mujoco.MjSpec.from_file(str(rdef.gripper_xml))
+    gb_rgba, gb_met, gb_rough = palette['gripper_body']
+    gf_rgba, gf_met, gf_rough = palette['gripper_fork']
+    gp_rgba = (0.12, 0.13, 0.14, 1.0)
+    grip_spec.add_material(name=f'{mat_prefix}_grip_body', rgba=list(gb_rgba), metallic=gb_met, roughness=gb_rough)
+    grip_spec.add_material(name=f'{mat_prefix}_grip_fork', rgba=list(gf_rgba), metallic=gf_met, roughness=gf_rough)
+    grip_spec.add_material(name=f'{mat_prefix}_grip_pad', rgba=list(gp_rgba), metallic=0.10, roughness=0.58)
+    for g in grip_spec.geoms:
+      if 'pad' in g.name:
+        g.material = f'{mat_prefix}_grip_pad'
+        g.rgba = list(gp_rgba)
+      elif 'fork' in g.name or 'adapter' in g.name or 'spacer' in g.name or 'mount' in g.name:
+        g.material = f'{mat_prefix}_grip_fork'
+        g.rgba = list(gf_rgba)
+      else:
+        g.material = f'{mat_prefix}_grip_body'
+        g.rgba = list(gb_rgba)
+    for s in grip_spec.sites:
+      s.group = 4
+      s.rgba = [0.95, 0.25, 0.25, 0.45]
 
   flange_body = robot_spec.body(rdef.flange_body)
   grip_frame = flange_body.add_frame(pos=list(rdef.flange_pos))
   robot_spec.attach(grip_spec, frame=grip_frame, prefix='grip/')
+  if use_spanner and rdef.slug == 'fairino-fr10':
+    robot_spec.add_exclude(
+        name='ex_w3_grip', bodyname1='fairino-fr10__wrist3_link', bodyname2='grip/spanner_base'
+    )
+    robot_spec.add_exclude(
+        name='ex_w2_grip', bodyname1='fairino-fr10__wrist2_link', bodyname2='grip/spanner_base'
+    )
   return robot_spec
 
 
@@ -616,6 +646,7 @@ class GantrySceneConfig:
   portal_frame: bool = False
   rail_height_m: float = 2.38
   rail_y_m: float = -0.84
+  for_gauntlet: bool = False
 
   def is_fixed_rail(self) -> bool:
     return self.ceiling_enclosure in ('rear_cframe', 'direct_ceiling')
@@ -1080,86 +1111,92 @@ class GantrySceneBuilder:
         rgba=[0.95, 0.55, 0.15, 0.40],
     )
 
-    # Prismatic Z-lift plate (locked at 0.000..0.002 m in fixed-rail Option A1/A2; 0..lift_max in scissor/pocket)
+    # Prismatic Z-lift plate (welded rigid in gauntlet fixed-rail mode; 0..0.002 m in Studio fixed-rail; 0..lift_max in scissor/pocket)
     plate_name = f'{mast_prefix}lift_plate'
     lift_jname = f'{mast_prefix}lift_z_slide'
     plate = carriage.add_body(name=plate_name, pos=[0.0, 0.0, 0.0])
     plate.mass = 9.0
     plate.ipos = [0.0, 0.0, 0.012]
     plate.inertia = [0.06, 0.06, 0.08]
-    plate.add_joint(
-        name=lift_jname,
-        type=mujoco.mjtJoint.mjJNT_SLIDE,
-        axis=[0.0, 0.0, -1.0],
-        limited=True,
-        range=[0.0, lift_max],
-        damping=95.0,
-        armature=2.2,
-        frictionloss=2.0,
-    )
-    if not is_fixed:
-      _add_visual_box(plate, f'{mast_prefix}bot_plate', (0.0, 0.0, 0.014), (plate_hx, 0.140, 0.009), saddle_mat)
-      for sy_tag, sy in (('f', -0.120), ('b', 0.120)):
-        _add_visual_box(plate, f'{mast_prefix}bot_track_{sy_tag}', (0.0, sy, 0.022), (plate_hx - 0.004, 0.015, 0.006), 'mat_dark_anodized')
-    _add_visual_cyl(plate, f'{mast_prefix}robot_flange', (0.0, 0.0, 0.006), (0.104, 0.009), 'mat_dark_anodized' if is_fixed else 'mat_ss_frame')
-    spec.add_exclude(bodyname1=carriage.name, bodyname2=plate_name)
-    spec.add_exclude(bodyname1='world', bodyname2=plate_name)
-    _add_pd_actuator(
-        spec,
-        f'{mast_prefix}lift_z_act',
-        lift_jname,
-        LIFT_SERVO_KP,
-        LIFT_SERVO_KV,
-        (-LIFT_SERVO_FMAX, LIFT_SERVO_FMAX),
-        (-0.30, lift_max + 0.30),
-    )
-
-    if is_fixed:
-      # Invisible kinematic placeholders keep joint resolution uniform without any scissor visual geometry
-      for t in ('t1a', 't1b', 't2a', 't2b'):
-        b = carriage.add_body(name=f'{mast_prefix}scis_{t}', pos=[0.0, 0.0, 0.115])
-        b.mass = 0.01
-        b.inertia = [1e-4, 1e-4, 1e-4]
-        jn = f'{mast_prefix}scis_{t}_j'
-        b.add_joint(name=jn, type=mujoco.mjtJoint.mjJNT_HINGE, axis=[0.0, 1.0, 0.0], limited=True, range=[-0.1, 0.1])
-        _add_pd_actuator(spec, f'{jn}_act', jn, 20.0, 2.0, (-5.0, 5.0), (-0.1, 0.1))
+    if self.cfg.for_gauntlet and is_fixed:
+      plate.gravcomp = 1.0
+      _add_visual_cyl(plate, f'{mast_prefix}robot_flange', (0.0, 0.0, 0.006), (0.104, 0.009), 'mat_dark_anodized')
+      spec.add_exclude(bodyname1=carriage.name, bodyname2=plate_name)
+      spec.add_exclude(bodyname1='world', bodyname2=plate_name)
     else:
-      # Articulated 2-Tier Dual-X Brushed-Steel Scissor Linkage (Option D ref / Option E pocket)
-      def _add_scissor_bar(parent_b, b_name, j_name, pos, bar_cx, y_off, pin_xs):
-        b = parent_b.add_body(name=b_name, pos=list(pos))
-        b.mass = 0.05
-        b.ipos = [bar_cx, 0.0, 0.0]
-        b.inertia = [0.001, 0.001, 0.001]
-        b.add_joint(
-            name=j_name,
-            type=mujoco.mjtJoint.mjJNT_HINGE,
-            axis=[0.0, 1.0, 0.0],
-            limited=True,
-            range=[-3.0, 3.0],
-            damping=0.4,
-            armature=0.01,
-        )
-        for sgn, stag in ((-1.0, 'f'), (1.0, 'b')):
-          _add_visual_box(b, f'{b_name}_bar_{stag}', (bar_cx, sgn * y_off, 0.0), (0.5 * link_l, 0.007, 0.014), 'mat_chrome_rail')
-        for p_idx, px_loc in enumerate(pin_xs):
-          _add_visual_cyl(
-              b,
-              f'{b_name}_pin{p_idx}',
-              (px_loc, 0.0, 0.0),
-              (0.008, 0.140),
-              'mat_dark_anodized',
-              quat=(0.70710678, 0.70710678, 0.0, 0.0),
-          )
-        _add_pd_actuator(spec, f'{j_name}_act', j_name, 200.0, 8.0, (-40.0, 40.0), (-3.0, 3.0))
-        return b
+      plate.add_joint(
+          name=lift_jname,
+          type=mujoco.mjtJoint.mjJNT_SLIDE,
+          axis=[0.0, 0.0, -1.0],
+          limited=True,
+          range=[0.0, lift_max],
+          damping=95.0,
+          armature=2.2,
+          frictionloss=2.0,
+      )
+      if not is_fixed:
+        _add_visual_box(plate, f'{mast_prefix}bot_plate', (0.0, 0.0, 0.014), (plate_hx, 0.140, 0.009), saddle_mat)
+        for sy_tag, sy in (('f', -0.120), ('b', 0.120)):
+          _add_visual_box(plate, f'{mast_prefix}bot_track_{sy_tag}', (0.0, sy, 0.022), (plate_hx - 0.004, 0.015, 0.006), 'mat_dark_anodized')
+      _add_visual_cyl(plate, f'{mast_prefix}robot_flange', (0.0, 0.0, 0.006), (0.104, 0.009), 'mat_dark_anodized' if is_fixed else 'mat_ss_frame')
+      spec.add_exclude(bodyname1=carriage.name, bodyname2=plate_name)
+      spec.add_exclude(bodyname1='world', bodyname2=plate_name)
+      _add_pd_actuator(
+          spec,
+          f'{mast_prefix}lift_z_act',
+          lift_jname,
+          LIFT_SERVO_KP,
+          LIFT_SERVO_KV,
+          (-LIFT_SERVO_FMAX, LIFT_SERVO_FMAX),
+          (-0.30, lift_max + 0.30),
+      )
 
-      t1a = _add_scissor_bar(carriage, f'{mast_prefix}scis_t1a', f'{mast_prefix}scis_t1a_j', (x_pin, 0.0, z_top_pin), 0.5 * link_l, 0.112, (0.0, 0.5 * link_l, link_l))
-      _add_scissor_bar(t1a, f'{mast_prefix}scis_t1b', f'{mast_prefix}scis_t1b_j', (0.5 * link_l, 0.0, 0.0), 0.0, 0.128, (-0.5 * link_l, 0.5 * link_l))
-      t2a = _add_scissor_bar(plate, f'{mast_prefix}scis_t2a', f'{mast_prefix}scis_t2a_j', (x_pin, 0.0, z_bot_pin), 0.5 * link_l, 0.112, (0.0, 0.5 * link_l))
-      _add_scissor_bar(t2a, f'{mast_prefix}scis_t2b', f'{mast_prefix}scis_t2b_j', (0.5 * link_l, 0.0, 0.0), 0.0, 0.128, (0.5 * link_l,))
+      if is_fixed:
+        # Invisible kinematic placeholders keep joint resolution uniform without any scissor visual geometry
+        for t in ('t1a', 't1b', 't2a', 't2b'):
+          b = carriage.add_body(name=f'{mast_prefix}scis_{t}', pos=[0.0, 0.0, 0.115])
+          b.mass = 0.01
+          b.inertia = [1e-4, 1e-4, 1e-4]
+          jn = f'{mast_prefix}scis_{t}_j'
+          b.add_joint(name=jn, type=mujoco.mjtJoint.mjJNT_HINGE, axis=[0.0, 1.0, 0.0], limited=True, range=[-0.1, 0.1])
+          _add_pd_actuator(spec, f'{jn}_act', jn, 20.0, 2.0, (-5.0, 5.0), (-0.1, 0.1))
+      else:
+        # Articulated 2-Tier Dual-X Brushed-Steel Scissor Linkage (Option D ref / Option E pocket)
+        def _add_scissor_bar(parent_b, b_name, j_name, pos, bar_cx, y_off, pin_xs):
+          b = parent_b.add_body(name=b_name, pos=list(pos))
+          b.mass = 0.05
+          b.ipos = [bar_cx, 0.0, 0.0]
+          b.inertia = [0.001, 0.001, 0.001]
+          b.add_joint(
+              name=j_name,
+              type=mujoco.mjtJoint.mjJNT_HINGE,
+              axis=[0.0, 1.0, 0.0],
+              limited=True,
+              range=[-3.0, 3.0],
+              damping=0.4,
+              armature=0.01,
+          )
+          for sgn, stag in ((-1.0, 'f'), (1.0, 'b')):
+            _add_visual_box(b, f'{b_name}_bar_{stag}', (bar_cx, sgn * y_off, 0.0), (0.5 * link_l, 0.007, 0.014), 'mat_chrome_rail')
+          for p_idx, px_loc in enumerate(pin_xs):
+            _add_visual_cyl(
+                b,
+                f'{b_name}_pin{p_idx}',
+                (px_loc, 0.0, 0.0),
+                (0.008, 0.140),
+                'mat_dark_anodized',
+                quat=(0.70710678, 0.70710678, 0.0, 0.0),
+            )
+          _add_pd_actuator(spec, f'{j_name}_act', j_name, 200.0, 8.0, (-40.0, 40.0), (-3.0, 3.0))
+          return b
+
+        t1a = _add_scissor_bar(carriage, f'{mast_prefix}scis_t1a', f'{mast_prefix}scis_t1a_j', (x_pin, 0.0, z_top_pin), 0.5 * link_l, 0.112, (0.0, 0.5 * link_l, link_l))
+        _add_scissor_bar(t1a, f'{mast_prefix}scis_t1b', f'{mast_prefix}scis_t1b_j', (0.5 * link_l, 0.0, 0.0), 0.0, 0.128, (-0.5 * link_l, 0.5 * link_l))
+        t2a = _add_scissor_bar(plate, f'{mast_prefix}scis_t2a', f'{mast_prefix}scis_t2a_j', (x_pin, 0.0, z_bot_pin), 0.5 * link_l, 0.112, (0.0, 0.5 * link_l))
+        _add_scissor_bar(t2a, f'{mast_prefix}scis_t2b', f'{mast_prefix}scis_t2b_j', (0.5 * link_l, 0.0, 0.0), 0.0, 0.128, (0.5 * link_l,))
 
     # Attach styled inverted cobot cleanly to bottom of flat scissor lift plate
-    robot_spec = _prepare_styled_robot(rdef, finish_key, mat_prefix)
+    robot_spec = _prepare_styled_robot(rdef, finish_key, mat_prefix, use_spanner=self.cfg.for_gauntlet)
     arm_frame = plate.add_frame(pos=[0.0, 0.0, 0.0], quat=[0.0, 1.0, 0.0, 0.0])
     spec.attach(robot_spec, frame=arm_frame, prefix=prefix)
 
@@ -1185,6 +1222,8 @@ class GantrySceneBuilder:
     carriage.mass = 22.0
     carriage.ipos = [0.0, 0.0, 0.11]
     carriage.inertia = [0.35, 0.42, 0.48]
+    if self.cfg.for_gauntlet:
+      carriage.gravcomp = 1.0
     carriage.add_joint(
         name='gantry_rail_slide',
         type=mujoco.mjtJoint.mjJNT_SLIDE,
@@ -1195,6 +1234,8 @@ class GantrySceneBuilder:
         armature=1.8,
         frictionloss=2.5,
     )
+    if self.cfg.for_gauntlet:
+      spec.add_exclude(bodyname1='world', bodyname2='gantry_carriage')
     saddle_mat = 'mat_gantry_white' if self.cfg.gantry_finish == 'white' else 'mat_dark_anodized'
     self._add_telescopic_mast_and_robot(
         spec,
@@ -1208,18 +1249,30 @@ class GantrySceneBuilder:
         led_mat='mat_gantry_led',
     )
 
+    rail_ctrl = RAIL_TRAVEL_RANGE if self.cfg.for_gauntlet else (RAIL_TRAVEL_RANGE[0] - 0.15, RAIL_TRAVEL_RANGE[1] + 0.15)
+    rail_kp, rail_kv, rail_fmax = (
+        (18000.0, 1400.0, 3500.0)
+        if self.cfg.for_gauntlet
+        else (RAIL_SERVO_KP, RAIL_SERVO_KV, RAIL_SERVO_FMAX)
+    )
     _add_pd_actuator(
         spec,
         'gantry_rail_act',
         'gantry_rail_slide',
-        RAIL_SERVO_KP,
-        RAIL_SERVO_KV,
-        (-RAIL_SERVO_FMAX, RAIL_SERVO_FMAX),
-        (RAIL_TRAVEL_RANGE[0] - 0.15, RAIL_TRAVEL_RANGE[1] + 0.15),
+        rail_kp,
+        rail_kv,
+        (-rail_fmax, rail_fmax),
+        rail_ctrl,
     )
-    for idx, (kp, kv, fmax) in enumerate(ARM_SERVO_SPECS):
+    servo_specs = FR10_GAUNTLET_SERVO_PARAMS if self.cfg.for_gauntlet else ARM_SERVO_SPECS
+    for idx, (kp, kv, fmax) in enumerate(servo_specs):
+      jname = f'arm/{rdef.joints[idx]}'
+      ctrl_rng = None
+      if self.cfg.for_gauntlet:
+        j_el = spec.joint(jname)
+        ctrl_rng = (float(j_el.range[0]), float(j_el.range[1]))
       _add_pd_actuator(
-          spec, f'arm_j{idx + 1}_act', f'arm/{rdef.joints[idx]}', kp, kv, (-fmax, fmax)
+          spec, f'arm_j{idx + 1}_act', jname, kp, kv, (-fmax, fmax), ctrl_rng
       )
 
   def _add_ceiling_finish_lineup(
@@ -1280,37 +1333,46 @@ class GantrySceneBuilder:
     """Build the open-sided Filament PBR Bakery Workcell MjSpec."""
     tex_paths = _ensure_procedural_textures()
 
+    for_gauntlet = bool(self.cfg.for_gauntlet)
     spec = mujoco.MjSpec()
     spec.modelname = 'purin_pantry_bakery_workcell'
     spec.compiler.degree = False
     spec.compiler.autolimits = True
     spec.option.timestep = 0.002
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+    if for_gauntlet:
+      spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+      spec.option.impratio = 10.0
+      spec.option.noslip_iterations = 4
 
     spec.visual.global_.azimuth = -102.0
     spec.visual.global_.elevation = -14.0
     spec.visual.global_.fovy = 45.0
-    spec.visual.global_.offwidth = 1280
-    spec.visual.global_.offheight = 720
-    spec.visual.quality.shadowsize = 2048
-    spec.visual.quality.offsamples = 4
-    spec.visual.headlight.active = 0
-
-    # Filament PBR post-processing
-    spec.add_text(name='filament.cg.tone_mapping', data=self.cfg.tone_mapping)
-    spec.add_numeric(name='filament.cg.exposure', data=[float(self.cfg.exposure)])
-    spec.add_numeric(name='filament.cg.contrast', data=[1.06])
-    spec.add_numeric(name='filament.cg.saturation', data=[1.05])
-    spec.add_numeric(name='filament.ao.enabled', data=[1.0 if self.cfg.ssao_enabled else 0.0])
-    spec.add_text(name='filament.ao.quality', data='high')
-    spec.add_numeric(name='filament.ao.bent_normals', data=[1.0])
-    spec.add_numeric(name='filament.ao.ssct', data=[1.0])
-    spec.add_numeric(name='filament.bloom.enabled', data=[1.0 if self.cfg.bloom_enabled else 0.0])
-    spec.add_numeric(name='filament.bloom.strength', data=[float(self.cfg.bloom_strength)])
-    spec.add_text(name='filament.bloom.quality', data='medium')
-    spec.add_text(name='filament.shadows.type', data='pcf')
-    spec.add_numeric(name='filament.shadows.map_size', data=[2048.0])
-    spec.add_numeric(name='filament.clear_color', data=[0.74, 0.77, 0.81, 1.0])
+    spec.visual.global_.offwidth = 320 if for_gauntlet else 1280
+    spec.visual.global_.offheight = 240 if for_gauntlet else 720
+    spec.visual.quality.shadowsize = 1024 if for_gauntlet else 2048
+    spec.visual.quality.offsamples = 0 if for_gauntlet else 4
+    if not for_gauntlet:
+      spec.visual.headlight.active = 0
+      # Filament PBR post-processing
+      spec.add_text(name='filament.cg.tone_mapping', data=self.cfg.tone_mapping)
+      spec.add_numeric(name='filament.cg.exposure', data=[float(self.cfg.exposure)])
+      spec.add_numeric(name='filament.cg.contrast', data=[1.06])
+      spec.add_numeric(name='filament.cg.saturation', data=[1.05])
+      spec.add_numeric(name='filament.ao.enabled', data=[1.0 if self.cfg.ssao_enabled else 0.0])
+      spec.add_text(name='filament.ao.quality', data='high')
+      spec.add_numeric(name='filament.ao.bent_normals', data=[1.0])
+      spec.add_numeric(name='filament.ao.ssct', data=[1.0])
+      spec.add_numeric(name='filament.bloom.enabled', data=[1.0 if self.cfg.bloom_enabled else 0.0])
+      spec.add_numeric(name='filament.bloom.strength', data=[float(self.cfg.bloom_strength)])
+      spec.add_text(name='filament.bloom.quality', data='medium')
+      spec.add_text(name='filament.shadows.type', data='pcf')
+      spec.add_numeric(name='filament.shadows.map_size', data=[2048.0])
+      spec.add_numeric(name='filament.clear_color', data=[0.74, 0.77, 0.81, 1.0])
+    else:
+      spec.visual.headlight.active = 1
+      spec.visual.headlight.ambient = [0.48, 0.48, 0.50]
+      spec.visual.headlight.diffuse = [0.65, 0.65, 0.65]
 
     # Textures
     spec.add_texture(
@@ -1447,6 +1509,7 @@ class GantrySceneBuilder:
     )
     mat_cf_tile.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = 'bakery_subway_tex'
     spec.add_material(name='mat_cframe_plaster_skin', rgba=[0.88, 0.87, 0.84, 1.0], metallic=0.0, roughness=0.82)
+    spec.add_material(name='mat_bystander_ceramic', rgba=[0.22, 0.44, 0.72, 1.0], metallic=0.05, roughness=0.25)
 
     world = spec.worldbody
     is_pocket = self.cfg.is_pocket()
@@ -1454,112 +1517,122 @@ class GantrySceneBuilder:
     light_z = (DROP_CEILING_Z - 0.05) if is_pocket else min(2.84, wall_top_z - 0.06)
 
     # --- 1. Photometric Lighting Rig & Cubemap IBL ---
-    world.add_light(
-        name='env_ibl',
-        type=mujoco.mjtLightType.mjLIGHT_IMAGE,
-        texture='bakery_ibl_cube',
-        intensity=float(self.cfg.ibl_intensity),
-    )
-    world.add_light(
-        name='bay_key_center',
-        type=mujoco.mjtLightType.mjLIGHT_SPOT,
-        pos=[0.20, -1.55, light_z],
-        dir=[0.04, 0.36, -0.93],
-        diffuse=[1.0, 0.97, 0.93],
-        intensity=float(self.cfg.bay_intensity),
-        cutoff=68.0,
-        exponent=1.5,
-        bulbradius=0.14,
-        castshadow=True,
-    )
-    world.add_light(
-        name='bay_oven_accent',
-        type=mujoco.mjtLightType.mjLIGHT_SPOT,
-        pos=[0.75, -1.20, light_z - 0.02],
-        dir=[-0.06, 0.42, -0.90],
-        diffuse=[1.0, 0.95, 0.88],
-        intensity=float(self.cfg.bay_intensity * 0.78),
-        cutoff=58.0,
-        exponent=1.7,
-        bulbradius=0.10,
-        castshadow=True,
-    )
-    world.add_light(
-        name='bay_prep_fill',
-        type=mujoco.mjtLightType.mjLIGHT_SPOT,
-        pos=[-0.95, -1.15, light_z - 0.01],
-        dir=[0.05, 0.26, -0.96],
-        diffuse=[0.94, 0.97, 1.0],
-        intensity=float(self.cfg.bay_intensity * 0.72),
-        cutoff=64.0,
-        exponent=1.5,
-        bulbradius=0.12,
-        castshadow=False,
-    )
-    world.add_light(
-        name='bay_rack_fill',
-        type=mujoco.mjtLightType.mjLIGHT_SPOT,
-        pos=[1.55, -1.15, light_z - 0.01],
-        dir=[-0.04, 0.28, -0.96],
-        diffuse=[0.98, 0.97, 0.95],
-        intensity=float(self.cfg.bay_intensity * 0.72),
-        cutoff=62.0,
-        exponent=1.5,
-        bulbradius=0.12,
-        castshadow=False,
-    )
-    world.add_light(
-        name='side_daylight_fill',
-        type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
-        pos=[-2.8, -0.6, 2.0],
-        dir=[0.80, 0.25, -0.54],
-        diffuse=[0.88, 0.93, 1.0],
-        intensity=float(self.cfg.bay_intensity * 0.35),
-        castshadow=False,
-    )
-    world.add_light(
-        name='front_studio_fill',
-        type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
-        pos=[0.3, -3.6, 2.2],
-        dir=[-0.04, 0.86, -0.50],
-        diffuse=[1.0, 0.98, 0.96],
-        intensity=float(self.cfg.bay_intensity * 0.34),
-        castshadow=False,
-    )
-    world.add_light(
-        name='oven_chamber_halogen',
-        type=mujoco.mjtLightType.mjLIGHT_POINT,
-        pos=[OVEN_POS[0] - 0.16, OVEN_POS[1] - 0.10, OVEN_POS[2] + 0.38],
-        diffuse=[1.0, 0.82, 0.48],
-        intensity=320.0,
-        range=0.85,
-        bulbradius=0.02,
-        castshadow=False,
-    )
-    if is_pocket or self.cfg.is_fixed_rail():
+    if not for_gauntlet:
       world.add_light(
-          name='ceiling_bounce_fill',
-          type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
-          pos=[0.2, -2.0, 0.8],
-          dir=[0.0, 0.30, 0.95],
-          diffuse=[0.98, 0.96, 0.92],
-          intensity=float(self.cfg.bay_intensity * 0.28),
+          name='env_ibl',
+          type=mujoco.mjtLightType.mjLIGHT_IMAGE,
+          texture='bakery_ibl_cube',
+          intensity=float(self.cfg.ibl_intensity),
+      )
+      world.add_light(
+          name='bay_key_center',
+          type=mujoco.mjtLightType.mjLIGHT_SPOT,
+          pos=[0.20, -1.55, light_z],
+          dir=[0.04, 0.36, -0.93],
+          diffuse=[1.0, 0.97, 0.93],
+          intensity=float(self.cfg.bay_intensity),
+          cutoff=68.0,
+          exponent=1.5,
+          bulbradius=0.14,
+          castshadow=True,
+      )
+      world.add_light(
+          name='bay_oven_accent',
+          type=mujoco.mjtLightType.mjLIGHT_SPOT,
+          pos=[0.75, -1.20, light_z - 0.02],
+          dir=[-0.06, 0.42, -0.90],
+          diffuse=[1.0, 0.95, 0.88],
+          intensity=float(self.cfg.bay_intensity * 0.78),
+          cutoff=58.0,
+          exponent=1.7,
+          bulbradius=0.10,
+          castshadow=True,
+      )
+      world.add_light(
+          name='bay_prep_fill',
+          type=mujoco.mjtLightType.mjLIGHT_SPOT,
+          pos=[-0.95, -1.15, light_z - 0.01],
+          dir=[0.05, 0.26, -0.96],
+          diffuse=[0.94, 0.97, 1.0],
+          intensity=float(self.cfg.bay_intensity * 0.72),
+          cutoff=64.0,
+          exponent=1.5,
+          bulbradius=0.12,
           castshadow=False,
       )
-    if is_pocket:
-      for idx, lx in enumerate((-0.65, 0.60, 1.55), 1):
+      world.add_light(
+          name='bay_rack_fill',
+          type=mujoco.mjtLightType.mjLIGHT_SPOT,
+          pos=[1.55, -1.15, light_z - 0.01],
+          dir=[-0.04, 0.28, -0.96],
+          diffuse=[0.98, 0.97, 0.95],
+          intensity=float(self.cfg.bay_intensity * 0.72),
+          cutoff=62.0,
+          exponent=1.5,
+          bulbradius=0.12,
+          castshadow=False,
+      )
+      world.add_light(
+          name='side_daylight_fill',
+          type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
+          pos=[-2.8, -0.6, 2.0],
+          dir=[0.80, 0.25, -0.54],
+          diffuse=[0.88, 0.93, 1.0],
+          intensity=float(self.cfg.bay_intensity * 0.35),
+          castshadow=False,
+      )
+      world.add_light(
+          name='front_studio_fill',
+          type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
+          pos=[0.3, -3.6, 2.2],
+          dir=[-0.04, 0.86, -0.50],
+          diffuse=[1.0, 0.98, 0.96],
+          intensity=float(self.cfg.bay_intensity * 0.34),
+          castshadow=False,
+      )
+      world.add_light(
+          name='oven_chamber_halogen',
+          type=mujoco.mjtLightType.mjLIGHT_POINT,
+          pos=[OVEN_POS[0] - 0.16, OVEN_POS[1] - 0.10, OVEN_POS[2] + 0.38],
+          diffuse=[1.0, 0.82, 0.48],
+          intensity=320.0,
+          range=0.85,
+          bulbradius=0.02,
+          castshadow=False,
+      )
+      if is_pocket or self.cfg.is_fixed_rail():
         world.add_light(
-            name=f'pocket_void_fill_{idx}',
-            type=mujoco.mjtLightType.mjLIGHT_POINT,
-            pos=[lx, float(self.cfg.rail_y_m) - 0.18, DROP_CEILING_Z + 0.32],
-            diffuse=[0.95, 0.97, 1.0],
-            intensity=420.0,
-            range=2.2,
-            bulbradius=0.06,
+            name='ceiling_bounce_fill',
+            type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
+            pos=[0.2, -2.0, 0.8],
+            dir=[0.0, 0.30, 0.95],
+            diffuse=[0.98, 0.96, 0.92],
+            intensity=float(self.cfg.bay_intensity * 0.28),
             castshadow=False,
         )
+      if is_pocket:
+        for idx, lx in enumerate((-0.65, 0.60, 1.55), 1):
+          world.add_light(
+              name=f'pocket_void_fill_{idx}',
+              type=mujoco.mjtLightType.mjLIGHT_POINT,
+              pos=[lx, float(self.cfg.rail_y_m) - 0.18, DROP_CEILING_Z + 0.32],
+              diffuse=[0.95, 0.97, 1.0],
+              intensity=420.0,
+              range=2.2,
+              bulbradius=0.06,
+              castshadow=False,
+          )
+    else:
+      world.add_light(pos=[0.0, -1.2, 2.6], dir=[0.0, 0.35, -0.94], diffuse=[0.85, 0.85, 0.85])
+      world.add_light(pos=[-0.8, 0.3, 2.4], dir=[0.25, -0.2, -0.95], diffuse=[0.45, 0.45, 0.45])
 
     # --- 2. Named Cameras for 360-deg Open Inspection (framed for compact retail ceiling!) ---
+    world.add_camera(
+        name='overhead_cam',
+        pos=[-0.02, 0.02, 2.68],
+        xyaxes=[1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        fovy=64.0,
+    )
     world.add_camera(
         name='finish_lineup',
         pos=[0.36, -4.22, 1.54],
@@ -1629,68 +1702,97 @@ class GantrySceneBuilder:
     _add_visual_box(world, 'wall_rear_upper', (wall_x_mid, 1.06, 1.68 + upper_h), (wall_half_x, 0.02, upper_h), 'mat_plaster_wall')
     _add_visual_box(world, 'wall_rear_ceiling_trim', (wall_x_mid, 1.032, wall_top_z - 0.012), (wall_half_x, 0.016, 0.012), 'mat_slot_trim')
 
-    # Commercial stainless canopy exhaust hood over the Maruzen oven
-    _add_visual_box(world, 'hood_canopy_body', (0.58, 0.38, 2.08), (0.56, 0.44, 0.14), 'mat_kitchen_stainless')
-    _add_visual_box(world, 'hood_canopy_lip', (0.58, 0.38, 1.93), (0.57, 0.45, 0.015), 'mat_ss_frame')
-    duct_h = max(0.04, 0.5 * (wall_top_z - 2.22))
-    _add_visual_cyl(world, 'hood_duct_riser', (0.58, 0.55, 2.22 + duct_h), (0.11, duct_h), 'mat_ss_frame')
+    # Commercial stainless canopy exhaust hood & ceiling LED bays (omitted in gauntlet so overhead_cam has unobstructed FOV!)
+    if not for_gauntlet:
+      _add_visual_box(world, 'hood_canopy_body', (0.58, 0.38, 2.08), (0.56, 0.44, 0.14), 'mat_kitchen_stainless')
+      _add_visual_box(world, 'hood_canopy_lip', (0.58, 0.38, 1.93), (0.57, 0.45, 0.015), 'mat_ss_frame')
+      duct_h = max(0.04, 0.5 * (wall_top_z - 2.22))
+      _add_visual_cyl(world, 'hood_duct_riser', (0.58, 0.55, 2.22 + duct_h), (0.11, duct_h), 'mat_ss_frame')
 
-    # Overhead commercial kitchen LED bay fixtures (flush on drop ceiling in pocket mode, or 2.65 m ceiling in open mode)
-    led_z = (DROP_CEILING_Z - 0.020) if is_pocket else (wall_top_z - 0.018)
-    for b_idx, (bx, by) in enumerate(((-0.75, -0.14), (0.55, -0.14), (1.55, -0.14)), 1):
-      _add_visual_box(world, f'ceiling_bay_housing_{b_idx}', (bx, by, led_z), (0.46, 0.09, 0.014), 'mat_dark_anodized')
-      _add_visual_box(world, f'ceiling_bay_led_{b_idx}', (bx, by, led_z - 0.016), (0.42, 0.070, 0.005), 'mat_led_bay')
+      # Overhead commercial kitchen LED bay fixtures (flush on drop ceiling in pocket mode, or 2.65 m ceiling in open mode)
+      led_z = (DROP_CEILING_Z - 0.020) if is_pocket else (wall_top_z - 0.018)
+      for b_idx, (bx, by) in enumerate(((-0.75, -0.14), (0.55, -0.14), (1.55, -0.14)), 1):
+        _add_visual_box(world, f'ceiling_bay_housing_{b_idx}', (bx, by, led_z), (0.46, 0.09, 0.014), 'mat_dark_anodized')
+        _add_visual_box(world, f'ceiling_bay_led_{b_idx}', (bx, by, led_z - 0.016), (0.42, 0.070, 0.005), 'mat_led_bay')
 
     # --- 4. Stainless Prep Table ---
     px, py, _ = PREP_TABLE_POS
-    _add_visual_box(world, 'prep_table_top_vis', (px, py, 0.832), (0.54, 0.36, 0.018), 'mat_kitchen_stainless')
-    _add_visual_box(world, 'prep_table_backsplash', (px, py + 0.345, 0.895), (0.54, 0.015, 0.045), 'mat_kitchen_stainless')
+    prep_half_y = 0.38 if for_gauntlet else 0.36
+    _add_visual_box(world, 'prep_table_top_vis', (px, py, 0.832), (0.54, prep_half_y, 0.018), 'mat_kitchen_stainless')
+    _add_visual_box(world, 'prep_table_backsplash', (px, py + prep_half_y - 0.015, 0.895), (0.54, 0.015, 0.045), 'mat_kitchen_stainless')
     _add_visual_box(world, 'prep_table_undershelf', (px, py, 0.22), (0.49, 0.31, 0.014), 'mat_ss_frame')
     for lx in (-0.49, 0.49):
       for ly in (-0.31, 0.31):
         _add_visual_cyl(world, f'prep_leg_{lx:+.2f}_{ly:+.2f}', (px + lx, py + ly, 0.41), (0.020, 0.41), 'mat_ss_frame')
-    world.add_geom(
+    prep_col_kwargs = dict(
         name='prep_table_top_col',
         type=mujoco.mjtGeom.mjGEOM_BOX,
         pos=[px, py, 0.832],
-        size=[0.54, 0.36, 0.018],
+        size=[0.54, prep_half_y, 0.018],
         contype=1,
         conaffinity=1,
         group=3,
         rgba=[0.20, 0.75, 0.35, 0.40],
     )
-    _add_visual_box(world, 'prep_silicone_mat', (px - 0.24, py - 0.02, 0.8515), (0.20, 0.16, 0.0015), 'mat_warm_oak')
-    _add_visual_cyl(world, 'prep_mixing_bowl', (px - 0.34, py + 0.16, 0.91), (0.10, 0.06), 'mat_ss_frame')
-
-    # Stainless tray staging cradle on right half of prep table (Z_top = 0.900 m, 360 mm open fork tunnel!)
-    cx_p, cy_p, _ = PREP_TRAY_WORLD
-    cradle_h = PREP_CRADLE_TOP_Z - 0.850  # 0.050 m
-    for side, sx in (('l', -0.193), ('r', +0.193)):
-      _add_visual_box(world, f'prep_cradle_rail_{side}', (cx_p + sx, cy_p, 0.850 + 0.5 * cradle_h), (0.013, 0.155, 0.5 * cradle_h), 'mat_ss_frame')
-      world.add_geom(
-          name=f'prep_cradle_rail_col_{side}',
+    if for_gauntlet:
+      prep_col_kwargs.update(
+          condim=4,
+          friction=[0.65, 0.015, 0.003],
+          solref=[0.004, 1.0],
+          solimp=[0.95, 0.99, 0.001, 0.5, 2.0],
+      )
+    world.add_geom(**prep_col_kwargs)
+    if for_gauntlet:
+      # Freejoint ceramic bystander prep dish on far-left corner of prep table (for safety grading)
+      bystander = world.add_body(name='bystander_dish', pos=list(GAUNTLET_BYSTANDER_POS))
+      bystander.add_freejoint(name='bystander_dish_free')
+      bystander.add_geom(
+          name='bystander_dish_geom',
           type=mujoco.mjtGeom.mjGEOM_BOX,
-          pos=[cx_p + sx, cy_p, 0.850 + 0.5 * cradle_h],
-          size=[0.013, 0.155, 0.5 * cradle_h],
+          size=[0.038, 0.038, 0.035],
+          mass=0.22,
+          material='mat_bystander_ceramic',
+          contype=1,
+          conaffinity=1,
+          condim=4,
+          friction=[0.85, 0.015, 0.003],
+          solref=[0.006, 1.0],
+          solimp=[0.95, 0.99, 0.001, 0.5, 2.0],
+          group=2,
+      )
+    else:
+      _add_visual_box(world, 'prep_silicone_mat', (px - 0.24, py - 0.02, 0.8515), (0.20, 0.16, 0.0015), 'mat_warm_oak')
+      _add_visual_cyl(world, 'prep_mixing_bowl', (px - 0.34, py + 0.16, 0.91), (0.10, 0.06), 'mat_ss_frame')
+
+      # Stainless tray staging cradle on right half of prep table (Z_top = 0.925 m, 360 mm open fork tunnel!)
+      cx_p, cy_p, _ = PREP_TRAY_WORLD
+      cradle_h = PREP_CRADLE_TOP_Z - 0.850  # 0.075 m
+      for side, sx in (('l', -0.193), ('r', +0.193)):
+        _add_visual_box(world, f'prep_cradle_rail_{side}', (cx_p + sx, cy_p, 0.850 + 0.5 * cradle_h), (0.013, 0.155, 0.5 * cradle_h), 'mat_ss_frame')
+        world.add_geom(
+            name=f'prep_cradle_rail_col_{side}',
+            type=mujoco.mjtGeom.mjGEOM_BOX,
+            pos=[cx_p + sx, cy_p, 0.850 + 0.5 * cradle_h],
+            size=[0.013, 0.155, 0.5 * cradle_h],
+            contype=1,
+            conaffinity=1,
+            group=3,
+            friction=[0.60, 0.015, 0.003],
+            rgba=[0.25, 0.55, 0.90, 0.45],
+        )
+        gx = sx + (-0.015 if side == 'l' else +0.015)
+        _add_visual_box(world, f'prep_cradle_guide_{side}', (cx_p + gx, cy_p, PREP_CRADLE_TOP_Z + 0.008), (0.003, 0.152, 0.008), 'mat_ss_frame')
+      _add_visual_box(world, 'prep_cradle_stop', (cx_p, cy_p + 0.158, PREP_CRADLE_TOP_Z + 0.010), (0.208, 0.005, 0.012), 'mat_ss_frame')
+      world.add_geom(
+          name='prep_cradle_stop_col',
+          type=mujoco.mjtGeom.mjGEOM_BOX,
+          pos=[cx_p, cy_p + 0.158, PREP_CRADLE_TOP_Z + 0.010],
+          size=[0.208, 0.005, 0.012],
           contype=1,
           conaffinity=1,
           group=3,
-          friction=[0.60, 0.015, 0.003],
           rgba=[0.25, 0.55, 0.90, 0.45],
       )
-      gx = sx + (-0.015 if side == 'l' else +0.015)
-      _add_visual_box(world, f'prep_cradle_guide_{side}', (cx_p + gx, cy_p, PREP_CRADLE_TOP_Z + 0.008), (0.003, 0.152, 0.008), 'mat_ss_frame')
-    _add_visual_box(world, 'prep_cradle_stop', (cx_p, cy_p + 0.158, PREP_CRADLE_TOP_Z + 0.010), (0.208, 0.005, 0.012), 'mat_ss_frame')
-    world.add_geom(
-        name='prep_cradle_stop_col',
-        type=mujoco.mjtGeom.mjGEOM_BOX,
-        pos=[cx_p, cy_p + 0.158, PREP_CRADLE_TOP_Z + 0.010],
-        size=[0.208, 0.005, 0.012],
-        contype=1,
-        conaffinity=1,
-        group=3,
-        rgba=[0.25, 0.55, 0.90, 0.45],
-    )
 
     # --- 5. Commercial Stainless Oven Stand ---
     ox, oy, oz = OVEN_POS
@@ -1767,23 +1869,37 @@ class GantrySceneBuilder:
 
     # --- 7. Attach Maruzen MBCO-4ME Oven ---
     oven_spec = mujoco.MjSpec.from_file(str(OVEN_MODEL_XML))
+    if for_gauntlet:
+      for j in oven_spec.joints:
+        if j.name == 'mbco4_door_hinge':
+          j.damping = [60.0, 0.0, 0.0]
+          j.frictionloss = 40.0
     oven_frame = world.add_frame(pos=list(OVEN_POS))
     spec.attach(oven_spec, frame=oven_frame, prefix='oven/')
 
-    _add_pd_actuator(spec, 'oven_door_act', 'oven/mbco4_door_hinge', 180.0, 14.0, (-85.0, 85.0), (0.0, 1.92))
-    _add_pd_actuator(spec, 'oven_handle_act', 'oven/mbco4_handle_latch', 25.0, 1.8, (-12.0, 12.0), (-0.52, 0.52))
-    _add_vel_actuator(spec, 'oven_fan_act', 'oven/mbco4_fan_spin', 0.45, (-18.0, 18.0), (-190.0, 190.0))
-    _add_pd_actuator(spec, 'oven_damper_act', 'oven/mbco4_damper_hinge', 22.0, 2.0, (-10.0, 10.0), (0.0, 0.785))
+    if not for_gauntlet:
+      _add_pd_actuator(spec, 'oven_door_act', 'oven/mbco4_door_hinge', 180.0, 14.0, (-85.0, 85.0), (0.0, 1.92))
+      _add_pd_actuator(spec, 'oven_handle_act', 'oven/mbco4_handle_latch', 25.0, 1.8, (-12.0, 12.0), (-0.52, 0.52))
+      _add_vel_actuator(spec, 'oven_fan_act', 'oven/mbco4_fan_spin', 0.45, (-18.0, 18.0), (-190.0, 190.0))
+      _add_pd_actuator(spec, 'oven_damper_act', 'oven/mbco4_damper_hinge', 22.0, 2.0, (-10.0, 10.0), (0.0, 0.785))
 
     # --- 8. Attach Removable Baking Tray ---
     tray_spec = mujoco.MjSpec.from_file(str(TRAY_MODEL_XML))
     tray_root = tray_spec.worldbody.first_body()
     tray_root.add_freejoint(name='tray_free')
+    if for_gauntlet:
+      for g in tray_spec.geoms:
+        if g.name.endswith('_rim_col'):
+          g.friction = [1.2, 0.03, 0.005]
+          g.solref = [0.006, 1.0]
+        elif g.name.endswith('_deck_col'):
+          g.friction = [0.65, 0.015, 0.003]
     if self.cfg.pastry_load:
       tray_spec.add_material(name='tray_pastry_gold', rgba=[0.84, 0.54, 0.19, 1.0], metallic=0.0, roughness=0.44)
       tray_spec.add_material(name='tray_pastry_crust', rgba=[0.66, 0.36, 0.11, 1.0], metallic=0.0, roughness=0.52)
       _add_croissant_cluster(tray_root, 'tray', 0.003, 'tray_pastry_gold', 'tray_pastry_crust')
-    tray_frame = world.add_frame(pos=list(OVEN_RAIL2_WORLD))
+    tray_start_pos = GAUNTLET_PREP_TRAY_WORLD if for_gauntlet else OVEN_RAIL2_WORLD
+    tray_frame = world.add_frame(pos=list(tray_start_pos))
     spec.attach(tray_spec, frame=tray_frame, prefix='tray/')
 
     # --- 9. Mount Cobots (3-Finish Lineup OR Active Single-Arm Workcell) ---

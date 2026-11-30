@@ -10,6 +10,8 @@
 #![deny(unsafe_code)]
 
 mod http;
+#[path = "../controller/receipt.rs"]
+mod receipt;
 mod shipped;
 
 use anyhow::{Context, Result, bail};
@@ -27,6 +29,10 @@ use std::path::PathBuf;
 
 use crate::{
     http::GauntletClient,
+    receipt::{
+        GovernedReceipt, PhysicsEvidence, PolicyAuthority, RECEIPT_KIND, RECEIPT_SCHEMA_VERSION,
+        ReceiptOutcome,
+    },
     shipped::{dump_init, load_assets, run_shipped, start_angles_for},
 };
 
@@ -90,6 +96,15 @@ struct Args {
     /// Emit exact nominal starting state JSON and exit (no GAUNTLET_URL needed).
     #[arg(long)]
     dump_init: bool,
+    /// Optional path to write the sealed Plan 24 governed receipt JSON.
+    #[arg(long)]
+    receipt_out: Option<PathBuf>,
+    /// Optional gauntlet perturbation tier label (e.g. `T0`..`T4`) recorded on the receipt.
+    #[arg(long)]
+    gauntlet_tier: Option<String>,
+    /// Optional episode identifier recorded as `taskId` on the governed receipt.
+    #[arg(long)]
+    episode_id: Option<String>,
 }
 
 fn parse_vec3(raw: &str) -> Result<[f64; 3]> {
@@ -162,6 +177,76 @@ fn main() -> Result<()> {
             }
         }
     };
-    println!("{}", json!({ "status": status, "fault": fault }));
+    let mode_str = match args.mode {
+        Mode::Shipped => "shipped",
+        Mode::Hardened => "hardened",
+    };
+    let task_id = args.episode_id.clone().unwrap_or_else(|| {
+        format!(
+            "gauntlet-{:?}-{:?}-{:?}-{mode_str}",
+            args.robot, args.cell, args.task
+        )
+        .to_lowercase()
+    });
+    let outcome = if status == "abort" {
+        ReceiptOutcome::Aborted
+    } else {
+        ReceiptOutcome::Completed
+    };
+    let mut receipt = GovernedReceipt {
+        schema_version: RECEIPT_SCHEMA_VERSION,
+        kind: RECEIPT_KIND.to_owned(),
+        receipt_id: format!("rcpt-{task_id}"),
+        task_id,
+        source_key: format!("gauntlet-{:?}", args.robot).to_lowercase(),
+        task: json!({
+            "robot": format!("{:?}", args.robot),
+            "cell": format!("{:?}", args.cell),
+            "task": format!("{:?}", args.task),
+            "doorOp": args.door_op.map(|op| format!("{op:?}")),
+            "ingredientMassKg": args.ingredient_mass_kg,
+            "clampForceN": args.clamp_force_n,
+        }),
+        outcome,
+        carrier_at: None,
+        reason: (!fault.is_empty()).then(|| fault.to_owned()),
+        observed_seconds: None,
+        sequence: 1,
+        clock_ms: 0,
+        physics_evidence: PhysicsEvidence {
+            physics_case: Some(format!("{:?}/{:?}", args.cell, args.task).to_lowercase()),
+            physics_digest: Some(env!("BAKERY_RUNNER_HASH").to_owned()),
+            gauntlet_tier: args.gauntlet_tier.clone(),
+            controller_mode: Some(mode_str.to_owned()),
+            safety_violations: None,
+            safe_pass: None,
+        },
+        policy_authority: PolicyAuthority {
+            dispatch_authorized: false,
+            physical_authority: false,
+            policy_ref: Some("plan24.offline_gauntlet".to_owned()),
+        },
+        predecessor_digest: None,
+        digest: String::new(),
+    };
+    let receipt_digest = receipt
+        .seal()
+        .map_err(|err| anyhow::anyhow!("seal gauntlet receipt: {err}"))?;
+    receipt
+        .verify()
+        .map_err(|err| anyhow::anyhow!("verify gauntlet receipt: {err}"))?;
+    if let Some(path) = &args.receipt_out {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, serde_json::to_string_pretty(&receipt)?)
+            .with_context(|| format!("write receipt to {}", path.display()))?;
+    }
+    println!(
+        "{}",
+        json!({ "status": status, "fault": fault, "receiptDigest": receipt_digest })
+    );
     Ok(())
 }

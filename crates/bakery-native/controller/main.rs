@@ -9,6 +9,7 @@
 
 mod physics;
 mod port;
+mod receipt;
 mod sim;
 
 use std::io::{BufRead, BufReader, Write};
@@ -46,6 +47,11 @@ struct Args {
     /// change. Tasks do not survive a restart.
     #[arg(long)]
     state_dir: Option<PathBuf>,
+    /// Optional JSONL file where each terminal task appends its SHA-256
+    /// chained Plan 24 governed receipt. Defaults to
+    /// `<state_dir>/governed-receipts.jsonl` when `--state-dir` is set.
+    #[arg(long)]
+    receipt_log: Option<PathBuf>,
     /// The FR10 oven cell fixture (`separate` or `spanner-oven`).
     #[arg(long, value_enum, default_value_t = Cell::Separate)]
     cell: Cell,
@@ -77,6 +83,11 @@ fn main() -> Result<()> {
         }
         None => None,
     };
+    let receipt_log = args.receipt_log.clone().or_else(|| {
+        args.state_dir
+            .as_ref()
+            .map(|dir| dir.join("governed-receipts.jsonl"))
+    });
     let summary: Vec<_> = physics
         .all()
         .iter()
@@ -89,7 +100,12 @@ fn main() -> Result<()> {
             })
         })
         .collect();
-    let sim = Arc::new(Mutex::new(Sim::new(physics, args.time_scale, state_file)));
+    let sim = Arc::new(Mutex::new(Sim::new(
+        physics,
+        args.time_scale,
+        state_file,
+        receipt_log,
+    )));
     let mut ports = serde_json::Map::new();
     let port = |offset: usize| match args.port {
         0 => 0,

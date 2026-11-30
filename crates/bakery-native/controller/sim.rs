@@ -20,6 +20,10 @@ use serde_json::{Value, json};
 
 use crate::physics::{End, Physics, Timeline};
 use crate::port::{Fault, PortOp, ScriptMove};
+use crate::receipt::{
+    GovernedReceipt, PhysicsEvidence, PolicyAuthority, RECEIPT_KIND, RECEIPT_SCHEMA_VERSION,
+    ReceiptOutcome, append_jsonl, verify_chain,
+};
 
 /// The default layout: two arms and the oven.
 pub const DEVICES: [&str; 3] = ["cobot-1", "cobot-2", "oven-1"];
@@ -89,6 +93,8 @@ struct Task {
     reason: Option<String>,
     /// The physics case of a rejection that physics decided.
     rejected_by: Option<(String, String)>,
+    /// SHA-256 digest of the sealed Plan 24 governed receipt once terminal.
+    receipt_digest: Option<String>,
 }
 
 impl Task {
@@ -129,6 +135,7 @@ impl Task {
             carrier_at: self.carrier_at,
             reason: self.reason.clone(),
             observed_seconds: self.observed_seconds(),
+            receipt_digest: self.receipt_digest.clone(),
             sequence,
             clock_ms,
         }
@@ -178,6 +185,8 @@ struct Device {
     since_clock: f64,
     script: Vec<(f64, ScriptMove)>,
     started: u64,
+    /// SHA-256 digest of the most recent governed receipt sealed by this device.
+    receipt_chain_head: Option<String>,
 }
 
 impl Device {
@@ -199,6 +208,7 @@ impl Device {
             since_clock: 0.,
             script: Vec::new(),
             started: 0,
+            receipt_chain_head: None,
         }
     }
 }
@@ -209,8 +219,11 @@ pub struct Sim {
     devices: Vec<Device>,
     groups: BTreeMap<u8, GroupAt>,
     tasks: BTreeMap<String, Task>,
+    receipts: Vec<GovernedReceipt>,
+    receipt_counter: u64,
     estop: bool,
     state_file: Option<PathBuf>,
+    receipt_log: Option<PathBuf>,
     dirty: bool,
 }
 
@@ -229,7 +242,12 @@ fn default_groups() -> BTreeMap<u8, GroupAt> {
 }
 
 impl Sim {
-    pub fn new(physics: Physics, time_scale: f64, state_file: Option<PathBuf>) -> Self {
+    pub fn new(
+        physics: Physics,
+        time_scale: f64,
+        state_file: Option<PathBuf>,
+        receipt_log: Option<PathBuf>,
+    ) -> Self {
         Self {
             time_scale,
             physics,
@@ -240,8 +258,11 @@ impl Sim {
             ],
             groups: default_groups(),
             tasks: BTreeMap::new(),
+            receipts: Vec::new(),
+            receipt_counter: 0,
             estop: false,
             state_file,
+            receipt_log,
             dirty: true,
         }
     }
@@ -328,6 +349,7 @@ impl Sim {
                             carrier_at: None,
                             reason: None,
                             observed_seconds: None,
+                            receipt_digest: None,
                             sequence,
                             clock_ms,
                         },
@@ -595,8 +617,10 @@ impl Sim {
                 carrier_at: None,
                 reason: Some(reason.into()),
                 rejected_by: evidence,
+                receipt_digest: None,
             };
             self.tasks.insert(id.clone(), rejected);
+            self.seal_task_receipt(&id);
             self.emit(index, |sim, sequence, clock_ms| {
                 sim.tasks[&id].event(sequence, clock_ms)
             });
@@ -618,6 +642,7 @@ impl Sim {
             elapsed: 0.,
             reason: None,
             rejected_by: None,
+            receipt_digest: None,
         };
         self.tasks.insert(id.clone(), accepted);
         self.devices[index].current = Some(id.clone());
@@ -644,8 +669,107 @@ impl Sim {
         }
     }
 
-    /// Ends a task, places its mould group by where the tray is, and sends
-    /// its event.
+    /// Seals a chained Plan 24 governed receipt for a terminal task right before
+    /// its terminal event is emitted, binding the exact `(sequence, clock_ms)`
+    /// that `emit` will assign to that event.
+    fn seal_task_receipt(&mut self, id: &str) {
+        let Some(task) = self.tasks.get(id) else {
+            return;
+        };
+        if task.receipt_digest.is_some() {
+            return;
+        }
+        let outcome = match task.state {
+            TaskState::Completed => ReceiptOutcome::Completed,
+            TaskState::Rejected => ReceiptOutcome::Rejected,
+            TaskState::Indeterminate => ReceiptOutcome::Indeterminate,
+            TaskState::Accepted | TaskState::Running => return,
+        };
+        let device_index = task.device;
+        let device = &self.devices[device_index];
+        let sequence = if device.frozen {
+            device.sequence
+        } else {
+            device.sequence + 1
+        };
+        let clock_ms = device.clock_ms.floor() as u64;
+        let (physics_case, physics_digest) = match (&task.plan, &task.rejected_by) {
+            (Some(plan), _) => (
+                Some(plan.timeline.case.clone()),
+                (!plan.timeline.digest.is_empty()).then(|| plan.timeline.digest.clone()),
+            ),
+            (None, Some((case, digest))) => (
+                Some(case.clone()),
+                (!digest.is_empty()).then(|| digest.clone()),
+            ),
+            (None, None) => (None, None),
+        };
+        let task_json = serde_json::to_value(&task.task).unwrap_or(Value::Null);
+        let carrier_at = task.carrier_at;
+        let reason = task.reason.clone();
+        let observed_seconds = task.observed_seconds();
+        let scripted = task.scripted;
+        let predecessor_digest = device.receipt_chain_head.clone();
+        self.receipt_counter += 1;
+        let receipt_id = format!("rcpt-{}-{:06}", DEVICES[device_index], self.receipt_counter);
+        let mut receipt = GovernedReceipt {
+            schema_version: RECEIPT_SCHEMA_VERSION,
+            kind: RECEIPT_KIND.to_owned(),
+            receipt_id,
+            task_id: id.to_owned(),
+            source_key: DEVICES[device_index].to_owned(),
+            task: task_json,
+            outcome,
+            carrier_at,
+            reason,
+            observed_seconds,
+            sequence,
+            clock_ms,
+            physics_evidence: PhysicsEvidence {
+                physics_case,
+                physics_digest,
+                gauntlet_tier: None,
+                controller_mode: Some("cobot-controller".to_owned()),
+                safety_violations: None,
+                safe_pass: None,
+            },
+            policy_authority: PolicyAuthority {
+                dispatch_authorized: !scripted,
+                physical_authority: false,
+                policy_ref: Some(if scripted {
+                    "plan24.shadow_observed".to_owned()
+                } else {
+                    "plan24.simulated_dispatch".to_owned()
+                }),
+            },
+            predecessor_digest,
+            digest: String::new(),
+        };
+        match receipt.seal() {
+            Ok(digest) => {
+                if let Some(path) = &self.receipt_log
+                    && let Err(error) = append_jsonl(path, &receipt)
+                {
+                    eprintln!("{}: failed to append receipt log: {error}", path.display());
+                }
+                self.devices[device_index].receipt_chain_head = Some(digest.clone());
+                if let Some(task_mut) = self.tasks.get_mut(id) {
+                    task_mut.receipt_digest = Some(digest);
+                }
+                self.receipts.push(receipt);
+                self.dirty = true;
+            }
+            Err(error) => {
+                eprintln!(
+                    "{}: failed to seal receipt for {id}: {error}",
+                    DEVICES[device_index]
+                );
+            }
+        }
+    }
+
+    /// Ends a task, places its mould group by where the tray is, seals its
+    /// governed receipt, and sends its event.
     fn end_task(
         &mut self,
         id: &str,
@@ -680,6 +804,7 @@ impl Sim {
         if self.devices[device].current.as_deref() == Some(id) {
             self.devices[device].current = None;
         }
+        self.seal_task_receipt(id);
         self.emit_task(id);
     }
 
@@ -903,11 +1028,14 @@ impl Sim {
             elapsed: 0.,
             reason: refusal.map(str::to_string),
             rejected_by: None,
+            receipt_digest: None,
         };
         self.tasks.insert(id.clone(), task);
         if refusal.is_none() {
             self.devices[index].current = Some(id.clone());
             self.devices[index].started += 1;
+        } else {
+            self.seal_task_receipt(&id);
         }
         self.emit_task(&id);
     }
@@ -1088,9 +1216,12 @@ impl Sim {
             device.current = None;
             device.armed = None;
             device.script.clear();
+            device.receipt_chain_head = None;
             self.cleared(index);
         }
         self.tasks.clear();
+        self.receipts.clear();
+        self.receipt_counter = 0;
         self.groups = default_groups();
         self.dirty = true;
     }
@@ -1112,6 +1243,7 @@ impl Sim {
                     "operations": device.ops,
                     "tasksStarted": device.started,
                     "connections": device.subscribers.len(),
+                    "receiptChainHead": device.receipt_chain_head,
                 })
             })
             .collect();
@@ -1139,6 +1271,7 @@ impl Sim {
                     "observedSeconds": task.observed_seconds(),
                     "physicsCase": case,
                     "physicsDigest": digest.filter(|digest| !digest.is_empty()),
+                    "receiptDigest": task.receipt_digest,
                 })
             })
             .collect();
@@ -1147,12 +1280,15 @@ impl Sim {
             .iter()
             .map(|(group, at)| json!({ "mouldGroup": group, "at": at }))
             .collect();
+        let receipts_verified = verify_chain(&self.receipts).is_ok();
         json!({
             "ok": true,
             "timeScale": self.time_scale,
             "estop": self.estop,
             "devices": devices,
             "tasks": tasks,
+            "receipts": self.receipts,
+            "receiptsVerified": receipts_verified,
             "world": { "mouldGroups": groups },
             "physics": self.physics.all(),
         })
@@ -1203,4 +1339,143 @@ fn write_line(subscribers: &mut Vec<TcpStream>, line: &str) {
             .and_then(|()| stream.flush())
             .is_ok()
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn fake_timeline(case: &str, seconds: f64, end: End) -> Timeline {
+        Timeline {
+            case: case.into(),
+            digest: format!("sha256-{case}"),
+            steps: (seconds * 500.0) as usize,
+            timestep: 0.002,
+            seconds,
+            pickup_seconds: seconds * 0.3,
+            door: (seconds * 0.5, seconds * 0.8),
+            phases: vec![(0.0, "approach".into()), (seconds * 0.5, "insert".into())],
+            end,
+        }
+    }
+
+    fn fake_physics() -> Physics {
+        Physics {
+            load: fake_timeline("load", 4.0, End::Completed),
+            unload: fake_timeline("unload", 4.0, End::Completed),
+            load_closed_door: fake_timeline(
+                "load_closed_door",
+                0.5,
+                End::Failed {
+                    at_seconds: 0.2,
+                    reason: "door_blocked".into(),
+                    carrier_at: CarrierAt::Source,
+                },
+            ),
+            load_slip: fake_timeline(
+                "load_slip",
+                3.0,
+                End::Failed {
+                    at_seconds: 1.8,
+                    reason: "grip_lost".into(),
+                    carrier_at: CarrierAt::Unknown,
+                },
+            ),
+        }
+    }
+
+    #[test]
+    fn terminal_tasks_seal_verified_chained_receipts_and_append_jsonl() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let log_path = std::env::temp_dir().join(format!("pantry-receipts-{nonce}.jsonl"));
+        let mut sim = Sim::new(fake_physics(), 1.0, None, Some(log_path.clone()));
+
+        // 1. Valid load on cobot-1 -> completes and seals first receipt in chain.
+        let load = DeviceOp::Submit {
+            task_id: "t-load-1".into(),
+            task: CobotTask::MoveMouldGroup {
+                mould_group: 1,
+                from: Place {
+                    station: Station::ColdRack,
+                    shelf: 1,
+                },
+                to: Place {
+                    station: Station::Oven,
+                    shelf: 1,
+                },
+            },
+        };
+        sim.device_op(0, &serde_json::to_string(&load).unwrap());
+        assert!(sim.receipts.is_empty(), "accepted task has no receipt yet");
+        // Advance past completion (accepted -> running -> complete).
+        sim.tick(0.02);
+        sim.tick(4.5);
+        assert_eq!(sim.receipts.len(), 1);
+        assert_eq!(sim.receipts[0].outcome, ReceiptOutcome::Completed);
+        assert_eq!(sim.receipts[0].predecessor_digest, None);
+        assert!(!sim.receipts[0].policy_authority.physical_authority);
+        assert!(sim.receipts[0].policy_authority.dispatch_authorized);
+
+        // 2. Rejected duplicate move from empty source on cobot-1 -> chains to receipt 1!
+        let rejected = DeviceOp::Submit {
+            task_id: "t-reject-2".into(),
+            task: CobotTask::MoveMouldGroup {
+                mould_group: 1,
+                from: Place {
+                    station: Station::ColdRack,
+                    shelf: 1,
+                },
+                to: Place {
+                    station: Station::Oven,
+                    shelf: 2,
+                },
+            },
+        };
+        sim.device_op(0, &serde_json::to_string(&rejected).unwrap());
+        assert_eq!(sim.receipts.len(), 2);
+        assert_eq!(sim.receipts[1].outcome, ReceiptOutcome::Rejected);
+        assert_eq!(
+            sim.receipts[1].predecessor_digest.as_deref(),
+            Some(sim.receipts[0].digest.as_str())
+        );
+
+        // 3. Bake on oven-1 interrupted by stop -> seals Indeterminate receipt on oven-1.
+        let bake = DeviceOp::Submit {
+            task_id: "t-bake-1".into(),
+            task: CobotTask::Bake {
+                program_seconds: 120,
+                temperature_c: 190,
+            },
+        };
+        sim.device_op(2, &serde_json::to_string(&bake).unwrap());
+        sim.tick(0.02);
+        sim.device_op(2, &serde_json::to_string(&DeviceOp::Stop).unwrap());
+        assert_eq!(sim.receipts.len(), 3);
+        assert_eq!(sim.receipts[2].source_key, "oven-1");
+        assert_eq!(sim.receipts[2].outcome, ReceiptOutcome::Indeterminate);
+        assert_eq!(sim.receipts[2].reason.as_deref(), Some("stop_requested"));
+
+        // Verify full in-memory chain, state() JSON, and on-disk JSONL log.
+        verify_chain(&sim.receipts).expect("in-memory receipt chain verifies");
+        let state = sim.state();
+        assert_eq!(state["receiptsVerified"], Value::Bool(true));
+        assert_eq!(state["receipts"].as_array().unwrap().len(), 3);
+        assert_eq!(
+            state["devices"][0]["receiptChainHead"].as_str(),
+            Some(sim.receipts[1].digest.as_str())
+        );
+
+        let disk = std::fs::read_to_string(&log_path).expect("read receipt jsonl");
+        let parsed: Vec<GovernedReceipt> = disk
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("parse receipt line"))
+            .collect();
+        assert_eq!(parsed, sim.receipts);
+        verify_chain(&parsed).expect("on-disk receipt chain verifies");
+        let _ = std::fs::remove_file(&log_path);
+    }
 }

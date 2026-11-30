@@ -698,6 +698,32 @@ async function journey() {
     );
 
     result.finalState = await control.ask({ op: "state" });
+    const receiptLogPath = join(stateDir, "governed-receipts.jsonl");
+    const receiptLines = readFileSync(receiptLogPath, "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    check(
+      "governed receipts chain verified and logged",
+      typeof end1.receiptDigest === "string" &&
+        /^[0-9a-f]{64}$/.test(end1.receiptDigest) &&
+        result.finalState.receiptsVerified === true &&
+        Array.isArray(result.finalState.receipts) &&
+        result.finalState.receipts.length >= 2 &&
+        receiptLines.length >= 10 &&
+        receiptLines.every(
+          (receipt) =>
+            receipt.kind === "plan24.cobot_governed_receipt.v1" &&
+            receipt.policyAuthority?.physicalAuthority === false &&
+            /^[0-9a-f]{64}$/.test(receipt.digest),
+        ),
+      {
+        load1ReceiptDigest: end1.receiptDigest,
+        loggedReceipts: receiptLines.length,
+        finalReceipts: result.finalState.receipts?.length ?? 0,
+      },
+    );
     result.events = {
       "cobot-1": cobot1.since(0),
       "cobot-2": cobot2.since(0),
