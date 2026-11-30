@@ -183,7 +183,7 @@
   order: 2;
   margin: 2px 0 4px;
   padding: 12px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 12px;
   background: color-mix(in srgb, var(--ground) 65%, var(--paper));
   display: grid;
@@ -194,10 +194,8 @@
   grid-column: 1 / -1;
   padding: 0 2px;
   margin-bottom: 2px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.78rem;
+  font-weight: 600;
   color: var(--ink-2, var(--muted));
 }
 .production-menu-subview fieldset > label {
@@ -279,7 +277,7 @@
   display: grid;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--paper);
 }
@@ -353,7 +351,7 @@
   min-height: 0 !important;
   padding: 7px 12px !important;
   border: 0 !important;
-  border-top: 1px solid var(--hairline) !important;
+  border-top: 1px solid var(--border) !important;
   border-radius: 0 !important;
   background: transparent;
   box-shadow: none;
@@ -416,7 +414,7 @@
   gap: 6px;
   text-align: left;
   padding: 6px 10px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--ground);
   color: var(--ink);
@@ -620,7 +618,7 @@
   min-height: 34px;
   padding: 6px 10px;
   border-radius: 8px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   background: var(--paper);
   color: var(--ink);
   font-size: 0.82rem;
@@ -640,7 +638,7 @@
 .production-file-picker {
   margin-top: 12px !important;
   padding: 10px 12px;
-  border: 1px dashed var(--hairline);
+  border: 1px dashed var(--border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--ground) 45%, var(--paper));
   cursor: pointer;
@@ -673,7 +671,7 @@
 }
 .production-assignment {
   min-width: 0;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 8px 10px;
 }
@@ -709,7 +707,7 @@
 .production-workspace-save {
   margin-block: 8px;
   padding: 8px 10px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--ground) 45%, var(--paper));
 }
@@ -754,7 +752,7 @@
   display: grid;
   gap: 8px;
   padding: 10px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 12px;
   background: color-mix(in srgb, var(--ground) 50%, var(--paper));
   margin-block: 8px;
@@ -782,7 +780,7 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: 999px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   background: var(--paper);
   color: var(--ink-2, var(--muted));
   font-size: 0.68rem;
@@ -792,7 +790,7 @@
 .production-native-pill[data-outcome="completed"] {
   background: color-mix(in srgb, #10b981 14%, var(--paper));
   color: color-mix(in srgb, #10b981 65%, var(--ink));
-  border-color: color-mix(in srgb, #10b981 35%, var(--hairline));
+  border-color: color-mix(in srgb, #10b981 35%, var(--border));
 }
 .production-native-pill[data-outcome="failed"],
 .production-native-pill[data-outcome="execution-error"] {
@@ -806,7 +804,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 10px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
 }
 .production-layout-preview > div {
   height: 440px;
@@ -866,7 +864,7 @@
   overflow: auto;
   padding-bottom: 8px;
   margin-bottom: 8px;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--border);
 }
 .production-timeline-header h3 {
   font-size: 0.85rem;
@@ -1054,4 +1052,50 @@
   align-items: end;
   gap: 8px 10px;
   margin-block: 6px 10px;
+}
+
+/* Text, a button and a lane name with no rule of their own take the size of
+   the panel around them, not the 16px default of the page. */
+.production-panel-scroll,
+.production-bottom-bar {
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.production-panel-scroll button:not(:where(.pantry-select-trigger)):not([class]) {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+.production-transport-row button:not(:where(.pantry-select-trigger)) {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+.production-timeline-tracks .workflow-track > span:first-child {
+  padding-inline: 6px;
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* The bar of a production reads as the bar of the shift: a small bold name
+   and quiet commands, with the open panel on the surface tone. */
+.production-workspace .production-topbar h2 {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.production-workspace .production-topbar nav button:not(:where(.pantry-select-trigger)) {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  font-size: 13px;
+}
+.production-workspace
+  .production-topbar
+  nav
+  button:not(:where(.pantry-select-trigger)):is(:hover, [aria-pressed="true"]) {
+  background: var(--surface);
+  color: var(--ink);
 }

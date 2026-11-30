@@ -468,7 +468,7 @@ function EditForm(props: Readonly<{ tools: DeviceTools }>): React.ReactNode {
         })();
       }}
     >
-      <h3>{kitchen ? "Name and station" : "Name"}</h3>
+      {kitchen ? <h3>Name and station</h3> : null}
       <NameField value={name} change={setName} />
       {kitchen ? (
         <StationField value={stationId} change={setStationId} />
@@ -781,7 +781,8 @@ function ActivityList(
               <li key={sample.name}>
                 <span className="devices-time">{dateTime(sample.at)}</span>
                 <span>
-                  {sample.name}: {sample.value} {sample.unit}
+                  {titled(sample.name)}: {sample.value}
+                  {sample.unit === "%" ? "%" : ` ${sample.unit}`}
                 </span>
               </li>
             ))}
@@ -941,6 +942,7 @@ function kitchenFacts(
 }
 
 function titled(value: string): string {
+  if (value === "ok") return "OK";
   const spaced = value.replaceAll("_", " ");
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

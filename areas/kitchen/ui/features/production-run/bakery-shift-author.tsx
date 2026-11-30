@@ -11,6 +11,7 @@ import { prepareNativeRecipe } from "./oven-recipe-file";
 import type { OvenRunSource } from "@purin-labs/production-simulation/runs/oven-run-file";
 import { buildShiftFloorPlanTravel } from "./floor-plan-shift-travel";
 import { floorPlanWorkspace } from "../workflow-simulator/floor-plan-workspace";
+import "./bakery-shift-author.css";
 
 type Props = Readonly<{ prepared(source: OvenRunSource): void }>;
 type ShiftScope = "bounded" | "morning-shift" | "six-hour-shift";

@@ -896,6 +896,8 @@
   flex: 1;
   min-height: 36px;
   padding: 6px;
+  /* A label can take two lines, so the button is a box and not a pill. */
+  border-radius: 10px;
   font-size: inherit;
   white-space: normal;
 }

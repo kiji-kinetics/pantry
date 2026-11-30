@@ -483,7 +483,7 @@
   margin: 0;
 }
 .workflow-pin-baseline {
-  width: 100%;
+  justify-self: start;
   min-height: 32px !important;
   margin-block-start: 8px;
   font-size: 12.5px;
@@ -1351,7 +1351,7 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   margin-block: 14px 0;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--hairline, var(--border));
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--paper);
   list-style: none;
@@ -1361,7 +1361,7 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   counter-increment: workflow-step;
 }
 .workflow-step-list > li + li {
-  border-top: 1px solid var(--hairline, var(--border));
+  border-top: 1px solid var(--border);
 }
 .workflow-simulator .workflow-step {
   display: grid;
@@ -1574,6 +1574,12 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   width: 4px;
   height: 4px;
   border-radius: 50%;
+}
+/* A part of the Details panel has a small heading, under the panel title. */
+.workflow-inspector section > h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
 }
 .workflow-wait-links {
   display: grid;

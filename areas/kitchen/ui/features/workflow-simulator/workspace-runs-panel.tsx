@@ -583,7 +583,13 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
         >
           Open {saved.name}
         </button>
-        <small> · {new Date(saved.savedAt).toLocaleString()}</small>
+        <small>
+          {" · "}
+          {new Date(saved.savedAt).toLocaleString([], {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+        </small>
       </li>
     );
   }

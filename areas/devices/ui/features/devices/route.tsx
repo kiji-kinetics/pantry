@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router";
 import {
   DEVICE_STATIONS,
   type DeviceAlertSetting,
@@ -9,12 +8,17 @@ import {
 
 import { cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
 import {
-  EmptyState,
   Notice,
   PageSkeleton,
   RecoverableError,
 } from "@purin-labs/ui/page-components";
-import { Button, useLatestRead, useMutation } from "@purin-labs/ui/index";
+import {
+  Button,
+  ButtonLink,
+  EmptyState,
+  useLatestRead,
+  useMutation,
+} from "@purin-labs/ui/index";
 import { Select } from "@purin-labs/ui/select";
 import { AddGatewayDialog } from "./add-gateway";
 import { DeviceDrawer, StatusLine } from "./drawer";
@@ -135,7 +139,6 @@ export function DevicesRoute(
   const addButton = (
     <Button
       variant="primary"
-      size="lg"
       onClick={() => {
         if (mayAdd) setAdding(true);
         else setRoleRequest({ action: "add a gateway", need: "admin" });
@@ -211,13 +214,15 @@ export function DevicesRoute(
         {notices}
         <EmptyState
           title="No devices yet"
-          detail="Add a gateway for kitchen devices. A menu screen or a payment terminal shows here after you pair it."
-          action={
-            <div className="devices-empty-links">
+          description="Add a gateway for kitchen devices. A menu screen or a payment terminal shows here after you pair it."
+          actions={
+            <>
               {addButton}
-              <Link to={pagePaths.menus}>Open Menus</Link>
-              <Link to={pagePaths.terminals}>Open Counters &amp; payments</Link>
-            </div>
+              <ButtonLink to={pagePaths.menus}>Open Menus</ButtonLink>
+              <ButtonLink to={pagePaths.terminals}>
+                Open Counters &amp; payments
+              </ButtonLink>
+            </>
           }
         />
         {dialogs}
@@ -321,19 +326,22 @@ export function DevicesRoute(
         </label>
       </div>
       {shown.length === 0 ? (
-        <div className="devices-none">
-          <p>No device matches these filters.</p>
-          <Button
-            onClick={() => {
-              setFilter("all");
-              setQuery("");
-              setKind("all");
-              setLocation("all");
-            }}
-          >
-            Clear filters
-          </Button>
-        </div>
+        <EmptyState
+          title="No device matches"
+          description="Change the search or the filters."
+          actions={
+            <Button
+              onClick={() => {
+                setFilter("all");
+                setQuery("");
+                setKind("all");
+                setLocation("all");
+              }}
+            >
+              Clear filters
+            </Button>
+          }
+        />
       ) : (
         groupsOf(shown).map((group) => (
           <section key={group.title} className="devices-group">

@@ -709,7 +709,7 @@
   z-index: 5;
   overflow-x: hidden;
   overflow-y: auto;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   padding: 16px;
 }
 .factory-drawer-heading {
@@ -902,7 +902,7 @@
   background: var(--paper);
   padding: 4px;
   border-radius: var(--pantry-radius-card);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
 }
 .factory-canvas-switch .workflow-segmented-control {
@@ -941,7 +941,7 @@
   border-radius: var(--pantry-radius-card);
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(8px);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
   z-index: 3;
 }
@@ -980,7 +980,7 @@
   border-radius: 0;
   padding: 0;
   min-width: 0;
-  background: var(--hairline);
+  background: var(--border);
   touch-action: none;
   cursor: col-resize;
   z-index: 2;
@@ -1072,7 +1072,7 @@
   transform: translate(-50%, -100%);
   z-index: 1;
   background: var(--paper);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
   padding: 4px 12px;
   font-size: 0.8rem;
@@ -1113,7 +1113,7 @@
   border-radius: 10px;
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(8px);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
   text-align: left;
   font-size: 0.75rem;
@@ -1149,7 +1149,7 @@
   font-size: 0.66rem;
   font-weight: 600;
   text-transform: uppercase;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
 }
 .factory-drawer
   [aria-label="Synchronized station appliances"]
@@ -1251,7 +1251,7 @@
 }
 .shift-measured-facts > div {
   padding: 8px 10px;
-  border: 1px solid var(--hairline, var(--border));
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: color-mix(in srgb, var(--ground) 45%, var(--paper));
 }
@@ -1317,182 +1317,6 @@
   color: var(--warn-text);
 }
 .shift-measured td[data-band="unavailable"] {
-  color: var(--ink-2);
-}
-
-/* BakeryShiftAuthor: structured shift authoring card & grouped grid */
-.bakery-shift-author {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
-  max-width: 960px;
-}
-.bakery-shift-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 16px;
-}
-.bakery-shift-header h3 {
-  margin: 0 0 4px;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--ink-strong, var(--ink));
-}
-.bakery-shift-lead {
-  margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.45;
-  color: var(--ink-2);
-  max-width: 62ch;
-}
-.bakery-shift-summary-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.bakery-shift-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink);
-  white-space: nowrap;
-}
-.bakery-shift-pill[data-tone="accent"] {
-  background: color-mix(in srgb, var(--pantry-primary) 10%, var(--paper));
-  border-color: color-mix(in srgb, var(--pantry-primary) 28%, var(--border));
-  color: var(--ink-strong, var(--ink));
-}
-.bakery-shift-fieldset {
-  margin: 0;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ground) 55%, var(--paper));
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-}
-.bakery-shift-fieldset > legend {
-  padding: 0 6px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-.bakery-shift-section {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--hairline, var(--border));
-  border-radius: 10px;
-  background: var(--paper);
-}
-.bakery-shift-section-title {
-  font-size: 0.74rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-.bakery-shift-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 10px 12px;
-}
-/* Outranks .production-panel label, which the workflow simulator loads later. */
-.bakery-shift-section .bakery-shift-grid > label {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 5px;
-  margin: 0;
-  min-width: 0;
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--ink);
-}
-/* A wide field takes the full row, not span 2: in a one-column card, span 2
-   adds an empty implicit column, and the next field falls into it. */
-.bakery-shift-grid > label.bakery-shift-span-full,
-.bakery-shift-grid > label.bakery-shift-span-2 {
-  grid-column: 1 / -1;
-}
-.bakery-shift-grid button:where(.pantry-select-trigger),
-.bakery-shift-grid input[type="number"] {
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 0.84rem;
-  font-variant-numeric: tabular-nums;
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
-}
-.bakery-shift-grid button:where(.pantry-select-trigger):hover:not(:disabled),
-.bakery-shift-grid input[type="number"]:hover:not(:disabled) {
-  border-color: var(--ink-3);
-}
-.bakery-shift-grid button:where(.pantry-select-trigger):focus-visible,
-.bakery-shift-grid input[type="number"]:focus-visible {
-  outline: 2px solid var(--pantry-link);
-  outline-offset: 1px;
-}
-.bakery-shift-submit {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 18px;
-  border-radius: 9999px;
-  background: var(--pantry-primary);
-  color: var(--pantry-on-primary);
-  font-size: 0.88rem;
-  font-weight: 600;
-  justify-content: center;
-}
-.bakery-shift-submit:hover:not(:disabled) {
-  background: var(--pantry-primary-hover);
-}
-.bakery-shift-status {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.bakery-shift-status:empty {
-  display: none;
-}
-.bakery-shift-notes {
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--hairline, var(--border));
-  background: color-mix(in srgb, var(--ground) 50%, var(--paper));
-}
-.bakery-shift-notes p {
-  margin: 0;
-  font-size: 0.76rem;
-  line-height: 1.45;
   color: var(--ink-2);
 }
 
@@ -1635,7 +1459,7 @@
 .shift-evidence-table td,
 .production-table-card td {
   padding: 8px;
-  border-bottom: 1px solid var(--hairline, var(--border));
+  border-bottom: 1px solid var(--border);
   vertical-align: middle;
   overflow-wrap: break-word;
 }
@@ -1665,7 +1489,7 @@
 .production-table-footer {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid var(--hairline, var(--border));
+  border-top: 1px solid var(--border);
   display: flex;
   justify-content: flex-start;
 }

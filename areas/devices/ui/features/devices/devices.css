@@ -28,7 +28,7 @@
 }
 
 .devices-segment button:not(:where(.pantry-select-trigger)) {
-  min-height: 38px;
+  min-height: 34px;
   padding: 0 14px;
   border: 0;
   border-radius: 9999px;
@@ -185,29 +185,6 @@
   font-size: 13px;
 }
 
-.devices-none {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  padding: 28px;
-  border-radius: var(--pantry-radius-card);
-  color: var(--ink-2);
-  background: var(--paper);
-  box-shadow: var(--pantry-shadow-card);
-}
-
-.devices-none p {
-  margin: 0;
-}
-
-.devices-empty-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 16px;
-}
-
-.devices-empty-links a,
 .devices-manage,
 .devices-manage-note a {
   color: var(--pantry-link);
@@ -244,6 +221,7 @@
 
 .devices-facts dd {
   margin: 0;
+  font-size: 14px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -370,6 +348,11 @@
   color: var(--ink-2);
 }
 
+/* A button of a section is as wide as its label, not as wide as the drawer. */
+.devices-section > button.pantry-button {
+  justify-self: start;
+}
+
 .devices-section .devices-panel-actions {
   justify-content: flex-start;
 }
@@ -407,7 +390,8 @@
 
 .devices-time {
   flex: none;
-  width: 104px;
+  width: 124px;
+  white-space: nowrap;
   color: var(--pantry-ink-subtle);
   font-size: 13px;
 }
