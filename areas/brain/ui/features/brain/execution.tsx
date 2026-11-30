@@ -432,13 +432,21 @@ function CaseRow(props: {
       onClick={props.onOpen.bind(null, entry.caseId)}
     >
       <Icon className="brain-case-icon" size={16} aria-hidden="true" />
-      <span className="brain-case-main">
-        <span className="brain-case-title">{originLabel(entry.origin)}</span>
-        {/* The end of the identity tells two Cases of one origin apart. */}
-        <code className="brain-case-id" title={entry.caseId}>
-          …{entry.caseId.slice(-8)}
-        </code>
-      </span>
+      {entry.title === null ? (
+        <span className="brain-case-main">
+          <span className="brain-case-title">{originLabel(entry.origin)}</span>
+          {/* With no title that this reader may see, the end of the identity
+              tells two Cases of one origin apart. */}
+          <code className="brain-case-id" title={entry.caseId}>
+            …{entry.caseId.slice(-8)}
+          </code>
+        </span>
+      ) : (
+        <span className="brain-case-main">
+          <span className="brain-case-title">{entry.title}</span>
+          <span className="brain-case-origin">{originLabel(entry.origin)}</span>
+        </span>
+      )}
       <time
         className="brain-case-time"
         dateTime={new Date(entry.filedAt).toISOString()}

@@ -9,11 +9,11 @@ import { readConversationCaseId } from "@purin-labs/conversation/chat/conversati
 import { assertNever } from "@purin-labs/std";
 
 import {
-  listCaseExecutionCases,
   readCaseExecutionNodeDetail,
   readCaseExecutionPage,
   type CaseExecutionReadError,
 } from "../../case-execution/access";
+import { listNamedCaseExecutionCases } from "../../case-execution/case-names";
 import {
   readCaseTimelineDay,
   readScheduleRunsDay,
@@ -159,7 +159,7 @@ export async function handleCaseExecutionRoute(
   try {
     switch (route.operation) {
       case "cases": {
-        const cases = await listCaseExecutionCases(env, scope);
+        const cases = await listNamedCaseExecutionCases(env, scope);
         return cases.ok
           ? controlJson({ ok: true, cases: cases.value })
           : readError(cases.error);

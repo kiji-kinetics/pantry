@@ -92,19 +92,23 @@ type Cursor = Readonly<{ basis: string }> &
   );
 
 /**
+/** A Case of the list before its name is read: `case-names.ts` adds the title. */
+export type ListedCase = Omit<CaseExecutionCaseRef, "title">;
+
+/**
  * The Cases this person may know of, newest first, for the list that links to
  * each Case's execution: a chat the person can open, and each other Case of
- * the Organisation, whatever its Project (Plan 27C). A Case is named by its
- * identity, its origin and the time it was filed. Its title and its content
- * belong to its own records, and a Case from a private source shows them
- * only to its people.
+ * the Organisation, whatever its Project (Plan 27C). This read gives the
+ * identity of a Case, its origin and the time it was filed. Its title passes
+ * its own checks in `case-names.ts`, and its content belongs to its own
+ * records: a Case from a private source shows them only to its people.
  */
 export async function listCaseExecutionCases(
   env: Env,
   scope: ConversationScope,
   /** Only these Cases, when given; the newest Cases otherwise. */
   only?: readonly string[],
-): Promise<Result<readonly CaseExecutionCaseRef[], CaseExecutionReadError>> {
+): Promise<Result<readonly ListedCase[], CaseExecutionReadError>> {
   const viewer = await resolveMemoryViewer(env, scope);
   if (viewer === null) return failure("case_execution_not_found");
   if (only !== undefined && only.length === 0) return { ok: true, value: [] };
@@ -134,7 +138,7 @@ export async function listCaseExecutionCases(
       only === undefined ? MAX_CASE_EXECUTION_CASES : only.length,
     )
     .all<Record<string, unknown>>();
-  const cases: CaseExecutionCaseRef[] = [];
+  const cases: ListedCase[] = [];
   for (const row of rows.results)
     if (
       typeof row.case_id === "string" &&

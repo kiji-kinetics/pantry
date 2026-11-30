@@ -369,7 +369,7 @@ export function originLabel(origin: string): string {
 }
 
 export function caseLabel(entry: CaseExecutionCaseRef): string {
-  return `${originLabel(entry.origin)} case`;
+  return entry.title ?? `${originLabel(entry.origin)} case`;
 }
 
 /** The facts of an open node, as label and value pairs for its detail. */

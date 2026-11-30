@@ -8,7 +8,10 @@ import {
   type ConversationId,
 } from "@purin-labs/control-api";
 import { isRecord } from "@purin-labs/std";
-import type { CaseTimelineCase } from "@purin-labs/control-api";
+import type {
+  CaseExecutionCaseRef,
+  CaseTimelineCase,
+} from "@purin-labs/control-api";
 
 import { saveConversation } from "@purin-labs/conversation/chat/store";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
@@ -21,7 +24,7 @@ import {
   postJson,
   type Member,
 } from "./memory-support";
-import { readCaseTimeline } from "./case-execution-support";
+import { listExecutionCases, readCaseTimeline } from "./case-execution-support";
 import { network } from "./network";
 import {
   offeredToolNames,
@@ -194,6 +197,12 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
   expect(adminBefore.map((event) => event.caseId)).toContain(
     adminSideCase.sourceCaseId,
   );
+  // The Activity list names it too, with the same title.
+  const adminListBefore = await listOf(admin);
+  expect(
+    adminListBefore.find((entry) => entry.caseId === adminSideCase.caseId)
+      ?.title,
+  ).toBe(PROPOSALS[0].title);
 
   // 2. Denied: the source chat moves where the admin cannot read it. The
   // admin still reads Launch, but the admin's side Case closes.
@@ -231,6 +240,12 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
   expect(adminAfter.map((event) => event.caseId)).not.toContain(
     adminSideCase.sourceCaseId,
   );
+  // The Activity list keeps the Case with no title: its origin names it.
+  const adminListAfter = await listOf(admin);
+  expect(
+    adminListAfter.find((entry) => entry.caseId === adminSideCase.caseId),
+  ).toMatchObject({ title: null });
+  expect(JSON.stringify(adminListAfter)).not.toContain(PROPOSALS[0].title);
   const requestsBefore = recorded.requests.length;
   const message = await post(admin, paths.chat, {
     kind: "message",
@@ -275,6 +290,10 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
     title: PROPOSALS[1].title,
     sideCaseOf: ownerSideCase.sourceCaseId,
   });
+  const ownerList = await listOf(owner);
+  expect(
+    ownerList.find((entry) => entry.caseId === ownerSideCase.caseId)?.title,
+  ).toBe(PROPOSALS[1].title);
 
   task.meta.chatSideCaseFlow = {
     modelRequests: recorded.requests.length,
@@ -290,7 +309,19 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
     adminTimelineBeforeMove: adminBefore,
     adminTimelineAfterMove: adminAfter,
     ownerTimeline: ownerEvents,
+    adminListBeforeMove: adminListBefore,
+    adminListAfterMove: adminListAfter,
+    ownerList,
   };
+}
+
+/** The Activity list, as one person reads it. */
+async function listOf(
+  person: Member,
+): Promise<readonly CaseExecutionCaseRef[]> {
+  const read = await listExecutionCases(person.organisationId, person.session);
+  expect(read.status).toBe(200);
+  return read.cases ?? [];
 }
 
 /** The day's Activity timeline, as one person reads it. */

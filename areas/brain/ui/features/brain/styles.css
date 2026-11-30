@@ -1042,6 +1042,21 @@ a.brain-row:focus-visible,
   overflow-wrap: anywhere;
 }
 
+/* A Case with a title shows where it came from in a quiet word. */
+.brain-case-origin {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
+/* A long title stays on one line, so each row has one height. */
+.brain-case-main > .brain-case-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The list of Cases: one quiet row each, under the day it was filed. */
 .brain-activity-list {
   gap: var(--pantry-space-6);
