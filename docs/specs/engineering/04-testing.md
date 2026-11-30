@@ -366,7 +366,8 @@ not change. A branch reads the caches of its own runs and of `main`.
 `tests/e2e-shards.ts` splits the journeys of a run. It gives each file to the shard with
 the least work, and it reads the seconds of each long file from the journey index.
 `scripts/ci-scope.mjs` gives a shard about 100 seconds of journeys, with a maximum of
-eight shards.
+eight shards. `scripts/ci-stall-guard.sh` stops a shard that prints nothing for 240
+seconds, and the shard then runs one more time.
 
 The five long browser journeys take about 57 minutes with no graphics card. They are
 `oven-workspace-browser`, `two-cell-workspace-browser`, `chat-scheduled-browser`,

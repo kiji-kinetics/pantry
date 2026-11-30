@@ -293,14 +293,23 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ needs.scope.outputs.journey_shard_count || 8 }}
           # No file name runs every journey.
           JOURNEY_FILES: ${{ needs.scope.outputs.journey_files }}
-        # A shard that prints nothing for 10 minutes is stopped, with a list of
+        # A shard that prints nothing for 4 minutes is stopped, with a list of
         # the runner's processes (scripts/ci-stall-guard.sh). A shard prints a
-        # line each few seconds.
+        # line each few seconds; the longest silence of a good shard was 63 s.
+        # A stopped shard runs one more time: a shard stalled with no failed
+        # journey in runs 45107749694 and 46384319062, and passed after that.
         run: |
-          # shellcheck disable=SC2086
-          bash scripts/ci-stall-guard.sh 600 \
-            pnpm --filter @purin-labs/platform exec \
-            vitest run --config vitest.e2e.config.ts --shard="$SHARD" $JOURNEY_FILES
+          attempt() {
+            # shellcheck disable=SC2086
+            bash scripts/ci-stall-guard.sh 240 \
+              pnpm --filter @purin-labs/platform exec \
+              vitest run --config vitest.e2e.config.ts --shard="$SHARD" $JOURNEY_FILES
+          }
+          attempt && exit 0
+          status=$?
+          [ "$status" -eq 124 ] || exit "$status"
+          echo "::warning title=Stalled shard::The shard printed nothing for 240 seconds. It runs one more time."
+          attempt
 
   kitchen-long-not-run:
     # A visible line of the run. It proves nothing about the journeys.
