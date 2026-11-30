@@ -1188,7 +1188,7 @@ h2 {
   stroke-width: 1.5;
 }
 
-/* The main pane scrolls independently with its scrollbar at the screen edge. */
+/* The main pane scrolls independently of the sidebar and the chat. */
 .portal-main {
   width: 100%;
   min-width: 0;

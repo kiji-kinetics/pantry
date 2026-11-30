@@ -55,11 +55,18 @@
   grid-row: 1;
 }
 
+/* The page scrolls with no scroll bar: with the chat open, a bar stands in
+   the middle of the window, between the page and the chat. */
 .portal-shell-workspace > .portal-main {
   grid-column: 2;
   grid-row: 1 / -1;
   overflow-y: auto;
   overflow-anchor: none;
+  scrollbar-width: none;
+}
+
+.portal-shell-workspace > .portal-main::-webkit-scrollbar {
+  display: none;
 }
 
 .portal-shell-workspace .portal-logo-topbar {
