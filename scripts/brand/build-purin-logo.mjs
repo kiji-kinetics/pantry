@@ -10,15 +10,15 @@
 //         areas/integrations/server/control/routes/integrations/purin-icon.ts
 //                                                      the icon for the pages that the Worker serves
 //
-// The PNG and ICO files need `sharp`. No package declares it; pnpm hoists it
-// for another package. If it is missing, run with --no-png for the other
-// files; the PNG and ICO files in the icon pack then stay as they are.
+// The PNG and ICO files need `sharp` (see icon-pack.mjs). If it is missing, run
+// with --no-png for the other files; the PNG and ICO files in the icon pack
+// then stay as they are.
 
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import prettier from "prettier";
+import { writeIconPack } from "./icon-pack.mjs";
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -223,37 +223,6 @@ const tileBody = (id, scale, { radius = TILE_RADIUS, animated = false } = {}) =>
 const tile = (id, scale, options) =>
   svg(TILE_VIEW_BOX, tileBody(id, scale, options));
 
-async function loadSharp() {
-  try {
-    return createRequire(path.join(root, "node_modules/.pnpm/node_modules/_"))(
-      "sharp",
-    );
-  } catch {
-    throw new Error(
-      "sharp is not installed. Run `pnpm install`, or pass --no-png.",
-    );
-  }
-}
-
-/** An ICO file that holds PNG images. Each entry is at most 256 px wide. */
-function ico(images) {
-  const header = Buffer.alloc(6 + 16 * images.length);
-  header.writeUInt16LE(1, 2);
-  header.writeUInt16LE(images.length, 4);
-  let offset = header.length;
-  images.forEach(({ size, png }, index) => {
-    const entry = 6 + 16 * index;
-    header.writeUInt8(size % 256, entry);
-    header.writeUInt8(size % 256, entry + 1);
-    header.writeUInt16LE(1, entry + 4);
-    header.writeUInt16LE(32, entry + 6);
-    header.writeUInt32LE(png.length, entry + 8);
-    header.writeUInt32LE(offset, entry + 12);
-    offset += png.length;
-  });
-  return Buffer.concat([header, ...images.map((image) => image.png)]);
-}
-
 const written = [];
 async function save(file, data) {
   await mkdir(path.dirname(file), { recursive: true });
@@ -283,81 +252,15 @@ await save(
 /* ---------- icon pack ---------- */
 // Without `sharp` the PNG and ICO files cannot be made again, so they stay.
 if (withPng) await rm(packDir, { recursive: true, force: true });
-await save(path.join(packDir, "favicon.svg"), sources.favicon);
-const manifest = {
+await writeIconPack({
+  packDir,
   name: "Purin",
-  short_name: "Purin",
-  icons: [
-    {
-      src: "icon-192.png",
-      sizes: "192x192",
-      type: "image/png",
-      purpose: "any",
-    },
-    {
-      src: "icon-512.png",
-      sizes: "512x512",
-      type: "image/png",
-      purpose: "any",
-    },
-    {
-      src: "icon-maskable-192.png",
-      sizes: "192x192",
-      type: "image/png",
-      purpose: "maskable",
-    },
-    {
-      src: "icon-maskable-512.png",
-      sizes: "512x512",
-      type: "image/png",
-      purpose: "maskable",
-    },
-  ],
-  theme_color: COLOURS.cream,
-  background_color: COLOURS.cream,
-  display: "standalone",
-};
-await save(
-  path.join(packDir, "site.webmanifest"),
-  `${JSON.stringify(manifest, null, 2)}\n`,
-);
-if (withPng) {
-  const sharp = await loadSharp();
-  const png = (source, size) =>
-    sharp(Buffer.from(source), { density: Math.max(72, (72 * size * 2) / BOX) })
-      .resize(size, size)
-      .png({ compressionLevel: 9 })
-      .toBuffer();
-  const faviconSizes = [16, 32, 48];
-  const favicons = await Promise.all(
-    faviconSizes.map(async (size) => ({
-      size,
-      png: await png(sources.favicon, size),
-    })),
-  );
-  for (const { size, png: data } of favicons)
-    await save(path.join(packDir, `favicon-${size}.png`), data);
-  await save(path.join(packDir, "favicon.ico"), ico(favicons));
-  await save(
-    path.join(packDir, "apple-touch-icon.png"),
-    await png(sources.touch, 180),
-  );
-  for (const size of [192, 512, 1024])
-    await save(
-      path.join(packDir, `icon-${size}.png`),
-      await png(sources.icon, size),
-    );
-  for (const size of [192, 512])
-    await save(
-      path.join(packDir, `icon-maskable-${size}.png`),
-      await png(sources.maskable, size),
-    );
-  for (const size of [64, 128, 256, 512, 1024])
-    await save(
-      path.join(packDir, `mark-${size}.png`),
-      await png(sources.mark, size),
-    );
-}
+  sources,
+  ground: COLOURS.cream,
+  box: BOX,
+  save,
+  withPng,
+});
 
 /* ---------- Portal component data ---------- */
 const generated =
