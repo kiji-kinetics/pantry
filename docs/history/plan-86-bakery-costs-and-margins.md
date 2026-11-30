@@ -304,7 +304,9 @@ consumption tax.
 
 ## Google Sheets sync (2026-11-25; ported to dev 2026-11-30)
 
-Status: **built on dev, not released.** KIT-04 describes it.
+Status: **in production since 2026-11-30 10:26 UTC** (`pantry` `74a1fd46`, a narrow
+release). KIT-04 describes it. Open: the Google Sheets API of the OAuth project
+(item 5); until it is on, each Sheets action fails with an error from Google.
 
 1. **What the operator gets.** An Organisation with an active `google_drive`
    (`drive.file`) connection creates a live 6-tab Google Sheet (`Assumptions`, `Menu`,

@@ -657,6 +657,8 @@ Two faults stayed after step 13. They were fixed on 2026-11-30:
   `verify-recording-rehearsal-browser.js` waits for the scene and fails if it is
   not ready. Before the fix, the scene did not load in the 240 s wait. After the
   fix, the journey passed in 10.9 s.
+- Both fixes are in production since 2026-11-30 10:26 UTC (`pantry` `74a1fd46`,
+  a narrow release).
 
 ### Step 14 — A journey index and a wider ratchet (F6, F7)
 
