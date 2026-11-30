@@ -1490,16 +1490,23 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   pointer-events: none;
 }
 .workflow-scene-label {
-  padding: 3px 7px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  box-sizing: border-box;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+  border-radius: 999px;
+  background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 14%, transparent);
+  box-shadow:
+    0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent),
+    0 4px 14px -6px color-mix(in srgb, var(--ink) 28%, transparent);
   font-size: 11px;
+  font-weight: 500;
   line-height: 1.35;
   white-space: pre;
   text-align: center;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 .workflow-scene-label[data-kind] {
   display: flex;
@@ -1508,14 +1515,17 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   gap: 1px;
   white-space: nowrap;
 }
-.workflow-scene-label:is([data-kind="batch"], [data-kind="worker"]) {
-  padding: 2px 7px;
-  border-radius: 999px;
+/* A label with a detail line is a small card, read left to right. */
+.workflow-scene-label[data-kind]:has(.workflow-scene-label-line) {
+  align-items: flex-start;
+  padding: 5px 10px 6px;
+  border-radius: 10px;
+  text-align: left;
 }
 .workflow-scene-label-title {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-weight: 600;
 }
 .workflow-scene-label-badge {
@@ -1523,18 +1533,23 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   place-items: center;
   min-width: 15px;
   height: 15px;
+  margin-left: -4px;
   padding-inline: 3px;
-  border-radius: 4px;
-  background: var(--surface);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink-2);
   font-size: 10px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .workflow-scene-label-status {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.workflow-scene-label-status[data-state="idle"] {
+  display: none;
 }
 .workflow-scene-label-status[data-state="running"] {
   background: var(--ok-text);
@@ -1548,27 +1563,52 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
 .workflow-scene-label-swatch {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+}
+.workflow-scene-label-swatch + .workflow-scene-label-swatch {
+  margin-left: 2px;
 }
 .workflow-scene-label-swatch::before {
   content: "";
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--swatch);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
 }
 .workflow-scene-label-line {
   color: var(--ink-2);
   font-weight: 400;
 }
-.workflow-scene-label[data-hovered="true"] {
-  border-color: var(--ink-2);
+.workflow-scene-label:is(
+  [data-kind="station"],
+  [data-kind="batch"],
+  [data-kind="worker"]
+) {
+  pointer-events: auto;
+  cursor: pointer;
 }
-/* One selection colour across labels, the 3D outline and the floor plan. */
+.workflow-scene-label:is([data-hovered="true"], :hover) {
+  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+/* What belongs to the selection, such as the station of a selected batch. */
+.workflow-scene-label[data-related="true"] {
+  border-color: var(--spatial-selected, var(--pantry-accent));
+  box-shadow:
+    0 0 0 1px var(--spatial-selected, var(--pantry-accent)),
+    0 4px 14px -6px color-mix(in srgb, var(--ink) 28%, transparent);
+}
+/* A selected object reads as one dark chip: no ring, no extra box. */
 .workflow-scene-label[data-selected="true"] {
-  border-color: transparent;
-  outline: 2px solid var(--spatial-selected, #2563eb);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.workflow-scene-label[data-selected="true"] .workflow-scene-label-line {
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
+}
+.workflow-scene-label[data-selected="true"] .workflow-scene-label-badge {
+  background: color-mix(in srgb, var(--paper) 18%, transparent);
+  color: var(--paper);
 }
 /* A label moved off its anchor keeps a short leader back to it. */
 .workflow-scene-label[data-leader="true"]::before,
@@ -1576,7 +1616,8 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   content: "";
   position: absolute;
   pointer-events: none;
-  background: var(--ink-2);
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+  z-index: -1;
 }
 .workflow-scene-label[data-leader="true"]::before {
   left: var(--leader-x);

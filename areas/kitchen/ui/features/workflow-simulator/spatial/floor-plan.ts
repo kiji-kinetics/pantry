@@ -1363,7 +1363,7 @@ export class FloorPlan<Selection> {
     originalOutline.computeLineDistances();
     originalOutline.renderOrder = 9;
     this.scene.add(originalOutline);
-    const outline = new THREE.Box3Helper(new THREE.Box3(), 0x2563eb);
+    const outline = new THREE.Box3Helper(new THREE.Box3(), 0xb86a1f);
     this.scene.add(outline);
     for (const material of outlineMaterials(outline))
       material.depthTest = false;
@@ -1611,6 +1611,7 @@ export class FloorPlan<Selection> {
   }
 
   private updateSelection(): void {
+    const selectedColor = themeColor(this.svg, "--spatial-selected", 0xb86a1f);
     this.room.dataset.selected = String(
       this.selectedIds().includes("room-boundary"),
     );
@@ -1650,7 +1651,11 @@ export class FloorPlan<Selection> {
       for (const material of outlineMaterials(control.outline)) {
         if (material instanceof THREE.LineBasicMaterial)
           material.color.set(
-            blocked ? 0xd92d20 : selected ? 0x2563eb : 0x93c5fd,
+            blocked
+              ? 0xd92d20
+              : selected
+                ? selectedColor
+                : selectedColor.clone().lerp(new THREE.Color(0xffffff), 0.45),
           );
       }
       if (selected) {
@@ -1946,4 +1951,36 @@ function outlineMaterials(
   return Array.isArray(outline.material)
     ? outline.material
     : [outline.material];
+}
+
+const themeColors = new Map<string, THREE.Color>();
+
+/**
+ * A theme colour for the 3D lines, so that the outline matches the labels
+ * and the plan. A canvas pixel converts any CSS colour, oklch included.
+ */
+function themeColor(
+  element: Element,
+  property: string,
+  fallback: number,
+): THREE.Color {
+  const value = getComputedStyle(element).getPropertyValue(property).trim();
+  if (value === "") return new THREE.Color(fallback);
+  const known = themeColors.get(value);
+  if (known !== undefined) return known;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d");
+  if (context === null) return new THREE.Color(fallback);
+  context.fillStyle = value;
+  context.fillRect(0, 0, 1, 1);
+  const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data;
+  const color = new THREE.Color().setRGB(
+    red / 255,
+    green / 255,
+    blue / 255,
+    THREE.SRGBColorSpace,
+  );
+  themeColors.set(value, color);
+  return color;
 }

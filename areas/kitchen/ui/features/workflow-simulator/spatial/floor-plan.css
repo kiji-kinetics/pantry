@@ -1,11 +1,11 @@
 /* Selection and fit colours, shared with details hosted outside the plan. */
 .spatial-workspace,
 .spatial-inspector-content {
-  --spatial-selected: #2563eb;
+  --spatial-selected: var(--pantry-accent, #b86a1f);
   --spatial-blocked: #b42318;
 }
 [data-portal-theme="dark"] :is(.spatial-workspace, .spatial-inspector-content) {
-  --spatial-selected: #93c5fd;
+  --spatial-selected: var(--pantry-accent, #e0a05a);
   --spatial-blocked: #fca5a5;
 }
 .spatial-workspace {

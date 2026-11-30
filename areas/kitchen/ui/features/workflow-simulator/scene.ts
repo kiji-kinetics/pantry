@@ -22,7 +22,7 @@ import {
   layoutMotionActive,
   layoutMotionResizing,
 } from "@purin-labs/ui/layout-motion";
-import { machineAttention, machineSummary } from "@purin-labs/production-simulation/simulator/demo";
+import { machineAttention } from "@purin-labs/production-simulation/simulator/demo";
 import { selectionContext, type Selection } from "@purin-labs/production-simulation/simulator/selection";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -88,6 +88,7 @@ import {
 } from "./oven-visual";
 import {
   batchAt,
+  clock,
   describe,
   doorAt,
   machineAt,
@@ -95,6 +96,7 @@ import {
   stationLabel,
   stations,
   subscribeVitrineRushPreset,
+  type Batch,
   type BatchSnapshot,
   type Process,
   type Run,
@@ -239,6 +241,8 @@ export class BakeryScene {
   private frame: SceneFrame;
   private pointer: { x: number; y: number } | null = null;
   private hovered: Selection | null = null;
+  /** The object that each scene label selects when it is clicked. */
+  private labelTargets = new WeakMap<HTMLElement, Selection>();
   private hoverPoint: { x: number; y: number } | null = null;
   private hoverFrame = 0;
   private cameraMoved = false;
@@ -391,6 +395,7 @@ export class BakeryScene {
     );
     this.floorPlan.setGizmoTarget(this.activeGizmoId);
     this.labels.domElement.className = "workflow-scene-labels";
+    this.labels.domElement.addEventListener("click", this.pickLabel);
     this.labels.domElement.setAttribute("aria-hidden", "true");
     this.floorPlan.viewport.append(this.labels.domElement);
     this.render = this.render.bind(this);
@@ -920,27 +925,45 @@ export class BakeryScene {
     }
     this.floorPlan.setActors(actors);
   }
+  /** A click on a label selects its object, as a click on the object does. */
+  private readonly pickLabel = (event: MouseEvent): void => {
+    if (!(event.target instanceof Element)) return;
+    const label = event.target.closest<HTMLElement>(".workflow-scene-label");
+    const target = label === null ? undefined : this.labelTargets.get(label);
+    if (target === undefined) return;
+    event.stopPropagation();
+    this.stationDeselected = false;
+    this.select(target, "unchanged");
+  };
   /**
-   * Labels stay short until something needs attention, the object is
-   * selected or hovered, or the viewer asks for every detail.
+   * Labels stay one short line. A click on a label selects its object, and
+   * the selected label opens to a few details; the objects that belong to
+   * the selection keep their full name. "All" opens every label.
    */
   private updateLabels(): void {
     const { run, time } = this.frame;
     const mode = this.frame.labels ?? "auto";
     const context = selectionContext(run, this.frame.selection, time);
     const hovered = this.hovered;
+    const chosen = this.frame.selection;
+    this.labelTargets = new WeakMap();
     for (const [index, item] of stations.entries()) {
       const label = this.stationLabels.get(item.id);
       if (label === undefined) continue;
-      const selected = this.selectedStation(item.id);
+      const exact =
+        !this.stationDeselected &&
+        chosen.kind === "station" &&
+        chosen.id === item.id;
+      const related = !exact && this.selectedStation(item.id);
       const hover = hovered?.kind === "station" && hovered.id === item.id;
-      const full = mode === "all" || selected || hover;
+      const full = mode === "all" || exact;
       const attention =
         mode === "auto" ? machineAttention(run, item.id, time) : null;
-      label.visible = full || mode === "auto";
+      label.visible = full || related || mode === "auto";
       let lines: readonly string[] = [];
-      if (full) lines = machineSummary(run, item.id, time).split("\n");
+      if (full) lines = stationLines(run, item.id, time);
       else if (attention !== null) lines = [attention];
+      this.labelTargets.set(label.element, { kind: "station", id: item.id });
       setLabelContent(label, {
         kind: "station",
         badge: String(index + 1),
@@ -948,10 +971,11 @@ export class BakeryScene {
         swatches: [],
         status: machineAt(run, item.id, time).state,
         lines,
-        selected,
+        selected: exact,
+        related,
         hovered: hover,
-        priority: labelPriority(selected, hover, attention !== null, 3),
-        required: full || attention !== null,
+        priority: labelPriority(exact || related, hover, attention !== null, 3),
+        required: full || related || attention !== null,
       });
     }
     const groups: BatchLabelGroup[] = [];
@@ -960,32 +984,30 @@ export class BakeryScene {
         batch = run.batches[i];
       label.visible = false;
       if (batch === undefined || !marker?.root.visible) continue;
-      const selected = context.batch?.id === batch.id;
+      const exact = chosen.kind === "batch" && chosen.id === batch.id;
+      const related = !exact && context.batch?.id === batch.id;
       const hover = hovered?.kind === "batch" && hovered.id === batch.id;
       const snapshot = batchAt(run, batch, time);
       const moving =
         snapshot.kind === "transfer" &&
         time >= snapshot.pickup &&
         time < snapshot.loadedEnd;
-      const full = mode === "all" || selected || hover;
-      if (full || (moving && mode === "auto")) {
+      const full = mode === "all" || exact;
+      this.labelTargets.set(label.element, { kind: "batch", id: batch.id });
+      if (full || related || (moving && mode === "auto")) {
         label.visible = true;
-        const batchLines = full
-          ? snapshot.kind === "process"
-            ? [describe(snapshot), plan61ASubstepAt(snapshot, time).shortLabel]
-            : [describe(snapshot)]
-          : [];
         setLabelContent(label, {
           kind: "batch",
           badge: null,
           title: "",
           swatches: [{ color: paletteColor(i), text: workName(run, batch.id) }],
           status: null,
-          lines: batchLines,
-          selected,
+          lines: full ? batchLines(run, batch, snapshot, time) : [],
+          selected: exact,
+          related,
           hovered: hover,
-          priority: labelPriority(selected, hover, false, 4),
-          required: full,
+          priority: labelPriority(exact || related, hover, false, 4),
+          required: full || related,
         });
         continue;
       }
@@ -1011,6 +1033,7 @@ export class BakeryScene {
         status: null,
         lines: [],
         selected: false,
+        related: false,
         hovered: false,
         priority: 4,
         required: false,
@@ -1022,20 +1045,15 @@ export class BakeryScene {
         label.visible = false;
         continue;
       }
-      const selected = context.resource?.id === resource.id;
+      const exact = chosen.kind === "resource" && chosen.id === resource.id;
+      const related = !exact && context.resource?.id === resource.id;
       const hover = hovered?.kind === "resource" && hovered.id === resource.id;
-      const full = mode === "all" || selected || hover;
-      label.visible = full || mode === "auto";
-      const activeWorkerProcess = full
-        ? run.intervals.find(
-            (iv): iv is Process =>
-              iv.kind === "process" &&
-              iv.attended &&
-              iv.executor === resource.id &&
-              time >= (iv.start === 0 ? 0 : iv.arrival) &&
-              time < iv.end,
-          )
-        : undefined;
+      const full = mode === "all" || exact;
+      label.visible = full || related || mode === "auto";
+      this.labelTargets.set(label.element, {
+        kind: "resource",
+        id: resource.id,
+      });
       setLabelContent(label, {
         kind: "worker",
         badge: null,
@@ -1043,18 +1061,19 @@ export class BakeryScene {
         swatches: [
           {
             color: paletteColor(i + 1),
-            text: full ? resource.name : initials(resource.name),
+            text:
+              full || related || hover
+                ? resource.name
+                : initials(resource.name),
           },
         ],
         status: null,
-        lines:
-          activeWorkerProcess !== undefined
-            ? [plan61ASubstepAt(activeWorkerProcess, time).shortLabel]
-            : [],
-        selected,
+        lines: full ? workerLines(run, resource.id, time) : [],
+        selected: exact,
+        related,
         hovered: hover,
-        priority: labelPriority(selected, hover, false, 5),
-        required: full,
+        priority: labelPriority(exact || related, hover, false, 5),
+        required: full || related,
       });
     }
     for (const [ci, label] of this.customerLabels.entries()) {
@@ -1080,6 +1099,7 @@ export class BakeryScene {
         status: null,
         lines: full ? [state.statusText] : [],
         selected: false,
+        related: false,
         hovered: false,
         priority: 6,
         required: full,
@@ -1845,6 +1865,7 @@ export class BakeryScene {
       { capture: true },
     );
     this.renderer.domElement.removeEventListener("pointerup", this.pick);
+    this.labels.domElement.removeEventListener("click", this.pickLabel);
     this.renderer.domElement.removeEventListener(
       "pointermove",
       this.pointerMove,
@@ -2929,4 +2950,44 @@ function disposeObjects(root: THREE.Object3D): void {
     }
   }
   for (const item of [...geometries, ...materials, ...textures]) item.dispose();
+}
+
+/** A station label's detail: what it holds, and a queue only when one waits. */
+function stationLines(run: Run, id: StationId, time: number): string[] {
+  const status = machineAt(run, id, time);
+  const lines: string[] = [];
+  if (status.occupants.length > 0)
+    lines.push(`Batch ${status.occupants.join(", ")}`);
+  if (status.queue.length > 0) lines.push(`${status.queue.length} waiting`);
+  if (lines.length === 0)
+    lines.push(status.state === "fault" ? "Fault" : "Free");
+  return lines;
+}
+
+/** An open batch label: its step, its size and when it finishes. */
+function batchLines(
+  run: Run,
+  batch: Batch,
+  snapshot: BatchSnapshot,
+  time: number,
+): string[] {
+  const lines = [describe(snapshot)];
+  if (snapshot.kind === "process")
+    lines.push(plan61ASubstepAt(snapshot, time).shortLabel);
+  lines.push(`${batch.quantity} pieces · due ${clock(batch.deadline)}`);
+  return lines;
+}
+
+/** An open worker label: the task in hand, or that the worker is free. */
+function workerLines(run: Run, resource: string, time: number): string[] {
+  const task = run.intervals.find(
+    (iv): iv is Process =>
+      iv.kind === "process" &&
+      iv.attended &&
+      iv.executor === resource &&
+      time >= (iv.start === 0 ? 0 : iv.arrival) &&
+      time < iv.end,
+  );
+  if (task === undefined) return ["Free"];
+  return [describe(task), plan61ASubstepAt(task, time).shortLabel];
 }
