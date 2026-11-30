@@ -39,15 +39,16 @@ import {
   digestHistoricalContextBundle,
   type TurnMemoryReader,
 } from "@purin-labs/agent/context/assembly/index";
-import { prepareTurnContext } from "@purin-labs/agent/context/turn-context";
+import {
+  BACKGROUND_MEMORY_DEADLINE_MS,
+  prepareTurnContext,
+} from "@purin-labs/agent/context/turn-context";
 import {
   createTurnMemoryReader,
   TURN_MEMORY_PAGE,
   type TurnMemoryDestination,
 } from "@purin-labs/area-brain/server/memory/access";
-import {
-  turnMemoryReaderWithoutSubjects,
-} from "@purin-labs/area-brain-contract/server/memory/turn-memory";
+import { turnMemoryReaderWithoutSubjects } from "@purin-labs/area-brain-contract/server/memory/turn-memory";
 import {
   parseAssignmentId,
   parseSessionId,
@@ -326,6 +327,13 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     memoryReader: TurnMemoryReader,
     /** The assignment and Session the context is for, when not the first. */
     turn?: Readonly<{ assignmentId: AssignmentId; sessionId: SessionId }>,
+    /**
+     * "background" gives the read the long wait of a mail turn, so that a slow
+     * runner does not turn what a read finds into a missed deadline (a CI run
+     * of 30 November 2026 missed the 250 ms wait). "interactive" keeps the
+     * product's short wait, for the cases that prove the deadline.
+     */
+    wait: "interactive" | "background" = "background",
   ) => {
     const identities = await deriveDirectCaseIdentities(
       initialConversationCaseIdentity(authorScope, conversationId),
@@ -368,6 +376,9 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
       now: Date.now(),
       tailReader: caseActor.value,
       memoryReader,
+      ...(wait === "background"
+        ? { memoryDeadlineMs: BACKGROUND_MEMORY_DEADLINE_MS }
+        : {}),
     });
   };
   const assemble = async (
@@ -375,8 +386,15 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     conversationId: ConversationId,
     memoryReader: TurnMemoryReader,
     turn?: Parameters<typeof prepare>[3],
+    wait?: Parameters<typeof prepare>[4],
   ) => {
-    const prepared = await prepare(person, conversationId, memoryReader, turn);
+    const prepared = await prepare(
+      person,
+      conversationId,
+      memoryReader,
+      turn,
+      wait,
+    );
     if (!prepared.ok) throw new Error(prepared.error.code);
     return prepared.value.context;
   };
@@ -555,12 +573,18 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   // a finding that nothing applies, and the model is told so. The late result
   // changes nothing.
   const real = reader(author, privateConversationId);
-  const late = await assemble(author, privateConversationId, {
-    read: async (request) => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      return real.read(request);
+  const late = await assemble(
+    author,
+    privateConversationId,
+    {
+      read: async (request) => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        return real.read(request);
+      },
     },
-  });
+    undefined,
+    "interactive",
+  );
   expect(late.bundle.memory).toEqual({
     kind: "unavailable",
     reason: "deadline",
@@ -735,9 +759,10 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   // records the context of each run, with what the prompt carried. The runs
   // below are recorded that way in the Session of each chat's own assignment.
   const chatTurnOf = async (conversationId: ConversationId) => {
-    const row = await fixtureDatabase().prepare(
-      "SELECT case_id FROM portal_conversation WHERE organisation_id = ? AND conversation_id = ?",
-    )
+    const row = await fixtureDatabase()
+      .prepare(
+        "SELECT case_id FROM portal_conversation WHERE organisation_id = ? AND conversation_id = ?",
+      )
       .bind(organisationId, conversationId)
       .first<{ case_id: string }>();
     if (row === null) throw new Error("chat Case missing");
@@ -818,6 +843,7 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
       },
     },
     privateChat,
+    "interactive",
   );
   const secondRun = await assemble(
     author,
