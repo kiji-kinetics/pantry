@@ -450,7 +450,8 @@ part B.
   - The line reached Workers Logs some minutes late: a read right after the turn
     found none. A search over a full week finds no line at all, so do not use a
     long search as proof that a request did not happen.
-  - Two gaps, fixed on `dev` on 2026-11-30 and not deployed: the Platform logged no
+  - Two gaps, fixed and released on 2026-11-30 (`pantry` `8b964b09`, `dev`
+    `41eee9bf`): the Platform logged no
     status of a failed model request, and it did not see a Gemini 402 as a spent
     allowance, because Pi gives the Gemini error as JSON and not as text that
     starts with "402". The Session now keeps the HTTP status of the answer, any
