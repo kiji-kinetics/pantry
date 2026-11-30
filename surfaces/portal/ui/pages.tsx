@@ -703,10 +703,12 @@ function todayBlocks(page: PageContext): TodayBlocks {
   return {
     bake: (
       <React.Suspense fallback={null}>
-        <TodayBakes
-          organisationId={organisationId}
-          bakesHref={pageHref("bakes")}
-        />
+        <ProductPhotosProvider organisationId={organisationId}>
+          <TodayBakes
+            organisationId={organisationId}
+            bakesHref={pageHref("bakes")}
+          />
+        </ProductPhotosProvider>
       </React.Suspense>
     ),
     order: (

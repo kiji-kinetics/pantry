@@ -1,3 +1,4 @@
+import { ProductThumb } from "./product-thumb";
 import React from "react";
 
 import { Button, ButtonLink } from "./button";
@@ -20,6 +21,8 @@ export type WorkListAction =
 export type WorkListRow = Readonly<{
   id: string;
   title: string;
+  /** The photo of the row's product, when the row is about one. */
+  image?: string | undefined;
   note: string | null;
   /** The one number of the row, with its unit when it has one. */
   amount: string | null;
@@ -94,12 +97,21 @@ function renderWorkListContent(
         )}
       </p>
     );
-  return <ul className="work-list-rows">{content.rows.map(renderRow)}</ul>;
+  // When one row has a photo, each row has a picture, so the names line up.
+  const pictures = content.rows.some((row) => row.image !== undefined);
+  return (
+    <ul className="work-list-rows">
+      {content.rows.map((row) => renderRow(row, pictures))}
+    </ul>
+  );
 }
 
-function renderRow(row: WorkListRow): React.ReactNode {
+function renderRow(row: WorkListRow, pictures: boolean): React.ReactNode {
   return (
     <li key={row.id} data-quiet={row.quiet}>
+      {pictures ? (
+        <ProductThumb title={row.title} imageUrl={row.image} size="row" />
+      ) : null}
       <div className="work-list-main">
         <strong>{row.title}</strong>
         {row.note === null ? null : <span>{row.note}</span>}

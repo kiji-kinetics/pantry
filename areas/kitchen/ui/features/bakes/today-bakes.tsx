@@ -1,3 +1,7 @@
+import {
+  usePagePhotos,
+  type ProductPhotoIndex,
+} from "@purin-labs/ui/product-photos";
 import React from "react";
 import type {
   BakeBoard,
@@ -38,6 +42,7 @@ export function TodayBakes(
   props: Readonly<{ organisationId: string; bakesHref: string }>,
 ): React.ReactNode {
   const { organisationId, bakesHref } = props;
+  const photos = usePagePhotos();
   const read = React.useCallback(
     (signal: AbortSignal) => readBakes(organisationId, signal),
     [organisationId],
@@ -59,7 +64,7 @@ export function TodayBakes(
   return (
     <WorkList
       title="Bake"
-      content={bakeContent(loaded, bakesHref, approval)}
+      content={bakeContent(loaded, bakesHref, approval, photos)}
       empty="No product has a stock level."
       emptyAction={{ label: "Set stock levels", to: bakesHref }}
     />
@@ -70,12 +75,13 @@ function bakeContent(
   loaded: ReturnType<typeof useLatestRead<BakeBoard>>["read"],
   bakesHref: string,
   approval: Approval,
+  photos: ProductPhotoIndex,
 ): WorkListContent {
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
   return {
     kind: "ready",
-    rows: bakeRows(loaded.value, bakesHref, approval),
+    rows: bakeRows(loaded.value, bakesHref, approval, photos),
   };
 }
 
@@ -84,6 +90,7 @@ function bakeRows(
   board: BakeBoard,
   bakesHref: string,
   approval: Approval,
+  photos: ProductPhotoIndex,
 ): readonly WorkListRow[] {
   const active = new Map<string, BakeProposalView>();
   for (const proposal of board.proposals) {
@@ -92,9 +99,11 @@ function bakeRows(
   }
   const rows = board.levels.map((level) => {
     const proposal = active.get(level.inventoryItemId);
-    return proposal === undefined
-      ? levelRow(level, bakesHref)
-      : proposalRow(proposal, board, bakesHref, approval);
+    const row =
+      proposal === undefined
+        ? levelRow(level, bakesHref)
+        : proposalRow(proposal, board, bakesHref, approval);
+    return { ...row, image: photos.byInventoryItem.get(level.inventoryItemId) };
   });
   return [
     ...rows.filter((row) => !row.quiet),

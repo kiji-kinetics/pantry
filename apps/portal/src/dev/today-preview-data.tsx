@@ -1,3 +1,7 @@
+import {
+  ProductPhotosIndexProvider,
+  type ProductPhotoIndex,
+} from "@purin-labs/ui/product-photos";
 import React from "react";
 import {
   HomePage,
@@ -445,10 +449,12 @@ export function TodayPreviewPage(props: {
         operationsOnPage={true}
         blocks={{
           bake: (
-            <TodayBakes
-              organisationId={organisationId}
-              bakesHref={pageHref("bakes")}
-            />
+            <ProductPhotosIndexProvider value={PREVIEW_PHOTOS}>
+              <TodayBakes
+                organisationId={organisationId}
+                bakesHref={pageHref("bakes")}
+              />
+            </ProductPhotosIndexProvider>
           ),
           order: (
             <TodayStock
@@ -469,3 +475,21 @@ export function TodayPreviewPage(props: {
     </React.Suspense>
   );
 }
+
+function previewPhoto(name: string): string {
+  return new URL(
+    `../../../storefront/public/products/patisserie/${name}-320.webp`,
+    import.meta.url,
+  ).href;
+}
+
+/** Shop photos for some of the preview's bakes; the others have none. */
+const PREVIEW_PHOTOS: ProductPhotoIndex = {
+  byProduct: new Map(),
+  byInventoryItem: new Map([
+    ["item_oolong", previewPhoto("financier_houjicha")],
+    ["item_pineapple", previewPhoto("financier_maple")],
+    ["item_financier", previewPhoto("financier_hazelnut")],
+    ["item_canele", previewPhoto("pastry_pear")],
+  ]),
+};

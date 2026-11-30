@@ -42,7 +42,12 @@ export type TimeLanesItem = Readonly<{
   suffixTone: TimeLanesTone | null;
   tone: TimeLanesTone;
   /** A letter in a rounded square, or a person in a circle. */
-  avatar: Readonly<{ tone: TimeLanesTone; letter: string | null }>;
+  avatar: Readonly<{
+    tone: TimeLanesTone;
+    letter: string | null;
+    /** A photo in place of the letter, such as the product of an order. */
+    image?: string | undefined;
+  }>;
   /** Spans that wait for a person; they show hatched over the bar. */
   waits: readonly Readonly<{ from: number; to: number | null }>[];
   /** The item that started this one, joined by a line. */
@@ -1453,6 +1458,25 @@ function Avatar(props: {
   readonly mid: number;
 }): React.ReactNode {
   const { avatar, x, mid } = props;
+  const clip = React.useId();
+  if (avatar.image !== undefined)
+    return (
+      <g className="time-lanes-avatar" data-tone={avatar.tone}>
+        <clipPath id={clip}>
+          <rect x={x} y={mid - AVATAR / 2} width={AVATAR} height={AVATAR} rx={6} />
+        </clipPath>
+        <rect x={x} y={mid - AVATAR / 2} width={AVATAR} height={AVATAR} rx={6} />
+        <image
+          href={avatar.image}
+          x={x}
+          y={mid - AVATAR / 2}
+          width={AVATAR}
+          height={AVATAR}
+          preserveAspectRatio="xMidYMid slice"
+          clipPath={`url(#${clip})`}
+        />
+      </g>
+    );
   if (avatar.letter === null)
     return (
       <g className="time-lanes-avatar" data-tone={avatar.tone}>

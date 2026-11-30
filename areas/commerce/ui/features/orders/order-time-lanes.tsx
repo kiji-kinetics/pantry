@@ -120,7 +120,12 @@ function orderItem(
           : duration(end - start),
     suffixTone: late > 0 ? "red" : "grey",
     tone,
-    avatar: { tone, letter: order.channel === "online" ? "O" : "C" },
+    avatar: {
+      tone,
+      letter: order.channel === "online" ? "O" : "C",
+      // The photo of the first line's product, when it has one.
+      image: order.lines[0]?.image?.url,
+    },
     waits: [],
     parent: null,
     muted: order.stage === "finished" && late === 0,

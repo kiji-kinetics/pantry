@@ -292,7 +292,7 @@ export function previewOrderTimes(url: string): unknown {
           stageAgo === null
             ? null
             : new Date(Date.now() - stageAgo * MINUTE).toISOString(),
-        lines: [{ title, quantity: 1 }],
+        lines: [{ title, quantity: 1, image: PREVIEW_LINE_PHOTO }],
       },
     ];
   };
@@ -343,3 +343,12 @@ export function previewOrderTimes(url: string): unknown {
     ],
   };
 }
+
+/** A shop photo of the storefront's own files, for an order line. */
+const PREVIEW_LINE_PHOTO = {
+  url: new URL(
+    "../../../storefront/public/products/patisserie/financier_hazelnut-320.webp",
+    import.meta.url,
+  ).href,
+  altText: "Hazelnut financier",
+};
