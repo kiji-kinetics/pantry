@@ -13,6 +13,7 @@
     "./charts": "./charts.tsx",
     "./combobox": "./combobox.tsx",
     "./console-sidebar": "./console-sidebar.tsx",
+    "./canvas-chrome": "./canvas-chrome.tsx",
     "./console-tools": "./console-tools.tsx",
     "./dashboard-sidebar-toggle-icon": "./dashboard-sidebar-toggle-icon.tsx",
     "./dialog": "./dialog.tsx",

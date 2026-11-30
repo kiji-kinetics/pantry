@@ -255,6 +255,27 @@ The preview at `/gradients-preview.html` shows both on a hero panel.
 (`Switch.Root` + `Switch.Thumb`) for accessible boolean toggles with form input
 support. Import both from `../../ui`.
 
+### Canvas pages
+
+A canvas page gives its whole window to one working surface, such as the menu
+editor or the Simulator. The page calls `useCanvasChrome()` (`console-tools.tsx`).
+On a wide screen the shell then draws no rail and no top bar, and the hook
+returns what the page draws in their place. `CanvasMenu` and `CanvasConsole`
+(`canvas-chrome.tsx`) draw it: a menu with the way home and the search, and the
+console's tools. The page places the two containers with `className`; add the
+page's own menu items with `sections`. On a narrow screen the hook returns
+null and the shell draws its own bar.
+
+```tsx
+const chrome = useCanvasChrome();
+{chrome === null ? null : (
+  <>
+    <CanvasMenu className="my-page-menu" chrome={chrome} label="Simulator" />
+    <CanvasConsole className="my-page-console" chrome={chrome} />
+  </>
+)}
+```
+
 ### Side drawer
 
 `SideDrawer` (`side-drawer.tsx` + `side-drawer.css`) is the one Portal drawer.
