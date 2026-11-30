@@ -417,7 +417,7 @@ class ViewerPlugin(plugin.ViewerPlugin):
         imgui.Vec2(370.0, 620.0), int(imgui.Cond.FirstUseEver)
     )
     expanded, self.panel_open = imgui.Begin(
-        'Seams Gantry & Motorized Lift###BakeryWorkcellWindow', self.panel_open
+        'Purin Gantry & Motorized Lift###BakeryWorkcellWindow', self.panel_open
     )
     try:
       if not expanded:

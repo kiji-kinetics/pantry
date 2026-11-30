@@ -1281,7 +1281,7 @@ class GantrySceneBuilder:
     tex_paths = _ensure_procedural_textures()
 
     spec = mujoco.MjSpec()
-    spec.modelname = 'seams_pantry_bakery_workcell'
+    spec.modelname = 'purin_pantry_bakery_workcell'
     spec.compiler.degree = False
     spec.compiler.autolimits = True
     spec.option.timestep = 0.002
