@@ -40,6 +40,8 @@ const commerceOrderTimeV1Schema = ReadonlyStrictObject({
     ReadonlyStrictObject({
       title: Type.Union([text, Type.Null()]),
       quantity: PositiveInteger,
+      /** The variant that the line sells, so an app can show its photo. */
+      variantId: Type.Optional(text),
     }),
   ),
 });

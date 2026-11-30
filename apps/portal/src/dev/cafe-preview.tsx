@@ -246,6 +246,10 @@ function orderQueue(): unknown {
     title,
     quantity,
     modifiers,
+    image:
+      Object.values(REGISTER_PHOTOS).find(
+        (photo) => photo.altText === title,
+      ) ?? null,
   });
   const placed = (minutes: number) => ({
     since: minutesAgo(minutes),
@@ -319,6 +323,28 @@ function soldOut(): unknown {
   };
 }
 
+/** A shop photo of the storefront's own files, for a Register key. */
+function registerPhoto(file: string, altText: string) {
+  return {
+    url: new URL(
+      `../../../storefront/public/products/patisserie/${file}-320.webp`,
+      import.meta.url,
+    ).href,
+    altText,
+  };
+}
+
+/** Some keys have a photo and some have none, as in a real shop. */
+const REGISTER_PHOTOS: Readonly<
+  Record<string, ReturnType<typeof registerPhoto>>
+> = {
+  item_latte: registerPhoto("drink_caffe_latte", "Café latte"),
+  item_matcha: registerPhoto("drink_matcha_latte", "Matcha latte"),
+  item_hojicha: registerPhoto("drink_houjicha_latte", "Hojicha latte"),
+  item_financier: registerPhoto("financier_hazelnut", "Brown butter financier"),
+  item_apple: registerPhoto("financier_apple_cinnamon", "Apple cinnamon hotcake financier"),
+};
+
 /** A counter with no terminal, as `?pay=none` shows it. */
 const NO_TERMINAL = {
   assigned: false,
@@ -346,6 +372,7 @@ function registerSnapshot(): unknown {
     variantId: `variant_${id}`,
     title,
     description: null,
+    image: REGISTER_PHOTOS[id] ?? null,
     unitPrice: { amountMinor: PRICES[id] ?? 500, currency: "JPY" },
     soldOutUntil:
       id === "item_canele" ? new Date(NOW + 3_600_000).toISOString() : null,

@@ -2605,6 +2605,9 @@ importers:
       '@purin-labs/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
+      '@purin-labs/commerce-contracts':
+        specifier: workspace:*
+        version: link:../../packages/commerce-contracts
       '@purin-labs/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api

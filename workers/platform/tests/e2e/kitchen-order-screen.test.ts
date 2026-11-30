@@ -3,7 +3,7 @@
 // chose, and a cash sale of the Register, as two screens of one shop read and
 // move them. The last part puts this Platform in front of an engine that still
 // answers version 1, as a release does.
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   parseOrderQueueEntries,
@@ -16,6 +16,7 @@ import { advanceOrderQueueEntry } from "@purin-labs/area-cafe-contract/server/or
 import { CAFE_STOREFRONT_ID } from "@purin-labs/area-cafe-contract/server/menu-publication";
 
 import { placePickupOrder } from "./cafe-order-support";
+import { commerceHeaders } from "./commerce-support";
 import {
   COOKIE_ENTRY,
   DRINK_ENTRY,
@@ -134,6 +135,28 @@ async function kitchenOrdersJourney(): Promise<void> {
   const counterSale = parseCounterSaleEnvelope(paid.body).orderId;
   if (counterSale === null) throw new Error("The sale has no order");
 
+  // The owner gives the cookie a photo on Products; the drink has none.
+  const photoForm = new FormData();
+  photoForm.set("productId", "product_taro_cookie");
+  photoForm.set("expectedPhotoRevision", "0");
+  photoForm.set("altText", "Taro cookie");
+  photoForm.set(
+    "photo",
+    new File(
+      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x09])],
+      "cookie.png",
+      { type: "image/png" },
+    ),
+  );
+  const photoHeaders = commerceHeaders(owner.session);
+  photoHeaders.delete("content-type");
+  photoHeaders.set("idempotency-key", `kitchen-photo-${crypto.randomUUID()}`);
+  const photoAdded = await exports.default.fetch(
+    `${base}/commerce/products/photos/add`,
+    { method: "POST", headers: photoHeaders, body: photoForm },
+  );
+  expect(photoAdded.status, await photoAdded.clone().text()).toBe(200);
+
   // 2. Both screens read the same list. An order for now comes before each
   //    chosen time, although those buyers paid first.
   const first = await read(staff.session);
@@ -150,7 +173,8 @@ async function kitchenOrdersJourney(): Promise<void> {
     channel: "online",
     stage: "preparing",
     pickupChosen: false,
-    lines: [{ quantity: 1, modifiers: ["Oat milk"] }],
+    // The line of a product with no photo has none.
+    lines: [{ quantity: 1, modifiers: ["Oat milk"], image: null }],
   });
   const placedAt = Date.parse(qr.placedAt);
   expect(placedAt).toBeGreaterThanOrEqual(startedAt - 1_000);
@@ -159,7 +183,17 @@ async function kitchenOrdersJourney(): Promise<void> {
   expect(find(first, counterSale)).toMatchObject({
     channel: "counter",
     pickupChosen: false,
-    lines: [{ quantity: 1, modifiers: [] }],
+    // The line shows the photo that Products shows for the cookie.
+    lines: [
+      {
+        quantity: 1,
+        modifiers: [],
+        image: {
+          url: expect.stringMatching(/\/media\/media_/u),
+          altText: "Taro cookie",
+        },
+      },
+    ],
   });
   // A chosen order has its time, and the wait since 10:00 does not make an
   // order for 13:00 late.

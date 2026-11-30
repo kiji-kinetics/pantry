@@ -1,6 +1,7 @@
 import { DraftLeaveDialog } from "@purin-labs/collaboration/portal/draft-leave-dialog";
 import { Select } from "@purin-labs/ui/select";
 import { Button, SideDrawer } from "@purin-labs/ui/index";
+import { ProductThumb } from "@purin-labs/ui/index";
 import React from "react";
 import {
   MENU_HOUR_DAYS,
@@ -646,7 +647,7 @@ function renderMenuSection(
     </div>
     <div className="content-studio-menu-items">
       {items.length === 0 ? <p className="content-studio-menu-empty">No items.</p> : null}
-      {items.map(renderMenuItem.bind(null, client, draft, readOnly))}
+      {items.map(renderMenuItem.bind(null, client, draft, readOnly, products))}
     </div>
   </div>;
 }
@@ -655,8 +656,10 @@ function renderMenuItem(
   client: React.RefObject<MenuDraftClient | null>,
   draft: MenuDraftSnapshot,
   readOnly: boolean,
+  products: readonly CafeMenuProduct[],
   item: MenuItem,
 ): React.ReactNode {
+  const photo = products.find((product) => product.productId === item.productId)?.image ?? null;
   return <article
     key={item.id}
     className="content-studio-menu-item"
@@ -666,6 +669,7 @@ function renderMenuItem(
     onBlur={clearMenuSelection.bind(null, client)}
   >
     <span className="content-studio-menu-grip" aria-hidden="true">⋮⋮</span>
+    <ProductThumb title={item.displayName} imageUrl={photo?.url} size="row" />
     <input
       aria-label={`Name of ${item.displayName}`}
       value={item.displayName}

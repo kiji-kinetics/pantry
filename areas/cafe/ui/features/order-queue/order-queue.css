@@ -141,3 +141,16 @@
   color: var(--ink-2);
   text-decoration: line-through;
 }
+
+/* The photo of the line's product, before its count. */
+.order-queue-lines .product-thumb {
+  display: inline-block;
+  margin-inline-end: 8px;
+  vertical-align: middle;
+}
+
+.order-queue-sold-out-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

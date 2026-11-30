@@ -1,5 +1,12 @@
 import React from "react";
-import { ChevronDown, House, LayoutGrid, Plus, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  House,
+  LayoutGrid,
+  Plus,
+  Search,
+} from "lucide-react";
 import type { CanvasChrome } from "@purin-labs/ui/console-tools";
 import {
   ActionMenu,
@@ -72,6 +79,17 @@ export function CanvasMenu(
   ];
   return (
     <div className="menu-board-float menu-board-canvas-menu">
+      {props.chrome.home === null ? null : (
+        <button
+          type="button"
+          className="menu-board-canvas-back"
+          aria-label="Back to home"
+          title="Back to home"
+          onClick={props.chrome.home.open}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+        </button>
+      )}
       <ActionMenu
         label="Menus"
         trigger={

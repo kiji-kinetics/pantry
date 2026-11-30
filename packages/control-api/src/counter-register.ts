@@ -25,6 +25,8 @@ export type CounterRegisterMenuEntry = Readonly<{
   variantId: string;
   title: string;
   description: string | null;
+  /** The first photo of the entry's product, or null when it has none. */
+  image: Readonly<{ url: string; altText: string }> | null;
   unitPrice: Readonly<{ amountMinor: number; currency: string }>;
   soldOutUntil: string | null;
   available: boolean;

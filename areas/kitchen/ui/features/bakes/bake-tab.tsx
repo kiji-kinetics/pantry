@@ -1,3 +1,5 @@
+import { usePagePhotos } from "@purin-labs/ui/product-photos";
+import { ProductThumb } from "@purin-labs/ui/index";
 import React from "react";
 import { Minus, Plus } from "lucide-react";
 import type {
@@ -269,8 +271,12 @@ type RowProps = Readonly<{
 function BakeRow(props: RowProps): React.ReactNode {
   const { level, view, problem } = props;
   const focus = useKeptFocus<HTMLLIElement>(view.kind, "button");
+  const photo = usePagePhotos().byInventoryItem.get(level.inventoryItemId);
   return (
     <li className="bake-row" data-kind={view.kind} {...focus}>
+      {photo === undefined ? null : (
+        <ProductThumb title={level.productName} imageUrl={photo} size="row" />
+      )}
       <div className="bake-row-main">
         <span className="bake-row-name">{level.productName}</span>
         {problem === null ? null : (

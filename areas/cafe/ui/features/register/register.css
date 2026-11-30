@@ -134,6 +134,16 @@
   cursor: not-allowed;
 }
 
+/* The name and, at the end of the row, the photo of the product. A key with
+   no photo is the name alone. */
+.register-tile-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
 /* A long name takes a second line; the key keeps its size. */
 .register-tile-title {
   display: -webkit-box;

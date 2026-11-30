@@ -40,7 +40,7 @@ with the person's role checks and receipts. One deterministic engine in
   product. It shows each line from the supplier pack to the unit cost, with a link to
   Kitchen › Recipes. The BOM lines are read-only on this page.
 - A product row shows the product's first photo, or a gradient from its name when the
-  product has no photo (`ProductThumb`). Kitchen › Recipes shows the same picture on a
+  product has no photo (`ProductThumb` of `foundation/ui`). Kitchen › Recipes shows the same picture on a
   recipe row: a recipe has no photo of its own, so it shows the photo of the product
   that it makes.
 - The page uses the Portal page frame and the Portal colour tokens of the person's

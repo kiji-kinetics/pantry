@@ -124,6 +124,7 @@ function orderTime(
     lines: order.lineItems.map((line) => ({
       title: line.title,
       quantity: line.quantity.amount,
+      ...orderLineVariant(line),
     })),
   };
 }
@@ -164,4 +165,14 @@ function later(first: string | null, second: string): string {
   return first === null || Date.parse(second) > Date.parse(first)
     ? second
     : first;
+}
+
+/**
+ * The variant of an order line, as one optional field of a line in an answer:
+ * an app shows the photo of that variant's product beside the line.
+ */
+export function orderLineVariant(
+  line: Order["lineItems"][number],
+): { variantId?: string } {
+  return "variantId" in line.source ? { variantId: line.source.variantId } : {};
 }

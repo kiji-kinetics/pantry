@@ -420,6 +420,12 @@ comments and the releases, and no person asked for that.
   shop reads them.
 - **No code on a screen.** A board has no code component. The image route answers with
   `default-src 'none'; sandbox` and `nosniff`.
+- **Product photos.** A product has one first photo, and each place shows that photo: a
+  Menus item row, a Register key, a line of the order queue and of the kitchen screen, and
+  a row of "Sold out today". The Platform adds the photo to each answer
+  (`cafeProductPhotos`, `cafeVariantPhotos`); a failed photo read leaves the rows without
+  photos. Other Portal lists (bakes, production requests, the Products table) read the
+  photos one time for the page (`ProductPhotosProvider` of the commerce contract).
 - **Plan 90** owns the Register. It sells from the same published café menu, and its
   counter orders appear in the order queue as "Counter". CAFE-01 does not describe the
   Register, the terminals or the counter receipt.

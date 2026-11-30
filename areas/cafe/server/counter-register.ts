@@ -32,7 +32,11 @@ import {
   readCounterSale as readCounterSaleState,
 } from "./data/counter-sale-readback";
 import { readActiveTerminalAssignment } from "./data/terminal-assignment-store";
-import { CAFE_MENU_ID } from "@purin-labs/area-cafe-contract/server/menu-publication";
+import {
+  CAFE_MENU_ID,
+  cafeProductPhotos,
+  cafeVariantPhotos,
+} from "@purin-labs/area-cafe-contract/server/menu-publication";
 import { presentOrderQueueEntry } from "@purin-labs/area-cafe-contract/server/order-queue-commands";
 import type {
   CounterRegisterDeps,
@@ -81,10 +85,11 @@ export async function loadCounterRegisterSnapshot(
   deps: CounterRegisterDeps,
   requestedLocationId?: string | null,
 ): Promise<CounterRegisterResult<CounterRegisterSnapshot>> {
-  const [stock, marks, queue] = await Promise.all([
+  const [stock, marks, queue, library] = await Promise.all([
     deps.client.readStockSnapshot(deps.merchantId),
     deps.client.readSoldOutMarks(deps.merchantId),
     deps.client.readPickupQueue(deps.merchantId),
+    deps.client.listMedia(deps.merchantId),
   ]);
   if (!stock.ok) return commerceFail(stock.error);
   if (!marks.ok) return commerceFail(marks.error);
@@ -131,11 +136,27 @@ export async function loadCounterRegisterSnapshot(
     policy?.catalogScope.kind === "published_menu"
       ? policy.catalogScope.menuId
       : CAFE_MENU_ID;
+  // A failed photo read leaves the keys without photos.
+  const commerceBase = deps.env.COMMERCE_BASE_URL;
+  const photos: ProductPhotoMap =
+    library.ok && commerceBase !== undefined
+      ? cafeProductPhotos(library.value, commerceBase, deps.merchantId)
+      : new Map();
+  const variantPhotos =
+    library.ok && commerceBase !== undefined
+      ? cafeVariantPhotos(
+          stock.value,
+          library.value,
+          commerceBase,
+          deps.merchantId,
+        )
+      : undefined;
   const menu = buildRegisterMenu(
     stock.value,
     marks.value,
     locationId,
     targetMenuId,
+    photos,
   );
 
   const terminal = await readRegisterTerminal(deps, locationId);
@@ -143,7 +164,9 @@ export async function loadCounterRegisterSnapshot(
     policy?.currency ??
     menu?.sections[0]?.entries[0]?.unitPrice.currency ??
     "JPY";
-  const openOrders = queue.value.entries.map(presentOrderQueueEntry);
+  const openOrders = queue.value.entries.map((entry) =>
+    presentOrderQueueEntry(entry, variantPhotos),
+  );
 
   return ok({
     schemaVersion: "pantry.counter-register.v1",
@@ -924,11 +947,14 @@ function resolveRegisterLocationId(
   return stock.commerce.resources.locations[0]?.id ?? "";
 }
 
+type ProductPhotoMap = ReturnType<typeof cafeProductPhotos>;
+
 function buildRegisterMenu(
   stock: CommerceStockSnapshot,
   marks: CommerceSoldOutMarksV1,
   locationId: string,
   menuId: string,
+  photos: ProductPhotoMap,
 ): CounterRegisterMenu | null {
   const menu =
     stock.foodService.resources.menus.find(
@@ -988,6 +1014,7 @@ function buildRegisterMenu(
       variantId: variant.id,
       title: product.title,
       description: product.description ?? null,
+      image: photos.get(product.id) ?? null,
       unitPrice: {
         amountMinor: offer.price.amountMinor,
         currency: offer.price.currency,

@@ -140,7 +140,7 @@ import {
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { CostsAssumptionsPopover, CostsKpiStrip } from "./costs-ui";
-import { ProductThumb } from "../product-thumb";
+import { ProductThumb } from "@purin-labs/ui/index";
 import "./styles.css";
 import type { Variant } from "@purin-labs/type-utils";
 
@@ -1817,6 +1817,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
           />
 
           <CostsLotsDrawer
+            products={state.overview.products}
             open={showLotsDrawer}
             item={selectedSupplyItem}
             usage={selectedSupplyUsage}

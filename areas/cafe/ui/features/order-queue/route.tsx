@@ -5,7 +5,7 @@ import type {
   OrderQueueEntry,
   SoldOutItem,
 } from "@purin-labs/control-api";
-import { Button, ButtonLink, useLatestRead, useMutation } from "@purin-labs/ui/index";
+import { Button, ButtonLink, ProductThumb, useLatestRead, useMutation } from "@purin-labs/ui/index";
 import { pageAddress, pageLink } from "@purin-labs/ui/page-address";
 import { KitchenScreen } from "./kitchen-screen";
 import { clockTime, orderTime } from "./order-times";
@@ -111,7 +111,10 @@ function SoldOutToday(props: Readonly<{
     <p className="order-queue-note">A mark ends at midnight.</p>
     <ul>
       {items.map((item) => <li key={item.variantId} className="order-queue-sold-out-row" data-sold-out={item.soldOutUntil === null ? undefined : "true"}>
-        <span>{item.title}</span>
+        <span className="order-queue-sold-out-name">
+          {item.image == null ? null : <ProductThumb title={item.title} imageUrl={item.image.url} />}
+          {item.title}
+        </span>
         <Button disabled={change.state(item.variantId).kind === "running"} onClick={() => void change.run(item.variantId, item)}>
           {item.soldOutUntil === null ? "Mark sold out" : "Put back on sale"}
         </Button>
@@ -139,6 +142,7 @@ function OrderRow(props: Readonly<{
     </div>
     <ul className="order-queue-lines">
       {entry.lines.map((line, index) => <li key={index}>
+        {line.image === null ? null : <ProductThumb title={line.title} imageUrl={line.image.url} />}
         <b>{line.quantity} ×</b> {line.title}
         {line.modifiers.length > 0 ? <small>{line.modifiers.join(", ")}</small> : null}
       </li>)}

@@ -25,7 +25,7 @@ import {
   peerCellStyle,
   type PresenceIndex,
 } from "./costs-sheet-presence";
-import { ProductThumb } from "../product-thumb";
+import { ProductThumb } from "@purin-labs/ui/index";
 
 const ACTUALS_WINDOW_ITEMS = [
   { value: "7", label: "Last 7 days" },

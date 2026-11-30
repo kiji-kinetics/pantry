@@ -343,3 +343,8 @@
     flex-wrap: wrap;
   }
 }
+
+/* The photo of the line's product, between its count and its name. */
+.kitchen-lines .product-thumb {
+  align-self: center;
+}

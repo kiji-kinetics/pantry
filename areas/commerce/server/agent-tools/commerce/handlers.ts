@@ -401,7 +401,7 @@ export async function readOrderQueueForEmbeddedHarness(
   if (!queue.ok) {
     throw new Error("order queue unavailable");
   }
-  const value = { entries: queue.value.entries.map(presentOrderQueueEntry) };
+  const value = { entries: queue.value.entries.map((entry) => presentOrderQueueEntry(entry)) };
   await admitCommerceReadObservation(
     storage,
     lease,

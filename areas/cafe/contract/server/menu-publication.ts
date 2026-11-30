@@ -4,6 +4,7 @@
 import type {
   PublishMenuCommand,
   CommerceMediaLibraryV1,
+  CommerceAdminClient,
   CommerceStockSnapshot,
 } from "@purin-labs/commerce-client";
 import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
@@ -177,6 +178,50 @@ export function cafeProductPhotos(
       first.set(productId, { url: photo.url, altText: photo.altText });
   }
   return first;
+}
+
+/** The first photo of a product, by one of its variants. */
+export type CafeVariantPhotos = ReadonlyMap<
+  string,
+  Readonly<{ url: string; altText: string }>
+>;
+
+/**
+ * Each variant's product photo, for a line that names only its variant: an
+ * order line, a sold-out mark. The photo is the one that Products shows.
+ */
+export function cafeVariantPhotos(
+  stock: CommerceStockSnapshot,
+  library: CommerceMediaLibraryV1,
+  commerceBase: string,
+  merchantId: string,
+): CafeVariantPhotos {
+  const byProduct = cafeProductPhotos(library, commerceBase, merchantId);
+  const byVariant = new Map<string, Readonly<{ url: string; altText: string }>>();
+  for (const variant of stock.commerce.resources.variants) {
+    const photo = byProduct.get(variant.productId);
+    if (photo !== undefined) byVariant.set(variant.id, photo);
+  }
+  return byVariant;
+}
+
+/**
+ * Reads the photos for the lines of a list. A failed read leaves the list
+ * without photos; it does not fail the list.
+ */
+export async function readCafeVariantPhotos(
+  client: Pick<CommerceAdminClient, "readStockSnapshot" | "listMedia">,
+  merchantId: string,
+  commerceBase: string | undefined,
+): Promise<CafeVariantPhotos> {
+  if (commerceBase === undefined) return new Map();
+  const [stock, library] = await Promise.all([
+    client.readStockSnapshot(merchantId),
+    client.listMedia(merchantId),
+  ]);
+  return stock.ok && library.ok
+    ? cafeVariantPhotos(stock.value, library.value, commerceBase, merchantId)
+    : new Map();
 }
 
 /**

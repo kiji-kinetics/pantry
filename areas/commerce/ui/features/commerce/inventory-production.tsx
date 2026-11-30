@@ -1,3 +1,5 @@
+import { usePagePhotos } from "@purin-labs/ui/product-photos";
+import { ProductThumb } from "@purin-labs/ui/index";
 import { Select } from "@purin-labs/ui/select";
 import React from "react";
 import { Link } from "react-router";
@@ -1122,6 +1124,7 @@ export class InventoryProductionRequestsPage extends React.Component<
   renderRequest(request: InventoryProductionRequest): React.ReactNode {
     return (
       <li key={request.id} className="stock-production-request">
+        <RequestPhoto itemId={request.itemId} name={request.name} />
         <div className="stock-production-request-main">
           <h3>{request.name}</h3>
           <p>
@@ -1465,5 +1468,15 @@ function invalidRequestNotice(request: {
     <li key={request.id}>
       <code>{request.id}</code> — {request.message}
     </li>
+  );
+}
+
+/** The photo of the product that a request makes, when it has one. */
+function RequestPhoto(
+  props: Readonly<{ itemId: string; name: string }>,
+): React.ReactNode {
+  const photo = usePagePhotos().byInventoryItem.get(props.itemId);
+  return photo === undefined ? null : (
+    <ProductThumb title={props.name} imageUrl={photo} size="row" />
   );
 }

@@ -5,6 +5,17 @@ import { hasExactKeys, isNonNegativeInteger, isRecord } from "@purin-labs/std";
  * Portal, and a pickup board shows their codes. Neither names a buyer.
  */
 
+/** The first photo of a line's product; null when the product has none. */
+type OrderLineImage = Readonly<{ url: string; altText: string }> | null;
+
+function orderLineImage(value: unknown): OrderLineImage {
+  return isRecord(value) &&
+    typeof value.url === "string" &&
+    typeof value.altText === "string"
+    ? { url: value.url, altText: value.altText }
+    : null;
+}
+
 /** How long one order took. It names no buyer. */
 export type OrderTime = Readonly<{
   orderId: string;
@@ -16,7 +27,11 @@ export type OrderTime = Readonly<{
   expectedBy: string | null;
   stage: "preparing" | "ready" | "finished" | "cancelled";
   stageAt: string | null;
-  lines: readonly Readonly<{ title: string | null; quantity: number }>[];
+  lines: readonly Readonly<{
+    title: string | null;
+    quantity: number;
+    image?: OrderLineImage;
+  }>[];
 }>;
 
 export type OrderTimesWindow = Readonly<{
@@ -84,6 +99,7 @@ export type OrderQueueEntry = Readonly<{
     title: string;
     quantity: number;
     modifiers: readonly string[];
+    image: OrderLineImage;
   }>[];
 }>;
 
@@ -120,6 +136,8 @@ export type SoldOutItem = Readonly<{
   title: string;
   /** When the mark ends; null when the item is on sale. */
   soldOutUntil: string | null;
+  /** The first photo of the item's product, when it has one. */
+  image?: OrderLineImage;
 }>;
 
 export function parseSoldOutItems(
@@ -130,7 +148,10 @@ export function parseSoldOutItems(
   for (const raw of value) {
     if (
       !isRecord(raw) ||
-      !hasExactKeys(raw, ["variantId", "title", "soldOutUntil"]) ||
+      !(
+        hasExactKeys(raw, ["variantId", "title", "soldOutUntil"]) ||
+        hasExactKeys(raw, ["variantId", "title", "soldOutUntil", "image"])
+      ) ||
       typeof raw.variantId !== "string" ||
       typeof raw.title !== "string" ||
       (raw.soldOutUntil !== null && typeof raw.soldOutUntil !== "string")
@@ -140,6 +161,7 @@ export function parseSoldOutItems(
       variantId: raw.variantId,
       title: raw.title,
       soldOutUntil: raw.soldOutUntil,
+      image: orderLineImage(raw.image),
     });
   }
   return items;
@@ -260,6 +282,7 @@ function parseEntry(raw: unknown): OrderQueueEntry | null {
       title: line.title,
       quantity: line.quantity,
       modifiers: line.modifiers as string[],
+      image: orderLineImage(line.image),
     });
   }
   return {

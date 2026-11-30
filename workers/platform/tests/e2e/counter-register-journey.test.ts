@@ -1,4 +1,6 @@
+import { exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
+import { commerceHeaders } from "./commerce-support";
 import { expect, it } from "vitest";
 import {
   REGISTER_SURFACE,
@@ -382,6 +384,28 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     error: "organisation_role_insufficient",
   });
 
+  // The owner gives the cookie a photo on Products; the drink has none.
+  const photoForm = new FormData();
+  photoForm.set("productId", "product_taro_cookie");
+  photoForm.set("expectedPhotoRevision", "0");
+  photoForm.set("altText", "Taro cookie");
+  photoForm.set(
+    "photo",
+    new File(
+      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x07])],
+      "cookie.png",
+      { type: "image/png" },
+    ),
+  );
+  const photoHeaders = commerceHeaders(owner.session);
+  photoHeaders.delete("content-type");
+  photoHeaders.set("idempotency-key", `register-photo-${crypto.randomUUID()}`);
+  const photoAdded = await exports.default.fetch(
+    `${base}/commerce/products/photos/add`,
+    { method: "POST", headers: photoHeaders, body: photoForm },
+  );
+  expect(photoAdded.status, await photoAdded.clone().text()).toBe(200);
+
   // 2. Operator loads Café › Register snapshot with published menu, modifiers, and cash enabled.
   const registerResponse = await send(
     `${base}/commerce/counter-register`,
@@ -404,6 +428,12 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   const cookie = allEntries.find((e) => e.menuEntryId === COOKIE_ENTRY);
   expect(drink).toBeDefined();
   expect(cookie).toBeDefined();
+  // The Register key of a product shows the photo that Products shows.
+  expect(cookie?.image).toEqual({
+    url: expect.stringMatching(/\/media\/media_/u),
+    altText: "Taro cookie",
+  });
+  expect(drink?.image).toBeNull();
   expect(
     drink?.modifierGroups
       .flatMap((g) => g.options)

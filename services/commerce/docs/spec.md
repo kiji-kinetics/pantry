@@ -879,7 +879,8 @@ rates; food import rules.
 
 - Order times: `GET …/reports/order-times?start=&end=` lists the orders placed
   in a window, the most recent first and at most 200. Each order has its pickup
-  code, its lines, its total, when it was placed (`placedAt`; for an older order,
+  code, its lines (each with its `variantId`, for the photo of the product),
+  its total, when it was placed (`placedAt`; for an older order,
   when its checkout was accepted), the earliest time
   that a fulfillment promised, and its stage: preparing, ready, finished or
   cancelled, with when that stage began. A pickup that is handed over keeps only
@@ -1151,8 +1152,9 @@ who paused the plugin ships nothing either.
   `pickupChosen`, which is true when the buyer chose that time. An order with a
   chosen time waits: it takes its place 15 minutes before the time, and not
   before it entered the queue. The answer is `commerce.pickup-queue.v2`. Its
-  objects are open, and the client still reads version 1. The queue names no
-  buyer. The pickup code comes
+  objects are open, and the client still reads version 1. A line can name its
+  `variantId`, so an app shows the photo of the product beside the line. The
+  queue names no buyer. The pickup code comes
   from the order's ID (`commercePickupCode`), so a buyer's page and a staff
   screen agree; two open orders can share a code, about once in 26,000 pairs.
 - Sold out today: `POST …/food-service/sold-out-marks` marks one variant as

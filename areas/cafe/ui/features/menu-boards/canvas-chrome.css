@@ -37,6 +37,8 @@
   align-items: center;
   gap: 6px;
   height: 30px;
+  /* The Portal's 44px button height would push the hover past the row. */
+  min-height: 0;
   padding: 0 8px 0 6px;
   border: 0;
   border-radius: var(--pantry-radius-control);
@@ -55,6 +57,28 @@
   [data-state="open"]
 ) {
   background: var(--surface);
+}
+
+/* The quick way back to the page that the person came from. */
+.menu-board-canvas-back {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pantry-radius-control);
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.menu-board-canvas-back:is(:hover, :focus-visible) {
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .menu-board-canvas-menu-trigger svg {

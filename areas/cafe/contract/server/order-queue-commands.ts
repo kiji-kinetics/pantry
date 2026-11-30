@@ -11,7 +11,11 @@ import type {
   CommerceSoldOutMarksV1,
 } from "@purin-labs/commerce-client";
 
-import { CAFE_MENU_ID } from "./menu-publication";
+import {
+  CAFE_MENU_ID,
+  cafeVariantPhotos,
+  type CafeVariantPhotos,
+} from "./menu-publication";
 
 /**
  * The commands of the staff order queue and "sold out today" (Plan 40B phase
@@ -76,8 +80,12 @@ const STEP_LIMIT = 10;
 /** One try, and a repeat for each sale that moves the merchant's revision. */
 const MARK_ATTEMPT_LIMIT = 4;
 
+const NO_PHOTOS: CafeVariantPhotos = new Map();
+
+/** The entry as staff see it; `photos` gives each line its product photo. */
 export function presentOrderQueueEntry(
   entry: CommercePickupQueueEntryV2,
+  photos: CafeVariantPhotos = NO_PHOTOS,
 ): OrderQueueEntry {
   return {
     fulfillmentId: entry.fulfillmentId,
@@ -90,7 +98,15 @@ export function presentOrderQueueEntry(
     expectedBy: entry.expectedBy,
     pickupChosen: entry.pickupChosen,
     preparation: entry.preparation.state,
-    lines: entry.lines,
+    lines: entry.lines.map((line) => ({
+      title: line.title,
+      quantity: line.quantity,
+      modifiers: line.modifiers,
+      image:
+        line.variantId === undefined
+          ? null
+          : (photos.get(line.variantId) ?? null),
+    })),
   };
 }
 
@@ -286,12 +302,27 @@ export async function setSoldOutMark(
 
 export async function readCafeSoldOutMenu(
   context: OrderQueueContext,
+  /** With the engine's address, each item has its product photo. */
+  commerceBase?: string,
 ): Promise<CafeSoldOutMenu | null> {
-  const [stock, marks] = await Promise.all([
+  const [stock, marks, library] = await Promise.all([
     context.client.readStockSnapshot(context.merchantId),
     context.client.readSoldOutMarks(context.merchantId),
+    commerceBase === undefined
+      ? null
+      : context.client.listMedia(context.merchantId),
   ]);
   if (!stock.ok || !marks.ok) return null;
+  // A failed photo read leaves the items without photos.
+  const photos: CafeVariantPhotos =
+    commerceBase !== undefined && library !== null && library.ok
+      ? cafeVariantPhotos(
+          stock.value,
+          library.value,
+          commerceBase,
+          context.merchantId,
+        )
+      : NO_PHOTOS;
   const merchantRevision = marks.value.merchantRevision;
   const menu = stock.value.foodService.resources.menus.find(
     (candidate) => candidate.menuId === CAFE_MENU_ID,
@@ -314,6 +345,9 @@ export async function readCafeSoldOutMenu(
       variantId: variant.id,
       title: product.title,
       soldOutUntil: markUntil(marks.value, locationId, variant.id),
+      ...(commerceBase === undefined
+        ? {}
+        : { image: photos.get(variant.id) ?? null }),
     });
   }
   return { locationId, merchantRevision, items: [...items.values()] };

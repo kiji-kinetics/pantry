@@ -9,6 +9,7 @@ import type {
 } from "@purin-labs/control-api";
 import type { CounterSale } from "@purin-labs/control-api/portal/counter-sale";
 import { Button, EmptyState, useLatestRead } from "@purin-labs/ui/index";
+import { ProductThumb } from "@purin-labs/ui/index";
 import {
   cancelCounterSaleCollection,
   collectCounterSale,
@@ -524,7 +525,16 @@ export function RegisterRoute(
               disabled={!entry.available || activeSale !== null}
               onClick={() => onTileClick(entry)}
             >
-              <span className="register-tile-title">{entry.title}</span>
+              <span className="register-tile-head">
+                <span className="register-tile-title">{entry.title}</span>
+                {entry.image === null ? null : (
+                  <ProductThumb
+                    title={entry.title}
+                    imageUrl={entry.image.url}
+                    size="row"
+                  />
+                )}
+              </span>
               <span className="register-tile-meta">
                 <span className="register-tile-price">
                   {formatMoney(entry.unitPrice.amountMinor, entry.unitPrice.currency)}
