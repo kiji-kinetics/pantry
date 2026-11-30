@@ -42,7 +42,10 @@ import {
   type Batch,
 } from "@purin-labs/production-simulation/recipes/bakery/schedule";
 import { NativeTimelineTrack } from "./timeline";
-import { nextProductionExecution } from "@purin-labs/production-simulation/simulator/production-execution";
+import {
+  canRerunProductionInBrowser,
+  nextProductionExecution,
+} from "@purin-labs/production-simulation/simulator/production-execution";
 import type { ProductionReady as Ready } from "./production-session";
 import { WorkspaceRunsPanel } from "./workspace-runs-panel";
 import { RecordingCandidatePreview } from "./recording-candidate-preview";
@@ -97,6 +100,9 @@ export const productionSurfaceViews = {
 
   browserExecution(this: ProductionWorkspace, data: Ready): React.ReactNode {
     const next = nextProductionExecution(data.plan, data.run);
+    const rerun =
+      next.kind === "complete" && canRerunProductionInBrowser(data.plan);
+    const canRun = next.kind === "execute" || rerun;
     const executing = this.executing();
     const readOnly = this.props.session.readOnly;
     let status: string;
@@ -108,6 +114,7 @@ export const productionSurfaceViews = {
     else if (executing)
       status = `Running MuJoCo in this browser${jobStepLabel(this.props.browserJob.steps)}. Each accepted result updates the production run.`;
     else if (this.props.browserNotice !== "") status = this.props.browserNotice;
+    else if (rerun) status = `${next.message} Run in browser runs them again.`;
     else if (next.kind !== "execute") status = next.message;
     else {
       status =
@@ -129,7 +136,7 @@ export const productionSurfaceViews = {
             type="button"
             className="production-primary"
             disabled={
-              next.kind !== "execute" ||
+              !canRun ||
               readOnly.length > 0 ||
               this.props.session.reading ||
               this.props.session.pending.kind !== "none" ||

@@ -5,6 +5,7 @@ import type {
   JobProgress,
 } from "../production-run/engine-jobs";
 import {
+  canRerunProductionInBrowser,
   nextProductionExecution,
   type ExecutableProductionOperation,
 } from "@purin-labs/production-simulation/simulator/production-execution";
@@ -12,6 +13,7 @@ import {
   acceptProductionRecording,
   bindProductionSuccessor,
   replaceProductionRequest,
+  resetProductionWorkcells,
   type ProductionWorkcells,
   type ProductionWorkcellsResult,
 } from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
@@ -30,6 +32,10 @@ type Handlers = Readonly<{
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
     operationId: string,
+  ): Promise<boolean>;
+  reset?(
+    previous: ProductionWorkcells,
+    next: ProductionWorkcells,
   ): Promise<boolean>;
   progress(operationId: string, progress: JobProgress): void;
   finished(message: string): void;
@@ -84,11 +90,35 @@ export class BrowserProductionRun {
 
   private async advance(execution: Execution): Promise<void> {
     try {
+      let ran = false;
       while (this.active === execution) {
         const next = nextProductionExecution(
           execution.plan,
           simulateProduction(execution.plan, execution.layout),
         );
+        if (
+          execution.review === null &&
+          !ran &&
+          next.kind === "complete" &&
+          execution.handlers.reset !== undefined &&
+          canRerunProductionInBrowser(execution.plan)
+        ) {
+          const cleared = await resetProductionWorkcells(execution.plan);
+          if (this.active !== execution) return;
+          if (cleared.kind === "rejected") throw new Error(cleared.message);
+          const accepted = await execution.handlers.reset(
+            execution.plan,
+            cleared.plan,
+          );
+          if (this.active !== execution) return;
+          if (!accepted)
+            throw new Error(
+              "The production run changed. Browser execution stopped before starting.",
+            );
+          execution.plan = cleared.plan;
+          ran = true;
+          continue;
+        }
         if (next.kind !== "execute") {
           if (execution.review !== null) throw new Error(next.message);
           this.active = null;
@@ -99,6 +129,7 @@ export class BrowserProductionRun {
           );
           return;
         }
+        ran = true;
         const operation = next.operation;
         if (execution.review !== null && execution.review !== operation.id)
           throw new Error(

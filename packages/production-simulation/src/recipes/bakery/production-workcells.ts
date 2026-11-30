@@ -1439,9 +1439,7 @@ export async function parseRehearsalWorkcells(
       );
     const raw = object(JSON.parse(text));
     if (typeof raw.fingerprint !== "string")
-      return rejected(
-        "Choose a version 1, 2 or 3 Kitchen rehearsal file.",
-      );
+      return rejected("Choose a version 1, 2 or 3 Kitchen rehearsal file.");
     return await restoreRehearsal(raw, raw.fingerprint);
   } catch (error) {
     return rejected(
@@ -1661,6 +1659,33 @@ export async function editRehearsalWorkcells(
   }
 }
 
+// Clears accepted results across every tray or batch while keeping the
+// requests, faults and chain structure so "Run in browser" can run them again.
+export async function resetProductionWorkcells(
+  plan: ProductionWorkcells,
+): Promise<ProductionWorkcellsResult> {
+  if (plan.procedure === "rehearsal") {
+    const document = rehearsalDocument(plan);
+    const trays = document.trays.map((tray) => ({
+      ...tray,
+      steps: tray.steps.map(clearedStep),
+    }));
+    return await restoreRehearsal({ ...document, trays }, null);
+  }
+  const operations = plan.operations.map((operation) =>
+    Object.freeze<ProductionWorkcell>({
+      ...operation,
+      attempt: pendingAttempt(operation.attempt.input),
+      handoff: null,
+    }),
+  );
+  const fingerprint = await runFingerprint(plan, operations, plan.planned);
+  return {
+    kind: "ready",
+    plan: planWith(plan, operations, plan.planned, fingerprint),
+  };
+}
+
 // Version 4 fingerprints explicit ingredient loads. Older files normalize at import.
 type RehearsalDocument = Readonly<{
   kind: "bakery-rehearsal-run";
@@ -1762,9 +1787,7 @@ async function restoreRehearsal(
       raw.trays.length < 1 ||
       raw.trays.length > 16
     )
-      return rejected(
-        "Choose a version 1, 2 or 3 Kitchen rehearsal file.",
-      );
+      return rejected("Choose a version 1, 2 or 3 Kitchen rehearsal file.");
     const faults =
       raw.schemaVersion === 1 ? NO_FAULTS : parseRunFaults(raw.faults);
     const settings = parseSettings(object(raw.settings));
