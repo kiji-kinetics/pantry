@@ -54,7 +54,7 @@ export function useOpenPage(chatOpen: boolean): (href: string) => void {
 }
 
 /**
- * The sidebar: one link for each entry, in two groups with no heading. An
+ * The sidebar: one link for each entry, in the groups of `route.ts`. An
  * entry is active while one of its pages is open.
  */
 export function workspaceSidebarGroups(
@@ -64,10 +64,11 @@ export function workspaceSidebarGroups(
 ): readonly ConsoleSidebarNavigationGroup[] {
   const activeEntry =
     activePage === null ? null : workspaceNavigationEntry(activePage);
-  return WORKSPACE_NAVIGATION.map((entries, index) => ({
-    id: index === 0 ? "shop" : "workspace",
-    label: index === 0 ? "Shop" : "Workspace",
-    items: entries.map((entry) => ({
+  return WORKSPACE_NAVIGATION.map((section) => ({
+    id: section.id,
+    label: section.label,
+    headed: section.headed,
+    items: section.entries.map((entry) => ({
       id: entry.id,
       label: entry.label,
       to: workspacePagePath(

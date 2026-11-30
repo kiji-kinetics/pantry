@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 
 import {
-  WORKSPACE_NAVIGATION,
+  WORKSPACE_NAVIGATION_ENTRIES,
   workspacePageDescriptor,
   workspacePagePath,
   type WorkspaceDetailPage,
@@ -32,7 +32,7 @@ type WorkspaceCommandGroup = {
 const ONE_PAGE_ENTRIES = "Pages";
 
 // The entries that are one page come first, so they share one heading.
-const WORKSPACE_COMMANDS = WORKSPACE_NAVIGATION.flat()
+const WORKSPACE_COMMANDS = [...WORKSPACE_NAVIGATION_ENTRIES]
   .sort(onePageEntriesFirst)
   .flatMap(buildWorkspaceCommands);
 

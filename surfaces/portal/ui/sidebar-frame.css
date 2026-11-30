@@ -24,10 +24,11 @@
   overscroll-behavior: var(--portal-contained-overscroll);
 }
 
-/* A thin line separates the groups, also while the sidebar is open. */
+/* A thin line separates the groups, also while the sidebar is open. A headed
+   group needs no line there: its heading separates it. */
 .console-sidebar:not([data-state="collapsed"])
   .console-sidebar-group
-  + .console-sidebar-group::before {
+  + .console-sidebar-group:not([data-headed])::before {
   top: -9px;
   opacity: 1;
   transform: none;

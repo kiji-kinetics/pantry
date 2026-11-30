@@ -440,6 +440,31 @@
       var(--portal-sidebar-reveal-ease);
 }
 
+/* The name of a headed group. The collapsed rail has no room for it: the
+   thin line between the groups stands in its place. */
+.console-sidebar-group-heading {
+  max-block-size: 20px;
+  margin: 0;
+  padding-inline: 8px;
+  overflow: hidden;
+  color: var(--console-rail-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  opacity: 1;
+  transition:
+    max-block-size var(--portal-sidebar-item-motion)
+      var(--portal-sidebar-layout-ease),
+    opacity var(--portal-sidebar-fast-motion) ease;
+}
+
+.console-sidebar[data-mode="rail"][data-state="collapsed"]
+  .console-sidebar-group-heading {
+  max-block-size: 0;
+  opacity: 0;
+}
+
 .console-nav-list {
   display: grid;
   gap: 1px;
@@ -1349,6 +1374,7 @@ textarea:focus-visible {
   .console-switcher-caret,
   .console-sidebar-group,
   .console-sidebar-group + .console-sidebar-group::before,
+  .console-sidebar-group-heading,
   .console-nav-item,
   .console-nav-label,
   .console-nav-icon,

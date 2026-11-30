@@ -81,7 +81,7 @@ pies and the combined café shifts.
 
 ### The page
 
-The recipe views of the Production page (KIT-01 owns the page) show the graph. The
+The recipe views of the Simulator page (KIT-01 owns the page) show the graph. The
 views are siphon, latte, black sesame, ginger tea, the three financier stages, the café
 shift and the pastry bench. The engine workspace shows a `compiled` source with no fixed
 animation.
@@ -318,7 +318,7 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
 - **Out of scope:** edits inside a running run; free loops; generated code in a step;
   new robot skills from the canvas; a tray move or a native task inside an arm; more
   than two outcomes for one decision; proposal cards in Slack; an optimizing scheduler.
-- **KIT-01** owns the Production page, the `schedule.ts` financier shift, the
+- **KIT-01** owns the Simulator page, the `schedule.ts` financier shift, the
   `bakery_procedure` entities and the `workflow_canvas` room of saved runs. A recipe view
   shares only the browser engine worker with it.
 - **KIT-02** owns the cells, the native attempts, the recordings and the equipment

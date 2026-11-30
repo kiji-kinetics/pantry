@@ -587,7 +587,8 @@ async function verifyPortalInterface(page) {
     "The Bake tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, overwrites no count of another person, counts again later in the list of today, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer and how old its numbers are when Pantry does not answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
   );
 
-  // The sidebar: nine entries, and the pages of an entry as tabs under its name.
+  // The sidebar: eleven entries, and the pages of an entry as tabs under its
+  // name. The headings "Pantry" and "Gantry" name the two groups of the shop.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${origin}/shell-preview.html`);
   const sidebar = page.getByRole("navigation", {
@@ -603,21 +604,24 @@ async function verifyPortalInterface(page) {
       tabs: ["Orders", "Order queue", "Payments", "Payouts"],
     },
     { name: "Register", title: "Register", tabs: [] },
+    { name: "Menus", title: "Menus", tabs: [] },
     {
       name: "Products",
       title: "Products",
-      tabs: ["Products", "Menus", "Recipes", "Costs & margins"],
+      tabs: ["Products", "Recipes", "Costs & margins"],
     },
     {
       name: "Kitchen",
       title: "Kitchen",
-      tabs: ["Bakes", "Production requests", "Production", "Devices"],
+      tabs: ["Bakes", "Production requests"],
     },
     {
       name: "Stock",
       title: "Stock",
       tabs: ["Ingredients & supplies", "Purchasing"],
     },
+    { name: "Simulator", title: "Simulator", tabs: [] },
+    { name: "Devices", title: "Devices", tabs: [] },
     // The Inbox heads itself, and Agents draws its own title.
     { name: "Inbox", title: null, tabs: [] },
     { name: "Agents", title: null, tabs: ["Agents", "Knowledge"] },
@@ -640,6 +644,23 @@ async function verifyPortalInterface(page) {
   const sidebarNames = await sidebar.getByRole("link").allInnerTexts();
   if (sidebarNames.join("|") !== entries.map((entry) => entry.name).join("|"))
     throw new Error(`The sidebar shows ${sidebarNames.join(", ")}.`);
+  const headedGroups = [
+    {
+      name: "Pantry",
+      links: ["Orders", "Register", "Menus", "Products", "Kitchen", "Stock"],
+    },
+    { name: "Gantry", links: ["Simulator", "Devices"] },
+  ];
+  for (const group of headedGroups) {
+    const region = sidebar.getByRole("region", {
+      name: group.name,
+      exact: true,
+    });
+    await region.getByText(group.name, { exact: true }).waitFor();
+    const links = await region.getByRole("link").allInnerTexts();
+    if (links.join("|") !== group.links.join("|"))
+      throw new Error(`${group.name} holds ${links.join(", ")}.`);
+  }
   for (const entry of entries) {
     await sidebar.getByRole("link", { name: entry.name, exact: true }).click();
     await sidebar
@@ -726,7 +747,7 @@ async function verifyPortalInterface(page) {
     );
   await page.screenshot({ path: `${evidence}/sidebar-tabs-narrow-after.png` });
   checks.push(
-    "The sidebar opens nine entries; an entry with several pages shows them as tabs, a tab opens by keyboard, and nine tabs fit a narrow screen as one row with the open tab in view.",
+    "The sidebar opens eleven entries under the headings Pantry and Gantry; an entry with several pages shows them as tabs, a tab opens by keyboard, and nine tabs fit a narrow screen as one row with the open tab in view.",
   );
 
   return { status: "passed", checks, screenshots: evidence };

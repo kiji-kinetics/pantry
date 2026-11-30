@@ -1,6 +1,6 @@
 # KIT-01 — Orchestration views
 
-The Production page of Kitchen in Purin Pantry lets an operator play a bakery shift
+The Simulator page of Purin Pantry lets an operator play a bakery shift
 before it starts. The page shows one simulated run in three synchronized views: the
 workflow canvas, the resource timeline and the Three.js bakery. The three views share
 one run, one selection and one playback cursor. The run comes from a deterministic
@@ -15,9 +15,9 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
 ### The page
 
 - The descriptor `workflow-simulator` (`foundation/ui/route.ts`) has the navigation
-  label **Production**, the title "Production" and the group `kitchen`. The
-  Kitchen switcher opens this page first. The page code loads on demand, so other pages
-  do not load the 3D bundle.
+  label **Simulator**, the title "Simulator" and the group `kitchen`. It is the
+  Simulator entry of the sidebar, under the heading "Gantry". The page code loads on
+  demand, so other pages do not load the 3D bundle.
 - The page has three workspace kinds (`simulator-state.ts`): `shift`, `rehearsal` and
   `production`.
 

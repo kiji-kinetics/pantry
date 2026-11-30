@@ -52,19 +52,22 @@ them out.
 `WORKSPACE_PAGE_DESCRIPTORS` in `foundation/ui/route.ts` is the one list of pages. It
 gives each page its segment, navigation label, title, description, surface area (`group`)
 and optional detail record. It has 32 page values. `WORKSPACE_NAVIGATION` in the same file
-puts 28 of them in the nine entries of the sidebar:
+puts 28 of them in the eleven entries of the sidebar, in four groups:
 
-| Entry    | Pages, with the segment                                                                                                                                                                                           |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Today    | Today (none)                                                                                                                                                                                                      |
-| Orders   | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                |
-| Register | Register `register`                                                                                                                                                                                               |
-| Products | Products `products`, Menus `menus`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                    |
-| Kitchen  | Bakes `bakes`, Production requests `production-requests`, Production `workflow-simulator`, Devices `devices`                                                                                                      |
-| Stock    | Ingredients & supplies `inventory`, Purchasing `suppliers`                                                                                                                                                        |
-| Inbox    | Inbox `inbox`                                                                                                                                                                                                     |
-| Agents   | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                            |
-| Settings | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
+| Group     | Entry     | Pages, with the segment                                                                                                                                                                                           |
+| --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today     | Today     | Today (none)                                                                                                                                                                                                      |
+| Pantry    | Orders    | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                |
+| Pantry    | Register  | Register `register`                                                                                                                                                                                               |
+| Pantry    | Menus     | Menus `menus`                                                                                                                                                                                                     |
+| Pantry    | Products  | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                   |
+| Pantry    | Kitchen   | Bakes `bakes`, Production requests `production-requests`                                                                                                                                                          |
+| Pantry    | Stock     | Ingredients & supplies `inventory`, Purchasing `suppliers`                                                                                                                                                        |
+| Gantry    | Simulator | Simulator `workflow-simulator`                                                                                                                                                                                    |
+| Gantry    | Devices   | Devices `devices`                                                                                                                                                                                                 |
+| Workspace | Inbox     | Inbox `inbox`                                                                                                                                                                                                     |
+| Workspace | Agents    | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                            |
+| Workspace | Settings  | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
 
 The sidebar link of an entry opens its first page. No address changed when the entries
 replaced the product tabs. The surface area of a page (Commerce, Café, Kitchen, Workspace,
@@ -96,10 +99,12 @@ type check refuses a page without one. Page code loads on demand.
   workspaces and opens the Organisation, which opens the workspace that the person used
   last there. The find field finds a workspace in any Organisation, and each result
   names its Organisation.
-- **Entries.** The sidebar shows nine entries in two groups with no title, with a thin
-  line between them: Today, Orders, Register, Products, Kitchen and Stock; then Inbox,
-  Agents and Settings. An entry is active while one of its pages is open. The count of
-  what waits on the pages of an entry shows on the entry.
+- **Entries.** The sidebar shows eleven entries in four groups. The headings "Pantry"
+  and "Gantry" name the two groups of the shop: the pages of the shop day, then the
+  Simulator and the Devices. Today stands above them with no heading. A thin line
+  separates Inbox, Agents and Settings, which have no heading. The collapsed rail shows
+  a thin line in place of each heading. An entry is active while one of its pages is
+  open. The count of what waits on the pages of an entry shows on the entry.
 - **Page tabs.** A page of an entry with several pages shows the name of the entry as its
   title, and the pages of the entry as a strip of tabs under the title (`PageTabs`,
   `WorkspacePageHeading`). Each tab is a link to the address of its page, and the tab of
@@ -157,7 +162,8 @@ type check refuses a page without one. Page code loads on demand.
 The search button in the sidebar head, `⌘K` and `Ctrl+K` open one modal dialog
 (`surfaces/portal/ui/workspace-search.tsx`). It searches the 28 pages of the navigation
 by label, title, segment, description and entry. Each entry with several pages shows one
-time, as a heading over its pages; Today, Register and Inbox share the heading "Pages".
+time, as a heading over its pages; the entries with one page (Today, Register, Menus,
+Simulator, Devices and Inbox) share the heading "Pages".
 An exact label comes first, then a label that starts with the query; the heading of the
 best match leads. It searches no records and no provider data.
 Arrow keys, Home and End move the active option, and Enter opens it. Escape or the Esc
@@ -428,7 +434,7 @@ no value writes nothing. An unknown area answers `404`.
 | `foundation/ui/route.ts`, `surfaces/portal/ui/pages.tsx`                                     | The page list, the address parser and the render function of each page      |
 | `surfaces/portal/ui/portal.tsx`                                                              | The router and the `ControlPortalApp` state                                 |
 | `surfaces/portal/ui/shell.tsx`, `foundation/ui/console-sidebar.tsx`                          | `PortalFrame`, `WorkspaceLayout`, the sidebar foot, the rail and the drawer |
-| `surfaces/portal/ui/workspace-navigation.tsx`, `foundation/ui/page-tabs.tsx`                 | The sidebar links of the nine entries, the page tabs and the head of a page |
+| `surfaces/portal/ui/workspace-navigation.tsx`, `foundation/ui/page-tabs.tsx`                 | The sidebar links of the entries, the page tabs and the head of a page      |
 | `surfaces/portal/ui/workspace-search.tsx`                                                    | The page search: its button, its shortcut and its dialog                    |
 | `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                     |
 | `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu               |
