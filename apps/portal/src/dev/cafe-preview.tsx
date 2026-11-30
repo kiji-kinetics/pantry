@@ -13,7 +13,11 @@ import {
   TerminalOperationsPanel,
 } from "@purin-labs/surface-portal/ui/page-code";
 import {
-  MENU_ITEMS,
+  CAFE_MENU,
+  PREVIEW_MENU,
+  previewPhoto,
+} from "./cafe-preview-menus";
+import {
   installPreviewRooms,
   previewBoardPicture,
   savedMenu,
@@ -31,6 +35,10 @@ import {
  *   ?page=menus&scenario=start   a shop with no board: the start screen
  *   ?page=menus&tab=all-menus   the gallery of every board, over the canvas
  *   ?page=menus&tab=items  or &tab=screens: a sheet over the canvas
+ *   ?page=menus&menu=toast  a demo menu (see cafe-preview-menus.ts), with
+ *                          &photos=<address>/ for its photos and
+ *                          &design=leaflet for the first board's design;
+ *                          &layout=canvas_portrait or canvas_tablet
  *   ?page=order-queue
  *   ?page=register         &sale=card or &sale=cash: a paid sale;
  *                          &pay=none: cash off and no terminal;
@@ -54,31 +62,6 @@ const ORGANISATION = "organisation_cafe_preview";
 const NOW = Date.now();
 const minutesAgo = (minutes: number): string =>
   new Date(NOW - minutes * 60_000).toISOString();
-
-// Product photos from the public storefront of the Purin shop, so that a
-// designed menu shows its photos in the preview.
-const PHOTO_BASE = "https://shop.purin.io/products/patisserie/";
-const PHOTOS: Readonly<Record<string, string>> = {
-  item_latte: "drink_caffe_latte.webp",
-  item_cappuccino: "drink_espresso.webp",
-  item_matcha: "drink_matcha_latte.webp",
-  item_hojicha: "drink_houjicha_latte.webp",
-  item_croissant: "pastry_apple.webp",
-  item_pain: "pastry_pear.webp",
-  item_financier: "financier_hazelnut.webp",
-  item_canele: "financier_matcha.webp",
-};
-
-const PRICES: Readonly<Record<string, number>> = {
-  item_latte: 620,
-  item_cappuccino: 600,
-  item_matcha: 680,
-  item_hojicha: 650,
-  item_croissant: 420,
-  item_pain: 460,
-  item_financier: 380,
-  item_canele: 400,
-};
 
 type PreviewBoard = Readonly<{
   boardId: string;
@@ -187,24 +170,16 @@ function setBoardArchived(boardId: string, body: unknown): Promise<Response> {
   return json({ ok: true, boardId, archived });
 }
 
-function photoOf(
-  itemId: string,
-  altText: string,
-): Readonly<{ url: string; altText: string }> | null {
-  const file = PHOTOS[itemId];
-  return file === undefined ? null : { url: `${PHOTO_BASE}${file}`, altText };
-}
-
 function facts(): unknown {
   return {
     ok: true,
     facts: {
       observedAt: NOW,
-      entries: MENU_ITEMS.map((item) => ({
+      entries: PREVIEW_MENU.items.map((item) => ({
         menuEntryId: item.id,
-        price: { amountMinor: PRICES[item.id] ?? 500, currency: "JPY" },
-        availability: item.id === "item_canele" ? "unavailable" : "available",
-        image: photoOf(item.id, item.displayName),
+        price: { amountMinor: item.price, currency: "JPY" },
+        availability: item.soldOut ? "unavailable" : "available",
+        image: previewPhoto(item),
       })),
       orderUrl: "https://kissa-purin.order.purin.io/",
     },
@@ -215,7 +190,7 @@ function menuPublication(): unknown {
   return {
     ok: true,
     products: [
-      ...MENU_ITEMS.map((item) => ({
+      ...PREVIEW_MENU.items.map((item) => ({
         productId: item.productId,
         title: item.displayName,
         image: null,
@@ -398,7 +373,10 @@ function registerSnapshot(): unknown {
     title,
     description: null,
     image: REGISTER_PHOTOS[id] ?? null,
-    unitPrice: { amountMinor: PRICES[id] ?? 500, currency: "JPY" },
+    unitPrice: {
+      amountMinor: CAFE_MENU.items.find((item) => item.id === id)?.price ?? 500,
+      currency: "JPY",
+    },
     soldOutUntil:
       id === "item_canele" ? new Date(NOW + 3_600_000).toISOString() : null,
     available: id !== "item_canele",

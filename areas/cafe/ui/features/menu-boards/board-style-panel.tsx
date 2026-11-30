@@ -53,6 +53,9 @@ export const ITEM_ROW_NAMES: Readonly<Record<MenuBoardItemRow, string>> = {
   poster: "Photo cards",
   catalogue: "Photos with numbers",
   gallery: "Photos on the ground",
+  thumbnail: "Small round photos",
+  round: "Round photos",
+  compact: "Short list in columns",
 };
 
 const FONT_NAMES: Readonly<Record<MenuBoardFontFamily, string>> = {

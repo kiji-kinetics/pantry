@@ -56,7 +56,7 @@ const designOption = (design: MenuBoardDesign): Option => ({
 
 /** The styles of each use: the designed menus, and the plain pickup board. */
 const STYLES: Readonly<Record<Use, readonly Option[]>> = {
-  counter: DESIGNS.filter((design) => MENU_BOARD_DESIGNS[design].arrangement === "photos").map(designOption),
+  counter: DESIGNS.filter((design) => MENU_BOARD_DESIGNS[design].arrangement !== "pickup").map(designOption),
   pickup: [
     ...DESIGNS.filter((design) => MENU_BOARD_DESIGNS[design].arrangement === "pickup").map(designOption),
     { layout: "pickup_board", start: "template", name: "Plain", detail: "Two lists of codes" },

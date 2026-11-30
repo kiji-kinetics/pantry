@@ -508,22 +508,23 @@
 /* The photo rows of the designed menus: each item's photo first, in equal
    columns that fill the band of its section. A band wraps to a second row
    when its items do not fit in one. */
-.menu-board-canvas-element.menu-board-element-section:has(> .menu-board-items:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"])) {
+.menu-board-canvas-element.menu-board-element-section:has(> .menu-board-items:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"], [data-row="round"])) {
   display: flex;
   flex-direction: column;
+  container-type: size;
 }
 
-.menu-board-items:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) {
+.menu-board-items:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"], [data-row="round"]) {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   grid-auto-rows: minmax(0, 1fr);
   gap: 24px;
   margin: 14px 0 0;
 }
 
-.menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) {
+.menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"], [data-row="round"]) {
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -592,8 +593,15 @@
   gap: 14px;
 }
 
+/* The whole photo sits on the ground, as a product shot in a catalogue:
+   a wide card does not crop it. */
 .menu-board-item[data-row="catalogue"] .menu-board-photo {
   border-radius: 0;
+}
+
+.menu-board-item[data-row="catalogue"] img.menu-board-photo {
+  object-fit: contain;
+  background: none;
 }
 
 .menu-board-item[data-row="catalogue"] .menu-board-item-label {
@@ -609,38 +617,58 @@
   font-weight: 500;
 }
 
-.menu-board-item:is([data-row="catalogue"], [data-row="gallery"]) .menu-board-item-description {
+.menu-board-item:is([data-row="catalogue"], [data-row="gallery"], [data-row="round"]) .menu-board-item-description {
   font-size: var(--board-step-m1, 14px);
   line-height: 1.35;
 }
 
-/* Gallery: the section's name at the left, and each photo on the ground
-   with its name and notes under it. */
-.menu-board-canvas-element.menu-board-element-section:has(> .menu-board-items[data-row="gallery"]) {
+/* Gallery and round photos: the section's name at the left, and each photo
+   on the ground with its name and notes under it. A narrow gallery section
+   (a portrait board) puts the name above the photos; a round band keeps it
+   at the left, because its height limits the circles more than its width. */
+.menu-board-canvas-element.menu-board-element-section:has(> .menu-board-items:is([data-row="gallery"], [data-row="round"])) {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: min(200px, 22%) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   column-gap: 32px;
 }
 
-.menu-board-element-section:has(> .menu-board-items[data-row="gallery"]) > .menu-board-section-title {
+.menu-board-element-section:has(> .menu-board-items:is([data-row="gallery"], [data-row="round"])) > .menu-board-section-title {
   grid-column: 1;
-  font-size: var(--board-step-4, 42px);
-  font-weight: 300;
-  letter-spacing: 0;
-  text-transform: lowercase;
-  color: var(--board-accent, #7b7b78);
 }
 
-.menu-board-element-section:has(> .menu-board-items[data-row="gallery"]) > .menu-board-note {
+.menu-board-element-section:has(> .menu-board-items:is([data-row="gallery"], [data-row="round"])) > .menu-board-note {
   grid-column: 1;
   align-self: start;
 }
 
-.menu-board-items[data-row="gallery"] {
+.menu-board-items:is([data-row="gallery"], [data-row="round"]) {
   grid-column: 2;
   grid-row: 1 / span 2;
   margin: 0;
+}
+
+@container (max-width: 900px) {
+  .menu-board-element-section:has(> .menu-board-items[data-row="gallery"]) > :is(.menu-board-section-title, .menu-board-note) {
+    grid-column: 1 / -1;
+  }
+
+  .menu-board-element-section > .menu-board-items[data-row="gallery"] {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    margin-top: 12px;
+  }
+}
+
+/* The quiet section names of the gallery, the round photos and the short
+   lists: large, light and lowercase. */
+.menu-board-element-section:has(> .menu-board-items:is([data-row="gallery"], [data-row="round"], [data-row="compact"])) > .menu-board-section-title {
+  font-size: var(--board-step-4, 42px);
+  font-weight: 300;
+  letter-spacing: 0;
+  line-height: 1.1;
+  text-transform: lowercase;
+  color: var(--board-accent, #7b7b78);
 }
 
 .menu-board-item[data-row="gallery"] {
@@ -666,7 +694,7 @@
   min-height: calc(var(--board-step-0, 18px) * 1.25 + var(--board-step-m1, 14px) * 1.35 * 2 + 4px);
 }
 
-.menu-board-item:is([data-row="catalogue"], [data-row="gallery"]) .menu-board-item-description {
+.menu-board-item:is([data-row="catalogue"], [data-row="gallery"], [data-row="round"]) .menu-board-item-description {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -675,4 +703,210 @@
 
 .menu-board-item-label .menu-board-item-name {
   line-height: 1.25;
+}
+
+/* Round photos: each photo in a circle with a white rim, as a cup seen from
+   above; the price follows the name after a slash, and the notes keep to
+   one line. A band keeps its items in one row. The frame is the cell's
+   square, so the photo stays a circle in a wide or a tall cell. */
+.menu-board-items[data-row="round"] {
+  grid-template-columns: none;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  column-gap: 20px;
+  row-gap: 12px;
+}
+
+/* Each item spans the band's two rows, so that every label takes the height
+   of the tallest one and every circle has the same size. */
+.menu-board-item[data-row="round"] {
+  display: grid;
+  grid-row: 1 / span 2;
+  grid-template-rows: subgrid;
+}
+
+.menu-board-photo-frame {
+  min-height: 0;
+  display: grid;
+  place-items: center start;
+  container-type: size;
+}
+
+.menu-board-photo-frame > .menu-board-photo {
+  box-sizing: border-box;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  aspect-ratio: auto;
+  object-fit: cover;
+  border: 6px solid var(--board-surface, #ffffff);
+  border-radius: 50%;
+  box-shadow: 0 14px 24px -14px color-mix(in srgb, var(--board-ink, #222221) 55%, transparent);
+}
+
+/* The name and the price share a line while they fit; a long name moves
+   the price to the next line, before the notes. */
+.menu-board-item[data-row="round"] .menu-board-item-label {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-content: flex-start;
+  column-gap: 0.4em;
+  row-gap: 4px;
+}
+
+.menu-board-item:is([data-row="round"], [data-row="compact"]) .menu-board-item-copy {
+  display: contents;
+}
+
+.menu-board-item:is([data-row="round"], [data-row="compact"]) .menu-board-item-name {
+  font-weight: 700;
+}
+
+.menu-board-item[data-row="round"] .menu-board-item-name {
+  order: 1;
+  min-width: 0;
+  /* A word that is a little wider than its cell runs into the gap. */
+  overflow-wrap: normal;
+}
+
+.menu-board-item[data-row="round"] :is(.menu-board-price, .menu-board-sold-out) {
+  order: 2;
+}
+
+.menu-board-item[data-row="round"] .menu-board-price {
+  font-size: var(--board-step-m1, 14px);
+  color: var(--board-muted-62, #8a8a88);
+}
+
+.menu-board-item[data-row="round"] .menu-board-price::before {
+  content: "/ ";
+}
+
+.menu-board-item[data-row="round"] .menu-board-item-description {
+  order: 3;
+  flex-basis: 100%;
+  -webkit-line-clamp: 1;
+}
+
+/* A short list in columns: the name and the price on one line, and the
+   notes under them in small type. */
+.menu-board-items[data-row="compact"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr));
+  align-content: start;
+  column-gap: 56px;
+  row-gap: 12px;
+  margin-top: 12px;
+}
+
+.menu-board-item[data-row="compact"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 16px;
+  row-gap: 2px;
+  padding: 0;
+  border: 0;
+}
+
+.menu-board-item[data-row="compact"] :is(.menu-board-item-name, .menu-board-price) {
+  font-size: var(--board-step-0, 17px);
+}
+
+.menu-board-item[data-row="compact"] .menu-board-item-name {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.menu-board-item[data-row="compact"] :is(.menu-board-price, .menu-board-sold-out) {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.menu-board-item[data-row="compact"] .menu-board-item-description {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.menu-board-item[data-row="compact"] .menu-board-price {
+  font-weight: 400;
+}
+
+.menu-board-item:is([data-row="compact"], [data-row="thumbnail"]) .menu-board-item-description {
+  font-size: var(--board-step-m1, 14px);
+  line-height: 1.35;
+}
+
+/* A price list: condensed capitals for the heading and for each section's
+   name between two rules, then a row for each item with a small round photo
+   before its name and notes. A row with no photo keeps the names in line. */
+.menu-board[data-item-row="thumbnail"] h1,
+.menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) > .menu-board-section-title {
+  font-family: "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif-condensed, var(--board-font-display, sans-serif);
+  font-stretch: condensed;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.menu-board[data-item-row="thumbnail"] h1 {
+  font-size: var(--board-step-6, 61px);
+  letter-spacing: 0.01em;
+}
+
+.menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) > .menu-board-section-title {
+  margin: 0;
+  padding: 10px 0 6px;
+  border-block: 1px solid var(--board-rule-strong, #4a443a);
+  font-size: var(--board-step-3, 31px);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align: center;
+  color: var(--board-ink, #3b3b3a);
+}
+
+.menu-board-items[data-row="thumbnail"] {
+  margin-top: 10px;
+}
+
+.menu-board-item[data-row="thumbnail"] {
+  display: grid;
+  grid-template-columns: calc(var(--board-step-0, 16px) * 3.25) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  padding: 7px 0;
+  border: 0;
+}
+
+.menu-board-item[data-row="thumbnail"] .menu-board-photo {
+  grid-column: 1;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.menu-board-item[data-row="thumbnail"] .menu-board-item-copy {
+  grid-column: 2;
+  gap: 2px;
+}
+
+.menu-board-item[data-row="thumbnail"] :is(.menu-board-price, .menu-board-sold-out) {
+  grid-column: 3;
+}
+
+.menu-board-item[data-row="thumbnail"] :is(.menu-board-item-name, .menu-board-price) {
+  font-size: var(--board-step-0, 16px);
+  font-weight: 700;
+}
+
+/* A narrow band of round photos (a portrait board) has a smaller name and
+   no notes, so that the circles keep their room. */
+@container (max-width: 680px) {
+  .menu-board-element-section:has(> .menu-board-items[data-row="round"]) > .menu-board-section-title {
+    font-size: var(--board-step-3, 33px);
+  }
+
+  .menu-board-item[data-row="round"] .menu-board-item-description {
+    display: none;
+  }
 }

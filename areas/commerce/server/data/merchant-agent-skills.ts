@@ -224,7 +224,7 @@ export function merchantAgentSkill(name: MerchantAgentSkillName): MerchantAgentS
           "by restoring the before_restore version that it saves. On a free canvas board, arrange elements in an",
           "auto-layout stack with `menu_board_stack`: the stack keeps them in order with a gap, so one longer",
           "element moves the next one down. Make a new board with `menu_board_create`: a layout's template,",
-          "a blank free canvas, or a designed menu (poster, catalogue, gallery, night_market).",
+          "a blank free canvas, or a designed menu (poster, catalogue, gallery, price_list, leaflet, night_market).",
           "Put one menu item on a board as a product with `menu_board_edit` add_item, in a look (card, row,",
           "tile or price), and change its look with set_look. To show a product that is not on the menu, first add",
           "it to the menu draft with `menu_draft_edit`; it shows a price after a person publishes the menu.",

@@ -372,8 +372,10 @@ export const MENU_BOARD_ID_PROPS: Readonly<
  * section: the name and the price on one line, with dot leaders between
  * them, stacked over the description, with the price first, or as tiles.
  * The photo rows put each item's photo first: on a card with a label strip
- * (poster), over a rule with a number and the notes (catalogue), or on the
- * ground with the name under it (gallery).
+ * (poster), over a rule with a number and the notes (catalogue), on the
+ * ground with the name under it (gallery), or in a circle with the price
+ * after the name (round). "thumbnail" puts a small round photo before the
+ * name and the notes, and "compact" lists the names and notes in columns.
  */
 export const MENU_BOARD_ITEM_ROWS = [
   "line",
@@ -384,6 +386,9 @@ export const MENU_BOARD_ITEM_ROWS = [
   "poster",
   "catalogue",
   "gallery",
+  "thumbnail",
+  "round",
+  "compact",
 ] as const;
 export type MenuBoardItemRow = (typeof MENU_BOARD_ITEM_ROWS)[number];
 
@@ -1013,7 +1018,7 @@ export function parseMenuBoardStyle(value: unknown): MenuBoardStyle | null {
 /** Ready-made sets of tokens that a person starts from. */
 export const MENU_BOARD_STYLE_PRESETS: Readonly<
   Record<
-    "espresso" | "studio" | "linen" | "gallery" | "night_market",
+    "espresso" | "studio" | "linen" | "gallery" | "newsprint" | "white" | "night_market",
     Readonly<{ name: string; style: Required<Omit<MenuBoardStyle, "itemRow">> }>
   >
 > = {
@@ -1069,6 +1074,32 @@ export const MENU_BOARD_STYLE_PRESETS: Readonly<
       typeRatio: "1.25",
     },
   },
+  newsprint: {
+    name: "Newsprint",
+    style: {
+      background: "#f3f3f2",
+      surface: "#ffffff",
+      ink: "#3b3b3a",
+      accent: "#3b3b3a",
+      fontDisplay: "sans",
+      fontBody: "sans",
+      typeBase: 16,
+      typeRatio: "1.25",
+    },
+  },
+  white: {
+    name: "White",
+    style: {
+      background: "#ffffff",
+      surface: "#ffffff",
+      ink: "#222221",
+      accent: "#6e6e6c",
+      fontDisplay: "sans",
+      fontBody: "sans",
+      typeBase: 17,
+      typeRatio: "1.25",
+    },
+  },
   night_market: {
     name: "Night market",
     style: {
@@ -1111,6 +1142,8 @@ export const MENU_BOARD_STARTS = [
   "poster",
   "catalogue",
   "gallery",
+  "price_list",
+  "leaflet",
   "night_market",
 ] as const;
 export type MenuBoardStart = (typeof MENU_BOARD_STARTS)[number];
@@ -1129,16 +1162,19 @@ export const MENU_BOARD_DESIGNS: Readonly<
       preset: keyof typeof MENU_BOARD_STYLE_PRESETS;
       itemRow: MenuBoardItemRow;
       /**
-       * What the board shows: the menu in bands of photos, one band for each
-       * section, or the order codes of a pickup board.
+       * How the board lays out the menu: one band of photos across the board
+       * for each section, the sections in columns, bands of photos over
+       * lists in columns (a leaflet), or the order codes of a pickup board.
        */
-      arrangement: "photos" | "pickup";
+      arrangement: "bands" | "columns" | "leaflet" | "pickup";
     }>
   >
 > = {
-  poster: { name: "Poster", detail: "One photo on each card", preset: "studio", itemRow: "poster", arrangement: "photos" },
-  catalogue: { name: "Catalogue", detail: "Photos with a number and notes", preset: "linen", itemRow: "catalogue", arrangement: "photos" },
-  gallery: { name: "Gallery", detail: "Rows of photos by section", preset: "gallery", itemRow: "gallery", arrangement: "photos" },
+  poster: { name: "Poster", detail: "One photo on each card", preset: "studio", itemRow: "poster", arrangement: "bands" },
+  catalogue: { name: "Catalogue", detail: "Photos with a number and notes", preset: "linen", itemRow: "catalogue", arrangement: "bands" },
+  gallery: { name: "Gallery", detail: "Rows of photos by section", preset: "gallery", itemRow: "gallery", arrangement: "bands" },
+  price_list: { name: "Price list", detail: "Columns with small photos", preset: "newsprint", itemRow: "thumbnail", arrangement: "columns" },
+  leaflet: { name: "Leaflet", detail: "Round photos, then lists", preset: "white", itemRow: "round", arrangement: "leaflet" },
   night_market: { name: "Night market", detail: "Pickup codes and the QR code", preset: "night_market", itemRow: "line", arrangement: "pickup" },
 };
 

@@ -176,9 +176,12 @@ function BoardSurface(props: Readonly<{
     onSelectElement: props.onSelectElement,
   };
   const variables = styleVariables(content.style);
+  // The board's own item row lets a design style its heading too.
+  const itemRow = content.style?.itemRow;
   if (shape.canvas) return <div
     className={`menu-board menu-board-canvas menu-board-${shape.orientation}`}
     data-verified={props.facts.verified ? "true" : "false"}
+    data-item-row={itemRow}
     style={{ ...variables, width: props.size.width, height: props.size.height }}
   >
     {notServing ? <p className="menu-board-not-serving" role="status">Not serving now</p> : null}
@@ -191,6 +194,7 @@ function BoardSurface(props: Readonly<{
   return <div
     className={`menu-board menu-board-${shape.orientation} menu-board-${content.layout}`}
     data-verified={props.facts.verified ? "true" : "false"}
+    data-item-row={itemRow}
     style={variables}
   >
     <header className="menu-board-header" data-frame="header">
@@ -397,18 +401,27 @@ function renderSection(context: RenderContext, sectionId: string, note: string, 
   </>;
 }
 
-/** The item rows that put each item's photo first (the designed menus). */
-const PHOTO_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["poster", "catalogue", "gallery"]);
+/** The item rows that put each item's photo first, over its label. */
+const PHOTO_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["poster", "catalogue", "gallery", "round"]);
+
+/** The item rows that show the product's photo when it has one. */
+const PHOTO_SHOWN_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([...PHOTO_ROWS, "tiles", "thumbnail"]);
 
 /** The item rows that show an item's description under its name. */
-const DESCRIBED_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["stacked", "tiles", "catalogue", "gallery"]);
+const DESCRIBED_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([
+  "stacked", "tiles", "catalogue", "gallery", "thumbnail", "round", "compact",
+]);
+
+/** The item rows that set the name and notes beside the price. */
+const COPY_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["stacked", "tiles", "thumbnail", "compact"]);
 
 /**
  * One instance of the item-row component (Plan 40B phase 5). Every variant
  * shows the same facts: the name, the live price or deal, and the sold-out
- * mark. "stacked", "tiles", "catalogue" and "gallery" also show the
- * description. "tiles" shows the product's photo when it has one; a photo
- * row always keeps a photo's place, so that the cards of a band line up.
+ * mark. Most rows also show the description. A tile and a thumbnail show
+ * the product's photo when it has one; a photo row always keeps a photo's
+ * place, so that the cards of a band line up. A round photo sits in a
+ * square frame, so that it stays a circle in a cell of any shape.
  */
 function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoardReleaseItem): React.ReactNode {
   const entry = context.entries?.get(item.itemId);
@@ -422,20 +435,17 @@ function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoa
   const description = DESCRIBED_ROWS.has(row) && item.description.length > 0
     ? <span className="menu-board-item-description">{item.description}</span>
     : null;
-  // A tile or a photo row shows the product's photo from the shop (Plan
-  // 40B), when it has one.
   const photoRow = PHOTO_ROWS.has(row);
-  const photo = (row === "tiles" || photoRow) && entry?.image != null
-    ? renderPhoto(entry.image, item.name)
-    : photoRow ? <span className="menu-board-photo menu-board-photo-empty" aria-hidden="true" /> : null;
+  const image = PHOTO_SHOWN_ROWS.has(row) && entry?.image != null ? renderPhoto(entry.image, item.name) : null;
+  const photo = image ?? (photoRow ? <span className="menu-board-photo menu-board-photo-empty" aria-hidden="true" /> : null);
   return <li
     key={item.itemId}
     className="menu-board-item"
     data-row={row}
-    data-photo={entry?.image != null && photo !== null ? "true" : undefined}
+    data-photo={image === null ? undefined : "true"}
     data-sold-out={soldOut ? "true" : undefined}
   >
-    {photo}
+    {row === "round" ? <span className="menu-board-photo-frame">{photo}</span> : photo}
     {photoRow ? <span className="menu-board-item-label">
       <span className="menu-board-item-copy">{name}{description}</span>
       {price}
@@ -443,7 +453,7 @@ function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoa
     {row === "price_first" ? <>{price}{name}</> : null}
     {row === "line" ? <>{name}{price}</> : null}
     {row === "leader" ? <>{name}<span className="menu-board-item-leader" aria-hidden="true" />{price}</> : null}
-    {row === "stacked" || row === "tiles" ? <>
+    {COPY_ROWS.has(row) ? <>
       <span className="menu-board-item-copy">{name}{description}</span>
       {price}
     </> : null}

@@ -20,6 +20,11 @@ import {
   parseMenuDraftClientMessage,
 } from "@purin-labs/menu-draft-crdt/protocol";
 import { templateElements } from "@purin-labs/menu-board-crdt/templates";
+import {
+  PREVIEW_DESIGN,
+  PREVIEW_LAYOUT,
+  PREVIEW_MENU,
+} from "./cafe-preview-menus";
 
 /*
  * The shared rooms of the café preview: the menu draft and each board. A
@@ -27,83 +32,24 @@ import { templateElements } from "@purin-labs/menu-board-crdt/templates";
  * Platform, so the real editors render a real document.
  */
 
-const SECTIONS = [
-  { id: "coffee", title: "Coffee", order: 0 },
-  { id: "pastries", title: "Pastries", order: 1 },
-] as const;
-
-export const MENU_ITEMS = [
-  {
-    id: "item_latte",
-    productId: "product_latte",
-    displayName: "Café latte",
-    description: "Double shot with steamed milk.",
-    sectionId: "coffee",
-  },
-  {
-    id: "item_cappuccino",
-    productId: "product_cappuccino",
-    displayName: "Espresso",
-    description: "",
-    sectionId: "coffee",
-  },
-  {
-    id: "item_matcha",
-    productId: "product_matcha",
-    displayName: "Matcha latte",
-    description: "Uji matcha whisked with milk.",
-    sectionId: "coffee",
-  },
-  {
-    id: "item_hojicha",
-    productId: "product_hojicha",
-    displayName: "Hojicha latte",
-    description: "",
-    sectionId: "coffee",
-  },
-  {
-    id: "item_croissant",
-    productId: "product_croissant",
-    displayName: "Apple danish",
-    description: "Fermented butter, baked each morning.",
-    sectionId: "pastries",
-  },
-  {
-    id: "item_pain",
-    productId: "product_pain",
-    displayName: "Pear danish",
-    description: "",
-    sectionId: "pastries",
-  },
-  {
-    id: "item_financier",
-    productId: "product_financier",
-    displayName: "Brown butter financier",
-    description: "Almond cake with a crisp edge.",
-    sectionId: "pastries",
-  },
-  {
-    id: "item_canele",
-    productId: "product_canele",
-    displayName: "Matcha financier",
-    description: "",
-    sectionId: "pastries",
-  },
-] as const;
-
 function menuDocument(): MenuDraftDoc {
-  const created = MenuDraftDoc.create("Café menu");
+  const created = MenuDraftDoc.create(PREVIEW_MENU.title);
   if (!created.ok) throw new Error("The preview menu could not be made.");
-  for (const section of SECTIONS) created.value.addSection(section);
-  MENU_ITEMS.forEach((item, index) =>
-    created.value.addItem({
-      id: item.id,
-      productId: item.productId,
-      displayName: item.displayName,
-      description: item.description,
-      placement: { sectionId: item.sectionId, order: index % 4 },
-    }),
+  PREVIEW_MENU.sections.forEach((section, order) =>
+    created.value.addSection({ ...section, order }),
   );
+  for (const section of PREVIEW_MENU.sections)
+    PREVIEW_MENU.items
+      .filter((item) => item.sectionId === section.id)
+      .forEach((item, order) =>
+        created.value.addItem({
+          id: item.id,
+          productId: item.productId,
+          displayName: item.displayName,
+          description: item.description,
+          placement: { sectionId: item.sectionId, order },
+        }),
+      );
   return created.value;
 }
 
@@ -117,15 +63,15 @@ const BOARD_DESIGNS: Readonly<Record<string, MenuBoardDesign>> = {
 function boardDocument(
   title: string,
   menu: MenuDraftSnapshot,
-  design: MenuBoardDesign = "poster",
+  design: MenuBoardDesign = PREVIEW_DESIGN,
 ): MenuBoardDoc {
-  const created = MenuBoardDoc.create(title, "canvas_landscape");
+  const created = MenuBoardDoc.create(title, PREVIEW_LAYOUT);
   if (!created.ok) throw new Error("The preview board could not be made.");
   const style = menuBoardStartStyle(design);
   if (style !== null) created.value.setStyle(style);
   for (const element of templateElements(
     title,
-    "canvas_landscape",
+    PREVIEW_LAYOUT,
     menu,
     design,
   ))

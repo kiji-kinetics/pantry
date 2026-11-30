@@ -1,7 +1,7 @@
 // Plan 40B, the start screen: a new board starts from a layout's template,
-// a blank free canvas or a designed menu. The owner makes a blank canvas
-// and a Night market board through the Portal's route; a viewer is
-// refused, and a design on a fixed layout is refused. Sous Chef makes a Gallery
+// a blank free canvas or a designed menu. The owner makes a blank canvas,
+// a Night market board, a Price list and a Leaflet through the Portal's
+// route; a viewer is refused, and a design on a fixed layout is refused. Sous Chef makes a Gallery
 // board for a portrait TV with menu_board_create: a wrong start comes back
 // in words that it can act on, and the board that it makes has the Gallery
 // style, its photo row, and one band across the board for each section. People open the board
@@ -80,6 +80,21 @@ it(
     ]);
     expect(night.elements.every((element) => element.placement.frameId === "canvas")).toBe(true);
 
+    // The Price list sets the three sections side by side in three columns.
+    const prices = await made(journey.owner, { title: "Prices", layout: "canvas_landscape", start: "price_list" });
+    expect(prices.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.newsprint.style, itemRow: "thumbnail" });
+    const priceColumns = sectionsOf(prices);
+    expect(priceColumns).toHaveLength(3);
+    expect(new Set(priceColumns.map((section) => section.rect.x)).size).toBe(3);
+    // The Leaflet shows two bands of round photos, and the third section as a
+    // short list in a column at their right.
+    const leaflet = await made(journey.owner, { title: "Leaflet", layout: "canvas_landscape", start: "leaflet" });
+    expect(leaflet.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.white.style, itemRow: "round" });
+    const leafletSections = sectionsOf(leaflet);
+    expect(leafletSections.map((section) => section.row)).toEqual(["board", "board", "compact"]);
+    const [firstBand, , list] = leafletSections;
+    expect(list !== undefined && firstBand !== undefined && list.rect.x >= firstBand.rect.x + firstBand.rect.width).toBe(true);
+
     // Sous Chef makes a Gallery board for the window TV.
     await sendListingMessage(
       "app_mention",
@@ -121,6 +136,8 @@ it(
         refused: { viewer: viewer.status, designOnFixedLayout: fixed.status },
         blank: { layout: blank.layout, elements: blank.elements.length },
         nightMarket: night.elements.map((element) => element.kind),
+        priceList: priceColumns.map((section) => section.rect),
+        leaflet: leafletSections,
         urk: {
           layout: board.layout,
           itemRow: board.style.itemRow,
@@ -148,6 +165,16 @@ async function made(
   } finally {
     await closeSocket(peer.socket);
   }
+}
+
+/** The sections of a canvas board in their order, with their row and rect. */
+function sectionsOf(
+  board: MenuBoardSnapshot,
+): readonly Readonly<{ row: string; rect: Readonly<{ x: number; y: number; width: number; height: number }> }>[] {
+  return board.elements.flatMap((element) =>
+    element.kind === "section" && element.placement.frameId === "canvas"
+      ? [{ row: element.row ?? "board", rect: element.placement.rect }]
+      : []);
 }
 
 function boardsOf(body: unknown): readonly Readonly<{ boardId: string; title: string }>[] {
