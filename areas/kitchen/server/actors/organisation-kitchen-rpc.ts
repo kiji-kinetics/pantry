@@ -17,7 +17,10 @@ import type {
 import type { BakeCommand, BakeCommandOutcome } from "../bakes/commands";
 import type { BakeCommandError } from "../bakes/rules";
 import type {
+  CostsGoogleSheetLinkRecord,
+  CostsGoogleSheetLinkWrite,
   CostsSheetAgentEdit,
+  CostsSheetControlEdit,
   CostsSheetDraftRead,
   CostsSheetSettleInput,
 } from "./costs-sheet-draft";
@@ -68,6 +71,28 @@ export interface OrganisationKitchenRpc {
         }>
     >
   >;
+  applyCostsSheetPullChanges(input: CostsSheetControlEdit): Promise<
+    Result<
+      CostsSheetDraftRead,
+      | OrganisationCommandFailure
+      | Readonly<{ code: CostsSheetFailureCode }>
+      | RoomChangeFailure
+    >
+  >;
+  readCostsGoogleSheetLink(
+    input: Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<
+    Result<CostsGoogleSheetLinkRecord | null, OrganisationCommandFailure>
+  >;
+  saveCostsGoogleSheetLink(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      record: CostsGoogleSheetLinkWrite;
+    }>,
+  ): Promise<Result<CostsGoogleSheetLinkRecord, OrganisationCommandFailure>>;
+  clearCostsGoogleSheetLink(
+    input: Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<Result<null, OrganisationCommandFailure>>;
   settleCostsSheetDraft(
     input: CostsSheetSettleInput,
   ): Promise<

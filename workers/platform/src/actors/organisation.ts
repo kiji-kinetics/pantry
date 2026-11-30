@@ -77,7 +77,9 @@ import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-exe
 import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
 import {
   CostsSheetRooms,
+  type CostsGoogleSheetLinkWrite,
   type CostsSheetAgentEdit,
+  type CostsSheetControlEdit,
   type CostsSheetSettleInput,
 } from "@purin-labs/area-kitchen/server/actors/costs-sheet-draft";
 import { cafeCollaborationRooms } from "@purin-labs/area-cafe/server/actors/cafe-collaboration-rooms";
@@ -1500,6 +1502,42 @@ export class OrganisationDO
     return this.#roomCommand(input.organisationId, (scope) =>
       this.#costsSheets.settleSaved(scope, input),
     );
+  }
+
+  async applyCostsSheetPullChanges(input: CostsSheetControlEdit) {
+    return this.#roomCommand(input.organisationId, (scope) =>
+      this.#costsSheets.editFromControlSession(input, scope),
+    );
+  }
+
+  async readCostsGoogleSheetLink(
+    input: Readonly<{ organisationId: OrganisationId }>,
+  ) {
+    return this.#roomCommand(input.organisationId, async () => ({
+      ok: true as const,
+      value: this.#costsSheets.readGoogleSheetLink(),
+    }));
+  }
+
+  async saveCostsGoogleSheetLink(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      record: CostsGoogleSheetLinkWrite;
+    }>,
+  ) {
+    return this.#roomCommand(input.organisationId, async () => ({
+      ok: true as const,
+      value: this.#costsSheets.saveGoogleSheetLink(input.record),
+    }));
+  }
+
+  async clearCostsGoogleSheetLink(
+    input: Readonly<{ organisationId: OrganisationId }>,
+  ) {
+    return this.#roomCommand(input.organisationId, async () => {
+      this.#costsSheets.clearGoogleSheetLink();
+      return { ok: true as const, value: null };
+    });
   }
 
   /** Plan 40D: an agent's read of an Inbox reply's shared draft. */

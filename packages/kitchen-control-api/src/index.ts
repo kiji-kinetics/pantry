@@ -51,6 +51,8 @@ export {
   type CostValuationBasis,
   type CostsActualsSnapshot,
   type CostsActualsWindowSnapshot,
+  type CostsGoogleSheetLink,
+  type CostsGoogleSheetStatus,
   type CostsOverview,
   type CostsSheetSaved,
   type CostsSheetWrite,
@@ -88,6 +90,13 @@ export {
   type InventoryDelivery,
   type InventoryReceiptContext,
 } from "./inventory-receipt.ts";
+export {
+  COSTS_GOOGLE_SHEET_TABS,
+  buildCostsGoogleSheetWorkbook,
+  diffCostsGoogleSheetIntoDraftChanges,
+  type CostsGoogleSheetTab,
+} from "./costs-sheets-workbook.ts";
+export { buildCostsGoogleSheetFormatRequests } from "./costs-sheets-format.ts";
 export * from "./inventory-production.ts";
 export * from "./recipes.ts";
 export * from "./bakes.ts";
