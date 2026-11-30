@@ -130,9 +130,19 @@ export function evidenceLabel(evidence: MemoryEvidence): string {
 export function effectiveLabel(validity: MemoryContent["validity"]): string {
   const range =
     validity.effectiveUntil === null
-      ? `From ${validity.effectiveFrom}`
-      : `${validity.effectiveFrom} to ${validity.effectiveUntil}`;
+      ? `From ${calendarDateLabel(validity.effectiveFrom)}`
+      : `${calendarDateLabel(validity.effectiveFrom)} to ${calendarDateLabel(validity.effectiveUntil)}`;
   return `${range}, ${validity.timezone} time`;
+}
+
+/** A calendar day with the month as a word: "Oct 13, 2026" for "2026-10-13". */
+function calendarDateLabel(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return day;
+  return date.toLocaleDateString(undefined, {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
 }
 
 /**

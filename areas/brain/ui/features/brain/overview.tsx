@@ -3,7 +3,7 @@ import React from "react";
 import type { EvalView, MemoryView } from "@purin-labs/control-api";
 
 import { isPrimaryNavigationClick } from "@purin-labs/ui/page-address";
-import { EmptyState } from "@purin-labs/ui/page-components";
+import { EmptyState } from "@purin-labs/ui/index";
 import type { KnowledgeState } from "@purin-labs/area-brain-contract/ui/features/brain/address";
 import { openEvalCandidate } from "./evals-model";
 import { KnowledgeRows, type KnowledgeLinks } from "./knowledge";
@@ -83,13 +83,21 @@ export function BrainOverview(props: {
         </ul>
       </section>
       <section className="brain-kind" aria-labelledby="brain-status-line">
-        <h2 className="brain-kind-heading" id="brain-status-line">
+        {/* With nothing to review, the empty state says so one time. */}
+        <h2
+          className={
+            waiting.length === 0 && props.toDecide === 0
+              ? "visually-hidden"
+              : "brain-kind-heading"
+          }
+          id="brain-status-line"
+        >
           {statusLine(props.toDecide, props.canManage)}
         </h2>
         {waiting.length === 0 ? (
           <EmptyState
             title="Nothing to review"
-            detail="A proposed memory or eval appears here. The agent does not use it until an owner or admin accepts it."
+            description="A proposed memory or eval appears here. The agent does not use it until an owner or admin accepts it."
           />
         ) : (
           <KnowledgeRows

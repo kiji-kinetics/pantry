@@ -50,6 +50,10 @@
   font-size: 16px;
   min-width: 0;
 }
+/* Each button of the page has one text size, whatever the text beside it. */
+.mail-inbox button:not(:where(.pantry-select-trigger)) {
+  font-size: 14px;
+}
 /* A touch screen keeps 16px, because iOS zooms the page on smaller text. */
 @media (pointer: fine) {
   .mail-inbox :is(input, button:where(.pantry-select-trigger), textarea) {
@@ -585,6 +589,14 @@
   gap: 12px;
   padding: 12px 10px 4px 18px;
 }
+/* All mail and Spam have the heading of Done and of each section. */
+.mail-inbox .mail-view-head h2 {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
 /* The search field is a pill. The pill shows the focus, so the field inside
    it draws none of its own. */
 .mail-search {
@@ -718,7 +730,8 @@
 }
 .mail-spam-note {
   margin: 0;
-  padding: 0 18px 10px;
+  padding: 0 18px 12px;
+  line-height: 1.5;
   color: var(--ink-2);
   font-size: 13px;
 }
@@ -778,7 +791,7 @@
   background: var(--surface);
   text-align: center;
 }
-.mail-inbox-empty-state p {
+.mail-inbox-empty-state p[role="alert"] {
   margin: 0;
 }
 
@@ -1177,6 +1190,7 @@
 }
 .mail-inbox-own-label {
   min-width: 0;
+  font-size: 13px;
   font-weight: 500;
 }
 .mail-inbox-own time {
@@ -1384,41 +1398,30 @@
   font-size: 13px;
   font-weight: 600;
 }
-/* No mailbox yet: the page title, then one quiet card with the way in. */
+/* No mailbox yet: the page title, then the shared empty state with the way
+   in. The page has no padding of its own, so this state brings it. */
 .mail-inbox-empty {
   flex-direction: column;
   align-items: stretch;
-  gap: 24px;
+  gap: 16px;
   max-width: 44rem;
+  padding: 24px 28px;
   line-height: 1.6;
 }
-.mail-inbox-connect {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  padding: 28px;
+.mail-inbox-empty > .empty-state-panel {
   border-radius: 16px;
   background: var(--surface);
 }
-.mail-inbox-connect p {
+.mail-inbox-empty > .empty-state-panel .empty-state-icon {
+  background: var(--paper);
+}
+.mail-inbox-empty > button.pantry-button {
+  align-self: flex-start;
+}
+.mail-inbox-loading {
   margin: 0;
+  padding: 24px 28px;
   color: var(--ink-2);
-}
-.mail-inbox-connect a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-block-start: 8px;
-  padding: 0 18px;
-  border-radius: 9999px;
-  color: var(--pantry-on-primary);
-  background: var(--pantry-primary);
-  box-shadow: var(--pantry-primary-ring);
-  font-weight: 500;
-  text-decoration: none;
-}
-.mail-inbox-connect a:hover {
-  background: var(--pantry-primary-hover);
 }
 .mail-jev-panel {
   min-width: 0;
@@ -1581,6 +1584,7 @@
 .mail-relationship-correction dd,
 .mail-details-facts dd {
   margin: 4px 0 0;
+  font-size: 14px;
   font-weight: 600;
 }
 /* A narrow list puts each mail row on two lines: sender and date, then the

@@ -1,5 +1,5 @@
 import { Select } from "@purin-labs/ui/select";
-import { SideDrawer } from "@purin-labs/ui/index";
+import { Button, EmptyState, SideDrawer } from "@purin-labs/ui/index";
 import React from "react";
 import { Link, useLocation } from "react-router";
 import { pageLink } from "@purin-labs/ui/page-address";
@@ -23,7 +23,6 @@ import type {
 import type { Skill } from "@purin-labs/control-api";
 import { readPublishedCommerceResources } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
-  EmptyState,
   Notice,
   StatusChip,
   TechnicalDetails,
@@ -106,9 +105,8 @@ export function AgentsPage(props: AgentsPageProps): React.ReactNode {
     <section className="agents-page" aria-labelledby="portal-page-title">
       <AgentsPageHeading>
         {props.canConfigure && props.snapshot.definitions.length > 0 ? (
-          <button
-            type="button"
-            className="agent-console-new"
+          <Button
+            variant="primary"
             onClick={showDraft.bind(null, setDraft, {
               kind: "agent",
               templateId: null,
@@ -116,7 +114,7 @@ export function AgentsPage(props: AgentsPageProps): React.ReactNode {
           >
             <PlusIcon />
             Create agent
-          </button>
+          </Button>
         ) : null}
       </AgentsPageHeading>
       {props.tabs}
@@ -362,30 +360,30 @@ function AgentBlankState(props: ConsoleViewProps): React.ReactNode {
     return (
       <EmptyState
         title="No agents yet"
-        detail="An owner or admin can create the first agent."
-        action={null}
+        description="An owner or admin can create the first agent."
+        icon={<AgentBlankIcon />}
       />
     );
   }
   return (
     <div className="agent-blank-state">
-      <AgentBlankIcon />
-      <h2>Create your first agent</h2>
-      <p className="agent-blank-lede">
-        Agents watch your workspace and prepare work for review. Start from a
-        template you can adjust, or write one from scratch.
-      </p>
-      <button
-        type="button"
-        className="agent-console-new"
-        onClick={showDraft.bind(null, props.setDraft, {
-          kind: "agent",
-          templateId: null,
-        })}
-      >
-        <PlusIcon />
-        Create agent
-      </button>
+      <EmptyState
+        title="Create your first agent"
+        description="Agents watch your workspace and prepare work for review. Start from a template, or write one from scratch."
+        icon={<AgentBlankIcon />}
+        actions={
+          <Button
+            variant="primary"
+            onClick={showDraft.bind(null, props.setDraft, {
+              kind: "agent",
+              templateId: null,
+            })}
+          >
+            <PlusIcon />
+            Create agent
+          </Button>
+        }
+      />
       <div className="template-row">
         {AGENT_STARTER_TEMPLATES.map(renderTemplateCard.bind(null, props))}
       </div>
@@ -395,8 +393,7 @@ function AgentBlankState(props: ConsoleViewProps): React.ReactNode {
 
 function AgentBlankIcon(): React.ReactNode {
   return (
-    <div className="agent-blank-icon" aria-hidden="true">
-      <svg
+    <svg
         width="22"
         height="22"
         viewBox="0 0 24 24"
@@ -409,7 +406,6 @@ function AgentBlankIcon(): React.ReactNode {
         <rect x="4" y="8" width="16" height="12" rx="3" />
         <path d="M12 4v4M9 14h.01M15 14h.01" />
       </svg>
-    </div>
   );
 }
 
@@ -770,9 +766,7 @@ function AgentActivity(props: {
     <section className="agent-work" aria-labelledby="agent-activity-title">
       <h2 id="agent-activity-title">{props.title}</h2>
       {props.cases.length === 0 ? (
-        <p className="empty-state">
-          Agent work will appear here with its progress and delivered results.
-        </p>
+        <p className="agent-work-empty">No agent work yet.</p>
       ) : (
         <div className="agent-work-list">
           {props.cases.map(renderAgentCase.bind(null, props.activityHref))}
@@ -1672,21 +1666,18 @@ function SkillsLibraryView(
       <h2 className="visually-hidden">Skills</h2>
       <div className="agent-library-heading">
         {props.canConfigure ? (
-          <button
-            type="button"
-            className="agent-attention-action"
+          <Button
             onClick={showDraft.bind(null, props.setDraft, { kind: "skill" })}
           >
             <PlusIcon />
             Create skill
-          </button>
+          </Button>
         ) : null}
       </div>
       {props.snapshot.skills.length === 0 ? (
         <EmptyState
           title="No skills yet"
-          detail="Skills are reusable instructions any agent can follow."
-          action={null}
+          description="Skills are reusable instructions any agent can follow."
         />
       ) : (
         <ul className="agent-rows">
@@ -1701,14 +1692,14 @@ function SkillsLibraryView(
         close={closeEditor}
         footer={
           editing === null ? undefined : (
-            <button
+            <Button
+              variant="primary"
               type="submit"
               form={skillFormId(editing)}
-              className="primary-button"
               disabled={busy}
             >
               Publish skill update
-            </button>
+            </Button>
           )
         }
       >
@@ -1796,14 +1787,10 @@ function renderSkill(
       </div>
       {props.canConfigure ? (
         <span className="agent-card-actions">
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => setEditingId(skill.skillId)}
-          >
+          <Button onClick={() => setEditingId(skill.skillId)}>
             Edit
             <span className="visually-hidden"> {skill.title}</span>
-          </button>
+          </Button>
           {editing?.skillId === skill.skillId ? null : (
             <MutationFeedback
               mutation={props.mutation}

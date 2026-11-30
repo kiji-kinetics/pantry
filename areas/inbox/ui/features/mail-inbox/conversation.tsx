@@ -1285,7 +1285,7 @@ function renderReply(reply: MailWorkReply): React.ReactNode {
         <p title={`Gmail receipt ${reply.state.providerMessageId}`}>
           Gmail confirmed the send ·{" "}
           <time dateTime={new Date(reply.state.sentAt).toISOString()}>
-            {new Date(reply.state.sentAt).toLocaleString()}
+            {formatAbsoluteTime(reply.state.sentAt)}
           </time>
         </p>
       ) : null}
@@ -1307,11 +1307,11 @@ function renderAssignment(assignment: MailWorkAssignment): React.ReactNode {
                 : assignment.settledAt,
             ).toISOString()}
           >
-            {new Date(
+            {formatAbsoluteTime(
               assignment.kind === "running"
                 ? assignment.startedAt
                 : assignment.settledAt,
-            ).toLocaleString()}
+            )}
           </time>
         </p>
       ) : null}

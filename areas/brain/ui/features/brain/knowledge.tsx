@@ -10,6 +10,7 @@ import type {
 import type { Skill } from "@purin-labs/control-api";
 import { isPrimaryNavigationClick } from "@purin-labs/ui/page-address";
 import { formatAbsoluteTime, formatRelativeTime } from "@purin-labs/ui/formatting";
+import { Button } from "@purin-labs/ui/index";
 import { EmptyState, StatusChip } from "@purin-labs/ui/page-components";
 import type { KnowledgeState } from "@purin-labs/area-brain-contract/ui/features/brain/address";
 import {
@@ -350,15 +351,14 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
                   ))}
                 </div>
                 {teach === null ? null : (
-                  <button
-                    type="button"
-                    className="secondary brain-teach-toggle"
+                  <Button
+                    className="brain-teach-toggle"
                     aria-expanded={teaching}
                     aria-controls={TEACH_PANEL_ID}
                     onClick={() => setTeaching((open) => !open)}
                   >
                     Teach a fact
-                  </button>
+                  </Button>
                 )}
               </div>
               {teach !== null && teaching ? <TeachPanel teach={teach} /> : null}
@@ -677,69 +677,57 @@ function MemoryActions(
   if (candidate !== null)
     return (
       <div className="proposal-decision">
-        <button
-          type="button"
-          className="connection-primary-action"
+        <Button
+          variant="primary"
           disabled={busy}
           onClick={props.onDecide.bind(null, memory, "accept")}
         >
           {accepted === null ? "Accept" : "Accept replacement"}
-        </button>
-        <button
-          type="button"
-          className="secondary"
+        </Button>
+        <Button
           disabled={busy}
           onClick={props.onEdit.bind(null, memory)}
         >
           Edit first
-        </button>
-        <button
-          type="button"
-          className="secondary"
+        </Button>
+        <Button
           disabled={busy}
           onClick={props.onDecide.bind(null, memory, "reject")}
         >
           Decline
-        </button>
+        </Button>
       </div>
     );
   return props.confirmingRevoke === memory.memoryId ? (
     <div className="proposal-decision">
-      <button
-        type="button"
-        className="danger"
+      <Button
+        variant="danger"
         disabled={busy}
         onClick={props.onDecide.bind(null, memory, "revoke")}
       >
         Revoke this memory
-      </button>
-      <button
-        type="button"
-        className="secondary"
+      </Button>
+      <Button
         disabled={busy}
         onClick={props.onConfirmRevoke.bind(null, null)}
       >
         Keep it
-      </button>
+      </Button>
     </div>
   ) : (
     <div className="proposal-decision">
-      <button
-        type="button"
-        className="secondary"
+      <Button
         disabled={busy}
         onClick={props.onEdit.bind(null, memory)}
       >
         Propose a replacement
-      </button>
-      <button
-        type="button"
-        className="secondary"
+      </Button>
+      <Button
         disabled={busy}
         onClick={props.onConfirmRevoke.bind(null, memory.memoryId)}
       >
         Revoke
-      </button>
+      </Button>
     </div>
   );
 }
@@ -825,21 +813,19 @@ function MemoryForm(
         accepts it.
       </p>
       <div className="proposal-decision">
-        <button
+        <Button
           type="submit"
-          className="connection-primary-action"
+          variant="primary"
           disabled={busy}
         >
           Save for review
-        </button>
-        <button
-          type="button"
-          className="secondary"
+        </Button>
+        <Button
           disabled={busy}
           onClick={props.onDraftCancel}
         >
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );

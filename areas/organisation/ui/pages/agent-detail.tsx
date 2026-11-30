@@ -12,7 +12,7 @@ import type {
 } from "@purin-labs/commerce-control-api/portal/agent-operations";
 import type { Skill } from "@purin-labs/control-api";
 import { StatusChip, TechnicalDetails } from "@purin-labs/ui/page-components";
-import { SideDrawer } from "@purin-labs/ui/index";
+import { Button, SideDrawer } from "@purin-labs/ui/index";
 import {
   DiffView,
   DocumentEditor,
@@ -125,18 +125,18 @@ function AgentDetailHeading(props: SectionProps): React.ReactNode {
         </div>
       </div>
       <p>
-        {humanizeIdentifier(props.definition.role)} ·{" "}
+        {roleLabel(props.definition.role)} ·{" "}
         {props.definition.purpose}
       </p>
       {installations.length === 0 && props.canConfigure ? (
         <div className="agent-detail-activate">
-          <button
-            type="button"
+          <Button
+            variant="primary"
             disabled={props.busy}
             onClick={activateDetailAgent.bind(null, props)}
           >
             Activate {props.definition.displayName}
-          </button>
+          </Button>
           <MutationFeedback
             mutation={props.mutation}
             formKey={`activate:${props.definition.agentDefinitionId}`}
@@ -145,6 +145,12 @@ function AgentDetailHeading(props: SectionProps): React.ReactNode {
       ) : null}
     </div>
   );
+}
+
+/** A role reads as a phrase: "merchant_operator" is "Merchant operator". */
+function roleLabel(role: string): string {
+  const words = role.replace(/[._-]+/gu, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** The changes that the agent suggested. Nothing changes until one is accepted. */
@@ -234,13 +240,13 @@ function renderProposal(
               name="proposalId"
               value={proposal.proposalId}
             />
-            <button
+            <Button
               type="submit"
-              className="connection-primary-action"
+              variant="primary"
               disabled={props.busy}
             >
               Accept and publish
-            </button>
+            </Button>
           </form>
           <form
             className="inline-form"
@@ -255,9 +261,9 @@ function renderProposal(
               name="proposalId"
               value={proposal.proposalId}
             />
-            <button type="submit" className="secondary" disabled={props.busy}>
+            <Button type="submit" disabled={props.busy}>
               Dismiss
-            </button>
+            </Button>
           </form>
         </div>
       ) : (
@@ -416,9 +422,9 @@ function ActivateUpdateForm(
       {revision.skillRefs.map((ref) => (
         <input key={ref.skillId} type="hidden" {...hiddenSkillRefField(ref)} />
       ))}
-      <button type="submit" disabled={props.busy}>
+      <Button type="submit" disabled={props.busy}>
         Activate update
-      </button>
+      </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
   );
@@ -569,9 +575,9 @@ function AttachSkillForm(
           </Select.Popup>
         </Select.Root>
       </label>
-      <button type="submit" disabled={props.busy}>
+      <Button type="submit" disabled={props.busy}>
         Attach skill
-      </button>
+      </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
   );
@@ -612,9 +618,9 @@ function DetachSkillForm(
         />
       ))}
       {skillRefFields(remaining)}
-      <button type="submit" className="secondary-button" disabled={props.busy}>
+      <Button type="submit" disabled={props.busy}>
         Remove<span className="visually-hidden"> {props.skill.title}</span>
-      </button>
+      </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
   );
@@ -669,9 +675,9 @@ function ToolsSection(props: SectionProps): React.ReactNode {
             selected={revision.requestedCapabilities}
             disabled={props.busy}
           />
-          <button type="submit" disabled={props.busy}>
+          <Button type="submit" disabled={props.busy}>
             Save requested permissions
-          </button>
+          </Button>
         </form>
       ) : (
         <div className="chip-list">
@@ -815,9 +821,9 @@ function AssignAgentForm(props: SectionProps): React.ReactNode {
         selected="all"
         disabled={props.busy}
       />
-      <button type="submit" disabled={props.busy}>
+      <Button type="submit" disabled={props.busy}>
         Assign agent
-      </button>
+      </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
   );
@@ -899,9 +905,8 @@ function TriggersSection(props: SectionProps): React.ReactNode {
       <div className="agent-section-heading">
         <h3 id="agent-triggers-title">Triggers</h3>
         {canAdd ? (
-          <button
+          <Button
             type="button"
-            className="secondary-button"
             aria-haspopup="dialog"
             onClick={() => {
               setKind(null);
@@ -909,7 +914,7 @@ function TriggersSection(props: SectionProps): React.ReactNode {
             }}
           >
             Add trigger
-          </button>
+          </Button>
         ) : null}
       </div>
       {cues.length === 0 && schedules.length === 0 ? (
@@ -1027,9 +1032,9 @@ function RunNowForm(
         <span>What should this run do?</span>
         <textarea name="instructionBody" required minLength={2} rows={4} />
       </label>
-      <button type="submit" disabled={props.busy}>
+      <Button type="submit" disabled={props.busy}>
         Run now
-      </button>
+      </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
   );
@@ -1132,13 +1137,12 @@ function renderTriggerRow(
               value={row.instructionBody}
             />
           )}
-          <button
+          <Button
             type="submit"
-            className="secondary-button"
             disabled={props.busy}
           >
             {row.enabled ? "Turn off" : "Turn on"}
-          </button>
+          </Button>
         </form>
       ) : null}
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
@@ -1190,9 +1194,9 @@ function AddSignalForm(
           placeholder="Extra instructions for this trigger. Leave empty to use the built-in objective."
         />
       </label>
-      <button type="submit" disabled={props.busy}>
+      <Button type="submit" disabled={props.busy}>
         Add signal trigger
-      </button>
+      </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
   );
@@ -1286,9 +1290,9 @@ function AddScheduleForm(
           placeholder="What this agent should do on each run. Leave empty for a general review."
         />
       </label>
-      <button type="submit" disabled={props.busy}>
+      <Button type="submit" disabled={props.busy}>
         Add schedule
-      </button>
+      </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
   );
@@ -1443,9 +1447,9 @@ function renderBudgetForm(
           }
         />
       </label>
-      <button type="submit" disabled={props.busy}>
+      <Button type="submit" disabled={props.busy}>
         Save budget
-      </button>
+      </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
   );

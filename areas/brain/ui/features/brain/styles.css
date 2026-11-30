@@ -11,7 +11,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--pantry-space-1);
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--border);
 }
 
 .brain-tabs .brain-tab {
@@ -27,6 +27,8 @@
   padding: var(--pantry-space-2) var(--pantry-space-3);
   color: var(--ink-2);
   font: inherit;
+  /* The size of the tabs of the Agents page: one strip on both pages. */
+  font-size: 14px;
   text-decoration: none;
   cursor: pointer;
 }
@@ -36,8 +38,8 @@
 }
 
 .brain-tabs .brain-tab[aria-current="page"] {
-  color: var(--ink-strong);
-  border-bottom-color: var(--pantry-primary);
+  color: var(--ink);
+  border-bottom-color: var(--ink);
   font-weight: 500;
 }
 
@@ -139,7 +141,7 @@ a.brain-flow-card:hover {
 .brain-learning-log {
   display: grid;
   gap: var(--pantry-space-3);
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--border);
   padding-top: var(--pantry-space-6);
 }
 
@@ -270,7 +272,7 @@ a.brain-flow-card:hover {
   display: grid;
   gap: var(--pantry-space-2);
   margin-top: var(--pantry-space-3);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: var(--pantry-space-4);
   background: var(--paper);
@@ -508,7 +510,7 @@ a.brain-row:hover .brain-row-chevron {
 .brain-link {
   display: inline-block;
   padding-block: var(--pantry-space-1);
-  color: var(--pantry-primary);
+  color: var(--pantry-link);
   text-decoration: underline;
 }
 
@@ -717,7 +719,7 @@ a.brain-row:focus-visible,
 .brain-run {
   display: grid;
   gap: var(--pantry-space-2);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: var(--pantry-space-3);
 }
@@ -765,7 +767,7 @@ a.brain-row:focus-visible,
 }
 
 .brain-run-form {
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: var(--pantry-space-3);
 }
@@ -813,7 +815,7 @@ a.brain-row:focus-visible,
 
 .brain-run-table th,
 .brain-run-table td {
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--border);
   padding: var(--pantry-space-2);
   text-align: left;
   vertical-align: top;
@@ -838,7 +840,7 @@ a.brain-row:focus-visible,
 /* A second model starts a group of columns. */
 .brain-run-table thead tr:first-child th + th + th,
 .brain-run-table td.brain-run-group {
-  border-left: 1px solid var(--hairline);
+  border-left: 1px solid var(--border);
 }
 
 /* The scenarios of an Eval as a form. */
@@ -1544,7 +1546,7 @@ a.brain-row:focus-visible,
   margin: var(--pantry-space-1) 0 0;
   max-height: 16rem;
   overflow: auto;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: var(--pantry-space-2);
   font-size: 0.8125rem;

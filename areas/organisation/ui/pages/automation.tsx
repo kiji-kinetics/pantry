@@ -1420,7 +1420,7 @@ function buildActionLedgerItem(
     state: actionLedgerItemState(item),
     due: {
       kind: "scheduled",
-      label: new Date(item.updatedAt).toLocaleString(),
+      label: formatOperationsDate(new Date(item.updatedAt).toISOString()),
       dateTime: new Date(item.updatedAt).toISOString(),
     },
     facts: [],
