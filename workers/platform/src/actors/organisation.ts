@@ -77,9 +77,8 @@ import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-exe
 import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
 import {
   CostsSheetRooms,
-  type CostsGoogleSheetLinkWrite,
-  type CostsSheetAgentEdit,
-  type CostsSheetControlEdit,
+  type CostsGoogleSheetLinkRecord,
+  type CostsSheetEdit,
   type CostsSheetSettleInput,
 } from "@purin-labs/area-kitchen/server/actors/costs-sheet-draft";
 import { cafeCollaborationRooms } from "@purin-labs/area-cafe/server/actors/cafe-collaboration-rooms";
@@ -1492,7 +1491,7 @@ export class OrganisationDO
     );
   }
 
-  async editCostsSheetDraft(input: CostsSheetAgentEdit) {
+  async editCostsSheetDraft(input: CostsSheetEdit) {
     return this.#roomCommand(input.organisationId, (scope) =>
       this.#costsSheets.edit(input, scope),
     );
@@ -1504,12 +1503,7 @@ export class OrganisationDO
     );
   }
 
-  async applyCostsSheetPullChanges(input: CostsSheetControlEdit) {
-    return this.#roomCommand(input.organisationId, (scope) =>
-      this.#costsSheets.editFromControlSession(input, scope),
-    );
-  }
-
+  /** KIT-04: the Google Sheet that a person linked to Costs & margins. */
   async readCostsGoogleSheetLink(
     input: Readonly<{ organisationId: OrganisationId }>,
   ) {
@@ -1519,23 +1513,15 @@ export class OrganisationDO
     }));
   }
 
-  async saveCostsGoogleSheetLink(
+  /** KIT-04: replaces the linked Google Sheet, or removes it with null. */
+  async writeCostsGoogleSheetLink(
     input: Readonly<{
       organisationId: OrganisationId;
-      record: CostsGoogleSheetLinkWrite;
+      record: CostsGoogleSheetLinkRecord | null;
     }>,
   ) {
-    return this.#roomCommand(input.organisationId, async () => ({
-      ok: true as const,
-      value: this.#costsSheets.saveGoogleSheetLink(input.record),
-    }));
-  }
-
-  async clearCostsGoogleSheetLink(
-    input: Readonly<{ organisationId: OrganisationId }>,
-  ) {
     return this.#roomCommand(input.organisationId, async () => {
-      this.#costsSheets.clearGoogleSheetLink();
+      this.#costsSheets.writeGoogleSheetLink(input.record);
       return { ok: true as const, value: null };
     });
   }

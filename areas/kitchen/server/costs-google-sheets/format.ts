@@ -1,7 +1,4 @@
-import type {
-  CostsGoogleSheetTab,
-  CostsGoogleSheetWorkbook,
-} from "./costs-sheets-workbook.ts";
+import type { CostsGoogleSheetTab, CostsGoogleSheetWorkbook } from "./workbook";
 
 type RgbColor = Readonly<{ red: number; green: number; blue: number }>;
 
@@ -62,11 +59,7 @@ function numFmt(
   type: "CURRENCY" | "PERCENT" | "NUMBER",
   pattern: string,
 ) {
-  return repeatCell(
-    range,
-    { numberFormat: { type, pattern } },
-    "numberFormat",
-  );
+  return repeatCell(range, { numberFormat: { type, pattern } }, "numberFormat");
 }
 
 function inputStyle(range: ReturnType<typeof gridRange>) {
@@ -166,7 +159,8 @@ export function buildCostsGoogleSheetFormatRequests(
             frozenColumnCount: tab.frozenCols,
           },
         },
-        fields: "gridProperties.frozenRowCount,gridProperties.frozenColumnCount",
+        fields:
+          "gridProperties.frozenRowCount,gridProperties.frozenColumnCount",
       },
     });
 
@@ -176,7 +170,11 @@ export function buildCostsGoogleSheetFormatRequests(
         gridRange(sheetId, 0, 1, 0, colCount),
         {
           backgroundColor: COLOR_TITLE_BG,
-          textFormat: { foregroundColor: COLOR_WHITE, bold: true, fontSize: 13 },
+          textFormat: {
+            foregroundColor: COLOR_WHITE,
+            bold: true,
+            fontSize: 13,
+          },
           verticalAlignment: "MIDDLE",
           wrapStrategy: "OVERFLOW_CELL",
         },
@@ -197,7 +195,11 @@ export function buildCostsGoogleSheetFormatRequests(
         gridRange(sheetId, 1, 2, 0, colCount),
         {
           backgroundColor: COLOR_SUBTITLE_BG,
-          textFormat: { foregroundColor: COLOR_MUTED_FG, italic: true, fontSize: 9 },
+          textFormat: {
+            foregroundColor: COLOR_MUTED_FG,
+            italic: true,
+            fontSize: 9,
+          },
           verticalAlignment: "MIDDLE",
           wrapStrategy: "OVERFLOW_CELL",
         },
@@ -211,7 +213,11 @@ export function buildCostsGoogleSheetFormatRequests(
         gridRange(sheetId, 3, 4, 0, colCount),
         {
           backgroundColor: COLOR_HEADER_BG,
-          textFormat: { foregroundColor: COLOR_WHITE, bold: true, fontSize: 10 },
+          textFormat: {
+            foregroundColor: COLOR_WHITE,
+            bold: true,
+            fontSize: 10,
+          },
           verticalAlignment: "MIDDLE",
           wrapStrategy: "WRAP",
         },
@@ -236,7 +242,11 @@ export function buildCostsGoogleSheetFormatRequests(
         gridRange(id, 14, 15, 0, 3),
         {
           backgroundColor: COLOR_HEADER_BG,
-          textFormat: { foregroundColor: COLOR_WHITE, bold: true, fontSize: 10 },
+          textFormat: {
+            foregroundColor: COLOR_WHITE,
+            bold: true,
+            fontSize: 10,
+          },
         },
         "backgroundColor,textFormat",
       ),
@@ -275,7 +285,9 @@ export function buildCostsGoogleSheetFormatRequests(
     requests.push(numFmt(gridRange(id, 17, 18, 5, 6), "NUMBER", "#,##0"));
     requests.push(numFmt(gridRange(id, 18, 22, 5, 6), "CURRENCY", curFmt));
     // Validations
-    requests.push(oneOfListValidation(gridRange(id, 12, 13, 1, 2), ["TRUE", "FALSE"]));
+    requests.push(
+      oneOfListValidation(gridRange(id, 12, 13, 1, 2), ["TRUE", "FALSE"]),
+    );
     requests.push(
       oneOfListValidation(gridRange(id, 16, 17, 1, 2), [
         "steady",
@@ -286,14 +298,23 @@ export function buildCostsGoogleSheetFormatRequests(
       ]),
     );
     requests.push(
-      oneOfListValidation(gridRange(id, 17, 18, 1, 2), ["cod", "net_15", "net_30"]),
+      oneOfListValidation(gridRange(id, 17, 18, 1, 2), [
+        "cod",
+        "net_15",
+        "net_30",
+      ]),
     );
     // Column widths
     const widths = [260, 150, 340, 28, 240, 160];
     widths.forEach((px, col) => {
       requests.push({
         updateDimensionProperties: {
-          range: { sheetId: id, dimension: "COLUMNS", startIndex: col, endIndex: col + 1 },
+          range: {
+            sheetId: id,
+            dimension: "COLUMNS",
+            startIndex: col,
+            endIndex: col + 1,
+          },
           properties: { pixelSize: px },
           fields: "pixelSize",
         },
@@ -314,11 +335,19 @@ export function buildCostsGoogleSheetFormatRequests(
       requests.push(inputStyle(gridRange(id, 4, endRow, 10, 11)));
       requests.push(inputStyle(gridRange(id, 4, endRow, 12, 13)));
       requests.push(numFmt(gridRange(id, 4, totRow, 3, 4), "NUMBER", "#,##0"));
-      requests.push(numFmt(gridRange(id, 4, totRow, 4, 6), "NUMBER", "#,##0.0"));
+      requests.push(
+        numFmt(gridRange(id, 4, totRow, 4, 6), "NUMBER", "#,##0.0"),
+      );
       requests.push(numFmt(gridRange(id, 4, endRow, 6, 8), "PERCENT", "0.0%"));
-      requests.push(numFmt(gridRange(id, 4, totRow, 8, 16), "CURRENCY", curFmt));
-      requests.push(numFmt(gridRange(id, 4, totRow, 16, 17), "PERCENT", "0.0%"));
-      requests.push(numFmt(gridRange(id, 4, totRow, 17, 19), "CURRENCY", curFmt));
+      requests.push(
+        numFmt(gridRange(id, 4, totRow, 8, 16), "CURRENCY", curFmt),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, totRow, 16, 17), "PERCENT", "0.0%"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, totRow, 17, 19), "CURRENCY", curFmt),
+      );
     }
     finishTableTab(requests, id, endRow, 19);
   }
@@ -332,9 +361,15 @@ export function buildCostsGoogleSheetFormatRequests(
       requests.push(mutedIdStyle(id, endRow));
       requests.push(inputStyle(gridRange(id, 4, endRow, 2, 9)));
       requests.push(numFmt(gridRange(id, 4, totRow, 2, 10), "NUMBER", "#,##0"));
-      requests.push(numFmt(gridRange(id, 4, totRow, 10, 11), "NUMBER", "#,##0.0"));
-      requests.push(numFmt(gridRange(id, 4, totRow, 11, 12), "NUMBER", "#,##0"));
-      requests.push(numFmt(gridRange(id, 4, totRow, 12, 14), "CURRENCY", curFmt));
+      requests.push(
+        numFmt(gridRange(id, 4, totRow, 10, 11), "NUMBER", "#,##0.0"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, totRow, 11, 12), "NUMBER", "#,##0"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, totRow, 12, 14), "CURRENCY", curFmt),
+      );
     }
     finishTableTab(requests, id, endRow, 14);
   }
@@ -357,15 +392,31 @@ export function buildCostsGoogleSheetFormatRequests(
           "each",
         ]),
       );
-      requests.push(numFmt(gridRange(id, 4, endRow, 5, 6), "NUMBER", "#,##0.##"));
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 5, 6), "NUMBER", "#,##0.##"),
+      );
       requests.push(numFmt(gridRange(id, 4, endRow, 7, 8), "CURRENCY", curFmt));
-      requests.push(numFmt(gridRange(id, 4, endRow, 8, 9), "NUMBER", "#,##0.###"));
-      requests.push(numFmt(gridRange(id, 4, endRow, 9, 10), "NUMBER", "#,##0.000"));
-      requests.push(numFmt(gridRange(id, 4, endRow, 10, 12), "NUMBER", "#,##0.##"));
-      requests.push(numFmt(gridRange(id, 4, endRow, 12, 13), "CURRENCY", curFmt));
-      requests.push(numFmt(gridRange(id, 4, endRow, 13, 15), "NUMBER", "#,##0.0"));
-      requests.push(numFmt(gridRange(id, 4, endRow, 16, 17), "NUMBER", "#,##0.000"));
-      requests.push(numFmt(gridRange(id, 4, totRow, 17, 19), "CURRENCY", curFmt));
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 8, 9), "NUMBER", "#,##0.###"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 9, 10), "NUMBER", "#,##0.000"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 10, 12), "NUMBER", "#,##0.##"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 12, 13), "CURRENCY", curFmt),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 13, 15), "NUMBER", "#,##0.0"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 16, 17), "NUMBER", "#,##0.000"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, totRow, 17, 19), "CURRENCY", curFmt),
+      );
     }
     finishTableTab(requests, id, endRow, 19);
   }
@@ -377,16 +428,31 @@ export function buildCostsGoogleSheetFormatRequests(
     if (bCount > 0) {
       requests.push(mutedIdStyle(id, endRow, 0));
       requests.push(mutedIdStyle(id, endRow, 2));
-      requests.push(numFmt(gridRange(id, 4, endRow, 6, 7), "NUMBER", "#,##0.##"));
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 6, 7), "NUMBER", "#,##0.##"),
+      );
       requests.push(numFmt(gridRange(id, 4, endRow, 8, 9), "NUMBER", "#,##0"));
-      requests.push(numFmt(gridRange(id, 4, endRow, 9, 10), "NUMBER", "#,##0.###"));
-      requests.push(numFmt(gridRange(id, 4, endRow, 10, 11), "NUMBER", "#,##0.000"));
-      requests.push(numFmt(gridRange(id, 4, endRow, 11, 12), "NUMBER", "#,##0.0"));
-      requests.push(numFmt(gridRange(id, 4, endRow, 12, 13), "CURRENCY", curFmt));
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 9, 10), "NUMBER", "#,##0.###"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 10, 11), "NUMBER", "#,##0.000"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 11, 12), "NUMBER", "#,##0.0"),
+      );
+      requests.push(
+        numFmt(gridRange(id, 4, endRow, 12, 13), "CURRENCY", curFmt),
+      );
     }
     requests.push({
       autoResizeDimensions: {
-        dimensions: { sheetId: id, dimension: "COLUMNS", startIndex: 0, endIndex: 13 },
+        dimensions: {
+          sheetId: id,
+          dimension: "COLUMNS",
+          startIndex: 0,
+          endIndex: 13,
+        },
       },
     });
   }
@@ -406,7 +472,11 @@ export function buildCostsGoogleSheetFormatRequests(
         gridRange(id, 18, 19, 0, 14),
         {
           backgroundColor: COLOR_HEADER_BG,
-          textFormat: { foregroundColor: COLOR_WHITE, bold: true, fontSize: 10 },
+          textFormat: {
+            foregroundColor: COLOR_WHITE,
+            bold: true,
+            fontSize: 10,
+          },
         },
         "backgroundColor,textFormat",
       ),
@@ -456,7 +526,12 @@ export function buildCostsGoogleSheetFormatRequests(
     );
     requests.push({
       autoResizeDimensions: {
-        dimensions: { sheetId: id, dimension: "COLUMNS", startIndex: 0, endIndex: 14 },
+        dimensions: {
+          sheetId: id,
+          dimension: "COLUMNS",
+          startIndex: 0,
+          endIndex: 14,
+        },
       },
     });
   }

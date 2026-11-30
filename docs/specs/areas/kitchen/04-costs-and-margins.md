@@ -228,12 +228,19 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
 | `lot_cost_save`                                                                  | `commerce.supply_cost.save`     | Receipt | Saves the invoice cost of one lot                                                            |
 | `costs_plan_save`                                                                | `commerce.supply_cost.save`     | Receipt | Saves labor, rent, the weekday units, the spoilage and the forecast plan                     |
 | `costs_sheet_edit`                                                               | `commerce.supply_cost.save`     | Draft   | Edits at most 100 draft cells, with the agent's cursor on the first cell                     |
+| `costs_google_sheet_push`                                                        | `commerce.supply_cost.save`     | Receipt | Pushes the saved model to the linked Google Sheet, as **Push to Sheet** does                 |
+| `costs_google_sheet_pull`                                                        | `commerce.supply_cost.save`     | Draft   | Pulls the edited cells of the linked Google Sheet into the draft, as **Pull to draft** does  |
 | `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | The `costs` page surface        | Surface | Open a tab, filter by category or select a product on the person's screen. They save nothing |
 
 - `costs_read` gives `actuals` when the call passes `actualsWindowDays` (7 or 30). It
   gives `forecast` when the call passes `forecast`. One to 8 `dailyTargets` focus the
   products and add the BOM lines and the supply coverage. It also gives the non-empty
   draft cells and the lots of each item with a priced lot.
+- The agent pushes to and pulls from a Sheet that a person linked. It does not create,
+  link or unlink a Sheet, and it does not change **Push on Save changes**: these choose
+  where the saved model goes outside Pantry, so only a person does them, in the
+  **Sheets** popover (Plan 86, "Google Sheets sync"). A pull result gives counts only;
+  the pulled cells reach the turn through `costs_read`.
 - No Costs tool changes a buyer-facing price. The agent proposes a price change with
   `menu_board_propose_price` or `commerce_propose_action` (`adjust_offer_price`).
 - `CostsPageViewSource` (`costs-page-view.ts`) gives the page to the Portal chat agent:
@@ -306,22 +313,34 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
 | `POST /sheet/reset`             | Operator                                   | Clears all draft cells                                                             |
 
 - `POST`, `kind: "save_sheet"` saves the price, supply, lot and plan writes of **Save
-  changes** and, when a Google Sheet is linked with auto-push enabled, pushes the updated
-  6-tab formula workbook to Google Sheets as a best-effort sync without rolling back the
-  committed save on sync error.
+  changes**. When a Google Sheet is linked with **Push on Save changes** on, it then
+  pushes the updated 6-tab formula workbook to Google Sheets. A failed push does not
+  undo the committed save: the answer names the failure in `googleSheetSyncError`, and
+  the link keeps it in `lastSyncError`.
 - **Google Sheets sync.** An Organisation with an active `google_drive` (`drive.file`)
   connection can create a live 6-tab Google Sheet (`Assumptions`, `Menu`, `Weekly`,
   `Supplies`, `BOM`, `Forecast_12w`) or link an existing Sheet from the **Sheets**
   popover (`POST` kinds `google_sheets_create`, `google_sheets_link`,
-  `google_sheets_push`, `google_sheets_pull`, `google_sheets_settings`). Two-way
-  on-demand sync pushes the saved model with live formulas and pulls edited Sheet cells
-  back into the shared Yjs draft for review, undo, and **Save changes**. The link
-  metadata lives in `OrganisationDO` Actor SQLite (`costs_google_sheet_link`).
+  `google_sheets_push`, `google_sheets_pull`, `google_sheets_settings`; operator). The
+  sync is two-way and on demand: a push writes the saved model with live formulas, and a
+  pull brings the edited Sheet cells back into the shared Yjs draft for review, undo and
+  **Save changes**. The link metadata lives in `OrganisationDO` Actor SQLite
+  (`costs_google_sheet_link`, one row). `GET` adds `googleSheet`: whether Drive is
+  connected, its account name and the link.
+- With `drive.file`, Pantry reaches only a Sheet that it created or that the person
+  opened with Pantry. A link to another Sheet gets 404 from Google, and the route gives
+  502 `google_sheets_api_failed`.
+- A pull takes only valid cell entries (the table above): numbers, units, curve and terms
+  names, `default` and blank overrides. It counts each other value and each row of an
+  unknown product or supply as `skippedCount`, and puts no free text of the Sheet into
+  the draft. It reads the five editable tabs; `BOM` is a view of the recipes.
 
-The three `POST` routes of `control/routes/costs.ts` pass `admitUserMutation`, so the
+The `POST` routes of `control/routes/costs.ts` pass `admitUserMutation`, so the
 same `Idempotency-Key` replays the same receipt. Each route parses the body, admits the
-mutation and calls one function of `areas/kitchen/server/costs-sheet-save.ts`:
-`saveCostsSheet`, `saveLotCost` or `saveSupplyCost`. `POST /sheet/reset` takes no key:
+mutation and calls one domain function: `saveLotCost` or `saveSupplyCost` of
+`areas/kitchen/server/costs-sheet-save.ts`, `saveCostsSheetAndPushGoogleSheet` for
+`save_sheet`, or `runCostsGoogleSheetAction` for a Sheets kind
+(`areas/kitchen/server/costs-google-sheets/sync.ts`). `GET` calls `readCostsPage`. `POST /sheet/reset` takes no key:
 it checks the operator role, and a repeat clears the draft again. A stale
 `expectedPlanRevision`, `expectedOfferRevision`, `expectedEntryRevision` or
 `expectedRevision` gives 409 `stale_resource_revision`. If a lot or plan save already
@@ -340,6 +359,8 @@ saved rows.
 | Edit draft cells, reset the draft              | No (read-only socket) | Yes               | Yes             | `costs_sheet_edit`, if the person is not a viewer      |
 | Save pack terms, lot costs, labor, rent, units | No                    | Yes               | Yes             | The save tools, if the person is an operator or higher |
 | Save a buyer-facing price                      | No                    | No (what-if only) | Yes             | No; a proposal only                                    |
+| Push to or pull from the linked Google Sheet   | No                    | Yes               | Yes             | `costs_google_sheet_push`, `costs_google_sheet_pull`   |
+| Create, link or unlink a Sheet; auto-push      | No                    | Yes               | Yes             | No; a person chooses the destination                   |
 | Read actuals                                   | Yes                   | Yes               | Yes             | With the `order` read of the turn                      |
 
 | Limit                    | Value                                    | Constant                                              |
@@ -374,6 +395,10 @@ saved rows.
 - **Idle cost.** The Actor writes no draft row until a person opens or resets the room,
   or an agent edits it. A settlement with no draft row and no open socket writes
   nothing. The draft compacts only when the room opens with no other socket.
+  The Google Sheet link row changes only on a Sheets action of a person or an agent, or
+  on a push after **Save changes**. `GET` and a settings call that changes nothing
+  write nothing, and the sync adds no cron, alarm or poll. Each sync refreshes the
+  Drive access token, so the Vault stores the new token: one write for each action.
 - **Retention.** The draft cells stay until a save or a reset. The Organisation purge
   erases the three D1 tables (`areas/kitchen/server/data/purge-entries.ts`).
 - **Information flow.** `costs_read` admits each Commerce read as a read observation of
@@ -382,6 +407,13 @@ saved rows.
   not let that audience read the result, or the turn read content from outside the
   Organisation, the exit holds the call and asks the person. Any other refusal stops the
   call (FND-07).
+- **Information flow of the Sheets sync.** A push writes only the saved model, never
+  content of the turn, to the Sheet that a person linked; the agent's push is a staff
+  page effect with the same checks as the save tools. A pull writes only typed cell
+  entries into the draft, and the agent's pull is a shared draft effect, as
+  `costs_sheet_edit` is. The pull result holds counts, and an agent refusal names no text
+  of Google or of the Sheet. The **Sheets** popover shows the Sheet title and the provider
+  error to the members of the page only.
 - **Out of scope:** labor and energy costs from the recipe workflows; a change to stock,
   to an order or to a payment. A save moves no stock and pays nothing.
 - **COM-02** owns the `supply_cost_terms` list, the offers and their revision checks.
@@ -403,6 +435,8 @@ saved rows.
   code, this spec follows the code. The plan gives no evidence links in the archive.
 - E2E journeys: `workers/platform/tests/e2e/costs-and-margins.test.ts`, with its
   helper `costs-sheet-room-support.ts` (step 9 fails the lot and plan batch after a
-  price write and retries the rest), and
+  price write and retries the rest),
+  `workers/platform/tests/e2e/costs-google-sheets-sync.test.ts` for the Google Sheets
+  sync and its two agent tools, and
   `services/commerce/tests/purchasing-replenishment.test.ts` for the
   `supply_cost_terms` list.

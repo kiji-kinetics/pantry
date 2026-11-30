@@ -382,7 +382,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 31
+- Folders: 32
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
   - `areas/kitchen/server/agent-tools/bakery/`
@@ -392,6 +392,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/server/bakes/`
   - `areas/kitchen/server/control/admission/`
   - `areas/kitchen/server/control/routes/`
+  - `areas/kitchen/server/costs-google-sheets/`
   - `areas/kitchen/server/data/`
   - `areas/kitchen/server/purchasing/`
   - `areas/kitchen/ui/features/`

@@ -245,3 +245,24 @@ export type CostsSheetEditTool = (
   operationId: string,
   execution: CatalogExecutionContext,
 ) => Promise<PreparedEffect>;
+
+/**
+ * KIT-04: the agent pushes the saved model to the Google Sheet that a person
+ * linked. A person creates, links and unlinks the Sheet on the page.
+ */
+export type CostsGoogleSheetPushTool = (
+  operationId: string,
+) => Promise<PreparedEffect>;
+
+/** What a pull put into the shared draft. The cells are in `costs_read`. */
+export type CostsGoogleSheetPullResult = Readonly<{
+  changedCount: number;
+  skippedCount: number;
+  result: string;
+}>;
+
+/** KIT-04: the agent pulls the edited cells of the linked Sheet into the draft. */
+export type CostsGoogleSheetPullTool = (
+  operationId: string,
+  execution: CatalogExecutionContext,
+) => Promise<PreparedEffect>;

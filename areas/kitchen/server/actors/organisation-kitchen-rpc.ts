@@ -18,10 +18,8 @@ import type { BakeCommand, BakeCommandOutcome } from "../bakes/commands";
 import type { BakeCommandError } from "../bakes/rules";
 import type {
   CostsGoogleSheetLinkRecord,
-  CostsGoogleSheetLinkWrite,
-  CostsSheetAgentEdit,
-  CostsSheetControlEdit,
   CostsSheetDraftRead,
+  CostsSheetEdit,
   CostsSheetSettleInput,
 } from "./costs-sheet-draft";
 import type { ProductionPlanSharedTarget } from "./production-plan";
@@ -59,19 +57,9 @@ export interface OrganisationKitchenRpc {
       OrganisationCommandFailure | Readonly<{ code: CostsSheetFailureCode }>
     >
   >;
-  editCostsSheetDraft(input: CostsSheetAgentEdit): Promise<
-    Result<
-      CostsSheetDraftRead,
-      | OrganisationCommandFailure
-      | Readonly<{
-          code:
-            | CostsSheetFailureCode
-            | "organisation_placement_conflict"
-            | "stored_access_ended";
-        }>
-    >
-  >;
-  applyCostsSheetPullChanges(input: CostsSheetControlEdit): Promise<
+  editCostsSheetDraft(
+    input: CostsSheetEdit,
+  ): Promise<
     Result<
       CostsSheetDraftRead,
       | OrganisationCommandFailure
@@ -84,14 +72,11 @@ export interface OrganisationKitchenRpc {
   ): Promise<
     Result<CostsGoogleSheetLinkRecord | null, OrganisationCommandFailure>
   >;
-  saveCostsGoogleSheetLink(
+  writeCostsGoogleSheetLink(
     input: Readonly<{
       organisationId: OrganisationId;
-      record: CostsGoogleSheetLinkWrite;
+      record: CostsGoogleSheetLinkRecord | null;
     }>,
-  ): Promise<Result<CostsGoogleSheetLinkRecord, OrganisationCommandFailure>>;
-  clearCostsGoogleSheetLink(
-    input: Readonly<{ organisationId: OrganisationId }>,
   ): Promise<Result<null, OrganisationCommandFailure>>;
   settleCostsSheetDraft(
     input: CostsSheetSettleInput,

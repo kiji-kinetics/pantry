@@ -1,16 +1,40 @@
 import {
+  FORECAST_CAPEX_MINOR_CELL_KEY,
+  FORECAST_DEMAND_CURVE_CELL_KEY,
+  FORECAST_EXTRA_SHIFT_THRESHOLD_PCT_CELL_KEY,
+  FORECAST_EXTRA_SHIFT_WEEKLY_MINOR_CELL_KEY,
+  FORECAST_OPENING_CASH_CELL_KEY,
+  FORECAST_SUPPLIER_TERMS_CELL_KEY,
+  OVERHEAD_LABOR_CELL_KEY,
+  OVERHEAD_RENT_CELL_KEY,
+  SCENARIO_BAKE_WASTE_CELL_KEY,
+  SCENARIO_BULK_TIERS_CELL_KEY,
+  SCENARIO_CHANNEL_FEE_CELL_KEY,
+  SCENARIO_INCLUDED_TAX_CELL_KEY,
+  SCENARIO_PREP_REJECT_CELL_KEY,
+  forecastWeekIndexCellKey,
+  isCostsSheetCellEntry,
+  isCostsSheetCellKey,
+  productCogsCellKey,
+  productDayCellKey,
+  productPriceCellKey,
+  productSpoilCellKey,
+  productWasteCellKey,
+  supplyFieldCellKey,
+  type CostsSheetCellChange,
+} from "@purin-labs/costs-sheet-crdt";
+import {
   calculateBakery12WeekForecast,
   calculateBakeryCostsAndMargins,
   convertCostQuantity,
+  currencyMinorDigits,
   defaultCostAssumptions,
   normalizeCostForecastPlan,
   type CostForecastPlan,
   type CostScenarioAssumptions,
   type CostUnit,
   type CostsOverview,
-  type ForecastDemandCurve,
-  type ForecastSupplierTerms,
-} from "./costs.ts";
+} from "@purin-labs/kitchen-control-api";
 
 export const COSTS_GOOGLE_SHEET_TABS = [
   "Assumptions",
@@ -23,9 +47,9 @@ export const COSTS_GOOGLE_SHEET_TABS = [
 
 export type CostsGoogleSheetTab = (typeof COSTS_GOOGLE_SHEET_TABS)[number];
 
-export type SheetCellValue = string | number | boolean;
+type SheetCellValue = string | number | boolean;
 
-export type CostsGoogleSheetTabData = Readonly<{
+type CostsGoogleSheetTabData = Readonly<{
   title: CostsGoogleSheetTab;
   rows: readonly (readonly SheetCellValue[])[];
   frozenRows: number;
@@ -45,34 +69,16 @@ export type CostsGoogleSheetWorkbook = Readonly<{
   }>;
 }>;
 
-export type CostsGoogleSheetPullChange = Readonly<{
-  cellKey: string;
-  value: string | null;
+/**
+ * The draft cells that a pull changes. Each change is a valid cell entry of
+ * the shared sheet: a number, a unit, a curve or terms name, or "default".
+ * A pull carries no free text of the Sheet into the draft.
+ */
+type CostsGoogleSheetPullResult = Readonly<{
+  changes: readonly CostsSheetCellChange[];
+  /** Rows and cells of the Sheet that the pull did not take. */
+  skippedCount: number;
 }>;
-
-export type CostsGoogleSheetPullResult = Readonly<{
-  changes: readonly CostsGoogleSheetPullChange[];
-  skipped: readonly string[];
-}>;
-
-const ZERO_DECIMAL_CURRENCIES: ReadonlySet<string> = new Set([
-  "BIF",
-  "CLP",
-  "DJF",
-  "GNF",
-  "JPY",
-  "KMF",
-  "KRW",
-  "MGA",
-  "PYG",
-  "RWF",
-  "UGX",
-  "VND",
-  "VUV",
-  "XAF",
-  "XOF",
-  "XPF",
-]);
 
 const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = {
   JPY: "¥",
@@ -84,39 +90,26 @@ const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = {
   SGD: "S$",
 };
 
-const VALID_COST_UNITS: ReadonlySet<string> = new Set([
-  "each",
-  "gram",
-  "kilogram",
-  "milliliter",
-  "liter",
-]);
-
-const VALID_DEMAND_CURVES: ReadonlySet<string> = new Set([
-  "steady",
-  "seasonal_holiday",
-  "growth_ramp",
-  "winter_dip",
-  "custom",
-]);
-
-const VALID_SUPPLIER_TERMS: ReadonlySet<string> = new Set([
-  "cod",
-  "net_15",
-  "net_30",
-]);
-
-const WEEK_COLS = ["B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"] as const;
+const WEEK_COLS = [
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "H",
+  "I",
+  "J",
+  "K",
+  "L",
+  "M",
+] as const;
 const DAY_COLS = ["C", "D", "E", "F", "G", "H", "I"] as const;
 
-export function costsSheetCurrencyMinorDigits(currency: string): number {
-  return ZERO_DECIMAL_CURRENCIES.has(currency.toUpperCase()) ? 0 : 2;
-}
-
-export function costsSheetCurrencyFormat(currency: string): string {
+function costsSheetCurrencyFormat(currency: string): string {
   const code = currency.toUpperCase();
   const symbol = CURRENCY_SYMBOLS[code] ?? `${code} `;
-  return costsSheetCurrencyMinorDigits(code) === 0
+  return currencyMinorDigits(code) === 0
     ? `${symbol}#,##0`
     : `${symbol}#,##0.00`;
 }
@@ -143,15 +136,17 @@ export function buildCostsGoogleSheetWorkbook(
 ): CostsGoogleSheetWorkbook {
   const { overview } = input;
   const currency = overview.currency.toUpperCase();
-  const digits = costsSheetCurrencyMinorDigits(currency);
+  const digits = currencyMinorDigits(currency);
   const currencyFormat = costsSheetCurrencyFormat(currency);
   const defaults = defaultCostAssumptions(overview);
   const assumptions: CostScenarioAssumptions = {
     ...defaults,
     ...input.assumptions,
   };
-  const dailyLaborMinor = input.dailyLaborMinor ?? overview.costPlan.dailyLaborMinor;
-  const dailyRentMinor = input.dailyRentMinor ?? overview.costPlan.dailyRentMinor;
+  const dailyLaborMinor =
+    input.dailyLaborMinor ?? overview.costPlan.dailyLaborMinor;
+  const dailyRentMinor =
+    input.dailyRentMinor ?? overview.costPlan.dailyRentMinor;
   const forecastPlan = normalizeCostForecastPlan(
     { ...overview.costPlan.forecast, ...input.forecastPlan },
     currency,
@@ -198,7 +193,8 @@ export function buildCostsGoogleSheetWorkbook(
   for (const prod of products) {
     for (const line of prod.bomLines) {
       const qtyPerUnitBase =
-        convertCostQuantity(line.quantityPerUnit, line.unit, line.baseUnit) ?? 0;
+        convertCostQuantity(line.quantityPerUnit, line.unit, line.baseUnit) ??
+        0;
       bomEntries.push({
         productId: prod.productId,
         productTitle: prod.productTitle,
@@ -437,11 +433,13 @@ export function buildCostsGoogleSheetWorkbook(
         ? round4(saved.spoilBps / 10_000)
         : "";
     const cogsOverride: SheetCellValue =
-      saved?.cogsOverrideMinor !== null && saved?.cogsOverrideMinor !== undefined
+      saved?.cogsOverrideMinor !== null &&
+      saved?.cogsOverrideMinor !== undefined
         ? toMajor(saved.cogsOverrideMinor, digits)
         : "";
     const wasteOverride: SheetCellValue =
-      saved?.wasteOverrideMinor !== null && saved?.wasteOverrideMinor !== undefined
+      saved?.wasteOverrideMinor !== null &&
+      saved?.wasteOverrideMinor !== undefined
         ? toMajor(saved.wasteOverrideMinor, digits)
         : "";
 
@@ -614,7 +612,8 @@ export function buildCostsGoogleSheetWorkbook(
     const r = sStart + i;
     const terms = sup.costTerms;
     const packQty: SheetCellValue = terms !== null ? terms.packQuantity : "";
-    const packUnit: SheetCellValue = terms !== null ? terms.packUnit : sup.baseUnit;
+    const packUnit: SheetCellValue =
+      terms !== null ? terms.packUnit : sup.baseUnit;
     const packPrice: SheetCellValue =
       terms !== null ? toMajor(terms.packPriceMinor, digits) : "";
     const bulkMin: SheetCellValue =
@@ -622,7 +621,9 @@ export function buildCostsGoogleSheetWorkbook(
     const bulkQty: SheetCellValue =
       terms?.bulkTier != null ? terms.bulkTier.packQuantity : "";
     const bulkPrice: SheetCellValue =
-      terms?.bulkTier != null ? toMajor(terms.bulkTier.packPriceMinor, digits) : "";
+      terms?.bulkTier != null
+        ? toMajor(terms.bulkTier.packPriceMinor, digits)
+        : "";
 
     const factorFormula = `=IF(G${r}=E${r},1,IF(OR(AND(G${r}="kilogram",E${r}="gram"),AND(G${r}="liter",E${r}="milliliter")),1000,IF(OR(AND(G${r}="gram",E${r}="kilogram"),AND(G${r}="milliliter",E${r}="liter")),0.001,1)))`;
     const stdRateFormula = `=IF(AND(ISNUMBER(F${r}),F${r}>0,ISNUMBER(H${r}),H${r}>=0),H${r}/(F${r}*I${r}),0)`;
@@ -675,7 +676,9 @@ export function buildCostsGoogleSheetWorkbook(
     "",
     "",
     "",
-    sCount > 0 ? `=COUNTIF(P${sStart}:P${sEnd},"UNLOCKED")&" unlocked"` : "0 unlocked",
+    sCount > 0
+      ? `=COUNTIF(P${sStart}:P${sEnd},"UNLOCKED")&" unlocked"`
+      : "0 unlocked",
     "",
     sCount > 0 ? `=SUM(R${sStart}:R${sEnd})` : 0,
     sCount > 0 ? `=SUM(S${sStart}:S${sEnd})` : 0,
@@ -886,13 +889,44 @@ export function buildCostsGoogleSheetWorkbook(
   ];
 
   const forecastRows: SheetCellValue[][] = [
-    ["12-Week P&L & Cash Runway Forecast", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+    [
+      "12-Week P&L & Cash Runway Forecast",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
     [
       "Edit blue W1–W12 Demand Index % cells or forecast levers on Assumptions. Supplier terms (cod / net_15 / net_30) and 4-week rent cycles recalculate live.",
-      "", "", "", "", "", "", "", "", "", "", "", "", "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
     ],
     ["", "", "", "", "", "", "", "", "", "", "", "", "", ""],
-    ["P&L & Cash Line Item", ...WEEK_COLS.map((_, idx) => `W${idx + 1}`), "12w Total / Avg"],
+    [
+      "P&L & Cash Line Item",
+      ...WEEK_COLS.map((_, idx) => `W${idx + 1}`),
+      "12w Total / Avg",
+    ],
     demandRow,
     unitsRow,
     grossRevRow,
@@ -907,7 +941,11 @@ export function buildCostsGoogleSheetWorkbook(
     opProfitRow,
     opMarginRow,
     ["", "", "", "", "", "", "", "", "", "", "", "", "", ""],
-    ["WEEKLY BANK CASH FLOW", ...WEEK_COLS.map((_, idx) => `W${idx + 1}`), "12w Total / End"],
+    [
+      "WEEKLY BANK CASH FLOW",
+      ...WEEK_COLS.map((_, idx) => `W${idx + 1}`),
+      "12w Total / End",
+    ],
     cashInRow,
     laborCashRow,
     supplierCashRow,
@@ -923,12 +961,22 @@ export function buildCostsGoogleSheetWorkbook(
     minorDigits: digits,
     currencyFormat,
     tabs: [
-      { title: "Assumptions", rows: assumptionsRows, frozenRows: 4, frozenCols: 1 },
+      {
+        title: "Assumptions",
+        rows: assumptionsRows,
+        frozenRows: 4,
+        frozenCols: 1,
+      },
       { title: "Menu", rows: menuRows, frozenRows: 4, frozenCols: 2 },
       { title: "Weekly", rows: weeklyRows, frozenRows: 4, frozenCols: 2 },
       { title: "Supplies", rows: suppliesRows, frozenRows: 4, frozenCols: 3 },
       { title: "BOM", rows: bomRows, frozenRows: 4, frozenCols: 2 },
-      { title: "Forecast_12w", rows: forecastRows, frozenRows: 4, frozenCols: 1 },
+      {
+        title: "Forecast_12w",
+        rows: forecastRows,
+        frozenRows: 4,
+        frozenCols: 1,
+      },
     ],
     counts: {
       products: pCount,
@@ -939,20 +987,23 @@ export function buildCostsGoogleSheetWorkbook(
 }
 
 /**
- * Compares values read from a synced Google Sheet against the current Pantry
- * `CostsOverview` baseline and returns only the changed CostsSheetCRDT draft
- * cells. Writing these into the Yjs draft lets operators review and Undo before
- * clicking Save changes.
+ * Compares the values of a linked Google Sheet with the saved Costs &
+ * margins model and returns the draft cells that differ. The pull writes them
+ * into the shared draft, where people review and undo them before Save
+ * changes. A value that is not a valid cell entry of the shared sheet stays
+ * out of the draft and counts as skipped, so no free text of the Sheet enters.
  */
 export function diffCostsGoogleSheetIntoDraftChanges(
   input: Readonly<{
     overview: CostsOverview;
-    sheets: Readonly<Partial<Record<CostsGoogleSheetTab, readonly (readonly unknown[])[]>>>;
+    sheets: Readonly<
+      Partial<Record<CostsGoogleSheetTab, readonly (readonly unknown[])[]>>
+    >;
   }>,
 ): CostsGoogleSheetPullResult {
   const { overview, sheets } = input;
   const currency = overview.currency.toUpperCase();
-  const digits = costsSheetCurrencyMinorDigits(currency);
+  const digits = currencyMinorDigits(currency);
   const defaults = defaultCostAssumptions(overview);
   const savedForecast = normalizeCostForecastPlan(
     overview.costPlan.forecast,
@@ -964,132 +1015,125 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     assumptions: defaults,
   });
 
-  const changes: CostsGoogleSheetPullChange[] = [];
-  const skipped: string[] = [];
-
-  const pushIfChanged = (
+  const proposed: CostsSheetCellChange[] = [];
+  let skippedCount = 0;
+  const change = (cellKey: string, value: string): void => {
+    proposed.push({ cellKey, value });
+  };
+  const changeMinor = (
     cellKey: string,
-    next: string | null,
-    current: string | null,
+    major: number | null,
+    savedMinor: number,
   ): void => {
-    if (next !== current) {
-      changes.push({ cellKey, value: next });
+    if (major === null) return;
+    const nextMinor = toMinor(major, digits);
+    if (nextMinor !== savedMinor) change(cellKey, String(nextMinor));
+  };
+  /** An override cell: blank goes back to the default, a number overrides. */
+  const changeOverride = (
+    cellKey: string,
+    raw: unknown,
+    saved: number | null,
+    parse: (value: unknown) => number | null,
+  ): void => {
+    if (isBlankCell(raw)) {
+      if (saved !== null) change(cellKey, "default");
+      return;
+    }
+    const next = parse(raw);
+    if (next === null) {
+      skippedCount += 1;
+    } else if (next !== saved) {
+      change(cellKey, String(next));
     }
   };
 
-  // 1. Assumptions tab
+  // 1. Assumptions tab (column B)
   const assumptionsTab = sheets.Assumptions ?? [];
-  const assumptionCell = (row1: number): unknown => assumptionsTab[row1 - 1]?.[1];
+  const assumptionCell = (row1: number): unknown =>
+    assumptionsTab[row1 - 1]?.[1];
 
-  const laborVal = parseNonNegativeNumber(assumptionCell(6));
-  if (laborVal !== null) {
-    const nextMinor = toMinor(laborVal, digits);
-    if (nextMinor !== overview.costPlan.dailyLaborMinor) {
-      changes.push({ cellKey: "overhead:dailyLabor", value: String(nextMinor) });
-    }
-  }
-  const rentVal = parseNonNegativeNumber(assumptionCell(7));
-  if (rentVal !== null) {
-    const nextMinor = toMinor(rentVal, digits);
-    if (nextMinor !== overview.costPlan.dailyRentMinor) {
-      changes.push({ cellKey: "overhead:dailyRent", value: String(nextMinor) });
-    }
-  }
+  changeMinor(
+    OVERHEAD_LABOR_CELL_KEY,
+    parseNonNegativeNumber(assumptionCell(6)),
+    overview.costPlan.dailyLaborMinor,
+  );
+  changeMinor(
+    OVERHEAD_RENT_CELL_KEY,
+    parseNonNegativeNumber(assumptionCell(7)),
+    overview.costPlan.dailyRentMinor,
+  );
   const shelfWaste = parsePercentValue(assumptionCell(9), 0, 95);
-  if (shelfWaste !== null && Math.abs(shelfWaste - defaults.bakeShelfWastePct) > 0.005) {
-    changes.push({
-      cellKey: "scenario:bakeShelfWastePct",
-      value: String(round2(shelfWaste)),
-    });
+  if (
+    shelfWaste !== null &&
+    Math.abs(shelfWaste - defaults.bakeShelfWastePct) > 0.005
+  ) {
+    change(SCENARIO_BAKE_WASTE_CELL_KEY, String(round2(shelfWaste)));
   }
   const prepReject = parsePercentValue(assumptionCell(10), 0, 95);
-  if (prepReject !== null && Math.abs(prepReject - defaults.prepRejectPct) > 0.005) {
-    changes.push({
-      cellKey: "scenario:prepRejectPct",
-      value: String(round2(prepReject)),
-    });
+  if (
+    prepReject !== null &&
+    Math.abs(prepReject - defaults.prepRejectPct) > 0.005
+  ) {
+    change(SCENARIO_PREP_REJECT_CELL_KEY, String(round2(prepReject)));
   }
   const channelFeePct = parsePercentValue(assumptionCell(11), 0, 50);
-  if (channelFeePct !== null) {
-    const bps = Math.round(channelFeePct * 100);
-    if (bps !== defaults.channelFeeBps) {
-      changes.push({ cellKey: "scenario:channelFeeBps", value: String(bps) });
-    }
+  if (
+    channelFeePct !== null &&
+    Math.round(channelFeePct * 100) !== defaults.channelFeeBps
+  ) {
+    change(
+      SCENARIO_CHANNEL_FEE_CELL_KEY,
+      String(Math.round(channelFeePct * 100)),
+    );
   }
   const taxPct = parsePercentValue(assumptionCell(12), 0, 100);
-  if (taxPct !== null) {
-    const bps = Math.round(taxPct * 100);
-    if (bps !== defaults.includedTaxBps) {
-      changes.push({ cellKey: "scenario:includedTaxBps", value: String(bps) });
-    }
+  if (taxPct !== null && Math.round(taxPct * 100) !== defaults.includedTaxBps) {
+    change(SCENARIO_INCLUDED_TAX_CELL_KEY, String(Math.round(taxPct * 100)));
   }
   const bulkToggle = parseBooleanValue(assumptionCell(13));
   if (bulkToggle !== null && bulkToggle !== defaults.applyBulkTiers) {
-    changes.push({
-      cellKey: "scenario:applyBulkTiers",
-      value: bulkToggle ? "true" : "false",
-    });
+    change(SCENARIO_BULK_TIERS_CELL_KEY, bulkToggle ? "true" : "false");
   }
 
-  const openingCashVal = parseNonNegativeNumber(assumptionCell(16));
-  if (openingCashVal !== null) {
-    const minor = toMinor(openingCashVal, digits);
-    if (minor !== savedForecast.openingCashMinor) {
-      changes.push({ cellKey: "forecast:openingCashMinor", value: String(minor) });
-    }
-  }
+  changeMinor(
+    FORECAST_OPENING_CASH_CELL_KEY,
+    parseNonNegativeNumber(assumptionCell(16)),
+    savedForecast.openingCashMinor,
+  );
   const curveVal = parseStringCell(assumptionCell(17));
-  if (
-    curveVal !== null &&
-    VALID_DEMAND_CURVES.has(curveVal) &&
-    curveVal !== savedForecast.demandCurve
-  ) {
-    changes.push({
-      cellKey: "forecast:demandCurve",
-      value: curveVal as ForecastDemandCurve,
-    });
+  if (curveVal !== null && curveVal !== savedForecast.demandCurve) {
+    change(FORECAST_DEMAND_CURVE_CELL_KEY, curveVal);
   }
   const termsVal = parseStringCell(assumptionCell(18));
-  if (
-    termsVal !== null &&
-    VALID_SUPPLIER_TERMS.has(termsVal) &&
-    termsVal !== savedForecast.supplierTerms
-  ) {
-    changes.push({
-      cellKey: "forecast:supplierTerms",
-      value: termsVal as ForecastSupplierTerms,
-    });
+  if (termsVal !== null && termsVal !== savedForecast.supplierTerms) {
+    change(FORECAST_SUPPLIER_TERMS_CELL_KEY, termsVal);
   }
   const shiftThreshold = parsePercentValue(assumptionCell(19), 101, 400);
-  if (shiftThreshold !== null) {
-    const rounded = Math.round(shiftThreshold);
-    if (rounded !== savedForecast.extraShiftThresholdPct) {
-      changes.push({
-        cellKey: "forecast:extraShiftThresholdPct",
-        value: String(rounded),
-      });
-    }
+  if (
+    shiftThreshold !== null &&
+    Math.round(shiftThreshold) !== savedForecast.extraShiftThresholdPct
+  ) {
+    change(
+      FORECAST_EXTRA_SHIFT_THRESHOLD_PCT_CELL_KEY,
+      String(Math.round(shiftThreshold)),
+    );
   }
-  const shiftWeeklyVal = parseNonNegativeNumber(assumptionCell(20));
-  if (shiftWeeklyVal !== null) {
-    const minor = toMinor(shiftWeeklyVal, digits);
-    if (minor !== savedForecast.extraShiftWeeklyMinor) {
-      changes.push({
-        cellKey: "forecast:extraShiftWeeklyMinor",
-        value: String(minor),
-      });
-    }
-  }
-  const capexVal = parseNonNegativeNumber(assumptionCell(21));
-  if (capexVal !== null) {
-    const minor = toMinor(capexVal, digits);
-    if (minor !== savedForecast.capexMinor) {
-      changes.push({ cellKey: "forecast:capexMinor", value: String(minor) });
-    }
-  }
+  changeMinor(
+    FORECAST_EXTRA_SHIFT_WEEKLY_MINOR_CELL_KEY,
+    parseNonNegativeNumber(assumptionCell(20)),
+    savedForecast.extraShiftWeeklyMinor,
+  );
+  changeMinor(
+    FORECAST_CAPEX_MINOR_CELL_KEY,
+    parseNonNegativeNumber(assumptionCell(21)),
+    savedForecast.capexMinor,
+  );
 
   // 2. Menu tab (rows 5+)
-  const productById = new Map(baselineCalc.products.map((p) => [p.productId, p]));
+  const productById = new Map(
+    baselineCalc.products.map((p) => [p.productId, p]),
+  );
   const savedPlanById = new Map(
     overview.costPlan.products.map((p) => [p.productId, p]),
   );
@@ -1101,84 +1145,46 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     if (productId === null || productId === "TOTAL") continue;
     const prod = productById.get(productId);
     if (prod === undefined) {
-      skipped.push(`Unknown product row: ${productId}`);
+      skippedCount += 1;
       continue;
     }
     const saved = savedPlanById.get(productId);
 
     // Col G (index 6): Spoil Override %
     if (prod.fulfillmentKind === "stocked") {
-      const spoilRaw = row[6];
-      const currentSpoilBps = saved?.spoilBps ?? null;
-      if (isBlankCell(spoilRaw)) {
-        if (currentSpoilBps !== null) {
-          changes.push({ cellKey: `product:${productId}:spoil`, value: "default" });
-        }
-      } else {
-        const spoilPct = parsePercentValue(spoilRaw, 0, 95);
-        if (spoilPct !== null) {
-          const nextBps = Math.round(spoilPct * 100);
-          if (nextBps !== currentSpoilBps) {
-            changes.push({
-              cellKey: `product:${productId}:spoil`,
-              value: String(nextBps),
-            });
-          }
-        }
-      }
+      changeOverride(
+        productSpoilCellKey(productId),
+        row[6],
+        saved?.spoilBps ?? null,
+        (value) => {
+          const pct = parsePercentValue(value, 0, 95);
+          return pct === null ? null : Math.round(pct * 100);
+        },
+      );
     }
-
     // Col I (index 8): Gross Price
-    const priceVal = parseNonNegativeNumber(row[8]);
-    if (priceVal !== null) {
-      const nextPriceMinor = toMinor(priceVal, digits);
-      if (nextPriceMinor !== prod.grossPriceMinor) {
-        changes.push({
-          cellKey: `product:${productId}:price`,
-          value: String(nextPriceMinor),
-        });
-      }
-    }
-
-    // Col K (index 10): COGS Override
-    const cogsRaw = row[10];
-    const currentCogs = saved?.cogsOverrideMinor ?? null;
-    if (isBlankCell(cogsRaw)) {
-      if (currentCogs !== null) {
-        changes.push({ cellKey: `product:${productId}:cogs`, value: "default" });
-      }
-    } else {
-      const cogsVal = parseNonNegativeNumber(cogsRaw);
-      if (cogsVal !== null) {
-        const nextCogsMinor = toMinor(cogsVal, digits);
-        if (nextCogsMinor !== currentCogs) {
-          changes.push({
-            cellKey: `product:${productId}:cogs`,
-            value: String(nextCogsMinor),
-          });
-        }
-      }
-    }
-
-    // Col M (index 12): Waste Override
-    const wasteRaw = row[12];
-    const currentWaste = saved?.wasteOverrideMinor ?? null;
-    if (isBlankCell(wasteRaw)) {
-      if (currentWaste !== null) {
-        changes.push({ cellKey: `product:${productId}:waste`, value: "default" });
-      }
-    } else {
-      const wasteVal = parseNonNegativeNumber(wasteRaw);
-      if (wasteVal !== null) {
-        const nextWasteMinor = toMinor(wasteVal, digits);
-        if (nextWasteMinor !== currentWaste) {
-          changes.push({
-            cellKey: `product:${productId}:waste`,
-            value: String(nextWasteMinor),
-          });
-        }
-      }
-    }
+    changeMinor(
+      productPriceCellKey(productId),
+      parseNonNegativeNumber(row[8]),
+      prod.grossPriceMinor,
+    );
+    // Col K (index 10): COGS Override; col M (index 12): Waste Override
+    const parseMinor = (value: unknown): number | null => {
+      const major = parseNonNegativeNumber(value);
+      return major === null ? null : toMinor(major, digits);
+    };
+    changeOverride(
+      productCogsCellKey(productId),
+      row[10],
+      saved?.cogsOverrideMinor ?? null,
+      parseMinor,
+    );
+    changeOverride(
+      productWasteCellKey(productId),
+      row[12],
+      saved?.wasteOverrideMinor ?? null,
+      parseMinor,
+    );
   }
 
   // 3. Weekly tab (rows 5+, Mon..Sun at cols C..I = indices 2..8)
@@ -1189,26 +1195,30 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     const productId = parseStringCell(row[0]);
     if (productId === null || productId === "TOTAL") continue;
     const prod = productById.get(productId);
-    if (prod === undefined) continue;
+    if (prod === undefined) {
+      skippedCount += 1;
+      continue;
+    }
     for (let dayIdx = 0; dayIdx < 7; dayIdx += 1) {
       const unitsVal = parseNonNegativeNumber(row[2 + dayIdx]);
       if (unitsVal === null) continue;
       const clamped = Math.min(100_000, Math.round(unitsVal));
       if (clamped !== prod.weekUnits[dayIdx]) {
-        changes.push({
-          cellKey: `product:${productId}:day:${dayIdx}`,
-          value: String(clamped),
-        });
+        change(productDayCellKey(productId, dayIdx), String(clamped));
       }
     }
   }
 
-  // 4. Supplies tab (rows 5+)
+  // 4. Supplies tab (rows 5+). The draft holds supply prices in major units.
   const supplyById = new Map(
     overview.items
       .filter((item) => item.category !== "finished_good")
       .map((item) => [item.id, item]),
   );
+  const majorText = (major: number): string =>
+    digits === 0 ? String(Math.round(major)) : major.toFixed(digits);
+  const savedMajorText = (minor: number): string =>
+    digits === 0 ? String(minor) : (minor / 10 ** digits).toFixed(digits);
   const suppliesTab = sheets.Supplies ?? [];
   for (let rowIdx = 4; rowIdx < suppliesTab.length; rowIdx += 1) {
     const row = suppliesTab[rowIdx];
@@ -1217,114 +1227,92 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     if (itemId === null || itemId === "TOTAL") continue;
     const item = supplyById.get(itemId);
     if (item === undefined) {
-      skipped.push(`Unknown supply row: ${itemId}`);
+      skippedCount += 1;
       continue;
     }
     const terms = item.costTerms;
 
     const packQty = parsePositiveNumber(row[5]);
-    const packUnitRaw = parseStringCell(row[6]);
-    const packPrice = parseNonNegativeNumber(row[7]);
     if (packQty !== null && packQty !== terms?.packQuantity) {
-      changes.push({
-        cellKey: `supply:${itemId}:packQuantity`,
-        value: String(packQty),
-      });
+      change(supplyFieldCellKey(itemId, "packQuantity"), String(packQty));
     }
+    const packUnit = parseStringCell(row[6]);
+    if (packUnit !== null && packUnit !== (terms?.packUnit ?? item.baseUnit)) {
+      change(supplyFieldCellKey(itemId, "packUnit"), packUnit);
+    }
+    const packPrice = parseNonNegativeNumber(row[7]);
     if (
-      packUnitRaw !== null &&
-      VALID_COST_UNITS.has(packUnitRaw) &&
-      packUnitRaw !== (terms?.packUnit ?? item.baseUnit)
+      packPrice !== null &&
+      majorText(packPrice) !==
+        (terms !== null ? savedMajorText(terms.packPriceMinor) : null)
     ) {
-      changes.push({
-        cellKey: `supply:${itemId}:packUnit`,
-        value: packUnitRaw,
-      });
-    }
-    if (packPrice !== null) {
-      const nextPriceMajor =
-        digits === 0 ? String(Math.round(packPrice)) : packPrice.toFixed(digits);
-      const currPriceMajor =
-        terms !== null
-          ? digits === 0
-            ? String(terms.packPriceMinor)
-            : (terms.packPriceMinor / 10 ** digits).toFixed(digits)
-          : null;
-      pushIfChanged(
-        `supply:${itemId}:packPriceMajor`,
-        nextPriceMajor,
-        currPriceMajor,
+      change(
+        supplyFieldCellKey(itemId, "packPriceMajor"),
+        majorText(packPrice),
       );
     }
 
-    const bulkMin = parsePositiveNumber(row[10]);
-    const bulkQty = parsePositiveNumber(row[11]);
-    const bulkPrice = parseNonNegativeNumber(row[12]);
     const currBulk = terms?.bulkTier ?? null;
     if (isBlankCell(row[10]) && isBlankCell(row[11]) && isBlankCell(row[12])) {
       if (currBulk !== null) {
-        changes.push({ cellKey: `supply:${itemId}:bulkMin7d`, value: "" });
-        changes.push({ cellKey: `supply:${itemId}:bulkPackQty`, value: "" });
-        changes.push({ cellKey: `supply:${itemId}:bulkPackPriceMajor`, value: "" });
+        change(supplyFieldCellKey(itemId, "bulkMin7dQuantity"), "");
+        change(supplyFieldCellKey(itemId, "bulkPackQuantity"), "");
+        change(supplyFieldCellKey(itemId, "bulkPackPriceMajor"), "");
       }
-    } else {
-      if (bulkMin !== null && bulkMin !== currBulk?.min7dQuantity) {
-        changes.push({
-          cellKey: `supply:${itemId}:bulkMin7d`,
-          value: String(bulkMin),
-        });
-      }
-      if (bulkQty !== null && bulkQty !== currBulk?.packQuantity) {
-        changes.push({
-          cellKey: `supply:${itemId}:bulkPackQty`,
-          value: String(bulkQty),
-        });
-      }
-      if (bulkPrice !== null) {
-        const nextBulkPrice =
-          digits === 0 ? String(Math.round(bulkPrice)) : bulkPrice.toFixed(digits);
-        const currBulkPrice =
-          currBulk !== null
-            ? digits === 0
-              ? String(currBulk.packPriceMinor)
-              : (currBulk.packPriceMinor / 10 ** digits).toFixed(digits)
-            : null;
-        pushIfChanged(
-          `supply:${itemId}:bulkPackPriceMajor`,
-          nextBulkPrice,
-          currBulkPrice,
-        );
-      }
+      continue;
+    }
+    const bulkMin = parsePositiveNumber(row[10]);
+    if (bulkMin !== null && bulkMin !== currBulk?.min7dQuantity) {
+      change(supplyFieldCellKey(itemId, "bulkMin7dQuantity"), String(bulkMin));
+    }
+    const bulkQty = parsePositiveNumber(row[11]);
+    if (bulkQty !== null && bulkQty !== currBulk?.packQuantity) {
+      change(supplyFieldCellKey(itemId, "bulkPackQuantity"), String(bulkQty));
+    }
+    const bulkPrice = parseNonNegativeNumber(row[12]);
+    if (
+      bulkPrice !== null &&
+      majorText(bulkPrice) !==
+        (currBulk !== null ? savedMajorText(currBulk.packPriceMinor) : null)
+    ) {
+      change(
+        supplyFieldCellKey(itemId, "bulkPackPriceMajor"),
+        majorText(bulkPrice),
+      );
     }
   }
 
   // 5. Forecast_12w tab: row 5 (index 4), cols B..M (indices 1..12)
-  const forecastTab = sheets.Forecast_12w ?? [];
-  const demandRow = forecastTab[4];
+  const demandRow = (sheets.Forecast_12w ?? [])[4];
   if (demandRow !== undefined) {
     let anyWeekChanged = false;
     for (let w = 0; w < 12; w += 1) {
       const pct = parsePercentValue(demandRow[1 + w], 10, 500);
-      if (pct === null) continue;
-      const rounded = Math.round(pct);
-      if (rounded !== savedForecast.weekDemandPct[w]) {
-        anyWeekChanged = true;
-        changes.push({
-          cellKey: `forecast:week_idx:${w}`,
-          value: String(rounded),
-        });
+      if (pct === null || Math.round(pct) === savedForecast.weekDemandPct[w]) {
+        continue;
       }
+      anyWeekChanged = true;
+      change(forecastWeekIndexCellKey(w), String(Math.round(pct)));
     }
     if (
       anyWeekChanged &&
-      !changes.some((c) => c.cellKey === "forecast:demandCurve") &&
+      !proposed.some((c) => c.cellKey === FORECAST_DEMAND_CURVE_CELL_KEY) &&
       savedForecast.demandCurve !== "custom"
     ) {
-      changes.push({ cellKey: "forecast:demandCurve", value: "custom" });
+      change(FORECAST_DEMAND_CURVE_CELL_KEY, "custom");
     }
   }
 
-  return { changes, skipped };
+  const changes = proposed.filter(
+    (entry) =>
+      isCostsSheetCellKey(entry.cellKey) &&
+      entry.value !== null &&
+      isCostsSheetCellEntry(entry.cellKey, entry.value),
+  );
+  return {
+    changes,
+    skippedCount: skippedCount + proposed.length - changes.length,
+  };
 }
 
 function tabBannerRows(
@@ -1379,7 +1367,10 @@ function parseBooleanValue(value: unknown): boolean | null {
 function parseNumericRaw(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string") {
-    const cleaned = value.trim().replace(/^[¥$€£A-Za-z\s]+/u, "").replaceAll(",", "");
+    const cleaned = value
+      .trim()
+      .replace(/^[¥$€£A-Za-z\s]+/u, "")
+      .replaceAll(",", "");
     if (cleaned.length === 0) return null;
     const parsed = Number(cleaned);
     return Number.isFinite(parsed) ? parsed : null;

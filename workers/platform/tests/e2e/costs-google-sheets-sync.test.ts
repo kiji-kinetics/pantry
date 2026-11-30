@@ -1,15 +1,19 @@
-// Two-way Google Sheets sync on Kitchen Costs & margins:
-// creates a live 6-tab formula spreadsheet using the Organisation's Google
-// Drive OAuth connection, pulls edited Sheet cells into the shared Yjs draft,
-// and auto-pushes updated formulas back to Google Sheets on Save changes.
+// Two-way Google Sheets sync on Kitchen Costs & margins (KIT-04): a person
+// creates a live 6-tab formula Sheet with the Organisation's Google Drive
+// connection, pulls edited Sheet cells into the shared draft (forecast and
+// bulk-tier cells too, and only valid cell entries), and Save changes pushes
+// the saved model back. A viewer is refused. The chat agent pulls and pushes
+// the linked Sheet through the person's own approvals, and is refused when no
+// Sheet is linked. The fake Google answers only; product code makes each
+// outcome.
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import {
-  COSTS_GOOGLE_SHEET_TABS,
   parseCostsOverview,
   parseCostsSheetWriteResult,
 } from "@purin-labs/kitchen-control-api";
+import { COSTS_GOOGLE_SHEET_TABS } from "@purin-labs/area-kitchen/server/costs-google-sheets/workbook";
 import {
   parseVaultHandle,
   storeVaultSecret,
@@ -21,7 +25,26 @@ import {
 } from "@purin-labs/commerce-client";
 import { parseUserId } from "@purin-labs/control-api/ids";
 import { isRecord } from "@purin-labs/std";
+import {
+  FORECAST_DEMAND_CURVE_CELL_KEY,
+  FORECAST_OPENING_CASH_CELL_KEY,
+  OVERHEAD_LABOR_CELL_KEY,
+  OVERHEAD_RENT_CELL_KEY,
+  productDayCellKey,
+  productPriceCellKey,
+  supplyFieldCellKey,
+} from "@purin-labs/costs-sheet-crdt";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
+import {
+  chatDirect,
+  chatThrough,
+  lastOutput,
+  replyToModel,
+  toolValue,
+  writeArtifact,
+  type Script,
+} from "./bake-support";
+import { allowHeldStep } from "./chat-journey-support";
 import { publishCafeMenu } from "./cafe-order-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { installMemoryFixture, type Member } from "./memory-support";
@@ -52,6 +75,58 @@ function makeSheetMeta(title = "Purin Pantry — Financial Projections") {
   };
 }
 
+const COSTS_READ_ARGS = {
+  dailyTargets: null,
+  bakeShelfWastePct: null,
+  prepRejectPct: null,
+  channelFeeBps: null,
+  includedTaxBps: null,
+  applyBulkTiers: null,
+};
+const STOPPED = "Purin Pantry stopped this step";
+
+type AgentJourney = {
+  readonly outputs: Record<string, string[]>;
+  readonly offered: Set<string>;
+};
+
+function agentScripts(): Readonly<Record<string, Script>> {
+  return {
+    READCOSTS: {
+      tool: "costs_read",
+      args: () => COSTS_READ_ARGS,
+      ask: ["commerce.entity_plane.context"],
+    },
+    PULLSHEET: {
+      tool: "costs_google_sheet_pull",
+      args: () => ({}),
+      ask: ["commerce.supply_cost.save"],
+    },
+    PUSHSHEET: {
+      tool: "costs_google_sheet_push",
+      args: () => ({}),
+      ask: ["commerce.supply_cost.save"],
+    },
+  };
+}
+
+async function readDraftCells(
+  person: Member,
+  organisationPath: string,
+): Promise<Record<string, string>> {
+  const response = await exports.default.fetch(
+    `https://localhost${organisationPath}/commerce/costs/sheet`,
+    { headers: commerceHeaders(person.session) },
+  );
+  expect(response.status).toBe(200);
+  const body = (await response.json()) as {
+    value: { cells: Array<{ cellKey: string; value: string }> };
+  };
+  return Object.fromEntries(
+    body.value.cells.map((cell) => [cell.cellKey, cell.value]),
+  );
+}
+
 async function fetchCosts(
   person: Member,
   organisationPath: string,
@@ -73,8 +148,8 @@ async function fetchCosts(
 }
 
 it(
-  "creates a 6-tab formula Google Sheet, pulls edits into draft, and auto-pushes on Save changes",
-  { timeout: 45_000 },
+  "creates a 6-tab formula Google Sheet, pulls edits into the draft, pushes on Save changes, and lets the agent push and pull",
+  { timeout: 300_000 },
   async () => {
     const fixture = await installMemoryFixture();
     const orgPath = `/v1/control/organisations/${encodeURIComponent(fixture.organisationId)}`;
@@ -191,11 +266,16 @@ it(
           },
         }),
       ),
-      http.post("https://sheets.googleapis.com/v4/spreadsheets", async ({ request }) => {
-        createCalls += 1;
-        const body = (await request.json()) as { properties?: { title?: string } };
-        return HttpResponse.json(makeSheetMeta(body.properties?.title));
-      }),
+      http.post(
+        "https://sheets.googleapis.com/v4/spreadsheets",
+        async ({ request }) => {
+          createCalls += 1;
+          const body = (await request.json()) as {
+            properties?: { title?: string };
+          };
+          return HttpResponse.json(makeSheetMeta(body.properties?.title));
+        },
+      ),
       http.get(
         `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}`,
         () => HttpResponse.json(makeSheetMeta()),
@@ -244,7 +324,21 @@ it(
       ),
     );
 
-    // 1. Create a live 6-tab Google Sheet from Pantry
+    // 1. A viewer may not create, push or pull a Sheet: the operator route
+    //    does not exist for a viewer.
+    for (const kind of [
+      "google_sheets_create",
+      "google_sheets_push",
+      "google_sheets_pull",
+    ]) {
+      const refused = await fetchCosts(fixture.viewer, orgPath, "POST", {
+        kind,
+      });
+      expect(refused.status, kind).toBe(404);
+    }
+    expect(createCalls).toBe(0);
+
+    // 2. The owner creates a live 6-tab Google Sheet from Pantry.
     const createRes = await fetchCosts(fixture.author, orgPath, "POST", {
       kind: "google_sheets_create",
     });
@@ -280,21 +374,34 @@ it(
       },
     });
 
-    // 2. Simulate operator edits in Google Sheets (Daily Labor -> 45000, first product Price +50, Mon units -> 35)
+    // 3. People edit the Sheet: daily labor, the first product's price and
+    //    Monday units, the opening cash and the demand curve of the forecast,
+    //    and the 7-day bulk minimum of the first supply. One row names a
+    //    product that Pantry does not have, and the supplier terms cell holds
+    //    a value that the draft refuses: the pull skips both.
     const assumptionsRows = structuredClone(writtenTabs.Assumptions!);
     assumptionsRows[5]![1] = 45_000; // B6 = Daily Labor
+    assumptionsRows[15]![1] = 7_000_000; // B16 = Opening Bank Cash
+    assumptionsRows[16]![1] = "growth_ramp"; // B17 = Demand curve
+    assumptionsRows[17]![1] = "net_45"; // B18 = Supplier terms, not valid
     writtenTabs.Assumptions = assumptionsRows;
 
     const firstProd = linkedOverview.products[0]!;
     const menuRows = structuredClone(writtenTabs.Menu!);
     menuRows[4]![8] = firstProd.priceMinor + 50; // I5 = Gross Price
+    menuRows.splice(5, 0, ["product_not_in_pantry", "Unknown"]);
     writtenTabs.Menu = menuRows;
 
     const weeklyRows = structuredClone(writtenTabs.Weekly!);
     weeklyRows[4]![2] = 35; // C5 = Mon units
     writtenTabs.Weekly = weeklyRows;
 
-    // 3. Pull edits from Google Sheet into Pantry's live Yjs draft
+    const suppliesRows = structuredClone(writtenTabs.Supplies!);
+    const firstSupplyId = String(suppliesRows[4]![0]);
+    suppliesRows[4]![10] = 12.5; // K5 = 7-day bulk minimum
+    writtenTabs.Supplies = suppliesRows;
+
+    // 4. The owner pulls the edits into the shared draft.
     const pullRes = await fetchCosts(fixture.author, orgPath, "POST", {
       kind: "google_sheets_pull",
     });
@@ -302,38 +409,28 @@ it(
     const pullBody = (await pullRes.json()) as {
       ok: boolean;
       changedCount: number;
-      changes: Array<{ cellKey: string; value: string | null }>;
+      skippedCount: number;
     };
-    expect(pullBody.ok).toBe(true);
-    expect(pullBody.changedCount).toBe(3);
-    expect(pullBody.changes).toEqual(
-      expect.arrayContaining([
-        { cellKey: "overhead:dailyLabor", value: "45000" },
-        {
-          cellKey: `product:${firstProd.productId}:price`,
-          value: String(firstProd.priceMinor + 50),
-        },
-        { cellKey: `product:${firstProd.productId}:day:0`, value: "35" },
-      ]),
+    const pulledCells = {
+      [OVERHEAD_LABOR_CELL_KEY]: "45000",
+      [productPriceCellKey(firstProd.productId)]: String(
+        firstProd.priceMinor + 50,
+      ),
+      [productDayCellKey(firstProd.productId, 0)]: "35",
+      [FORECAST_OPENING_CASH_CELL_KEY]: "7000000",
+      [FORECAST_DEMAND_CURVE_CELL_KEY]: "growth_ramp",
+      [supplyFieldCellKey(firstSupplyId, "bulkMin7dQuantity")]: "12.5",
+    };
+    expect(pullBody).toMatchObject({
+      ok: true,
+      changedCount: Object.keys(pulledCells).length,
+      skippedCount: 2,
+    });
+    expect(await readDraftCells(fixture.author, orgPath)).toMatchObject(
+      pulledCells,
     );
 
-    // Verify the live Yjs draft snapshot holds all 3 pulled cells
-    const draftRes = await exports.default.fetch(
-      `https://localhost${orgPath}/commerce/costs/sheet`,
-      { headers: commerceHeaders(fixture.author.session) },
-    );
-    expect(draftRes.status).toBe(200);
-    const draftJson = (await draftRes.json()) as {
-      ok: boolean;
-      value: { cells: Array<{ cellKey: string; value: string }> };
-    };
-    expect(draftJson.value.cells).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ cellKey: "overhead:dailyLabor", value: "45000" }),
-      ]),
-    );
-
-    // 4. Commit via Save changes -> verify auto-push pushes updated labor to Google Sheets!
+    // 5. Save changes commits labor and rent, then pushes the saved model.
     const writeCallsBeforeSave = writeCalls;
     const saveRes = await fetchCosts(fixture.author, orgPath, "POST", {
       kind: "save_sheet",
@@ -357,7 +454,53 @@ it(
     expect(writtenTabs.Assumptions?.[5]?.[1]).toBe(45_000);
     expect(writtenTabs.Assumptions?.[6]?.[1]).toBe(20_000);
 
-    // 5. Disable autoPushOnSave -> subsequent save should NOT push to Google Sheets
+    // 6. The chat agent pulls a later edit of the Sheet into the draft. The
+    //    owner allows the capability once, and the shared draft asks once,
+    //    because the request comes from the owner's private chat.
+    const journey: AgentJourney = { outputs: {}, offered: new Set() };
+    network.use(
+      http.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        replyToModel.bind(null, journey, agentScripts),
+      ),
+    );
+    // The first read asks for the Commerce context, then for its reads.
+    await chatThrough(fixture, fixture.author, "READCOSTS", 2);
+    const agentRows = structuredClone(writtenTabs.Assumptions!);
+    agentRows[6]![1] = 21_000; // B7 = Daily Rent
+    writtenTabs.Assumptions = agentRows;
+    await chatThrough(fixture, fixture.author, "PULLSHEET");
+    if (!lastOutput(journey, "PULLSHEET").includes(STOPPED)) {
+      throw new Error(`Pull did not wait: ${lastOutput(journey, "PULLSHEET")}`);
+    }
+    expect(
+      (await readDraftCells(fixture.author, orgPath))[OVERHEAD_RENT_CELL_KEY],
+    ).toBeUndefined();
+    await allowHeldStep(fixture);
+    await chatDirect(fixture, fixture.author, "PULLSHEET");
+    const agentPull = toolValue(lastOutput(journey, "PULLSHEET"));
+    expect(agentPull).toMatchObject({ changedCount: 1, skippedCount: 0 });
+    expect(
+      (await readDraftCells(fixture.author, orgPath))[OVERHEAD_RENT_CELL_KEY],
+    ).toBe("21000");
+
+    // 7. The chat agent pushes the saved model, with one receipt.
+    const writesBeforeAgentPush = writeCalls;
+    await chatDirect(fixture, fixture.author, "PUSHSHEET");
+    expect(lastOutput(journey, "PUSHSHEET")).toContain(STOPPED);
+    expect(writeCalls).toBe(writesBeforeAgentPush);
+    await allowHeldStep(fixture);
+    await chatDirect(fixture, fixture.author, "PUSHSHEET");
+    const agentPush = toolValue(lastOutput(journey, "PUSHSHEET"));
+    expect(JSON.stringify(agentPush)).toContain("receiptId");
+    expect(writeCalls).toBe(writesBeforeAgentPush + 1);
+    // The push sends the saved model, not the pulled draft cell.
+    expect(writtenTabs.Assumptions?.[6]?.[1]).toBe(20_000);
+    for (const name of journey.offered) {
+      expect(name).not.toMatch(/google_sheet_(link|create|unlink)/u);
+    }
+
+    // 8. Disable autoPushOnSave -> subsequent save should NOT push to Google Sheets
     const toggleRes = await fetchCosts(fixture.author, orgPath, "POST", {
       kind: "google_sheets_settings",
       autoPushOnSave: false,
@@ -382,7 +525,7 @@ it(
     expect(saveParsed2.googleSheetPushed).toBeUndefined();
     expect(writeCalls).toBe(writesAfterDisable);
 
-    // 6. Unlink Sheet -> status returns link: null
+    // 9. Unlink Sheet -> status returns link: null
     const unlinkRes = await fetchCosts(fixture.author, orgPath, "POST", {
       kind: "google_sheets_settings",
       unlink: true,
@@ -390,5 +533,23 @@ it(
     expect(unlinkRes.status).toBe(200);
     const unlinkJson = (await unlinkRes.json()) as unknown;
     expect(isRecord(unlinkJson) && unlinkJson.link === null).toBe(true);
+
+    // 10. With no linked Sheet, the agent's push sends nothing and says why.
+    const writesAfterUnlink = writeCalls;
+    await chatDirect(fixture, fixture.author, "PUSHSHEET");
+    await allowHeldStep(fixture);
+    await chatDirect(fixture, fixture.author, "PUSHSHEET");
+    expect(lastOutput(journey, "PUSHSHEET")).toContain(
+      "No Google Sheet is linked",
+    );
+    expect(writeCalls).toBe(writesAfterUnlink);
+
+    await writeArtifact("plan-86/costs-google-sheets-sync.json", {
+      created: createdBody.counts,
+      personPull: pullBody,
+      agentPull,
+      agentPush,
+      googleCalls: { createCalls, writeCalls, formatCalls, clearCalls },
+    });
   },
 );

@@ -277,7 +277,7 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #10b981;
+  background: var(--costs-pos-ink);
   flex-shrink: 0;
 }
 
@@ -286,7 +286,7 @@
 }
 
 .costs-presence-status[data-sync-state="failed"] .costs-status-dot {
-  background: #ef4444;
+  background: var(--costs-neg-ink);
 }
 
 .costs-presence-status[data-sync-state="connecting"] .costs-status-dot,
@@ -2420,7 +2420,7 @@ button:where(.pantry-select-trigger).costs-forecast-select {
 }
 
 .costs-legend-swatch.is-profit {
-  background: #10b981;
+  background: var(--costs-pos-ink);
 }
 
 .costs-legend-swatch.is-lump {
@@ -2538,11 +2538,11 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #10b981;
+  background: var(--costs-pos-ink);
 }
 
 .costs-sheets-dot.is-error {
-  background: #ef4444;
+  background: var(--costs-neg-ink);
 }
 
 .costs-sheets-popover {
@@ -2596,13 +2596,10 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   gap: 4px;
   font-size: 11.5px;
   font-weight: 500;
-  color: #2563eb;
-  text-decoration: none;
-  flex-shrink: 0;
-}
-
-.costs-sheets-open-link:hover {
+  color: var(--costs-ink);
   text-decoration: underline;
+  text-underline-offset: 2px;
+  flex-shrink: 0;
 }
 
 .costs-sheets-meta {
@@ -2627,44 +2624,6 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-}
-
-.costs-sheets-primary-btn,
-.costs-sheets-secondary-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.costs-sheets-primary-btn {
-  border: 1px solid var(--costs-ink);
-  background: var(--costs-ink);
-  color: var(--costs-bg);
-}
-
-.costs-sheets-primary-btn:disabled,
-.costs-sheets-secondary-btn:disabled,
-.costs-sheets-unlink-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.costs-sheets-secondary-btn {
-  border: 1px solid var(--costs-border);
-  background: var(--costs-bg);
-  color: var(--costs-ink);
-}
-
-.costs-sheets-secondary-btn:hover:not(:disabled) {
-  background: var(--costs-hover);
 }
 
 .costs-sheets-account,
@@ -2707,36 +2666,11 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   font-size: 12px;
 }
 
-.costs-sheets-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  color: var(--costs-ink-2);
-  cursor: pointer;
-}
-
 .costs-sheets-footer {
   display: flex;
   justify-content: flex-end;
   padding-top: 4px;
   border-top: 1px solid var(--costs-border-soft);
-}
-
-.costs-sheets-unlink-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 6px;
-  border: 0;
-  background: transparent;
-  color: var(--costs-ink-muted);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-.costs-sheets-unlink-btn:hover:not(:disabled) {
-  color: var(--costs-neg-ink);
 }
 
 /* Responsive adjustments */

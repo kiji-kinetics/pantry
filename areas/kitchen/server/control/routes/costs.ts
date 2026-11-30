@@ -4,23 +4,19 @@ import {
   parseSupplyCostWrite,
   type CostsSheetSaved,
 } from "@purin-labs/kitchen-control-api";
-import { readCostsOverview } from "../../cost-commands";
 import {
-  saveCostsSheet,
   saveLotCost,
   saveSupplyCost,
   type CostsSaveRefusal,
 } from "../../costs-sheet-save";
 import {
-  autoPushCostsGoogleSheetOnSave,
-  createCostsGoogleSheet,
-  linkCostsGoogleSheet,
-  pullCostsGoogleSheet,
-  pushCostsGoogleSheet,
-  readCostsGoogleSheetStatus,
-  updateCostsGoogleSheetSettings,
+  readCostsPage,
+  runCostsGoogleSheetAction,
+  saveCostsSheetAndPushGoogleSheet,
+  type CostsGoogleSheetAction,
+  type CostsGoogleSheetContext,
   type CostsGoogleSheetSyncError,
-} from "../../costs-google-sheets";
+} from "../../costs-google-sheets/sync";
 import { controlSessionCostsSheetSettlement } from "../../costs-sheet-settlement";
 import type { Env } from "@purin-labs/kernel/env";
 import { createCommerceEntityPlaneClient } from "@purin-labs/area-commerce-contract/server/client";
@@ -64,30 +60,21 @@ export async function handleCosts(
   }
 
   if (request.method === "GET") {
-    const nowMs = Date.now();
-    const [overview, googleSheet] = await Promise.all([
-      readCostsOverview({
+    const page = await readCostsPage({
+      env,
+      scope: access.value.authorized.executionScope,
+      overview: {
         adminClient: access.value.client,
         entityPlaneClient,
         organisationId: String(access.value.authorized.organisationId),
         merchantId: access.value.binding.merchantId,
-        nowMs,
+        nowMs: Date.now(),
         db: regionalDb,
         canEditPrices,
         commerceBaseUrl: env.COMMERCE_BASE_URL,
-      }),
-      readCostsGoogleSheetStatus({
-        env,
-        scope: access.value.authorized.executionScope,
-        nowMs,
-      }),
-    ]);
-    if (!overview.ok) {
-      return overview.error.code === "commerce_scope_mismatch"
-        ? controlError("commerce_scope_mismatch", 502)
-        : controlError("commerce_unavailable", 503);
-    }
-    return controlJson({ ...overview.value, googleSheet });
+      },
+    });
+    return page.ok ? controlJson(page.value) : sheetsErrorResponse(page.error);
   }
 
   const body = await readJsonRecord(request);
@@ -95,21 +82,39 @@ export async function handleCosts(
     return controlError("supply_cost_invalid", 422);
   }
 
-  if (
-    body.value.kind === "google_sheets_create" ||
-    body.value.kind === "google_sheets_link" ||
-    body.value.kind === "google_sheets_push" ||
-    body.value.kind === "google_sheets_pull" ||
-    body.value.kind === "google_sheets_settings"
-  ) {
-    return handleGoogleSheetsAction({
+  const sheetAction = parseGoogleSheetAction(body.value);
+  if (sheetAction !== null) {
+    const mutation = await resolveInventoryMutation(
       request,
       env,
-      access: access.value,
-      entityPlaneClient,
-      canEditPrices,
-      body: body.value,
-    });
+      access.value,
+      body.value,
+      `costs.${sheetAction.kind}`,
+    );
+    if (!mutation.ok) {
+      return mutation.response;
+    }
+    const session = mutation.value.authorized.authenticated.session;
+    const nowMs = Date.now();
+    const ran = await runCostsGoogleSheetAction(
+      sheetContext(env, mutation.value, entityPlaneClient, canEditPrices),
+      sheetAction.kind === "google_sheets_pull"
+        ? {
+            kind: "google_sheets_pull",
+            origin: {
+              kind: "control_session",
+              controlSessionId: session.controlSessionId,
+            },
+            deadlineAt: nowMs + 30_000,
+          }
+        : sheetAction,
+    );
+    return ran.ok
+      ? finishInventoryOperation(request, env, mutation.value, {
+          ok: true,
+          ...ran.value,
+        })
+      : sheetsErrorResponse(ran.error);
   }
 
   if (body.value.kind === "save_sheet") {
@@ -129,31 +134,18 @@ export async function handleCosts(
     if (!mutation.ok) {
       return mutation.response;
     }
-    const saved = await saveCostsSheet({
-      ...saveContext(env, mutation.value, entityPlaneClient),
-      sheet,
-      canEditPrices,
-    });
+    const saved = await saveCostsSheetAndPushGoogleSheet(
+      {
+        ...saveContext(env, mutation.value, entityPlaneClient),
+        sheet,
+        canEditPrices,
+      },
+      sheetContext(env, mutation.value, entityPlaneClient, canEditPrices),
+    );
     if (!saved.ok) {
       return refusalResponse(saved.error);
     }
-    const autoPush = await autoPushCostsGoogleSheetOnSave({
-      env,
-      scope: mutation.value.authorized.executionScope,
-      adminClient: mutation.value.client,
-      entityPlaneClient,
-      merchantId: mutation.value.binding.merchantId,
-      userId: mutation.value.identity.userId,
-      canEditPrices,
-      nowMs: Date.now(),
-    });
-    return finishInventoryOperation(request, env, mutation.value, {
-      ...saved.value,
-      ...(autoPush.pushed ? { googleSheetPushed: true } : {}),
-      ...(autoPush.error !== null
-        ? { googleSheetSyncError: autoPush.error }
-        : {}),
-    });
+    return finishInventoryOperation(request, env, mutation.value, saved.value);
   }
 
   if (body.value.kind === "save_lot_cost") {
@@ -226,137 +218,76 @@ function sheetsErrorResponse(error: CostsGoogleSheetSyncError): Response {
   );
 }
 
-async function handleGoogleSheetsAction(
-  input: Readonly<{
-    request: Request;
-    env: Env;
-    access: Extract<
-      Awaited<ReturnType<typeof resolveInventoryAccess>>,
-      { ok: true }
-    >["value"];
-    entityPlaneClient: NonNullable<
-      ReturnType<typeof createCommerceEntityPlaneClient>
-    >;
-    canEditPrices: boolean;
-    body: Readonly<Record<string, unknown>>;
-  }>,
-): Promise<Response> {
-  const { request, env, access, entityPlaneClient, canEditPrices, body } = input;
-  const kind = String(body.kind);
+/**
+ * A Sheets action of the page, or null for another body. A pull gets its
+ * origin from the person's session when it runs.
+ */
+function parseGoogleSheetAction(
+  body: Readonly<Record<string, unknown>>,
+):
+  | Exclude<CostsGoogleSheetAction, { kind: "google_sheets_pull" }>
+  | Readonly<{ kind: "google_sheets_pull" }>
+  | null {
+  switch (body.kind) {
+    case "google_sheets_create":
+      return {
+        kind: body.kind,
+        title:
+          typeof body.title === "string" && body.title.trim().length > 0
+            ? body.title.trim().slice(0, 200)
+            : null,
+      };
+    case "google_sheets_link":
+      return {
+        kind: body.kind,
+        spreadsheet:
+          typeof body.spreadsheetIdOrUrl === "string"
+            ? body.spreadsheetIdOrUrl
+            : "",
+        pushNow: body.pushNow !== false,
+        autoPushOnSave: body.autoPushOnSave !== false,
+      };
+    case "google_sheets_push":
+    case "google_sheets_pull":
+      return { kind: body.kind };
+    case "google_sheets_settings":
+      return {
+        kind: body.kind,
+        autoPushOnSave:
+          typeof body.autoPushOnSave === "boolean" ? body.autoPushOnSave : null,
+        unlink: body.unlink === true,
+      };
+    default:
+      return null;
+  }
+}
+
+function sheetContext(
+  env: Env,
+  mutation: InventoryControlMutation,
+  entityPlaneClient: NonNullable<
+    ReturnType<typeof createCommerceEntityPlaneClient>
+  >,
+  canEditPrices: boolean,
+): CostsGoogleSheetContext {
   const nowMs = Date.now();
-  const mutation = await resolveInventoryMutation(
-    request,
-    env,
-    access,
-    body,
-    `costs.${kind}`,
-  );
-  if (!mutation.ok) {
-    return mutation.response;
-  }
-  const scope = mutation.value.authorized.executionScope;
-  const userId = mutation.value.identity.userId;
-
-  if (kind === "google_sheets_settings") {
-    const updated = await updateCostsGoogleSheetSettings({
-      env,
-      organisationId: scope.organisationId,
-      userId,
-      ...(typeof body.autoPushOnSave === "boolean"
-        ? { autoPushOnSave: body.autoPushOnSave }
-        : {}),
-      ...(body.unlink === true ? { unlink: true } : {}),
-      nowMs,
-    });
-    if (!updated.ok) return sheetsErrorResponse(updated.error);
-    return finishInventoryOperation(request, env, mutation.value, {
-      ok: true,
-      ...updated.value,
-    });
-  }
-
-  const overview = await readCostsOverview({
-    adminClient: mutation.value.client,
-    entityPlaneClient,
-    organisationId: String(scope.organisationId),
-    merchantId: mutation.value.binding.merchantId,
-    nowMs,
-    db: scope.database,
-    canEditPrices,
-    commerceBaseUrl: env.COMMERCE_BASE_URL,
-  });
-  if (!overview.ok) {
-    return overview.error.code === "commerce_scope_mismatch"
-      ? controlError("commerce_scope_mismatch", 502)
-      : controlError("commerce_unavailable", 503);
-  }
-
-  if (kind === "google_sheets_create") {
-    const created = await createCostsGoogleSheet({
-      env,
-      scope,
-      overview: overview.value,
-      userId,
-      ...(typeof body.title === "string" ? { title: body.title } : {}),
-      nowMs,
-    });
-    if (!created.ok) return sheetsErrorResponse(created.error);
-    return finishInventoryOperation(request, env, mutation.value, {
-      ok: true,
-      ...created.value,
-    });
-  }
-
-  if (kind === "google_sheets_link") {
-    const rawTarget =
-      typeof body.spreadsheetIdOrUrl === "string"
-        ? body.spreadsheetIdOrUrl
-        : "";
-    const linked = await linkCostsGoogleSheet({
-      env,
-      scope,
-      overview: overview.value,
-      userId,
-      spreadsheetIdOrUrl: rawTarget,
-      pushNow: body.pushNow !== false,
-      autoPushOnSave: body.autoPushOnSave !== false,
-      nowMs,
-    });
-    if (!linked.ok) return sheetsErrorResponse(linked.error);
-    return finishInventoryOperation(request, env, mutation.value, {
-      ok: true,
-      ...linked.value,
-    });
-  }
-
-  if (kind === "google_sheets_push") {
-    const pushed = await pushCostsGoogleSheet({
-      env,
-      scope,
-      overview: overview.value,
-      userId,
-      nowMs,
-    });
-    if (!pushed.ok) return sheetsErrorResponse(pushed.error);
-    return finishInventoryOperation(request, env, mutation.value, {
-      ok: true,
-      ...pushed.value,
-    });
-  }
-
-  const pulled = await pullCostsGoogleSheet({
+  const scope = mutation.authorized.executionScope;
+  return {
     env,
     scope,
-    overview: overview.value,
-    userId,
-    controlSessionId: mutation.value.authorized.authenticated.session.controlSessionId,
+    userId: mutation.identity.userId,
     nowMs,
-  });
-  if (!pulled.ok) return sheetsErrorResponse(pulled.error);
-  return finishInventoryOperation(request, env, mutation.value, {
-    ok: true,
-    ...pulled.value,
-  });
+    overview: {
+      adminClient: mutation.client,
+      entityPlaneClient,
+      organisationId: String(scope.organisationId),
+      merchantId: mutation.binding.merchantId,
+      nowMs,
+      db: scope.database,
+      canEditPrices,
+      commerceBaseUrl: env.COMMERCE_BASE_URL,
+    },
+  };
 }
 
 function saveContext(

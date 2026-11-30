@@ -302,6 +302,48 @@ consumption tax.
      and `costs_plan_save({ forecast })` give the Portal chat agent full
      12-week P&L and cash scenario simulation and persistence parity.
 
+## Google Sheets sync (2026-11-25; ported to dev 2026-11-30)
+
+Status: **built on dev, not released.** KIT-04 describes it.
+
+1. **What the operator gets.** An Organisation with an active `google_drive`
+   (`drive.file`) connection creates a live 6-tab Google Sheet (`Assumptions`, `Menu`,
+   `Weekly`, `Supplies`, `BOM`, `Forecast_12w`) from the **Sheets** popover of Costs &
+   margins, or links a Sheet that Pantry can reach. **Push to Sheet** writes the saved
+   model with live formulas. **Pull to draft** brings the edited cells into the shared
+   draft, where people check and undo them before **Save changes**. With **Push on Save
+   changes** on, each **Save changes** pushes the saved model after it commits; a failed
+   push does not undo the save. The link row is in `OrganisationDO` Actor SQLite
+   (`costs_google_sheet_link`).
+2. **Code.** `areas/kitchen/server/costs-google-sheets/` holds the workbook builder and
+   the pull diff (`workbook.ts`), the Sheet styles (`format.ts`) and the domain
+   functions (`sync.ts`: `readCostsPage`, `runCostsGoogleSheetAction`,
+   `saveCostsSheetAndPushGoogleSheet`). `foundation/agent/provider-adapters/google-sheets.ts`
+   is the Sheets API v4 adapter. The pull builds each draft key with the
+   `@purin-labs/costs-sheet-crdt` key functions and keeps only valid cell entries.
+3. **Chat agent.** `costs_google_sheet_push` (a staff page effect with the page's
+   receipt) and `costs_google_sheet_pull` (a shared draft effect, as
+   `costs_sheet_edit`) run with `commerce.supply_cost.save` and the person's own
+   approvals. **The agent does not create, link or unlink a Sheet, and does not change
+   Push on Save changes.** Reason: each of these chooses where the Organisation's saved
+   costs, prices and supplier terms go outside Pantry, and a linked Sheet then gets every
+   later save. That choice belongs to a person, on the page where they see the Sheet and
+   its Google account. A link that an agent made from text in a chat or an email could
+   send the model to a Sheet that the person did not pick. Push and pull only move data
+   between the model and a Sheet that a person already chose.
+4. **Idle cost.** No cron, alarm or poll. `GET` reads the link and writes nothing; the
+   link row changes only on a Sheets action or a push after **Save changes**.
+5. **Release setup.** No D1 patch and no new capability: the Actor creates its table,
+   and the tools use `commerce.supply_cost.save`. The Google Cloud project of
+   `GDRIVE_OAUTH_CLIENT_ID` must have the Google Sheets API on. The OAuth scope stays
+   `drive.file`, so a link works only for a Sheet that Pantry created or that the person
+   opened with Pantry.
+6. **Proof.** `workers/platform/tests/e2e/costs-google-sheets-sync.test.ts`: a viewer is
+   refused; the owner creates, pulls six cells (forecast and bulk tier cells included,
+   two invalid values skipped), saves with a push, and the agent pulls and pushes; the
+   agent's push with no linked Sheet sends nothing. Artifact:
+   `output/plan-86/costs-google-sheets-sync.json`.
+
 ## Future features
 
 - **Workflow labor and energy costs**: derive per-step staff station minutes

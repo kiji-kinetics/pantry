@@ -108,6 +108,7 @@ function pageContent(name: PreviewPage): React.ReactNode {
           recipesHref="/recipes"
           productsHref="/products"
           suppliesHref="/inventory"
+          integrationsHref="/integrations"
         />
       );
     case "inventory":

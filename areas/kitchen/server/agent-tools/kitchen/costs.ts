@@ -540,6 +540,62 @@ export const costsSheetEdit = defineKitchenTool({
           editCostsSheet(request, call.operationId, call.execution),
 });
 
+const NO_ARGUMENTS = jsonSchema({
+  type: "object",
+  properties: {},
+  required: [],
+  additionalProperties: false,
+});
+
+export const costsGoogleSheetPush = defineKitchenTool({
+  name: "costs_google_sheet_push",
+  description:
+    "Push the saved Costs & margins model (assumptions, menu, weekly units, supplies, BOM and the 12-week forecast, with live formulas) to the Google Sheet that a person linked on the Costs & margins page, as the Push to Sheet button does. " +
+    "It sends only saved values, not the draft: save first with costs_plan_save or supply_cost_save if the person wants their changes in the Sheet. " +
+    "Only a person creates, links or unlinks the Sheet, on the page. If no Sheet is linked or Google Drive is not connected, tell the person.",
+  input: NO_ARGUMENTS,
+  decode: () => null,
+  effect: "receipt",
+  rerun: {
+    kind: "any_caller",
+    reason:
+      "The receipt answers a repeat, and a second push writes the same saved model again.",
+  },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.commerceSupplyCostSave,
+  },
+  unavailable: "costs Google Sheet push is unavailable",
+  prepare: ({ pushCostsGoogleSheet }) =>
+    pushCostsGoogleSheet === undefined
+      ? undefined
+      : (_request, call) => pushCostsGoogleSheet(call.operationId),
+});
+
+export const costsGoogleSheetPull = defineKitchenTool({
+  name: "costs_google_sheet_pull",
+  description:
+    "Pull the cells that people edited in the linked Google Sheet into the shared Costs & margins draft, as the Pull to draft button does. " +
+    "Only numbers, units, curve and terms names that are valid draft cells come in; Pantry skips every other value. " +
+    "It changes the draft only: call costs_read to see the pulled draftCells, and tell the person to check them and click Save changes. " +
+    "If no Sheet is linked or Google Drive is not connected, tell the person." +
+    STORED_ACCESS_ENDED_NOTE,
+  input: NO_ARGUMENTS,
+  decode: () => null,
+  effect: "draft",
+  rerun: { kind: "none" },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.commerceSupplyCostSave,
+  },
+  unavailable: "costs Google Sheet pull is unavailable",
+  prepare: ({ pullCostsGoogleSheet }) =>
+    pullCostsGoogleSheet === undefined
+      ? undefined
+      : (_request, call) =>
+          pullCostsGoogleSheet(call.operationId, call.execution),
+});
+
 function isCostUnit(value: unknown): value is CostUnit {
   return typeof value === "string" && COST_UNITS.has(value);
 }

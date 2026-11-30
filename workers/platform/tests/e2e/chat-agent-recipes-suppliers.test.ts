@@ -16,7 +16,6 @@ import {
   CommerceEntityPlaneClient,
 } from "@purin-labs/commerce-client";
 
-import { accessControlPath } from "./access-route-support";
 import {
   ask,
   lastCalledTool,
@@ -41,6 +40,7 @@ import {
 } from "./slack-journey-support";
 import {
   agentReceipts,
+  allowHeldStep,
   chatDirect,
   finished,
   messageWord,
@@ -520,31 +520,6 @@ async function directoryEntry(entryId: string) {
   if (!read.ok || read.value.kind === "missing")
     throw new Error(`No entry ${entryId}`);
   return read.value.entry;
-}
-
-/** The owner allows the one step that the exit check holds. */
-async function allowHeldStep(fixture: MemoryFixture): Promise<void> {
-  const base = accessControlPath(fixture.organisationId);
-  const headers = commerceHeaders(fixture.author.session);
-  const list = await exports.default.fetch(`${base}/permission-requests`, {
-    headers,
-  });
-  expect(list.status).toBe(200);
-  const body: unknown = await list.json();
-  if (!isRecord(body) || !Array.isArray(body.heldOutputs))
-    throw new Error("Pending list invalid");
-  const held: unknown = body.heldOutputs.at(-1);
-  if (!isRecord(held) || typeof held.requestId !== "string")
-    throw new Error("No held step");
-  const decided = await exports.default.fetch(
-    `${base}/held-outputs/${held.requestId}/decision`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ decision: "allow" }),
-    },
-  );
-  expect(decided.status, await decided.clone().text()).toBe(200);
 }
 
 /** One chat message that the exit check stops, and the same again once allowed. */

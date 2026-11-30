@@ -116,7 +116,10 @@ export async function batchUpdateGoogleSpreadsheet(
   const raw = await readJson(response.value);
   return isRecord(raw)
     ? { ok: true, value: raw }
-    : { ok: false, error: { code: "gsheets_response_invalid", retryable: false } };
+    : {
+        ok: false,
+        error: { code: "gsheets_response_invalid", retryable: false },
+      };
 }
 
 export async function batchWriteGoogleSheetValues(
@@ -205,7 +208,9 @@ export async function batchReadGoogleSheetValues(
       typeof entry.range === "string" ? entry.range : requestedRange,
     );
     const values = Array.isArray(entry.values)
-      ? entry.values.filter((row): row is readonly unknown[] => Array.isArray(row))
+      ? entry.values.filter((row): row is readonly unknown[] =>
+          Array.isArray(row),
+        )
       : [];
     if (tabName.length > 0) {
       byTab[tabName] = values;
@@ -265,7 +270,11 @@ function parseSpreadsheetMetadata(
 async function callSheetsApi(
   fetcher: typeof fetch,
   url: string,
-  init: Readonly<{ method: "GET" | "POST"; accessToken: string; body?: string }>,
+  init: Readonly<{
+    method: "GET" | "POST";
+    accessToken: string;
+    body?: string;
+  }>,
 ): Promise<Result<Response, GoogleSheetsProtocolError>> {
   let response: Response;
   try {
@@ -273,7 +282,9 @@ async function callSheetsApi(
       method: init.method,
       headers: {
         authorization: `Bearer ${init.accessToken}`,
-        ...(init.body !== undefined ? { "content-type": "application/json" } : {}),
+        ...(init.body !== undefined
+          ? { "content-type": "application/json" }
+          : {}),
       },
       ...(init.body !== undefined ? { body: init.body } : {}),
     });
@@ -286,7 +297,9 @@ async function callSheetsApi(
   if (!response.ok) {
     const raw = await readJson(response);
     const detail =
-      isRecord(raw) && isRecord(raw.error) && isNonBlankString(raw.error.message)
+      isRecord(raw) &&
+      isRecord(raw.error) &&
+      isNonBlankString(raw.error.message)
         ? raw.error.message
         : null;
     return {

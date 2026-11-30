@@ -37,6 +37,7 @@ import {
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { ask } from "./chat-permission-support";
 import { commerceHeaders } from "./commerce-support";
+import { accessControlPath } from "./access-route-support";
 import {
   PUBLIC_ORIGIN,
   controlReadHeaders,
@@ -428,6 +429,31 @@ export async function startChat(
     word,
   );
   return conversationId;
+}
+
+/** The owner allows the one step that the exit check holds. */
+export async function allowHeldStep(fixture: MemoryFixture): Promise<void> {
+  const base = accessControlPath(fixture.organisationId);
+  const headers = commerceHeaders(fixture.author.session);
+  const list = await exports.default.fetch(`${base}/permission-requests`, {
+    headers,
+  });
+  expect(list.status).toBe(200);
+  const body: unknown = await list.json();
+  if (!isRecord(body) || !Array.isArray(body.heldOutputs))
+    throw new Error("Pending list invalid");
+  const held: unknown = body.heldOutputs.at(-1);
+  if (!isRecord(held) || typeof held.requestId !== "string")
+    throw new Error("No held step");
+  const decided = await exports.default.fetch(
+    `${base}/held-outputs/${held.requestId}/decision`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ decision: "allow" }),
+    },
+  );
+  expect(decided.status, await decided.clone().text()).toBe(200);
 }
 
 /** One chat message that needs no prompt. A pause fails the poll. */

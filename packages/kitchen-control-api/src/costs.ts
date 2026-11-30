@@ -2636,6 +2636,7 @@ const ZERO_DECIMAL_CURRENCY_CODES: ReadonlySet<string> = new Set([
   "CLP",
   "DJF",
   "GNF",
+  "ISK",
   "JPY",
   "KMF",
   "KRW",
@@ -2726,7 +2727,8 @@ function resolveSupplyActivePack(
   };
 }
 
-function currencyMinorDigits(currency: string): number {
+/** The digits of a currency's minor unit: 0 for JPY, 2 for EUR. */
+export function currencyMinorDigits(currency: string): number {
   return ZERO_DECIMAL_CURRENCY_CODES.has(currency.toUpperCase()) ? 0 : 2;
 }
 

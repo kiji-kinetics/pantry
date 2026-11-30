@@ -92,7 +92,7 @@ export function permissionRequestDefinition(
         ? ` When the work adds or edits a recipe, ask for ${CAPABILITY_KEYS.commerceRecipeSave}.`
         : "") +
       (missing.includes(CAPABILITY_KEYS.commerceSupplyCostSave)
-        ? ` When the work saves supplier pack prices, bulk tiers, fixed daily labor or rent, or Mon-Sun unit plans on Costs & margins, ask for ${CAPABILITY_KEYS.commerceSupplyCostSave}.`
+        ? ` When the work saves supplier pack prices, bulk tiers, fixed daily labor or rent, or Mon-Sun unit plans on Costs & margins, or pushes to or pulls from its linked Google Sheet, ask for ${CAPABILITY_KEYS.commerceSupplyCostSave}.`
         : "") +
       (missing.includes(CAPABILITY_KEYS.commerceSupplierCreate)
         ? ` When the work adds a supplier, ask for ${CAPABILITY_KEYS.commerceSupplierCreate}.`
