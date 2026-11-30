@@ -11,6 +11,10 @@ import {
   commerceMutationReceiptV1Schema,
 } from "./api-mutations.ts";
 import { ReadonlyStrictObject, wireRecordParser } from "./wire-objects.ts";
+import {
+  commerceKonbiniStoreSchema,
+  commercePaymentMethodSchema,
+} from "./payment-bindings.ts";
 
 // The runtime global used below; the package compiles with ES types only.
 declare const URL: new (input: string) => {
@@ -98,6 +102,12 @@ const commercePaymentPublicConfigurationV1Schema = Type.Union([
       Type.Literal("production"),
     ]),
   }),
+  // KOMOJU Fields reads the card into the session (Plan 98).
+  ReadonlyStrictObject({
+    provider: Type.Literal("komoju_online"),
+    publishableKey: boundedTextSchema(256),
+    sessionId: text,
+  }),
 ]);
 export type CommercePaymentPublicConfigurationV1 = Static<
   typeof commercePaymentPublicConfigurationV1Schema
@@ -116,6 +126,35 @@ const commercePaymentPublicSessionV1Schema = Type.Union([
     redirectUrl: urlSchema,
     returnUrl: urlSchema,
     expiresAt: timestampSchema,
+  }),
+  // A konbini or Pay-easy voucher that the buyer pays later (Plan 98). A
+  // store whose codes the provider says not to show has no codes: the buyer
+  // uses the provider's instructions page.
+  ReadonlyStrictObject({
+    kind: Type.Literal("voucher"),
+    providerSessionReference: text,
+    payBy: timestampSchema,
+    instructionsUrl: Type.Union([urlSchema, Type.Null()]),
+    codes: Type.Array(
+      ReadonlyStrictObject({
+        stores: Type.Array(commerceKonbiniStoreSchema, { maxItems: 6 }),
+        paymentCode: Type.Union([text, Type.Null()]),
+        confirmationCode: Type.Union([text, Type.Null()]),
+      }),
+      { maxItems: 6 },
+    ),
+  }),
+  // The account that a bank transfer pays into (Plan 98).
+  ReadonlyStrictObject({
+    kind: Type.Literal("bank_details"),
+    providerSessionReference: text,
+    payBy: Type.Union([timestampSchema, Type.Null()]),
+    instructionsUrl: Type.Union([urlSchema, Type.Null()]),
+    bankName: text,
+    branchName: text,
+    accountType: text,
+    accountNumber: text,
+    accountHolder: text,
   }),
 ]);
 export type CommercePaymentPublicSessionV1 = Static<
@@ -224,15 +263,31 @@ export type CommercePaymentRefundResultV1 = Static<
   typeof commercePaymentRefundResultV1Schema
 >;
 
-const createCommerceBuyerPaymentSessionV1Schema = ReadonlyStrictObject(
-  {
-    schemaVersion: Type.Literal("commerce.create-buyer-payment-session.v1"),
-    idempotencyKey: text,
-    checkoutRevision: PositiveInteger,
-    quoteDigest: text,
-    returnUrl: urlSchema,
-  },
-);
+const commerceBuyerPayerV1Schema = ReadonlyStrictObject({
+  familyName: Type.Optional(text),
+  givenName: Type.Optional(text),
+  familyNameKana: Type.Optional(text),
+  givenNameKana: Type.Optional(text),
+  email: Type.Optional(text),
+  phone: Type.Optional(boundedTextSchema(32)),
+  konbiniStore: Type.Optional(commerceKonbiniStoreSchema),
+});
+export type CommerceBuyerPayerV1 = Static<typeof commerceBuyerPayerV1Schema>;
+
+const createCommerceBuyerPaymentSessionV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.create-buyer-payment-session.v1"),
+  idempotencyKey: text,
+  checkoutRevision: PositiveInteger,
+  quoteDigest: text,
+  returnUrl: urlSchema,
+  /** The method; `card` when absent (Plan 98). */
+  method: Type.Optional(commercePaymentMethodSchema),
+  /**
+   * What the provider needs for some methods. Commerce passes it to the
+   * provider on the first start and keeps none of it.
+   */
+  payer: Type.Optional(commerceBuyerPayerV1Schema),
+});
 export type CreateCommerceBuyerPaymentSessionV1 = Static<
   typeof createCommerceBuyerPaymentSessionV1Schema
 >;

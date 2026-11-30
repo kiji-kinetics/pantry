@@ -7,13 +7,12 @@ import {
   type CommerceInvalidTransition,
 } from "@purin-labs/commerce-contracts";
 
-import type { CommerceDatabase } from "./database.ts";
+import { merchantExists, type CommerceDatabase } from "./database.ts";
 import {
   insertProfile,
   listProfileActivations,
   listLatestProfiles,
   listStorefrontIds,
-  merchantExists,
   profileExists,
   readActivationForProfile,
   readActiveProfile,

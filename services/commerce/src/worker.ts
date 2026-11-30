@@ -53,6 +53,11 @@ import {
   SquareTerminalGateway,
 } from "./payments/square/square-payments.ts";
 import { BankPayouts } from "./payments/bank-payouts.ts";
+import {
+  KomojuApi,
+  KomojuPaymentAccounts,
+} from "./payments/komoju/komoju-accounts.ts";
+import { KomojuPaymentGateway } from "./payments/komoju/komoju-payments.ts";
 import { SquareApi } from "./payments/square/square-api.ts";
 import { SquareConnections } from "./payments/square/square-connection.ts";
 import { CustomerVault } from "./plugins/customers/index.ts";
@@ -479,15 +484,28 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       connections: squareConnections,
       now,
     });
+    const komojuAccounts = new KomojuPaymentAccounts({
+      database: this.#database,
+      vault: new CustomerVault(customerDataRoot),
+      api: new KomojuApi(),
+      now,
+    });
     const gateways = this.paymentGateways();
+    // Each gateway claims only its own bindings: KOMOJU, Square, then Stripe,
+    // and the end of the chain refuses the rest as unavailable.
     const authority = new CommerceAuthority({
       database: this.#database,
       signer,
       ...gateways,
-      paymentGateway: new SquarePaymentGateway({
-        accounts: squareAccounts,
+      paymentGateway: new KomojuPaymentGateway({
+        accounts: komojuAccounts,
         database: this.#database,
-        fallback: gateways.paymentGateway,
+        fallback: new SquarePaymentGateway({
+          accounts: squareAccounts,
+          database: this.#database,
+          fallback: gateways.paymentGateway,
+          now,
+        }),
         now,
       }),
       inPersonCollectionGateway: new SquareTerminalGateway({
@@ -521,6 +539,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
         ? {}
         : { paymentAccounts: this.#stripeAccounts }),
       squareAccounts,
+      komojuAccounts,
       bankPayouts: new BankPayouts({
         database: this.#database,
         ...(this.#stripeAccounts === undefined
@@ -585,6 +604,11 @@ export default {
       request.method === "POST"
     )
       return stripeWebhook(request, env);
+    if (
+      url.pathname.startsWith("/v1/providers/komoju/webhooks/") &&
+      request.method === "POST"
+    )
+      return komojuWebhook(request, env);
     const shopName = /^\/v1\/public\/shop-names\/([^/]+)$/u.exec(url.pathname);
     if (shopName !== null && request.method === "GET")
       return readShopName(env, shopName[1] ?? "");
@@ -735,6 +759,48 @@ export async function stripeWebhook(
       : jsonResponse(200, { received: true });
   } catch (error) {
     console.warn("commerce.stripe_webhook_failed", errorMessage(error));
+    return jsonResponse(500, { message: "Settlement failed" });
+  }
+}
+
+// KOMOJU's webhook of one merchant's binding (Plan 98). Each merchant has its
+// own KOMOJU account and webhook secret, so the path names the merchant and
+// the binding, and the merchant's object checks the signature with that
+// binding's secret. The Worker forwards the raw body and the signature.
+export async function komojuWebhook(
+  request: Request,
+  env: Pick<Env, "COMMERCE_MERCHANT" | "COMMERCE_SERVICE_TOKEN">,
+): Promise<Response> {
+  const match = /^\/v1\/providers\/komoju\/webhooks\/([^/]+)\/([^/]+)$/u.exec(
+    new URL(request.url).pathname,
+  );
+  const merchantId = parsePathSegment(match?.[1] ?? "");
+  const bindingId = parsePathSegment(match?.[2] ?? "");
+  if (
+    merchantId === undefined ||
+    bindingId === undefined ||
+    !isMerchantId(merchantId)
+  )
+    return jsonResponse(404, { message: "Route not found" });
+  const signature = request.headers.get("x-komoju-signature");
+  try {
+    return await env.COMMERCE_MERCHANT.getByName(
+      merchantObjectName(merchantId),
+    ).fetch(
+      new Request(
+        `https://commerce.internal/v1/internal/merchants/${encodeURIComponent(merchantId)}/komoju-webhooks/${encodeURIComponent(bindingId)}`,
+        {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${env.COMMERCE_SERVICE_TOKEN}`,
+            ...(signature === null ? {} : { "x-komoju-signature": signature }),
+          },
+          body: await request.text(),
+        },
+      ),
+    );
+  } catch (error) {
+    console.warn("commerce.komoju_webhook_failed", errorMessage(error));
     return jsonResponse(500, { message: "Settlement failed" });
   }
 }

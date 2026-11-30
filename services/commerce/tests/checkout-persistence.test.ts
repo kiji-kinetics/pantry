@@ -5838,7 +5838,8 @@ function capturedPaymentAttempt(): CheckoutPaymentAttempt {
   return {
     paymentAttemptId: "payment_attempt_cookie",
     revision: 2,
-    binding: paymentAttempt().binding,
+    // A buyer's online payment names its method (Plan 98).
+    binding: { ...paymentAttempt().binding, method: "card" },
     lifecycle: {
       state: "captured",
       providerPaymentReference: "pi_cookie_captured",

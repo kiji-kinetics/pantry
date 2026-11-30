@@ -238,13 +238,13 @@ const PAYMENT_ATTEMPT_MACHINE = {
     processing: {
       kind: "intermediate",
       meaning:
-        "The provider is working. Commerce reads it again after `reconcileAfter`, and not before the quote expires.",
+        "The provider is working, or waits for a buyer who pays later at a store or a bank. Commerce reads it again after `reconcileAfter`, and not before the quote expires. A capture is taken at any time.",
       exit: { kind: "due", reconciler: "payment_due", afterMs: 60000 },
     },
     indeterminate: {
       kind: "intermediate",
       meaning:
-        "The answer was lost. Commerce reads it again after `reconcileAfter`, and not before the quote expires.",
+        "The answer was lost. Commerce reads it again after `reconcileAfter`, and not before the quote expires. A capture is taken at any time.",
       exit: { kind: "due", reconciler: "payment_due", afterMs: 60000 },
     },
     captured: { kind: "terminal", meaning: "The provider took the money." },
@@ -259,7 +259,7 @@ const PAYMENT_ATTEMPT_MACHINE = {
       from: ["pending", "processing", "indeterminate"],
       to: "captured",
       by: ["provider"],
-      guards: ["answer_time_valid"],
+      guards: [],
     },
     {
       event: "report_processing",

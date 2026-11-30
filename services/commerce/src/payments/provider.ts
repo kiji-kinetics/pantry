@@ -1,4 +1,5 @@
 import type {
+  CommerceBuyerPayerV1,
   CommercePaymentClientConfirmationV1,
   CommerceInPersonCollectionResultV1,
   CommercePaymentRefundResultV1,
@@ -7,12 +8,17 @@ import type {
 } from "@purin-labs/commerce-client";
 import type {
   CheckoutPaymentProviderBinding,
+  CommercePaymentMethodV1,
   InPersonPaymentBinding,
   InPersonPaymentMethod,
   OnlinePaymentBinding,
 } from "@purin-labs/commerce-contracts";
 import type { VariantBy } from "@purin-labs/type-utils";
+import type { CommerceDatabase } from "../database.ts";
 import { TEMPLATE_PAYMENT_BINDING_ID } from "../working-payment-bindings.ts";
+
+/** A provider is asked again this long after a slow or lost answer. */
+const PROVIDER_RETRY_SECONDS = 60;
 
 type MerchantPaymentRequestBase<
   TBinding extends CheckoutPaymentProviderBinding,
@@ -31,6 +37,18 @@ export type MerchantPaymentSessionCommand =
     Readonly<{
       expiresAt: string;
       returnUrl: string;
+      /** The method that the buyer chose; the binding takes it (Plan 98). */
+      paymentMethod: CommercePaymentMethodV1;
+      /**
+       * What the provider needs to start the method. It is passed only on
+       * the request that starts the payment, and Commerce keeps none of it.
+       */
+      payer?: CommerceBuyerPayerV1;
+      /**
+       * The latest time that a payment the buyer completes later may wait
+       * for: a pickup's ready time, or null when nothing is promised.
+       */
+      latestPayBy: string | null;
     }>;
 
 export type MerchantPaymentReconciliationCommand =
@@ -96,11 +114,88 @@ export interface PaymentRefundGateway {
  * The port of an outside payment provider (Plan 77 step 2): start a session,
  * reconcile what the buyer did, and refund. A refund first reads the
  * provider's refund of an earlier try (`earlierTry`), so a lost answer is
- * found again. Stripe, Square and the deterministic test gateway implement
- * it; GMO waits for its own plan. Stored value and manual tenders are
+ * found again. KOMOJU, Stripe, Square and the deterministic test gateway
+ * implement it; GMO waits for its own plan. A session request comes again
+ * for an open attempt when the buyer reloads the page: a gateway reads the
+ * payment that it made, and never makes a second one. Stored value and manual tenders are
  * not providers: the refund engine resolves them in its own transaction.
  */
 export type PaymentProvider = PaymentGateway & PaymentRefundGateway;
+
+type BindingAccounts = Readonly<{
+  activeBinding(
+    merchantId: string,
+    paymentProviderBindingId: string,
+  ): OnlinePaymentBinding | null;
+}>;
+
+/**
+ * A gateway of the chain (KOMOJU, Square, Stripe): it claims the bindings of
+ * its own accounts and passes every other request to the next gateway.
+ */
+export abstract class ChainedPaymentGateway<
+  Accounts extends BindingAccounts,
+> implements PaymentProvider {
+  protected readonly accounts: Accounts;
+  protected readonly database: CommerceDatabase;
+  protected readonly fallback: PaymentProvider;
+  protected readonly now: () => string;
+
+  constructor(
+    options: Readonly<{
+      accounts: Accounts;
+      database: CommerceDatabase;
+      fallback: PaymentProvider;
+      now: () => string;
+    }>,
+  ) {
+    this.accounts = options.accounts;
+    this.database = options.database;
+    this.fallback = options.fallback;
+    this.now = options.now;
+  }
+
+  async binding(
+    paymentProviderBindingId: string,
+    merchantId: string,
+  ): Promise<OnlinePaymentBinding | null> {
+    return (
+      this.accounts.activeBinding(merchantId, paymentProviderBindingId) ??
+      this.fallback.binding(paymentProviderBindingId, merchantId)
+    );
+  }
+
+  abstract createSession(
+    request: MerchantPaymentSessionCommand,
+  ): Promise<CommercePaymentSessionResultV1>;
+
+  abstract reconcile(
+    request: MerchantPaymentReconciliationCommand,
+  ): Promise<CommercePaymentCaptureResultV1>;
+
+  abstract refund(
+    request: MerchantPaymentRefundCommand,
+  ): Promise<CommercePaymentRefundResultV1>;
+
+  protected later(): string {
+    return providerRetryAt(this.now());
+  }
+
+  protected unavailableSession(reason: string): CommercePaymentSessionResultV1 {
+    return unavailableSession(reason, this.now());
+  }
+
+  protected indeterminate(reason: string): CommercePaymentCaptureResultV1 {
+    return indeterminatePayment(reason, this.now());
+  }
+}
+
+/** When a provider is asked again after a slow or lost answer. */
+export function providerRetryAt(now: string): string {
+  return new Date(
+    Date.parse(now) + PROVIDER_RETRY_SECONDS * 1_000,
+  ).toISOString();
+}
 
 /**
  * The answer that a payment app on the counter device returns through the
@@ -149,11 +244,17 @@ export class UnavailablePaymentGateway
   }
 
   async createSession(): Promise<CommercePaymentSessionResultV1> {
-    return unavailableSession("payment_provider_unavailable");
+    return unavailableSession(
+      "payment_provider_unavailable",
+      currentTimestamp(),
+    );
   }
 
   async reconcile(): Promise<CommercePaymentCaptureResultV1> {
-    return indeterminatePayment("payment_provider_unavailable");
+    return indeterminatePayment(
+      "payment_provider_unavailable",
+      currentTimestamp(),
+    );
   }
 
   async createInPersonCollection(): Promise<CommerceInPersonCollectionResultV1> {
@@ -242,31 +343,36 @@ function unavailableInPersonCollection(
     schemaVersion: "commerce.in-person-collection-result.v1",
     kind: "unavailable",
     reason,
-    retryAfter: new Date(Date.now() + 60_000).toISOString(),
+    retryAfter: providerRetryAt(currentTimestamp()),
   };
 }
 
-function unavailableSession(reason: string): CommercePaymentSessionResultV1 {
+function unavailableSession(
+  reason: string,
+  now: string,
+): CommercePaymentSessionResultV1 {
   return {
     schemaVersion: "commerce.payment-session-result.v1",
     kind: "unavailable",
     reason,
-    retryAfter: new Date(Date.now() + 60_000).toISOString(),
+    retryAfter: providerRetryAt(now),
   };
 }
 
 function indeterminatePayment(
   reason: string,
+  now: string,
 ): CommercePaymentCaptureResultV1 {
   return {
     schemaVersion: "commerce.payment-capture-result.v1",
     kind: "indeterminate",
     reason,
-    reconcileAfter: new Date(Date.now() + 60_000).toISOString(),
+    reconcileAfter: providerRetryAt(now),
   };
 }
 
-function rejectedRefund(reason: string): CommercePaymentRefundResultV1 {
+/** A refund that the provider refused, or that cannot go to it. */
+export function rejectedRefund(reason: string): CommercePaymentRefundResultV1 {
   return {
     schemaVersion: "commerce.payment-refund-result.v1",
     kind: "rejected",

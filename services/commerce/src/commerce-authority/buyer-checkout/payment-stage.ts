@@ -9,8 +9,13 @@ import {
 } from "@purin-labs/commerce-client";
 import {
   isOnlinePaymentBinding,
+  paymentBindingMethods,
   type CheckoutPaymentAttempt,
 } from "@purin-labs/commerce-contracts";
+import {
+  missingPayerField,
+  offlineMethodFitsPromise,
+} from "../../payments/payment-methods.ts";
 import {
   readCheckout,
   readCheckoutPaymentAttempt,
@@ -56,6 +61,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     }
     const identityDigest = buyerPaymentIdentityDigest(input);
     const paymentAttemptId = `payment_attempt_${identityDigest}`;
+    const method = input.command.method ?? "card";
     let checkout = readCheckout(
       this.options.database,
       input.claims.merchantId,
@@ -87,7 +93,10 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         paymentAttempt,
         input.checkoutId,
         input.command,
-      )
+      ) ||
+      // The same key with another method is another payment.
+      (paymentAttempt !== undefined &&
+        (paymentAttempt.binding.method ?? "card") !== method)
     ) {
       return {
         kind: "rejected",
@@ -128,6 +137,38 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         },
       };
     }
+    // A pickup promises a time, so a payment that the buyer completes later
+    // must be due before it.
+    const fulfillment = checkout.lifecycle.quote.fulfillment;
+    const latestPayBy =
+      fulfillment.kind === "pickup" ? fulfillment.promise.readyAt : null;
+    if (paymentAttempt === undefined) {
+      // A first start: the method must suit the binding and the promise, and
+      // the buyer must give what the provider needs. Each refusal leaves the
+      // checkout quoted, so the buyer can still pay another way.
+      if (!paymentBindingMethods(paymentBinding).includes(method))
+        return {
+          kind: "rejected",
+          error: {
+            code: "resource_relationship_invalid",
+            field: "buyerCheckout.paymentMethod",
+          },
+        };
+      if (!offlineMethodFitsPromise(method, latestPayBy, this.options.now()))
+        return {
+          kind: "rejected",
+          error: {
+            code: "resource_relationship_invalid",
+            field: "buyerCheckout.paymentMethod.pickupTooSoon",
+          },
+        };
+      const missing = missingPayerField(method, input.command.payer);
+      if (missing !== undefined)
+        return {
+          kind: "rejected",
+          error: { code: "invalid_command", field: `payer.${missing}` },
+        };
+    }
     if (checkout.lifecycle.state === "quoted") {
       const started = this.beginCheckoutPayment({
         schemaVersion: "commerce.begin-checkout-payment.v1",
@@ -142,6 +183,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         providerRequestId: `payment_request_${identityDigest}`,
         amount: amountDue(checkout.lifecycle.quote),
         paymentBinding,
+        method,
       });
       if (started.outcome === "rejected")
         return { kind: "rejected", error: started.error };
@@ -161,7 +203,12 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       merchant === undefined ||
       checkout?.lifecycle.state !== "payment_pending" ||
       checkout.lifecycle.paymentAttemptId !== paymentAttemptId ||
-      paymentAttempt?.lifecycle.state !== "pending"
+      paymentAttempt === undefined ||
+      // A reload of an open attempt asks the provider again; the provider
+      // reads the payment that it made, and makes no second one.
+      (paymentAttempt.lifecycle.state !== "pending" &&
+        paymentAttempt.lifecycle.state !== "processing" &&
+        paymentAttempt.lifecycle.state !== "indeterminate")
     ) {
       return {
         kind: "rejected",
@@ -211,6 +258,11 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         paymentBinding: attemptPaymentBinding,
         expiresAt: checkout.lifecycle.quote.expiresAt,
         returnUrl: input.command.returnUrl,
+        paymentMethod: method,
+        ...(input.command.payer === undefined
+          ? {}
+          : { payer: input.command.payer }),
+        latestPayBy,
       });
     } catch {
       providerSession = {

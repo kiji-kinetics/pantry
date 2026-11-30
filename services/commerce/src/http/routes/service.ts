@@ -75,7 +75,9 @@ import {
   returnCommandRoute,
 } from "./orders.ts";
 import {
+  linkKomojuAccountRoute,
   linkSquareAccountRoute,
+  receiveKomojuWebhookRoute,
   listPaymentAccountsRoute,
   listUnplacedCapturesRoute,
   observeStripeDisputeRoute,
@@ -350,9 +352,13 @@ export async function handleServiceRoute(
     case "advance_feed_consumer":
       return feedConsumerRoute(ctx, request, route);
     case "list_payment_accounts":
-      return listPaymentAccountsRoute(ctx, route);
+      return listPaymentAccountsRoute(ctx, url, route);
     case "link_square_account":
       return linkSquareAccountRoute(ctx, request, route);
+    case "link_komoju_account":
+      return linkKomojuAccountRoute(ctx, request, route);
+    case "receive_komoju_webhook":
+      return receiveKomojuWebhookRoute(ctx, request, route);
     case "connect_square":
     case "read_square_connection":
     case "disconnect_square":

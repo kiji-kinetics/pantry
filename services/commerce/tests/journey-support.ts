@@ -48,6 +48,11 @@ import {
 } from "../src/payments/stripe/stripe-payments.ts";
 import { BankPayouts } from "../src/payments/bank-payouts.ts";
 import {
+  KomojuApi,
+  KomojuPaymentAccounts,
+} from "../src/payments/komoju/komoju-accounts.ts";
+import { KomojuPaymentGateway } from "../src/payments/komoju/komoju-payments.ts";
+import {
   SquarePaymentAccounts,
   SquarePaymentGateway,
   SquareTerminalGateway,
@@ -427,9 +432,7 @@ export class Buyer {
       throw new Error(`${this.#name} payment is not ready`);
   }
 
-  async tryPay(
-    checkout: Quoted,
-  ): Promise<CommerceMutationErrorV1 | undefined> {
+  async tryPay(checkout: Quoted): Promise<CommerceMutationErrorV1 | undefined> {
     const session = await this.#paymentSession(checkout);
     return session.ok ? undefined : rejectionOf(session);
   }
@@ -604,6 +607,12 @@ export async function startBackend(
       fetch?: typeof fetch;
       oauth?: Readonly<{ clientId: string; clientSecret: string }>;
     }>;
+    /**
+     * KOMOJU inside Commerce: payments of a merchant's own KOMOJU account run
+     * here, and any other payment fails, as with Platform stopped. `fetch`
+     * stands in for KOMOJU's API.
+     */
+    komoju?: Readonly<{ fetch: typeof fetch }>;
     media?: MediaStore;
   }> = {},
 ) {
@@ -646,26 +655,46 @@ export async function startBackend(
           }),
           now,
         });
+  const komojuAccounts =
+    options.komoju === undefined
+      ? undefined
+      : new KomojuPaymentAccounts({
+          database,
+          vault: new CustomerVault(CUSTOMER_DATA_ROOT),
+          api: new KomojuApi({ fetch: options.komoju.fetch }),
+          now,
+        });
+  const providerGateway =
+    squareAccounts !== undefined
+      ? new SquarePaymentGateway({
+          accounts: squareAccounts,
+          database,
+          fallback: new UnavailablePaymentGateway(),
+          now,
+        })
+      : options.stripe !== undefined && stripeAccounts !== undefined
+        ? new StripePaymentGateway({
+            accounts: stripeAccounts,
+            database,
+            publishableKey: options.stripe.publishableKey,
+            fallback: new UnavailablePaymentGateway(),
+            now,
+          })
+        : komojuAccounts !== undefined
+          ? new UnavailablePaymentGateway()
+          : new DeterministicPaymentGateway(now, options.paymentBinding);
   const authority = new CommerceAuthority({
     database,
     signer: new JourneySigner(),
     paymentGateway:
-      squareAccounts !== undefined
-        ? new SquarePaymentGateway({
-            accounts: squareAccounts,
+      komojuAccounts === undefined
+        ? providerGateway
+        : new KomojuPaymentGateway({
+            accounts: komojuAccounts,
             database,
-            fallback: new UnavailablePaymentGateway(),
+            fallback: providerGateway,
             now,
-          })
-        : options.stripe === undefined || stripeAccounts === undefined
-          ? new DeterministicPaymentGateway(now, options.paymentBinding)
-          : new StripePaymentGateway({
-              accounts: stripeAccounts,
-              database,
-              publishableKey: options.stripe.publishableKey,
-              fallback: new UnavailablePaymentGateway(),
-              now,
-            }),
+          }),
     ...(squareAccounts === undefined
       ? {}
       : {
@@ -709,6 +738,7 @@ export async function startBackend(
       ? {}
       : { paymentAccounts: stripeAccounts }),
     ...(squareAccounts === undefined ? {} : { squareAccounts }),
+    ...(komojuAccounts === undefined ? {} : { komojuAccounts }),
     bankPayouts: new BankPayouts({
       database,
       ...(stripeAccounts === undefined ? {} : { stripe: stripeAccounts }),

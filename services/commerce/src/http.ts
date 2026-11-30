@@ -15,6 +15,7 @@ import type { ApiAccess } from "./api-access.ts";
 import type { BankPayouts } from "./payments/bank-payouts.ts";
 import type { SquarePaymentAccounts } from "./payments/square/square-payments.ts";
 import type { StripePaymentAccounts } from "./payments/stripe/stripe-payments.ts";
+import type { KomojuPaymentAccounts } from "./payments/komoju/komoju-accounts.ts";
 import type { FeedConsumers } from "./feed-consumers.ts";
 import type { ShopNameRegistry } from "./shop-names.ts";
 import {
@@ -45,6 +46,8 @@ type CommerceHttpApiOptions = Readonly<{
   paymentAccounts?: StripePaymentAccounts;
   /** Connected Square locations; without them Commerce runs no Square payment itself. */
   squareAccounts?: SquarePaymentAccounts;
+  /** Merchants' own KOMOJU accounts; without them Commerce runs no KOMOJU payment. */
+  komojuAccounts?: KomojuPaymentAccounts;
   /** The money that the providers send to the bank; without it the read is empty. */
   bankPayouts?: BankPayouts;
   notifications?: NotificationGateway;
@@ -65,6 +68,7 @@ export class CommerceHttpApi {
   readonly #access: ApiAccess | undefined;
   readonly #paymentAccounts: StripePaymentAccounts | undefined;
   readonly #squareAccounts: SquarePaymentAccounts | undefined;
+  readonly #komojuAccounts: KomojuPaymentAccounts | undefined;
   readonly #bankPayouts: BankPayouts | undefined;
   readonly #feedConsumers: FeedConsumers | undefined;
   readonly #buyerAccounts: BuyerAccountGateway;
@@ -84,6 +88,7 @@ export class CommerceHttpApi {
     this.#access = options.access;
     this.#paymentAccounts = options.paymentAccounts;
     this.#squareAccounts = options.squareAccounts;
+    this.#komojuAccounts = options.komojuAccounts;
     this.#bankPayouts = options.bankPayouts;
     this.#feedConsumers = options.feedConsumers;
     this.#buyerAccounts = customerBuyerAccountGateway(
@@ -105,6 +110,7 @@ export class CommerceHttpApi {
       access: this.#access,
       paymentAccounts: this.#paymentAccounts,
       squareAccounts: this.#squareAccounts,
+      komojuAccounts: this.#komojuAccounts,
       bankPayouts: this.#bankPayouts,
       feedConsumers: this.#feedConsumers,
       buyerAccounts: this.#buyerAccounts,

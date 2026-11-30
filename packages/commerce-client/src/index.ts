@@ -60,6 +60,7 @@ export type {
   CreateCommerceBuyerPaymentSessionV1,
   ReconcileCommerceBuyerPaymentV1,
   CommerceBuyerPaymentSessionV1,
+  CommerceBuyerPayerV1,
   CommerceInPersonCollectionResultV1,
   CommercePaymentClientConfirmationV1,
   CommercePaymentPublicSessionV1,

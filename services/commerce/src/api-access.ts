@@ -36,7 +36,7 @@ import {
 import { commerceTransition } from "@purin-labs/commerce-contracts";
 import { isRecord } from "@purin-labs/std";
 
-import type { CommerceDatabase } from "./database.ts";
+import { merchantExists, type CommerceDatabase } from "./database.ts";
 import type { BuyerRoute, CommerceRoute } from "./http-routes.ts";
 import { COLLECTIONS_ROUTE_ACCESS } from "./plugins/collections/index.ts";
 import { MEDIA_ROUTE_ACCESS } from "./plugins/media/index.ts";
@@ -73,6 +73,8 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   // Only the Worker calls it, after it checked a provider notification.
   settle_online_payment: "operator",
   observe_stripe_dispute: "operator",
+  // The Worker forwards KOMOJU's webhook; the object checks its signature.
+  receive_komoju_webhook: "operator",
   read_catalog_snapshot: "operator",
   read_feed_consumer: "events:read",
   advance_feed_consumer: "events:read",
@@ -80,6 +82,7 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   link_stripe_account: "settings:write",
   start_stripe_onboarding: "settings:write",
   link_square_account: "settings:write",
+  link_komoju_account: "settings:write",
   connect_square: "settings:write",
   read_square_connection: "settings:read",
   disconnect_square: "settings:write",
@@ -397,7 +400,7 @@ export class ApiAccess {
       input.scopes.some((scope) => !caller.scopes.includes(scope))
     )
       return invalid("An API key may only get scopes that its creator holds");
-    if (!this.#merchantExists(merchantId))
+    if (!merchantExists(this.#database, merchantId))
       return { kind: "error", status: 404, message: "Merchant not found" };
     if (this.isClosed(merchantId)) return closed();
     const credentialId = randomBytes(12).toString("hex");
@@ -735,14 +738,6 @@ export class ApiAccess {
       )
       .all<CredentialRow>(merchantId)
       .map(toSummary);
-  }
-
-  #merchantExists(merchantId: string): boolean {
-    return (
-      this.#database
-        .prepare("SELECT 1 AS present FROM merchant WHERE merchant_id = ?")
-        .get<Readonly<{ present: number }>>(merchantId) !== undefined
-    );
   }
 
   #row(merchantId: string, credentialId: string): CredentialRow | undefined {

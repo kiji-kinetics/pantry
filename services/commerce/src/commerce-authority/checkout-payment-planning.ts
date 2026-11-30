@@ -32,6 +32,7 @@ import {
 } from "@purin-labs/commerce-client";
 import {
   commerceTransition,
+  paymentBindingMethods,
   type Checkout,
   type CheckoutLineChargeAllocation,
   type CheckoutPaymentAttempt,
@@ -328,6 +329,23 @@ export function planCheckoutPaymentStart(
       },
     };
   }
+  // An online payment names its method; the binding must take it.
+  const method =
+    command.schemaVersion === "commerce.begin-checkout-payment.v1"
+      ? (command.method ?? "card")
+      : undefined;
+  if (
+    command.schemaVersion === "commerce.begin-checkout-payment.v1" &&
+    !paymentBindingMethods(command.paymentBinding).includes(method ?? "card")
+  ) {
+    return {
+      kind: "rejected",
+      error: {
+        code: "resource_relationship_invalid",
+        field: "checkoutPayment.method",
+      },
+    };
+  }
   if (
     !sameMoney(command.amount, amountDue(quote)) ||
     !paymentBindingMatchesQuote(command.paymentBinding, quote)
@@ -361,6 +379,7 @@ export function planCheckoutPaymentStart(
       paymentBinding: command.paymentBinding,
       providerRequestId: command.providerRequestId,
       idempotencyKey: command.idempotencyKey,
+      ...(method === undefined ? {} : { method }),
     },
     lifecycle: { state: "pending", createdAt: command.requestedAt },
   });
@@ -452,8 +471,9 @@ export function planCheckoutPaymentCapture(
     record.from.quote.quoteDigest !== command.quoteDigest ||
     record.from.quote.quoteDigest !== checkoutQuoteDigest(record.from.quote) ||
     paymentAttempt.binding.checkoutId !== command.checkoutId ||
-    !checkoutPaymentBindingMatchesQuote(paymentAttempt, record.from.quote) ||
-    !providerAnswerTimeValid(capture.from, command.requestedAt, undefined)
+    // Money that arrived is taken while the attempt is open, also before
+    // its `reconcileAfter`: a konbini voucher can be paid days early.
+    !checkoutPaymentBindingMatchesQuote(paymentAttempt, record.from.quote)
   ) {
     return {
       kind: "rejected",
@@ -734,7 +754,8 @@ export function planCounterCashPlacement(
     command.checkoutRevision,
     checkout.revision,
   );
-  if (revisionError !== undefined) return { kind: "rejected", error: revisionError };
+  if (revisionError !== undefined)
+    return { kind: "rejected", error: revisionError };
   const place = commerceTransition(
     "checkout",
     checkout.lifecycle,
@@ -1275,10 +1296,11 @@ type OpenPaymentAttemptLifecycle = Extract<
 >;
 
 /**
- * The `answer_time_valid` guard of the payment attempt machine. A pending
- * attempt takes an answer from its creation on; a slow or lost answer is read
- * again only after its `reconcileAfter`. A new slow answer must not move a
- * pending attempt's next read before the request.
+ * The `answer_time_valid` guard of the payment attempt machine, for every
+ * answer but a capture. A pending attempt takes an answer from its creation
+ * on; a slow or lost answer is read again only after its `reconcileAfter`. A
+ * new slow answer must not move a pending attempt's next read before the
+ * request.
  */
 function providerAnswerTimeValid(
   lifecycle: OpenPaymentAttemptLifecycle,

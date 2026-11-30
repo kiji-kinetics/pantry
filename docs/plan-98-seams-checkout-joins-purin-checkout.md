@@ -1,7 +1,8 @@
 # Plan 98 — Seams Checkout joins Purin Checkout
 
 Status: accepted by the owner on 2026-11-30, with the recommended default of
-each decision. Slices 0 and 1 are done; Slice 2 is next. Each fact below was read from
+each decision. Slices 0, 1 and 2 are done (Slice 2 on branch `plan-98-checkout`,
+not merged or deployed); Slice 3 is next. Each fact below was read from
 Pantry `origin/main` at `41eee9bfb`, `seams-wallet` `dev` at `569ee3ee0` and
 `seams-console` `dev` at `476617a4`.
 
@@ -311,17 +312,38 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
      checkout part of `wallet-request-scope.e2e`.
 1. **Names and specs.** Done on 2026-11-30: this plan, its row in the spec
    index, the old package name in ENG-03, and the open work of COM-04.
-2. **Payments that wait.** The engine accepts a payment that the buyer completes
-   later. New session kinds: `voucher`, `bank_details` and an app redirect. A
-   deadline for each method within the provider's limits. Stock holds last until
-   that deadline. A change of method cancels the old voucher. The alarm reads a
-   due offline payment only at its deadline, so an idle merchant costs nothing.
-3. **KOMOJU.** A `PaymentProvider` for cards (KOMOJU Fields), konbini, bank
-   transfer, PayPay and the other KOMOJU methods, Paidy and Pay-easy. The
-   merchant's secret key, encrypted, used only in this gateway and never logged.
-   A webhook route that reads the payment from KOMOJU before it changes anything
-   (KOMOJU signs no timestamp). Refunds, and the record of a provider-only
-   refund. Disputes.
+2. **Payments that wait, and KOMOJU.** Done on 2026-11-30 (it took in the
+   KOMOJU gateway of the old Slice 3). Built:
+   - The buyer's payment session names a method (`card`, `konbini`,
+     `bank_transfer`, `pay_easy`, `paypay`, `rakuten_pay`, `merpay`, `au_pay`,
+     `d_barai`, `paidy`) and, for some methods, payer details that go to KOMOJU
+     only. The attempt keeps the method.
+   - The binding `komoju_online` with the methods of the merchant's own KOMOJU
+     account. `PUT …/payment-accounts/komoju` seals the secret key and the
+     webhook secret and answers the webhook URL. No answer or log holds a
+     secret.
+   - New session kinds `voucher` and `bank_details`; an app wallet uses
+     `hosted_redirect`; a KOMOJU card uses `embedded_public_session`.
+   - Stock holds last until KOMOJU's deadline, which is never after the
+     pickup's ready time. A pickup ready in less than a day refuses the
+     offline methods before any KOMOJU call.
+   - A capture is taken at any time while the attempt is open: the `capture`
+     move lost its time guard, which would have refused every early konbini
+     payment.
+   - The signed webhook reads the payment from KOMOJU before it changes
+     anything. A reload reads the existing payment and never makes a second
+     one; a lost start is found by `external_order_num`.
+   - Refunds of cards and app wallets through KOMOJU, found again by their
+     description. A konbini, bank transfer or Pay-easy refund fails as
+     `refund_at_provider_only` with no KOMOJU call.
+   - No new cron, alarm or poll: a waiting voucher costs one read when its
+     quote expires and one at its deadline.
+   - Proof: four journeys on a fake KOMOJU in `services/commerce/tests/komoju-*`.
+     No KOMOJU test account exists yet (T1), so no call reached KOMOJU.
+3. **KOMOJU after sale.** Open: the record of a refund that KOMOJU makes by hand,
+   KOMOJU disputes, and a change of method that cancels the old voucher (today
+   the buyer cannot change the method of a started payment). The Home count of
+   failed payments is a separate fix (see "Analytics after the merge").
 4. **Routing and Portal.** The profile routes each method to a binding. The
    Integrations card for KOMOJU. The Checkout page edits the routing. The order
    dossier shows vouchers, unplaced captures and the provider-only refund. Agent
@@ -352,8 +374,8 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
   Checkout payment is only `captured`, `partially_refunded` or `refunded`;
   declines stay in `checkout_payment_attempt` (COM-04 table). So the count is
   always zero for a Purin Checkout shop. This is inferred from the code and the
-  spec; no run checked it. Slice 2 fixes it, because offline payments add more
-  attempts that fail.
+  spec; no run checked it. It stays a separate fix after Slice 2, because
+  offline payments add more attempts that fail.
 
 ## What stays open from Refactor 250
 

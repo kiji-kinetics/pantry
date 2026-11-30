@@ -280,6 +280,12 @@ export type CommerceRoute =
   | Readonly<{ kind: "list_payment_accounts"; merchantId: string }>
   | Readonly<{ kind: "link_stripe_account"; merchantId: string }>
   | Readonly<{ kind: "link_square_account"; merchantId: string }>
+  | Readonly<{ kind: "link_komoju_account"; merchantId: string }>
+  | Readonly<{
+      kind: "receive_komoju_webhook";
+      merchantId: string;
+      paymentProviderBindingId: string;
+    }>
   | Readonly<{ kind: "connect_square"; merchantId: string }>
   | Readonly<{ kind: "read_square_connection"; merchantId: string }>
   | Readonly<{ kind: "disconnect_square"; merchantId: string }>
@@ -339,7 +345,11 @@ export type CommerceRoute =
       merchantId: string;
       subscriptionId: string;
     }>
-  | Readonly<{ kind: "read_order_changes"; merchantId: string; orderId: string }>
+  | Readonly<{
+      kind: "read_order_changes";
+      merchantId: string;
+      orderId: string;
+    }>
   | Readonly<{
       kind: "open_buyer_order_balance";
       merchantId: string;
@@ -580,7 +590,10 @@ const BUYER_ROUTE_KINDS = [
 ] as const satisfies readonly CommerceRoute["kind"][];
 
 /** Routes a storefront buyer calls without the service token. */
-export type BuyerRoute = Variant<CommerceRoute, (typeof BUYER_ROUTE_KINDS)[number]>;
+export type BuyerRoute = Variant<
+  CommerceRoute,
+  (typeof BUYER_ROUTE_KINDS)[number]
+>;
 
 export function isBuyerRoute(route: CommerceRoute): route is BuyerRoute {
   return BUYER_ROUTE_KINDS.some((kind) => kind === route.kind);
@@ -983,6 +996,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   ),
   route(
     "PUT",
+    "/v1/admin/merchants/:merchantId/payment-accounts/komoju",
+    "link_komoju_account",
+  ),
+  route(
+    "PUT",
     "/v1/admin/merchants/:merchantId/square/connection",
     "connect_square",
   ),
@@ -1025,6 +1043,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "POST",
     "/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/stripe-disputes",
     "observe_stripe_dispute",
+  ),
+  route(
+    "POST",
+    "/v1/internal/merchants/:merchantId/komoju-webhooks/:paymentProviderBindingId",
+    "receive_komoju_webhook",
   ),
   route(
     "GET",

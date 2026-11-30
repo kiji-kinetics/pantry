@@ -26,15 +26,16 @@ import { isRecord } from "@purin-labs/std";
 import type { VariantBy } from "@purin-labs/type-utils";
 
 import type { CommerceDatabase } from "../../database.ts";
-import type {
-  InPersonClientHandoffOutcome,
-  InPersonClientHandoffResult,
-  InPersonCollectionGateway,
-  MerchantInPersonCollectionCommand,
-  MerchantPaymentReconciliationCommand,
-  MerchantPaymentRefundCommand,
-  MerchantPaymentSessionCommand,
-  PaymentProvider,
+import {
+  ChainedPaymentGateway,
+  providerRetryAt,
+  type InPersonClientHandoffOutcome,
+  type InPersonClientHandoffResult,
+  type InPersonCollectionGateway,
+  type MerchantInPersonCollectionCommand,
+  type MerchantPaymentReconciliationCommand,
+  type MerchantPaymentRefundCommand,
+  type MerchantPaymentSessionCommand,
 } from "../provider.ts";
 import type { SquareApi, SquareEnvironment } from "./square-api.ts";
 import {
@@ -49,7 +50,6 @@ import {
 } from "./square-pos-handoff.ts";
 import { squareTenderEvidence } from "./square-tender-evidence.ts";
 
-const RETRY_SECONDS = 60;
 /** A Terminal checkout that waits for the card is read again this soon. */
 const TERMINAL_RETRY_SECONDS = 5;
 /** Square limits a refund reason to 192 characters. */
@@ -299,36 +299,7 @@ type SquarePaymentRow = Readonly<{
   paymentId: string | null;
 }>;
 
-export class SquarePaymentGateway implements PaymentProvider {
-  readonly #accounts: SquarePaymentAccounts;
-  readonly #database: CommerceDatabase;
-  readonly #fallback: PaymentProvider;
-  readonly #now: () => string;
-
-  constructor(
-    options: Readonly<{
-      accounts: SquarePaymentAccounts;
-      database: CommerceDatabase;
-      fallback: PaymentProvider;
-      now: () => string;
-    }>,
-  ) {
-    this.#accounts = options.accounts;
-    this.#database = options.database;
-    this.#fallback = options.fallback;
-    this.#now = options.now;
-  }
-
-  async binding(
-    paymentProviderBindingId: string,
-    merchantId: string,
-  ): Promise<OnlinePaymentBinding | null> {
-    return (
-      this.#accounts.activeBinding(merchantId, paymentProviderBindingId) ??
-      this.#fallback.binding(paymentProviderBindingId, merchantId)
-    );
-  }
-
+export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAccounts> {
   /** The buyer's browser tokenizes the card with Square's Web Payments SDK. */
   async createSession(
     request: MerchantPaymentSessionCommand,
@@ -336,11 +307,11 @@ export class SquarePaymentGateway implements PaymentProvider {
     const binding = request.paymentBinding;
     if (
       binding.provider !== "square_online" ||
-      this.#accounts.bindingIdFor(request.merchantId, binding) === undefined
+      this.accounts.bindingIdFor(request.merchantId, binding) === undefined
     )
-      return this.#fallback.createSession(request);
+      return this.fallback.createSession(request);
     if (!payable(request.money, binding))
-      return this.#unavailableSession("payment_request_invalid");
+      return this.unavailableSession("payment_request_invalid");
     return {
       schemaVersion: "commerce.payment-session-result.v1",
       kind: "ready",
@@ -374,11 +345,11 @@ export class SquarePaymentGateway implements PaymentProvider {
         ? this.#reconcilePosHandoff(request, binding)
         : this.#reconcileTerminal(request, binding);
     if (binding.provider !== "square_online")
-      return this.#fallback.reconcile(request);
-    const bindingId = this.#accounts.bindingIdFor(request.merchantId, binding);
-    if (bindingId === undefined) return this.#fallback.reconcile(request);
+      return this.fallback.reconcile(request);
+    const bindingId = this.accounts.bindingIdFor(request.merchantId, binding);
+    if (bindingId === undefined) return this.fallback.reconcile(request);
     if (!payable(request.money, binding))
-      return this.#indeterminate("payment_request_invalid");
+      return this.indeterminate("payment_request_invalid");
     let row = this.#payment(request.merchantId, request.paymentAttemptId);
     if (row === undefined) {
       if (request.confirmation.kind !== "square_source_token")
@@ -388,7 +359,7 @@ export class SquarePaymentGateway implements PaymentProvider {
           reason: "payment_method_required",
         };
       const sourceToken = request.confirmation.sourceToken;
-      this.#database
+      this.database
         .prepare(
           `INSERT OR IGNORE INTO square_payment (
              merchant_id, payment_attempt_id, payment_provider_binding_id,
@@ -406,26 +377,26 @@ export class SquarePaymentGateway implements PaymentProvider {
             sourceToken,
           ),
           sourceToken,
-          this.#now(),
+          this.now(),
         );
       row = this.#payment(request.merchantId, request.paymentAttemptId);
       if (row === undefined) throw new Error("Square payment was not stored");
     }
-    const credential = await this.#accounts.credential(
+    const credential = await this.accounts.credential(
       request.merchantId,
       row.paymentProviderBindingId,
     );
     if (credential === undefined)
-      return this.#indeterminate("payment_credential_unavailable");
+      return this.indeterminate("payment_credential_unavailable");
     const response =
       row.paymentId !== null
-        ? await this.#accounts.api.request(
+        ? await this.accounts.api.request(
             credential.environment,
             credential.accessToken,
             "GET",
             `/v2/payments/${encodeURIComponent(row.paymentId)}`,
           )
-        : await this.#accounts.api.request(
+        : await this.accounts.api.request(
             credential.environment,
             credential.accessToken,
             "POST",
@@ -447,7 +418,7 @@ export class SquarePaymentGateway implements PaymentProvider {
             },
           );
     if (response.kind === "unavailable")
-      return this.#indeterminate("provider_unavailable");
+      return this.indeterminate("provider_unavailable");
     if (response.kind === "refused") {
       // A refused payment cannot pay on a retry; the buyer may try another
       // card, which gets a new token and so a new idempotency key.
@@ -469,9 +440,9 @@ export class SquarePaymentGateway implements PaymentProvider {
       payment.amountMinor !== request.money.amountMinor ||
       payment.currency !== request.money.currency
     )
-      return this.#indeterminate("provider_response_invalid");
+      return this.indeterminate("provider_response_invalid");
     if (row.paymentId === null)
-      this.#database
+      this.database
         .prepare(
           `UPDATE square_payment SET payment_id = ?, source_token = NULL
            WHERE merchant_id = ? AND payment_attempt_id = ?`,
@@ -483,7 +454,7 @@ export class SquarePaymentGateway implements PaymentProvider {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "captured",
           providerPaymentReference: payment.id,
-          capturedAt: this.#now(),
+          capturedAt: this.now(),
         };
       case "APPROVED":
       case "PENDING":
@@ -491,7 +462,7 @@ export class SquarePaymentGateway implements PaymentProvider {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "processing",
           reason: "payment_processing",
-          reconcileAfter: this.#later(),
+          reconcileAfter: this.later(),
         };
       case "CANCELED":
         return {
@@ -506,7 +477,7 @@ export class SquarePaymentGateway implements PaymentProvider {
           reason: "payment_declined",
         };
       default:
-        return this.#indeterminate("payment_state_unexpected");
+        return this.indeterminate("payment_state_unexpected");
     }
   }
 
@@ -521,15 +492,15 @@ export class SquarePaymentGateway implements PaymentProvider {
     binding: SquareTerminalBinding,
   ): Promise<CommercePaymentCaptureResultV1> {
     if (!payable(request.money, binding))
-      return this.#indeterminate("payment_request_invalid");
+      return this.indeterminate("payment_request_invalid");
     return (
       (await reconcileSquarePosHandoff(
-        this.#database,
-        this.#accounts,
+        this.database,
+        this.accounts,
         request,
         binding.locationId,
-        this.#now(),
-      )) ?? this.#fallback.reconcile(request)
+        this.now(),
+      )) ?? this.fallback.reconcile(request)
     );
   }
 
@@ -538,29 +509,29 @@ export class SquarePaymentGateway implements PaymentProvider {
     binding: SquareTerminalBinding,
   ): Promise<CommercePaymentCaptureResultV1> {
     const row = readTerminalCheckout(
-      this.#database,
+      this.database,
       request.merchantId,
       request.paymentAttemptId,
     );
-    if (row === undefined) return this.#fallback.reconcile(request);
+    if (row === undefined) return this.fallback.reconcile(request);
     if (!payable(request.money, binding))
-      return this.#indeterminate("payment_request_invalid");
-    const credential = await this.#accounts.credential(
+      return this.indeterminate("payment_request_invalid");
+    const credential = await this.accounts.credential(
       request.merchantId,
       row.paymentProviderBindingId,
     );
     if (credential === undefined)
-      return this.#indeterminate("payment_credential_unavailable");
-    const read = await this.#accounts.api.request(
+      return this.indeterminate("payment_credential_unavailable");
+    const read = await this.accounts.api.request(
       credential.environment,
       credential.accessToken,
       "GET",
       `/v2/terminals/checkouts/${encodeURIComponent(row.checkoutId)}`,
     );
-    if (read.kind !== "ok") return this.#indeterminate("provider_unavailable");
+    if (read.kind !== "ok") return this.indeterminate("provider_unavailable");
     const checkout = read.body.checkout;
     if (!isRecord(checkout) || checkout.id !== row.checkoutId)
-      return this.#indeterminate("provider_response_invalid");
+      return this.indeterminate("provider_response_invalid");
     switch (checkout.status) {
       case "PENDING":
       case "IN_PROGRESS":
@@ -572,7 +543,7 @@ export class SquarePaymentGateway implements PaymentProvider {
           kind: "processing",
           reason: "payment_processing",
           reconcileAfter: new Date(
-            Date.parse(this.#now()) + TERMINAL_RETRY_SECONDS * 1_000,
+            Date.parse(this.now()) + TERMINAL_RETRY_SECONDS * 1_000,
           ).toISOString(),
         };
       case "CANCELED":
@@ -584,25 +555,27 @@ export class SquarePaymentGateway implements PaymentProvider {
       case "COMPLETED":
         break;
       default:
-        return this.#indeterminate("payment_state_unexpected");
+        return this.indeterminate("payment_state_unexpected");
     }
     const paymentId = Array.isArray(checkout.payment_ids)
       ? checkout.payment_ids[0]
       : undefined;
     if (typeof paymentId !== "string")
-      return this.#indeterminate("provider_response_invalid");
-    const paid = await this.#accounts.api.request(
+      return this.indeterminate("provider_response_invalid");
+    const paid = await this.accounts.api.request(
       credential.environment,
       credential.accessToken,
       "GET",
       `/v2/payments/${encodeURIComponent(paymentId)}`,
     );
-    if (paid.kind !== "ok") return this.#indeterminate("provider_unavailable");
+    if (paid.kind !== "ok") return this.indeterminate("provider_unavailable");
     const payment = parsePayment(paid.body.payment);
     const raw = paid.body.payment;
     const tip =
       isRecord(raw) && isRecord(raw.tip_money) ? raw.tip_money.amount : 0;
-    const tenderEvidence = isRecord(raw) ? squareTenderEvidence(raw) : undefined;
+    const tenderEvidence = isRecord(raw)
+      ? squareTenderEvidence(raw)
+      : undefined;
     // A Terminal checkout offers one payment type, so the tender must be the
     // one that the counter asked for.
     if (
@@ -617,12 +590,12 @@ export class SquarePaymentGateway implements PaymentProvider {
       payment.currency !== request.money.currency ||
       tip !== 0
     )
-      return this.#indeterminate("provider_response_invalid");
+      return this.indeterminate("provider_response_invalid");
     return {
       schemaVersion: "commerce.payment-capture-result.v1",
       kind: "captured",
       providerPaymentReference: payment.id,
-      capturedAt: this.#now(),
+      capturedAt: this.now(),
       paymentMethod: row.paymentMethod,
       tenderBrand: tenderEvidence.tenderBrand,
       providerRefundable: tenderEvidence.providerRefundable,
@@ -637,9 +610,9 @@ export class SquarePaymentGateway implements PaymentProvider {
       binding.provider !== "square_online" &&
       binding.provider !== "square_terminal"
     )
-      return this.#fallback.refund(request);
-    const bindingId = this.#accounts.bindingIdFor(request.merchantId, binding);
-    if (bindingId === undefined) return this.#fallback.refund(request);
+      return this.fallback.refund(request);
+    const bindingId = this.accounts.bindingIdFor(request.merchantId, binding);
+    if (bindingId === undefined) return this.fallback.refund(request);
     if (
       !payable(request.refundMoney, binding) ||
       request.refundMoney.currency !== request.money.currency ||
@@ -650,14 +623,14 @@ export class SquarePaymentGateway implements PaymentProvider {
         kind: "rejected",
         reason: "refund_request_invalid",
       };
-    const credential = await this.#accounts.credential(
+    const credential = await this.accounts.credential(
       request.merchantId,
       bindingId,
     );
     if (credential === undefined) return this.#unknownRefund(request);
     const earlier = await this.#earlierRefund(request, credential);
     if (earlier !== undefined) return earlier;
-    const response = await this.#accounts.api.request(
+    const response = await this.accounts.api.request(
       credential.environment,
       credential.accessToken,
       "POST",
@@ -700,7 +673,7 @@ export class SquarePaymentGateway implements PaymentProvider {
     const earlier = request.earlierTry;
     if (earlier === undefined) return undefined;
     if (earlier.kind === "processing") {
-      const read = await this.#accounts.api.request(
+      const read = await this.accounts.api.request(
         credential.environment,
         credential.accessToken,
         "GET",
@@ -712,10 +685,10 @@ export class SquarePaymentGateway implements PaymentProvider {
             schemaVersion: "commerce.payment-refund-result.v1",
             kind: "processing",
             reconciliationIdentity: earlier.providerRefundReference,
-            reconcileAfter: this.#later(),
+            reconcileAfter: this.later(),
           };
     }
-    const payment = await this.#accounts.api.request(
+    const payment = await this.accounts.api.request(
       credential.environment,
       credential.accessToken,
       "GET",
@@ -726,7 +699,7 @@ export class SquarePaymentGateway implements PaymentProvider {
     const refundIds = payment.body.payment.refund_ids;
     for (const refundId of Array.isArray(refundIds) ? refundIds : []) {
       if (typeof refundId !== "string") continue;
-      const read = await this.#accounts.api.request(
+      const read = await this.accounts.api.request(
         credential.environment,
         credential.accessToken,
         "GET",
@@ -763,14 +736,14 @@ export class SquarePaymentGateway implements PaymentProvider {
           kind: "refunded",
           providerRefundReference: refund.id,
           money: request.refundMoney,
-          refundedAt: this.#now(),
+          refundedAt: this.now(),
         };
       case "PENDING":
         return {
           schemaVersion: "commerce.payment-refund-result.v1",
           kind: "processing",
           reconciliationIdentity: refund.id,
-          reconcileAfter: this.#later(),
+          reconcileAfter: this.later(),
         };
       default:
         return {
@@ -788,7 +761,7 @@ export class SquarePaymentGateway implements PaymentProvider {
       schemaVersion: "commerce.payment-refund-result.v1",
       kind: "indeterminate",
       reconciliationIdentity: request.idempotencyKey,
-      reconcileAfter: this.#later(),
+      reconcileAfter: this.later(),
     };
   }
 
@@ -796,7 +769,7 @@ export class SquarePaymentGateway implements PaymentProvider {
     merchantId: string,
     paymentAttemptId: string,
   ): SquarePaymentRow | undefined {
-    return this.#database
+    return this.database
       .prepare(
         `SELECT payment_provider_binding_id AS paymentProviderBindingId,
                 idempotency_key AS idempotencyKey, source_token AS sourceToken,
@@ -807,35 +780,11 @@ export class SquarePaymentGateway implements PaymentProvider {
   }
 
   #forget(request: MerchantPaymentReconciliationCommand): void {
-    this.#database
+    this.database
       .prepare(
         "DELETE FROM square_payment WHERE merchant_id = ? AND payment_attempt_id = ? AND payment_id IS NULL",
       )
       .run(request.merchantId, request.paymentAttemptId);
-  }
-
-  #later(): string {
-    return new Date(
-      Date.parse(this.#now()) + RETRY_SECONDS * 1_000,
-    ).toISOString();
-  }
-
-  #unavailableSession(reason: string): CommercePaymentSessionResultV1 {
-    return {
-      schemaVersion: "commerce.payment-session-result.v1",
-      kind: "unavailable",
-      reason,
-      retryAfter: this.#later(),
-    };
-  }
-
-  #indeterminate(reason: string): CommercePaymentCaptureResultV1 {
-    return {
-      schemaVersion: "commerce.payment-capture-result.v1",
-      kind: "indeterminate",
-      reason,
-      reconcileAfter: this.#later(),
-    };
   }
 }
 
@@ -898,7 +847,8 @@ export class SquareTerminalGateway implements InPersonCollectionGateway {
     );
     if (credential === undefined)
       return this.#unavailable("payment_credential_unavailable");
-    const paymentMethod: InPersonPaymentMethod = request.paymentMethod ?? "card";
+    const paymentMethod: InPersonPaymentMethod =
+      request.paymentMethod ?? "card";
     const response = await this.#accounts.api.request(
       credential.environment,
       credential.accessToken,
@@ -997,9 +947,7 @@ export class SquareTerminalGateway implements InPersonCollectionGateway {
       schemaVersion: "commerce.in-person-collection-result.v1",
       kind: "unavailable",
       reason,
-      retryAfter: new Date(
-        Date.parse(this.#now()) + RETRY_SECONDS * 1_000,
-      ).toISOString(),
+      retryAfter: providerRetryAt(this.#now()),
     };
   }
 }

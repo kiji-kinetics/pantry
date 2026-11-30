@@ -1,4 +1,8 @@
-import { type PaymentEnvironment } from "@purin-labs/commerce-contracts";
+import type {
+  CommerceKonbiniStoreV1,
+  CommercePaymentMethodV1,
+  PaymentEnvironment,
+} from "@purin-labs/commerce-contracts";
 import {
   parseCreateCommerceBuyerPaymentSessionV1 as parseCreateCommerceBuyerPaymentSessionV1Record,
   parseReconcileCommerceBuyerPaymentV1 as parseReconcileCommerceBuyerPaymentV1Record,
@@ -27,6 +31,11 @@ export type CommercePaymentPublicConfigurationV1 =
       applicationId: string;
       locationId: string;
       environment: PaymentEnvironment;
+    }>
+  | Readonly<{
+      provider: "komoju_online";
+      publishableKey: string;
+      sessionId: string;
     }>;
 
 export type CommercePaymentPublicSessionV1 =
@@ -42,6 +51,28 @@ export type CommercePaymentPublicSessionV1 =
       redirectUrl: string;
       returnUrl: string;
       expiresAt: string;
+    }>
+  | Readonly<{
+      kind: "voucher";
+      providerSessionReference: string;
+      payBy: string;
+      instructionsUrl: string | null;
+      codes: Readonly<{
+        stores: CommerceKonbiniStoreV1[];
+        paymentCode: string | null;
+        confirmationCode: string | null;
+      }>[];
+    }>
+  | Readonly<{
+      kind: "bank_details";
+      providerSessionReference: string;
+      payBy: string | null;
+      instructionsUrl: string | null;
+      bankName: string;
+      branchName: string;
+      accountType: string;
+      accountNumber: string;
+      accountHolder: string;
     }>;
 
 export type CommercePaymentSessionResultV1 =
@@ -128,12 +159,24 @@ export type CommercePaymentRefundResultV1 =
       reconcileAfter: string;
     }>;
 
+export type CommerceBuyerPayerV1 = Readonly<{
+  familyName?: string;
+  givenName?: string;
+  familyNameKana?: string;
+  givenNameKana?: string;
+  email?: string;
+  phone?: string;
+  konbiniStore?: CommerceKonbiniStoreV1;
+}>;
+
 export type CreateCommerceBuyerPaymentSessionV1 = Readonly<{
   schemaVersion: "commerce.create-buyer-payment-session.v1";
   idempotencyKey: string;
   checkoutRevision: number;
   quoteDigest: string;
   returnUrl: string;
+  method?: CommercePaymentMethodV1;
+  payer?: CommerceBuyerPayerV1;
 }>;
 
 export type ReconcileCommerceBuyerPaymentV1 = Readonly<{

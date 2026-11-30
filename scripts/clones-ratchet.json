@@ -1,5 +1,5 @@
 {
-  "total": {"copies":726,"lines":12648},
+  "total": {"copies":722,"lines":12555},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -326,7 +326,6 @@
     "services/commerce/src/checkout-charge-attempt.ts = services/commerce/src/shipping-quote-attempt.ts": {"copies":2,"lines":48},
     "services/commerce/src/checkout-profile-resolution.ts = services/commerce/src/checkout-profile-resolution.ts": {"copies":1,"lines":12},
     "services/commerce/src/commerce-authority/after-sale-cancellation.ts = services/commerce/src/commerce-authority/after-sale-cancellation.ts": {"copies":7,"lines":154},
-    "services/commerce/src/commerce-authority/buyer-checkout/payment-stage.ts = services/commerce/src/commerce-authority/buyer-checkout/reconcile-stage.ts": {"copies":1,"lines":25},
     "services/commerce/src/commerce-authority/buyer-checkout/reconcile-stage.ts = services/commerce/src/commerce-authority/buyer-checkout/reconcile-stage.ts": {"copies":2,"lines":34},
     "services/commerce/src/commerce-authority/buyer-checkout/refresh-stage.ts = services/commerce/src/commerce-authority/buyer-checkout/refresh-stage.ts": {"copies":1,"lines":11},
     "services/commerce/src/commerce-authority/catalog.ts = services/commerce/src/commerce-authority/catalog.ts": {"copies":6,"lines":114},
@@ -341,8 +340,7 @@
     "services/commerce/src/entity-plane/commerce-entity-relation.ts = services/commerce/src/entity-plane/parsers.ts": {"copies":1,"lines":13},
     "services/commerce/src/entity-plane/planned-reads.ts = services/commerce/src/entity-plane/planned-reads.ts": {"copies":2,"lines":50},
     "services/commerce/src/entity-plane/query-capabilities.ts = services/commerce/src/entity-plane/query-capabilities.ts": {"copies":1,"lines":15},
-    "services/commerce/src/payments/square/square-api.ts = services/commerce/src/payments/stripe/stripe-payments.ts": {"copies":1,"lines":19},
-    "services/commerce/src/payments/square/square-payments.ts = services/commerce/src/payments/stripe/stripe-payments.ts": {"copies":3,"lines":75},
+    "services/commerce/src/payments/square/square-payments.ts = services/commerce/src/payments/stripe/stripe-payments.ts": {"copies":1,"lines":26},
     "services/commerce/src/plugins/checkout-hooks.ts = services/commerce/src/plugins/merchant-plugins.ts": {"copies":1,"lines":7},
     "services/commerce/src/plugins/food-service/cafe-scenario.ts = services/commerce/src/plugins/food-service/cafe-scenario.ts": {"copies":7,"lines":141},
     "surfaces/portal/server/chat/portal-stream.ts = surfaces/portal/server/chat/portal-stream.ts": {"copies":1,"lines":12},

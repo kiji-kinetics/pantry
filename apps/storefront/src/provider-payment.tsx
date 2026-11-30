@@ -47,7 +47,7 @@ export class ProviderPaymentView extends React.Component<
 
   async mountProvider(): Promise<void> {
     const session = this.props.session;
-    if (session.kind === "hosted_redirect") {
+    if (session.kind !== "embedded_public_session") {
       this.setState({ kind: "ready", message: null });
       return;
     }
@@ -57,6 +57,13 @@ export class ProviderPaymentView extends React.Component<
         return;
       case "square_online":
         await this.mountSquare(session.publicConfiguration);
+        return;
+      // KOMOJU Fields comes with the payment frame (Plan 98 Slice 5).
+      case "komoju_online":
+        this.setState({
+          kind: "failed",
+          message: "Card entry for this shop is not available yet.",
+        });
         return;
       case "gmo_pg_online":
         this.setState({
@@ -142,6 +149,7 @@ export class ProviderPaymentView extends React.Component<
       window.location.assign(session.redirectUrl);
       return;
     }
+    if (session.kind !== "embedded_public_session") return;
     switch (session.publicConfiguration.provider) {
       case "stripe_online":
         void this.submitStripe(session.publicConfiguration.clientSecret);
@@ -149,6 +157,7 @@ export class ProviderPaymentView extends React.Component<
       case "square_online":
         void this.submitSquare();
         return;
+      case "komoju_online":
       case "gmo_pg_online":
         return;
       default:
@@ -217,6 +226,8 @@ export class ProviderPaymentView extends React.Component<
 
   render(): React.ReactNode {
     const session = this.props.session;
+    if (session.kind === "voucher" || session.kind === "bank_details")
+      return <OfflinePaymentInstructions session={session} />;
     const hosted = session.kind === "hosted_redirect";
     return (
       <section
@@ -260,10 +271,7 @@ export class ProviderPaymentView extends React.Component<
   }
 
   renderEmbeddedProvider(
-    session: Variant<
-      CommercePaymentPublicSessionV1,
-      "embedded_public_session"
-    >,
+    session: Variant<CommercePaymentPublicSessionV1, "embedded_public_session">,
   ): React.ReactNode {
     switch (session.publicConfiguration.provider) {
       case "stripe_online":
@@ -282,6 +290,8 @@ export class ProviderPaymentView extends React.Component<
             aria-label="Card details"
           />
         );
+      case "komoju_online":
+        return <p>Card entry for this shop is not available yet.</p>;
       case "gmo_pg_online":
         return <p>This payment collection method is unavailable.</p>;
       default:
@@ -291,6 +301,95 @@ export class ProviderPaymentView extends React.Component<
         );
     }
   }
+}
+
+const STORE_NAMES: Readonly<
+  Record<
+    Variant<
+      CommercePaymentPublicSessionV1,
+      "voucher"
+    >["codes"][number]["stores"][number],
+    string
+  >
+> = {
+  seven_eleven: "7-Eleven",
+  lawson: "Lawson",
+  family_mart: "FamilyMart",
+  ministop: "Ministop",
+  daily_yamazaki: "Daily Yamazaki",
+  seicomart: "Seicomart",
+};
+
+/**
+ * A payment that the buyer completes later at a store or a bank (Plan 98).
+ * The order is placed when the provider reports the money.
+ */
+function OfflinePaymentInstructions(
+  props: Readonly<{
+    session: Variant<
+      CommercePaymentPublicSessionV1,
+      "voucher" | "bank_details"
+    >;
+  }>,
+): React.ReactNode {
+  const session = props.session;
+  const payBy =
+    session.payBy === null ? null : new Date(session.payBy).toLocaleString();
+  return (
+    <section
+      className="checkout-card payment-collection-card"
+      aria-labelledby="payment-heading"
+    >
+      <h1 id="payment-heading" tabIndex={-1}>
+        {session.kind === "voucher"
+          ? "Pay at the store"
+          : "Pay by bank transfer"}
+      </h1>
+      {payBy === null ? null : (
+        <p>Pay by {payBy}. We hold your order until then.</p>
+      )}
+      {session.kind === "voucher" ? (
+        session.codes.map((code, index) => (
+          <dl key={index}>
+            <dt>Store</dt>
+            <dd>{code.stores.map((store) => STORE_NAMES[store]).join(", ")}</dd>
+            {code.paymentCode === null ? null : (
+              <>
+                <dt>Payment code</dt>
+                <dd>{code.paymentCode}</dd>
+              </>
+            )}
+            {code.confirmationCode === null ? null : (
+              <>
+                <dt>Confirmation code</dt>
+                <dd>{code.confirmationCode}</dd>
+              </>
+            )}
+          </dl>
+        ))
+      ) : (
+        <dl>
+          <dt>Bank</dt>
+          <dd>{session.bankName}</dd>
+          <dt>Branch</dt>
+          <dd>{session.branchName}</dd>
+          <dt>Account type</dt>
+          <dd>{session.accountType}</dd>
+          <dt>Account number</dt>
+          <dd>{session.accountNumber}</dd>
+          <dt>Account holder</dt>
+          <dd>{session.accountHolder}</dd>
+        </dl>
+      )}
+      {session.instructionsUrl === null ? null : (
+        <p>
+          <a href={session.instructionsUrl} target="_blank" rel="noreferrer">
+            How to pay
+          </a>
+        </p>
+      )}
+    </section>
+  );
 }
 
 async function loadProviderScript(id: string, source: string): Promise<void> {

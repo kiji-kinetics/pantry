@@ -247,10 +247,10 @@ configuration of a counter.
   refund could run without approval) to `approval_required`.
 - The first storefront of a merchant gets a template profile, published and
   activated by `system_storefront_template`. Its payment binding is that of
-  a working account (an active Stripe account or a linked Square location),
-  or `payment_binding_primary_online` when there is none yet.
+  a working account (an active Stripe account, a linked Square location or a
+  KOMOJU account), or `payment_binding_primary_online` when there is none yet.
 - When a payment account links and is active (`link_square_account`,
-  `link_stripe_account`), each storefront whose active profile the template
+  `link_stripe_account`, `link_komoju_account`), each storefront whose active profile the template
   published, and whose binding no working account charges, moves to a new
   template profile `checkout_profile_<storefront>_<binding>` on the linked
   binding, in one transaction. A profile that staff published does not move.
@@ -565,7 +565,9 @@ Rules:
    before expiry. A refresh makes a new quote revision and keeps the held
    discount codes and stored value.
 2. A quote holds stock, discount uses and stored value. An expired checkout
-   releases them.
+   releases them. A `payment_pending` checkout keeps them until its payment
+   attempt resolves, also after the quote expires: a konbini voucher or a bank
+   transfer can wait until the provider's deadline (section 12).
 3. A payment provider collects the quote total less stored value
    (`amountDue` in `src/commerce-authority/checkout-shared.ts`).
 4. A buyer route accepts only the buyer session that made the cart or the
@@ -597,8 +599,80 @@ Proof: `checkout-persistence.test.ts`, `punter-acceptance.test.ts`,
 Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
 
 - A checkout profile's payment policy names a provider binding:
-  `stripe_online`, `square_online` or `gmo_pg_online` online, and
-  `square_terminal` or `gmo_stera` (`lan_gateway` via the shop gateway) in person.
+  `stripe_online`, `square_online`, `komoju_online` or `gmo_pg_online`
+  online, and `square_terminal` or `gmo_stera` (`lan_gateway` via the shop
+  gateway) in person.
+- Online methods (Plan 98): `card`, `konbini`, `bank_transfer`, `pay_easy`,
+  `paypay`, `rakuten_pay`, `merpay`, `au_pay`, `d_barai` and `paidy`. The
+  buyer's payment session (`commerce.create-buyer-payment-session.v1`) names
+  a `method` (default `card`) and, for some methods, a `payer` (family and
+  given name, their kana, email, phone, `konbiniStore`). A Stripe or Square
+  binding takes `card` only; a `komoju_online` binding lists its `methods`.
+  The attempt keeps the method, so the same idempotency key with another
+  method is an idempotency conflict. Commerce passes the payer to the
+  provider on the first start and stores none of it. Before any provider
+  call, a first start is refused when the binding does not take the method
+  (`buyerCheckout.paymentMethod`), when the method waits for the buyer and the
+  pickup is ready in less than a day (`buyerCheckout.paymentMethod.pickupTooSoon`),
+  or when a payer field that the method needs is missing
+  (`invalid_command`, `payer.<field>`). Each refusal leaves the checkout
+  quoted, so the buyer can pay another way.
+- A reload of the payment session for an open attempt (`pending`,
+  `processing` or `indeterminate`) asks the gateway again. The gateway reads
+  the payment that it made and makes no second one.
+- KOMOJU runs inside Commerce with the merchant's own account (Plan 98
+  Slice 2). `PUT …/payment-accounts/komoju` (`settings:write`) takes
+  `{paymentProviderBindingId, publishableKey, secretKey, webhookSecret,
+  methods, offlinePaymentDays?}` (1 to 30 days, default 3). It refuses keys in
+  the wrong fields, a live key with a test key and a method that KOMOJU does
+  not run. KOMOJU has no restricted key, so Commerce seals the secret key and
+  the webhook secret with the merchant key of the customer vault, uses them
+  only in the KOMOJU gateway and never answers or logs them. The answer, and
+  each KOMOJU row of `GET …/payment-accounts`, holds the account in `JP` and
+  `JPY`, its methods and the `webhookUrl`
+  (`…/v1/providers/komoju/webhooks/<merchant>/<binding>`) that the merchant
+  enters in KOMOJU's dashboard. A card pays in a KOMOJU session
+  (`embedded_public_session` with `{provider: "komoju_online",
+  publishableKey, sessionId}`); every other method is a KOMOJU payment that
+  Commerce makes on the server, with `tax: 0` and the attempt id as
+  `external_order_num`. A konbini or Pay-easy payment answers a `voucher`
+  (`payBy`, KOMOJU's instructions page, and the store codes; a 7-Eleven
+  voucher has no codes, as KOMOJU asks), a bank transfer answers
+  `bank_details`, and an app wallet or Paidy answers `hosted_redirect`. Each
+  attempt keeps one `komoju_payment` row, written before the first call.
+  When a start's answer was lost, the gateway finds the payment by
+  `external_order_num` before it makes anything again, because KOMOJU keeps
+  an idempotency key for 24 hours only.
+- Payments that wait. A konbini voucher, a bank transfer and Pay-easy wait in
+  KOMOJU's `authorized` state: the attempt is `processing`
+  (`awaiting_buyer_payment`) with `reconcileAfter` one hour after KOMOJU's
+  deadline. The deadline is the smaller of the account's
+  `offlinePaymentDays` and the whole days until the pickup's `readyAt`, so a
+  placed order never promises a time that has passed. A capture is taken
+  whenever the money arrives, also before `reconcileAfter`. KOMOJU's
+  `expired` and `cancelled` decline the attempt (`payment_expired`,
+  `payment_cancelled`), and a voucher still unpaid an hour after its deadline
+  is declined as `payment_expired`. An app wallet in `pending` waits as
+  `payment_authentication_required`, so the one-hour rule below ends an
+  abandoned approval. A failed card in a session is `payment_method_required`,
+  as Stripe answers. The paid amount is KOMOJU's `total` less its
+  `payment_method_fee`. No new alarm, cron or poll: a waiting voucher costs
+  one read when its quote expires and one at its deadline.
+- KOMOJU's webhook (`POST /v1/providers/komoju/webhooks/:merchantId/:bindingId`,
+  outside the route table) is only a prompt. The Worker forwards the raw body
+  and `x-komoju-signature` to the merchant's object
+  (`receive_komoju_webhook`). The object checks the HMAC-SHA256 signature
+  with that binding's webhook secret (timing-safe) and answers 400 to a bad
+  one. KOMOJU signs no time, so a `payment.*` event only settles the attempt
+  that `data.external_order_num` names and that this binding made, and the
+  settlement reads the payment from KOMOJU first. Any other event answers
+  200 and changes nothing. A settlement that fails answers 500, so KOMOJU
+  sends the event again.
+- A KOMOJU card or app wallet refund names the refund attempt in KOMOJU's
+  `description`, under the attempt's idempotency key; a retry first reads the
+  payment's refunds and finds an earlier one by that description. KOMOJU
+  refunds konbini, bank transfer and Pay-easy only by hand in its dashboard,
+  so such a refund fails as `refund_at_provider_only` with no KOMOJU call.
 - Stripe runs inside Commerce. A merchant connects a Stripe account that
   is connected to the platform, or opens Stripe's hosted onboarding.
   Commerce makes the PaymentIntent on the connected account with the
@@ -675,8 +749,9 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   (section 13). A declined attempt expires the checkout and releases its
   holds.
 - An online payment that Commerce runs is due when its quote expires, and
-  a slow or lost answer not before its `reconcileAfter`. Before that, a
-  provider notification that is not a capture writes nothing: the buyer can
+  a slow or lost answer not before its `reconcileAfter`. A capture is taken
+  at any time while the attempt is open. Before that, a provider
+  notification that is not a capture writes nothing: the buyer can
   still try another card on the same session, and the checkout keeps its
   holds. The merchant's alarm runs a `payment_due` pass that reads each due
   payment from the provider. A capture places the order, as a notification
@@ -738,8 +813,8 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   or whose answer was lost. The gateway looks for the earlier refund before
   it asks for a new one.
 - No payment runs outside Commerce. A `gmo_pg_online` binding, and a
-  merchant with no connected Stripe account or Square location, are refused
-  as unavailable: no payment session starts, and a counter sale cannot
+  merchant with no connected Stripe account, Square location or KOMOJU
+  account, are refused as unavailable: no payment session starts, and a counter sale cannot
   collect. The `payments:record` routes let an app that runs its own
   provider record captures, resolutions and disputes; an API key cannot
   hold that scope.
@@ -781,9 +856,17 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
 
 Gaps (Planned): GMO PG inside Commerce; Square's payment notifications; the Square OAuth sign-in itself (a partner hands
 Commerce the tokens); a refund attempt that stays `requested` is not read
-again.
+again; KOMOJU disputes, a provider for each method, and the record of a
+refund that KOMOJU makes by hand, and the cancel of an old voucher when the
+buyer changes the method (Plan 98); KOMOJU Fields in the storefront (Plan 98
+Slice 5); a KOMOJU account is not checked with KOMOJU when
+it links, so the first payment proves its keys.
 
-Proof: `bank-payouts-journey.test.ts`, `failed-payments-journey.test.ts`, `stripe-journey.test.ts` (real Stripe test mode; it skips without
+Proof: `komoju-konbini-journey.test.ts`, `komoju-after-sale-journey.test.ts`,
+`komoju-card-journey.test.ts` and `komoju-connect-journey.test.ts` (konbini
+paid days later and expired, the pickup promise, PayPay and its refunds, the
+konbini refund, KOMOJU cards and reloads, the account; fake KOMOJU),
+`bank-payouts-journey.test.ts`, `failed-payments-journey.test.ts`, `stripe-journey.test.ts` (real Stripe test mode; it skips without
 keys), `stripe-after-sale-journey.test.ts` (fake Stripe),
 `online-payment-due-journey.test.ts` (a declined card with no buyer action
 releases its holds after the due time; a capture after the checkout expired
@@ -1541,6 +1624,7 @@ route table.
 | `PUT`    | `/v1/admin/merchants/:merchantId/payment-accounts/stripe`                                                    | `link_stripe_account`                      | settings:write     |                                                  | §12     |
 | `POST`   | `/v1/admin/merchants/:merchantId/payment-accounts/stripe/onboarding`                                         | `start_stripe_onboarding`                  | settings:write     |                                                  | §12     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/payment-accounts/square`                                                    | `link_square_account`                      | settings:write     |                                                  | §12     |
+| `PUT`    | `/v1/admin/merchants/:merchantId/payment-accounts/komoju`                                                    | `link_komoju_account`                      | settings:write     |                                                  | §12     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/square/connection`                                                          | `connect_square`                           | settings:write     |                                                  | §12     |
 | `GET`    | `/v1/admin/merchants/:merchantId/square/connection`                                                          | `read_square_connection`                   | settings:read      |                                                  | §12     |
 | `POST`   | `/v1/admin/merchants/:merchantId/square/connection/revocation`                                               | `disconnect_square`                        | settings:write     |                                                  | §12     |
@@ -1550,6 +1634,7 @@ route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/square/device-codes/:deviceCodeId`                                          | `read_square_device_code`                  | settings:read      |                                                  | §12     |
 | `POST`   | `/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/settlement`                           | `settle_online_payment`                    | operator           |                                                  | §12     |
 | `POST`   | `/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/stripe-disputes`                      | `observe_stripe_dispute`                   | operator           |                                                  | §12     |
+| `POST`   | `/v1/internal/merchants/:merchantId/komoju-webhooks/:paymentProviderBindingId`                               | `receive_komoju_webhook`                   | operator           |                                                  | §12     |
 | `GET`    | `/v1/internal/merchants/:merchantId/storefronts/:storefrontId/catalog-snapshot`                              | `read_catalog_snapshot`                    | operator           |                                                  | §7      |
 | `POST`   | `/v1/admin/merchants/:merchantId/api-keys`                                                                   | `issue_api_key`                            | credentials:write  |                                                  | §3      |
 | `POST`   | `/v1/admin/merchants/:merchantId/closure`                                                                    | `close_merchant`                           | operator           |                                                  | §3      |
@@ -1930,17 +2015,17 @@ stateDiagram-v2
 
 States of `CheckoutPaymentAttemptLifecycle`:
 
-| State           | Kind         | Meaning                                                                                                    | Exit               |
-| --------------- | ------------ | ---------------------------------------------------------------------------------------------------------- | ------------------ |
-| `pending`       | initial      | Created for the amount due. The provider has not answered. Commerce reads it when the quote expires.       | due: `payment_due` |
-| `processing`    | intermediate | The provider is working. Commerce reads it again after `reconcileAfter`, and not before the quote expires. | due: `payment_due` |
-| `indeterminate` | intermediate | The answer was lost. Commerce reads it again after `reconcileAfter`, and not before the quote expires.     | due: `payment_due` |
-| `captured`      | terminal     | The provider took the money.                                                                               | none               |
-| `declined`      | terminal     | The provider refused the payment.                                                                          | none               |
+| State           | Kind         | Meaning                                                                                                                                                                                              | Exit               |
+| --------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `pending`       | initial      | Created for the amount due. The provider has not answered. Commerce reads it when the quote expires.                                                                                                 | due: `payment_due` |
+| `processing`    | intermediate | The provider is working, or waits for a buyer who pays later at a store or a bank. Commerce reads it again after `reconcileAfter`, and not before the quote expires. A capture is taken at any time. | due: `payment_due` |
+| `indeterminate` | intermediate | The answer was lost. Commerce reads it again after `reconcileAfter`, and not before the quote expires. A capture is taken at any time.                                                               | due: `payment_due` |
+| `captured`      | terminal     | The provider took the money.                                                                                                                                                                         | none               |
+| `declined`      | terminal     | The provider refused the payment.                                                                                                                                                                    | none               |
 
 | Event                  | From                                     | To              | By               | Guards              |
 | ---------------------- | ---------------------------------------- | --------------- | ---------------- | ------------------- |
-| `capture`              | `pending`, `processing`, `indeterminate` | `captured`      | provider         | `answer_time_valid` |
+| `capture`              | `pending`, `processing`, `indeterminate` | `captured`      | provider         | none                |
 | `report_processing`    | `pending`, `processing`, `indeterminate` | `processing`    | provider         | `answer_time_valid` |
 | `report_indeterminate` | `pending`, `processing`, `indeterminate` | `indeterminate` | provider, system | `answer_time_valid` |
 | `decline`              | `pending`, `processing`, `indeterminate` | `declined`      | provider         | `answer_time_valid` |

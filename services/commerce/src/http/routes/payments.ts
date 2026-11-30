@@ -3,6 +3,7 @@ import type { SquareResult } from "../../payments/square/square-connection.ts";
 import { assertNever } from "@purin-labs/std";
 import type { HttpRouteContext } from "../context.ts";
 import { readJsonBody } from "../request-body.ts";
+import { receiveKomojuWebhook } from "../../payments/komoju/komoju-webhooks.ts";
 import { jsonResponse } from "../responses.ts";
 import type { Variant } from "@purin-labs/type-utils";
 
@@ -86,14 +87,64 @@ export async function squareConnectionRoute(
 
 export async function listPaymentAccountsRoute(
   ctx: HttpRouteContext,
+  url: URL,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "list_payment_accounts">,
 ): Promise<Response> {
   return jsonResponse(200, {
     accounts: [
       ...(ctx.paymentAccounts?.list(route.merchantId) ?? []),
       ...(ctx.squareAccounts?.list(route.merchantId) ?? []),
+      ...(ctx.komojuAccounts?.list(route.merchantId, url.origin) ?? []),
     ],
   });
+}
+
+/**
+ * A merchant's own KOMOJU account (Plan 98). The answer has the webhook URL
+ * that the merchant enters in KOMOJU's dashboard, and no secret.
+ */
+export async function linkKomojuAccountRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "link_komoju_account">,
+): Promise<Response> {
+  const accounts = ctx.komojuAccounts;
+  if (accounts === undefined)
+    return jsonResponse(409, { message: "KOMOJU is not configured" });
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+  const result = accounts.link(
+    route.merchantId,
+    body.value,
+    new URL(request.url).origin,
+  );
+  if (result.kind !== "ok")
+    return jsonResponse(result.status, { message: result.message });
+  followLinkedAccount(ctx, route.merchantId, result.value);
+  return jsonResponse(200, result.value);
+}
+
+/** KOMOJU's webhook of one binding, which the Worker forwards unchanged. */
+export async function receiveKomojuWebhookRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "receive_komoju_webhook">,
+): Promise<Response> {
+  const accounts = ctx.komojuAccounts;
+  if (accounts === undefined)
+    return jsonResponse(404, { message: "Route not found" });
+  const result = await receiveKomojuWebhook(
+    {
+      accounts,
+      settle: (merchantId, paymentAttemptId) =>
+        ctx.authority.settleOnlineCheckoutPayment(merchantId, paymentAttemptId),
+    },
+    route.merchantId,
+    route.paymentProviderBindingId,
+    await request.text(),
+    request.headers.get("x-komoju-signature"),
+  );
+  return jsonResponse(result.status, result.body);
 }
 
 export async function linkSquareAccountRoute(

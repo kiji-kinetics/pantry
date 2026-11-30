@@ -3,8 +3,9 @@
 Checkout and payments is how a buyer pays for an order of Purin Checkout. A merchant
 publishes a checkout profile without code, and activates one revision on each storefront.
 The profile names one payment binding. The commerce engine collects the payment through
-Stripe or Square, records each attempt, and places the order only after the provider
-confirms the capture. At a counter, the engine sends the exact amount to a Square
+Stripe, Square or the merchant's own KOMOJU account, records each attempt, and places the
+order only after the provider confirms the capture. A konbini voucher or a bank transfer
+can wait days for the buyer. At a counter, the engine sends the exact amount to a Square
 Terminal that Pantry assigned to the location. Pantry connects the payment accounts,
 assigns the terminals and shows the payments, but no Stripe or Square payment runs
 outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFleetActor`
@@ -55,8 +56,9 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
    the quote digest, the amount due, the binding and an idempotency key. The checkout
    is `payment_pending`. Stripe charges in the buyer's currency. Square and GMO take only
    the account currency, so a quote in another currency does not match their binding.
-4. The buyer's browser pays on the provider page: Stripe embedded tokenization, or the
-   Square Web Payments SDK. The buyer then asks the engine to reconcile.
+4. The buyer's browser pays on the provider page: Stripe embedded tokenization, the
+   Square Web Payments SDK, or KOMOJU (a card session, a voucher, bank details or an
+   app redirect). The buyer then asks the engine to reconcile.
 5. The engine reads the payment from the provider. Only a confirmed capture places the
    order. A decline expires the checkout and releases its holds.
 6. The buyer reads the order with an order recovery token after a reload.
@@ -69,14 +71,36 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 | `refund_attempt`   | `requested`, `processing`, `indeterminate`, `succeeded`, `failed`                                                            |
 | `unplaced_capture` | `capture_unplaced`, `resolved`                                                                                               |
 
+- The buyer names a method: `card` (the default), `konbini`, `bank_transfer`,
+  `pay_easy`, `paypay`, `rakuten_pay`, `merpay`, `au_pay`, `d_barai` or `paidy`. Stripe
+  and Square take `card` only; a KOMOJU binding lists the methods of its account. The
+  engine passes the buyer's payer details to KOMOJU on the first start and keeps none.
+  It refuses a method before any provider call when the binding does not take it, when
+  a payer field is missing, or when the method waits for the buyer and the pickup is
+  ready in less than a day. Each refusal leaves the checkout quoted, so a card still
+  works.
+- **Payments that wait.** A konbini voucher, a bank transfer or Pay-easy keeps the
+  checkout `payment_pending` and its stock holds until KOMOJU's deadline: the smaller of
+  the account's days (1 to 30, default 3) and the whole days until the pickup is ready.
+  The attempt is `processing` until one hour after the deadline. When KOMOJU reports the
+  money (its signed webhook, or the alarm's read at the deadline), the engine places
+  the order, also before `reconcileAfter`. With no money, the alarm declines the attempt
+  as `payment_expired` and releases the holds. The alarm reads a waiting voucher once
+  when its quote expires and once at its deadline.
 - A repeated payment session or reconciliation with the same idempotency key returns
-  the same attempt and the same order. A lost provider answer leaves the attempt
+  the same attempt and the same order. A reload of the session for an open attempt
+  reads the provider's payment again and makes no second one. The same key with
+  another method is an idempotency conflict. A lost provider answer leaves the attempt
   `indeterminate`. The engine reads it again after its `reconcileAfter`.
 - The merchant's alarm runs a `payment_due` pass. It reads each due payment from the
   provider after the quote expires, at most 20 in one pass. A card check that waits one
   hour after the quote expired is declined as `payment_authentication_abandoned`.
 - The alarm's `lapsed_checkouts` pass expires each `quoted` online checkout whose quote
   lapsed, 20 at a time, and releases its stock holds.
+- The KOMOJU webhook (`POST /v1/providers/komoju/webhooks/:merchantId/:bindingId`) is
+  only a prompt too. The merchant's object checks its HMAC signature with that binding's
+  webhook secret and answers 400 to a bad one. A `payment.*` event settles the attempt
+  that it names, and the settlement reads the payment from KOMOJU first.
 - The Stripe Connect webhook (`POST /v1/providers/stripe/webhooks`) is only a prompt.
   The Worker checks the signature and finds the attempt in the PaymentIntent metadata.
   The merchant's object then reads the payment from Stripe. `charge.dispute.*` events
@@ -94,7 +118,10 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   order as a split refund (`tender-refunds`). COM-02 owns these rules.
 - A refund first reserves its `refund_attempt`, then asks the provider. A gateway reads
   the refund of an earlier try (`earlierTry`) before it asks for a new one, so a lost
-  answer gives one refund. A Square refund names its attempt id in the reason.
+  answer gives one refund. A Square refund names its attempt id in the reason, and a
+  KOMOJU refund in its description. KOMOJU refunds konbini, bank transfer and Pay-easy
+  only by hand in its dashboard: the engine fails such a refund as
+  `refund_at_provider_only` and calls nothing.
 - The alarm's `refunds_due` pass reads each `processing` or `indeterminate` refund
   attempt again after its `reconcileAfter`, 20 at a time. It replays the cancel or
   refund command that reserved the attempt, so it gets the receipt of a retry.
@@ -108,11 +135,15 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 | Provider | How it connects                                                                                                                                                                                                    | Account states                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | Stripe   | Stripe Connect through the Integrations page, or Stripe hosted onboarding (Accounts v2) through the engine. The engine links the account under `payment_binding_primary_online`                                    | `onboarding`, `active` (charges enabled), `restricted` (details sent, no charges) |
+| KOMOJU   | The merchant's own keys through `PUT …/payment-accounts/komoju` of the engine (no Portal page yet). The engine seals the secret key and the webhook secret, and answers the webhook URL for KOMOJU's dashboard | A connected account is `active` |
 | Square   | Square OAuth through the Integrations page. The engine exchanges the code with its Square application secret and keeps the tokens. Pantry links each location that takes card payments under `square_<locationId>` | A linked location is `active`                                                     |
 
 - The engine stores no Stripe merchant secret. It makes the PaymentIntent on the
   connected account with the platform key. A Stripe account is usable only in the mode
   of the engine's key.
+- KOMOJU has no platform product and no restricted key. The engine refuses swapped keys
+  and a live key with a test key, uses the secret key only in its KOMOJU gateway, and
+  never answers or logs it.
 - Pantry keeps no Square token. Its Vault credential is a delegation record: the
   merchant id and the Square account id (FND-08).
 - The Square connection is `connected`, `scope_missing`, `refresh_failed` or `revoked`
@@ -225,22 +256,22 @@ assignment. No agent tool starts a collection.
   `src/records/point-of-sale-configuration.ts`, and `checkoutSourceSchema` and
   `orderOriginSchema` in `src/records/commerce-records.ts`.
 - Bindings: online `stripe_online` (`embedded_tokenization`, `hosted_redirect`),
-  `square_online` and `gmo_pg_online`. In person: `square_terminal` with `transport`
+  `square_online`, `komoju_online` (with its `methods`) and `gmo_pg_online`. In person: `square_terminal` with `transport`
   `server_terminal` (a `deviceId`) or `client_app_handoff`, and `gmo_stera`
   (`lan_gateway`).
 - The engine (`services/commerce`): `checkout-profile-service.ts`,
   `checkout-profile-persistence.ts`, `point-of-sale-configuration-service.ts`,
   `commerce-authority/buyer-checkout/payment-stage.ts`,
   `commerce-authority/families/payments.ts`, `payments/provider.ts` (the port
-  `PaymentProvider` and `InPersonCollectionGateway`), `payments/stripe/` and
-  `payments/square/`. `UnavailablePaymentGateway` ends the chain and refuses every other
+  `PaymentProvider` and `InPersonCollectionGateway`), `payments/payment-methods.ts`,
+  `payments/stripe/`, `payments/square/` and `payments/komoju/`. `UnavailablePaymentGateway` ends the chain and refuses every other
   binding.
 - Tables of the merchant object (`services/commerce/src/schema.ts`):
   `checkout_profile_revision`, `storefront_checkout_profile_activation`,
   `point_of_sale_configuration`, `checkout_payment_attempt`, `payment`, `refund_attempt`,
   `checkout_capture_unplaced`, `payment_provider_account` (Stripe), `stripe_payment_intent`,
-  `square_connection`, `square_payment_account`, `square_payment` and
-  `square_terminal_checkout`.
+  `square_connection`, `square_payment_account`, `square_payment`,
+  `square_terminal_checkout`, `komoju_payment_account` and `komoju_payment`.
 - Engine routes: [the API contract](../../../../services/commerce/docs/spec.md), sections
   4, 11, 12 and 15. Profiles and accounts need `settings:read` or `settings:write`.
   Payments need `orders:read` or `orders:write`. `payments:record` records results of an
@@ -298,6 +329,9 @@ Platform files are
 | Buyer session                                    | 30 minutes                                      | `SESSION_LIFETIME_MS` (`buyer-session.ts`)                                                                          |
 | Order recovery token                             | 90 days                                         | `ORDER_RECOVERY_LIFETIME_MS`                                                                                        |
 | Card check after quote expiry                    | 1 hour                                          | `AUTHENTICATION_ABANDONED_MS` (`payment-stage.ts`)                                                                  |
+| KOMOJU offline payment days                      | 1 to 30, default 3, never past the pickup       | `DEFAULT_OFFLINE_PAYMENT_DAYS` (`komoju-accounts.ts`), `offlinePaymentDays` (`payment-methods.ts`)                  |
+| Read of an unpaid voucher after its deadline     | 1 hour                                          | `DEADLINE_GRACE_MS` (`komoju-payments.ts`)                                                                          |
+| A lost KOMOJU start that KOMOJU does not show    | Declined after 10 minutes                       | `LOST_START_MS` (`komoju-payments.ts`)                                                                              |
 | Due payments settled in one alarm pass           | 20                                              | `DUE_PAYMENTS_PER_PASS` (`payment-stage.ts`)                                                                        |
 | Stripe and Square read again after a lost answer | 60 s                                            | `RETRY_SECONDS`                                                                                                     |
 | Terminal read: fast, then slow, then end         | 5 s for 10 minutes, then 60 s, until 60 minutes | `TERMINAL_POLL_SECONDS`, `TERMINAL_FAST_POLL_SECONDS`, `TERMINAL_SLOW_POLL_SECONDS`, `TERMINAL_POLL_WINDOW_SECONDS` |
@@ -325,6 +359,8 @@ Platform files are
 - **Idle cost.** The `paid_receipts` pass of the every-minute schedule reads only the
   Organisations that have a due receipt, and writes nothing when none is due. The
   Terminal alarm runs only while a Terminal checkout waits, and it ends after one hour.
+  KOMOJU adds no cron, alarm or poll: a waiting voucher costs one alarm read when its
+  quote expires and one at its deadline, and an idle merchant reads nothing.
 - **Out of scope:** marketplace payments and carts of more than one merchant, retail
   returns with a return authorization, tipping, split tender on one card, partial
   authorization and manual card entry.
@@ -345,9 +381,11 @@ Neighbours:
 ## Open work
 
 - [Plan 98](../../../plan-98-seams-checkout-joins-purin-checkout.md) merges the
-  checkout of the Seams wallet into Purin Checkout: KOMOJU with konbini, bank transfer
-  and PayPay, payments that the buyer completes days later, a provider for each
-  method, and an embeddable payment frame. No crypto logic enters Purin.
+  checkout of the Seams wallet into Purin Checkout. Built (Slice 2): KOMOJU with its
+  methods and payments that the buyer completes days later. Open: KOMOJU disputes, the
+  record of a refund that KOMOJU makes by hand, a change of method that cancels the old
+  voucher, a provider for each method, the KOMOJU card on the Integrations page, KOMOJU
+  Fields and the embeddable payment frame. No crypto logic enters Purin.
 - The Home count of failed payments counts `payment` records in the state `failed`.
   A Purin Checkout payment never has that state, because a decline stays in
   `checkout_payment_attempt`. So the count is always zero for Purin Checkout
@@ -394,7 +432,8 @@ Neighbours:
   `online-payment-due-journey.test.ts`, `stripe-journey.test.ts` (real Stripe test
   mode), `stripe-after-sale-journey.test.ts`, `square-connection-journey.test.ts`,
   `square-connection-state-journey.test.ts`, `square-journey.test.ts` (real Square
-  Sandbox), `tender-refund-journey.test.ts`, `failed-payments-journey.test.ts` and
+  Sandbox), `komoju-konbini-journey.test.ts`, `komoju-after-sale-journey.test.ts`,
+  `komoju-card-journey.test.ts`, `komoju-connect-journey.test.ts` (fake KOMOJU), `tender-refund-journey.test.ts`, `failed-payments-journey.test.ts` and
   `bank-payouts-journey.test.ts`. The two real-provider journeys skip without keys.
 - Punter: `scripts/punter/src/pickup-scenario.ts`, `shipping-scenario.ts` and
   `payment.ts`.
