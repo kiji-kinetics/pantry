@@ -604,6 +604,7 @@ async function verifyPortalInterface(page) {
       tabs: ["Orders", "Order queue", "Payments", "Payouts"],
     },
     { name: "Register", title: "Register", tabs: [] },
+    { name: "Bakes", title: "Bakes", tabs: [] },
     { name: "Menus", title: "Menus", tabs: [] },
     {
       name: "Products",
@@ -611,14 +612,9 @@ async function verifyPortalInterface(page) {
       tabs: ["Products", "Recipes", "Costs & margins"],
     },
     {
-      name: "Kitchen",
-      title: "Kitchen",
-      tabs: ["Bakes", "Production requests"],
-    },
-    {
       name: "Stock",
       title: "Stock",
-      tabs: ["Ingredients & supplies", "Purchasing"],
+      tabs: ["Ingredients & supplies", "Purchasing", "Production requests"],
     },
     { name: "Simulator", title: "Simulator", tabs: [] },
     { name: "Devices", title: "Devices", tabs: [] },
@@ -647,9 +643,9 @@ async function verifyPortalInterface(page) {
   const headedGroups = [
     {
       name: "Pantry",
-      links: ["Orders", "Register", "Menus", "Products", "Kitchen", "Stock"],
+      sets: [["Orders", "Register", "Bakes"], ["Menus"], ["Products", "Stock"]],
     },
-    { name: "Gantry", links: ["Simulator", "Devices"] },
+    { name: "Gantry", sets: [["Simulator", "Devices"]] },
   ];
   for (const group of headedGroups) {
     const region = sidebar.getByRole("region", {
@@ -657,9 +653,13 @@ async function verifyPortalInterface(page) {
       exact: true,
     });
     await region.getByText(group.name, { exact: true }).waitFor();
-    const links = await region.getByRole("link").allInnerTexts();
-    if (links.join("|") !== group.links.join("|"))
-      throw new Error(`${group.name} holds ${links.join(", ")}.`);
+    // One list for each job of the shop, in the order of the sidebar.
+    const lists = region.getByRole("list");
+    const sets = [];
+    for (const list of await lists.all())
+      sets.push((await list.getByRole("link").allInnerTexts()).join("|"));
+    if (sets.join(" / ") !== group.sets.map((set) => set.join("|")).join(" / "))
+      throw new Error(`${group.name} holds ${sets.join(" / ")}.`);
   }
   for (const entry of entries) {
     await sidebar.getByRole("link", { name: entry.name, exact: true }).click();

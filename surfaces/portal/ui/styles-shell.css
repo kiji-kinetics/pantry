@@ -473,6 +473,12 @@
   list-style: none;
 }
 
+/* A group holds one list for each job of the shop. A gap separates two
+   lists, also on the collapsed rail. */
+.console-nav-list + .console-nav-list {
+  margin-top: 8px;
+}
+
 .console-nav-item {
   width: 100%;
   min-height: 36px;

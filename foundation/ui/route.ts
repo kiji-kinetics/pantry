@@ -86,13 +86,14 @@ export type WorkspaceNavigationEntry = {
 
 /**
  * One group of sidebar entries. Every group has a name; the sidebar shows the
- * name as a heading only when the group is `headed`.
+ * name as a heading only when the group is `headed`. A group holds its
+ * entries in sets, one set for each job; a gap separates two sets.
  */
 type WorkspaceNavigationSection = {
   readonly id: string;
   readonly label: string;
   readonly headed: boolean;
-  readonly entries: readonly WorkspaceNavigationEntry[];
+  readonly sets: readonly (readonly WorkspaceNavigationEntry[])[];
 };
 
 const WORKSPACE_PAGE_DESCRIPTORS: Record<
@@ -470,106 +471,118 @@ const WORKSPACE_ROUTE_PATTERN = buildWorkspaceRoutePattern(
 
 /**
  * The sidebar: Today, the pages of the shop under "Pantry", the simulation
- * and the devices under "Gantry", then the pages around them. Every page of
- * the Portal that a person opens from the sidebar is in one entry. The
- * `group` of a page descriptor is its surface area, not its entry.
+ * and the devices under "Gantry", then the pages around them. "Pantry" has
+ * three sets: the work of the day (what people order and what the shop still
+ * makes), the menu, and the products with their stock. Every page of the
+ * Portal that a person opens from the sidebar is in one entry. The `group`
+ * of a page descriptor is its surface area, not its entry.
  */
 export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
   {
     id: "today",
     label: "Today",
     headed: false,
-    entries: [
-      { id: "today", label: "Today", icon: "overview", pages: ["overview"] },
+    sets: [
+      [{ id: "today", label: "Today", icon: "overview", pages: ["overview"] }],
     ],
   },
   {
     id: "pantry",
     label: "Pantry",
     headed: true,
-    entries: [
-      {
-        id: "orders",
-        label: "Orders",
-        icon: "orders",
-        pages: ["orders", "order-queue", "payments", "payouts"],
-      },
-      {
-        id: "register",
-        label: "Register",
-        icon: "register",
-        pages: ["register"],
-      },
-      { id: "menus", label: "Menus", icon: "menus", pages: ["menus"] },
-      {
-        id: "products",
-        label: "Products",
-        icon: "products",
-        pages: ["products", "recipes", "costs"],
-      },
-      {
-        id: "kitchen",
-        label: "Kitchen",
-        icon: "bakes",
-        pages: ["bakes", "production-requests"],
-      },
-      {
-        id: "stock",
-        label: "Stock",
-        icon: "inventory",
-        pages: ["inventory", "suppliers"],
-      },
+    sets: [
+      [
+        {
+          id: "orders",
+          label: "Orders",
+          icon: "orders",
+          pages: ["orders", "order-queue", "payments", "payouts"],
+        },
+        {
+          id: "register",
+          label: "Register",
+          icon: "register",
+          pages: ["register"],
+        },
+        { id: "bakes", label: "Bakes", icon: "bakes", pages: ["bakes"] },
+      ],
+      [{ id: "menus", label: "Menus", icon: "menus", pages: ["menus"] }],
+      [
+        {
+          id: "products",
+          label: "Products",
+          icon: "products",
+          pages: ["products", "recipes", "costs"],
+        },
+        // A production request asks for a batch of a product for stock, as
+        // a purchase asks for supplies: both are tabs of Stock.
+        {
+          id: "stock",
+          label: "Stock",
+          icon: "inventory",
+          pages: ["inventory", "suppliers", "production-requests"],
+        },
+      ],
     ],
   },
   {
     id: "gantry",
     label: "Gantry",
     headed: true,
-    entries: [
-      {
-        id: "simulator",
-        label: "Simulator",
-        icon: "workflow-simulator",
-        pages: ["workflow-simulator"],
-      },
-      { id: "devices", label: "Devices", icon: "devices", pages: ["devices"] },
+    sets: [
+      [
+        {
+          id: "simulator",
+          label: "Simulator",
+          icon: "workflow-simulator",
+          pages: ["workflow-simulator"],
+        },
+        {
+          id: "devices",
+          label: "Devices",
+          icon: "devices",
+          pages: ["devices"],
+        },
+      ],
     ],
   },
   {
     id: "workspace",
     label: "Workspace",
     headed: false,
-    entries: [
-      { id: "inbox", label: "Inbox", icon: "inbox", pages: ["inbox"] },
-      {
-        id: "agents",
-        label: "Agents",
-        icon: "agents",
-        pages: ["agents", "knowledge"],
-      },
-      {
-        id: "settings",
-        label: "Settings",
-        icon: "settings",
-        pages: [
-          "integrations",
-          "checkout",
-          "terminals",
-          "vault",
-          "api-keys",
-          "jev",
-          "billing",
-          "access",
-          "settings",
-        ],
-      },
+    sets: [
+      [
+        { id: "inbox", label: "Inbox", icon: "inbox", pages: ["inbox"] },
+        {
+          id: "agents",
+          label: "Agents",
+          icon: "agents",
+          pages: ["agents", "knowledge"],
+        },
+        {
+          id: "settings",
+          label: "Settings",
+          icon: "settings",
+          pages: [
+            "integrations",
+            "checkout",
+            "terminals",
+            "vault",
+            "api-keys",
+            "jev",
+            "billing",
+            "access",
+            "settings",
+          ],
+        },
+      ],
     ],
   },
 ];
 
 /** Every sidebar entry, in the order of the sidebar. */
 export const WORKSPACE_NAVIGATION_ENTRIES: readonly WorkspaceNavigationEntry[] =
-  WORKSPACE_NAVIGATION.flatMap((section) => section.entries);
+  WORKSPACE_NAVIGATION.flatMap((section) => section.sets.flat());
 
 /** The sidebar entry that holds a page; null for a page outside the sidebar. */
 export function workspaceNavigationEntry(
