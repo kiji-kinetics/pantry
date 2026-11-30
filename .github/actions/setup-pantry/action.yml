@@ -16,6 +16,11 @@ inputs:
       A name for the cache of the cargo builds of the job, for example
       "journeys". Empty keeps no cache. Jobs that build the same crates share a name.
     default: ""
+  rust-cache-sources:
+    description: >-
+      The hash of the crate sources whose built program the job reuses. A
+      change of it saves a new cache.
+    default: ""
   r2-access-key-id:
     description: The read-only R2 key id.
     required: true
@@ -89,4 +94,6 @@ runs:
           target
           crates/bakery-native/target
           output/bakery-ci/sdk
-        key: cargo-${{ inputs.rust-cache }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'crates/bakery-native/Cargo.lock', 'scripts/bakery-robots/install-native-sdk.mjs', '.github/actions/setup-pantry/action.yml') }}
+        key: cargo-${{ inputs.rust-cache }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'crates/bakery-native/Cargo.lock', 'scripts/bakery-robots/install-native-sdk.mjs', '.github/actions/setup-pantry/action.yml') }}-${{ inputs.rust-cache-sources }}
+        restore-keys: |
+          cargo-${{ inputs.rust-cache }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'crates/bakery-native/Cargo.lock', 'scripts/bakery-robots/install-native-sdk.mjs', '.github/actions/setup-pantry/action.yml') }}-

@@ -42,7 +42,7 @@ const noJourney = index.noJourney.expressions.map(
 const DOCUMENT = /^(?:docs|recipes|output|\.agents|\.codex|\.claude)\/|\.md$/u;
 const TIERS = ["quick", "affected", "full"];
 /** One shard gets about this many seconds of journeys. */
-const SHARD_SECONDS = 150;
+const SHARD_SECONDS = 100;
 const MAX_SHARDS = 8;
 /** As in tests/e2e-shards.ts: the start of a file, and a file with no time. */
 const FILE_START_SECONDS = 5;

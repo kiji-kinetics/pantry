@@ -108,7 +108,14 @@ export async function decideKitchen(base, { physicsOnly = false } = {}) {
       reason: `the base ${base} cannot be read: ${error.message.split("\n")[0]}`,
     };
   }
-  const graph = await moduleGraph();
+  // The quick tier needs the graph only for a Kitchen file outside the
+  // physics folders. Its job then installs no package for most runs.
+  if (
+    physicsOnly &&
+    !changes.some(({ path }) => path.startsWith("areas/kitchen/"))
+  )
+    changes = changes.filter(({ path }) => inPhysics(path, new Set()));
+  const graph = changes.length > 0 ? await moduleGraph() : new Set();
   for (const change of changes) {
     const kind = classify(change, graph);
     if (physicsOnly && !inPhysics(change.path, graph)) continue;
@@ -117,7 +124,7 @@ export async function decideKitchen(base, { physicsOnly = false } = {}) {
   }
   return {
     long: false,
-    reason: `no ${physicsOnly ? "Kitchen physics" : "Kitchen"} change in ${changes.length} changed files since ${base.slice(0, 8)}`,
+    reason: `no ${physicsOnly ? "Kitchen physics" : "Kitchen"} change since ${base.slice(0, 8)}`,
   };
 }
 
@@ -158,9 +165,17 @@ function changesSince(base) {
 
 /** Every source file that the long journeys and their programs load. */
 async function moduleGraph() {
-  const { build } = createRequire(join(root, "workers/platform/package.json"))(
-    "esbuild",
-  );
+  const platform = createRequire(join(root, "workers/platform/package.json"));
+  try {
+    platform.resolve("esbuild");
+  } catch {
+    // The scope job of CI installs the packages only when a run needs the graph.
+    execFileSync("pnpm", ["install", "--frozen-lockfile"], {
+      cwd: root,
+      stdio: ["ignore", process.stderr, process.stderr],
+    });
+  }
+  const { build } = platform("esbuild");
   const result = await build({
     absWorkingDir: root,
     entryPoints: [...new Set([...pageEntries(), ...PROGRAMS])],

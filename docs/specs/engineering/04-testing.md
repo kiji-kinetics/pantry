@@ -348,7 +348,7 @@ gh workflow run pantry.yml -R purin-labs/pantry --ref dev -f tier=full
 | `scope`                | `scripts/ci-scope.mjs` chooses the tier, the journeys, the number of shards and the Kitchen sets. If the job fails, every job runs everything, and the gate fails                                                                                           |
 | `lint`                 | Fetch the R2 files. `pnpm lint:static`, the check of the journey index. On a pull request, the D1 patch check                                                                                                                                               |
 | `types`                | `pnpm async-control:check`, `commerce-data:check`, `pnpm check:packages`, Platform `check:types` and `check:test-types`                                                                                                                                     |
-| `units`                | Build async-control and the media contracts, then `pnpm test:units`                                                                                                                                                                                         |
+| `units`                | Three parallel jobs. Build async-control and the media contracts. Two jobs run a half of the Platform unit suite each, and one runs `pnpm test:units:packages`                                                                                              |
 | `edge-journeys`        | One parallel job for each shard. Build async-control, the media contracts, the shop gateway and the controller simulator, and run the journeys of the shard. A failed shard does not stop the other shards                                                  |
 | `kitchen-long-not-run` | One visible line when the long journeys do not run. It proves nothing about them                                                                                                                                                                            |
 | `bakery-physics`       | One parallel job for each Kitchen set. Install the tools, and build `bakery-native`. Check the execution bundle, then build the Portal. Start the Portal dev server on port 5194 and run the set. Upload the reports. A failed upload does not fail the job |
@@ -360,11 +360,12 @@ The title of a run names its tier and its base, for example
 [The deploy runbook](../../runbooks/platform-production-deploy.md) gives the rule.
 
 The jobs keep two caches: the program `wasm-pack`, and the cargo builds with the MuJoCo
-SDK. A branch reads the caches of its own runs and of `main`.
+SDK. A journey shard takes the controller simulator from the cache when its sources did
+not change. A branch reads the caches of its own runs and of `main`.
 
 `tests/e2e-shards.ts` splits the journeys of a run. It gives each file to the shard with
 the least work, and it reads the seconds of each long file from the journey index.
-`scripts/ci-scope.mjs` gives a shard about 150 seconds of journeys, with a maximum of
+`scripts/ci-scope.mjs` gives a shard about 100 seconds of journeys, with a maximum of
 eight shards.
 
 The five long browser journeys take about 57 minutes with no graphics card. They are

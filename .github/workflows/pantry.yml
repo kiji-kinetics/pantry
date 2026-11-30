@@ -104,6 +104,8 @@ jobs:
           version: 10.28.1
           run_install: false
 
+      # The script installs the packages itself when it needs the module
+      # graph of the Kitchen journeys.
       - id: scope
         env:
           EVENT: ${{ github.event_name }}
@@ -111,9 +113,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || inputs.base || inputs.kitchen_base }}
         # A pull request, the merge queue and the nightly run are full. When
         # this job fails, every job below runs everything.
-        run: |
-          pnpm install --frozen-lockfile
-          node scripts/ci-scope.mjs --event "$EVENT" --tier "$TIER" --base "$BASE"
+        run: node scripts/ci-scope.mjs --event "$EVENT" --tier "$TIER" --base "$BASE"
 
   lint:
     name: Lints
@@ -189,10 +189,14 @@ jobs:
         run: pnpm --filter @purin-labs/platform check:test-types
 
   units:
-    name: Unit suites
+    name: Unit suites (${{ matrix.part }})
     needs: scope
     if: ${{ !cancelled() && needs.scope.result != 'skipped' && needs.scope.outputs.tier != 'none' && needs.scope.outputs.code != 'false' }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [platform-1, platform-2, packages]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -213,10 +217,16 @@ jobs:
           pnpm --filter @purin-labs/platform contracts:media
 
       - name: Unit suites
-        # The Platform unit suite, the Portal, storefront and package suites and
-        # the Worker environment test. They need the R2 files, the async-control
-        # build and the media build.
-        run: pnpm test:units
+        # The Platform unit suite in two halves (204 s as one), and the Portal,
+        # storefront and package suites with the Worker environment test. They
+        # need the R2 files, the async-control build and the media build.
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+            packages) pnpm test:units:packages ;;
+            *) pnpm --filter @purin-labs/platform exec vitest run --shard="${PART#platform-}/2" ;;
+          esac
 
   edge-journeys:
     name: Edge journeys (shard ${{ matrix.shard }} of ${{ needs.scope.outputs.journey_shard_count || 8 }})
@@ -244,6 +254,7 @@ jobs:
           # rustfmt, as the type checks do.
           rust-components: rustfmt
           rust-cache: journeys
+          rust-cache-sources: ${{ hashFiles('crates/bakery-native/**', 'crates/cobot-protocol/**', '!crates/bakery-native/target/**') }}
           r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
           r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
           r2-endpoint: ${{ secrets.R2_ENDPOINT }}
@@ -256,13 +267,24 @@ jobs:
         # on its runner, so both programs are built here.
         env:
           MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
+          CONTROLLER_SOURCES: ${{ hashFiles('crates/bakery-native/**', 'crates/cobot-protocol/**', '!crates/bakery-native/target/**') }}
         run: |
           pnpm --filter @purin-labs/async-control build
           pnpm --filter @purin-labs/platform contracts:media
           # The cache of the cargo builds can hold the SDK.
           [ -d "$MUJOCO_DIR" ] || node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
           cargo build -p shop-gateway
-          cargo build --locked --release --manifest-path crates/bakery-native/Cargo.toml --bin cobot-controller
+          # cargo builds the controller simulator again in each checkout (44 s),
+          # because the files are new. The cache holds the program with the
+          # hash of its sources, and the journeys take a built program.
+          controller="$PWD/crates/bakery-native/target/release/cobot-controller"
+          if [ -x "$controller" ] && [ "$(cat "$controller.sources" 2>/dev/null)" = "$CONTROLLER_SOURCES" ]; then
+            echo "The cache holds the controller simulator of these sources."
+          else
+            cargo build --locked --release --manifest-path crates/bakery-native/Cargo.toml --bin cobot-controller
+            echo "$CONTROLLER_SOURCES" > "$controller.sources"
+          fi
+          echo "PANTRY_COBOT_CONTROLLER_BINARY=$controller" >> "$GITHUB_ENV"
 
       - name: Edge end-to-end journeys
         env:
