@@ -10,11 +10,11 @@ import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
 import {
   ChevronDown,
   Eye,
-  Workflow,
   SlidersHorizontal,
   ScanSearch,
   SquareDashed,
 } from "lucide-react";
+import { SimulatorCanvasChrome } from "./canvas-chrome";
 import { PhysicsReplay } from "./physics-replay";
 import type { CatalogSection } from "./workflow-catalog";
 
@@ -139,18 +139,16 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     this.props.actions.shell.openDock("inspector");
   }
   private renderDockToggle(
-    dock: Exclude<Dock, "closed">,
+    dock: Exclude<Dock, "closed" | "workflow">,
     label: string,
     icon: React.ReactNode,
     disabled = false,
     srAlias = false,
   ): React.ReactNode {
     const onClick =
-      dock === "workflow"
-        ? this.toggleWorkflowDock.bind(this)
-        : dock === "inspector"
-          ? this.toggleInspectorDock.bind(this)
-          : this.props.actions.shell.toggleDock.bind(this, dock);
+      dock === "inspector"
+        ? this.toggleInspectorDock.bind(this)
+        : this.props.actions.shell.toggleDock.bind(this, dock);
     const expanded =
       dock === "inspector"
         ? this.props.view.dock === "inspector" ||
@@ -185,6 +183,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
         data-chrome={this.props.view.sceneView.chrome}
         onKeyDown={this.props.actions.shell.dockKeyDown.bind(this)}
       >
+        <SimulatorCanvasChrome />
         <div
           className="workflow-layer"
           inert={this.props.view.recording.open}
@@ -311,7 +310,28 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     return (
       <header className="workflow-topbar" data-compact={compact}>
         <div className="workflow-topbar-row">
-          <h1 title="Financier morning">Financier morning</h1>
+          {/* The name and its arrow are the workflow picker. The arrow is the
+              button, with the name "Workflow" for a screen reader; a press
+              on the name does the same. */}
+          <div className="workflow-title-picker">
+            <h1
+              title="Financier morning"
+              onClick={this.toggleWorkflowDock.bind(this)}
+            >
+              Financier morning
+            </h1>
+            <button
+              id="workflow-toggle-workflow"
+              className="workflow-title-arrow"
+              aria-label="Workflow"
+              title="Choose a workflow"
+              aria-expanded={dock === "workflow"}
+              aria-controls="workflow-dock-workflow"
+              onClick={this.toggleWorkflowDock.bind(this)}
+            >
+              <ChevronDown size={15} aria-hidden="true" />
+            </button>
+          </div>
           {result.late > 0 && (
             <button
               className="workflow-delay-summary"
@@ -335,11 +355,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
             >
               Recipes
             </button>
-            {this.renderDockToggle(
-              "workflow",
-              "Workflow",
-              <Workflow size={15} aria-hidden="true" />,
-            )}
             {this.renderDockToggle(
               "inputs",
               "Inputs",

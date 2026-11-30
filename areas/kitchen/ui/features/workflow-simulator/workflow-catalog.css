@@ -145,7 +145,7 @@
   white-space: nowrap;
 }
 .workflow-catalog-kit {
-  max-inline-size: 132px;
+  max-inline-size: 112px;
   overflow: hidden;
   color: var(--ink-2);
   font-size: 12px;

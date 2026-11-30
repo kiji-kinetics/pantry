@@ -91,6 +91,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The name of the shift and its arrow: the workflow picker. */
+.workflow-title-picker {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.workflow-title-picker h1 {
+  cursor: pointer;
+}
+.workflow-topbar .workflow-title-picker .workflow-title-arrow {
+  min-height: 28px;
+  padding: 4px;
+  color: var(--ink-2);
+}
 .workflow-topbar span {
   font-size: 12px;
   color: var(--ink-2);
@@ -236,7 +250,7 @@
   width: min(360px, calc(100% - 24px));
 }
 #workflow-dock-workflow.workflow-dock-left {
-  width: min(460px, calc(100% - 24px));
+  width: min(440px, calc(100% - 24px));
   padding: 10px 14px;
 }
 .workflow-dock-right {
@@ -352,7 +366,7 @@
   border-radius: 8px;
 }
 .workflow-comparison {
-  width: min(400px, calc(100% - 24px));
+  width: min(440px, calc(100% - 24px));
   height: auto;
 }
 .workflow-comparison-result {
@@ -764,12 +778,15 @@
 /* A min-width, not a flex-basis, reserves the clock's space: intrinsic
    sizing honours it, so the bar is measured as wide as it lays out. */
 .workflow-playback-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   flex: 1 1 auto;
-  min-width: 160px;
+  min-width: 232px;
 }
 .workflow-playback-clock output {
-  font-size: 20px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -778,7 +795,8 @@
   color: var(--ink-2);
   font-size: 12px;
   line-height: 1.4;
-  max-width: 32ch;
+  max-width: 24ch;
+  padding-block-start: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -795,8 +813,8 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 8px 10px;
+  min-height: 34px;
+  padding: 6px 10px;
   border-radius: 10px;
   border: 0;
   background: transparent;

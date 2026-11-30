@@ -27,6 +27,14 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
 | `production` | "Financier batches with robot" | Financier batches with gated cold-tray operations on one or two FR10 cells         |
 | `rehearsal`  | "Robot tray rehearsal"         | Named trays (A to P) with native operations on the shared cell                     |
 
+- On a wide screen the Simulator is a canvas page (`canvas-chrome.tsx`): the Portal
+  draws no sidebar and no top bar, so the scene has the full window. A menu at the
+  top left has the way home and the workspace search; the console's tools (search,
+  appearance, Ask and the account) are at the top right. On a narrow screen the
+  Portal draws its own bar.
+- In the top bar of the shift, the name of the shift and the arrow beside it are the
+  workflow picker: they open the Workflow panel. The arrow is the button, and its
+  name for a screen reader is "Workflow".
 - The Workflow panel opens on the catalog (`workflow-catalog.tsx`): one row of
   filters with counts ("All", "Drinks", "Bakes", "Robots", "Shifts"), then a
   group for each kind under its name: a framed list with a row for each workflow.
