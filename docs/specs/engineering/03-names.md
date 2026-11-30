@@ -73,6 +73,7 @@ value. The binding `POLICY_KV` has the name of the old namespace, but it points 
 | Seams Commis                                               | Purin Gantry                                                                 |
 | Seams Atelier, Seams Pantry                                | Purin Pantry                                                                 |
 | Seams Checkout, Seams Vault, Seams Gantry                  | Purin Checkout, Purin Vault, Purin Gantry                                    |
+| `@seams/checkout`, the checkout of the Seams wallet        | Purin Checkout (Plan 98); the client is `@purin-labs/checkout`               |
 | Seams AI, Jev from Seams                                   | Purin AI, Jev from Purin                                                     |
 
 | Old deployed name                                                       | New deployed name                                                          |

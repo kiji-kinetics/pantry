@@ -344,6 +344,14 @@ Neighbours:
 
 ## Open work
 
+- [Plan 98](../../../plan-98-seams-checkout-joins-purin-checkout.md) merges the
+  checkout of the Seams wallet into Purin Checkout: KOMOJU with konbini, bank transfer
+  and PayPay, payments that the buyer completes days later, a provider for each
+  method, and an embeddable payment frame. No crypto logic enters Purin.
+- The Home count of failed payments counts `payment` records in the state `failed`.
+  A Purin Checkout payment never has that state, because a decline stays in
+  `checkout_payment_attempt`. So the count is always zero for Purin Checkout
+  (inferred from the code; Plan 98 Slice 2).
 - The Square Terminal path has no lock for one collection on one physical device
   (`terminal_busy`). Only a `gmo_stera` terminal has one (Plan 90).
 - The engine has no call to cancel a pending Terminal checkout. The Platform cancel of a
