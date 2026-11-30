@@ -7,16 +7,18 @@ them are released: on 21 November 2026 the owner chose to release all of `dev`
 with Plan 95 (`satyr-edge` `55620b6e`, sandbox `cabda285`), so the Hydrogen
 default and Pi 1.6.0 went live before D3. The Gemini key D1 patch was applied
 first. On 22 November 2026 one Portal chat turn and one Slack turn on Gemini 4
-Hydrogen passed in production, in the Plan 95 gate. No Gemini key turn has run
-in production.
+Hydrogen passed in production, in the Plan 95 gate. The one Gemini key
+turn in production failed on 28 November 2026 (HTTP 402, no prepaid credit).
 
 Checked on 28 November 2026: A1 to A3 and B1 to B5 are done, except two items.
 Both wait for the owner (see "The owner's actions"):
 
 - Step A4, the spend comparison. It needs the OpenRouter spend of each day, and
   only a sign-in at OpenRouter or a management key gives it.
-- The live Gemini key check of B4, which is also the production proof of B5. It
-  needs a Gemini API key. Its sequence is ready (see B4).
+- The live Gemini key check of B4, which is also the production proof of B5. The
+  key check passed on Gemini 4 Hydrogen on 28 November 2026. The production turn
+  of the same day failed: Google answered HTTP 402, because the key's project had
+  prepaid billing with no credit (see B4). It needs a key with credit.
 
 The code on `origin/dev` `b710111d` supports each claim of this plan (see "Check
 of 28 November 2026").
@@ -44,11 +46,14 @@ Not in this plan:
 - Vertex AI. In a Worker, Pi can use Vertex only with an API key, and its
   ADC token requests bypass the model exit Worker.
 - A Gemini subscription sign-in. Pi 1.6.0 has two Google providers, `google` (an
-  API key) and `google-vertex`, and no sign-in for a Google AI subscription. Google
-  gives that sign-in only to its own tools. A Google AI Pro or Ultra subscription
-  can still pay for the Gemini key route: it includes Google Cloud credits each
-  month, which pay for the use of a Gemini API key of a project with billing
-  (answer to the owner's question of 28 November 2026).
+  API key) and `google-vertex`, and no sign-in for a Google AI subscription. The
+  terms of Gemini CLI say that a third-party tool that uses the Gemini CLI sign-in
+  breaks Google's terms, and users report that Google suspended such accounts.
+  Google offers no sign-in of a subscription for another app. The only use of a
+  Google AI Pro or Ultra subscription in Pantry is its Google Cloud credits, which
+  pay for a Gemini API key of a project with billing. On 28 November 2026 the
+  owner asked for the subscription and declined the Cloud credits. Look again
+  when Google offers a sign-in for other apps.
 - A model choice on the route that Seams pays for (decision D6).
 - A quality evaluation. The owner tested the four models on 20 November 2026
   and rates all four above kimi-k3. The Plan 50 comparison was cancelled.
@@ -410,6 +415,50 @@ part B.
      centre of Google (`provider_colo`).
   5. The owner selects the earlier source again (Purin AI). Pantry has no way to
      remove a stored model key, so the owner then deletes the test key at Google.
+- Result of steps 1 and 2 on 28 November 2026: the owner gave a key of a Google Cloud
+  project with no billing (the free tier). The key is in
+  `.env.local`.
+  - Gemini 4 Hydrogen passed the tool loop: 3 model requests, both tool calls with
+    a thought signature, the receipt code in the answer, $0.002. Google accepted
+    the signatures that Pi sent back.
+  - Carbon, Argon and Neon got HTTP 429: the free tier gives these models a limit
+    of 0 requests. They need billing on the project.
+  - The free tier is not fit for use. Of 8 short Hydrogen requests, 4 answered
+    200, 2 answered 503 ("high demand") and 2 answered 429 (the limit for each
+    minute). Pi's retries are off (`maxRetries` 0, FND-04), so each such answer
+    fails a turn. Google can also use the content of free-tier requests. So steps
+    3 and 4 need billing on the project. With billing, run step 2 again for
+    the four models.
+  - The key was pasted in the chat of the session, so it is in that transcript.
+    Step 5 deletes it at Google.
+- Result of steps 3 and 4 on 28 November 2026, 15:08 UTC, on the Organisation
+  "Purin workspace" (the test shop is not active and cannot run a chat):
+  - The owner saved the key. The chat menu offered Gemini 4 Hydrogen first, the
+    four models and the "Balanced" effort, as designed.
+  - One new chat with a read-only request failed after 0.4 s with "The selected
+    AI could not finish this response". The Platform logged
+    `embedded_harness_turn_failed` ("Native turn has no accepted final
+    response"), so the provider answered with an error.
+  - Cause, proven: the model exit Worker logged `model_exit.forwarded` for this turn
+    at 15:08:22 UTC with the host `generativelanguage.googleapis.com`, the status
+    402 and the data centre NRT (Tokyo). Later requests with the same key from this
+    machine got HTTP 402 `RESOURCE_EXHAUSTED` ("Your prepayment credits are
+    depleted").
+  - So the deployed exit Worker reaches Google from Tokyo with the Organisation's
+    key. Not proven in production: an answer from Gemini, and that Google accepts
+    Pantry's full catalog of 55 tools. The local requests had three tools at most.
+  - The line reached Workers Logs some minutes late: a read right after the turn
+    found none. A search over a full week finds no line at all, so do not use a
+    long search as proof that a request did not happen.
+  - Two gaps, fixed on `plan-96` and not deployed: the Platform logged no
+    status of a failed model request, and it did not see a Gemini 402 as a spent
+    allowance, because Pi gives the Gemini error as JSON and not as text that
+    starts with "402". The Session now keeps the HTTP status of the answer, any
+    402 counts as a spent allowance, and each failed request writes
+    `pi.model_request_failed` with the route, the model and the status, without
+    the error text. `gemini-key-portal.test.ts` proves that a retry in the same
+    chat gets its answer after the owner adds credit.
+    the error text.
 
 ### B5. Release part B — released, production proof open
 
@@ -504,11 +553,18 @@ On `origin/dev` `b710111d`, in a clean worktree:
 
 - Decide D1 to D6. Done: the plan uses the defaults since 21 November 2026.
 - Before the live check of B4: make a Gemini API key at
-  `https://aistudio.google.com/apikey`, in a Google Cloud project with billing.
-  The Cloud credits of a Google AI Ultra subscription can pay for it: activate
-  them in the Google Developer Program first. Add the line `GEMINI_API_KEY=<key>`
-  to `~/Dev/purin-labs/pantry/.env.local`. Nobody prints it. Then say yes to
-  steps 3 to 5 of the live check in B4. Open.
+  `https://aistudio.google.com/apikey`. Done on 28 November 2026, on a project
+  with no billing.
+- The production proof of B5: open. The turn of 28 November 2026 failed because
+  the key's project had prepaid billing with no credit (HTTP 402). To close it,
+  add prepaid credit to the project in AI Studio (the Ultra Cloud credits can pay
+  for it), then say yes to steps 3 to 5 of B4 again. Until then, the Gemini key
+  route has no production proof. Gemini 4 Hydrogen runs for each Organisation
+  through Purin AI (OpenRouter). Open.
+- After the test: "Purin workspace" uses Purin AI again since 29 November 2026,
+  02:38 UTC, and Pantry revoked the stored Gemini key in the same second. The key
+  was the source for 11 hours 30 minutes. The logs of that time show one failed turn, the test
+  turn; a log search can miss lines. Delete the key at Google. Open.
 - For A4, one of two actions. Recommended: sign in to `openrouter.ai` in the
   browser pane of the Claude app, so that the agent can read the Activity page.
   Or: make a management key in the OpenRouter settings

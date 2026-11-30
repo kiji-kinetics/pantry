@@ -21,6 +21,9 @@ export type GeminiAnswer = (request: GeminiRequest) => readonly unknown[];
 export class FakeGemini {
   readonly requests: GeminiRequest[] = [];
   readonly answers: GeminiAnswer[] = [];
+  /** Google refuses each request while the prepaid credit is spent. */
+  creditSpent = false;
+  refusals = 0;
   /** The key of each recorded request, in the same order. */
   readonly requestKeys: string[] = [];
   readonly #issued = new Set<string>();
@@ -55,6 +58,14 @@ export class FakeGemini {
     const apiKey = request.headers.get("x-goog-api-key") ?? "";
     if (!this.#issued.has(apiKey))
       return geminiError(400, "INVALID_ARGUMENT", "API key not valid.");
+    if (this.creditSpent) {
+      this.refusals += 1;
+      return geminiError(
+        402,
+        "RESOURCE_EXHAUSTED",
+        "Your prepayment credits are depleted.",
+      );
+    }
     const action = new URL(request.url).pathname.split("/").at(-1) ?? "";
     const [model, method] = action.split(":");
     if (method !== "streamGenerateContent" || model === undefined)
