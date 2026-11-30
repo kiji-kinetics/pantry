@@ -698,8 +698,9 @@ holds the SVG files and the icon pack.
 
 `PantryMark` is the Portal brand: the sidebar, the sign-in page, the policy
 pages and the avatar of the agent. It shows `PurinMark` on the light theme and
-`PurinIcon` on the dark theme. A caller's class sets its size; without one, it
-fills its box.
+`PurinIcon` on the dark theme. `tone="mono"` draws the one-colour cat of
+`docs/brand/purin-logo/purin-mark-mono.svg` in the text colour; the sidebar
+uses it. A caller's class sets its size; without one, it fills its box.
 
 ### Identity tiles
 

@@ -684,7 +684,7 @@ function PortalBrand(props: {
       aria-label="Purin Pantry organisations"
       inert={props.inert}
     >
-      <PantryMark className="portal-brand-mark" />
+      <PantryMark tone="mono" className="portal-brand-mark" />
       <span className="portal-brand-copy">Purin Pantry</span>
     </Link>
   );
