@@ -49,7 +49,9 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - Element kinds: `heading`, `section`, `featured` (the editor calls it "Product"),
   `order_qr`, `pickup_codes`, `text`, `image` and `stack`. A section lists the items of a
   menu section. A product binds one menu item, in the look `card`, `row`, `tile` or
-  `price`. An image names a `mediaId` of the shop's library, with `cover` or `contain`.
+  `price`. An image names a `mediaId` of the shop's library, with `cover` or `contain`. It can
+  have an `opacity` (10 to 100 per cent) and a corner `radius` (0 to 400 board units); an
+  image without them hides what is under it and has square corners.
 - Each property is a separate key. A placement is one atomic value: a frame and an
   ordering key in a fixed layout, a rect with its constraints on the free canvas, or a
   stack, an order and a size inside a stack. The value is one string key of the element's
@@ -81,6 +83,12 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - On the free canvas, a person selects, moves and resizes elements. Edges and centres snap
   to other elements and to the board, else to an 8-unit grid. Alt stops the snap, Shift
   keeps the ratio, and the arrow keys nudge by 1 (10 with Shift).
+- The drawer of a selected canvas element has **Bring to front** and **Send to back**,
+  with or without the design tools. The drawer of an image sets **Opacity** (100, 75, 50
+  or 25 per cent) and **Corners** (Square, Rounded 24, Round 80), and **Use as
+  background** gives the image the whole board, behind every other element, with the
+  `stretch` constraints. Staff (`operator`) and above upload an image to the library in
+  the Images tab; only an owner or an admin deletes one.
 - The editor has multi-select, a marquee, align and distribute, a layers list, duplicate,
   remove, rulers, W × H badges and red distance numbers. The screen switch in the toolbar
   (**TV**, **Portrait TV**, **Tablet**) shows the board on its own screen, where a person
@@ -306,7 +314,7 @@ who asked.
 | `menu_draft_edit`                   | `commerce.menu_draft.edit`      | Draft    | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`                                                                |
 | `commerce_propose_menu_publication` | `commerce.action.propose`       | Proposal | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`                                                                                                 |
 | `menu_board_read`                   | `commerce.menu_draft.read`      | Read     | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability |
-| `menu_board_edit`                   | `commerce.menu_draft.edit`      | Draft    | 13 kinds, from `rename_board` and `set_text` to `add_image` and `set_fit`                                                                                                       |
+| `menu_board_edit`                   | `commerce.menu_draft.edit`      | Draft    | 15 kinds, from `rename_board` and `set_text` to `set_image_style` and `set_layer`                                                                                               |
 | `menu_board_stack`                  | `commerce.menu_draft.edit`      | Draft    | `stack_elements` (2 to 12), `set_stack`, `move_in_stack`, `unstack`                                                                                                             |
 | `menu_board_comment`                | `commerce.menu_draft.edit`      | Draft    | Add, reply, resolve and reopen a thread                                                                                                                                         |
 | `menu_board_history`                | `commerce.menu_draft.edit`      | Draft    | Save a named version or restore one                                                                                                                                             |
@@ -406,7 +414,8 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 | Publish the menu                                              | No     | No       | Yes               | `commerce_propose_menu_publication`, which an owner or admin approves; the menu keeps its hours |
 | Set the serving hours or the shop name                        | No     | No       | Yes               | No                                                                                              |
 | Archive or restore a board                                    | No     | No       | Yes               | `menu_board_archive`, if the person is an admin or owner                                        |
-| Add or delete a library image                                 | No     | No       | Yes               | No; `add_image` places a library image                                                          |
+| Add a library image                                           | No     | Yes      | Yes               | No; `add_image` places a library image                                                          |
+| Delete a library image                                        | No     | No       | Yes               | No                                                                                              |
 | Move an order, mark sold out                                  | No     | Yes      | Yes               | Receipt tools, as an operator or higher                                                         |
 | Change a price or set a deal                                  | No     | No       | Approves the card | `menu_board_propose_price`                                                                      |
 

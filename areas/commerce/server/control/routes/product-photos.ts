@@ -76,11 +76,13 @@ export async function handleProductPhotoAction(
     return listLibrary(access.value);
   }
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
+  // Staff add an image to the library, as they place one on a menu. A
+  // product's photos and a delete from the library stay with an admin.
   const access = await resolveInventoryAccess(
     request,
     env,
     organisationIdRaw,
-    "admin",
+    action === "library_add" ? "operator" : "admin",
   );
   if (!access.ok) return access.response;
   switch (action) {

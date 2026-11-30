@@ -61,6 +61,7 @@ export {
   isMenuBoardFrameId,
   isMenuBoardId,
   isMenuBoardImageFit,
+  isMenuBoardOptionalValue,
   isMenuBoardItemRow,
   isMenuBoardLayout,
   isMenuBoardMediaId,

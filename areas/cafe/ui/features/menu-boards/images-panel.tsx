@@ -17,7 +17,7 @@ import "./images-panel.css";
 /**
  * The Images panel of the board editor (Plan 40B, the image element). It
  * lists the shop's media library, the same images that the Products page
- * shows on products, and an admin uploads a new one here. A person drags an
+ * shows on products, and staff upload a new one here. A person drags an
  * image onto a free canvas, or presses its +, and the board shows it in a
  * rect; the inspector names it and sets how it fills the rect.
  */
@@ -134,7 +134,7 @@ export function ImagesPanel(props: Readonly<{
       }}
     />
     {upload === "failed" ? <p className="description-draft-error" role="alert">The image could not be uploaded. Use a PNG, JPEG, WebP, AVIF or GIF file of at most 20 MB.</p> : null}
-    {upload === "refused" ? <p className="description-draft-error" role="alert">Only admins and owners can upload images.</p> : null}
+    {upload === "refused" ? <p className="description-draft-error" role="alert">Only staff, admins and owners can upload images.</p> : null}
     {props.shop.state === "failed" ? <p className="description-draft-error" role="alert">The shop's images could not be loaded.</p> : null}
     {removal.message === null ? null : <p className="description-draft-error" role="alert">{removal.message}</p>}
     <ul className="menu-board-images-grid">

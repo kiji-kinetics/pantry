@@ -336,6 +336,7 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement): R
           src={`${context.content.mediaBase}${encodeURIComponent(element.mediaId)}`}
           alt={element.altText}
           data-fit={element.fit}
+          style={imageStyle(element)}
           loading="eager"
           decoding="async"
           draggable={false}
@@ -346,6 +347,17 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement): R
     default:
       return element satisfies never;
   }
+}
+
+/** The opacity and the corners of an image; an image with neither has no style. */
+function imageStyle(
+  element: Readonly<{ opacity?: string; radius?: string }>,
+): React.CSSProperties | undefined {
+  if (element.opacity === undefined && element.radius === undefined) return undefined;
+  return {
+    ...(element.opacity === undefined ? {} : { opacity: Number(element.opacity) / 100 }),
+    ...(element.radius === undefined ? {} : { borderRadius: `${element.radius}px` }),
+  };
 }
 
 function renderPickupCodes(

@@ -45,7 +45,7 @@ import { createPortal } from "react-dom";
 import { PRODUCT_DRAG_TYPE, ProductsPanel, useMenuDraftAdder, type BoardProduct } from "./products-panel";
 import { IMAGE_DRAG_TYPE, ImagesPanel, imageElement, parseShopImage, useShopImages, type ShopImage } from "./images-panel";
 import { StackChildFields, StackFields } from "./stack-fields";
-import { toCanvas, toFrames, toShape } from "./canvas-geometry";
+import { restack, toCanvas, toFrames, toShape } from "./canvas-geometry";
 import { controlAnswer, controlRead, controlWrite } from "@purin-labs/control/portal/control-client";
 import { controlPath } from "@purin-labs/control/portal/control-paths";
 import { readMenuDraft } from "./menu-board-requests";
@@ -661,6 +661,14 @@ function BoardEditor(props: Readonly<{
   </div>;
 }
 
+/** The choices of an image in the simple editor; the agent sets any value. */
+const IMAGE_OPACITIES = ["100", "75", "50", "25"] as const;
+const IMAGE_CORNERS: readonly Readonly<{ name: string; radius: string }>[] = [
+  { name: "Square", radius: "0" },
+  { name: "Rounded", radius: "24" },
+  { name: "Round", radius: "80" },
+];
+
 const LOOK_NAMES: Readonly<Record<MenuBoardProductLook, string>> = {
   card: "Card",
   row: "Row",
@@ -816,6 +824,58 @@ function ElementDrawer(props: Readonly<{
           {fit === "cover" ? "Fill" : "Fit inside"}
         </button>)}
       </div>
+      <div className="menu-board-image-style">
+        <span id="menu-board-image-opacity">Opacity</span>
+        <div className="menu-board-looks" role="group" aria-labelledby="menu-board-image-opacity">
+          {IMAGE_OPACITIES.map((opacity) => <button
+            key={opacity}
+            type="button"
+            aria-pressed={(element.opacity ?? "100") === opacity}
+            disabled={!props.editable}
+            onClick={() => change("opacity", opacity === "100" ? "" : opacity)}
+          >
+            {opacity}%
+          </button>)}
+        </div>
+        <span id="menu-board-image-corners">Corners</span>
+        <div className="menu-board-looks" role="group" aria-labelledby="menu-board-image-corners" data-count="3">
+          {IMAGE_CORNERS.map((corner) => <button
+            key={corner.radius}
+            type="button"
+            aria-pressed={(element.radius ?? "0") === corner.radius}
+            disabled={!props.editable}
+            onClick={() => change("radius", corner.radius === "0" ? "" : corner.radius)}
+          >
+            {corner.name}
+          </button>)}
+        </div>
+      </div>
+      {placement.frameId === "canvas" ? <button
+        type="button"
+        className="secondary"
+        disabled={!props.editable}
+        onClick={() => {
+          // The whole menu, behind every other element, on each screen shape,
+          // as one change.
+          const size = MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[props.layout].shape];
+          const full: MenuBoardPlacement = {
+            ...placement,
+            rect: { x: 0, y: 0, width: size.width, height: size.height },
+            constraints: { horizontal: "stretch", vertical: "stretch" },
+          };
+          const moved = restack(
+            props.elements.map((other) => other.id === element.id ? { ...element, placement: full } as MenuBoardElement : other),
+            new Set([element.id]),
+            "back",
+          );
+          props.client.current?.placeElements(moved.some((entry) => entry.elementId === element.id)
+            ? moved
+            : [{ elementId: element.id, placement: full }, ...moved]);
+          if (element.fit !== "cover") change("fit", "cover");
+        }}
+      >
+        Use as background
+      </button> : null}
       {text("altText", "What the image shows", element.altText)}
       <p className="menu-boards-drawer-note">Screens read this text aloud for people who cannot see the image.</p>
     </> : null}
@@ -857,6 +917,24 @@ function ElementDrawer(props: Readonly<{
         </Select.Root>
       </label>}
     <div className="menu-boards-drawer-actions">
+      {placement.frameId === "canvas" ? <>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!props.editable}
+          onClick={() => props.client.current?.placeElements(restack(props.elements, new Set([element.id]), "front"))}
+        >
+          Bring to front
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!props.editable}
+          onClick={() => props.client.current?.placeElements(restack(props.elements, new Set([element.id]), "back"))}
+        >
+          Send to back
+        </button>
+      </> : null}
       {placement.frameId === "canvas" || placement.frameId === "stack" ? null : <>
         <button
           type="button"

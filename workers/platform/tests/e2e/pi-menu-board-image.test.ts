@@ -65,6 +65,9 @@ it(
     const refusal = await refused.clone().text();
     expect(refused.status, refusal).toBe(404);
     expect(refusal).toContain("organisation_");
+    // A member of staff uploads it too: the same bytes keep one record.
+    const byStaff = await upload(journey.staff);
+    expect(byStaff.status, await byStaff.clone().text()).toBe(200);
     const uploaded = await upload(journey.owner);
     expect(uploaded.status, await uploaded.clone().text()).toBe(200);
     const listed = await send(`${BASE}/commerce/media`, journey.owner, "GET");
@@ -83,12 +86,17 @@ it(
     const token = await pairScreen(journey.owner, script.boardId);
     const ownerPeer = await BoardPeer.open(`${BASE}/menu-boards/${script.boardId}/socket`, journey.owner);
     try {
-      // Sous Chef places the image and sets it to fit inside its rect.
+      // Sous Chef places the image and sets it to fit inside its rect, half
+      // see-through with round corners. It adds a text, which starts in
+      // front, and then brings the image to the front.
       await sendListingMessage("app_mention", "EvImageBoard", ROOT_TS, "<@U0PANTRY> Put the morning bake photo on the Window board.");
       await expect.poll(delivered.bind(null, journey.slack), { timeout: 45_000 }).toContain("IM_DONE");
       await expect
         .poll(() => ownerPeer.read().elements.map(imageView), { timeout: 10_000 })
-        .toEqual([{ kind: "image", mediaId: script.mediaId, altText: ALT, fit: "contain", rect: RECT }]);
+        .toEqual([
+          { kind: "text", order: 0 },
+          { kind: "image", mediaId: script.mediaId, altText: ALT, fit: "contain", rect: RECT, opacity: "50", radius: "24", order: 1 },
+        ]);
 
       // The editor reads the image under the owner's session.
       const editor = await exports.default.fetch(`${BASE}/commerce/media/content/${script.mediaId}`, {
@@ -159,8 +167,11 @@ function imageView(element: MenuBoardElement): Record<string, unknown> {
         altText: element.altText,
         fit: element.fit,
         rect: element.placement.frameId === "canvas" ? element.placement.rect : null,
+        opacity: element.opacity,
+        radius: element.radius,
+        order: element.placement.order,
       }
-    : { kind: element.kind };
+    : { kind: element.kind, order: element.placement.order };
 }
 
 function respond(script: Script, body: Record<string, unknown>): Response {
@@ -191,6 +202,17 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       return openRouterToolCall("menu_board_edit", edit(script, { kind: "set_fit", elementId: script.elementId, text: "contain" }), "im_fit");
     }
     case 6:
+      return openRouterToolCall("menu_board_edit", edit(script, { kind: "set_image_style", elementId: script.elementId, prop: "opacity", text: "5" }), "im_opacity_low");
+    case 7:
+      expect(last).toContain("a whole number from 10 to 100");
+      return openRouterToolCall("menu_board_edit", edit(script, { kind: "set_image_style", elementId: script.elementId, prop: "opacity", text: "50" }), "im_opacity");
+    case 8:
+      return openRouterToolCall("menu_board_edit", edit(script, { kind: "set_image_style", elementId: script.elementId, prop: "radius", text: "24" }), "im_radius");
+    case 9:
+      return openRouterToolCall("menu_board_edit", edit(script, { kind: "add_text", frameId: "canvas", text: "Baked this morning", x: 40, y: 40, width: 400, height: 80 }), "im_text");
+    case 10:
+      return openRouterToolCall("menu_board_edit", edit(script, { kind: "set_layer", elementId: script.elementId, text: "front" }), "im_front");
+    case 11:
       return openRouterText("IM_DONE", "im_done");
     default:
       throw new Error(`Unexpected image model request ${script.steps}`);

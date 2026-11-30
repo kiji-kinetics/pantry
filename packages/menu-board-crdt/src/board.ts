@@ -225,6 +225,16 @@ export type MenuBoardElementProps =
       mediaId: string;
       altText: string;
       fit: MenuBoardImageFit;
+      /**
+       * How much of the image shows over what is under it, in whole per
+       * cent from 10 to 100, as text. Absent for an image that hides it.
+       */
+      opacity?: string;
+      /**
+       * The radius of the image's corners in whole board units, from 0 to
+       * 400, as text. Absent for square corners.
+       */
+      radius?: string;
     }>
   | Readonly<{
       /**
@@ -253,6 +263,16 @@ export function isMenuBoardMediaId(value: unknown): value is string {
 }
 
 /** Whether an image element's props are valid values. */
+const MENU_BOARD_IMAGE_OPACITY_LIMITS = { min: 10, max: 100 } as const;
+const MENU_BOARD_IMAGE_RADIUS_LIMIT = 400;
+
+function isWholeText(value: unknown, min: number, max: number): boolean {
+  if (typeof value !== "string" || !/^(0|[1-9][0-9]{0,2})$/u.test(value))
+    return false;
+  const number = Number(value);
+  return number >= min && number <= max;
+}
+
 export function isMenuBoardImageProps(
   props: Readonly<Record<string, unknown>>,
 ): boolean {
@@ -381,14 +401,17 @@ export const MENU_BOARD_OPTIONAL_PROPS: Readonly<
   order_qr: [],
   pickup_codes: [],
   text: [],
-  image: [],
+  image: ["opacity", "radius"],
   stack: [],
 };
 
 /** Whether `value` is a valid value of an optional prop. */
 export function isMenuBoardOptionalValue(key: string, value: unknown): boolean {
   return (key === "row" && isMenuBoardItemRow(value)) ||
-    (key === "look" && isMenuBoardProductLook(value));
+    (key === "look" && isMenuBoardProductLook(value)) ||
+    (key === "opacity" &&
+      isWholeText(value, MENU_BOARD_IMAGE_OPACITY_LIMITS.min, MENU_BOARD_IMAGE_OPACITY_LIMITS.max)) ||
+    (key === "radius" && isWholeText(value, 0, MENU_BOARD_IMAGE_RADIUS_LIMIT));
 }
 
 /**
@@ -794,6 +817,7 @@ export function menuBoardElementProps(
         itemId: element.itemId,
         label: element.label,
         note: element.note,
+        ...(element.look === undefined ? {} : { look: element.look }),
       };
     case "order_qr":
       return {
@@ -811,6 +835,8 @@ export function menuBoardElementProps(
         mediaId: element.mediaId,
         altText: element.altText,
         fit: element.fit,
+        ...(element.opacity === undefined ? {} : { opacity: element.opacity }),
+        ...(element.radius === undefined ? {} : { radius: element.radius }),
       };
     case "stack":
       return {

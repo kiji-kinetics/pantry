@@ -104,6 +104,45 @@ async (page) => {
   await drawer.getByRole("group", { name: "Fit" }).getByRole("button", { name: "Fit inside", exact: true }).click();
   await drawer.getByLabel("What the image shows").fill("Morning bake on the counter");
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
+
+  // 3b. The image is half see-through with round corners. A second image
+  // starts in front; "Send to back" and "Bring to front" change the order.
+  // "Use as background" fills the menu with the image, behind the other.
+  const look = (target) => target.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return `${style.opacity} ${style.borderTopLeftRadius}`;
+  });
+  await drawer.getByRole("group", { name: "Opacity" }).getByRole("button", { name: "50%", exact: true }).click();
+  await drawer.getByRole("group", { name: "Corners" }).getByRole("button", { name: "Rounded", exact: true }).click();
+  await until("the image is half see-through with round corners", () => look(images(page).first()), (value) => value === "0.5 24px");
+  const placed = page.locator(".menu-board-canvas-element.menu-board-element-image");
+  const firstId = await placed.first().getAttribute("data-element-id");
+  const layer = (id) => page.locator(`.menu-board-canvas-element[data-element-id="${id}"]`).evaluate((node) => Number(getComputedStyle(node).zIndex));
+  await panel.getByRole("button", { name: "Add Shelf of loaves to the menu", exact: true }).click();
+  await until("the second image shows on the menu", () => placed.count(), (count) => count === 2);
+  const ids = await placed.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-element-id")));
+  const secondId = ids.find((id) => id !== firstId);
+  check("a new image starts in front", (await layer(secondId)) > (await layer(firstId)), { first: await layer(firstId), second: await layer(secondId) });
+  await drawer.getByRole("button", { name: "Send to back", exact: true }).click();
+  await until("Send to back puts the second image behind", async () => (await layer(secondId)) < (await layer(firstId)), Boolean);
+  await drawer.getByRole("button", { name: "Bring to front", exact: true }).click();
+  await until("Bring to front puts it in front again", async () => (await layer(secondId)) > (await layer(firstId)), Boolean);
+  await drawer.getByRole("button", { name: "Use as background", exact: true }).click();
+  const box = (locator) => locator.boundingBox();
+  const board = page.locator(".menu-board-stage .menu-board-frame");
+  await until("the background image fills the menu", async () => {
+    const [image, whole] = [await box(page.locator(`.menu-board-canvas-element[data-element-id="${secondId}"]`)), await box(board)];
+    return image !== null && whole !== null && Math.abs(image.x - whole.x) <= 2 && Math.abs(image.y - whole.y) <= 2 &&
+      Math.abs(image.width - whole.width) <= 2 && Math.abs(image.height - whole.height) <= 2;
+  }, Boolean);
+  check("the background image is behind the first image", (await layer(secondId)) < (await layer(firstId)));
+  await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
+  await capture(page, "02b-background");
+  // The second image goes again; the first one is the selection as before.
+  await drawer.getByRole("button", { name: "Remove this element", exact: true }).click();
+  await until("one image stays on the menu", () => placed.count(), (count) => count === 1);
+  await page.locator(".menu-canvas-hit").first().click();
+  await drawer.waitFor();
   const otherContext = await page.context().browser().newContext();
   const other = await otherContext.newPage();
   await other.route("**/commerce/media", (route) => route.fulfill({
@@ -117,6 +156,8 @@ async (page) => {
   if (!otherSession.ok()) throw new Error("Session failed for Other");
   await other.goto(boardUrl);
   await until("the admin sees the image", () => images(other).count(), (count) => count === 1);
+  const otherFirst = other.locator(`.menu-board-canvas-element[data-element-id="${firstId}"] img.menu-board-image`);
+  await until("the admin sees the opacity and the corners", () => look(otherFirst), (value) => value === "0.5 24px");
   await until("the admin sees it fit inside", () => images(other).first().getAttribute("data-fit"), (fit) => fit === "contain");
   check("the admin sees the new alt text", (await images(other).first().getAttribute("alt")) === "Morning bake on the counter");
   await capture(page, "02-placed");
@@ -155,6 +196,7 @@ async (page) => {
   const tvImage = tv.locator(".menu-board img.menu-board-image");
   await tvImage.waitFor({ timeout: 30_000 });
   check("the TV image loads", await until("the TV image loads", () => imageLoaded(tvImage), Boolean));
+  check("the TV shows the opacity and the corners", (await look(tvImage)) === "0.5 24px", await look(tvImage));
   check("the TV reads the screen media route of this shop",
     tvReads.length > 0 && tvReads[0] === `/v1/screens/media/${encodeURIComponent(fixtures.organisationId)}/${BAKE.mediaId}`, tvReads);
   check("the TV image keeps its fit and alt text",

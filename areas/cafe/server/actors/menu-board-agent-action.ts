@@ -58,6 +58,7 @@ export function boardEditAction(
     case "move_element":
     case "move_in_stack":
     case "unstack":
+    case "set_layer":
       return action("move", [edit.elementId], null, null);
     case "set_text":
       return action("text", [edit.elementId], null, edit.prop);
@@ -67,6 +68,7 @@ export function boardEditAction(
     case "set_row":
     case "set_look":
     case "set_fit":
+    case "set_image_style":
     case "set_stack":
       return action("style", [edit.elementId], null, null);
     case "set_style":

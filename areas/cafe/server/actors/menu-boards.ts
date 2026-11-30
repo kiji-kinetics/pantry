@@ -16,6 +16,7 @@ import {
   MENU_BOARD_SCHEMA,
   MenuBoardDoc,
   isMenuBoardId,
+  isMenuBoardOptionalValue,
   isMenuBoardMediaId,
   isMenuBoardText,
   parseMenuBoardState,
@@ -196,6 +197,22 @@ export type MenuBoardEdit =
       kind: "set_fit";
       elementId: string;
       fit: MenuBoardImageFit;
+    }>
+  | Readonly<{
+      /**
+       * How much of an image shows over what is under it, or the radius of
+       * its corners. An empty value goes back to the default.
+       */
+      kind: "set_image_style";
+      elementId: string;
+      prop: "opacity" | "radius";
+      value: string;
+    }>
+  | Readonly<{
+      /** Puts a canvas element in front of the others, or behind them. */
+      kind: "set_layer";
+      elementId: string;
+      layer: "front" | "back";
     }>
   | Readonly<{
       kind: "move_element";
@@ -1475,6 +1492,8 @@ function boardEditTarget(edit: MenuBoardEdit): string {
     case "set_row":
     case "set_look":
     case "set_fit":
+    case "set_image_style":
+    case "set_layer":
     case "remove_element":
       return edit.elementId;
     default:
@@ -2120,6 +2139,55 @@ function boardEditUpdate(
         };
       update = document.updateElement(element.id, { fit: edit.fit });
       break;
+    case "set_image_style":
+      if (
+        element.kind !== "image" ||
+        (edit.value !== "" && !isMenuBoardOptionalValue(edit.prop, edit.value))
+      )
+        return { ok: false, error: { code: "menu_board_edit_invalid" } };
+      if ((element[edit.prop] ?? "") === edit.value)
+        return {
+          ok: true,
+          value: {
+            value: { elementId: element.id, before, after: before },
+            update: null,
+          },
+        };
+      update = document.updateElement(element.id, { [edit.prop]: edit.value });
+      break;
+    case "set_layer": {
+      if (element.placement.frameId !== "canvas")
+        return { ok: false, error: { code: "menu_board_edit_invalid" } };
+      // The canvas elements from the back to the front, with this one at
+      // its new end. Each element whose order changes is placed again.
+      const others = [...snapshot.elements, ...snapshot.unplaced]
+        .filter(
+          (other) =>
+            other.placement.frameId === "canvas" && other.id !== element.id,
+        )
+        .sort(
+          (first, second) =>
+            first.placement.order - second.placement.order ||
+            first.id.localeCompare(second.id),
+        );
+      const stacked =
+        edit.layer === "front" ? [...others, element] : [element, ...others];
+      const placements = stacked.flatMap((other, order) =>
+        other.placement.frameId === "canvas" && other.placement.order !== order
+          ? [{ elementId: other.id, placement: { ...other.placement, order } }]
+          : [],
+      );
+      if (placements.length === 0)
+        return {
+          ok: true,
+          value: {
+            value: { elementId: element.id, before, after: before },
+            update: null,
+          },
+        };
+      update = document.placeElements(placements);
+      break;
+    }
     case "place_on_canvas":
       if (!MENU_BOARD_LAYOUTS[snapshot.layout].canvas)
         return { ok: false, error: { code: "menu_board_edit_invalid" } };
