@@ -99,10 +99,12 @@ export default defineConfig({
       items.filter((item) => item.url.replace(/^\//, "") !== "404"),
   },
   head: [
+    ["link", { rel: "icon", href: "/brand/favicon.ico", sizes: "48x48" }],
     [
       "link",
-      { rel: "icon", href: "/brand/pantry-mark-dark-64.png", type: "image/png" },
+      { rel: "icon", href: "/brand/favicon.svg", type: "image/svg+xml" },
     ],
+    ["link", { rel: "apple-touch-icon", href: "/brand/apple-touch-icon.png" }],
     ["meta", { property: "og:site_name", content: "Purin Pantry docs" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { name: "twitter:card", content: "summary" }],
@@ -130,8 +132,8 @@ export default defineConfig({
   themeConfig: {
     siteTitle: "Purin Pantry docs",
     logo: {
-      light: "/brand/pantry-mark-dark-64.png",
-      dark: "/brand/pantry-mark-light-64.png",
+      light: "/brand/purin-mark.svg",
+      dark: "/brand/purin-icon.svg",
       alt: "Purin Pantry",
     },
     logoLink: siteOrigin,

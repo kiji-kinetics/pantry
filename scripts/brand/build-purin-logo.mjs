@@ -11,6 +11,8 @@
 //                                                      the icon for the pages that the Worker serves
 //         apps/portal/public/brand/favicon.*, apple-touch-icon.png
 //                                                      the Portal's browser tab and home screen icons
+//         apps/docs/src/public/brand/*                 the same icons, and the mark and the icon
+//                                                      for the docs site's logo and footer
 //
 // The PNG and ICO files need `sharp` (see icon-pack.mjs). If it is missing, run
 // with --no-png for the other files; the PNG and ICO files in the icon pack
@@ -30,6 +32,7 @@ const logoDir = path.join(root, "docs/brand/purin-logo");
 const packDir = path.join(logoDir, "icon-pack");
 const uiDir = path.join(root, "foundation/ui");
 const portalBrandDir = path.join(root, "apps/portal/public/brand");
+const docsBrandDir = path.join(root, "apps/docs/src/public/brand");
 const workerIconFile = path.join(
   root,
   "areas/integrations/server/control/routes/integrations/purin-icon.ts",
@@ -265,13 +268,32 @@ await writeIconPack({
   withPng,
 });
 
-/* ---------- Portal icons ---------- */
-// The Portal serves its own copy of the browser tab and home screen icons.
-// Without `sharp` the PNG and ICO files in the pack stay, so the copy works.
-for (const file of ["favicon.svg", "favicon.ico", "apple-touch-icon.png"]) {
-  const target = path.join(portalBrandDir, file);
-  await copyFile(path.join(packDir, file), target);
-  written.push(path.relative(root, target));
+/* ---------- Site files ---------- */
+// The Portal and the docs site serve their own copies from their public
+// folders. Without `sharp` the PNG and ICO files in the pack stay, so the
+// copies still work. The docs site shows the mark on a light theme and the
+// icon on a dark theme.
+const tabIcons = ["favicon.svg", "favicon.ico", "apple-touch-icon.png"].map(
+  (file) => path.join(packDir, file),
+);
+const siteCopies = [
+  { dir: portalBrandDir, files: tabIcons },
+  {
+    dir: docsBrandDir,
+    files: [
+      ...tabIcons,
+      path.join(logoDir, "purin-mark.svg"),
+      path.join(logoDir, "purin-icon.svg"),
+    ],
+  },
+];
+for (const { dir, files } of siteCopies) {
+  await mkdir(dir, { recursive: true });
+  for (const file of files) {
+    const target = path.join(dir, path.basename(file));
+    await copyFile(file, target);
+    written.push(path.relative(root, target));
+  }
 }
 
 /* ---------- Portal component data ---------- */

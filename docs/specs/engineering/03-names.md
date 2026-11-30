@@ -299,8 +299,8 @@ owner's first wake in production worked; no recording of real voices has scored 
 
 **The mark:** the Portal shows the Purin cat. `PantryMark` draws `PurinMark` on the light
 theme and `PurinIcon` on the dark theme, and the browser tab shows the cat favicon. The
-provider callback page shows the cat icon. The documentation site (`apps/docs`) still
-shows the goat mark (`pantry-mark-*`).
+provider callback page shows the cat icon. The documentation site (`apps/docs`) shows the
+cat mark on its light theme and the cat icon on its dark theme.
 
 **Stored names renamed in November 2026:** the preference area `bakeryos` is `kitchen`
 (a global D1 patch moves the rows of `user_preferences`), the home view version

@@ -13,13 +13,13 @@ const year = new Date().getFullYear();
         >
           <img
             class="pantry-docs-footer__mark pantry-docs-footer__mark--light"
-            src="/brand/pantry-mark-dark-64.png"
+            src="/brand/purin-mark.svg"
             alt=""
             aria-hidden="true"
           />
           <img
             class="pantry-docs-footer__mark pantry-docs-footer__mark--dark"
-            src="/brand/pantry-mark-light-64.png"
+            src="/brand/purin-icon.svg"
             alt=""
             aria-hidden="true"
           />

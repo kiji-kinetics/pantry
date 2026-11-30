@@ -14,7 +14,8 @@ The Portal shows the mark through `PantryMark` (see Components), and its
 browser tab shows the favicon of the icon pack. The page that the Worker shows
 after a provider sign-in shows the icon beside the name Purin Pantry
 (`areas/integrations/server/control/routes/integrations/provider-callback-page.ts`).
-The documentation site (`apps/docs`) still shows the goat mark.
+The documentation site (`apps/docs`) shows `purin-mark.svg` on its light theme
+and `purin-icon.svg` on its dark theme, with the same favicons.
 
 ## Files
 
@@ -130,8 +131,9 @@ The first command writes `paths.json`. It needs Pillow, numpy, scipy and
 contourpy. The second command writes every other file in this folder,
 `purin-mark-paths.ts` and `purin-mark.css` in `foundation/ui`, and
 `purin-icon.ts` for the Worker pages in
-`areas/integrations/server/control/routes/integrations`, and it copies the
-favicons and the home screen icon to `apps/portal/public/brand`. The Worker imports no
+`areas/integrations/server/control/routes/integrations`. It copies the
+favicons and the home screen icon to `apps/portal/public/brand`, and the same
+icons with the mark and the icon to `apps/docs/src/public/brand`. The Worker imports no
 Portal code, so it gets its own copy of the icon. The PNG and ICO files need
 `sharp`; with `--no-png`, the script writes the other files and keeps the PNG
 and ICO files as they are. After a change to `eyes.py`, run
