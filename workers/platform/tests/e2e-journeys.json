@@ -146,6 +146,7 @@
         "cobot-gateway",
         "costs-and-margins",
         "chat-costs-commands",
+        "costs-google-sheets-sync",
         "recipes",
         "production-plan-*",
         "schedule-runs",
