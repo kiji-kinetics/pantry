@@ -79,6 +79,9 @@ export function workspaceSidebarGroups(
         ),
         icon: workspaceNavigationIcon(entry.icon),
         status: entry === activeEntry ? "active" : "available",
+        // The label of an agent's navigation shows on the entry of the page
+        // that it opened (`surfaceCommandTarget`).
+        surfaceTarget: `nav:${entry === activeEntry && activePage !== null ? activePage : entry.pages[0]}`,
         attention: entryAttention(entry, attention),
       })),
     ),

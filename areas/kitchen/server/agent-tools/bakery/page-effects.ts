@@ -7,6 +7,7 @@ import type { HarnessTurnLease } from "@purin-labs/contracts";
 import {
   COSTS_VIEW_COMMANDS,
   PASTRY_BENCH_VIEW_COMMANDS,
+  PORTAL_NAVIGATION_COMMANDS,
   REGISTER_VIEW_COMMANDS,
 } from "@purin-labs/control-api";
 import {
@@ -21,8 +22,9 @@ import { installedBakerySurfaceCommands } from "./surface";
 /**
  * The surface commands that a Portal turn offers (Plan 87, D16): the Pantry
  * Kitchen commands and the Costs & margins view commands, to an owner or an
- * admin, whose browser may read the commands. A command checks the page when
- * it runs.
+ * admin, whose browser may read the commands. An operator gets the Register
+ * commands. Each role that may send a Portal chat message gets the
+ * navigation of the Portal frame. A command checks the page when it runs.
  */
 function authorizedBakerySurfaceCommands(
   authority: HarnessTurnLease["requestAuthority"],
@@ -34,10 +36,11 @@ function authorizedBakerySurfaceCommands(
       ...COSTS_VIEW_COMMANDS,
       ...PASTRY_BENCH_VIEW_COMMANDS,
       ...REGISTER_VIEW_COMMANDS,
+      ...PORTAL_NAVIGATION_COMMANDS,
     ];
   }
   if (authority.role === "operator") {
-    return [...REGISTER_VIEW_COMMANDS];
+    return [...REGISTER_VIEW_COMMANDS, ...PORTAL_NAVIGATION_COMMANDS];
   }
   return [];
 }

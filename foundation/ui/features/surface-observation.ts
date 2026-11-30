@@ -1,6 +1,9 @@
 import React from "react";
 import { useLocation } from "react-router";
 import {
+  PORTAL_PAGE_LABELS,
+  PORTAL_SURFACE,
+  isPortalRecordPage,
   parseSurfaceObservation,
   surfaceCommandTarget,
   surfaceObservationBytes,
@@ -9,6 +12,7 @@ import {
   type PortalPageViewSection,
   type PortalPageViewV1,
   type SurfaceArea,
+  type PortalNavigationCommand,
   type SurfaceObservationV2,
   type SurfaceRecord,
   type SurfaceSource,
@@ -18,6 +22,8 @@ import { showAgentLabel } from "./agent-surface-label";
 import {
   readPortalRoute,
   workspacePageDescriptor,
+  workspacePagePath,
+  workspaceResourcePath,
   type WorkspaceDetailPage,
 } from "../route";
 
@@ -330,6 +336,8 @@ export async function runPageCommand(
   organisationId: string,
   command: SurfacePageCommandV1,
 ): Promise<PageCommandResult> {
+  if (command.surface === PORTAL_SURFACE)
+    return openAgentPage(organisationId, command.command, command.agentLabel);
   const screen = onScreen;
   const source =
     screen === null ? null : viewSource(organisationId, screen.page);
@@ -414,4 +422,103 @@ function clip(label: string): string {
   return label.length <= RECORD_LABEL_LENGTH
     ? label
     : `${label.slice(0, RECORD_LABEL_LENGTH - 1)}…`;
+}
+
+/** The workspace of the Portal frame, and its way to open a page. */
+type AgentNavigator = Readonly<{
+  organisationHandle: string;
+  workspaceHandle: string;
+  open: (href: string) => void;
+}>;
+
+let agentNavigator: AgentNavigator | null = null;
+
+// A page opens in a few frames; a lazy page can take a second.
+const NAVIGATION_WAIT_MS = 5_000;
+const NAVIGATION_POLL_MS = 50;
+
+/**
+ * Lets the agent open the pages of the workspace as the person's own click
+ * on the navigation does. The Portal frame calls it once; with no workspace,
+ * the agent opens no page.
+ */
+export function useAgentNavigation(navigator: AgentNavigator | null): void {
+  // The opener follows the router location, so it registers after each
+  // render; the effect only sets a module value.
+  React.useEffect(registerAgentNavigator.bind(null, navigator));
+}
+
+function registerAgentNavigator(navigator: AgentNavigator | null): () => void {
+  agentNavigator = navigator;
+  return unregisterAgentNavigator.bind(null, navigator);
+}
+
+function unregisterAgentNavigator(navigator: AgentNavigator | null): void {
+  if (agentNavigator === navigator) agentNavigator = null;
+}
+
+/**
+ * Opens the page of an agent's navigation beside the chat, waits until it is
+ * on screen, shows the agent's label on its navigation entry, and answers
+ * with the page that the person now sees.
+ */
+async function openAgentPage(
+  organisationId: string,
+  command: PortalNavigationCommand,
+  agentLabel: string,
+): Promise<PageCommandResult> {
+  const navigator = agentNavigator;
+  if (navigator === null)
+    return {
+      kind: "unavailable",
+      message: "No Portal workspace is open in the person's browser.",
+    };
+  const { page, recordId } = command;
+  const { organisationHandle, workspaceHandle } = navigator;
+  if (recordId === undefined)
+    navigator.open(
+      workspacePagePath(organisationHandle, workspaceHandle, page),
+    );
+  else if (isPortalRecordPage(page))
+    navigator.open(
+      workspaceResourcePath(
+        organisationHandle,
+        workspaceHandle,
+        RECORD_KINDS[page],
+        recordId,
+      ),
+    );
+  else
+    return {
+      kind: "rejected",
+      message: `${PORTAL_PAGE_LABELS[page]} opens no record.`,
+    };
+  if (!(await pageOnScreen(page, recordId)))
+    return {
+      kind: "rejected",
+      message: `The Portal did not open ${PORTAL_PAGE_LABELS[page]}.`,
+    };
+  // The navigation entry of the new page renders in the next frame.
+  await new Promise(requestAnimationFrame);
+  showAgentLabel(surfaceCommandTarget(command), agentLabel);
+  const observation = captureSurfaceObservation(organisationId);
+  return observation === null
+    ? { kind: "rejected", message: "The page could not be captured." }
+    : { kind: "completed", observation };
+}
+
+async function pageOnScreen(
+  page: WorkspaceDetailPage,
+  recordId: string | undefined,
+): Promise<boolean> {
+  const deadline = Date.now() + NAVIGATION_WAIT_MS;
+  while (Date.now() < deadline) {
+    if (
+      onScreen?.page === page &&
+      (recordId === undefined || onScreen.record?.id === recordId)
+    )
+      return true;
+    await new Promise((resolve) => setTimeout(resolve, NAVIGATION_POLL_MS));
+  }
+  return false;
 }

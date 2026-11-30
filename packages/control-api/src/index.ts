@@ -29,6 +29,7 @@ export {
 } from "./surface-observation.ts";
 export * from "./slack-names.ts";
 export * from "./surface-command.ts";
+export * from "./portal-pages.ts";
 export * from "./case-screen-observations.ts";
 export * from "./screen-relevance.ts";
 export * from "./agent-permission-requests.ts";

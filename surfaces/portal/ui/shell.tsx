@@ -37,7 +37,10 @@ const PermissionRequestsDrawer = React.lazy(
 );
 import { ChatUnderlay, type WorkspaceChat } from "./features/chat/underlay";
 import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import { useSurfaceOnScreen } from "@purin-labs/ui/features/surface-observation";
+import {
+  useAgentNavigation,
+  useSurfaceOnScreen,
+} from "@purin-labs/ui/features/surface-observation";
 import {
   ConsoleSidebarToggle,
   ConsoleSidebarTooltip,
@@ -115,6 +118,16 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
     [pagePathname],
   );
   const openPage = useOpenPage(props.sidebar?.chatOpen ?? false);
+  // The agent opens a page as the person's click on the navigation does.
+  useAgentNavigation(
+    props.workspace === undefined
+      ? null
+      : {
+          organisationHandle: props.workspace.organisationHandle,
+          workspaceHandle: props.workspace.workspaceHandle,
+          open: openPage,
+        },
+  );
   const [chatFullscreen, setChatFullscreen] = React.useState(false);
   // Full-screen chat starts with the rail collapsed. Expanding it there does
   // not change the stored sidebar preference.

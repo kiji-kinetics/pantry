@@ -1,11 +1,11 @@
 import {
   COSTS_SURFACE,
   KITCHEN_SURFACE,
+  PORTAL_SURFACE,
   REGISTER_SURFACE,
   isConversationId,
   pageViewCommandSurface,
   type PageViewCommand,
-  type SurfaceObservationV2,
   type SurfacePageCommandV1,
 } from "@purin-labs/control-api";
 import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
@@ -22,11 +22,12 @@ import { requireLiveBakeryAuthority } from "./handlers";
 
 /**
  * Runs one Portal page view command in the person's browser (Plan 87 phase 4):
- * Costs & margins, the Kitchen Pie Pastry Bench and Café › Register. The
- * command goes only to a page that the person's current message carried, as
- * it was admitted: a chip that was off keeps the page out, and the command
- * names that page instance. It travels through the Kitchen outbox, with
- * its receipt, recovery and push signal.
+ * Costs & margins, the Kitchen Pie Pastry Bench, Café › Register and the
+ * navigation of the Portal frame. A page command goes only to a page that
+ * the person's current message carried, as it was admitted: a chip that was
+ * off keeps the page out, and the command names that page instance. A
+ * navigation goes to the frame of the chat's browser. Each travels through
+ * the Kitchen outbox, with its receipt, recovery and push signal.
  */
 export async function executePageViewForHarness(
   authority: {
@@ -45,12 +46,7 @@ export async function executePageViewForHarness(
   callId: string,
 ): Promise<unknown> {
   const surface = pageViewCommandSurface(command);
-  const pageName =
-    surface === COSTS_SURFACE
-      ? "Costs & margins"
-      : surface === REGISTER_SURFACE
-        ? "Café Register"
-        : "Kitchen Pastry Bench";
+  const pageName = PAGE_NAMES[surface];
   const requester = authority.lease.requestAuthority;
   if (
     requester.kind !== "control" ||
@@ -60,18 +56,20 @@ export async function executePageViewForHarness(
       `This request has no eligible browser. Open chat in the Portal to use ${pageName} commands.`,
     );
   const binding = authority.browserContext.binding;
-  const observation = await currentPageObservation(
-    authority.db,
-    authority.organisationId,
-    requester.userId,
-    binding.conversationId,
-    surface,
-  );
-  if (
-    observation === null ||
-    observation.instance === null ||
-    !observation.commands.includes(command.name)
-  )
+  // A navigation goes to the Portal frame, whatever page the message
+  // carried. Every other command needs the page of the person's message.
+  const target =
+    surface === PORTAL_SURFACE
+      ? null
+      : await currentPageTarget(
+          authority.db,
+          authority.organisationId,
+          requester.userId,
+          binding.conversationId,
+          surface,
+          command.name,
+        );
+  if (surface !== PORTAL_SURFACE && target === null)
     throw new BakeryContextRequestError(
       `The person's current message does not carry ${pageName}. Ask them to send it from the page with the screen chip on.`,
     );
@@ -81,47 +79,16 @@ export async function executePageViewForHarness(
     authority.organisationId,
     authority.lease,
     authority.accountAccess,
-    { allowOperator: surface === REGISTER_SURFACE },
+    {
+      allowOperator: surface === REGISTER_SURFACE || surface === PORTAL_SURFACE,
+    },
   );
-  const agentLabel = await authority.agentLabel();
-  const target = {
-    surfaceSessionId: observation.instance.surfaceSessionId,
-    epoch: observation.instance.epoch,
-  };
-  const pageCommand: SurfacePageCommandV1 =
-    command.name === "configure_pastry_bench" ||
-    command.name === "prepare_pastry_bench"
-      ? {
-          kind: "page_command",
-          schemaVersion: 1,
-          surface: KITCHEN_SURFACE,
-          binding,
-          target,
-          command,
-          agentLabel,
-        }
-      : command.name === "register_add_item" ||
-          command.name === "register_update_line" ||
-          command.name === "register_remove_line" ||
-          command.name === "register_clear_basket"
-        ? {
-            kind: "page_command",
-            schemaVersion: 1,
-            surface: REGISTER_SURFACE,
-            binding,
-            target,
-            command,
-            agentLabel,
-          }
-        : {
-            kind: "page_command",
-            schemaVersion: 1,
-            surface: COSTS_SURFACE,
-            binding,
-            target,
-            command,
-            agentLabel,
-          };
+  const pageCommand = surfacePageCommand(
+    command,
+    binding,
+    target,
+    await authority.agentLabel(),
+  );
   const dispatched = await dispatchBakerySurfaceEffect({
     db: authority.db,
     storage: authority.storage,
@@ -141,14 +108,61 @@ export async function executePageViewForHarness(
   };
 }
 
-/** The page observation of the person's current message, as admitted. */
-async function currentPageObservation(
+const PAGE_NAMES = {
+  [COSTS_SURFACE]: "Costs & margins",
+  [REGISTER_SURFACE]: "Café Register",
+  [KITCHEN_SURFACE]: "Kitchen Pastry Bench",
+  [PORTAL_SURFACE]: "Portal navigation",
+} as const;
+
+/** The page instance that a page command names. */
+type PageTarget = { readonly surfaceSessionId: string; readonly epoch: number };
+
+/** The page command of a view command, on the page that it names. */
+function surfacePageCommand(
+  command: PageViewCommand,
+  binding: SurfacePageCommandV1["binding"],
+  target: PageTarget | null,
+  agentLabel: string,
+): SurfacePageCommandV1 {
+  const base = {
+    kind: "page_command",
+    schemaVersion: 1,
+    binding,
+    agentLabel,
+  } as const;
+  if (command.name === "open_page")
+    return { ...base, surface: PORTAL_SURFACE, command };
+  if (target === null) throw new Error("A page command needs its page");
+  switch (command.name) {
+    case "configure_pastry_bench":
+    case "prepare_pastry_bench":
+      return { ...base, surface: KITCHEN_SURFACE, target, command };
+    case "register_add_item":
+    case "register_update_line":
+    case "register_remove_line":
+    case "register_clear_basket":
+      return { ...base, surface: REGISTER_SURFACE, target, command };
+    case "open_tab":
+    case "filter_category":
+    case "select_product":
+      return { ...base, surface: COSTS_SURFACE, target, command };
+  }
+}
+
+/**
+ * The page instance of the person's current message, as admitted, when it
+ * is the page of the command and lists the command.
+ */
+async function currentPageTarget(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   userId: string,
   conversationId: string,
-  surface: typeof COSTS_SURFACE | typeof KITCHEN_SURFACE | typeof REGISTER_SURFACE,
-): Promise<SurfaceObservationV2 | null> {
+  surface:
+    typeof COSTS_SURFACE | typeof KITCHEN_SURFACE | typeof REGISTER_SURFACE,
+  commandName: PageViewCommand["name"],
+): Promise<PageTarget | null> {
   if (!isConversationId(conversationId)) return null;
   const user = parseUserId(userId);
   if (!user.ok) return null;
@@ -163,5 +177,14 @@ async function currentPageObservation(
   );
   const observation =
     message?.kind === "user" ? message.surfaceObservation : undefined;
-  return observation?.surface === surface ? observation : null;
+  if (
+    observation?.surface !== surface ||
+    observation.instance === null ||
+    !observation.commands.includes(commandName)
+  )
+    return null;
+  return {
+    surfaceSessionId: observation.instance.surfaceSessionId,
+    epoch: observation.instance.epoch,
+  };
 }

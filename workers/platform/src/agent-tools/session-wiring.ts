@@ -68,7 +68,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
     });
     const commerce = commerceToolServices(turn, stage);
     // One executor runs the view commands of each page (Plan 87): Costs &
-    // margins, the Pastry Bench and Café › Register.
+    // margins, the Pastry Bench, Café › Register and the Portal navigation.
     const executePageViewCommand = pageViewCommandExecutor(turn);
     return {
       integrations: integrationToolServices(turn),
@@ -79,6 +79,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
         executeRegisterViewCommand: executePageViewCommand,
       },
       slack: slackToolServices(turn),
+      portal: { executePortalNavigation: executePageViewCommand },
       kitchen: kitchenToolServices(
         turn,
         stage,

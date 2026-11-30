@@ -670,3 +670,20 @@ async function readPageCommand(
   }
   return null;
 }
+
+/** How many page commands of the person's Organisation reached a browser. */
+export async function pageCommandCount(
+  person: Pick<Member, "organisationId">,
+): Promise<number> {
+  const scope = await requireOrganisationExecutionScope(
+    env,
+    person.organisationId,
+  );
+  const row = await scope.database
+    .prepare(
+      "SELECT COUNT(*) AS count FROM bakery_surface_effect_delivery WHERE organisation_id = ? AND json_extract(effect_json, '$.command.kind') = 'page_command'",
+    )
+    .bind(person.organisationId)
+    .first<{ count: number }>();
+  return row?.count ?? 0;
+}

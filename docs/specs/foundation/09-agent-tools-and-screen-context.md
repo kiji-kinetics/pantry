@@ -13,7 +13,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 122 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 123 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - The order of the list is the order of the model definitions. A Session pins the
@@ -24,7 +24,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 | Selection    | A turn offers the tool when                                                    | Tools in the list                                                                     |
 | ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
 | `capability` | The turn holds the capability. The call claims it                              | 72                                                                                    |
-| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 47: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4               |
+| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1 |
 | `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `pending_decisions_read` |
 | `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                              |
 
@@ -125,7 +125,7 @@ approval and the receipt of the person's own action on that page.
 | A read                 | The turn needs the capability and a read grant for the record type. With no grant, a direct call raises the Allow prompt                                                                                | `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`, `recipe_read`, `supplier_read`, `costs_read`, `commerce_entity_context`, `commerce_merchant_report`                                    |
 | A proposal             | The tool stages a governed action or a draft. A person approves or confirms it (FND-06)                                                                                                                 | `commerce_propose_action`, `commerce_propose_refund`, `commerce_propose_stock_action`, `commerce_propose_menu_publication`, `commerce_propose_plugin`, `commerce_propose_campaign_brief`, `configuration_propose` |
 | A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                    |
-| A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 47 surface tools                                                                                                                                                                                              |
+| A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 48 surface tools                                                                                                                                                                                              |
 
 - A step of a staff page has no approval card, as the person has none. The turn must
   also hold the read grant of the records of the page. A turn with no person cannot use
@@ -199,7 +199,15 @@ approval and the receipt of the person's own action on that page.
 | `costs`                             | `open_tab`, `filter_category`, `select_product`                                                                          | `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | Owner, admin           |
 | `workflow-simulator` (Pastry Bench) | `configure_pastry_bench`, `prepare_pastry_bench`                                                                         | `pastry_bench_configure`, `pastry_bench_prepare`                                 | Owner, admin           |
 | `register`                          | `register_add_item`, `register_update_line`, `register_remove_line`, `register_clear_basket`                             | Four tools with the same names                                                   | Owner, admin, operator |
+| `portal` (the Portal frame)         | `open_page`                                                                                                              | `portal_open_page`                                                               | Owner, admin, operator |
 
+- `portal_open_page` opens a Portal page beside the chat, as the person's click on the
+  navigation does: any page of the workspace but the chat, or one product, order or
+  supplier by its id. The command names no page instance. It goes to the frame of the
+  chat's browser, whatever page the message carried, also with the chip off. The frame
+  waits until the page is on screen and answers with its observation. The Session
+  refuses a receipt that names another page or another record. The label shows on the
+  sidebar entry of the page. The page reads with the person's own access.
 - A page command saves nothing and moves no money. It changes the page in the person's
   browser, as the person's own clicks do. A save stays a tool with its own receipt or
   approval. In Kitchen, the person confirms a save on the page.
@@ -340,6 +348,7 @@ proposal tool only stages its proposal. A person approves or confirms it (FND-06
 | Agent: take a step of a staff page, with the capability                   | No     | Yes, also from Slack                                                   | Yes             |
 | Agent: get the Kitchen, Costs and Pastry Bench commands, in a Portal turn | No     | No                                                                     | Yes             |
 | Agent: get the Register commands, in a Portal turn                        | No     | Yes, the only page commands                                            | Yes             |
+| Agent: open a Portal page beside the chat, in a Portal turn               | No     | Yes                                                                    | Yes             |
 | Read the effects that wait, and post a receipt                            | No     | Yes                                                                    | Yes             |
 | Read a Portal chat                                                        | No     | Their own private chat from Café › Register                            | Yes             |
 | Get a relevance suggestion. Read On screen                                | No     | No                                                                     | Yes             |
@@ -442,6 +451,7 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   tool list in `actors/harness-tool-catalog.ts` and a view on Costs & margins only.
 - E2E journeys in `workers/platform/tests/e2e/`. The screen: `chat-page-view.test.ts`,
   `chat-kitchen-observation.test.ts`, `chat-costs-commands.test.ts`,
+  `chat-portal-navigation.test.ts`,
   `chat-pastry-bench.test.ts`, `chat-screen-relevance.test.ts`,
   `chat-screen-knowledge.test.ts`, `portal-chat-finalization.test.ts` (the push
   signal) and `bakery-surface-quarantine.test.ts`. The tools:

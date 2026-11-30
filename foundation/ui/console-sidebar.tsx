@@ -44,6 +44,8 @@ type ConsoleSidebarNavigationItem = {
   readonly to: string;
   readonly icon: ConsoleSidebarIcon;
   readonly status: "active" | "available" | "disabled";
+  /** Where an agent's label shows when the agent opens this entry's page. */
+  readonly surfaceTarget?: string;
   /**
    * What waits behind this entry, when something does: the number beside
    * the label, and the words that say what it counts.
@@ -184,6 +186,7 @@ function renderNavigationItem(
           href={resolved.href}
           onClick={handleNavigationClick.bind(null, item, resolved, onNavigate)}
           aria-current={item.status === "active" ? "page" : undefined}
+          data-surface-target={item.surfaceTarget}
           aria-disabled={disabled || undefined}
           aria-label={
             attention === undefined

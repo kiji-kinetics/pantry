@@ -1,5 +1,7 @@
 import {
   COSTS_SURFACE,
+  PORTAL_PAGE_LABELS,
+  PORTAL_SURFACE,
   REGISTER_SURFACE,
   type PageViewCommand,
   type SurfacePageCommandV1,
@@ -12,6 +14,7 @@ import {
 export function pageCommandDestination(command: SurfacePageCommandV1): string {
   if (command.surface === COSTS_SURFACE) return "Costs & margins";
   if (command.surface === REGISTER_SURFACE) return "Café Register";
+  if (command.surface === PORTAL_SURFACE) return "Portal";
   return "Kitchen";
 }
 
@@ -37,6 +40,7 @@ const PAGE_ACTIONS: Readonly<Record<PageViewCommand["name"], string>> = {
   register_update_line: "Update Register basket quantity",
   register_remove_line: "Remove line from Register basket",
   register_clear_basket: "Clear Register basket",
+  open_page: "Open page",
 };
 
 const TAB_NAMES = {
@@ -77,5 +81,9 @@ function pageObject(command: PageViewCommand): string {
       return command.lineKey;
     case "register_clear_basket":
       return "All staged items";
+    case "open_page":
+      return command.recordId === undefined
+        ? PORTAL_PAGE_LABELS[command.page]
+        : `${PORTAL_PAGE_LABELS[command.page]} › ${command.recordId}`;
   }
 }
