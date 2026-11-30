@@ -28,6 +28,7 @@ import {
 } from "@purin-labs/area-cafe/server/agent-tools/commerce/order-queue";
 import { paymentsRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/payments";
 import { salesRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/sales";
+import { bankPayoutsRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/bank-payouts";
 import {
   commerceActionProposal,
   configurationProposal,
@@ -144,6 +145,7 @@ export const TOOLS = [
   orderQueueRead,
   paymentsRead,
   salesRead,
+  bankPayoutsRead,
   orderQueueAdvance,
   soldOutRead,
   soldOutMark,

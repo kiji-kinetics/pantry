@@ -4,7 +4,7 @@
       "merges": 16
     },
     "foundation-misfit": {
-      "links": 9,
+      "links": 10,
       "names": 33
     },
     "table-read": {
@@ -42,7 +42,7 @@
         "links foundation/connections": 5,
         "links foundation/control": 1,
         "links foundation/conversation": 1,
-        "links foundation/ui": 2,
+        "links foundation/ui": 3,
         "names foundation/agent": 11,
         "names foundation/authority": 8,
         "names foundation/collaboration": 1,

@@ -55,9 +55,9 @@ type HomeLinks = Readonly<{
 /**
  * The blocks of Today that an area owns. The page table loads each one, so
  * this page imports no area code. `bake`, `order` and `pack` are the rows of
- * the To do list (`WorkRows`); `sales`, `counter`, `stock` and `money` are
- * the cards of the board. `frame` goes around them all: it holds the reads
- * that two blocks share.
+ * the To do list (`WorkRows`); `sales`, `counter`, `stock`, `money`, `mix`
+ * and `hours` are the cards of the board. `frame` goes around them all: it
+ * holds the reads that two blocks share.
  */
 export type TodayBlocks = Readonly<{
   frame: (content: React.ReactNode) => React.ReactNode;
@@ -68,6 +68,8 @@ export type TodayBlocks = Readonly<{
   counter: React.ReactNode;
   stock: React.ReactNode;
   money: React.ReactNode;
+  mix: React.ReactNode;
+  hours: React.ReactNode;
 }>;
 
 /**
@@ -437,6 +439,8 @@ function HomeReady(props: {
         {blocks.counter}
         {blocks.stock}
         {blocks.money}
+        {blocks.mix}
+        {blocks.hours}
       </div>
       {renderHomeSources(snapshot.sourceObservations)}
     </div>,

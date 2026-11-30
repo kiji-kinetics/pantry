@@ -1,6 +1,7 @@
 import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
 import { isSystemCommerceEntity } from "@purin-labs/commerce-contracts";
 import type {
+  BankPayoutsReadRequest,
   PaymentsReadRequest,
 } from "./services";
 import type {
@@ -43,6 +44,10 @@ import {
   type PaymentsToolRead,
 } from "../../payments-read";
 import { presentSales, type SalesToolRead } from "../../sales-read";
+import {
+  presentBankPayouts,
+  type BankPayoutsToolRead,
+} from "../../bank-payouts-read";
 import type { OrderQueueChange } from "@purin-labs/control-api";
 import { cafeServices } from "@purin-labs/area-cafe-contract/server/cafe-services";
 import {
@@ -513,8 +518,8 @@ export async function readPaymentsForEmbeddedHarness(
 }
 
 /**
- * The sales of a window, from the same orders as the Sales today card of
- * Today and the Orders page read.
+ * The sales of a window, from the same read as the Sales today and Busy hours
+ * cards of Today.
  */
 export async function readSalesForEmbeddedHarness(
   context: SessionToolContext,
@@ -530,22 +535,66 @@ export async function readSalesForEmbeddedHarness(
     "sales",
   );
   await requireSessionExecution(execution, lease);
-  const times = await work.context.client.readOrderTimes(
+  const timeline = await work.context.client.readSalesTimeline(
     work.context.merchantId,
     request,
   );
   await requireSessionExecution(execution, lease);
-  if (!times.ok) {
+  if (!timeline.ok) {
     throw new Error("sales unavailable");
   }
-  const value = presentSales(times.value);
+  const value = presentSales(timeline.value);
   await admitCommerceReadObservation(
     storage,
     lease,
     work.prepared,
     value,
-    Number(times.value.merchantRevision),
+    Number(timeline.value.merchantRevision),
     "sales",
+  );
+  return value;
+}
+
+/**
+ * The bank payouts of a window, from the same read as the Payouts page and
+ * the Money card of Today. The commerce engine asks Stripe and Square at the
+ * call.
+ */
+export async function readBankPayoutsForEmbeddedHarness(
+  context: SessionToolContext,
+  request: BankPayoutsReadRequest,
+): Promise<BankPayoutsToolRead> {
+  const { env, storage, execution, lease, assignment } = context;
+  const work = await prepareStaffPageWork(
+    env,
+    execution,
+    lease,
+    assignment,
+    "order",
+    "bank payouts",
+  );
+  await requireSessionExecution(execution, lease);
+  const payouts = await work.context.client.readBankPayouts(
+    work.context.merchantId,
+    request,
+  );
+  await requireSessionExecution(execution, lease);
+  // An engine with no payment provider gives no revision to record.
+  if (!payouts.ok || payouts.value.merchantRevision === undefined) {
+    throw new Error("bank payouts unavailable");
+  }
+  const value = presentBankPayouts({
+    sources: payouts.value.sources,
+    truncated: payouts.value.truncated,
+    payouts: payouts.value.payouts,
+  });
+  await admitCommerceReadObservation(
+    storage,
+    lease,
+    work.prepared,
+    value,
+    Number(payouts.value.merchantRevision),
+    "bank payouts",
   );
   return value;
 }

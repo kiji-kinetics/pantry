@@ -37,11 +37,14 @@ import {
   TerminalOperationsPanel,
   TodayBakeBoard,
   TodayBakes,
+  TodayBusyHours,
   TodayCounter,
   TodayInventory,
   TodayMoney,
   TodayOrders,
+  TodayProductMix,
   TodaySales,
+  TodaySalesRead,
   TodayStock,
   TodayStockCard,
   VaultRoute,
@@ -699,7 +702,7 @@ function renderSupplierPayouts(
 /**
  * The blocks of Today that an area owns, each with the addresses of the pages
  * that it opens. Each block loads by itself, so a slow one holds no other
- * block; the frame holds the two reads that a row source and a card share.
+ * block; the frame holds the reads that two blocks share.
  */
 function todayBlocks(page: PageContext): TodayBlocks {
   const { state } = page;
@@ -717,7 +720,9 @@ function todayBlocks(page: PageContext): TodayBlocks {
         <ProductPhotosProvider organisationId={organisationId}>
           <TodayBakeBoard organisationId={organisationId}>
             <TodayInventory organisationId={organisationId}>
-              {content}
+              <TodaySalesRead organisationId={organisationId}>
+                {content}
+              </TodaySalesRead>
             </TodayInventory>
           </TodayBakeBoard>
         </ProductPhotosProvider>
@@ -738,7 +743,17 @@ function todayBlocks(page: PageContext): TodayBlocks {
     ),
     sales: (
       <React.Suspense fallback={null}>
-        <TodaySales organisationId={organisationId} />
+        <TodaySales />
+      </React.Suspense>
+    ),
+    mix: (
+      <React.Suspense fallback={null}>
+        <TodayProductMix organisationId={organisationId} />
+      </React.Suspense>
+    ),
+    hours: (
+      <React.Suspense fallback={null}>
+        <TodayBusyHours />
       </React.Suspense>
     ),
     counter: (

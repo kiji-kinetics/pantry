@@ -664,6 +664,10 @@ export {
   type CommerceOrderTimesV1,
 } from "@purin-labs/commerce-contracts/records/api-order-times";
 export {
+  type CommerceSalesBucketV1,
+  type CommerceSalesTimelineV1,
+} from "@purin-labs/commerce-contracts/records/api-sales-timeline";
+export {
   type CommerceBankPayoutSourceV1,
   type CommerceBankPayoutV1,
   type CommerceBankPayoutsV1,

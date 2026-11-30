@@ -33,8 +33,17 @@ export const TodayStockCard = React.lazy(async () => ({
   default: (await loadTodayStock()).TodayStockCard,
 }));
 export const TodayOrders = React.lazy(loadTodayOrders);
-export const TodaySales = React.lazy(loadTodaySales);
+export const TodaySalesRead = React.lazy(async () => ({
+  default: (await loadTodaySales()).TodaySalesRead,
+}));
+export const TodaySales = React.lazy(async () => ({
+  default: (await loadTodaySales()).TodaySales,
+}));
+export const TodayBusyHours = React.lazy(async () => ({
+  default: (await loadTodaySales()).TodayBusyHours,
+}));
 export const TodayMoney = React.lazy(loadTodayMoney);
+export const TodayProductMix = React.lazy(loadTodayProductMix);
 export const CommerceEntityPlaneRoute = React.lazy(
   loadCommerceEntityPlaneRoute,
 );
@@ -73,6 +82,7 @@ export function startWorkspacePageCode(page: WorkspaceDetailPage): void {
       loadTodayOrders().catch(ignoreFailedPageCode);
       loadTodaySales().catch(ignoreFailedPageCode);
       loadTodayMoney().catch(ignoreFailedPageCode);
+      loadTodayProductMix().catch(ignoreFailedPageCode);
       loadIntegrationsRoute().catch(ignoreFailedPageCode);
       return;
     case "integrations":
@@ -165,10 +175,14 @@ async function loadTodayOrders() {
   return { default: TodayOrders };
 }
 
-async function loadTodaySales() {
-  const { TodaySales } =
-    await import("@purin-labs/area-commerce/ui/features/commerce/today-sales");
-  return { default: TodaySales };
+function loadTodaySales() {
+  return import("@purin-labs/area-commerce/ui/features/commerce/today-sales");
+}
+
+async function loadTodayProductMix() {
+  const { TodayProductMix } =
+    await import("@purin-labs/area-commerce/ui/features/commerce/today-mix");
+  return { default: TodayProductMix };
 }
 
 async function loadTodayMoney() {

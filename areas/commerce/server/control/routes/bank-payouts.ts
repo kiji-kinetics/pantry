@@ -4,6 +4,7 @@ import type { Env } from "@purin-labs/kernel/env";
 import { resolveMerchantControlContext } from "@purin-labs/area-commerce-contract/server/merchant-control";
 import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
 import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import { bankPayoutWindow } from "../../bank-payouts-read";
 
 /**
  * The money that Stripe and Square send to the shop's bank. Commerce holds
@@ -15,10 +16,6 @@ export type BankPayoutsControlRoute = Readonly<{
   organisationIdRaw: string;
 }>;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** The longest local month, in calendar days and with one day to spare. */
-const MAX_WINDOW_DAYS = 32;
-
 export function matchBankPayoutsControlRoute(
   pathname: string,
 ): BankPayoutsControlRoute | null {
@@ -29,12 +26,6 @@ export function matchBankPayoutsControlRoute(
   return route === null
     ? null
     : { kind: "bankPayouts", organisationIdRaw: route[1] ?? "" };
-}
-
-function dayStart(day: string | null): number | null {
-  if (day === null || !/^\d{4}-\d{2}-\d{2}$/u.test(day)) return null;
-  const at = Date.parse(`${day}T00:00:00.000Z`);
-  return Number.isNaN(at) ? null : at;
 }
 
 export async function handleBankPayoutsControlRoute(
@@ -52,25 +43,11 @@ export async function handleBankPayoutsControlRoute(
   );
   if (!authorized.ok) return authorized.response;
   const query = new URL(request.url).searchParams;
-  const start = query.get("from");
-  const end = query.get("to");
-  const from = dayStart(start);
-  const to = dayStart(end);
-  if (
-    start === null ||
-    end === null ||
-    from === null ||
-    to === null ||
-    from >= to ||
-    to - from > MAX_WINDOW_DAYS * DAY_MS
-  )
-    return controlError("bank_payouts_window_invalid", 422);
+  const days = bankPayoutWindow(query.get("from"), query.get("to"));
+  if (days === null) return controlError("bank_payouts_window_invalid", 422);
   const context = await resolveMerchantControlContext(env, authorized);
   if (context instanceof Response) return context;
-  const read = await context.client.readBankPayouts(context.merchantId, {
-    start,
-    end,
-  });
+  const read = await context.client.readBankPayouts(context.merchantId, days);
   if (!read.ok) return controlError("commerce_unavailable", 503);
   const window: BankPayoutsWindow = {
     sources: read.value.sources,

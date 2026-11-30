@@ -1,16 +1,18 @@
 /**
  * The sales of a window, as the Sales today card of Today counts them: an
- * order that is not cancelled is a sale, at the time the buyer placed it.
+ * order that is not cancelled is a sale, at the time the buyer placed it. The
+ * commerce engine adds the orders for each half hour; this adds the totals.
  */
 
 type Money = Readonly<{ currency: string; amountMinor: number }>;
 
-type SalesHour = Readonly<{
-  /** The start of the hour, as a UTC instant. */
-  hourStart: string;
+/** What the engine answers for one half hour and one currency. */
+type SalesBucket = Readonly<{
+  start: string;
+  currency: string;
   orders: number;
-  /** What the orders of the hour took, one total for each currency. */
-  sales: readonly Money[];
+  onlineOrders: number;
+  amountMinor: number;
 }>;
 
 export type SalesToolRead = Readonly<{
@@ -18,75 +20,59 @@ export type SalesToolRead = Readonly<{
   truncated: boolean;
   summary: Readonly<{
     orders: number;
-    cancelledOrders: number;
     ordersByChannel: Readonly<{ counter: number; online: number }>;
     /** What the orders took, one total for each currency. */
     sales: readonly Money[];
   }>;
-  /** The hours with a sale, in the order of time. */
-  hours: readonly SalesHour[];
+  bucketMinutes: number;
+  /** The half hours with a sale, in the order of time. */
+  buckets: readonly Readonly<{
+    /** The start of the half hour, as a UTC instant. */
+    start: string;
+    orders: number;
+    /** What the orders of the half hour took, one total for each currency. */
+    sales: readonly Money[];
+  }>[];
 }>;
 
-/** What the read needs of one order of the window. */
-type OrderOfWindow = Readonly<{
-  channel: "online" | "counter";
-  amount: Money;
-  placedAt: string;
-  stage: "preparing" | "ready" | "finished" | "cancelled";
-}>;
-
-const HOUR_MS = 60 * 60 * 1000;
-
-function totals(byCurrency: ReadonlyMap<string, number>): readonly Money[] {
-  return [...byCurrency].map(([currency, amountMinor]) => ({
-    currency,
-    amountMinor,
-  }));
-}
-
-function add(byCurrency: Map<string, number>, money: Money): void {
-  byCurrency.set(
-    money.currency,
-    (byCurrency.get(money.currency) ?? 0) + money.amountMinor,
-  );
-}
-
-/** The sales of a window of orders, with a total for each hour. */
+/** The sales of a window, with the totals of the whole window. */
 export function presentSales(
-  window: Readonly<{ truncated: boolean; orders: readonly OrderOfWindow[] }>,
+  timeline: Readonly<{
+    truncated: boolean;
+    bucketMinutes: number;
+    buckets: readonly SalesBucket[];
+  }>,
 ): SalesToolRead {
   const all = new Map<string, number>();
-  const hours = new Map<
-    number,
-    { orders: number; sales: Map<string, number> }
-  >();
-  const ordersByChannel = { counter: 0, online: 0 };
-  let cancelledOrders = 0;
+  const byStart = new Map<string, { orders: number; sales: Money[] }>();
   let orders = 0;
-  for (const order of window.orders) {
-    if (order.stage === "cancelled") {
-      cancelledOrders += 1;
-      continue;
-    }
-    orders += 1;
-    ordersByChannel[order.channel] += 1;
-    add(all, order.amount);
-    const hourStart =
-      Math.floor(Date.parse(order.placedAt) / HOUR_MS) * HOUR_MS;
-    const hour = hours.get(hourStart) ?? { orders: 0, sales: new Map() };
-    hour.orders += 1;
-    add(hour.sales, order.amount);
-    hours.set(hourStart, hour);
+  let online = 0;
+  for (const bucket of timeline.buckets) {
+    orders += bucket.orders;
+    online += bucket.onlineOrders;
+    all.set(
+      bucket.currency,
+      (all.get(bucket.currency) ?? 0) + bucket.amountMinor,
+    );
+    const half = byStart.get(bucket.start) ?? { orders: 0, sales: [] };
+    half.orders += bucket.orders;
+    half.sales.push({
+      currency: bucket.currency,
+      amountMinor: bucket.amountMinor,
+    });
+    byStart.set(bucket.start, half);
   }
   return {
-    truncated: window.truncated,
-    summary: { orders, cancelledOrders, ordersByChannel, sales: totals(all) },
-    hours: [...hours]
-      .sort(([left], [right]) => left - right)
-      .map(([hourStart, hour]) => ({
-        hourStart: new Date(hourStart).toISOString(),
-        orders: hour.orders,
-        sales: totals(hour.sales),
+    truncated: timeline.truncated,
+    summary: {
+      orders,
+      ordersByChannel: { counter: orders - online, online },
+      sales: [...all].map(([currency, amountMinor]) => ({
+        currency,
+        amountMinor,
       })),
+    },
+    bucketMinutes: timeline.bucketMinutes,
+    buckets: [...byStart].map(([start, half]) => ({ start, ...half })),
   };
 }

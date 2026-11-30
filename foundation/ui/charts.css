@@ -111,6 +111,11 @@
   font-size: 11px;
 }
 
+.pantry-chart-tick-strong {
+  fill: var(--ink);
+  font-weight: 500;
+}
+
 .pantry-chart-mark {
   fill: var(--ink);
   font-size: 12px;
@@ -289,6 +294,37 @@
 .pantry-day-bars [data-today="true"] .pantry-day-bars-day {
   color: var(--ink);
   font-weight: 500;
+}
+
+/* ----- mix chart ----- */
+.pantry-mix-tile[data-shade="0"] {
+  fill: var(--pantry-accent);
+}
+
+.pantry-mix-tile[data-shade="1"] {
+  fill: color-mix(in oklab, var(--pantry-accent) 45%, var(--paper));
+}
+
+.pantry-mix-tile[data-shade="2"] {
+  fill: var(--pantry-chart-track);
+}
+
+.pantry-mix-label {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pantry-mix-value {
+  fill: var(--ink);
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+/* The accent is a mid tone in each theme, so its text is always dark. */
+.pantry-mix-label[data-shade="0"],
+.pantry-mix-value[data-shade="0"] {
+  fill: oklch(0.22 0.03 60);
 }
 
 @media (max-width: 720px) {

@@ -298,6 +298,10 @@ that the page calculated and reads nothing.
 - `ShareBar` is the parts of one whole as one bar, with their names below; the
   `accent` part is the one that the bar is about.
 - `DayBars` is one bar for each day of a week.
+- `MixChart` is the parts of one whole as tiles, each with the size of its
+  value; a tile that is too small for its words shows none.
+- `HeatGrid` is a grid of shares, one cell for each row and column, with a
+  frame around one cell.
 
 Say each fact of a chart in words beside it, at the size of the text. Do not
 add a second chart library; build a new chart in `charts.tsx` on visx.

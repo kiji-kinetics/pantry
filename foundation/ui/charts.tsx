@@ -3,8 +3,9 @@ import { curveMonotoneX } from "@visx/curve";
 import { LinearGradient } from "@visx/gradient";
 import { GridRows } from "@visx/grid";
 import { Group } from "@visx/group";
+import { Treemap, hierarchy, treemapSquarify } from "@visx/hierarchy";
 import { ParentSize } from "@visx/responsive";
-import { scaleLinear } from "@visx/scale";
+import { scaleBand, scaleLinear } from "@visx/scale";
 import { Arc, AreaClosed, LinePath } from "@visx/shape";
 import { Threshold } from "@visx/threshold";
 import React from "react";
@@ -484,5 +485,225 @@ export function DayBars(
         </li>
       ))}
     </ol>
+  );
+}
+
+/**
+ * A grid of shares, one cell for each row and column: how busy each hour of
+ * each weekday is. A darker cell is a larger share. `mark` frames one cell,
+ * for example the hour of now.
+ */
+export function HeatGrid(
+  props: Readonly<{
+    height: number;
+    rows: readonly Readonly<{ label: string; strong: boolean }>[];
+    columns: readonly string[];
+    /** One list for each row, with a share from 0 to 1 for each column. */
+    shares: readonly (readonly number[])[];
+    mark: Readonly<{ row: number; column: number }> | null;
+    /** What the grid shows, for a screen reader. */
+    label: string;
+  }>,
+): React.ReactNode {
+  const { rows, columns, shares, height } = props;
+  return (
+    <Sized height={height}>
+      {(width) => {
+        const gutter = 36;
+        const x = scaleBand({
+          domain: columns.map((_, index) => index),
+          range: [gutter, width],
+          padding: 0.1,
+        });
+        const y = scaleBand({
+          domain: rows.map((_, index) => index),
+          range: [0, height - 18],
+          padding: 0.14,
+        });
+        // A label of a column needs about 44 pixels.
+        const every = Math.max(1, Math.ceil(44 / Math.max(1, x.step())));
+        const marked =
+          props.mark === null
+            ? null
+            : { x: x(props.mark.column), y: y(props.mark.row) };
+        return (
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-label={props.label}
+          >
+            {rows.map((row, rowIndex) => (
+              <Group key={row.label}>
+                <text
+                  className={
+                    row.strong
+                      ? "pantry-chart-tick pantry-chart-tick-strong"
+                      : "pantry-chart-tick"
+                  }
+                  x={0}
+                  y={(y(rowIndex) ?? 0) + y.bandwidth() / 2 + 4}
+                >
+                  {row.label}
+                </text>
+                {columns.map((column, columnIndex) => (
+                  <rect
+                    key={column}
+                    x={x(columnIndex)}
+                    y={y(rowIndex)}
+                    width={x.bandwidth()}
+                    height={y.bandwidth()}
+                    rx={4}
+                    style={{
+                      fill: `color-mix(in oklab, var(--pantry-accent) ${Math.round(
+                        Math.max(
+                          0,
+                          Math.min(1, shares[rowIndex]?.[columnIndex] ?? 0),
+                        ) **
+                          1.2 *
+                          100,
+                      )}%, var(--pantry-chart-track))`,
+                    }}
+                  />
+                ))}
+              </Group>
+            ))}
+            {marked === null ||
+            marked.x === undefined ||
+            marked.y === undefined ? null : (
+              <rect
+                x={marked.x - 2}
+                y={marked.y - 2}
+                width={x.bandwidth() + 4}
+                height={y.bandwidth() + 4}
+                rx={6}
+                fill="none"
+                stroke="var(--ink)"
+                strokeWidth={1.5}
+              />
+            )}
+            {columns.map((column, index) =>
+              index % every === 0 ? (
+                <text
+                  key={column}
+                  className="pantry-chart-tick"
+                  x={(x(index) ?? 0) + x.bandwidth() / 2}
+                  y={height - 3}
+                  textAnchor="middle"
+                >
+                  {column}
+                </text>
+              ) : null,
+            )}
+          </svg>
+        );
+      }}
+    </Sized>
+  );
+}
+
+/** One tile of a `MixChart`. */
+export type MixPart = Readonly<{
+  label: string;
+  value: number;
+  /** The words of the value below the label: "31 sold". */
+  text: string;
+}>;
+
+type MixNode = Readonly<{
+  part: MixPart | null;
+  rank: number;
+  children: readonly MixNode[];
+}>;
+
+/**
+ * The parts of one whole as tiles, each with the size of its value: what the
+ * shop sold, by product. The largest parts have the accent color. A tile
+ * that is too small for its words shows none; the page says the facts.
+ */
+export function MixChart(
+  props: Readonly<{
+    height: number;
+    /** The parts, the largest first. */
+    parts: readonly MixPart[];
+    label: string;
+  }>,
+): React.ReactNode {
+  const { parts, height } = props;
+  const root = React.useMemo(
+    () =>
+      hierarchy<MixNode>(
+        {
+          part: null,
+          rank: 0,
+          children: parts.map((part, rank) => ({ part, rank, children: [] })),
+        },
+        (node) => [...node.children],
+      ).sum((node) => node.part?.value ?? 0),
+    [parts],
+  );
+  return (
+    <Sized height={height}>
+      {(width) => (
+        <svg width={width} height={height} role="img" aria-label={props.label}>
+          <Treemap<MixNode>
+            root={root}
+            size={[width, height]}
+            tile={treemapSquarify}
+            round
+            paddingInner={3}
+          >
+            {(tree) =>
+              tree.leaves().map((leaf) => {
+                const { part, rank } = leaf.data;
+                if (part === null) return null;
+                const tileWidth = leaf.x1 - leaf.x0;
+                const tileHeight = leaf.y1 - leaf.y0;
+                const shade = rank < 2 ? 0 : rank < 5 ? 1 : 2;
+                // A character of the label needs about 6.5 pixels; a label
+                // that is too long ends in an ellipsis.
+                const room = Math.floor((tileWidth - 20) / 6.5);
+                const fits = tileHeight > 40 && room >= 5;
+                const name =
+                  part.label.length <= room
+                    ? part.label
+                    : `${part.label.slice(0, room - 1).trimEnd()}…`;
+                return (
+                  <Group key={part.label} left={leaf.x0} top={leaf.y0}>
+                    <rect
+                      className="pantry-mix-tile"
+                      data-shade={shade}
+                      width={tileWidth}
+                      height={tileHeight}
+                      rx={7}
+                    />
+                    {fits ? (
+                      <>
+                        <text
+                          className="pantry-mix-label"
+                          data-shade={shade}
+                          x={10}
+                          y={20}
+                        >
+                          {name}
+                        </text>
+                        <text
+                          className="pantry-mix-value"
+                          data-shade={shade}
+                          x={10}
+                          y={36}
+                        >
+                          {part.text}
+                        </text>
+                      </>
+                    ) : null}
+                  </Group>
+                );
+              })
+            }
+          </Treemap>
+        </svg>
+      )}
+    </Sized>
   );
 }

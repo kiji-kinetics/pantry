@@ -1,7 +1,7 @@
 // The money that Stripe and Square send to the merchant's bank: how much, the
 // day that it arrives, and the sales that it pays out. It names no bank account.
 import { Type, type Static } from "typebox";
-import { SafeInteger } from "@purin-labs/contract-schema";
+import { NonNegativeInteger, SafeInteger } from "@purin-labs/contract-schema";
 import {
   currencyCodeTextSchema,
   normalizedTextSchema,
@@ -71,6 +71,11 @@ export type CommerceBankPayoutSourceV1 = Static<
 const commerceBankPayoutsV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.bank-payouts.v1"),
   merchantId: normalizedTextSchema,
+  /**
+   * The revision of the merchant at the read, for a reader that records what
+   * it saw. Absent when the engine has no payment provider.
+   */
+  merchantRevision: Type.Optional(NonNegativeInteger),
   /** The providers that this merchant connected. */
   sources: ImmutableArray(commerceBankPayoutSourceV1Schema),
   /** True when the window held more payouts than this read returns. */

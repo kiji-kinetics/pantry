@@ -227,12 +227,14 @@ kinds come in this order.
 `foundation/ui/charts.tsx`). Each card says its facts in one line of words, at the size
 of the text, and draws them below. No fact is only in a chart.
 
-| Card           | What it shows                                                                                                                                                                                                                                                                | Read                                                                                |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Sales today    | The sales of the day as they add up (`PaceChart`), against the same weekday of the week before: green where today is ahead, red where it is behind, and a dashed line to the end of the day at the pace of now. A sale is an order that is not cancelled, at its placed time | `GET …/commerce/order-times`, one read for each day; today again each 5 minutes     |
-| On the counter | Each product with a stock level: its photo in a `Ring` of the counter stock against the level, with "Bake N", "Baking", "No bake yet", "Full" or "Good". Eight products at most; the line links to Bakes for the others                                                      | The Bakes read of the Bake rows                                                     |
-| Stock to watch | The five ingredients and supplies with the least stock, each as a `LevelBar` of what is left against the target, with a mark at the reorder point                                                                                                                            | The inventory read of the Order rows                                                |
-| Money          | The margin of the plan of Costs & margins, as the parts of the planned sales of a day (`ShareBar`): ingredients, packaging, waste, fees and tax, margin. Then the payouts of Stripe and Square that arrive today and in the six days after (`DayBars`)                       | `GET …/commerce/costs` and `GET …/commerce/bank-payouts`, one time when Today opens |
+| Card            | What it shows                                                                                                                                                                                                                                                                | Read                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Sales today     | The sales of the day as they add up (`PaceChart`), against the same weekday of the week before: green where today is ahead, red where it is behind, and a dashed line to the end of the day at the pace of now. A sale is an order that is not cancelled, at its placed time | `GET …/commerce/sales-timeline`: today again each 5 minutes, the 4 weeks before one time    |
+| On the counter  | Each product with a stock level: its photo in a `Ring` that fills with the counter stock against the level, with "Bake N", "Baking", "No bake yet", "Full" or "Good". Eight products at most; the line links to Bakes for the others                                         | The Bakes read of the Bake rows                                                             |
+| Stock to watch  | The five ingredients and supplies with the least stock, each as a `LevelBar` of what is left against the target, with a mark at the reorder point                                                                                                                            | The inventory read of the Order rows                                                        |
+| Money           | The margin of the plan of Costs & margins, as the parts of the planned sales of a day (`ShareBar`): ingredients, packaging, waste, fees and tax, margin. Then the payouts of Stripe and Square that arrive today and in the six days after (`DayBars`)                       | `GET …/commerce/costs` and `GET …/commerce/bank-payouts`, one time when Today opens         |
+| What sold today | The pieces that the shop sold today, as one tile for each product with the size of its pieces (`MixChart`), from the lines of the orders that are not cancelled. The eleven products with the most pieces have a tile, and the others share one                              | `GET …/commerce/order-times` for today, again each 5 minutes; the 200 newest orders at most |
+| Busy hours      | The orders of each hour of each weekday, on average over the four weeks before today (`HeatGrid`). A darker cell has more orders, and a frame marks the hour of now                                                                                                          | The 4 weeks of the sales timeline of the sales card                                         |
 
 Below the board, the **source line** shows the state and time of the approval workflow
 and the readiness check, when one of them is not current.
@@ -244,14 +246,22 @@ Order rows and the stock card (`today-stock.tsx`), the Pack row (`today-orders.t
 sales card (`today-sales.tsx`) and the money card (`today-money.tsx`) in
 `areas/commerce/ui/features/commerce/`. The page table loads the blocks, and `pages.tsx`
 gives them to the page with the addresses that they open. A frame around the page holds
-the two reads that a row source and a card share (`TodayBakeBoard`, `TodayInventory`).
-The Bakes, the inventory and the open orders read again each 60 seconds while the page
-is on screen. A block whose read fails says that it could not be read, and the other
-blocks stay. No read of Today writes a record, and a closed page reads nothing.
+the reads that two blocks share (`TodayBakeBoard`, `TodayInventory`, `TodaySalesRead`).
+The sales card and the busy hours are in `today-sales.tsx`, and the product mix is in
+`today-mix.tsx`. The Bakes, the inventory and the open orders read again each 60 seconds
+while the page is on screen. A block whose read fails says that it could not be read, and
+the other blocks stay. A closed page reads nothing. No read of Today writes a record in
+the Platform; the bank payouts read keeps a payout in the commerce engine only when the
+provider changed it.
+
+`GET …/commerce/sales-timeline?from=&to=` gives what the shop sold for each half hour of
+a window of 32 days at most: the orders, the online orders and the sum of their totals.
+It holds no order and no buyer, an operator may read it, and a viewer may not (COM-04).
 
 The chat agent reads the same records: `bake_read`, `commerce_merchant_report`
-(`open_orders`, `low_stock_exposure`, `payment_failures`), `costs_read` and `sales_read`
-(COM-04). No agent tool reads the bank payouts.
+(`open_orders`, `low_stock_exposure`, `payment_failures`), `costs_read`, `sales_read` and
+`bank_payouts_read` (COM-04). The pieces of each product are in the orders that
+`commerce_entity_context` reads.
 
 | Lifecycle     | What Today shows                                                      |
 | ------------- | --------------------------------------------------------------------- |

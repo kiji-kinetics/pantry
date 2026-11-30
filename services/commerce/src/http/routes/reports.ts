@@ -82,6 +82,25 @@ export async function readOrderTimesRoute(
     : jsonResponse(200, times);
 }
 
+export async function readSalesTimelineRoute(
+  ctx: HttpRouteContext,
+  url: URL,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_sales_timeline">,
+): Promise<Response> {
+  const window = parseProductSalesWindow(
+    url.searchParams.get("start"),
+    url.searchParams.get("end"),
+  );
+  if (window === null)
+    return jsonResponse(422, {
+      message: "A valid half-open UTC start/end window is required",
+    });
+  const timeline = ctx.authority.readSalesTimeline(route.merchantId, window);
+  return timeline === undefined
+    ? jsonResponse(404, { message: "Merchant not found" })
+    : jsonResponse(200, timeline);
+}
+
 export async function readBankPayoutsRoute(
   ctx: HttpRouteContext,
   url: URL,

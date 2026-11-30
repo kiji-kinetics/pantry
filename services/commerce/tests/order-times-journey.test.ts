@@ -1,4 +1,5 @@
-// How long a shop's orders took, as staff read them. The orders, their promised
+// How long a shop's orders took, and what they took for each half hour, as
+// staff read them. The orders, their promised
 // times and the staff's steps are the product's. Set ORDER_TIMES_ARTIFACT_DIR to
 // keep the evidence.
 import { expect, it } from "vitest";
@@ -124,10 +125,49 @@ it(
       });
       expect(refused.ok).toBe(false);
 
+      // The sales timeline adds the same orders for each half hour: the count
+      // and the sum of the totals, with no order and no buyer in the answer.
+      const timeline = async (from: number, to: number) =>
+        required(
+          backend.admin.readSalesTimeline(merchantId, {
+            start: at(from),
+            end: at(to),
+          }),
+        );
+      const sold = await timeline(0, 60);
+      expect(sold.truncated).toBe(false);
+      expect(sold.bucketMinutes).toBe(30);
+      expect(
+        sold.buckets.reduce((orders, bucket) => orders + bucket.orders, 0),
+      ).toBe(3);
+      expect(
+        sold.buckets.reduce((total, bucket) => total + bucket.amountMinor, 0),
+      ).toBe(
+        hour.orders.reduce(
+          (total, order) => total + order.amount.amountMinor,
+          0,
+        ),
+      );
+      for (const bucket of sold.buckets) {
+        expect(Date.parse(bucket.start) % (30 * 60_000)).toBe(0);
+        expect(bucket.onlineOrders).toBe(bucket.orders);
+      }
+      expect(JSON.stringify(sold)).not.toContain(aki);
+      // The window decides by when the order was placed, as for the times.
+      const one = await timeline(5, 10);
+      expect(one.buckets.map((bucket) => bucket.orders)).toEqual([1]);
+      expect((await timeline(40, 60)).buckets).toEqual([]);
+      const refusedTimeline = await backend.admin.readSalesTimeline(
+        merchantId,
+        { start: at(60), end: at(0) },
+      );
+      expect(refusedTimeline.ok).toBe(false);
+
       writeEvidence("ORDER_TIMES_ARTIFACT_DIR", "order-times", {
         window: [at(0), at(60)],
         orders: hour.orders.length,
         stages: hour.orders.map((order) => order.stage),
+        salesBuckets: sold.buckets,
       });
     } finally {
       backend.close();

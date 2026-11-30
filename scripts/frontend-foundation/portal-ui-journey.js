@@ -262,6 +262,18 @@ async function verifyPortalInterface(page) {
   await card("Money")
     .getByText(/¥251,300 arrives in the bank in the next 7 days/)
     .waitFor();
+  await card("What sold today")
+    .getByText(/\d+ pieces in \d+ orders?\. .+ sold the most: \d+\./)
+    .waitFor();
+  await card("Busy hours")
+    .getByText(/The busiest hour is .+: [\d.]+ orders? on average/)
+    .waitFor();
+  await card("Busy hours")
+    .getByRole("img", {
+      name: "Orders for each hour of each weekday",
+      exact: true,
+    })
+    .waitFor();
   await page.screenshot({
     path: `${evidence}/today-after.png`,
     fullPage: true,

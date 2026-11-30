@@ -34,7 +34,11 @@ import type {
   CommercePaymentsV1,
 } from "@purin-labs/commerce-client";
 import { readOrderTimes, type OrderTimesWindow } from "./order-times.ts";
-import type { CommerceOrderTimesV1 } from "@purin-labs/commerce-client";
+import { readSalesTimeline } from "./sales-timeline.ts";
+import type {
+  CommerceOrderTimesV1,
+  CommerceSalesTimelineV1,
+} from "@purin-labs/commerce-client";
 import {
   readPickupQueue,
   readSoldOutMarks,
@@ -150,6 +154,22 @@ export class CommerceSnapshotReader {
     );
     if (merchant === undefined) return undefined;
     return readOrderTimes(
+      this.#options.database,
+      merchant.merchantId,
+      merchant.revision,
+      window,
+    );
+  }
+
+  readSalesTimeline(
+    merchantId: string,
+    window: OrderTimesWindow,
+  ): CommerceSalesTimelineV1 | undefined {
+    const merchant = this.#options.readMerchant(
+      requireIdentity(merchantId, "merchantId"),
+    );
+    if (merchant === undefined) return undefined;
+    return readSalesTimeline(
       this.#options.database,
       merchant.merchantId,
       merchant.revision,

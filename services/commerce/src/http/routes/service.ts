@@ -103,6 +103,7 @@ import {
   readMigrationInventoryRoute,
   readOrderRecordRoute,
   readOrderTimesRoute,
+  readSalesTimelineRoute,
   readPaymentsRoute,
   readPickupQueueRoute,
   readPreparationTicketRoute,
@@ -215,6 +216,8 @@ export async function handleServiceRoute(
       return resolveUnplacedCaptureRoute(ctx, request, route);
     case "read_order_times":
       return readOrderTimesRoute(ctx, url, route);
+    case "read_sales_timeline":
+      return readSalesTimelineRoute(ctx, url, route);
     case "read_bank_payouts":
       return readBankPayoutsRoute(ctx, url, route);
     case "read_snapshot":

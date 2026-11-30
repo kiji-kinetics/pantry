@@ -66,6 +66,10 @@ import {
   type CommerceOrderTimesV1,
 } from "@purin-labs/commerce-contracts/records/api-order-times";
 import {
+  parseCommerceSalesTimelineV1,
+  type CommerceSalesTimelineV1,
+} from "@purin-labs/commerce-contracts/records/api-sales-timeline";
+import {
   parseCommerceBankPayoutsV1,
   type CommerceBankPayoutsV1,
 } from "@purin-labs/commerce-contracts/records/api-bank-payouts";
@@ -2414,6 +2418,21 @@ export class CommerceAdminClient {
     );
   }
 
+  /** The sales of a window as totals for each half hour; it names no buyer. */
+  async readSalesTimeline(
+    merchantId: string,
+    window: Readonly<{ start: string; end: string }>,
+  ): Promise<CommerceClientResult<CommerceSalesTimelineV1>> {
+    const params = new URLSearchParams({
+      start: window.start,
+      end: window.end,
+    });
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/reports/sales-timeline?${params.toString()}`,
+      parseSalesTimeline,
+    );
+  }
+
   /** `start` and `end` are calendar days; `end` is not part of the window. */
   async readBankPayouts(
     merchantId: string,
@@ -2696,6 +2715,10 @@ function storefrontShopNamePath(
 
 function parseOrderTimes(value: unknown): CommerceOrderTimesV1 {
   return decodeRecord(parseCommerceOrderTimesV1, value);
+}
+
+function parseSalesTimeline(value: unknown): CommerceSalesTimelineV1 {
+  return decodeRecord(parseCommerceSalesTimelineV1, value);
 }
 
 function parseBankPayouts(value: unknown): CommerceBankPayoutsV1 {

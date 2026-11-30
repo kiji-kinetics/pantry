@@ -11,8 +11,10 @@ import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
   parseOrderQueueEntries,
+  parseBankPayouts,
   parseOrderTimes,
   parsePaymentsDay,
+  parseSalesTimeline,
   parseSoldOutItems,
   type OrderQueueEntry,
   type SoldOutItem,
@@ -140,6 +142,14 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
         end: new Date(Date.now() + 3_600_000).toISOString(),
       }),
     },
+    READPAYOUTS: {
+      tool: "bank_payouts_read",
+      args: () => ({ start: payoutDay(-7), end: payoutDay(7) }),
+    },
+    BADPAYOUTDAYS: {
+      tool: "bank_payouts_read",
+      args: () => ({ start: payoutDay(7), end: payoutDay(-7) }),
+    },
     BADWINDOW: {
       tool: "payments_read",
       args: () => ({
@@ -148,6 +158,11 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
       }),
     },
   };
+}
+
+/** The calendar day that is `days` days from now, as `YYYY-MM-DD`. */
+function payoutDay(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 it(
@@ -408,12 +423,49 @@ it(
     const salesOutput = lastOutput("READSALES").replaceAll("\\", "");
     expect(salesOutput).not.toContain(BUYER_EMAIL);
     expect(salesOutput).toContain(
-      `"summary":{"orders":${String(sold.length)},"cancelledOrders":0`,
+      `"summary":{"orders":${String(sold.length)},"ordersByChannel":`,
     );
+    expect(salesOutput).toContain('"bucketMinutes":30');
     expect(salesOutput).toContain(
       `"sales":[{"currency":"${sold[0]?.amount.currency ?? ""}","amountMinor":${String(soldMinor)}}]`,
     );
     evidence.salesRead = { orders: sold.length, amountMinor: soldMinor };
+    // The Today page reads the same half hours.
+    const timelineRead = await postJson(
+      author,
+      `${paths.organisation}/commerce/sales-timeline?from=${String(salesNow - 3_600_000)}&to=${String(salesNow + 3_600_000)}`,
+      null,
+    );
+    expect(timelineRead.status, JSON.stringify(timelineRead.body)).toBe(200);
+    const pageBuckets = parseSalesTimeline(timelineRead.body).buckets;
+    expect(
+      pageBuckets.reduce((total, bucket) => total + bucket.amountMinor, 0),
+    ).toBe(soldMinor);
+    for (const bucket of pageBuckets)
+      expect(salesOutput).toContain(`"start":"${bucket.start}"`);
+
+    // 10c. Bank payouts. The shop has no payment provider, so the agent gets
+    //      what the Payouts page gets: no source and no payout. Days that are
+    //      not a window are refused in words.
+    await chatDirect(fixture, author, "READPAYOUTS");
+    const payoutsOutput = lastOutput("READPAYOUTS").replaceAll("\\", "");
+    const payoutsPage = await postJson(
+      author,
+      `${paths.organisation}/commerce/bank-payouts?from=${payoutDay(-7)}&to=${payoutDay(7)}`,
+      null,
+    );
+    expect(payoutsPage.status, JSON.stringify(payoutsPage.body)).toBe(200);
+    const payoutsWindow = parseBankPayouts(payoutsPage.body);
+    expect(payoutsOutput).toContain(
+      `"sources":${JSON.stringify(payoutsWindow.sources)}`,
+    );
+    expect(payoutsOutput).toContain(
+      `"payouts":${JSON.stringify(payoutsWindow.payouts)}`,
+    );
+    expect(payoutsOutput).toContain('"summary":{"onItsWay":[],"arrived":[]}');
+    evidence.bankPayoutsRead = { sources: payoutsWindow.sources.length };
+    await chatDirect(fixture, author, "BADPAYOUTDAYS");
+    expect(lastOutput("BADPAYOUTDAYS")).toContain("YYYY-MM-DD");
 
     // 11. A Portal chat is for an owner or an admin. A viewer's message does
     //     not reach the agent, and the page refuses the queue.

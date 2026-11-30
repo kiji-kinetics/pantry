@@ -244,6 +244,7 @@ export type CommerceRoute =
       paymentAttemptId: string;
     }>
   | Readonly<{ kind: "read_order_times"; merchantId: string }>
+  | Readonly<{ kind: "read_sales_timeline"; merchantId: string }>
   | Readonly<{ kind: "read_bank_payouts"; merchantId: string }>
   | Readonly<{ kind: "read_migration_inventory"; merchantId: string }>
   | Readonly<{ kind: "read_stock_snapshot"; merchantId: string }>
@@ -867,6 +868,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "GET",
     "/v1/admin/merchants/:merchantId/reports/order-times",
     "read_order_times",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/reports/sales-timeline",
+    "read_sales_timeline",
   ),
   route(
     "GET",

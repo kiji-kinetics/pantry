@@ -7,11 +7,14 @@ import {
   HomePage,
   TodayBakeBoard,
   TodayBakes,
+  TodayBusyHours,
   TodayCounter,
   TodayInventory,
   TodayMoney,
   TodayOrders,
+  TodayProductMix,
   TodaySales,
+  TodaySalesRead,
   TodayStock,
   TodayStockCard,
 } from "@purin-labs/surface-portal/ui/page-code";
@@ -25,8 +28,8 @@ import { costsOverview } from "./kitchen-preview-data";
  *           for a review, two payments failed, and the commerce source is late
  *   shadow  as late, and the kitchen is in shadow mode
  *   hand    as late, in a shop with no robots: a person bakes each product
- * Each scenario has the sales of today up to now and of the same weekday last
- * week, the costs of the Kitchen preview, and two payouts on their way.
+ * Each scenario has the sales of today up to now and of the four weeks
+ * before, the costs of the Kitchen preview, and two payouts on their way.
  * The fetch answers each read of Today, and the one write: a started bake.
  */
 type TodayScenario = "quiet" | "late" | "shadow" | "hand";
@@ -244,37 +247,125 @@ function startOfLocalDay(at: number): number {
   return date.getTime();
 }
 
+/** What the example shop sells, the best seller first. */
+const SOLD = [
+  "Houjicha financier",
+  "Maple financier",
+  "Caffè latte",
+  "Matcha financier",
+  "Pear pastry",
+  "Hazelnut financier",
+  "Pour over",
+  "Apple pastry",
+  "Houjicha latte",
+];
+
+type PreviewOrder = Readonly<{
+  at: number;
+  amountMinor: number;
+  online: boolean;
+  lines: readonly Readonly<{ title: string; quantity: number }>[];
+}>;
+
 /**
  * The orders of the day that starts at `dayStart`, up to `until`. Today is
- * slow in the morning and busy from noon, so the chart shows both colors.
+ * slow in the morning and busy from noon, so the chart shows both colors. A
+ * weekend is quiet in the morning and busy at tea time.
  */
-function orderTimesResponse(dayStart: number, until: number): unknown {
+function dayOrders(dayStart: number, until: number): readonly PreviewOrder[] {
   const today = dayStart === startOfLocalDay(Date.now());
-  const orders: unknown[] = [];
-  HOUR_ORDERS.forEach((count, index) => {
+  const weekend = [0, 6].includes(new Date(dayStart).getDay());
+  const orders: PreviewOrder[] = [];
+  HOUR_ORDERS.forEach((base, index) => {
     const hour = 7 + index;
+    const count = !weekend
+      ? base
+      : hour < 11
+        ? Math.ceil(base / 2)
+        : hour >= 14 && hour <= 16
+          ? base * 2
+          : base;
     const scale = !today ? 1 : hour < 11 ? 0.78 : 1.32;
     for (let order = 0; order < count; order += 1) {
       const at = dayStart + (hour + (order + 0.5) / count) * HOUR_MS;
       if (at > until) return;
       const amount = AMOUNTS[(hour * 7 + order * 3) % AMOUNTS.length] ?? 680;
+      // The first products come up most: a power of a cycle from 0 to 1.
+      const pick = (seed: number): string =>
+        SOLD[Math.floor(((seed % 10) / 10) ** 1.5 * SOLD.length)] ??
+        "Pour over";
       orders.push({
-        orderId: `ord_${dayStart}_${hour}_${order}`,
-        code: `${hour}${order}`,
-        channel: order % 4 === 0 ? "online" : "counter",
-        amount: {
-          amountMinor: Math.round((amount * scale) / 10) * 10,
-          currency: "JPY",
-        },
-        placedAt: new Date(at).toISOString(),
-        expectedBy: null,
-        stage: "finished",
-        stageAt: null,
-        lines: [],
+        at,
+        amountMinor: Math.round((amount * scale) / 10) * 10,
+        online: order % 4 === 0,
+        lines: [
+          { title: pick(hour * 3 + order * 7), quantity: 1 + (order % 3) },
+          ...(order % 2 === 0
+            ? [{ title: pick(hour + order * 5 + 4), quantity: 1 }]
+            : []),
+        ],
       });
     }
   });
-  return { ok: true, truncated: false, orders };
+  return orders;
+}
+
+function orderTimesResponse(dayStart: number, until: number): unknown {
+  return {
+    ok: true,
+    truncated: false,
+    orders: dayOrders(dayStart, until).map((order, index) => ({
+      orderId: `ord_${dayStart}_${index}`,
+      code: String(100 + index),
+      channel: order.online ? "online" : "counter",
+      amount: { amountMinor: order.amountMinor, currency: "JPY" },
+      placedAt: new Date(order.at).toISOString(),
+      expectedBy: null,
+      stage: "finished",
+      stageAt: null,
+      lines: order.lines.map((line) => ({ ...line, image: null })),
+    })),
+  };
+}
+
+/** The sales of each half hour from `from` to `to`, up to now. */
+function salesTimelineResponse(from: number, to: number): unknown {
+  const buckets = new Map<
+    number,
+    { orders: number; onlineOrders: number; amountMinor: number }
+  >();
+  const half = HOUR_MS / 2;
+  for (
+    let day = startOfLocalDay(from);
+    day < to;
+    day = startOfLocalDay(day + 36 * HOUR_MS)
+  ) {
+    for (const order of dayOrders(day, Date.now())) {
+      if (order.at < from || order.at >= to) continue;
+      const start = Math.floor(order.at / half) * half;
+      const bucket = buckets.get(start) ?? {
+        orders: 0,
+        onlineOrders: 0,
+        amountMinor: 0,
+      };
+      bucket.orders += 1;
+      if (order.online) bucket.onlineOrders += 1;
+      bucket.amountMinor += order.amountMinor;
+      buckets.set(start, bucket);
+    }
+  }
+  return {
+    ok: true,
+    truncated: false,
+    bucketMinutes: 30,
+    buckets: [...buckets]
+      .sort(([left], [right]) => left - right)
+      .map(([start, bucket]) => ({
+        start: new Date(start).toISOString(),
+        currency: "JPY",
+        ...bucket,
+      })),
+  };
 }
 
 function payout(
@@ -528,6 +619,12 @@ async function previewFetch(
     );
     return json(orderTimesResponse(from, Date.now()));
   }
+  if (url.includes("/commerce/sales-timeline")) {
+    const query = new URL(url, window.location.href).searchParams;
+    return json(
+      salesTimelineResponse(Number(query.get("from")), Number(query.get("to"))),
+    );
+  }
   if (url.endsWith("/commerce/costs")) return json(costsOverview());
   if (url.includes("/commerce/bank-payouts"))
     return json(bankPayoutsResponse());
@@ -568,7 +665,9 @@ export function TodayPreviewPage(props: {
             <ProductPhotosIndexProvider value={PREVIEW_PHOTOS}>
               <TodayBakeBoard organisationId={organisationId}>
                 <TodayInventory organisationId={organisationId}>
-                  {content}
+                  <TodaySalesRead organisationId={organisationId}>
+                    {content}
+                  </TodaySalesRead>
                 </TodayInventory>
               </TodayBakeBoard>
             </ProductPhotosIndexProvider>
@@ -587,7 +686,9 @@ export function TodayPreviewPage(props: {
               orderHref={(orderId) => `${pageHref("orders")}/${orderId}`}
             />
           ),
-          sales: <TodaySales organisationId={organisationId} />,
+          sales: <TodaySales />,
+          mix: <TodayProductMix organisationId={organisationId} />,
+          hours: <TodayBusyHours />,
           counter: <TodayCounter bakesHref={pageHref("bakes")} />,
           stock: <TodayStockCard stockHref={pageHref("inventory")} />,
           money: (

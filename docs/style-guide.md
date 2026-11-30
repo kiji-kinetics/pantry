@@ -435,7 +435,7 @@ action belongs on the page that the row opens. A row with nothing to do is not i
 list.
 
 **The board** below it is one `ChartCard` for each part of the business: Sales today, On
-the counter, Stock to watch, Money. A card says its facts in one line of words above its
+the counter, Stock to watch, Money, What sold today, Busy hours. A card says its facts in one line of words above its
 chart, and a number in a card has the size of the text beside it: no large number. A new
 card needs a read that exists, runs only while the page is open and writes nothing.
 
@@ -446,7 +446,8 @@ does not display invented zeroes.
 ### Charts
 
 Charts are in `foundation/ui/charts.tsx`, drawn with [visx](https://visx.airbnb.tech/):
-`PaceChart`, `Ring`, `LevelBar`, `ShareBar` and `DayBars`, inside a `ChartCard`. Import
+`PaceChart`, `Ring`, `LevelBar`, `ShareBar`, `DayBars`, `MixChart` and `HeatGrid`, inside a
+`ChartCard`. Import
 them from `@purin-labs/ui/charts`. A chart takes numbers that the page calculated; it
 reads nothing. The accent color is the value that the chart is about, green
 (`--pantry-chart-ok`, a matcha green that is lighter than the green of text) is "ahead" or

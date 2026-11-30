@@ -11,6 +11,7 @@ import type { MerchantPluginDraft } from "../../merchant-plugin-action";
 import type { OrderRefundLineRequest } from "../../order-refund-action";
 import type { PaymentsToolRead } from "../../payments-read";
 import type { SalesToolRead } from "../../sales-read";
+import type { BankPayoutsToolRead } from "../../bank-payouts-read";
 import type {
   DraftAgentEditRequest,
   DraftAgentReadArgs,
@@ -41,6 +42,13 @@ type PaymentsReadTool = (
 ) => Promise<PaymentsToolRead>;
 
 type SalesReadTool = (request: PaymentsReadRequest) => Promise<SalesToolRead>;
+
+/** The window of a bank payouts read: two calendar days, the start first. */
+export type BankPayoutsReadRequest = Readonly<{ start: string; end: string }>;
+
+type BankPayoutsReadTool = (
+  request: BankPayoutsReadRequest,
+) => Promise<BankPayoutsToolRead>;
 
 type CafeMenuPublicationProposal = (
   request: Readonly<{ documentRevision: number }>,
@@ -101,6 +109,7 @@ export type CommerceToolServices = {
   readonly readMerchantReport: MerchantReportRead;
   readonly readPayments: PaymentsReadTool;
   readonly readSales: SalesReadTool;
+  readonly readBankPayouts: BankPayoutsReadTool;
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;
   readonly editProductDescriptionDraft: ProductDescriptionDraftEdit;
   readonly proposeCommerceAction: CommerceActionProposal;

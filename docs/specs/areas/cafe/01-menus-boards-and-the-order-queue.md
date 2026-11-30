@@ -379,6 +379,7 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET commerce/order-queue/socket`                                                 | Operator                       | The signal socket of the page                             |
 | `GET commerce/sold-out`; `POST …/sold-out/:variantId`                             | Operator                       | The menu items and marks; mark or clear                   |
 | `GET commerce/order-times`                                                        | Operator                       | Order times of a window of at most 32 days                |
+| `GET commerce/sales-timeline`                                                     | Operator                       | Sales for each half hour of a window of at most 32 days   |
 
 Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 

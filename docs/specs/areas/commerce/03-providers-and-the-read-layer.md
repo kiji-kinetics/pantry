@@ -279,8 +279,8 @@ it holds the capability.
 | `commerce_propose_stock_action` | `commerce.action.propose`       | Proposal | `receive_stock`, `count_stock`, `adjust_stock`, `request_production`, `advance_production_request`, `update_purchase_request`. It runs the same engine commands after approval (COM-05) |
 
 COM-04 and COM-05 own the other commerce read tools (`order_queue_read`,
-`payments_read`, `sales_read`, `sold_out_read`, `counter_sale_read` and the description
-draft).
+`payments_read`, `sales_read`, `bank_payouts_read`, `sold_out_read`, `counter_sale_read`
+and the description draft).
 
 ## Contracts
 

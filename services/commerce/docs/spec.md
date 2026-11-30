@@ -718,6 +718,8 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   of calendar days, the latest first and at most 200. Each read asks each
   connected account and location again and keeps the answer in `bank_payout`,
   because a provider can still fail a payout that it reported as paid. A payout
+  that the provider did not change writes no row. The answer has the
+  `merchantRevision` of the read. A payout
   has its amount, which is negative when the provider takes money back, its
   status (`on_its_way`, `arrived`, `failed`, `cancelled`), its arrival day, when
   the provider sent it, and the first and last sale that it pays out. Stripe's
@@ -886,6 +888,14 @@ rates; food import rules.
   cancelled, with when that stage began. A pickup that is handed over keeps only
   the hand-over time, so a finished pickup does not say when it was ready. It
   names no buyer.
+
+- Sales timeline: `GET …/reports/sales-timeline?start=&end=` adds the orders
+  placed in a window for each half hour, in the order of time: how many orders,
+  how many of them online, and the sum of their totals, with one row for each
+  currency. A cancelled order is no sale. An order counts at its `placedAt`, by
+  the rule of the order times. The read takes five values of each order and no
+  fulfillment, and it looks at the 20,000 newest orders at most; `truncated`
+  says when the window held more. It holds no order, no line and no buyer.
 
 Proof: `order-times-journey.test.ts`, `plan33-core-acceptance.test.ts`, `market-shipping-journey.test.ts`,
 `japan-export-pause-journey.test.ts`.
@@ -1509,6 +1519,7 @@ route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/unplaced-captures`                                                          | `list_unplaced_captures`                   | orders:read        |                                                  | §12     |
 | `POST`   | `/v1/admin/merchants/:merchantId/unplaced-captures/:paymentAttemptId/resolution`                             | `resolve_unplaced_capture`                 | orders:write       |                                                  | §12     |
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/order-times`                                                        | `read_order_times`                         | orders:read        |                                                  | §14     |
+| `GET`    | `/v1/admin/merchants/:merchantId/reports/sales-timeline`                                                     | `read_sales_timeline`                      | orders:read        |                                                  | §14     |
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/bank-payouts`                                                       | `read_bank_payouts`                        | orders:read        |                                                  | §12     |
 | `GET`    | `/v1/admin/merchants/:merchantId/snapshot`                                                                   | `read_snapshot`                            | orders:read        |                                                  | §20     |
 | `GET`    | `/v1/admin/merchants/:merchantId/migration-inventory`                                                        | `read_migration_inventory`                 | operator           |                                                  | §3      |

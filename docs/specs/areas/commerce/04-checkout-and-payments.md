@@ -200,14 +200,18 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 - The **Payments** page lists the card payments of a window, paid and declined. A try
   after a decline joins its run. The **Payouts** page lists the bank payouts of Stripe
   and Square. Neither names a buyer.
+- **Today** reads `GET …/commerce/sales-timeline?from=&to=`: what the shop sold for each
+  half hour of a window of 32 days at most, from the engine's sales timeline. It holds no
+  order and no buyer. An operator may read it, and a viewer may not.
 
 ### Agents
 
-| Tool                      | Capability                      | Effect   | What it does                                                                                                                                                                                                                         |
-| ------------------------- | ------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `payments_read`           | `commerce.entity_plane.context` | Read     | The payments of a window of at most 32 days, with a count of runs: paid first try, recovered after a decline, not recovered. The person who asked must be an operator or higher                                                      |
-| `sales_read`              | `commerce.entity_plane.context` | Read     | The sales of a window of at most 32 days, as the Sales today card of Today counts them: the orders that are not cancelled, in total and for each hour, at the counter and online. The person who asked must be an operator or higher |
-| `commerce_propose_refund` | `commerce.action.propose`       | Proposal | Stages a refund of a whole order or of named lines. An owner or an admin approves the exact amount on its card, with a step-up                                                                                                       |
+| Tool                      | Capability                      | Effect   | What it does                                                                                                                                                                                                                                                                                       |
+| ------------------------- | ------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `payments_read`           | `commerce.entity_plane.context` | Read     | The payments of a window of at most 32 days, with a count of runs: paid first try, recovered after a decline, not recovered. The person who asked must be an operator or higher                                                                                                                    |
+| `sales_read`              | `commerce.entity_plane.context` | Read     | The sales of a window of at most 32 days, as the Sales today and Busy hours cards of Today count them: the orders that are not cancelled, in total and for each half hour, at the counter and online. The person who asked must be an operator or higher                                           |
+| `bank_payouts_read`       | `commerce.entity_plane.context` | Read     | The bank payouts of Stripe and Square that arrive in a window of at most 32 calendar days, as the Payouts page lists them, with a total of the payouts on their way and of the payouts that arrived. The engine asks the providers at the call. The person who asked must be an operator or higher |
+| `commerce_propose_refund` | `commerce.action.propose`       | Proposal | Stages a refund of a whole order or of named lines. An owner or an admin approves the exact amount on its card, with a step-up                                                                                                                                                                     |
 
 No agent tool reads or changes a checkout profile, a payment account or a terminal
 assignment. No agent tool starts a collection.
@@ -285,7 +289,7 @@ Platform files are
 | Read the counters and their terminals                                  | Yes    | Yes      | Yes                 | No tool                                  |
 | Assign a Sandbox device, pair a Terminal, assign the Point of Sale app | No     | No       | Yes                 | No                                       |
 | Retire a counter's assignment                                          | No     | Yes      | Yes                 | No                                       |
-| Read payments, failed payments and payouts                             | No     | Yes      | Yes                 | `payments_read`                          |
+| Read payments, failed payments and payouts                             | No     | Yes      | Yes                 | `payments_read`, `bank_payouts_read`     |
 | Read the sales of a window                                             | No     | Yes      | Yes                 | `sales_read`                             |
 | Approve a refund that an agent proposed                                | No     | No       | Yes, with a step-up | `commerce_propose_refund`, proposal only |
 

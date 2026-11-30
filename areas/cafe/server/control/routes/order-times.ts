@@ -1,5 +1,5 @@
 import { readCafeVariantPhotos } from "@purin-labs/area-cafe-contract/server/menu-publication";
-import type { OrderTimesWindow } from "@purin-labs/control-api";
+import type { OrderTimesWindow, SalesTimeline } from "@purin-labs/control-api";
 
 import type { Env } from "@purin-labs/kernel/env";
 import { resolveMerchantControlContext } from "@purin-labs/area-commerce-contract/server/merchant-control";
@@ -7,12 +7,14 @@ import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authori
 import { controlError, controlJson } from "@purin-labs/control/worker/http";
 
 /**
- * How long the shop's orders of a window took. Commerce holds the orders and
- * their promised times; this route adds only who may read. Staff who work the
- * order queue may read it, and a viewer may not.
+ * The orders of a window, in two reads. `order-times` is how long each order
+ * took, with its lines. `sales-timeline` is what the orders took for each half
+ * hour, with no order in it, so it reads a window of weeks. Commerce holds the
+ * orders and their promised times; this route adds only who may read. Staff
+ * who work the order queue may read both, and a viewer may not.
  */
 export type OrderTimesControlRoute = Readonly<{
-  kind: "orderTimes";
+  kind: "orderTimes" | "salesTimeline";
   organisationIdRaw: string;
 }>;
 
@@ -23,12 +25,15 @@ export function matchOrderTimesControlRoute(
   pathname: string,
 ): OrderTimesControlRoute | null {
   const route =
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/order-times$/u.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/(order-times|sales-timeline)$/u.exec(
       pathname,
     );
   return route === null
     ? null
-    : { kind: "orderTimes", organisationIdRaw: route[1] ?? "" };
+    : {
+        kind: route[2] === "order-times" ? "orderTimes" : "salesTimeline",
+        organisationIdRaw: route[1] ?? "",
+      };
 }
 
 export async function handleOrderTimesControlRoute(
@@ -58,11 +63,25 @@ export async function handleOrderTimesControlRoute(
     return controlError("order_times_window_invalid", 422);
   const context = await resolveMerchantControlContext(env, authorized);
   if (context instanceof Response) return context;
+  const window = {
+    start: new Date(from).toISOString(),
+    end: new Date(to).toISOString(),
+  };
+  if (route.kind === "salesTimeline") {
+    const read = await context.client.readSalesTimeline(
+      context.merchantId,
+      window,
+    );
+    if (!read.ok) return controlError("commerce_unavailable", 503);
+    const timeline: SalesTimeline = {
+      truncated: read.value.truncated,
+      bucketMinutes: read.value.bucketMinutes,
+      buckets: read.value.buckets,
+    };
+    return controlJson({ ok: true, ...timeline });
+  }
   const [times, photos] = await Promise.all([
-    context.client.readOrderTimes(context.merchantId, {
-      start: new Date(from).toISOString(),
-      end: new Date(to).toISOString(),
-    }),
+    context.client.readOrderTimes(context.merchantId, window),
     readCafeVariantPhotos(
       context.client,
       context.merchantId,
@@ -70,7 +89,7 @@ export async function handleOrderTimesControlRoute(
     ),
   ]);
   if (!times.ok) return controlError("commerce_unavailable", 503);
-  const window: OrderTimesWindow = {
+  const orders: OrderTimesWindow = {
     truncated: times.value.truncated,
     orders: times.value.orders.map((order) => ({
       ...order,
@@ -84,5 +103,5 @@ export async function handleOrderTimesControlRoute(
       })),
     })),
   };
-  return controlJson({ ok: true, ...window });
+  return controlJson({ ok: true, ...orders });
 }
