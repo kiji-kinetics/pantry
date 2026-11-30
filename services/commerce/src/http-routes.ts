@@ -210,6 +210,12 @@ export type CommerceRoute =
       checkoutId: string;
     }>
   | Readonly<{
+      kind: "cancel_buyer_payment";
+      merchantId: string;
+      storefrontId: string;
+      checkoutId: string;
+    }>
+  | Readonly<{
       kind: "reconcile_buyer_payment";
       merchantId: string;
       storefrontId: string;
@@ -238,6 +244,7 @@ export type CommerceRoute =
   | Readonly<{ kind: "read_failed_payments"; merchantId: string }>
   | Readonly<{ kind: "read_payments"; merchantId: string }>
   | Readonly<{ kind: "list_unplaced_captures"; merchantId: string }>
+  | Readonly<{ kind: "list_payment_disputes"; merchantId: string }>
   | Readonly<{
       kind: "resolve_unplaced_capture";
       merchantId: string;
@@ -469,6 +476,11 @@ export type CommerceRoute =
       orderId: string;
     }>
   | Readonly<{
+      kind: "record_provider_refund";
+      merchantId: string;
+      orderId: string;
+    }>
+  | Readonly<{
       kind: "refund_order_tenders";
       merchantId: string;
       orderId: string;
@@ -571,6 +583,7 @@ const BUYER_ROUTE_KINDS = [
   "create_buyer_checkout",
   "read_buyer_checkout",
   "create_buyer_payment_session",
+  "cancel_buyer_payment",
   "reconcile_buyer_payment",
   "refresh_buyer_checkout",
   "read_buyer_order",
@@ -655,6 +668,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "POST",
     "/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-sessions",
     "create_buyer_payment_session",
+  ),
+  route(
+    "POST",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-cancellations",
+    "cancel_buyer_payment",
   ),
   route(
     "POST",
@@ -871,6 +889,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "GET",
     "/v1/admin/merchants/:merchantId/unplaced-captures",
     "list_unplaced_captures",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/payment-disputes",
+    "list_payment_disputes",
   ),
   route(
     "POST",
@@ -1283,6 +1306,12 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/admin/merchants/:merchantId/orders/:orderId/manual-cash-refunds",
     "record_counter_manual_cash_refund",
     "commerce.record-counter-manual-cash-refund.v1",
+  ),
+  route(
+    "POST",
+    "/v1/admin/merchants/:merchantId/orders/:orderId/provider-refunds",
+    "record_provider_refund",
+    "commerce.record-provider-refund.v1",
   ),
   route(
     "POST",

@@ -237,7 +237,8 @@ configuration of a counter.
   with a shipping profile.
 - A checkout profile is a versioned set of policies: currency, buyer
   (`guest` or `guest_or_account`, the required contact and saved addresses),
-  cart, pricing, fulfillment, tax, payment (an external provider binding),
+  cart, pricing, fulfillment, tax, payment (a provider binding for each
+  method, see section 12),
   after-sale (cancellation and refund policies and refund governance) and
   presentation. Staff edit a draft, publish it, and activate one published
   revision on a storefront.
@@ -246,14 +247,22 @@ configuration of a counter.
   Schema 93 rewrote each stored `automatic_up_to` (a threshold under which a
   refund could run without approval) to `approval_required`.
 - The first storefront of a merchant gets a template profile, published and
-  activated by `system_storefront_template`. Its payment binding is that of
-  a working account (an active Stripe account, a linked Square location or a
-  KOMOJU account), or `payment_binding_primary_online` when there is none yet.
+  activated by `system_storefront_template`. It routes `card` to the binding
+  of a working account (an active Stripe account, a linked Square location or a
+  KOMOJU account), or to `payment_binding_primary_online` when there is none yet.
 - When a payment account links and is active (`link_square_account`,
   `link_stripe_account`, `link_komoju_account`), each storefront whose active profile the template
   published, and whose binding no working account charges, moves to a new
   template profile `checkout_profile_<storefront>_<binding>` on the linked
-  binding, in one transaction. A profile that staff published does not move.
+  binding, in one transaction. Only a route of a method that the linked
+  account takes moves (Stripe and Square: `card`; KOMOJU: its `methods`), and
+  a profile of the old kind becomes a `card` route. A profile that staff
+  published does not move.
+- Publication and activation of a profile with `method_routes` check each
+  route: its binding must charge now and take the route's method. A refusal
+  answers 400 `invalid_profile` with the field
+  `configuration.paymentPolicy.routes.<n>.paymentProviderBindingId`. A
+  revision of the old kind has no routes, so this check does not apply.
 - A point-of-sale configuration publishes a counter's terminal and payment
   binding for one location.
 - A storefront's tax is a percentage or a provider quote.
@@ -270,7 +279,7 @@ configuration of a counter.
   serves at `nuki.menu.<domain>` (Plan 40B phase 2).
   `set_storefront_shop_name` takes a name; `read_storefront_shop_name`
   reads the current name and the earlier ones. `GET
-  /v1/public/shop-names/:name` answers the merchant and storefront of a
+/v1/public/shop-names/:name` answers the merchant and storefront of a
   name without a session, or 404 when no shop holds it.
 
 Rules:
@@ -296,7 +305,8 @@ shop's own domain for its shop name; giving a name back so another shop may
 take it.
 
 Proof: `checkout-profile-http.test.ts`, `punter-acceptance.test.ts`,
-`included-tax-journey.test.ts`, `template-payment-follow-journey.test.ts`.
+`included-tax-journey.test.ts`, `template-payment-follow-journey.test.ts`,
+`komoju-routing-journey.test.ts`.
 
 ## 5. Catalog: products, variants, offers and media
 
@@ -598,10 +608,26 @@ Proof: `checkout-persistence.test.ts`, `punter-acceptance.test.ts`,
 
 Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
 
-- A checkout profile's payment policy names a provider binding:
+- A checkout profile's payment policy names provider bindings:
   `stripe_online`, `square_online`, `komoju_online` or `gmo_pg_online`
   online, and `square_terminal` or `gmo_stera` (`lan_gateway` via the shop
-  gateway) in person.
+  gateway) in person. Since Plan 98 Slice 3 the policy is
+  `{kind: "method_routes", routes: [{method, paymentProviderBindingId}]}`:
+  each method has at most one route, so a card can go to Stripe and konbini
+  to KOMOJU in one checkout. The template and the Portal write only this
+  kind. A published revision never changes, so the engine still reads the old
+  kind `{kind: "external_provider", paymentProviderBindingId}`, which sends
+  every method to its one binding.
+- The buyer's payment session takes the binding of its method's route. A
+  method with no route is refused before any provider call
+  (`resource_relationship_invalid`, `buyerCheckout.paymentMethod`), as is a
+  method that the routed binding does not take.
+- The buyer's checkout read (`GET …/checkouts/:checkoutId`,
+  `commerce.buyer-checkout-recovery.v1`) has `paymentMethods`: each method
+  that the profile routes to a binding that charges now and takes it, in the
+  order of the method list. A method that waits for the buyer is left out
+  when it cannot be due before the pickup. The storefront draws its method
+  list from it.
 - Online methods (Plan 98): `card`, `konbini`, `bank_transfer`, `pay_easy`,
   `paypay`, `rakuten_pay`, `merpay`, `au_pay`, `d_barai` and `paidy`. The
   buyer's payment session (`commerce.create-buyer-payment-session.v1`) names
@@ -624,7 +650,7 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
 - KOMOJU runs inside Commerce with the merchant's own account (Plan 98
   Slice 2). `PUT …/payment-accounts/komoju` (`settings:write`) takes
   `{paymentProviderBindingId, publishableKey, secretKey, webhookSecret,
-  methods, offlinePaymentDays?}` (1 to 30 days, default 3). It refuses keys in
+methods, offlinePaymentDays?}` (1 to 30 days, default 3). It refuses keys in
   the wrong fields, a live key with a test key and a method that KOMOJU does
   not run. KOMOJU has no restricted key, so Commerce seals the secret key and
   the webhook secret with the merchant key of the customer vault, uses them
@@ -634,7 +660,7 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   (`…/v1/providers/komoju/webhooks/<merchant>/<binding>`) that the merchant
   enters in KOMOJU's dashboard. A card pays in a KOMOJU session
   (`embedded_public_session` with `{provider: "komoju_online",
-  publishableKey, sessionId}`); every other method is a KOMOJU payment that
+publishableKey, sessionId}`); every other method is a KOMOJU payment that
   Commerce makes on the server, with `tax: 0` and the attempt id as
   `external_order_num`. A konbini or Pay-easy payment answers a `voucher`
   (`payBy`, KOMOJU's instructions page, and the store codes; a 7-Eleven
@@ -667,14 +693,47 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   with that binding's webhook secret (timing-safe) and answers 400 to a bad
   one. KOMOJU signs no time, so a `payment.*` event only settles the attempt
   that `data.external_order_num` names and that this binding made, and the
-  settlement reads the payment from KOMOJU first. Any other event answers
-  200 and changes nothing. A settlement that fails answers 500, so KOMOJU
+  settlement reads the payment from KOMOJU first. A `chargeback_request.*`
+  event records a dispute (Slice 3): the object reads the payment that
+  `data.payment_id` names from KOMOJU, and its `external_order_num` must name
+  an attempt of this binding. The dispute is recorded on that attempt's
+  payment as a Stripe dispute is (`observe_payment_dispute`, machine
+  `payment_dispute`), keyed by KOMOJU's event id, so a repeat changes
+  nothing. The amount is `data.amount`, else the payment's; the reason is
+  `data.reason`, else `chargeback`. A status or event name of `won` closes the
+  dispute as won, of `lost` or `accepted` as lost; an open dispute with a due
+  time (`response_due_at`) is `action_required`, else `under_review`. KOMOJU's
+  chargeback field names come from its public docs and the old Seams code; no
+  KOMOJU test account proved them. Any other event answers 200 and changes
+  nothing. A settlement or a KOMOJU read that fails answers 500, so KOMOJU
   sends the event again.
 - A KOMOJU card or app wallet refund names the refund attempt in KOMOJU's
   `description`, under the attempt's idempotency key; a retry first reads the
   payment's refunds and finds an earlier one by that description. KOMOJU
   refunds konbini, bank transfer and Pay-easy only by hand in its dashboard,
   so such a refund fails as `refund_at_provider_only` with no KOMOJU call.
+  Staff record the refund that they made there with `record_provider_refund`
+  (section 15).
+- A change of method (Slice 3): a buyer with a voucher or a bank transfer
+  that waits sends `commerce.cancel-buyer-payment.v1 {paymentAttemptId}` to
+  `POST …/checkouts/:checkoutId/payment-cancellations`. The engine asks the
+  provider to end the payment first; the payment port has an optional
+  `cancel`, and a gateway that has none answers `not_supported`
+  (`buyerCheckout.paymentMethodChange`). KOMOJU cancels with
+  `POST /payments/:id/cancel`; a refusal is read: a paid payment stays paid,
+  and an ended or unknown one counts as cancelled. After a cancel the attempt
+  is declined as `payment_cancelled`, the checkout expires and its holds go
+  back, and the answer `commerce.buyer-payment-cancellation.v1` is
+  `cancelled`: the buyer's page quotes again on a new cart and pays another
+  way. If the buyer had paid, the payment is settled as usual and the answer
+  is `placed`. No provider answer gives `unavailable` with `retryAfter`. A
+  repeat answers the first result and calls no provider. A voucher that the
+  provider still takes after the checkout ended becomes an unplaced capture
+  (`checkout_expired`).
+- Disputes for staff: `GET …/payment-disputes` (`orders:read`) answers
+  `commerce.payment-disputes.v1`: the merchant's disputes, `action_required`
+  and `under_review` first, then the closed ones, the newest first, at most
+  200, with `truncated`.
 - Stripe runs inside Commerce. A merchant connects a Stripe account that
   is connected to the platform, or opens Stripe's hosted onboarding.
   Commerce makes the PaymentIntent on the connected account with the
@@ -727,7 +786,7 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   the tender types (`CREDIT_CARD`, which includes e-money in Japan, or
   `PAYPAY`) and a 40-character `handoffReference` that the app returns as its
   `state`. `record_counter_sale_handoff_result` (`POST
-  /v1/admin/merchants/:merchantId/counter-sales/:checkoutId/handoff-result`,
+/v1/admin/merchants/:merchantId/counter-sales/:checkoutId/handoff-result`,
   `orders:write`) keeps the app's first answer for the open attempt: the same
   answer again is a retry, and another reference, another answer or a
   transaction id that another handoff used is refused with 409. The answer is
@@ -770,7 +829,7 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   `GET …/unplaced-captures` lists the open items first.
   `POST …/unplaced-captures/:paymentAttemptId/resolution` with
   `{schemaVersion: "commerce.resolve-unplaced-capture.v1",
-  expectedRevision, resolution, note?}` records what staff did: `refunded`
+expectedRevision, resolution, note?}` records what staff did: `refunded`
   on the provider, or `placed_by_hand`. A stale revision answers 409 with the
   current item, and a resolved item answers `invalid_transition`. The
   notification of a payment with an item answers 200 and changes nothing.
@@ -787,9 +846,15 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   the provider answered in a window, paid or declined, the most recent first and
   at most 500 runs. A step has the shape of a failed-payments step. A run is a
   decline with the tries that follow it, joined as in the failed-payments read,
-  or one payment that no decline came before. A payment that still waits for the
-  provider is not listed, and a refund does not change its payment. It names no
-  buyer and no session.
+  or one payment that no decline came before. A refund does not change its
+  payment. Each online step names its `method`. A voucher or a bank transfer
+  that waits for the buyer is listed apart in `waiting` (at most 200, the
+  nearest deadline first), with its method, amount, lines and `payBy`: the
+  deadline that the engine read from the provider when the quote expired, or
+  null before that read. It names no buyer and no session.
+- A payment (`CommercePaymentV1`) that an online checkout placed has the
+  `method` of its attempt (`card` for an attempt from before methods). Cash,
+  an invoice, stored value and a card reader have none.
 - Bank payouts: `GET …/reports/bank-payouts?start=&end=` lists the money that
   Stripe and Square send to the merchant's bank, with an arrival day in a window
   of calendar days, the latest first and at most 200. Each read asks each
@@ -822,13 +887,13 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   hold that scope.
 - A counter policy (`point_of_sale_configuration`, section 4) names its
   `catalogScope` (`supported_items` or `{ kind: "published_menu", menuId,
-  maxQuantityPerLine }`) and whether `cashEnabled` is active. When
+maxQuantityPerLine }`) and whether `cashEnabled` is active. When
   `published_menu` is active, `create_in_person_checkout` accepts menu lines
   and modifiers through the same menu, serving-hours, sold-out and recipe-lot
   checks as online pickup. A cash-enabled counter may open an in-person
   checkout with `terminalAssignmentRevision: null`.
 - `record_counter_cash_payment` (`POST
-  /v1/admin/merchants/:merchantId/counter-sales/:checkoutId/cash-payment`,
+/v1/admin/merchants/:merchantId/counter-sales/:checkoutId/cash-payment`,
   `orders:write`) settles a quoted cash-enabled counter checkout: it verifies
   `cashReceived >= amountDue`, records `manual_tender` (`method: "cash"`,
   `cashReceivedMinor`, `changeDueMinor`), places the `point_of_sale` order
@@ -839,14 +904,14 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   the method. A refund of a manual payment asks no provider: Commerce
   resolves it in the same request, and staff return the money in the same way.
 - Square Terminal in-person collection accepts `paymentMethod: "card" |
-  "felica" | "qr_code"` (default `"card"`), sending `CARD_PRESENT`,
+"felica" | "qr_code"` (default `"card"`), sending `CARD_PRESENT`,
   `FELICA_ALL` or `QR_CODE` to Square `/v2/terminals/checkouts`. Reconciliation
   verifies `GET /v2/payments/:id` tender evidence (`CARD`, `FELICA` with
   `felica_details`, or `WALLET` with `wallet_details`), stores the verified
   `tenderBrand` on the captured attempt, and marks `providerRefundable: false`
   on FeliCa captures.
 - `record_counter_manual_cash_refund` (`POST
-  /v1/admin/merchants/:merchantId/orders/:orderId/manual-cash-refunds`,
+/v1/admin/merchants/:merchantId/orders/:orderId/manual-cash-refunds`,
   `orders:write`) refunds a non-provider-refundable counter capture (such as
   FeliCa) in cash without calling the provider's Refunds API, recording a
   `manual_cash_refund` outflow and emitting `refund.succeeded` while preserving
@@ -868,6 +933,9 @@ Proof: `komoju-konbini-journey.test.ts`, `komoju-after-sale-journey.test.ts`,
 `komoju-card-journey.test.ts` and `komoju-connect-journey.test.ts` (konbini
 paid days later and expired, the pickup promise, PayPay and its refunds, the
 konbini refund, KOMOJU cards and reloads, the account; fake KOMOJU),
+`komoju-routing-journey.test.ts`, `komoju-method-change-journey.test.ts` and
+`komoju-dispute-journey.test.ts` (Slice 3: a provider for each method, a
+change of method, KOMOJU disputes; fake KOMOJU),
 `bank-payouts-journey.test.ts`, `failed-payments-journey.test.ts`, `stripe-journey.test.ts` (real Stripe test mode; it skips without
 keys), `stripe-after-sale-journey.test.ts` (fake Stripe),
 `online-payment-due-journey.test.ts` (a declined card with no buyer action
@@ -1000,6 +1068,20 @@ Shopify: order cancellation, refunds, returns and exchanges. Status:
   payment. A refund first reserves its attempt, then the provider answers,
   then the resolution records the receipt. A refund to store credit, or of a
   manual payment, makes no provider refund (sections 12 and 17).
+- A refund that only the provider can make (Plan 98 Slice 3):
+  `record_provider_refund` (`POST …/orders/:orderId/provider-refunds`,
+  `orders:write`, the same scope as a refund) takes
+  `commerce.record-provider-refund.v1`: the fields of
+  `commerce.record-counter-manual-cash-refund.v1` and
+  `providerRefundReference`, the provider's refund id (1 to 128 characters,
+  no white space). It is only for a payment whose attempt was a KOMOJU
+  `konbini`, `bank_transfer` or `pay_easy` payment (else
+  `resource_relationship_invalid`, `payment.providerRefund`). Commerce calls
+  no provider: it reserves the refund attempt and records it at once as
+  succeeded with the reference `provider:<reference>`, and the order and the
+  payment become partly or fully refunded as with any refund. One reference
+  is one refund: a second record of it, under any idempotency key, changes
+  nothing and answers the first record's receipt.
 - Split refund (`tender-refunds`): one refund over all the payments of an
   order. Named tenders take the amounts given, in that order; with none
   named, card and manual payments come first, then gift cards and store
@@ -1027,7 +1109,7 @@ on archived orders.
 
 Proof: `return-journey.test.ts`, `exchange-journey.test.ts`,
 `stripe-after-sale-journey.test.ts`, `tender-refund-journey.test.ts`,
-`plugin-settings-journey.test.ts`.
+`plugin-settings-journey.test.ts`, `komoju-provider-refund-journey.test.ts`.
 
 ## 16. Customers and notifications
 
@@ -1565,6 +1647,7 @@ route table.
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts`                                       | `create_buyer_checkout`                    | buyer              |                                                  | §11     |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId`                           | `read_buyer_checkout`                      | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-sessions`          | `create_buyer_payment_session`             | buyer              |                                                  | §12     |
+| `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-cancellations`     | `cancel_buyer_payment`                     | buyer              |                                                  | §12     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/reconcile`                 | `reconcile_buyer_payment`                  | buyer              |                                                  | §12     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/refresh`                   | `refresh_buyer_checkout`                   | buyer              |                                                  | §11     |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/order`                     | `read_buyer_order`                         | buyer              |                                                  | §13     |
@@ -1602,6 +1685,7 @@ route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/failed-payments`                                                    | `read_failed_payments`                     | orders:read        |                                                  | §20     |
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/payments`                                                           | `read_payments`                            | orders:read        |                                                  | §20     |
 | `GET`    | `/v1/admin/merchants/:merchantId/unplaced-captures`                                                          | `list_unplaced_captures`                   | orders:read        |                                                  | §12     |
+| `GET`    | `/v1/admin/merchants/:merchantId/payment-disputes`                                                           | `list_payment_disputes`                    | orders:read        |                                                  | §12     |
 | `POST`   | `/v1/admin/merchants/:merchantId/unplaced-captures/:paymentAttemptId/resolution`                             | `resolve_unplaced_capture`                 | orders:write       |                                                  | §12     |
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/order-times`                                                        | `read_order_times`                         | orders:read        |                                                  | §14     |
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/sales-timeline`                                                     | `read_sales_timeline`                      | orders:read        |                                                  | §14     |
@@ -1682,6 +1766,7 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/orders/:orderId/cancellations`                                              | `cancel_order`                             | orders:write       | `commerce.cancel-order.v1`                       | §15     |
 | `POST`   | `/v1/admin/merchants/:merchantId/orders/:orderId/refunds`                                                    | `refund_order`                             | orders:write       | `commerce.refund-order.v1`                       | §15     |
 | `POST`   | `/v1/admin/merchants/:merchantId/orders/:orderId/manual-cash-refunds`                                        | `record_counter_manual_cash_refund`        | orders:write       | `commerce.record-counter-manual-cash-refund.v1`  | §12     |
+| `POST`   | `/v1/admin/merchants/:merchantId/orders/:orderId/provider-refunds`                                           | `record_provider_refund`                   | orders:write       | `commerce.record-provider-refund.v1`             | §15     |
 | `POST`   | `/v1/admin/merchants/:merchantId/orders/:orderId/tender-refunds`                                             | `refund_order_tenders`                     | orders:write       | `commerce.refund-order-tenders.v1`               | §15     |
 | `POST`   | `/v1/admin/merchants/:merchantId/pickup-checkouts/:checkoutId/payment-attempts/:paymentAttemptId/resolution` | `resolve_checkout_payment`                 | payments:record    | `commerce.resolve-checkout-payment.v1`           | §12     |
 | `POST`   | `/v1/admin/merchants/:merchantId/pickup-checkouts/:checkoutId/expiration`                                    | `expire_checkout`                          | orders:write       | `commerce.expire-checkout.v1`                    | §11     |
@@ -1878,6 +1963,7 @@ The kind of each event comes from the command that made it.
 | `product.updated`                     | `update_product`                    | §5      |
 | `product.updated`                     | `update_product_description`        | §5      |
 | `refund.succeeded`                    | `record_counter_manual_cash_refund` | §12     |
+| `refund.succeeded`                    | `record_provider_refund`            | §15     |
 | `refund.succeeded`                    | `refund_order`                      | §15     |
 | `refund.updated`                      | `refund_order`                      | §15     |
 | `return.authorized`                   | `authorize_return`                  | §15     |

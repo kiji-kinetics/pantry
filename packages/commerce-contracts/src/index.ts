@@ -36,9 +36,16 @@ export type {
   RecipeOutput,
 } from "./commerce-domain";
 export type { PaymentEnvironment } from "./records/commerce-records.ts";
-export { parseCheckoutProfileConfiguration } from "./checkout-profile.ts";
 export {
+  parseCheckoutProfileConfiguration,
+  paymentPolicyBindingId,
+  paymentPolicyBindingIds,
+} from "./checkout-profile.ts";
+export type { CheckoutPaymentMethodRoute } from "./records/checkout-profile.ts";
+export {
+  COMMERCE_PAYER_FIELDS,
   isOnlinePaymentBinding,
+  missingPayerField,
   paymentBindingMethods,
   readPaymentMethods,
 } from "./payment-binding.ts";

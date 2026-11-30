@@ -5,6 +5,7 @@ import { OpenObject, SafeInteger } from "@purin-labs/contract-schema";
 import { resourceIdSchema } from "./identifiers.ts";
 import { currencyCodeSchema } from "./money.ts";
 import { commerceTimestampSchema } from "./provenance.ts";
+import { commercePaymentMethodSchema } from "./payment-bindings.ts";
 
 const buyerContactPolicySchema = Type.Union([
   Type.Literal("email_required"),
@@ -85,10 +86,28 @@ export type CheckoutFulfillmentPolicy = Static<
   typeof checkoutFulfillmentPolicySchema
 >;
 
-const checkoutPaymentPolicySchema = OpenObject({
-  kind: Type.Literal("external_provider"),
+/** One payment method and the binding that takes it (Plan 98). */
+const checkoutPaymentMethodRouteSchema = OpenObject({
+  method: commercePaymentMethodSchema,
   paymentProviderBindingId: resourceIdSchema,
 });
+export type CheckoutPaymentMethodRoute = Static<
+  typeof checkoutPaymentMethodRouteSchema
+>;
+
+// `external_provider` sends every method to one binding. Published revisions
+// never change, so the engine still reads it; an editor writes only
+// `method_routes`, which sends each method to its own binding.
+const checkoutPaymentPolicySchema = Type.Union([
+  OpenObject({
+    kind: Type.Literal("external_provider"),
+    paymentProviderBindingId: resourceIdSchema,
+  }),
+  OpenObject({
+    kind: Type.Literal("method_routes"),
+    routes: Type.Array(checkoutPaymentMethodRouteSchema),
+  }),
+]);
 export type CheckoutPaymentPolicy = Static<typeof checkoutPaymentPolicySchema>;
 
 const checkoutPresentationPolicySchema = OpenObject({

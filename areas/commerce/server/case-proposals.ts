@@ -13,7 +13,10 @@ import { isRecord } from "@purin-labs/std";
 import type { CaseCommercePart } from "@purin-labs/conversation/actors/case/parts";
 import { parseSourceProvenance } from "@purin-labs/conversation/actors/case/source-provenance";
 import type { CaseCommerceProposal } from "@purin-labs/conversation/actors/case/types";
-import { parseIntegrationAccountId, type IntegrationAccountId } from "@purin-labs/kernel/ids";
+import {
+  parseIntegrationAccountId,
+  type IntegrationAccountId,
+} from "@purin-labs/kernel/ids";
 import {
   parseCommerceSystemRevision,
   type CommerceSystemRevision,
@@ -57,6 +60,8 @@ type CommerceCaseProposalBody =
             | "publish_cafe_menu"
             | "change_menu_price"
             | "refund_order"
+            | "resolve_unplaced_capture"
+            | "change_checkout_payment_routes"
             | "stock_operation"
             | "submit_supplier_payout"
             | "resume_supplier_payout_funding";
@@ -74,6 +79,8 @@ type CommerceCaseProposalBody =
         | "publish_cafe_menu"
         | "change_menu_price"
         | "refund_order"
+        | "resolve_unplaced_capture"
+        | "change_checkout_payment_routes"
         | "stock_operation"
       >;
       authority: CommerceCaseAuthority;
@@ -129,6 +136,8 @@ function parseCommerceCaseProposalBody(
     action.kind === "publish_cafe_menu" ||
     action.kind === "change_menu_price" ||
     action.kind === "refund_order" ||
+    action.kind === "resolve_unplaced_capture" ||
+    action.kind === "change_checkout_payment_routes" ||
     action.kind === "stock_operation"
   ) {
     const authority = parsePluginCaseAuthority(value.authority);
@@ -151,7 +160,8 @@ function parsePluginCaseAuthority(
   value: unknown,
 ): CommerceCaseAuthority | null {
   const authority = checked(commerceSystemAuthoritySchema, value);
-  if (authority === null || authority.system !== "builtin_commerce") return null;
+  if (authority === null || authority.system !== "builtin_commerce")
+    return null;
   const revision = parseCommerceSystemRevision(authority.revision);
   const integrationAccountId = parseIntegrationAccountId(
     authority.integrationAccountId,

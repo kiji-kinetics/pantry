@@ -219,9 +219,12 @@ kinds come in this order.
    open orders, the row says "More than 50".
 5. **Problem**: the other attention items (`blocked`, `failed` and `uncertain`), then the
    blockers from the lifecycle, the readiness check and the action ledger, then one row
-   for payment failures and one for delayed shipments when the count is above zero. When
-   a count could not be read, one row with no action says so: a failed read does not look
-   like a day with no problem.
+   for payment failures and one for delayed shipments when the count is above zero. The
+   payment count is the declined attempts of the browser's day, from the read of the
+   Payments page (`…/commerce/failed-payments`), because a declined Purin Checkout
+   payment makes no `payment` record (Plan 98). A viewer, who may not read payments, gets
+   no payment row. When a count could not be read, one row with no action says so: a
+   failed read does not look like a day with no problem.
 
 **The board** is one card for each part of the business (`ChartCard`,
 `foundation/ui/charts.tsx`). Each card says its facts in one line of words, at the size
@@ -315,6 +318,52 @@ detail 22 px and the button 96 px high. No number is larger than 44 px, and no w
 above 500. The layout follows the width of the list (a container query), so the page
 fits a landscape tablet, a portrait tablet and a phone of 390 px. The page reads again
 each 30 seconds while it is on screen, and each 15 seconds on Robot bakes.
+
+### Orders
+
+Staff who work the orders (operator and above) see three views of Orders: **List**,
+**Timeline** and **Needs review** (`orders/order-time-lanes.tsx`). Needs review
+(`orders/needs-review.tsx`) is one work list of the payments that the provider took and
+that placed no order, and of the open disputes of buyers (`GET …/commerce/needs-review`).
+A dispute row opens its order. For an owner or admin, a payment row has **Resolve**: a
+dialog asks what staff did (refunded in the provider's dashboard, or the order made by
+hand) and sends it for approval. An operator sees the rows with no action.
+
+The page of a Purin Checkout order has a **Payment** section
+(`entity-plane/order-payments.tsx`, `GET …/commerce/orders/:orderId/payments`, operator):
+the method, the amount, the state, the money refunded and the KOMOJU refunds that staff
+recorded. For a konbini, bank transfer or Pay-easy payment, an owner or admin has
+**Record a refund made in KOMOJU**: a dialog with the amount and KOMOJU's refund id,
+sent for approval. Both proposals use `POST …/commerce/actions` through the request
+module of the Orders feature (`orders/requests.ts`), and each waits for an owner or admin
+approval with a step-up (COM-04).
+
+### Payment setup
+
+- **KOMOJU on Integrations** (Plan 98). For a Purin Checkout shop, an owner or admin
+  opens the KOMOJU card (`payment-accounts/komoju-account.tsx`, given to the
+  Integrations page as `komojuSetup`, as Stripe is). A flat form takes the publishable
+  key, the secret key, the webhook secret, the methods (a checkbox for each KOMOJU
+  method) and the days to pay a voucher or a bank transfer (1 to 30, default 3). The card
+  says that KOMOJU has no restricted key, so the secret key has full access to the KOMOJU
+  account. `PUT …/commerce/payment-accounts/komoju` (admin, with CSRF) passes the keys to
+  Commerce through `controlSecretMutation`, so the tab keeps no copy. Pantry stores, logs
+  and answers no key. A connected account shows its mode, its methods, its days and the
+  webhook URL to enter in KOMOJU's dashboard, with **Copy webhook URL** and **Replace
+  keys** (the same form again). An operator and a viewer see a sentence, not the form.
+- **Payment methods on Checkout.** Section 4 of the profile editor
+  (`checkout-profiles/payment-routes.tsx`) has a row for each method that an account
+  takes: a checkbox turns the method on, and a `Select` names the account that takes it.
+  The page offers only the bindings that take the method (Stripe and Square: a card;
+  KOMOJU: its methods), from `paymentBindings` of `GET …/commerce/checkout-profiles`
+  (viewer). The editor writes only `method_routes`; a draft of the old `external_provider`
+  kind opens with a route for each method of its binding. A row flags an account that
+  takes no payment now. The review panel of a publication or an activation lists the
+  routes with the same flags. Save needs one method on and no route to an account that
+  does not take its method; publish and activate refuse a route to an account that takes
+  no payment now (`checkout_payment_account_inactive`) or that does not take the method
+  (`checkout_payment_route_invalid`), with a `detail` that names the method and the
+  account.
 
 ### Appearance and preferences
 

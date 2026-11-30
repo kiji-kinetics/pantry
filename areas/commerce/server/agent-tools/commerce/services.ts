@@ -9,9 +9,16 @@ import type {
 } from "../../entity-plane/merchant-reports";
 import type { MerchantPluginDraft } from "../../merchant-plugin-action";
 import type { OrderRefundLineRequest } from "../../order-refund-action";
+import type { UnplacedCaptureResolutionRequest } from "../../unplaced-capture-action";
+import type { ProviderRefundProposalRequest } from "../../actors/harness-order-review";
+import type { OrdersNeedingReview } from "@purin-labs/control-api";
 import type { PaymentsToolRead } from "../../payments-read";
 import type { SalesToolRead } from "../../sales-read";
 import type { BankPayoutsToolRead } from "../../bank-payouts-read";
+import type {
+  CheckoutPaymentRoutingRead,
+  CheckoutRoutesChangeRequest,
+} from "../../checkout-routes-action";
 import type {
   DraftAgentEditRequest,
   DraftAgentReadArgs,
@@ -65,6 +72,23 @@ type OrderRefundProposal = (
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 
+type PaymentRoutesRead = () => Promise<CheckoutPaymentRoutingRead>;
+
+type PaymentRoutesProposal = (
+  request: CheckoutRoutesChangeRequest,
+  origin?: CommerceActionProposalOrigin,
+) => Promise<unknown>;
+
+type CaptureResolutionProposal = (
+  request: UnplacedCaptureResolutionRequest,
+  origin?: CommerceActionProposalOrigin,
+) => Promise<unknown>;
+
+type ProviderRefundProposal = (
+  request: ProviderRefundProposalRequest,
+  origin?: CommerceActionProposalOrigin,
+) => Promise<unknown>;
+
 type EntityContextRead = (
   request: CommerceContextRequest,
 ) => Promise<CommerceGraphQueryResult>;
@@ -110,13 +134,18 @@ export type CommerceToolServices = {
   readonly readPayments: PaymentsReadTool;
   readonly readSales: SalesReadTool;
   readonly readBankPayouts: BankPayoutsReadTool;
+  readonly readPaymentRoutes: PaymentRoutesRead;
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;
   readonly editProductDescriptionDraft: ProductDescriptionDraftEdit;
   readonly proposeCommerceAction: CommerceActionProposal;
   readonly proposeMerchantPlugin: MerchantPluginProposal;
   readonly proposeOrderRefund: OrderRefundProposal;
+  readonly readOrdersNeedingReview: () => Promise<OrdersNeedingReview>;
+  readonly proposeCaptureResolution: CaptureResolutionProposal;
+  readonly proposeProviderRefund: ProviderRefundProposal;
   readonly proposeStockAction: StockActionProposal;
   readonly proposeCafeMenuPublication: CafeMenuPublicationProposal;
+  readonly proposePaymentRoutes: PaymentRoutesProposal;
   /**
    * The staging tool. Required on purpose: it shipped advertised to the
    * model but never wired, because an optional field lets a host omit it

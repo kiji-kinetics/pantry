@@ -32,12 +32,14 @@ import {
 } from "@purin-labs/commerce-client";
 import {
   commerceTransition,
+  isOnlinePaymentBinding,
   paymentBindingMethods,
   type Checkout,
   type CheckoutLineChargeAllocation,
   type CheckoutPaymentAttempt,
   type CheckoutPaymentAttemptLifecycle,
   type CheckoutQuoteSnapshot,
+  type CommercePaymentMethodV1,
   type InventoryAllocation,
 } from "@purin-labs/commerce-contracts";
 
@@ -989,6 +991,7 @@ function planOrderPlacement(
           capturedAt: paid.paymentAttempt.lifecycle.capturedAt,
         },
         occurredAt: command.requestedAt,
+        ...onlinePaymentMethod(paid.paymentAttempt),
       });
       break;
     case "manual": {
@@ -1170,6 +1173,7 @@ function planBalancePlacement(
       capturedAt: paymentAttempt.lifecycle.capturedAt,
     },
     occurredAt: command.requestedAt,
+    ...onlinePaymentMethod(paymentAttempt),
   });
   const nextOrder = orderWithAddedPayment(order, command.requestedAt);
   return {
@@ -2096,4 +2100,17 @@ function placementTerminalId(
   throw new Error(
     "point_of_sale placement requires an in-person payment binding",
   );
+}
+
+/**
+ * The method of a payment that an online checkout took (Plan 98): what the
+ * buyer chose, or a card for an attempt from before methods. A card reader
+ * at the counter has none.
+ */
+function onlinePaymentMethod(
+  attempt: CheckoutPaymentAttempt,
+): Readonly<{ method?: CommercePaymentMethodV1 }> {
+  return isOnlinePaymentBinding(attempt.binding.paymentBinding)
+    ? { method: attempt.binding.method ?? "card" }
+    : {};
 }

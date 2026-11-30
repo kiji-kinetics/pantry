@@ -15,21 +15,25 @@ import type {
   CommercePaymentRefundResultV1,
   CommercePaymentSessionResultV1,
 } from "@purin-labs/commerce-client";
-import type {
-  CommerceKonbiniStoreV1,
-  CommercePaymentMethodV1,
+import {
+  missingPayerField,
+  type CommerceKonbiniStoreV1,
+  type CommercePaymentMethodV1,
 } from "@purin-labs/commerce-contracts";
 import { isRecord } from "@purin-labs/std";
 
 import {
+  AWAITING_BUYER_PAYMENT,
+  OFFLINE_DEADLINE_GRACE_MS,
   OFFLINE_PAYMENT_METHODS,
-  missingPayerField,
   offlinePaymentDays,
 } from "../payment-methods.ts";
 import {
   ChainedPaymentGateway,
   rejectedRefund,
+  type MerchantPaymentCancelCommand,
   type MerchantPaymentReconciliationCommand,
+  type PaymentCancelResult,
   type MerchantPaymentRefundCommand,
   type MerchantPaymentSessionCommand,
 } from "../provider.ts";
@@ -40,8 +44,6 @@ import type {
 
 /** A start whose answer was lost and that KOMOJU does not show after this made nothing. */
 const LOST_START_MS = 10 * 60_000;
-/** KOMOJU marks an unpaid voucher expired at its deadline; Commerce reads it an hour later. */
-const DEADLINE_GRACE_MS = 60 * 60_000;
 const TEXT_LIMIT = 255;
 
 /** KOMOJU's payment type of each method that Commerce starts on the server. */
@@ -153,6 +155,52 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     return row.referenceKind === "session"
       ? this.#sessionState(read.body, request)
       : this.#paymentState(read.body, request, false);
+  }
+
+  /**
+   * Ends a voucher or a bank transfer that the buyer has not paid (Plan 98
+   * Slice 3). KOMOJU refuses the cancel of a payment that is paid or that
+   * already ended, so a refusal is read: a paid payment stays paid, and an
+   * ended one counts as cancelled.
+   */
+  override async cancel(
+    request: MerchantPaymentCancelCommand,
+  ): Promise<PaymentCancelResult> {
+    const binding = request.paymentBinding;
+    if (binding.provider !== "komoju_online") return super.cancel(request);
+    const row = this.#row(request.merchantId, request.paymentAttemptId);
+    const account = this.accounts.credentials(request.merchantId, binding);
+    if (row === undefined || !OFFLINE_PAYMENT_METHODS.has(row.method))
+      return { kind: "not_supported" };
+    if (account === undefined || row.reference === null)
+      return { kind: "unavailable" };
+    const path = `/payments/${encodeURIComponent(row.reference)}`;
+    const cancelled = await this.accounts.api.request(
+      account.secretKey,
+      "POST",
+      `${path}/cancel`,
+      { json: {} },
+    );
+    if (cancelled.kind === "ok") return { kind: "cancelled" };
+    if (cancelled.kind === "unavailable") return { kind: "unavailable" };
+    if (cancelled.status === 404) return { kind: "cancelled" };
+    const read = await this.accounts.api.request(
+      account.secretKey,
+      "GET",
+      path,
+    );
+    if (read.kind !== "ok") return { kind: "unavailable" };
+    switch (read.body.status) {
+      case "captured":
+      case "refunded":
+        return { kind: "paid" };
+      case "cancelled":
+      case "expired":
+      case "failed":
+        return { kind: "cancelled" };
+      default:
+        return { kind: "unavailable" };
+    }
   }
 
   async refund(
@@ -443,13 +491,15 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
         const deadline = paymentDeadline(payment);
         if (deadline === undefined)
           return this.indeterminate("provider_response_invalid");
-        const due = Date.parse(deadline) + DEADLINE_GRACE_MS;
+        // KOMOJU marks an unpaid voucher expired at its deadline; Commerce
+        // reads it an hour later.
+        const due = Date.parse(deadline) + OFFLINE_DEADLINE_GRACE_MS;
         return Date.parse(this.now()) >= due
           ? declined("payment_expired")
           : {
               schemaVersion: "commerce.payment-capture-result.v1",
               kind: "processing",
-              reason: "awaiting_buyer_payment",
+              reason: AWAITING_BUYER_PAYMENT,
               reconcileAfter: new Date(due).toISOString(),
             };
       }

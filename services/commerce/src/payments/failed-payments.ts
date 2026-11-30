@@ -3,17 +3,26 @@
 // reads count a later attempt in the same buyer session as a retry. A session
 // lasts 30 minutes, so a buyer who comes back later counts as a new buyer. A
 // counter sale has no buyer session, so its attempt stands alone. The payments
-// read also lists a payment that no decline came before. Both reads use an
-// index, so they stay small however many payments the merchant has taken.
+// read also lists a payment that no decline came before, and apart the
+// vouchers and bank transfers that wait for the buyer now (Plan 98). Both
+// reads use an index, so they stay small however many payments the merchant
+// has taken.
 import {
   parseCheckoutPaymentAttempt,
   commercePickupCode,
   type CommerceFailedPaymentsV1,
   type CommerceFailedPaymentStepV1,
   type CommercePaymentsV1,
+  type CommerceWaitingPaymentV1,
 } from "@purin-labs/commerce-client";
+import { isOnlinePaymentBinding } from "@purin-labs/commerce-contracts";
 import { readCheckout } from "../checkout-persistence.ts";
 import type { CommerceDatabase } from "../database.ts";
+import {
+  AWAITING_BUYER_PAYMENT,
+  OFFLINE_DEADLINE_GRACE_MS,
+  OFFLINE_PAYMENT_METHODS,
+} from "./payment-methods.ts";
 
 export type FailedPaymentsWindow = Readonly<{ start: string; end: string }>;
 
@@ -55,7 +64,79 @@ export function readPayments(
     merchantId,
     merchantRevision,
     ...readChains(database, merchantId, window, "all"),
+    waiting: readWaitingPayments(database, merchantId),
   };
+}
+
+/** The waiting payments that one read lists. */
+const WAITING_LIMIT = 200;
+
+/**
+ * The vouchers and bank transfers that wait for the buyer's money now, the
+ * nearest deadline first. A deadline that the engine has not read yet comes
+ * last.
+ */
+function readWaitingPayments(
+  database: CommerceDatabase,
+  merchantId: string,
+): readonly CommerceWaitingPaymentV1[] {
+  const waiting: CommerceWaitingPaymentV1[] = [];
+  const rows = database
+    .prepare(
+      `SELECT attempt.payment_attempt_json AS attemptJson
+       FROM checkout_payment_attempt AS attempt
+       JOIN buyer_checkout AS checkout
+         ON checkout.merchant_id = attempt.merchant_id
+        AND checkout.checkout_id = attempt.checkout_id
+       WHERE attempt.merchant_id = ?
+         AND attempt.lifecycle_state IN ('pending', 'processing')
+         AND checkout.lifecycle_state = 'payment_pending'
+       ORDER BY attempt.rowid DESC LIMIT ?`,
+    )
+    .all<Readonly<{ attemptJson: string }>>(merchantId, WAITING_LIMIT);
+  for (const row of rows) {
+    const attempt = parseCheckoutPaymentAttempt(JSON.parse(row.attemptJson));
+    const method = attempt.binding.method;
+    const checkout = readCheckout(
+      database,
+      merchantId,
+      attempt.binding.checkoutId,
+    );
+    if (
+      method === undefined ||
+      !OFFLINE_PAYMENT_METHODS.has(method) ||
+      checkout?.lifecycle.state !== "payment_pending" ||
+      checkout.lifecycle.paymentAttemptId !== attempt.paymentAttemptId
+    )
+      continue;
+    const lifecycle = attempt.lifecycle;
+    waiting.push({
+      paymentAttemptId: attempt.paymentAttemptId,
+      checkoutId: checkout.checkoutId,
+      method,
+      amount: {
+        amountMinor: attempt.binding.amount.amountMinor,
+        currency: attempt.binding.amount.currency,
+      },
+      payBy:
+        lifecycle.state === "processing" &&
+        lifecycle.reasonCode === AWAITING_BUYER_PAYMENT
+          ? new Date(
+              Date.parse(lifecycle.reconcileAfter) - OFFLINE_DEADLINE_GRACE_MS,
+            ).toISOString()
+          : null,
+      lines: checkout.lifecycle.quote.lines.map((line) => ({
+        title: line.title ?? null,
+        quantity: line.quantity.amount,
+      })),
+    });
+  }
+  // An unread deadline sorts after every date.
+  const deadline = (payment: CommerceWaitingPaymentV1): string =>
+    payment.payBy ?? "~";
+  return waiting.sort((first, second) =>
+    deadline(first).localeCompare(deadline(second)),
+  );
 }
 
 function readChains(
@@ -196,6 +277,10 @@ function stepOf(
   const base = {
     paymentAttemptId: attempt.paymentAttemptId,
     follows,
+    // The method that the buyer chose; a card when the attempt names none.
+    ...(isOnlinePaymentBinding(attempt.binding.paymentBinding)
+      ? { method: attempt.binding.method ?? ("card" as const) }
+      : {}),
     channel:
       checkout.source.kind === "online"
         ? ("online" as const)

@@ -387,6 +387,8 @@ export function CheckoutView(
     onEdit: () => void;
     onRefresh: () => void;
     onPay: () => void;
+    /** The payment step in place of the Pay button: the method list. */
+    payment?: React.ReactNode;
   }>,
 ): React.ReactNode {
   return (
@@ -434,13 +436,15 @@ export function CheckoutView(
             {props.copy.refresh}
           </button>
         ) : (
-          <button
-            className="primary-button"
-            type="button"
-            onClick={props.onPay}
-          >
-            {props.copy.pay}
-          </button>
+          (props.payment ?? (
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => props.onPay()}
+            >
+              {props.copy.pay}
+            </button>
+          ))
         )}
         <FeedbackView feedback={props.feedback} />
         {props.expired ? null : (

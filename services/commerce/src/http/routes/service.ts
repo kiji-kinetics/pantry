@@ -80,6 +80,7 @@ import {
   receiveKomojuWebhookRoute,
   listPaymentAccountsRoute,
   listUnplacedCapturesRoute,
+  listPaymentDisputesRoute,
   observeStripeDisputeRoute,
   resolveUnplacedCaptureRoute,
   settleOnlinePaymentRoute,
@@ -214,6 +215,8 @@ export async function handleServiceRoute(
       return readPaymentsRoute(ctx, url, route);
     case "list_unplaced_captures":
       return listUnplacedCapturesRoute(ctx, route);
+    case "list_payment_disputes":
+      return listPaymentDisputesRoute(ctx, route);
     case "resolve_unplaced_capture":
       return resolveUnplacedCaptureRoute(ctx, request, route);
     case "read_order_times":
@@ -263,6 +266,7 @@ export async function handleServiceRoute(
     case "cancel_order":
     case "refund_order":
     case "record_counter_manual_cash_refund":
+    case "record_provider_refund":
     case "resolve_checkout_payment":
     case "expire_checkout":
     case "create_preparation_station":

@@ -1,28 +1,50 @@
 import type { CommerceClientError } from "@purin-labs/commerce-client";
 
 import type { Env } from "@purin-labs/kernel/env";
-import { resolveMerchantControlContext } from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
 import {
-  resolveOpenProviderSupportReferences,
-} from "@purin-labs/area-organisation-contract/server/provider-support-references";
-import { controlError, controlJson, readJsonRecord } from "@purin-labs/control/worker/http";
+  resolveMerchantControlContext,
+  type MerchantControlContext,
+} from "@purin-labs/area-commerce-contract/server/merchant-control";
+import type { CommercePaymentMethodV1 } from "@purin-labs/commerce-contracts";
+import { isPaymentMethod } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+import { hasExactKeys } from "@purin-labs/std";
+import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { resolveOpenProviderSupportReferences } from "@purin-labs/area-organisation-contract/server/provider-support-references";
+import {
+  controlError,
+  controlJson,
+  readJsonRecord,
+} from "@purin-labs/control/worker/http";
 import { PRIMARY_ONLINE_PAYMENT_BINDING_ID } from "@purin-labs/area-commerce-contract/server/stripe-link";
 
 /**
  * The payment accounts of an organisation's merchant (Plan 80 step 5): an
- * owner or an admin reads which Stripe and Square accounts take its
+ * owner or an admin reads which Stripe, Square and KOMOJU accounts take its
  * payments in Commerce, and opens Stripe's hosted onboarding for a new
  * Stripe account, which Commerce creates on the platform and links under
- * the primary online binding.
+ * the primary online binding. An owner or an admin also connects the
+ * shop's own KOMOJU account with its keys (Plan 98).
  */
 export type CommercePaymentAccountControlRoute =
   | Readonly<{ kind: "commercePaymentAccounts"; organisationIdRaw: string }>
-  | Readonly<{ kind: "commerceStripeOnboarding"; organisationIdRaw: string }>;
+  | Readonly<{ kind: "commerceStripeOnboarding"; organisationIdRaw: string }>
+  | Readonly<{ kind: "commerceKomojuAccount"; organisationIdRaw: string }>;
+
+/** The payment binding of the shop's KOMOJU account, which routes name. */
+const KOMOJU_PAYMENT_BINDING_ID = "payment_binding_komoju";
 
 export function matchCommercePaymentAccountControlRoute(
   pathname: string,
 ): CommercePaymentAccountControlRoute | null {
+  const komoju =
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/payment-accounts\/komoju$/u.exec(
+      pathname,
+    );
+  if (komoju !== null)
+    return {
+      kind: "commerceKomojuAccount",
+      organisationIdRaw: decode(komoju[1]),
+    };
   const onboarding =
     /^\/v1\/control\/organisations\/([^/]+)\/commerce\/payment-accounts\/stripe\/onboarding$/u.exec(
       pathname,
@@ -50,8 +72,12 @@ export async function handleCommercePaymentAccountControlRoute(
   route: CommercePaymentAccountControlRoute,
 ): Promise<Response> {
   const reading = route.kind === "commercePaymentAccounts";
-  if (request.method !== (reading ? "GET" : "POST"))
-    return controlError("method_not_allowed", 405);
+  const method = reading
+    ? "GET"
+    : route.kind === "commerceKomojuAccount"
+      ? "PUT"
+      : "POST";
+  if (request.method !== method) return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
@@ -62,6 +88,8 @@ export async function handleCommercePaymentAccountControlRoute(
   if (!authorized.ok) return authorized.response;
   const merchant = await resolveMerchantControlContext(env, authorized);
   if (merchant instanceof Response) return merchant;
+  if (route.kind === "commerceKomojuAccount")
+    return connectKomojuAccount(request, merchant);
   if (reading) {
     const listed = await merchant.client.listPaymentAccounts(
       merchant.merchantId,
@@ -134,6 +162,82 @@ export async function handleCommercePaymentAccountControlRoute(
         account: opened.value.account,
       })
     : commerceErrorResponse(opened.error);
+}
+
+/**
+ * Passes the shop's KOMOJU keys to Commerce, which seals them. The keys are
+ * in this request only: Pantry stores, logs and answers none of them, and
+ * the answer is the account with its webhook URL. KOMOJU has no restricted
+ * key, so the secret key reaches the whole KOMOJU account.
+ */
+async function connectKomojuAccount(
+  request: Request,
+  merchant: MerchantControlContext,
+): Promise<Response> {
+  const body = await readJsonRecord(request);
+  if (!body.ok) return controlError("komoju_account_invalid", 422);
+  const input = parseKomojuAccountInput(body.value);
+  if (input === null) return controlError("komoju_account_invalid", 422);
+  const connected = await merchant.client.connectKomojuAccount(
+    merchant.merchantId,
+    { paymentProviderBindingId: KOMOJU_PAYMENT_BINDING_ID, ...input },
+  );
+  if (connected.ok) return controlJson({ ok: true, account: connected.value });
+  // Commerce names the field of a refusal, never its value.
+  if (connected.error.kind === "http" && connected.error.status === 422)
+    return controlJson(
+      {
+        ok: false,
+        error: "komoju_account_invalid",
+        detail: connected.error.message,
+      },
+      422,
+    );
+  return commerceErrorResponse(connected.error);
+}
+
+type KomojuAccountInput = Readonly<{
+  publishableKey: string;
+  secretKey: string;
+  webhookSecret: string;
+  methods: CommercePaymentMethodV1[];
+  offlinePaymentDays: number;
+}>;
+
+// Only the shape here; Commerce checks the keys, the methods and the days.
+function parseKomojuAccountInput(
+  raw: Readonly<Record<string, unknown>>,
+): KomojuAccountInput | null {
+  const {
+    publishableKey,
+    secretKey,
+    webhookSecret,
+    methods,
+    offlinePaymentDays,
+  } = raw;
+  if (
+    !hasExactKeys(raw, [
+      "publishableKey",
+      "secretKey",
+      "webhookSecret",
+      "methods",
+      "offlinePaymentDays",
+    ]) ||
+    typeof publishableKey !== "string" ||
+    typeof secretKey !== "string" ||
+    typeof webhookSecret !== "string" ||
+    !Array.isArray(methods) ||
+    !methods.every(isPaymentMethod) ||
+    typeof offlinePaymentDays !== "number"
+  )
+    return null;
+  return {
+    publishableKey,
+    secretKey,
+    webhookSecret,
+    methods,
+    offlinePaymentDays,
+  };
 }
 
 function commerceErrorResponse(error: CommerceClientError): Response {

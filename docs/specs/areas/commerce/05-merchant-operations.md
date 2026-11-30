@@ -31,6 +31,7 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 | `publish_cafe_menu`                                        | `commerce_propose_menu_publication`                  | Engine (CAFE-01)    | No             |
 | `change_menu_price`                                        | `menu_board_propose_price`                           | Engine (CAFE-01)    | Yes            |
 | `refund_order`                                             | `commerce_propose_refund`                            | Engine (COM-04)     | No             |
+| `change_checkout_payment_routes`                           | `commerce_propose_payment_routes`                    | Engine (COM-04)     | No             |
 | `stock_operation`                                          | `commerce_propose_stock_action`                      | Engine              | No             |
 | `submit_supplier_payout`, `resume_supplier_payout_funding` | The control route                                    | The payout provider | No             |
 
@@ -185,6 +186,28 @@ instructions (`data/merchant-agent-skills.ts`) tell Sous Chef to:
   freshness and the next manual step. Give a record link when one is available, else the
   record reference. Never invent a URL.
 - Read again at each request, so a resolved problem goes. The brief is advice only.
+
+**Orders that need review (Plan 98).** `orders_review_read` gives the list of Orders ›
+Needs review: the captures that placed no order and the open disputes. It records each
+capture as observed at its revision. `commerce_propose_capture_resolution` proposes
+`refunded` or `placed_by_hand` for a capture that the session read, and
+`commerce_propose_provider_refund` proposes the record of a refund that staff made in
+KOMOJU's dashboard, for an order that the session read. Each proposal plans the change
+as the Orders page does (`actors/harness-order-review.ts`) and waits for an owner or admin
+approval with a step-up. The `payment_failures` report still counts `payment` records in
+`failed`; a declined Purin Checkout payment is in `payments_read`.
+
+**Payment routes (Plan 98).** `commerce_payment_routes_read` gives what the Checkout
+page shows: each storefront's live profile, the payment account of each method, and the
+shop's payment accounts with their methods. A viewer may read it; Slack and the Portal
+chat still refuse a viewer's request before a turn. `commerce_propose_payment_routes`
+needs an admin or owner at the call and proposes `change_checkout_payment_routes`
+(`checkout-routes-action.ts`). The approved action creates a new profile
+`checkout_routes_<digest of the nonce>` from the live revision with the new routes,
+publishes it and activates it on the storefront, with the payment check of the Checkout
+page. A storefront whose live profile changed after the proposal is refused. A second
+run finds the profile of the first and goes on; the receipt has the kind
+`checkout_profile`.
 
 **Reports.** `commerce_merchant_report` (COM-03) runs a report that
 `commerce/entity-plane/merchant-reports.ts` defines. `merchant-report-runner.ts` runs

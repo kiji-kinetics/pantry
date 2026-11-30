@@ -4,18 +4,35 @@
 // changed after the proposal, or if the amount is more than it can return.
 import { isRecord } from "@purin-labs/std";
 import type {
+  CommerceAdminClient,
+  CommerceCommandInput,
   CommerceOrderV1,
   CommercePaymentV1,
+  RefundCommerceOrderV1,
 } from "@purin-labs/commerce-client";
 
 import { ToolRequestError } from "@purin-labs/agent-tools/errors";
+import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
 import type { Result } from "@purin-labs/kernel/result";
 import type {
   OrderRefundAction,
   OrderRefundLine,
 } from "@purin-labs/area-commerce-contract/server/action-requests";
 
-export const ORDER_REFUND_VERB = "commerce.order.refund";
+const ORDER_REFUND_VERB = "commerce.order.refund";
+/** The record of a refund that the provider made: it moves no money. */
+const PROVIDER_REFUND_RECORD_VERB = "commerce.order.record_provider_refund";
+
+/** The verb of a refund, or of the record of a provider's refund. */
+export function orderRefundVerb(action: OrderRefundAction): string {
+  return action.providerRefundReference === undefined
+    ? ORDER_REFUND_VERB
+    : PROVIDER_REFUND_RECORD_VERB;
+}
+
+export function isOrderRefundVerb(verb: string): boolean {
+  return verb === ORDER_REFUND_VERB || verb === PROVIDER_REFUND_RECORD_VERB;
+}
 
 /** A refusal that the agent can act on, returned as the tool's words. */
 export class OrderRefundRequestError extends ToolRequestError {}
@@ -129,6 +146,184 @@ export function planOrderRefund(
   };
 }
 
+/**
+ * The methods whose refund only the provider's dashboard can make: KOMOJU
+ * has no refund API for a konbini, bank transfer or Pay-easy payment, so
+ * staff refund there and record the refund here (Plan 98).
+ */
+const PROVIDER_ONLY_REFUND_METHODS: ReadonlySet<string> = new Set([
+  "konbini",
+  "bank_transfer",
+  "pay_easy",
+]);
+
+/** Whether staff may record a refund that the provider made for this payment. */
+export function takesProviderRefundRecord(payment: CommercePaymentV1): boolean {
+  return (
+    payment.method !== undefined &&
+    PROVIDER_ONLY_REFUND_METHODS.has(payment.method) &&
+    (payment.lifecycle.state === "captured" ||
+      payment.lifecycle.state === "partially_refunded")
+  );
+}
+
+/** The money of a payment that no refund has returned yet. */
+export function paymentRefundableMinor(payment: CommercePaymentV1): number {
+  return (
+    payment.amount.amountMinor -
+    (payment.lifecycle.state === "partially_refunded" ||
+    payment.lifecycle.state === "refunded"
+      ? payment.lifecycle.refundedAmount.amountMinor
+      : 0)
+  );
+}
+
+/** KOMOJU's refund ids have no space and at most 128 characters. */
+export function isProviderRefundReference(value: unknown): value is string {
+  return typeof value === "string" && /^\S{1,128}$/u.test(value);
+}
+
+/**
+ * The record of a refund that staff made in the provider's dashboard: an
+ * amount, spread over the lines in their order as Commerce spreads a refund.
+ * Only a konbini, bank transfer or Pay-easy payment takes it.
+ */
+function planProviderRefund(
+  order: CommerceOrderV1,
+  payments: readonly CommercePaymentV1[],
+  amountMinor: number,
+): OrderRefundPlan {
+  const payment = payments.find(
+    (candidate) =>
+      candidate.orderId === order.id && takesProviderRefundRecord(candidate),
+  );
+  if (payment === undefined)
+    throw new OrderRefundRequestError(
+      "This order has no konbini, bank transfer or Pay-easy payment that can take a refund record. Refund a card or app payment with a normal refund.",
+    );
+  const refundable = paymentRefundableMinor(payment);
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 1)
+    throw new OrderRefundRequestError("The refund must be at least 1.");
+  if (amountMinor > refundable)
+    throw new OrderRefundRequestError(
+      `The refund is more than the payment still holds: at most ${refundable} in minor units.`,
+    );
+  const addedTax = order.totals.taxIncluded !== true;
+  let left = amountMinor;
+  const lines: OrderRefundLineRequest[] = [];
+  for (const line of order.lineItems) {
+    const whole =
+      line.lineTotal.amountMinor + (addedTax ? line.tax.amountMinor : 0);
+    const taken = Math.min(left, whole);
+    if (taken > 0) lines.push({ orderLineId: line.id, amountMinor: taken });
+    left -= taken;
+  }
+  if (left > 0)
+    throw new OrderRefundRequestError(
+      "The refund is more than the order's lines. A refund of shipping must be recorded by a person in the Portal.",
+    );
+  return planOrderRefund(order, [payment], lines);
+}
+
+export type ProviderRefundRecordRequest = Readonly<{
+  /** The order's own id in Commerce. */
+  orderId: string;
+  expectedOrderRevision: number;
+  amountMinor: number;
+  providerRefundReference: string;
+  reason: string;
+}>;
+
+/**
+ * Reads the order now and freezes the record of a refund that staff made in
+ * the provider's dashboard, so that the approval signs exact money. The
+ * Portal and Sous Chef propose it the same way.
+ */
+export async function planProviderRefundAction(
+  client: CommerceAdminClient,
+  merchantId: string,
+  request: ProviderRefundRecordRequest,
+): Promise<OrderRefundAction> {
+  if (!isProviderRefundReference(request.providerRefundReference))
+    throw new OrderRefundRequestError(
+      "KOMOJU's refund id has no space and at most 128 characters. Copy it from the refund in KOMOJU's dashboard.",
+    );
+  const snapshot = await client.readSnapshot(merchantId);
+  if (!snapshot.ok) throw new Error("provider refund snapshot unavailable");
+  const order = snapshot.value.resources.orders.find(
+    (candidate) => candidate.id === request.orderId,
+  );
+  if (order === undefined)
+    throw new OrderRefundRequestError("This order no longer exists.");
+  if (order.revision !== request.expectedOrderRevision)
+    throw new OrderRefundRequestError(
+      `The order changed since that read: it is now at revision ${order.revision}. Read it again.`,
+    );
+  return {
+    kind: "refund_order",
+    orderId: commerceCanonicalResourceId(merchantId, order.id),
+    providerOrderId: order.id,
+    expectedOrderRevision: order.revision,
+    reason: request.reason,
+    refundPolicyId: await orderRefundPolicyId(client, merchantId, order),
+    ...planProviderRefund(
+      order,
+      snapshot.value.resources.payments,
+      request.amountMinor,
+    ),
+    providerRefundReference: request.providerRefundReference,
+  };
+}
+
+/**
+ * Sends the refund that the approval signed: through the provider, or as the
+ * record of a refund that staff already made in the provider's dashboard.
+ */
+export function submitOrderRefund(
+  client: CommerceAdminClient,
+  command: CommerceCommandInput<RefundCommerceOrderV1>,
+  action: OrderRefundAction,
+) {
+  return action.providerRefundReference === undefined
+    ? client.refundOrder(command)
+    : client.recordProviderRefund({
+        ...command,
+        providerRefundReference: action.providerRefundReference,
+      });
+}
+
+/** The refund policy that the sale's own configuration names. */
+export async function orderRefundPolicyId(
+  client: CommerceAdminClient,
+  merchantId: string,
+  order: CommerceOrderV1,
+): Promise<string> {
+  if (
+    order.origin.kind === "online" &&
+    order.origin.configuration.kind === "checkout_profile"
+  ) {
+    const profile = await client.readCheckoutProfile(
+      merchantId,
+      order.origin.configuration.checkoutProfile.checkoutProfileId,
+      order.origin.configuration.checkoutProfile.revision,
+    );
+    if (!profile.ok) throw new Error("order refund profile unavailable");
+    return profile.value.configuration.afterSalePolicy.refundPolicyId;
+  }
+  if (order.origin.kind === "point_of_sale") {
+    const configuration = await client.readPointOfSaleConfiguration(
+      merchantId,
+      order.origin.locationId,
+    );
+    if (!configuration.ok)
+      throw new Error("order refund point of sale configuration unavailable");
+    return configuration.value.afterSalePolicy.refundPolicyId;
+  }
+  throw new OrderRefundRequestError(
+    "This order has no refund policy that Purin Pantry can read. A person must refund it from the order in the Portal.",
+  );
+}
+
 /** The allocation of the Commerce refund command. */
 export function orderRefundAllocation(action: OrderRefundAction) {
   const money = (amountMinor: number) => ({
@@ -210,6 +405,10 @@ export function parseOrderRefundAction(
       return invalid("taxes");
     taxes.push({ orderLineId: tax.orderLineId, amountMinor: tax.amountMinor });
   }
+  // A refund signed before Plan 98 has no reference: it moves money.
+  const reference = raw.providerRefundReference ?? undefined;
+  if (reference !== undefined && !isProviderRefundReference(reference))
+    return invalid("providerRefundReference");
   return {
     ok: true,
     value: {
@@ -226,6 +425,9 @@ export function parseOrderRefundAction(
       lines,
       taxes,
       shippingMinor: raw.shippingMinor,
+      ...(reference === undefined
+        ? {}
+        : { providerRefundReference: reference }),
     },
   };
 }
@@ -240,7 +442,7 @@ export function parseOrderRefundActionPath(
   verb: string,
   url: URL,
 ): Result<OrderRefundAction, ParseError> | null {
-  if (verb !== ORDER_REFUND_VERB) return null;
+  if (!isOrderRefundVerb(verb)) return null;
   const definition = url.searchParams.get("definition");
   if (definition === null) return invalid("path");
   let raw: unknown;
@@ -252,8 +454,10 @@ export function parseOrderRefundActionPath(
   if (!isRecord(raw) || raw.kind !== "refund_order") return invalid("path");
   const parsed = parseOrderRefundAction(raw);
   if (!parsed.ok) return parsed;
+  // The verb that the approval signed says whether money moves.
   return url.pathname ===
-    `/orders/${encodeURIComponent(parsed.value.orderId)}/refund`
+    `/orders/${encodeURIComponent(parsed.value.orderId)}/refund` &&
+    orderRefundVerb(parsed.value) === verb
     ? parsed
     : invalid("path");
 }

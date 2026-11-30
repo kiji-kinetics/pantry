@@ -25,11 +25,23 @@ import {
   parseMerchantPluginActionPath,
 } from "./merchant-plugin-action";
 import {
-  ORDER_REFUND_VERB,
   orderRefundActionPath,
+  orderRefundVerb,
   parseOrderRefundAction,
   parseOrderRefundActionPath,
 } from "./order-refund-action";
+import {
+  RESOLVE_UNPLACED_CAPTURE_VERB,
+  parseResolveUnplacedCaptureAction,
+  parseResolveUnplacedCaptureActionPath,
+  resolveUnplacedCaptureActionPath,
+} from "./unplaced-capture-action";
+import {
+  CHECKOUT_ROUTES_CHANGE_VERB,
+  checkoutRoutesActionPath,
+  parseChangeCheckoutRoutesAction,
+  parseCheckoutRoutesActionPath,
+} from "./checkout-routes-action";
 import {
   parseStockOperationAction,
   parseStockOperationActionPath,
@@ -83,6 +95,8 @@ import type {
   InstallMerchantPluginAction,
   OrderRefundAction,
   PublishCafeMenuAction,
+  ResolveUnplacedCaptureAction,
+  ChangeCheckoutPaymentRoutesAction,
 } from "@purin-labs/area-commerce-contract/server/action-requests";
 
 export type {
@@ -144,6 +158,8 @@ export function commerceActionProjectionTarget(
     case "publish_cafe_menu":
     case "change_menu_price":
     case "refund_order":
+    case "resolve_unplaced_capture":
+    case "change_checkout_payment_routes":
     case "stock_operation":
       // A plugin or a menu is configuration in Commerce, not a projection.
       // A refund binds the order revision that Commerce checks at commit,
@@ -230,6 +246,12 @@ export function parseCommerceActionRequest(
   }
   if (raw.kind === "refund_order") {
     return parseOrderRefundAction(raw);
+  }
+  if (raw.kind === "resolve_unplaced_capture") {
+    return parseResolveUnplacedCaptureAction(raw);
+  }
+  if (raw.kind === "change_checkout_payment_routes") {
+    return parseChangeCheckoutRoutesAction(raw);
   }
   if (raw.kind === "stock_operation") {
     return parseStockOperationAction(raw);
@@ -496,6 +518,20 @@ export async function buildOrderRefundActionDraft(
   return { ok: true, value: { ...draft.value, amount } };
 }
 
+/** A routing change moves no money; it names the accounts of later payments. */
+export function buildCheckoutRoutesActionDraft(
+  request: ChangeCheckoutPaymentRoutesAction,
+): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
+  return buildActionRequestDraft(request);
+}
+
+/** A resolution moves no money: the provider already took or returned it. */
+export function buildUnplacedCaptureActionDraft(
+  request: ResolveUnplacedCaptureAction,
+): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
+  return buildActionRequestDraft(request);
+}
+
 export function buildStockOperationActionDraft(
   request: StockOperationAction,
 ): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
@@ -587,6 +623,16 @@ export function parseCommerceActionPath(
   if (orderRefund !== null)
     return orderRefund.ok
       ? orderRefund
+      : { ok: false, error: { code: "commerce_action_path_invalid" } };
+  const routes = parseCheckoutRoutesActionPath(action.verb, url);
+  if (routes !== null)
+    return routes.ok
+      ? routes
+      : { ok: false, error: { code: "commerce_action_path_invalid" } };
+  const resolution = parseResolveUnplacedCaptureActionPath(action.verb, url);
+  if (resolution !== null)
+    return resolution.ok
+      ? resolution
       : { ok: false, error: { code: "commerce_action_path_invalid" } };
   const stockOperation = parseStockOperationActionPath(action.verb, url);
   if (stockOperation !== null)
@@ -1210,6 +1256,8 @@ function nextProjection(
     path.kind === "publish_cafe_menu" ||
     path.kind === "change_menu_price" ||
     path.kind === "refund_order" ||
+    path.kind === "resolve_unplaced_capture" ||
+    path.kind === "change_checkout_payment_routes" ||
     path.kind === "stock_operation"
   ) {
     // A plugin or a menu is merchant configuration in Commerce, not a
@@ -1348,6 +1396,10 @@ export function commerceActionExpectedRevision(
       return path.expectedOfferRevision;
     case "refund_order":
       return path.expectedOrderRevision;
+    case "resolve_unplaced_capture":
+      return path.expectedRevision;
+    case "change_checkout_payment_routes":
+      return path.checkoutProfileRevision;
     case "stock_operation":
       return stockOperationExpectedRevision(path.operation);
     case "publish_catalog_listing":
@@ -1404,6 +1456,10 @@ function actionPath(
     return { ok: true, value: menuPriceActionPath(request) };
   if (request.kind === "refund_order")
     return { ok: true, value: orderRefundActionPath(request) };
+  if (request.kind === "resolve_unplaced_capture")
+    return { ok: true, value: resolveUnplacedCaptureActionPath(request) };
+  if (request.kind === "change_checkout_payment_routes")
+    return { ok: true, value: checkoutRoutesActionPath(request) };
   if (request.kind === "stock_operation")
     return { ok: true, value: stockOperationActionPath(request) };
   if (request.kind === "publish_catalog_listing") {
@@ -1612,6 +1668,10 @@ function actionResourceId(
       return input.offerId;
     case "refund_order":
       return input.orderId;
+    case "resolve_unplaced_capture":
+      return input.paymentAttemptId;
+    case "change_checkout_payment_routes":
+      return input.storefrontId;
     case "stock_operation":
       return stockOperationResourceId(input.operation);
     case "publish_catalog_listing":
@@ -1642,7 +1702,11 @@ function actionVerb(
     case "change_menu_price":
       return MENU_PRICE_CHANGE_VERB;
     case "refund_order":
-      return ORDER_REFUND_VERB;
+      return orderRefundVerb(input);
+    case "resolve_unplaced_capture":
+      return RESOLVE_UNPLACED_CAPTURE_VERB;
+    case "change_checkout_payment_routes":
+      return CHECKOUT_ROUTES_CHANGE_VERB;
     case "stock_operation":
       return stockOperationVerb(input.operation);
     case "publish_catalog_listing":

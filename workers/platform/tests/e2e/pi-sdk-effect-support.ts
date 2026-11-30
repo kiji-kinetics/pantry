@@ -18,6 +18,8 @@ import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authori
 import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
 import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
 import { requireUserId } from "../test-ids";
+import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
+import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import {
   ORGANISATION_ID,
   WORKSPACE_ID,
@@ -596,6 +598,55 @@ export async function postControl(
       body: JSON.stringify(body),
     },
   );
+}
+
+/**
+ * The owner's step-up approval of one waiting commerce action, then its
+ * execution; the answer of the execute route. `name` names the keys.
+ */
+export async function approveAndExecuteAsOwner(
+  session: IssuedControlSession,
+  nonce: string,
+  name: string,
+): Promise<unknown> {
+  const organisation = await requireActiveOrganisationActor({
+    env,
+    organisationId: ORGANISATION_ID,
+    now: Date.now(),
+  });
+  const action = await organisation.getAction({
+    organisationId: ORGANISATION_ID,
+    nonce,
+    now: Date.now(),
+  });
+  if (!action.ok) throw new Error(action.error.code);
+  const config = googleConfig(env);
+  if (config === null) throw new Error("Missing approval configuration");
+  const grant = await completeCommerceApprovalFixture({
+    db: env.DB,
+    config,
+    action: action.value.action,
+    userId: OWNER,
+    subject: "e2e-slack-actor",
+    email: "e2e-slack-actor@example.invalid",
+    stepUpId: `${name}-step-up`,
+  });
+  const approved = await postControl(
+    session,
+    `/${nonce}/approval`,
+    {},
+    `${name}-approve`,
+    grant,
+  );
+  expect(approved.status, await approved.clone().text()).toBe(200);
+  const executed = await postControl(
+    session,
+    `/${nonce}/execute`,
+    {},
+    `${name}-execute`,
+  );
+  expect(executed.status, await executed.clone().text()).toBe(200);
+  return executed.json();
 }
 
 export async function effectEvidence(): Promise<unknown> {

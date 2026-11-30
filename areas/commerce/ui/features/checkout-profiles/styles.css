@@ -658,3 +658,97 @@
     justify-content: flex-start;
   }
 }
+
+/* Plan 98: a payment account for each method, one row per method. */
+.checkout-payment-routes-field {
+  display: grid;
+  gap: 6px;
+  margin-block-end: 20px;
+  color: var(--ink-2);
+  font-size: var(--pantry-text-label);
+  font-weight: 500;
+}
+
+.checkout-payment-routes-field > small,
+.checkout-payment-routes-empty {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.checkout-payment-routes,
+.checkout-payment-route-summary {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkout-payment-routes li {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.checkout-payment-routes li > .checkout-blocked {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.checkout-payment-route-method {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.checkout-payment-route-method input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pantry-primary);
+}
+
+.checkout-payment-routes button:where(.pantry-select-trigger) {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pantry-radius-control);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.checkout-payment-routes button:where(.pantry-select-trigger):disabled {
+  color: var(--ink-3);
+  background: var(--surface);
+}
+
+.checkout-payment-route-summary li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.checkout-payment-route-summary li > span:first-child {
+  min-width: 110px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 680px) {
+  .checkout-payment-routes li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .checkout-payment-routes li > .checkout-blocked {
+    grid-column: 1;
+  }
+  .checkout-payment-routes button:where(.pantry-select-trigger) {
+    font-size: 16px;
+  }
+}

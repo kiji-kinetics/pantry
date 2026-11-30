@@ -1,5 +1,18 @@
 import type { ControlMutationIntent } from "@purin-labs/control/portal/control-client";
-import { parseCommerceGraphQuery, parseCommerceViewPresentation, parseEntityPlaneCommandResult, parseEntityPlaneChanges, parseEntityPlanePublishedResourceMetadataResponse, parsePurchasingPresetPublishResponse, parsePurchasingReconcileResponse, purchaseRequestAttributeValues, REPLENISHMENT_QUEUE_LIST_ID, type PurchaseRequestUpdate, type CommerceEntityPlaneChanges, type CommerceEntityPlanePublishedResourceMetadataResponse } from "@purin-labs/commerce-client";
+import {
+  parseCommerceGraphQuery,
+  parseCommerceViewPresentation,
+  parseEntityPlaneCommandResult,
+  parseEntityPlaneChanges,
+  parseEntityPlanePublishedResourceMetadataResponse,
+  parsePurchasingPresetPublishResponse,
+  parsePurchasingReconcileResponse,
+  purchaseRequestAttributeValues,
+  REPLENISHMENT_QUEUE_LIST_ID,
+  type PurchaseRequestUpdate,
+  type CommerceEntityPlaneChanges,
+  type CommerceEntityPlanePublishedResourceMetadataResponse,
+} from "@purin-labs/commerce-client";
 import type {
   AttributeDefinitionId,
   AttributeOption,
@@ -25,9 +38,8 @@ import type {
   CommerceMutationReceiptV1,
 } from "@purin-labs/commerce-contracts";
 import { responseJson } from "@purin-labs/control/portal/control-client";
-import {
-  parseCommerceGraphQueryResult,
-} from "@purin-labs/commerce-control-api/portal/entity-plane-boundary";
+import { parseFailedPaymentsDay } from "@purin-labs/control-api";
+import { parseCommerceGraphQueryResult } from "@purin-labs/commerce-control-api/portal/entity-plane-boundary";
 import type { Variant } from "@purin-labs/type-utils";
 import { assertNever, isRecord } from "@purin-labs/std";
 import type {
@@ -505,23 +517,67 @@ function replaceListEntryStatus(
   return values;
 }
 
-const COMMERCE_PROBLEMS: readonly CommerceProblemName[] = [
-  "payment_failures",
-  "delayed_shipments",
-];
-
 /**
- * The problem counts of the Today page, in one request. A count that the
- * Platform does not answer is null, so one that fails leaves the other
- * readable.
+ * The problem counts of the Today page. A count that the Platform does not
+ * answer is null, so one that fails leaves the other readable. A person who
+ * may not read payments gets no payment count.
  */
 export async function readCommerceProblemCounts(
   organisationId: string,
   fetcher: CommerceGraphFetch = globalThis.fetch.bind(globalThis),
+  now: Date = new Date(),
 ): Promise<readonly CommerceProblemCount[]> {
-  let answers: readonly unknown[] = [];
+  const [payments, shipments] = await Promise.all([
+    readFailedPaymentCount(organisationId, fetcher, now),
+    readDelayedShipmentCount(organisationId, fetcher),
+  ]);
+  return payments === "not_allowed"
+    ? [shipments]
+    : [{ name: "payment_failures", count: payments }, shipments];
+}
+
+/**
+ * The declined payment attempts of today, in the browser's own day. A decline
+ * places no order and makes no payment record, so the count reads the
+ * attempts, as the Payments page does, and not the payment records.
+ */
+async function readFailedPaymentCount(
+  organisationId: string,
+  fetcher: CommerceGraphFetch,
+  now: Date,
+): Promise<number | null | "not_allowed"> {
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   try {
-    const response = await responseJson(
+    const window = new URLSearchParams({
+      from: String(from.getTime()),
+      to: String(to.getTime()),
+    });
+    const response = await fetcher(
+      `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/failed-payments?${window.toString()}`,
+      { headers: { accept: "application/json" } },
+    );
+    if (!response.ok) {
+      const refusal: unknown = await response.json().catch(() => null);
+      return isRecord(refusal) &&
+        refusal.error === "organisation_role_insufficient"
+        ? "not_allowed"
+        : null;
+    }
+    const day = parseFailedPaymentsDay(await responseJson(response));
+    return day.steps.filter((step) => step.state === "declined").length;
+  } catch {
+    return null;
+  }
+}
+
+async function readDelayedShipmentCount(
+  organisationId: string,
+  fetcher: CommerceGraphFetch,
+): Promise<CommerceProblemCount> {
+  let answer: unknown = null;
+  try {
+    answer = await responseJson(
       await fetcher(
         `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/graph`,
         {
@@ -530,21 +586,14 @@ export async function readCommerceProblemCounts(
             accept: "application/json",
             "content-type": "application/json",
           },
-          body: JSON.stringify({
-            queries: COMMERCE_PROBLEMS.map(commerceProblemQuery),
-          }),
+          body: JSON.stringify({ query: delayedShipmentsQuery() }),
         },
       ),
     );
-    if (isRecord(response) && Array.isArray(response.results))
-      answers = response.results;
   } catch {
-    answers = [];
+    answer = null;
   }
-  return COMMERCE_PROBLEMS.map((name, index) => ({
-    name,
-    count: answeredCount(answers[index]),
-  }));
+  return { name: "delayed_shipments", count: answeredCount(answer) };
 }
 
 /**
@@ -683,22 +732,14 @@ function commerceAggregationQuery(
   });
 }
 
-function commerceProblemQuery(name: CommerceProblemName): CommerceGraphQuery {
-  switch (name) {
-    case "payment_failures":
-      return commerceAggregationQuery(
-        "payment",
-        attributeFilter("lifecycle", { kind: "status", value: "failed" }),
-      );
-    case "delayed_shipments":
-      return commerceAggregationQuery(
-        "shipment",
-        attributeFilter("lifecycle", {
-          kind: "status",
-          value: "delivery_exception",
-        }),
-      );
-  }
+function delayedShipmentsQuery(): CommerceGraphQuery {
+  return commerceAggregationQuery(
+    "shipment",
+    attributeFilter("lifecycle", {
+      kind: "status",
+      value: "delivery_exception",
+    }),
+  );
 }
 
 function systemEntityTypeId(

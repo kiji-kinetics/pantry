@@ -1,9 +1,7 @@
 import { Select } from "@purin-labs/ui/select";
 import React from "react";
 
-import type {
-  CheckoutProfileSummary,
-} from "@purin-labs/commerce-control-api/portal/checkout-profiles";
+import type { CheckoutProfileSummary } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
 import {
   REFUND_GOVERNANCE_DESCRIPTION,
   type BusyAction,
@@ -12,6 +10,9 @@ import {
   type Readiness,
 } from "./model";
 import type { Variant } from "@purin-labs/type-utils";
+import type { CheckoutPaymentMethodRoute } from "@purin-labs/commerce-contracts";
+import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+import { PaymentRoutesEditor } from "./payment-routes";
 
 type ProfileEditorAction = Variant<CheckoutProfilesAction, "replaceDraft">;
 
@@ -52,6 +53,7 @@ export function ProfileEditor(props: {
   readonly profile: CheckoutProfileSummary;
   readonly draft: ProfileDraft;
   readonly readiness: Readiness;
+  readonly paymentBindings: readonly CheckoutPaymentBinding[];
   readonly canManage: boolean;
   readonly busy: BusyAction;
   readonly dispatch: ProfileEditorDispatch;
@@ -262,9 +264,7 @@ export function ProfileEditor(props: {
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>
-                {REQUIRED_CONTACTS.map(renderChoice)}
-              </Select.Popup>
+              <Select.Popup>{REQUIRED_CONTACTS.map(renderChoice)}</Select.Popup>
             </Select.Root>
           </label>
           <label>
@@ -305,9 +305,7 @@ export function ProfileEditor(props: {
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>
-                {FULFILLMENT_KINDS.map(renderChoice)}
-              </Select.Popup>
+              <Select.Popup>{FULFILLMENT_KINDS.map(renderChoice)}</Select.Popup>
             </Select.Root>
           </label>
           {renderFulfillmentFields(editorDraft, props.dispatch)}
@@ -340,26 +338,23 @@ export function ProfileEditor(props: {
         }
       >
         <legend>4. Payment and after-purchase care</legend>
+        <div className="checkout-payment-routes-field">
+          <span>Payment methods</span>
+          <small>
+            Turn on each method that customers can use, and choose the payment
+            account that takes it.
+          </small>
+          <PaymentRoutesEditor
+            configuration={editorDraft.configuration}
+            bindings={props.paymentBindings}
+            onChange={handlePaymentRoutesChange.bind(
+              null,
+              editorDraft,
+              props.dispatch,
+            )}
+          />
+        </div>
         <div className="checkout-profile-fields checkout-profile-fields-two">
-          <label>
-            <span>Payment provider binding</span>
-            <input
-              value={
-                editorDraft.configuration.paymentPolicy.paymentProviderBindingId
-              }
-              onChange={handlePaymentChange.bind(
-                null,
-                "paymentProviderBindingId",
-                editorDraft,
-                props.dispatch,
-              )}
-              required
-            />
-            <small>
-              May resolve to Stripe, GMO-PG, Square, or another certified
-              adapter.
-            </small>
-          </label>
           <label>
             <span>Cancellation policy</span>
             <input
@@ -632,20 +627,16 @@ function handleTaxReferenceChange(
   });
 }
 
-function handlePaymentChange(
-  field: "paymentProviderBindingId",
+function handlePaymentRoutesChange(
   draft: ProfileDraft,
   write: ProfileEditorDispatch,
-  event: React.ChangeEvent<HTMLInputElement>,
+  routes: readonly CheckoutPaymentMethodRoute[],
 ): void {
   replaceDraft(write, {
     ...draft,
     configuration: {
       ...draft.configuration,
-      paymentPolicy: {
-        ...draft.configuration.paymentPolicy,
-        [field]: event.currentTarget.value,
-      },
+      paymentPolicy: { kind: "method_routes", routes: [...routes] },
     },
   });
 }

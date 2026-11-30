@@ -9,11 +9,14 @@ import {
 } from "@purin-labs/commerce-client";
 import {
   isOnlinePaymentBinding,
+  missingPayerField,
   paymentBindingMethods,
+  paymentPolicyBindingId,
+  type Checkout,
   type CheckoutPaymentAttempt,
 } from "@purin-labs/commerce-contracts";
 import {
-  missingPayerField,
+  offeredPaymentMethods,
   offlineMethodFitsPromise,
 } from "../../payments/payment-methods.ts";
 import {
@@ -35,6 +38,7 @@ import {
 import { orderBuyer } from "./placements.ts";
 import type {
   BuyerCheckoutProfileClaims,
+  BuyerCheckoutRecovery,
   BuyerPaymentSessionResult,
 } from "./types.ts";
 import { BuyerCheckoutRefreshStage } from "./refresh-stage.ts";
@@ -124,8 +128,22 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         },
       };
     }
+    // Each method goes to its own binding (Plan 98). A method that the
+    // profile does not route is refused before any provider call.
+    const bindingId = paymentPolicyBindingId(
+      checkoutProfile.configuration.paymentPolicy,
+      method,
+    );
+    if (bindingId === null)
+      return {
+        kind: "rejected",
+        error: {
+          code: "resource_relationship_invalid",
+          field: "buyerCheckout.paymentMethod",
+        },
+      };
     const paymentBinding = await this.options.paymentGateway.binding(
-      checkoutProfile.configuration.paymentPolicy.paymentProviderBindingId,
+      bindingId,
       input.claims.merchantId,
     );
     if (paymentBinding === null) {
@@ -137,11 +155,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         },
       };
     }
-    // A pickup promises a time, so a payment that the buyer completes later
-    // must be due before it.
-    const fulfillment = checkout.lifecycle.quote.fulfillment;
-    const latestPayBy =
-      fulfillment.kind === "pickup" ? fulfillment.promise.readyAt : null;
+    const latestPayBy = checkoutLatestPayBy(checkout);
     if (paymentAttempt === undefined) {
       // A first start: the method must suit the binding and the promise, and
       // the buyer must give what the provider needs. Each refusal leaves the
@@ -303,6 +317,39 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         session: providerSession.session,
       },
     };
+  }
+
+  /**
+   * The buyer's checkout read, with the methods that the buyer can pay with
+   * now (Plan 98), so the page can draw the list.
+   */
+  async readBuyerCheckout(
+    claims: BuyerCheckoutProfileClaims,
+    checkoutId: string,
+  ): Promise<BuyerCheckoutRecovery | undefined> {
+    const recovery = this.readBuyerRecoverableCheckout(claims, checkoutId);
+    const checkout = readCheckout(
+      this.options.database,
+      claims.merchantId,
+      checkoutId,
+    );
+    if (recovery === undefined || checkout === undefined) return recovery;
+    const reference = requireCheckoutProfile(checkout);
+    const profile = readProfile(
+      this.options.database,
+      claims.merchantId,
+      reference.checkoutProfileId,
+      reference.revision,
+    );
+    if (profile === undefined) return recovery;
+    const paymentMethods = await offeredPaymentMethods(
+      profile.configuration.paymentPolicy,
+      (bindingId) =>
+        this.options.paymentGateway.binding(bindingId, claims.merchantId),
+      checkoutLatestPayBy(checkout),
+      this.options.now(),
+    );
+    return { ...recovery, paymentMethods };
   }
 
   /**
@@ -597,6 +644,15 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
           left.paymentAttemptId.localeCompare(right.paymentAttemptId),
       );
   }
+}
+
+/**
+ * A pickup promises a time, so a payment that the buyer completes later must
+ * be due before it; nothing is promised for a shipment.
+ */
+function checkoutLatestPayBy(checkout: Checkout): string | null {
+  const fulfillment = checkout.lifecycle.quote.fulfillment;
+  return fulfillment.kind === "pickup" ? fulfillment.promise.readyAt : null;
 }
 
 type OnlineSettlementState =

@@ -77,10 +77,22 @@ import {
 import { CAFE_MENU_PUBLISH_VERB } from "./cafe-menu-action";
 import { MENU_PRICE_CHANGE_VERB } from "./menu-price-action";
 import {
-  ORDER_REFUND_VERB,
+  isOrderRefundVerb,
   orderRefundAllocation,
+  submitOrderRefund,
 } from "./order-refund-action";
-import { isStockOperationVerb, stockOperationResourceId } from "@purin-labs/area-kitchen-contract/server/stock-action";
+import {
+  RESOLVE_UNPLACED_CAPTURE_VERB,
+  runCaptureResolution,
+} from "./unplaced-capture-action";
+import {
+  CHECKOUT_ROUTES_CHANGE_VERB,
+  runCheckoutRoutesChange,
+} from "./checkout-routes-action";
+import {
+  isStockOperationVerb,
+  stockOperationResourceId,
+} from "@purin-labs/area-kitchen-contract/server/stock-action";
 import {
   executeStockOperation,
   reconcileStockOperation,
@@ -152,7 +164,9 @@ export async function validateCommerceActionAuthorityBeforeExecution(
     return input.action.verb === MERCHANT_PLUGIN_INSTALL_VERB ||
       input.action.verb === CAFE_MENU_PUBLISH_VERB ||
       input.action.verb === MENU_PRICE_CHANGE_VERB ||
-      input.action.verb === ORDER_REFUND_VERB ||
+      isOrderRefundVerb(input.action.verb) ||
+      input.action.verb === RESOLVE_UNPLACED_CAPTURE_VERB ||
+      input.action.verb === CHECKOUT_ROUTES_CHANGE_VERB ||
       isStockOperationVerb(input.action.verb)
       ? validateMerchantPluginAuthority(input.scope, input.action)
       : { ok: false, error: { code: "commerce_action_projection_missing" } };
@@ -252,6 +266,8 @@ export async function admitCommerceActionCapability(
     input.path.kind !== "publish_cafe_menu" &&
     input.path.kind !== "change_menu_price" &&
     input.path.kind !== "refund_order" &&
+    input.path.kind !== "resolve_unplaced_capture" &&
+    input.path.kind !== "change_checkout_payment_routes" &&
     input.path.kind !== "stock_operation"
   ) {
     return { ok: false, error: { code: "commerce_action_projection_missing" } };
@@ -288,6 +304,8 @@ function commerceActionPathCapability(
     case "publish_cafe_menu":
     case "change_menu_price":
     case "refund_order":
+    case "resolve_unplaced_capture":
+    case "change_checkout_payment_routes":
     case "stock_operation":
       return "core";
     case "submit_supplier_payout":
@@ -387,6 +405,8 @@ export async function reconcileCommerceProviderAction(
     path.value.kind === "publish_cafe_menu" ||
     path.value.kind === "change_menu_price" ||
     path.value.kind === "refund_order" ||
+    path.value.kind === "resolve_unplaced_capture" ||
+    path.value.kind === "change_checkout_payment_routes" ||
     path.value.kind === "stock_operation"
   ) {
     // The merchant revision moves after a commit, so the receipt under the
@@ -406,9 +426,25 @@ export async function reconcileCommerceProviderAction(
           )
         : path.value.kind === "refund_order"
           ? await reconcileApprovedOrderRefund({ ...shared, path: path.value })
-          : path.value.kind === "change_menu_price"
-            ? await reconcileApprovedMenuPrice({ ...shared, path: path.value })
-            : await reconcileApprovedCafeMenu({ ...shared, path: path.value });
+          : path.value.kind === "resolve_unplaced_capture"
+            ? await resolveApprovedCapture(
+                { ...shared, path: path.value },
+                "reconcile",
+              )
+            : path.value.kind === "change_checkout_payment_routes"
+              ? await changeApprovedCheckoutRoutes(
+                  { ...shared, path: path.value },
+                  "reconcile",
+                )
+              : path.value.kind === "change_menu_price"
+                ? await reconcileApprovedMenuPrice({
+                    ...shared,
+                    path: path.value,
+                  })
+                : await reconcileApprovedCafeMenu({
+                    ...shared,
+                    path: path.value,
+                  });
     if (!publication.ok) return publication;
     switch (publication.value.kind) {
       case "settled":
@@ -873,6 +909,8 @@ export async function executeCommerceProviderAction(input: {
     path.value.kind === "publish_cafe_menu" ||
     path.value.kind === "change_menu_price" ||
     path.value.kind === "refund_order" ||
+    path.value.kind === "resolve_unplaced_capture" ||
+    path.value.kind === "change_checkout_payment_routes" ||
     path.value.kind === "stock_operation"
   ) {
     const shared = {
@@ -890,9 +928,22 @@ export async function executeCommerceProviderAction(input: {
           )
         : path.value.kind === "refund_order"
           ? await refundApprovedOrder({ ...shared, path: path.value })
-          : path.value.kind === "change_menu_price"
-            ? await changeApprovedMenuPrice({ ...shared, path: path.value })
-            : await publishApprovedCafeMenu({ ...shared, path: path.value });
+          : path.value.kind === "resolve_unplaced_capture"
+            ? await resolveApprovedCapture(
+                { ...shared, path: path.value },
+                "execute",
+              )
+            : path.value.kind === "change_checkout_payment_routes"
+              ? await changeApprovedCheckoutRoutes(
+                  { ...shared, path: path.value },
+                  "execute",
+                )
+              : path.value.kind === "change_menu_price"
+                ? await changeApprovedMenuPrice({ ...shared, path: path.value })
+                : await publishApprovedCafeMenu({
+                    ...shared,
+                    path: path.value,
+                  });
     if (!publication.ok) return publication;
     switch (publication.value.kind) {
       case "settled":
@@ -1863,34 +1914,13 @@ async function reconcileApprovedMenuPrice(
 ): Promise<
   Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
 > {
-  const authority = await validateCommerceActionAuthorityBeforeExecution({
-    scope: input.scope,
-    action: input.action.action,
-    current: null,
-    now: input.now,
-  });
-  if (!authority.ok) return authority;
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.scope.database,
-    organisationId: input.action.action.organisationId,
-    integrationAccountId: input.action.action.integrationAccountId,
-  });
-  if (!merchantBinding.ok)
-    return { ok: true, value: { kind: "indeterminate" } };
-  const flowDecision = await authorizeCommerceEffectSink(
-    input.scope.database,
-    input.scope.accountAccess,
-    input.action.action,
-  );
-  if (!flowDecision.ok) return flowDecision;
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-  });
-  if (client === null) return { ok: true, value: { kind: "indeterminate" } };
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
+  const { client, merchantId, flowDecision } = call.value;
   const reconciliation = await reconcileCommerceOfferUpdate({
     client,
-    merchantId: merchantBinding.value.merchantId,
+    merchantId,
     idempotencyKey: input.action.idempotencyKey,
     offerId: input.path.offerId,
   });
@@ -1906,7 +1936,7 @@ async function reconcileApprovedMenuPrice(
         actionNonce: input.action.action.nonce.value,
         resourceId: input.path.offerId,
         projectionKind: "offer",
-        flowDecision: flowDecision.value,
+        flowDecision,
       }),
     },
   };
@@ -1967,23 +1997,27 @@ async function refundApprovedOrder(
     (candidate) => candidate.id === input.path.paymentId,
   );
   if (payment === undefined) return { ok: true, value: { kind: "absent" } };
-  const refunded = await client.refundOrder({
-    merchantId,
-    expectedMerchantRevision: snapshot.value.merchantRevision,
-    idempotencyKey: input.action.idempotencyKey,
-    orderId: input.path.providerOrderId,
-    orderRevision: input.path.expectedOrderRevision,
-    paymentId: payment.id,
-    paymentRevision: payment.revision,
-    refundAttemptId: commerceRefundAttemptId(input.action.action.nonce.value),
-    refundPolicyId: input.path.refundPolicyId,
-    amount: {
-      amountMinor: input.path.amountMinor,
-      currency: input.path.currency,
+  const refunded = await submitOrderRefund(
+    client,
+    {
+      merchantId,
+      expectedMerchantRevision: snapshot.value.merchantRevision,
+      idempotencyKey: input.action.idempotencyKey,
+      orderId: input.path.providerOrderId,
+      orderRevision: input.path.expectedOrderRevision,
+      paymentId: payment.id,
+      paymentRevision: payment.revision,
+      refundAttemptId: commerceRefundAttemptId(input.action.action.nonce.value),
+      refundPolicyId: input.path.refundPolicyId,
+      amount: {
+        amountMinor: input.path.amountMinor,
+        currency: input.path.currency,
+      },
+      allocation: orderRefundAllocation(input.path),
+      reason: input.path.reason,
     },
-    allocation: orderRefundAllocation(input.path),
-    reason: input.path.reason,
-  });
+    input.path,
+  );
   if (!refunded.ok)
     return refunded.error.kind === "rejected"
       ? { ok: true, value: { kind: "absent" } }
@@ -2100,17 +2134,29 @@ async function refreshStockRecords(
   }
 }
 
-async function reconcileApprovedOrderRefund(
+/**
+ * What an approved call of the Commerce engine checks first: the authority
+ * that the proposal named, the merchant binding and the flow of its
+ * information. Then the client of the member who approved it. Null when the
+ * binding or the client is missing, so that the outcome stays unknown.
+ */
+async function openApprovedEngineCall(
   input: Readonly<{
     env: Env;
     scope: OrganisationExecutionScope;
     action: ApprovedCommerceActionEntry;
-    path: Variant<CommerceActionPath, "refund_order">;
     now: number;
     fetcher: typeof fetch | undefined;
   }>,
 ): Promise<
-  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
+  Result<
+    Readonly<{
+      client: NonNullable<ReturnType<typeof createCommerceClient>>;
+      merchantId: string;
+      flowDecision: Variant<FlowDecision, "allow">;
+    }> | null,
+    CommerceProviderExecutionError
+  >
 > {
   const authority = await validateCommerceActionAuthorityBeforeExecution({
     scope: input.scope,
@@ -2124,8 +2170,7 @@ async function reconcileApprovedOrderRefund(
     organisationId: input.action.action.organisationId,
     integrationAccountId: input.action.action.integrationAccountId,
   });
-  if (!merchantBinding.ok)
-    return { ok: true, value: { kind: "indeterminate" } };
+  if (!merchantBinding.ok) return { ok: true, value: null };
   const flowDecision = await authorizeCommerceEffectSink(
     input.scope.database,
     input.scope.accountAccess,
@@ -2135,12 +2180,126 @@ async function reconcileApprovedOrderRefund(
   const client = createCommerceClient(input.env, input.fetcher, {
     kind: "organisation",
     organisationId: String(input.action.action.organisationId),
+    // The member who approved the action (Plan 80 step 3).
     actor: String(input.action.approval.principal.personId),
   });
-  if (client === null) return { ok: true, value: { kind: "indeterminate" } };
+  return {
+    ok: true,
+    value:
+      client === null
+        ? null
+        : {
+            client,
+            merchantId: merchantBinding.value.merchantId,
+            flowDecision: flowDecision.value,
+          },
+  };
+}
+
+/**
+ * Records, or reconciles, the resolution of a capture with no order that the
+ * approval signed, under the member who approved it.
+ */
+async function resolveApprovedCapture(
+  input: Readonly<{
+    env: Env;
+    scope: OrganisationExecutionScope;
+    action: ApprovedCommerceActionEntry;
+    path: Variant<CommerceActionPath, "resolve_unplaced_capture">;
+    now: number;
+    fetcher: typeof fetch | undefined;
+  }>,
+  mode: "execute" | "reconcile",
+): Promise<
+  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
+> {
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
+  const outcome = await runCaptureResolution(
+    call.value.client,
+    call.value.merchantId,
+    input.path,
+    mode,
+  );
+  if (outcome.kind !== "settled") return { ok: true, value: outcome };
+  return {
+    ok: true,
+    value: {
+      kind: "settled",
+      receipt: commerceReceipt({
+        receipt: outcome.receipt,
+        actionNonce: input.action.action.nonce.value,
+        resourceId: input.path.paymentAttemptId,
+        projectionKind: "unplaced_capture",
+        flowDecision: call.value.flowDecision,
+      }),
+    },
+  };
+}
+
+/**
+ * Runs, or reconciles, the routing change that the approval signed, under the
+ * member who approved it (Plan 98).
+ */
+async function changeApprovedCheckoutRoutes(
+  input: Readonly<{
+    env: Env;
+    scope: OrganisationExecutionScope;
+    action: ApprovedCommerceActionEntry;
+    path: Variant<CommerceActionPath, "change_checkout_payment_routes">;
+    now: number;
+    fetcher: typeof fetch | undefined;
+  }>,
+  mode: "execute" | "reconcile",
+): Promise<
+  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
+> {
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
+  const outcome = await runCheckoutRoutesChange(call.value.client, {
+    merchantId: call.value.merchantId,
+    action: input.path,
+    actionNonce: input.action.action.nonce.value,
+    actor: String(input.action.approval.principal.personId),
+    now: input.now,
+    mode,
+  });
+  if (outcome.kind !== "settled") return { ok: true, value: outcome };
+  return {
+    ok: true,
+    value: {
+      kind: "settled",
+      receipt: commerceReceipt({
+        receipt: outcome.receipt,
+        actionNonce: input.action.action.nonce.value,
+        resourceId: outcome.profileId,
+        projectionKind: "checkout_profile",
+        flowDecision: call.value.flowDecision,
+      }),
+    },
+  };
+}
+
+async function reconcileApprovedOrderRefund(
+  input: Readonly<{
+    env: Env;
+    scope: OrganisationExecutionScope;
+    action: ApprovedCommerceActionEntry;
+    path: Variant<CommerceActionPath, "refund_order">;
+    now: number;
+    fetcher: typeof fetch | undefined;
+  }>,
+): Promise<
+  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
+> {
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
   const reconciliation = await reconcileCommerceOrderRefund({
-    client,
-    merchantId: merchantBinding.value.merchantId,
+    client: call.value.client,
+    merchantId: call.value.merchantId,
     idempotencyKey: input.action.idempotencyKey,
     refundAttemptId: commerceRefundAttemptId(input.action.action.nonce.value),
   });
@@ -2155,7 +2314,7 @@ async function reconcileApprovedOrderRefund(
             actionNonce: input.action.action.nonce.value,
             resourceId: input.path.orderId,
             projectionKind: "order_refund",
-            flowDecision: flowDecision.value,
+            flowDecision: call.value.flowDecision,
           }),
         },
       };
@@ -2178,34 +2337,13 @@ async function reconcileApprovedCafeMenu(
 ): Promise<
   Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
 > {
-  const authority = await validateCommerceActionAuthorityBeforeExecution({
-    scope: input.scope,
-    action: input.action.action,
-    current: null,
-    now: input.now,
-  });
-  if (!authority.ok) return authority;
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.scope.database,
-    organisationId: input.action.action.organisationId,
-    integrationAccountId: input.action.action.integrationAccountId,
-  });
-  if (!merchantBinding.ok)
-    return { ok: true, value: { kind: "indeterminate" } };
-  const flowDecision = await authorizeCommerceEffectSink(
-    input.scope.database,
-    input.scope.accountAccess,
-    input.action.action,
-  );
-  if (!flowDecision.ok) return flowDecision;
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-  });
-  if (client === null) return { ok: true, value: { kind: "indeterminate" } };
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
+  const { client, merchantId, flowDecision } = call.value;
   const reconciliation = await reconcileCommerceCafeMenuPublication({
     client,
-    merchantId: merchantBinding.value.merchantId,
+    merchantId,
     idempotencyKey: input.action.idempotencyKey,
     menuId: input.path.menu.menuId,
   });
@@ -2221,7 +2359,7 @@ async function reconcileApprovedCafeMenu(
         actionNonce: input.action.action.nonce.value,
         resourceId: input.path.menu.menuId,
         projectionKind: "cafe_menu",
-        flowDecision: flowDecision.value,
+        flowDecision,
       }),
     },
   };
@@ -2308,6 +2446,12 @@ async function applyApprovedProductDescription(
   };
 }
 
+/** The kinds of an engine receipt that names no refund attempt. */
+type EngineReceiptProjectionKind = Exclude<
+  CommerceEngineProviderReceipt["projectionKind"],
+  "commerce_order"
+>;
+
 function commerceReceipt(
   input: Readonly<{
     receipt: {
@@ -2321,26 +2465,13 @@ function commerceReceipt(
     };
     actionNonce: string;
     resourceId: string;
-    projectionKind:
-      | "offer"
-      | "fulfillment"
-      | "product"
-      | "merchant_plugin"
-      | "cafe_menu"
-      | "order_refund"
-      | "stock_operation";
+    projectionKind: EngineReceiptProjectionKind;
     flowDecision: Variant<FlowDecision, "allow">;
   }>,
 ): VariantBy<
   CommerceEngineProviderReceipt,
   "projectionKind",
-  | "offer"
-  | "fulfillment"
-  | "product"
-  | "merchant_plugin"
-  | "cafe_menu"
-  | "order_refund"
-  | "stock_operation"
+  EngineReceiptProjectionKind
 > {
   return {
     kind: "commerce_provider_receipt",

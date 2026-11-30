@@ -24,6 +24,7 @@ import type {
   MenuPriceSide,
 } from "@purin-labs/area-commerce-contract/server/action-requests";
 import { menuPriceChangeKind } from "@purin-labs/control-api/portal/menu-price-details";
+import { paymentRoutesText } from "@purin-labs/control-api/portal/payment-accounts";
 import type { CommerceChangeFacts } from "@purin-labs/area-commerce/server/contract/approval-card-texts";
 import type { Env } from "@purin-labs/kernel/env";
 import { decisionCardBlocks, type DecisionCardButton } from "./decision-card";
@@ -89,9 +90,26 @@ export function commerceChangeSummary(
         `Version ${change.version}`,
       );
     case "refund_order":
+      return change.providerRefundReference === undefined
+        ? summaryText(
+            "Refund an order",
+            `Refund: ${formatMoney(change.amountMinor, change.currency)}`,
+          )
+        : summaryText(
+            "Record a refund made in KOMOJU",
+            `Refund: ${formatMoney(change.amountMinor, change.currency)} · KOMOJU refund ${change.providerRefundReference}`,
+          );
+    case "resolve_unplaced_capture":
       return summaryText(
-        "Refund an order",
-        `Refund: ${formatMoney(change.amountMinor, change.currency)}`,
+        change.resolution === "refunded"
+          ? "Mark a payment with no order as refunded"
+          : "Mark a payment with no order as placed by hand",
+        `Payment: ${formatMoney(change.amountMinor, change.currency)}`,
+      );
+    case "change_checkout_payment_routes":
+      return summaryText(
+        `Change the payment methods of the checkout "${change.profileName}"`,
+        `${paymentRoutesText(change.before)} → ${paymentRoutesText(change.after)}`,
       );
     case "publish_cafe_menu":
       return summaryText(`Publish the menu "${change.menu.name}"`, null);

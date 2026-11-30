@@ -204,6 +204,10 @@ function homeWorkTitle(resourceKey: string): string {
   if (resourceKey.includes(":publish_cafe_menu:")) return "Publish café menu";
   if (resourceKey.includes(":change_menu_price:")) return "Change a menu price";
   if (resourceKey.includes(":refund_order:")) return "Refund customer order";
+  if (resourceKey.includes(":resolve_unplaced_capture:"))
+    return "Resolve a payment with no order";
+  if (resourceKey.includes(":change_checkout_payment_routes:"))
+    return "Change the checkout's payment methods";
   if (resourceKey.includes(":stock_operation:")) return "Review stock change";
   return "Review governed change";
 }
@@ -217,6 +221,11 @@ function homeWorkResource(resourceKey: string): HomeAttentionItem["resource"] {
   }
   if (resourceKey.includes(":stock_operation:"))
     return { kind: "inventory", label: "Inventory" };
+  if (
+    resourceKey.includes(":resolve_unplaced_capture:") ||
+    resourceKey.includes(":change_checkout_payment_routes:")
+  )
+    return { kind: "payment", label: "Payment" };
   return { kind: "catalog", label: "Catalog" };
 }
 

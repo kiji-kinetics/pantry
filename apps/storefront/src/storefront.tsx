@@ -78,6 +78,7 @@ import { storefrontCheckoutFlow } from "./storefront-checkout-flow.tsx";
 import { storefrontOrderViews } from "./storefront-order-views.tsx";
 import { StatusView } from "./storefront-views.tsx";
 import { ProviderPaymentView } from "./provider-payment.tsx";
+import type { PaymentChoice } from "./payment-method-choice.tsx";
 import { storefrontCatalogViews } from "./storefront-catalog-views.tsx";
 export {
   orderNeedsPolling,
@@ -214,10 +215,7 @@ export class StorefrontApp extends React.Component<
       this.props.config.kind === "cafe"
         ? cafeInterfaceCopy(this.cafeLanguage).htmlLanguage
         : "en";
-    this.kioskMode = readKioskMode(
-      this.props.config,
-      window.location,
-    );
+    this.kioskMode = readKioskMode(this.props.config, window.location);
     window.addEventListener("hashchange", this.handleHashChange);
     void this.bootstrap();
   }
@@ -802,12 +800,12 @@ export class StorefrontApp extends React.Component<
     return storefrontCheckoutFlow.submitShippingQuote.apply(this, args);
   }
 
-  pay = (): void => {
+  pay = (choice?: PaymentChoice): void => {
     const current = this.state;
     if (current.kind === "pickup_quote" && !current.expired)
-      void this.submitPickupPayment(current.context, current.quote);
+      void this.submitPickupPayment(current.context, current.quote, choice);
     if (current.kind === "shipping_quote" && !current.expired)
-      void this.submitShippingPayment(current.context, current.quote);
+      void this.submitShippingPayment(current.context, current.quote, choice);
     if (current.kind === "indeterminate_pickup")
       void this.reconcilePickupPayment(current.context, current.quote, {
         kind: "provider_ui_completed",
@@ -835,6 +833,9 @@ export class StorefrontApp extends React.Component<
   ) {
     return storefrontCheckoutFlow.createPaymentSession.apply(this, args);
   }
+
+  payAnotherWay = (): Promise<string | null> =>
+    storefrontCheckoutFlow.payAnotherWay.apply(this);
 
   confirmProviderPayment = (
     confirmation: CommercePaymentClientConfirmationV1,
@@ -1189,19 +1190,13 @@ export class StorefrontApp extends React.Component<
           />
         );
       case "payment_pickup":
-        return (
-          <ProviderPaymentView
-            session={this.state.payment.session}
-            total={this.state.quote.quote.totals.total}
-            onConfirmed={this.confirmProviderPayment}
-          />
-        );
       case "payment_shipping":
         return (
           <ProviderPaymentView
             session={this.state.payment.session}
             total={this.state.quote.quote.totals.total}
             onConfirmed={this.confirmProviderPayment}
+            onPayAnotherWay={this.payAnotherWay}
           />
         );
       case "declined":
@@ -1320,6 +1315,12 @@ export class StorefrontApp extends React.Component<
     ...args: Parameters<typeof storefrontOrderViews.renderPickupQuote>
   ) {
     return storefrontOrderViews.renderPickupQuote.apply(this, args);
+  }
+
+  renderPaymentMethods(
+    ...args: Parameters<typeof storefrontOrderViews.renderPaymentMethods>
+  ) {
+    return storefrontOrderViews.renderPaymentMethods.apply(this, args);
   }
 
   renderShippingQuote(

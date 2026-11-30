@@ -147,6 +147,8 @@ export async function executeCommerceAction(
     preflightPath.value.kind !== "publish_cafe_menu" &&
     preflightPath.value.kind !== "change_menu_price" &&
     preflightPath.value.kind !== "refund_order" &&
+    preflightPath.value.kind !== "resolve_unplaced_capture" &&
+    preflightPath.value.kind !== "change_checkout_payment_routes" &&
     preflightPath.value.kind !== "stock_operation"
   ) {
     return { ok: false, error: { kind: "action", error: {
@@ -265,6 +267,8 @@ export async function executeCommerceAction(
     path.value.kind !== "publish_cafe_menu" &&
     path.value.kind !== "change_menu_price" &&
     path.value.kind !== "refund_order" &&
+    path.value.kind !== "resolve_unplaced_capture" &&
+    path.value.kind !== "change_checkout_payment_routes" &&
     path.value.kind !== "stock_operation"
   ) {
     return { ok: false, error: { kind: "action", error: {

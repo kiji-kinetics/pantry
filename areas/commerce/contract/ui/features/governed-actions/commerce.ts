@@ -1,6 +1,4 @@
-import type {
-  ActionLedgerActivity,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
+import type { ActionLedgerActivity } from "@purin-labs/commerce-control-api/portal/agent-operations";
 import { assertNever } from "@purin-labs/std";
 import type {
   CommerceActionAmount,
@@ -56,6 +54,12 @@ export function commerceActionTitle(verb: string): string {
       return "Change a menu price";
     case "commerce.order.refund":
       return "Refund order";
+    case "commerce.order.record_provider_refund":
+      return "Record a refund made in KOMOJU";
+    case "commerce.unplaced_capture.resolve":
+      return "Resolve a payment with no order";
+    case "commerce.checkout.change_payment_routes":
+      return "Change the checkout's payment methods";
     case "commerce.stock.receive":
       return "Receive stock";
     case "commerce.stock.count":

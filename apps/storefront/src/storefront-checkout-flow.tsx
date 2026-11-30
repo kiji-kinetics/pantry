@@ -17,6 +17,7 @@ import {
   shippingCheckoutError,
 } from "./checkout-errors.ts";
 import type { StorefrontApp } from "./storefront.tsx";
+import type { PaymentChoice } from "./payment-method-choice.tsx";
 import type {
   BuyerContext,
   BuyerOrderAccess,
@@ -620,6 +621,7 @@ export const storefrontCheckoutFlow = {
     this: StorefrontApp,
     context: BuyerContext,
     quote: CommerceBuyerQuotedCheckoutV1,
+    choice?: PaymentChoice,
   ): Promise<void> {
     this.setState({ kind: "paying_pickup", context, quote });
     saveOrderReceipt(
@@ -630,6 +632,7 @@ export const storefrontCheckoutFlow = {
       quote.checkoutId,
       quote.revision,
       quote.quote.quoteDigest,
+      choice,
     );
     if (payment === undefined) return;
     this.setState({ kind: "payment_pickup", context, quote, payment });
@@ -639,6 +642,7 @@ export const storefrontCheckoutFlow = {
     this: StorefrontApp,
     context: BuyerContext,
     quote: CommerceBuyerQuotedShippingCheckoutV1,
+    choice?: PaymentChoice,
   ): Promise<void> {
     this.setState({ kind: "paying_shipping", context, quote });
     saveOrderReceipt(shippingReceipt(quote, context));
@@ -647,6 +651,7 @@ export const storefrontCheckoutFlow = {
       quote.checkoutId,
       quote.revision,
       quote.quote.quoteDigest,
+      choice,
     );
     if (payment === undefined) return;
     this.setState({ kind: "payment_shipping", context, quote, payment });
@@ -658,6 +663,7 @@ export const storefrontCheckoutFlow = {
     checkoutId: string,
     checkoutRevision: number,
     quoteDigest: string,
+    choice?: PaymentChoice,
   ): Promise<
     VariantBy<CommerceBuyerPaymentSessionV1, "state", "ready"> | undefined
   > {
@@ -673,6 +679,8 @@ export const storefrontCheckoutFlow = {
         checkoutRevision,
         quoteDigest,
         returnUrl: window.location.href,
+        ...(choice === undefined ? {} : { method: choice.method }),
+        ...(choice?.payer === undefined ? {} : { payer: choice.payer }),
       },
     );
     if (!result.ok) {
@@ -694,6 +702,68 @@ export const storefrontCheckoutFlow = {
       return undefined;
     }
     return result.value;
+  },
+
+  /**
+   * The buyer of a voucher or a bank transfer that waits chooses another way
+   * to pay (Plan 98). The shop ends the waiting payment first; if the buyer
+   * had paid already, the order is placed instead. Answers a message to show
+   * when nothing changed.
+   */
+  async payAnotherWay(this: StorefrontApp): Promise<string | null> {
+    const current = this.state;
+    if (
+      current.kind !== "payment_pickup" &&
+      current.kind !== "payment_shipping"
+    )
+      return null;
+    const config = this.props.config;
+    const result = await this.client.cancelPayment(
+      config.merchantId,
+      config.storefrontId,
+      current.quote.checkoutId,
+      current.context.session.token,
+      {
+        schemaVersion: "commerce.cancel-buyer-payment.v1",
+        paymentAttemptId: current.payment.paymentAttemptId,
+      },
+    );
+    if (!result.ok) return buyerClientError(result.error);
+    switch (result.value.state) {
+      case "unavailable":
+        return `The payment service did not answer. Try again after ${formatDate(result.value.retryAfter, config.kind, this.cafeLanguage)}.`;
+      case "placed":
+        // The buyer had paid: read the placed order.
+        if (current.kind === "payment_pickup")
+          void this.reconcilePickupPayment(current.context, current.quote, {
+            kind: "provider_ui_completed",
+          });
+        else
+          void this.reconcileShippingPayment(current.context, current.quote, {
+            kind: "provider_ui_completed",
+          });
+        return null;
+      case "cancelled": {
+        // The basket stays; checking out again quotes it on a new checkout.
+        const context: BuyerContext = {
+          ...current.context,
+          runId: newRunId(),
+          cart: { kind: "absent" },
+        };
+        saveStoredCheckoutContext(config, context);
+        this.setState({
+          kind: "catalog",
+          context,
+          continuation: { kind: "new" },
+          feedback: {
+            kind: "notice",
+            message:
+              "The payment is cancelled. Check out again to choose another way to pay.",
+          },
+        });
+        return null;
+      }
+    }
   },
 
   async reconcilePickupPayment(

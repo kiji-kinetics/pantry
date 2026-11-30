@@ -33,12 +33,18 @@ export type {
   CommerceCheckoutProfileActivationV1,
 } from "./checkout-profile.ts";
 export {
+  parseCancelBuyerPaymentCommand,
   parseCreateBuyerPaymentSessionCommand,
   parseReconcileBuyerPaymentCommand,
+} from "./payment-session.ts";
+export type {
+  CancelCommerceBuyerPaymentV1,
+  CommerceBuyerPaymentCancellationV1,
 } from "./payment-session.ts";
 export {
   parseCancelOrderCommand,
   parseRecordCounterManualCashRefundCommand,
+  parseRecordProviderRefundCommand,
   parseRefundOrderCommand,
   parseRefundOrderTendersCommand,
   parseRefundAttempt,
@@ -46,6 +52,7 @@ export {
 export type {
   CancelCommerceOrderV1,
   RecordCommerceCounterManualCashRefundV1,
+  RecordCommerceProviderRefundV1,
   RefundCommerceOrderTendersV1,
   RefundCommerceOrderV1,
   CommerceTenderRefundPartV1,
@@ -55,7 +62,10 @@ export {
   parseObservePaymentDisputeCommand,
   parsePaymentDispute,
 } from "./payment-dispute.ts";
-export type { ObserveCommercePaymentDisputeV1 } from "./payment-dispute.ts";
+export type {
+  CommerceUnplacedCaptureV1,
+  ObserveCommercePaymentDisputeV1,
+} from "./payment-dispute.ts";
 export type {
   CreateCommerceBuyerPaymentSessionV1,
   ReconcileCommerceBuyerPaymentV1,
@@ -346,6 +356,14 @@ export {
   type CommerceSquareConnectionV1,
   type CommerceSquareDeviceCodeV1,
 } from "./admin-client.ts";
+// The online methods and what each needs from the buyer (Plan 98), for a
+// storefront that draws the method list.
+export {
+  COMMERCE_PAYER_FIELDS,
+  missingPayerField,
+  type CommerceKonbiniStoreV1,
+  type CommercePaymentMethodV1,
+} from "@purin-labs/commerce-contracts";
 export {
   parseMutationResult,
   parseReceipt,
@@ -659,7 +677,10 @@ export {
   type CommerceFailedPaymentStepV1,
   type CommerceFailedPaymentsV1,
 } from "@purin-labs/commerce-contracts/records/api-failed-payments";
-export { type CommercePaymentsV1 } from "@purin-labs/commerce-contracts/records/api-payments";
+export {
+  type CommercePaymentsV1,
+  type CommerceWaitingPaymentV1,
+} from "@purin-labs/commerce-contracts/records/api-payments";
 export {
   type CommerceOrderTimeV1,
   type CommerceOrderTimesV1,

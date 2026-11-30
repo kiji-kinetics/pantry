@@ -612,7 +612,14 @@ export async function startBackend(
      * here, and any other payment fails, as with Platform stopped. `fetch`
      * stands in for KOMOJU's API.
      */
-    komoju?: Readonly<{ fetch: typeof fetch }>;
+    komoju?: Readonly<{
+      fetch: typeof fetch;
+      /**
+       * Cards go to the deterministic test gateway, under its own binding,
+       * so one checkout can route a card there and konbini to KOMOJU.
+       */
+      testCard?: boolean;
+    }>;
     media?: MediaStore;
   }> = {},
 ) {
@@ -680,7 +687,7 @@ export async function startBackend(
             fallback: new UnavailablePaymentGateway(),
             now,
           })
-        : komojuAccounts !== undefined
+        : komojuAccounts !== undefined && options.komoju?.testCard !== true
           ? new UnavailablePaymentGateway()
           : new DeterministicPaymentGateway(now, options.paymentBinding);
   const authority = new CommerceAuthority({

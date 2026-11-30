@@ -1,6 +1,7 @@
 import type {
   CheckoutProfileReference,
   CheckoutStoredValue,
+  CommercePaymentMethodV1,
   CountryCode,
   DutyIncoterm,
   ShippingQuoteSnapshot,
@@ -51,9 +52,12 @@ import {
 } from "./stored-value.ts";
 
 /** Places a quoted checkout that stored value pays in full. */
-export type PlaceCommerceBuyerStoredValueCheckoutV1 = WireStorefront.PlaceCommerceBuyerStoredValueCheckoutV1;
+export type PlaceCommerceBuyerStoredValueCheckoutV1 =
+  WireStorefront.PlaceCommerceBuyerStoredValueCheckoutV1;
 
-export function parsePlaceBuyerStoredValueCheckoutCommand(value: unknown): PlaceCommerceBuyerStoredValueCheckoutV1 {
+export function parsePlaceBuyerStoredValueCheckoutCommand(
+  value: unknown,
+): PlaceCommerceBuyerStoredValueCheckoutV1 {
   return decodeRecord(parsePlaceBuyerStoredValueCheckoutCommandRecord, value);
 }
 import type { CommerceShippingCountry } from "./international-addresses.ts";
@@ -88,7 +92,10 @@ import {
   type CommerceFetch,
 } from "./mutations.ts";
 import {
+  parseBuyerPaymentCancellation,
   parseBuyerPaymentSession,
+  type CancelCommerceBuyerPaymentV1,
+  type CommerceBuyerPaymentCancellationV1,
   type CreateCommerceBuyerPaymentSessionV1,
   type ReconcileCommerceBuyerPaymentV1,
   type CommerceBuyerPaymentSessionV1,
@@ -111,11 +118,15 @@ type CommerceDraftInvoiceCheckoutV1 = Readonly<{
   checkout: CommerceBuyerQuotedCheckoutV1;
 }>;
 
-function parseDraftInvoiceCheckout(value: unknown): CommerceDraftInvoiceCheckoutV1 {
+function parseDraftInvoiceCheckout(
+  value: unknown,
+): CommerceDraftInvoiceCheckoutV1 {
   return decodeRecord(parseCommerceDraftInvoiceCheckoutV1Record, value);
 }
 
-function parseOrderBalanceCheckout(value: unknown): CommerceOrderBalanceCheckoutV1 {
+function parseOrderBalanceCheckout(
+  value: unknown,
+): CommerceOrderBalanceCheckoutV1 {
   return decodeRecord(parseCommerceOrderBalanceCheckoutV1Record, value);
 }
 
@@ -221,13 +232,16 @@ export type CommerceBuyerModifierGroupV1 = Readonly<{
   }>[];
 }>;
 
-export type CommerceBuyerCheckoutIdentityV1 = WireStorefront.CommerceBuyerCheckoutIdentityV1;
+export type CommerceBuyerCheckoutIdentityV1 =
+  WireStorefront.CommerceBuyerCheckoutIdentityV1;
 
 export type CommerceBuyerCartLineV1 = CommerceBuyerPickupCheckoutLineV1;
 
-export type CreateCommerceBuyerCartV1 = WireStorefront.CreateCommerceBuyerCartV1;
+export type CreateCommerceBuyerCartV1 =
+  WireStorefront.CreateCommerceBuyerCartV1;
 
-export type ReplaceCommerceBuyerCartV1 = WireStorefront.ReplaceCommerceBuyerCartV1;
+export type ReplaceCommerceBuyerCartV1 =
+  WireStorefront.ReplaceCommerceBuyerCartV1;
 
 type CommerceBuyerCartBaseV1 = Readonly<{
   schemaVersion: "commerce.buyer-cart.v1";
@@ -250,26 +264,34 @@ export type CommerceBuyerCartV1 =
         checkoutId: string;
       }>);
 
-export type CreateCommerceBuyerPickupCheckoutV1 = WireStorefront.CreateCommerceBuyerPickupCheckoutV1;
+export type CreateCommerceBuyerPickupCheckoutV1 =
+  WireStorefront.CreateCommerceBuyerPickupCheckoutV1;
 
+export type CreateCommerceBuyerShippingCheckoutV1 =
+  WireStorefront.CreateCommerceBuyerShippingCheckoutV1;
 
-export type CreateCommerceBuyerShippingCheckoutV1 = WireStorefront.CreateCommerceBuyerShippingCheckoutV1;
+export type RefreshCommerceBuyerPickupCheckoutV1 =
+  WireStorefront.RefreshCommerceBuyerPickupCheckoutV1;
 
-export type RefreshCommerceBuyerPickupCheckoutV1 = WireStorefront.RefreshCommerceBuyerPickupCheckoutV1;
+export type RefreshCommerceBuyerShippingCheckoutV1 =
+  WireStorefront.RefreshCommerceBuyerShippingCheckoutV1;
 
-export type RefreshCommerceBuyerShippingCheckoutV1 = WireStorefront.RefreshCommerceBuyerShippingCheckoutV1;
-
-export type CommerceBuyerShippingCheckoutLineV1 = WireStorefront.CommerceBuyerShippingCheckoutLineV1;
+export type CommerceBuyerShippingCheckoutLineV1 =
+  WireStorefront.CommerceBuyerShippingCheckoutLineV1;
 
 export type CommerceBuyerContactV1 = WireStorefront.CommerceBuyerContactV1;
 
-export type CommerceBuyerShippingAddressV1 = WireStorefront.CommerceBuyerShippingAddressV1;
+export type CommerceBuyerShippingAddressV1 =
+  WireStorefront.CommerceBuyerShippingAddressV1;
 
-export type CommerceBuyerShippingDestinationV1 = WireStorefront.CommerceBuyerShippingDestinationV1;
+export type CommerceBuyerShippingDestinationV1 =
+  WireStorefront.CommerceBuyerShippingDestinationV1;
 
-export type CommerceBuyerShippingAddressAcceptanceV1 = WireStorefront.CommerceBuyerShippingAddressAcceptanceV1;
+export type CommerceBuyerShippingAddressAcceptanceV1 =
+  WireStorefront.CommerceBuyerShippingAddressAcceptanceV1;
 
-type ValidateCommerceBuyerShippingAddressV1 = WireStorefront.ValidateCommerceBuyerShippingAddressV1;
+type ValidateCommerceBuyerShippingAddressV1 =
+  WireStorefront.ValidateCommerceBuyerShippingAddressV1;
 
 type CommerceBuyerShippingAddressValidationBaseV1 = Readonly<{
   schemaVersion: "commerce.buyer-shipping-address-validation.v1";
@@ -311,7 +333,8 @@ export type CommerceBuyerShippingAddressValidationV1 =
         reason?: never;
       }>);
 
-export type CommerceBuyerPickupCheckoutLineV1 = WireStorefront.CommerceBuyerPickupCheckoutLineV1;
+export type CommerceBuyerPickupCheckoutLineV1 =
+  WireStorefront.CommerceBuyerPickupCheckoutLineV1;
 
 export type CommerceBuyerQuotedCheckoutV1 = Readonly<{
   schemaVersion: "commerce.buyer-quoted-checkout.v1";
@@ -449,6 +472,8 @@ export type CommerceBuyerCheckoutRecoveryV1 = Readonly<{
         state: "payment_pending";
         payment: CommerceBuyerCheckoutPaymentProgressV1;
       }>;
+  /** The methods that the buyer can pay with now (Plan 98). */
+  paymentMethods?: readonly CommercePaymentMethodV1[];
 }>;
 
 export type CommerceBuyerQuotedCheckoutLineV1 =
@@ -501,7 +526,10 @@ export type CommerceBuyerPaymentResultV1 =
       orderRecovery: CommerceBuyerOrderRecoveryV1;
       placedAt: CommerceEngineTimestamp;
       total: Readonly<{ amountMinor: number; currency: string }>;
-      pickup: Readonly<{ locationId: string; expectedBy: CommerceEngineTimestamp }>;
+      pickup: Readonly<{
+        locationId: string;
+        expectedBy: CommerceEngineTimestamp;
+      }>;
       shipping?: never;
       shipmentId?: never;
     }>
@@ -793,7 +821,10 @@ export class CommerceStorefrontClient {
   ): Promise<CommerceClientResult<CommerceBuyerCollectionsV1>> {
     return this.#request(
       publicStorefrontPath(merchantId, storefrontId, "/collections"),
-      { method: "GET", sessionToken: requireText(sessionToken, "sessionToken") },
+      {
+        method: "GET",
+        sessionToken: requireText(sessionToken, "sessionToken"),
+      },
       parseBuyerCollections,
     );
   }
@@ -822,7 +853,10 @@ export class CommerceStorefrontClient {
         storefrontId,
         `/collections/${encodeURIComponent(requireText(handle, "handle"))}${suffix}`,
       ),
-      { method: "GET", sessionToken: requireText(sessionToken, "sessionToken") },
+      {
+        method: "GET",
+        sessionToken: requireText(sessionToken, "sessionToken"),
+      },
       parseBuyerCollectionPage,
     );
   }
@@ -1126,9 +1160,7 @@ export class CommerceStorefrontClient {
     storefrontId: string,
     sessionToken: string,
     command: ValidateCommerceBuyerShippingAddressV1,
-  ): Promise<
-    CommerceClientResult<CommerceBuyerShippingAddressValidationV1>
-  > {
+  ): Promise<CommerceClientResult<CommerceBuyerShippingAddressValidationV1>> {
     return this.#request(
       publicStorefrontPath(merchantId, storefrontId, "/address-validations"),
       {
@@ -1203,6 +1235,33 @@ export class CommerceStorefrontClient {
         body: JSON.stringify(command),
       },
       parseBuyerPaymentSession,
+    );
+  }
+
+  /**
+   * Ends a voucher or a bank transfer that waits, so the buyer can pay
+   * another way (Plan 98). A payment that the buyer already made places
+   * the order instead.
+   */
+  async cancelPayment(
+    merchantId: string,
+    storefrontId: string,
+    checkoutId: string,
+    sessionToken: string,
+    command: CancelCommerceBuyerPaymentV1,
+  ): Promise<CommerceClientResult<CommerceBuyerPaymentCancellationV1>> {
+    return this.#request(
+      publicStorefrontPath(
+        merchantId,
+        storefrontId,
+        `/checkouts/${encodeURIComponent(requireText(checkoutId, "checkoutId"))}/payment-cancellations`,
+      ),
+      {
+        method: "POST",
+        sessionToken: requireText(sessionToken, "sessionToken"),
+        body: JSON.stringify(command),
+      },
+      parseBuyerPaymentCancellation,
     );
   }
 
@@ -1365,11 +1424,15 @@ function publicStorefrontPath(
   );
 }
 
-export function parseCreateBuyerSessionCommand(value: unknown): CreateCommerceBuyerSessionV1 {
+export function parseCreateBuyerSessionCommand(
+  value: unknown,
+): CreateCommerceBuyerSessionV1 {
   return decodeRecord(parseCreateBuyerSessionCommandRecord, value);
 }
 
-export function parseCommerceBuyerSessionV4(value: unknown): CommerceBuyerSessionV4 {
+export function parseCommerceBuyerSessionV4(
+  value: unknown,
+): CommerceBuyerSessionV4 {
   return decodeRecord(parseCommerceBuyerSessionV4Record, value);
 }
 
@@ -1381,31 +1444,45 @@ function parseBuyerCatalog(value: unknown): CommerceBuyerCatalogV1 {
   return decodeRecord(parseCommerceBuyerCatalogV1Record, value);
 }
 
-export function parseCreateBuyerPickupCheckoutCommand(value: unknown): CreateCommerceBuyerPickupCheckoutV1 {
+export function parseCreateBuyerPickupCheckoutCommand(
+  value: unknown,
+): CreateCommerceBuyerPickupCheckoutV1 {
   return decodeRecord(parseCreateBuyerPickupCheckoutCommandRecord, value);
 }
 
-export function parseCreateBuyerCartCommand(value: unknown): CreateCommerceBuyerCartV1 {
+export function parseCreateBuyerCartCommand(
+  value: unknown,
+): CreateCommerceBuyerCartV1 {
   return decodeRecord(parseCreateBuyerCartCommandRecord, value);
 }
 
-export function parseReplaceBuyerCartCommand(value: unknown): ReplaceCommerceBuyerCartV1 {
+export function parseReplaceBuyerCartCommand(
+  value: unknown,
+): ReplaceCommerceBuyerCartV1 {
   return decodeRecord(parseReplaceBuyerCartCommandRecord, value);
 }
 
-export function parseCreateBuyerShippingCheckoutCommand(value: unknown): CreateCommerceBuyerShippingCheckoutV1 {
+export function parseCreateBuyerShippingCheckoutCommand(
+  value: unknown,
+): CreateCommerceBuyerShippingCheckoutV1 {
   return decodeRecord(parseCreateBuyerShippingCheckoutCommandRecord, value);
 }
 
-export function parseValidateBuyerShippingAddressCommand(value: unknown): ValidateCommerceBuyerShippingAddressV1 {
+export function parseValidateBuyerShippingAddressCommand(
+  value: unknown,
+): ValidateCommerceBuyerShippingAddressV1 {
   return decodeRecord(parseValidateBuyerShippingAddressCommandRecord, value);
 }
 
-export function parseRefreshBuyerPickupCheckoutCommand(value: unknown): RefreshCommerceBuyerPickupCheckoutV1 {
+export function parseRefreshBuyerPickupCheckoutCommand(
+  value: unknown,
+): RefreshCommerceBuyerPickupCheckoutV1 {
   return decodeRecord(parseRefreshBuyerPickupCheckoutCommandRecord, value);
 }
 
-export function parseRefreshBuyerShippingCheckoutCommand(value: unknown): RefreshCommerceBuyerShippingCheckoutV1 {
+export function parseRefreshBuyerShippingCheckoutCommand(
+  value: unknown,
+): RefreshCommerceBuyerShippingCheckoutV1 {
   return decodeRecord(parseRefreshBuyerShippingCheckoutCommandRecord, value);
 }
 
@@ -1413,19 +1490,30 @@ function parseBuyerCart(value: unknown): CommerceBuyerCartV1 {
   return decodeRecord(parseCommerceBuyerCartV1Record, value);
 }
 
-function parseBuyerQuotedCheckout(value: unknown): CommerceBuyerQuotedCheckoutV1 {
+function parseBuyerQuotedCheckout(
+  value: unknown,
+): CommerceBuyerQuotedCheckoutV1 {
   return decodeRecord(parseCommerceBuyerQuotedCheckoutV1Record, value);
 }
 
-function parseBuyerShippingAddressValidation(value: unknown): CommerceBuyerShippingAddressValidationV1 {
-  return decodeRecord(parseCommerceBuyerShippingAddressValidationV1Record, value);
+function parseBuyerShippingAddressValidation(
+  value: unknown,
+): CommerceBuyerShippingAddressValidationV1 {
+  return decodeRecord(
+    parseCommerceBuyerShippingAddressValidationV1Record,
+    value,
+  );
 }
 
-function parseBuyerQuotedShippingCheckout(value: unknown): CommerceBuyerQuotedShippingCheckoutV1 {
+function parseBuyerQuotedShippingCheckout(
+  value: unknown,
+): CommerceBuyerQuotedShippingCheckoutV1 {
   return decodeRecord(parseCommerceBuyerQuotedShippingCheckoutV1Record, value);
 }
 
-function parseBuyerCheckoutRecovery(value: unknown): CommerceBuyerCheckoutRecoveryV1 {
+function parseBuyerCheckoutRecovery(
+  value: unknown,
+): CommerceBuyerCheckoutRecoveryV1 {
   return decodeRecord(parseCommerceBuyerCheckoutRecoveryV1Record, value);
 }
 

@@ -1,5 +1,6 @@
 import {
   parseCreateBuyerPickupCheckoutCommand,
+  parseCancelBuyerPaymentCommand,
   parseCreateBuyerPaymentSessionCommand,
   parseCreateBuyerShippingCheckoutCommand,
   parseReconcileBuyerPaymentCommand,
@@ -115,7 +116,7 @@ export async function readBuyerCheckoutRoute(
 ): Promise<Response> {
   const access = verifyBuyerAccess(ctx, request, route);
   if (!access.ok) return access.response;
-  const checkout = ctx.authority.readBuyerRecoverableCheckout(
+  const checkout = await ctx.authority.readBuyerCheckout(
     access.claims,
     route.checkoutId,
   );
@@ -147,6 +148,31 @@ export async function createBuyerPaymentSessionRoute(
   return session.kind === "rejected"
     ? jsonResponse(409, { outcome: "rejected", error: session.error })
     : jsonResponse(200, session.result);
+}
+
+export async function cancelBuyerPaymentRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<BuyerRoute, "cancel_buyer_payment">,
+): Promise<Response> {
+  const access = verifyBuyerAccess(ctx, request, route);
+  if (!access.ok) return access.response;
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+  let command;
+  try {
+    command = parseCancelBuyerPaymentCommand(body.value);
+  } catch (error) {
+    return jsonResponse(400, { message: errorMessage(error) });
+  }
+  const cancellation = await ctx.authority.cancelBuyerPayment({
+    claims: access.claims,
+    checkoutId: route.checkoutId,
+    command,
+  });
+  return cancellation.kind === "rejected"
+    ? jsonResponse(409, { outcome: "rejected", error: cancellation.error })
+    : jsonResponse(200, cancellation.result);
 }
 
 export async function reconcileBuyerPaymentRoute(

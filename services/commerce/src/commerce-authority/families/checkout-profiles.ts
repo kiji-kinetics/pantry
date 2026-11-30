@@ -1,6 +1,9 @@
-import type {
-  CheckoutProfile,
-  PointOfSaleConfiguration,
+import {
+  paymentBindingMethods,
+  type CheckoutProfile,
+  type CheckoutProfileConfiguration,
+  type CommercePaymentMethodV1,
+  type PointOfSaleConfiguration,
 } from "@purin-labs/commerce-contracts";
 import {
   type ActivateCheckoutProfile,
@@ -35,10 +38,51 @@ export abstract class CheckoutProfileFamily extends OrderFamily {
     return this.checkoutProfiles.replaceDraft(input);
   }
 
-  publishCheckoutProfile(
+  async publishCheckoutProfile(
     input: PublishCheckoutProfile,
-  ): CheckoutProfileCommandResult<CheckoutProfile> {
-    return this.checkoutProfiles.publish(input);
+  ): Promise<CheckoutProfileCommandResult<CheckoutProfile>> {
+    const refusal = await this.#unroutablePayment(
+      input.merchantId,
+      this.checkoutProfiles.read(
+        input.merchantId,
+        input.checkoutProfileId,
+        input.expectedRevision,
+      ),
+    );
+    return refusal ?? this.checkoutProfiles.publish(input);
+  }
+
+  /**
+   * Plan 98: each route of a profile names a binding that can charge now
+   * and that takes the route's method. Publish and activation check it
+   * again, because an account can change between the two. A revision of the
+   * old kind (`external_provider`) has no routes; the payment checks it.
+   */
+  async #unroutablePayment(
+    merchantId: string,
+    profile: CheckoutProfile | undefined,
+  ): Promise<CheckoutProfileCommandResult<never> | undefined> {
+    const policy: CheckoutProfileConfiguration["paymentPolicy"] | undefined =
+      profile?.configuration.paymentPolicy;
+    if (policy?.kind !== "method_routes") return undefined;
+    for (const [index, route] of policy.routes.entries()) {
+      const binding = await this.paymentGateway.binding(
+        route.paymentProviderBindingId,
+        merchantId,
+      );
+      if (
+        binding === null ||
+        !paymentBindingMethods(binding).includes(route.method)
+      )
+        return {
+          ok: false,
+          error: {
+            code: "invalid_profile",
+            field: `configuration.paymentPolicy.routes.${index}.paymentProviderBindingId`,
+          },
+        };
+    }
+    return undefined;
   }
 
   /**
@@ -75,10 +119,18 @@ export abstract class CheckoutProfileFamily extends OrderFamily {
     return this.checkoutProfiles.retire(input);
   }
 
-  activateCheckoutProfile(
+  async activateCheckoutProfile(
     input: ActivateCheckoutProfile,
-  ): CheckoutProfileCommandResult<ActiveStorefrontCheckoutProfile> {
-    return this.checkoutProfiles.activate(input);
+  ): Promise<CheckoutProfileCommandResult<ActiveStorefrontCheckoutProfile>> {
+    const refusal = await this.#unroutablePayment(
+      input.merchantId,
+      this.checkoutProfiles.read(
+        input.merchantId,
+        input.checkoutProfileId,
+        input.checkoutProfileRevision,
+      ),
+    );
+    return refusal ?? this.checkoutProfiles.activate(input);
   }
 
   /**
@@ -88,10 +140,12 @@ export abstract class CheckoutProfileFamily extends OrderFamily {
   followWorkingPaymentBinding(
     merchantId: string,
     paymentProviderBindingId: string,
+    methods: readonly CommercePaymentMethodV1[],
   ): readonly string[] {
     return this.checkoutProfiles.followWorkingPaymentBinding({
       merchantId,
       paymentProviderBindingId,
+      methods,
       workingBindingIds: workingPaymentBindingIds(this.database, merchantId),
       at: this.now(),
     });

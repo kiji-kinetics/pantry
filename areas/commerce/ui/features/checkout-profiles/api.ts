@@ -2,7 +2,11 @@ import type {
   CheckoutProfile,
   CheckoutProfileConfiguration,
 } from "@purin-labs/commerce-contracts";
-import { parseCheckoutProfileActivations, parseStorefrontIds, type CommerceCheckoutProfileActivationV1 } from "@purin-labs/commerce-client";
+import {
+  parseCheckoutProfileActivations,
+  parseStorefrontIds,
+  type CommerceCheckoutProfileActivationV1,
+} from "@purin-labs/commerce-client";
 import { controlRead } from "@purin-labs/control/portal/control-client";
 import type { VariantBy } from "@purin-labs/type-utils";
 import {
@@ -13,6 +17,11 @@ import {
   requireObject,
 } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
 import type { CheckoutProfileMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/checkout-profiles/transport";
+import {
+  editableConfiguration,
+  parseCheckoutPaymentBindings,
+  type CheckoutPaymentBinding,
+} from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
 
 type CheckoutProfileWithLifecycle<
   TState extends CheckoutProfile["lifecycle"]["state"],
@@ -39,6 +48,8 @@ export type CheckoutProfileCollection = Readonly<{
   profiles: readonly CheckoutProfileSummary[];
   activations: readonly CommerceCheckoutProfileActivationV1[];
   storefrontIds: readonly string[];
+  /** The bindings that a payment route can name, with the methods of each. */
+  paymentBindings: readonly CheckoutPaymentBinding[];
 }>;
 
 type CheckoutProfileActivationResult = Readonly<{
@@ -56,7 +67,7 @@ export async function readCheckoutProfiles(
   const object = requireObject(raw, "checkout profile response");
   requireExactKeys(
     object,
-    ["ok", "profiles", "activations", "storefrontIds"],
+    ["ok", "profiles", "activations", "storefrontIds", "paymentBindings"],
     "checkout profile response",
   );
   if (object.ok !== true || !Array.isArray(object.profiles)) {
@@ -66,6 +77,7 @@ export async function readCheckoutProfiles(
     profiles: object.profiles.map(parseProfileSummary),
     activations: parseCheckoutProfileActivations(object.activations),
     storefrontIds: parseStorefrontIds(object.storefrontIds),
+    paymentBindings: parseCheckoutPaymentBindings(object.paymentBindings),
   };
 }
 
@@ -74,6 +86,7 @@ export async function createCheckoutProfileDraft(
   source: PublishedCheckoutProfileSummary,
   input: Readonly<{ checkoutProfileId: string; name: string }>,
   mutate: CheckoutProfileMutationTransport,
+  paymentBindings: readonly CheckoutPaymentBinding[] = [],
 ): Promise<DraftCheckoutProfileSummary> {
   const raw = await mutate(
     checkoutProfilesPath(organisationId),
@@ -81,7 +94,10 @@ export async function createCheckoutProfileDraft(
     {
       checkoutProfileId: input.checkoutProfileId,
       name: input.name,
-      configuration: source.profile.configuration,
+      configuration: editableConfiguration(
+        source.profile.configuration,
+        paymentBindings,
+      ),
     },
     `checkout-profile-create:${source.profile.checkoutProfileId}:${source.profile.revision}:${input.checkoutProfileId}`,
   );

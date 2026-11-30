@@ -6,9 +6,13 @@ import type {
   CommerceBuyerPaymentSessionV1,
   CommerceOrderV1,
   CommercePaymentV1,
+  RecordCommerceProviderRefundV1,
   RefundCommerceOrderV1,
 } from "@purin-labs/commerce-client";
-import type { CommercePaymentMethodV1 } from "@purin-labs/commerce-contracts";
+import type {
+  CheckoutProfile,
+  CommercePaymentMethodV1,
+} from "@purin-labs/commerce-contracts";
 
 import { komojuWebhook } from "../src/worker.ts";
 import { FakeKomoju } from "./fake-komoju.ts";
@@ -42,23 +46,38 @@ export type Backend = Awaited<ReturnType<typeof startBackend>>;
 export type KomojuCafe = Readonly<{
   backend: Backend;
   komoju: FakeKomoju;
+  /** The binding of the café's KOMOJU account. */
+  komojuBinding: string;
   /** Moves the journey's clock forward. */
   advance: (ms: number) => void;
   now: () => string;
 }>;
 
-/** A café whose storefront takes KOMOJU with these methods. */
+/**
+ * A café whose storefront takes KOMOJU with these methods. Staff route each
+ * method to the KOMOJU binding on the Checkout page. With `testCard`, KOMOJU
+ * has its own binding, the test gateway keeps `payment_binding_primary_online`
+ * for cards, and staff route nothing: the journey routes the methods.
+ */
 export async function startKomojuCafe(
   methods: readonly CommercePaymentMethodV1[],
   offlinePaymentDays = 3,
+  options: Readonly<{ testCard?: true }> = {},
 ): Promise<KomojuCafe> {
   let clock = Date.parse(NOW);
   const now = () => new Date(clock).toISOString();
   const komoju = new FakeKomoju(now);
-  const backend = await startBackend({ now, komoju: { fetch: komoju.fetch } });
+  const backend = await startBackend({
+    now,
+    komoju: {
+      fetch: komoju.fetch,
+      ...(options.testCard === undefined ? {} : { testCard: true }),
+    },
+  });
   await new StaffDesk(backend.admin, "komoju").createTea();
+  const binding = options.testCard === undefined ? BINDING : KOMOJU_BINDING;
   const linked = await admin(backend, "PUT", "payment-accounts/komoju", {
-    paymentProviderBindingId: BINDING,
+    paymentProviderBindingId: binding,
     publishableKey: PUBLISHABLE_KEY,
     secretKey: SECRET_KEY,
     webhookSecret: WEBHOOK_SECRET,
@@ -67,14 +86,112 @@ export async function startKomojuCafe(
   });
   if (linked.status !== 200)
     throw new Error(`KOMOJU link failed: ${JSON.stringify(linked.body)}`);
-  return {
+  const cafe: KomojuCafe = {
     backend,
     komoju,
+    komojuBinding: binding,
     advance: (ms) => {
       clock += ms;
     },
     now,
   };
+  if (options.testCard === undefined) {
+    const routed = await routeMethods(
+      cafe,
+      "komoju",
+      methods.map((method) => ({ method, paymentProviderBindingId: BINDING })),
+    );
+    if (routed.activated?.status !== 200)
+      throw new Error(`KOMOJU routes failed: ${JSON.stringify(routed)}`);
+  }
+  return cafe;
+}
+
+/** KOMOJU's binding when the test gateway keeps the template's binding. */
+export const KOMOJU_BINDING = "payment_binding_komoju";
+
+type Answer = Readonly<{ status: number; body: unknown }>;
+
+/**
+ * Staff route each method to a binding on the Checkout page: a new profile
+ * from the active one, published, then active on the storefront when the
+ * publication passes.
+ */
+export function routeMethods(
+  cafe: KomojuCafe,
+  name: string,
+  routes: readonly Readonly<{
+    method: CommercePaymentMethodV1;
+    paymentProviderBindingId: string;
+  }>[],
+): Promise<Readonly<{ published: Answer; activated: Answer | undefined }>> {
+  return publishPaymentPolicy(cafe, name, {
+    kind: "method_routes",
+    routes: [...routes],
+  });
+}
+
+/**
+ * A new profile from the active one with this payment policy, published,
+ * then active on the storefront when the publication passes.
+ */
+export async function publishPaymentPolicy(
+  cafe: KomojuCafe,
+  name: string,
+  paymentPolicy: CheckoutProfile["configuration"]["paymentPolicy"],
+): Promise<Readonly<{ published: Answer; activated: Answer | undefined }>> {
+  const { backend } = cafe;
+  const active = await admin(
+    backend,
+    "GET",
+    `storefronts/${STOREFRONT}/checkout-profile-activation`,
+  );
+  const profile = (active.body as { profile: CheckoutProfile }).profile;
+  const checkoutProfileId = `checkout_profile_${name}`;
+  const created = await admin(backend, "POST", "checkout-profiles", {
+    schemaVersion: "commerce.create-checkout-profile-draft.v1",
+    merchantId,
+    checkoutProfileId,
+    name,
+    configuration: { ...profile.configuration, paymentPolicy },
+    createdAt: cafe.now(),
+  });
+  if (created.status !== 200)
+    throw new Error(`Profile draft failed: ${JSON.stringify(created.body)}`);
+  const published = await admin(
+    backend,
+    "POST",
+    `checkout-profiles/${checkoutProfileId}/publication`,
+    {
+      schemaVersion: "commerce.publish-checkout-profile.v1",
+      merchantId,
+      checkoutProfileId,
+      expectedRevision: 1,
+      publishedAt: cafe.now(),
+      publishedBy: "staff_checkout_page",
+    },
+  );
+  if (published.status !== 200) return { published, activated: undefined };
+  const activated = await admin(
+    backend,
+    "PUT",
+    `storefronts/${STOREFRONT}/checkout-profile-activation`,
+    {
+      schemaVersion: "commerce.activate-checkout-profile.v1",
+      merchantId,
+      storefrontId: STOREFRONT,
+      checkoutProfileId,
+      checkoutProfileRevision: 1,
+      activatedAt: cafe.now(),
+      activatedBy: "staff_checkout_page",
+    },
+  );
+  return { published, activated };
+}
+
+/** The journey's time `ms` from now. */
+export function later(cafe: KomojuCafe, ms: number): string {
+  return new Date(Date.parse(cafe.now()) + ms).toISOString();
 }
 
 /** A buyer's pickup checkout of sencha tins, ready at `pickupAt` if given. */
@@ -88,6 +205,33 @@ export async function quoteTins(
   if (pickupAt !== undefined) buyer.pickupAt = pickupAt;
   const checkout = await buyer.quote([{ ...SENCHA, quantity }]);
   return { buyer, checkout };
+}
+
+/**
+ * The buyer's page quotes the same tins again after its checkout ended: a
+ * new cart and a new checkout, as the storefront's "start again" does.
+ */
+export async function requote(buyer: Buyer, quantity: number): Promise<Quoted> {
+  const quoted = await buyer.tryQuote([{ ...SENCHA, quantity }]);
+  if (quoted.kind !== "quoted")
+    throw new Error(`Quote refused: ${JSON.stringify(quoted.error)}`);
+  return quoted.checkout;
+}
+
+/** The buyer ends a payment that waits, to pay another way. */
+export function cancelPayment(
+  cafe: KomojuCafe,
+  buyer: Buyer,
+  checkout: Quoted,
+  paymentAttemptId: string,
+) {
+  return cafe.backend.buyer.cancelPayment(
+    merchantId,
+    STOREFRONT,
+    checkout.checkoutId,
+    buyer.token,
+    { schemaVersion: "commerce.cancel-buyer-payment.v1", paymentAttemptId },
+  );
 }
 
 export function startPayment(
@@ -155,7 +299,7 @@ export async function notify(
 ): Promise<Readonly<{ status: number; body: unknown }>> {
   const response = await komojuWebhook(
     new Request(
-      `${BASE_URL}/v1/providers/komoju/webhooks/${merchantId}/${BINDING}`,
+      `${BASE_URL}/v1/providers/komoju/webhooks/${merchantId}/${cafe.komojuBinding}`,
       {
         method: "POST",
         headers: { "x-komoju-signature": event.signature },
@@ -200,14 +344,18 @@ export async function sales(cafe: KomojuCafe): Promise<
   };
 }
 
-/** A staff refund of part of the only order's first line. */
+/** A staff refund of part of an order's first line: the first order by default. */
 export async function refundCommand(
   cafe: KomojuCafe,
   key: string,
   amountMinor: number,
+  orderId?: string,
 ): Promise<RefundCommerceOrderV1> {
   const current = await sales(cafe);
-  const order = current.orders[0];
+  const order =
+    orderId === undefined
+      ? current.orders[0]
+      : current.orders.find((item) => item.id === orderId);
   const payment = current.payments.find((item) => item.orderId === order?.id);
   const line = order?.lineItems[0];
   if (order === undefined || payment === undefined || line === undefined)
@@ -232,6 +380,21 @@ export async function refundCommand(
       shippingAllocation: jpy(0),
     },
     reason: "A tin arrived dented",
+  };
+}
+
+/** Staff record a refund that they made in KOMOJU's dashboard (Plan 98). */
+export async function providerRefundCommand(
+  cafe: KomojuCafe,
+  key: string,
+  amountMinor: number,
+  providerRefundReference: string,
+  orderId?: string,
+): Promise<RecordCommerceProviderRefundV1> {
+  return {
+    ...(await refundCommand(cafe, key, amountMinor, orderId)),
+    schemaVersion: "commerce.record-provider-refund.v1",
+    providerRefundReference,
   };
 }
 

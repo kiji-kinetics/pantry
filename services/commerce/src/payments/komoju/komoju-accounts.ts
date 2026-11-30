@@ -118,6 +118,11 @@ export class KomojuPaymentAccounts {
     return this.#api;
   }
 
+  /** The engine's clock, for the time that a webhook arrived. */
+  now(): string {
+    return this.#now();
+  }
+
   /**
    * Connects or replaces the KOMOJU account of a payment binding. The keys
    * must be a publishable key and a secret key of the same mode. Nothing is
@@ -261,6 +266,27 @@ export class KomojuPaymentAccounts {
       )
       .get<Readonly<{ bindingId: string }>>(merchantId, paymentAttemptId)
       ?.bindingId;
+  }
+
+  /**
+   * One payment of a binding's KOMOJU account, read with its secret key; none
+   * when the binding has no account.
+   */
+  async readPayment(
+    merchantId: string,
+    paymentProviderBindingId: string,
+    paymentId: string,
+  ): Promise<ProviderResponse | undefined> {
+    const binding = this.activeBinding(merchantId, paymentProviderBindingId);
+    const account =
+      binding === null ? undefined : this.credentials(merchantId, binding);
+    return account === undefined
+      ? undefined
+      : this.#api.request(
+          account.secretKey,
+          "GET",
+          `/payments/${encodeURIComponent(paymentId)}`,
+        );
   }
 
   #row(

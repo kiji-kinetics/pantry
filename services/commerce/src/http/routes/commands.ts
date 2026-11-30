@@ -40,6 +40,7 @@ export async function merchantCommandRoute(
     | "cancel_order"
     | "refund_order"
     | "record_counter_manual_cash_refund"
+    | "record_provider_refund"
     | "resolve_checkout_payment"
     | "expire_checkout"
     | "create_preparation_station"
@@ -85,7 +86,8 @@ export async function merchantCommandRoute(
         !hasFulfillmentId(body.value, route.fulfillmentId))) ||
     (route.kind === "cancel_order" && !hasOrderId(body.value, route.orderId)) ||
     ((route.kind === "refund_order" ||
-      route.kind === "record_counter_manual_cash_refund") &&
+      route.kind === "record_counter_manual_cash_refund" ||
+      route.kind === "record_provider_refund") &&
       !hasOrderId(body.value, route.orderId)) ||
     (route.kind === "resolve_checkout_payment" &&
       (!hasCheckoutId(body.value, route.checkoutId) ||
@@ -127,113 +129,118 @@ export async function merchantCommandRoute(
                           )
                         : route.kind === "record_counter_cash_payment"
                           ? ctx.authority.recordCounterCashPayment(body.value)
-                        : route.kind === "record_checkout_payment_capture"
-                          ? ctx.authority.recordCheckoutPaymentCapture(
-                              body.value,
-                            )
-                          : route.kind === "observe_payment_dispute"
-                            ? ctx.authority.observePaymentDispute(body.value)
-                            : route.kind === "place_paid_checkout"
-                              ? ctx.authority.placePaidCheckout(body.value)
-                              : route.kind === "mark_pickup_ready"
-                                ? ctx.authority.markPickupReady(body.value)
-                                : route.kind === "complete_pickup"
-                                  ? ctx.authority.completePickup(body.value)
-                                  : route.kind === "cancel_order"
-                                    ? await ctx.authority.cancelOrder(
-                                        body.value,
-                                      )
-                                    : route.kind === "refund_order"
-                                      ? await ctx.authority.refundOrder(
+                          : route.kind === "record_checkout_payment_capture"
+                            ? ctx.authority.recordCheckoutPaymentCapture(
+                                body.value,
+                              )
+                            : route.kind === "observe_payment_dispute"
+                              ? ctx.authority.observePaymentDispute(body.value)
+                              : route.kind === "place_paid_checkout"
+                                ? ctx.authority.placePaidCheckout(body.value)
+                                : route.kind === "mark_pickup_ready"
+                                  ? ctx.authority.markPickupReady(body.value)
+                                  : route.kind === "complete_pickup"
+                                    ? ctx.authority.completePickup(body.value)
+                                    : route.kind === "cancel_order"
+                                      ? await ctx.authority.cancelOrder(
                                           body.value,
                                         )
-                                      : route.kind ===
-                                          "record_counter_manual_cash_refund"
-                                        ? ctx.authority.recordCounterManualCashRefund(
+                                      : route.kind === "refund_order"
+                                        ? await ctx.authority.refundOrder(
                                             body.value,
                                           )
-                                      : route.kind ===
-                                          "resolve_checkout_payment"
-                                        ? ctx.authority.resolveCheckoutPayment(
-                                            body.value,
-                                          )
-                                        : route.kind === "expire_checkout"
-                                          ? ctx.authority.expireCheckout(
+                                        : route.kind ===
+                                            "record_counter_manual_cash_refund"
+                                          ? ctx.authority.recordCounterManualCashRefund(
                                               body.value,
                                             )
                                           : route.kind ===
-                                              "create_preparation_station"
-                                            ? ctx.authority.createPreparationStation(
+                                              "record_provider_refund"
+                                            ? ctx.authority.recordProviderRefund(
                                                 body.value,
                                               )
                                             : route.kind ===
-                                                "create_modifier_group_revision"
-                                              ? ctx.authority.createModifierGroupRevision(
+                                                "resolve_checkout_payment"
+                                              ? ctx.authority.resolveCheckoutPayment(
                                                   body.value,
                                                 )
-                                              : route.kind ===
-                                                  "create_recipe_revision"
-                                                ? ctx.authority.createRecipeRevision(
+                                              : route.kind === "expire_checkout"
+                                                ? ctx.authority.expireCheckout(
                                                     body.value,
                                                   )
                                                 : route.kind ===
-                                                    "configure_stock_policy"
-                                                  ? ctx.authority.configureStockPolicy(
+                                                    "create_preparation_station"
+                                                  ? ctx.authority.createPreparationStation(
                                                       body.value,
                                                     )
                                                   : route.kind ===
-                                                      "publish_menu"
-                                                    ? ctx.authority.publishMenu(
+                                                      "create_modifier_group_revision"
+                                                    ? ctx.authority.createModifierGroupRevision(
                                                         body.value,
                                                       )
                                                     : route.kind ===
-                                                        "mark_sold_out"
-                                                      ? ctx.authority.markSoldOut(
+                                                        "create_recipe_revision"
+                                                      ? ctx.authority.createRecipeRevision(
                                                           body.value,
                                                         )
                                                       : route.kind ===
-                                                          "manage_preparation_ticket"
-                                                        ? ctx.authority.managePreparationTicket(
+                                                          "configure_stock_policy"
+                                                        ? ctx.authority.configureStockPolicy(
                                                             body.value,
                                                           )
                                                         : route.kind ===
-                                                            "complete_production_batch"
-                                                          ? ctx.authority.completeProductionBatch(
+                                                            "publish_menu"
+                                                          ? ctx.authority.publishMenu(
                                                               body.value,
                                                             )
                                                           : route.kind ===
-                                                              "purchase_shipping_label"
-                                                            ? ctx.authority.purchaseShippingLabel(
+                                                              "mark_sold_out"
+                                                            ? ctx.authority.markSoldOut(
                                                                 body.value,
                                                               )
                                                             : route.kind ===
-                                                                "attach_fulfillment_tracking"
-                                                              ? ctx.authority.attachFulfillmentTracking(
+                                                                "manage_preparation_ticket"
+                                                              ? ctx.authority.managePreparationTicket(
                                                                   body.value,
                                                                 )
                                                               : route.kind ===
-                                                                  "record_shipping_tracking"
-                                                                ? ctx.authority.recordShippingTracking(
+                                                                  "complete_production_batch"
+                                                                ? ctx.authority.completeProductionBatch(
                                                                     body.value,
                                                                   )
                                                                 : route.kind ===
-                                                                    "publish_catalog_listing"
-                                                                  ? ctx.authority.publishCatalogListing(
+                                                                    "purchase_shipping_label"
+                                                                  ? ctx.authority.purchaseShippingLabel(
                                                                       body.value,
                                                                     )
                                                                   : route.kind ===
-                                                                      "create_inventory_item"
-                                                                    ? ctx.authority.createInventoryItem(
+                                                                      "attach_fulfillment_tracking"
+                                                                    ? ctx.authority.attachFulfillmentTracking(
                                                                         body.value,
                                                                       )
                                                                     : route.kind ===
-                                                                        "open_inventory_position"
-                                                                      ? ctx.authority.openInventoryPosition(
+                                                                        "record_shipping_tracking"
+                                                                      ? ctx.authority.recordShippingTracking(
                                                                           body.value,
                                                                         )
-                                                                      : ctx.authority.receiveInventory(
-                                                                          body.value,
-                                                                        ),
+                                                                      : route.kind ===
+                                                                          "publish_catalog_listing"
+                                                                        ? ctx.authority.publishCatalogListing(
+                                                                            body.value,
+                                                                          )
+                                                                        : route.kind ===
+                                                                            "create_inventory_item"
+                                                                          ? ctx.authority.createInventoryItem(
+                                                                              body.value,
+                                                                            )
+                                                                          : route.kind ===
+                                                                              "open_inventory_position"
+                                                                            ? ctx.authority.openInventoryPosition(
+                                                                                body.value,
+                                                                              )
+                                                                            : ctx.authority.receiveInventory(
+                                                                                body.value,
+                                                                              ),
   );
 }
 

@@ -14,6 +14,8 @@ export type FailedPaymentStep = Readonly<{
   amount: Readonly<{ amountMinor: number; currency: string }>;
   at: string;
   state: "declined" | "paid";
+  /** The online method (Plan 98): `card`, `konbini`, …; none at the counter. */
+  method?: string;
   reasonCode: string | null;
   /** The pickup code of the order that a paid attempt placed. */
   orderCode: string | null;
@@ -42,10 +44,12 @@ export function isFailedPaymentStep(
       "amount",
       "at",
       "state",
+      ...(Object.hasOwn(value, "method") ? ["method"] : []),
       "reasonCode",
       "orderCode",
       "lines",
     ]) &&
+    (value.method === undefined || typeof value.method === "string") &&
     typeof value.paymentAttemptId === "string" &&
     isTextOrNull(value.follows) &&
     (value.channel === "online" || value.channel === "counter") &&

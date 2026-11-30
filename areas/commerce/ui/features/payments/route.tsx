@@ -1,5 +1,9 @@
 import React from "react";
-import type { PaymentStep as Payment } from "@purin-labs/control-api";
+import type {
+  PaymentStep as Payment,
+  WaitingPayment,
+} from "@purin-labs/control-api";
+import { paymentMethodLabel } from "@purin-labs/control-api/portal/payment-accounts";
 
 import { formatMoneyMinor } from "@purin-labs/ui/formatting";
 import {
@@ -8,7 +12,10 @@ import {
   TimeLanesNote,
   usePeriod,
   usePeriodRead,
+  WorkList,
+  WorkRows,
   type PeriodWindow,
+  type WorkListRow,
 } from "@purin-labs/ui/index";
 import { PaymentLanes, type PaymentStep } from "./payment-lanes";
 import { readPayments } from "./requests";
@@ -35,8 +42,18 @@ export function PaymentsRoute(
     empty: (day) => day.steps.length === 0,
   });
   const taken = takenWords(read.value?.steps ?? []);
+  const waiting = read.value?.waiting ?? [];
   return (
     <section aria-label="Payments">
+      {waiting.length === 0 ? null : (
+        <WorkList title="Waiting for the buyer" empty="">
+          <WorkRows
+            kind="Voucher"
+            name="The payments that wait"
+            content={{ kind: "ready", rows: waiting.map(waitingRow) }}
+          />
+        </WorkList>
+      )}
       <PaymentLanes
         control={control}
         now={nowIn(control.period, Date.now())}
@@ -72,10 +89,36 @@ function takenWords(steps: readonly Payment[]): string | undefined {
         .join(" + ");
 }
 
+/**
+ * A voucher or a bank transfer that the buyer has not paid yet. Its order is
+ * placed when the money comes; after the deadline the stock goes back.
+ */
+function waitingRow(payment: WaitingPayment): WorkListRow {
+  return {
+    id: payment.paymentAttemptId,
+    kind: paymentMethodLabel(payment.method),
+    title: boughtLabel(payment),
+    note:
+      payment.payBy === null
+        ? "The deadline shows after the provider's first answer"
+        : `Pay by ${new Date(payment.payBy).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`,
+    amount: formatMoneyMinor(
+      payment.amount.amountMinor,
+      payment.amount.currency,
+    ),
+    quiet: false,
+    action: null,
+    problem: null,
+  };
+}
+
 function paymentStep(step: Payment): PaymentStep {
   return {
     stepId: step.paymentAttemptId,
-    bought: boughtLabel(step),
+    bought:
+      step.method === undefined
+        ? boughtLabel(step)
+        : `${boughtLabel(step)} · ${paymentMethodLabel(step.method)}`,
     channel: step.channel,
     amount: formatMoneyMinor(step.amount.amountMinor, step.amount.currency),
     at: Date.parse(step.at),
@@ -86,7 +129,7 @@ function paymentStep(step: Payment): PaymentStep {
   };
 }
 
-function boughtLabel(step: Payment): string {
+function boughtLabel(step: Pick<Payment, "lines">): string {
   const first = step.lines[0];
   if (first === undefined) return "Payment";
   const title = first.title ?? "Item";

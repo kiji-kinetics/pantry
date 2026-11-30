@@ -11,6 +11,7 @@ import {
   type PaymentProviderAccountBinding,
   type SquareTerminalTransport,
 } from "./records/commerce-records.ts";
+import type { CommerceBuyerPayerV1 } from "./records/api-payment-session.ts";
 import { hasExactKeys, isRecord } from "@purin-labs/std";
 
 const IDENTITY_MAX_LENGTH = 255;
@@ -25,6 +26,47 @@ type PaymentBindingParseError = Readonly<{
 type PaymentBindingParseResult<TValue> =
   | Readonly<{ ok: true; value: TValue }>
   | Readonly<{ ok: false; error: PaymentBindingParseError }>;
+
+type CommercePayerField = keyof CommerceBuyerPayerV1;
+
+const FULL_NAME: readonly CommercePayerField[] = [
+  "familyName",
+  "givenName",
+  "familyNameKana",
+  "givenNameKana",
+  "email",
+  "phone",
+];
+
+/**
+ * What the provider needs from the buyer before it starts each method
+ * (Plan 98): the engine refuses a start without it, and a storefront asks
+ * for it.
+ */
+export const COMMERCE_PAYER_FIELDS: Readonly<
+  Record<CommercePaymentMethodV1, readonly CommercePayerField[]>
+> = {
+  card: [],
+  konbini: ["konbiniStore", "email"],
+  bank_transfer: FULL_NAME,
+  pay_easy: FULL_NAME,
+  paypay: [],
+  rakuten_pay: [],
+  merpay: [],
+  au_pay: [],
+  d_barai: [],
+  paidy: ["familyName", "givenName", "email"],
+};
+
+/** The first payer field that a method needs and the buyer did not give. */
+export function missingPayerField(
+  method: CommercePaymentMethodV1,
+  payer: CommerceBuyerPayerV1 | undefined,
+): CommercePayerField | undefined {
+  return COMMERCE_PAYER_FIELDS[method].find(
+    (field) => payer?.[field] === undefined || payer[field].trim() === "",
+  );
+}
 
 export function isOnlinePaymentBinding(
   binding: CheckoutPaymentProviderBinding,

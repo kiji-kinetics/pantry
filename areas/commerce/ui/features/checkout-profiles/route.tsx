@@ -31,6 +31,7 @@ import { ProfileState } from "./profile-state";
 import { ReviewPanel } from "./review-panel";
 import "./styles.css";
 import type { Variant } from "@purin-labs/type-utils";
+import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
 
 export function CheckoutProfilesRoute(props: {
   readonly organisationId: string;
@@ -96,7 +97,8 @@ export function CheckoutProfilesRoute(props: {
   const selected = selectedProfile(state);
   const activeStorefronts = activeStorefrontIds(state.collection, selected);
   const editorDraft = state.draft;
-  const readiness = profileReadiness(editorDraft);
+  const paymentBindings = state.collection.paymentBindings;
+  const readiness = profileReadiness(editorDraft, paymentBindings);
   const review = activeReview(state);
   const busy = busyAction(state);
   const settingsOpen = settingsProfileId === selected.profile.checkoutProfileId;
@@ -156,6 +158,7 @@ export function CheckoutProfilesRoute(props: {
 
         <BuyingExperience
           configuration={editorDraft.configuration}
+          paymentBindings={paymentBindings}
           isDraft={selected.profile.lifecycle.state === "draft"}
           unsaved={unsaved}
         />
@@ -165,6 +168,7 @@ export function CheckoutProfilesRoute(props: {
             profile={selected}
             draft={editorDraft}
             readiness={readiness}
+            paymentBindings={paymentBindings}
             canManage={props.canManage}
             busy={busy}
             dispatch={controller.context.dispatch}
@@ -173,6 +177,7 @@ export function CheckoutProfilesRoute(props: {
               controller.context,
               selected,
               editorDraft,
+              paymentBindings,
             )}
           />
         </div>
@@ -191,6 +196,7 @@ export function CheckoutProfilesRoute(props: {
         {review === null ? null : (
           <ReviewPanel
             review={review}
+            paymentBindings={paymentBindings}
             busy={busy !== null}
             onClose={closeReview.bind(null, controller.context.dispatch)}
             onConfirm={confirmReview.bind(null, controller.context, review)}
@@ -211,6 +217,7 @@ export function CheckoutProfilesRoute(props: {
           controller.context,
           selected,
           state.createForm,
+          paymentBindings,
         )}
       />
     </section>
@@ -239,6 +246,7 @@ function submitCreate(
   context: CheckoutProfilesCommandContext,
   profile: CheckoutProfileSummary,
   form: Variant<import("./model").CheckoutProfilesState, "ready">["createForm"],
+  paymentBindings: readonly CheckoutPaymentBinding[],
   event: React.FormEvent<HTMLFormElement>,
 ): Promise<void> {
   if (!isPublishedProfileSummary(profile)) {
@@ -251,6 +259,7 @@ function submitCreate(
       source: profile,
       checkoutProfileId: form.checkoutProfileId,
       name: form.name,
+      paymentBindings,
     },
     event,
   );
@@ -260,11 +269,16 @@ function submitSave(
   context: CheckoutProfilesCommandContext,
   profile: CheckoutProfileSummary,
   draft: import("./model").ProfileDraft,
+  paymentBindings: readonly CheckoutPaymentBinding[],
   event: React.FormEvent<HTMLFormElement>,
 ): Promise<void> {
   if (!isDraftProfileSummary(profile)) {
     event.preventDefault();
     return Promise.resolve();
   }
-  return handleSaveSubmit(context, { source: profile, draft }, event);
+  return handleSaveSubmit(
+    context,
+    { source: profile, draft, paymentBindings },
+    event,
+  );
 }

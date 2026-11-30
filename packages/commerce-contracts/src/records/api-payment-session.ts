@@ -324,6 +324,42 @@ export type CommerceBuyerPaymentSessionV1 = Static<
 >;
 
 /**
+ * The buyer ends a voucher or a bank transfer that waits, to pay another
+ * way (Plan 98). The engine asks the provider to cancel it first.
+ */
+const cancelCommerceBuyerPaymentV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.cancel-buyer-payment.v1"),
+  paymentAttemptId: text,
+});
+export type CancelCommerceBuyerPaymentV1 = Static<
+  typeof cancelCommerceBuyerPaymentV1Schema
+>;
+
+/**
+ * `cancelled`: the payment can bring no money; the checkout ended and its
+ * holds went back, so the buyer quotes again. `placed`: the buyer had paid,
+ * and the order is placed. `unavailable`: the provider did not answer.
+ */
+const commerceBuyerPaymentCancellationV1Schema = Type.Union([
+  ReadonlyStrictObject({
+    schemaVersion: Type.Literal("commerce.buyer-payment-cancellation.v1"),
+    state: Type.Union([Type.Literal("cancelled"), Type.Literal("placed")]),
+    checkoutId: text,
+    paymentAttemptId: text,
+  }),
+  ReadonlyStrictObject({
+    schemaVersion: Type.Literal("commerce.buyer-payment-cancellation.v1"),
+    state: Type.Literal("unavailable"),
+    checkoutId: text,
+    paymentAttemptId: text,
+    retryAfter: timestampSchema,
+  }),
+]);
+export type CommerceBuyerPaymentCancellationV1 = Static<
+  typeof commerceBuyerPaymentCancellationV1Schema
+>;
+
+/**
  * `parseInPersonCheckoutPaymentCollection` in admin-client.ts: the checkout
  * mutation and, when it is ready, the terminal session that collects it.
  * Its text and timestamps follow the admin readers in wire-readers.ts.
@@ -372,6 +408,12 @@ export const parseReconcileCommerceBuyerPaymentV1 = wireRecordParser(
 );
 export const parseCommerceBuyerPaymentSessionV1 = wireRecordParser(
   commerceBuyerPaymentSessionV1Schema,
+);
+export const parseCancelCommerceBuyerPaymentV1 = wireRecordParser(
+  cancelCommerceBuyerPaymentV1Schema,
+);
+export const parseCommerceBuyerPaymentCancellationV1 = wireRecordParser(
+  commerceBuyerPaymentCancellationV1Schema,
 );
 export const parseCommerceInPersonCheckoutPaymentCollectionV1 =
   wireRecordParser(commerceInPersonCheckoutPaymentCollectionV1Schema);

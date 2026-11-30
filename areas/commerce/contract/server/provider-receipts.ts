@@ -38,6 +38,8 @@ export function parseCommerceProviderReceipt(
       raw.projectionKind !== "merchant_plugin" &&
       raw.projectionKind !== "cafe_menu" &&
       raw.projectionKind !== "order_refund" &&
+      raw.projectionKind !== "unplaced_capture" &&
+      raw.projectionKind !== "checkout_profile" &&
       raw.projectionKind !== "stock_operation") ||
     typeof raw.revision !== "number" ||
     !Number.isSafeInteger(raw.revision) ||
@@ -56,6 +58,8 @@ export function parseCommerceProviderReceipt(
     raw.projectionKind !== "merchant_plugin" &&
     raw.projectionKind !== "cafe_menu" &&
     raw.projectionKind !== "order_refund" &&
+    raw.projectionKind !== "unplaced_capture" &&
+    raw.projectionKind !== "checkout_profile" &&
     raw.projectionKind !== "stock_operation"
   ) {
     return {
@@ -127,6 +131,8 @@ export function parseCommerceProviderReceipt(
         raw.projectionKind === "merchant_plugin" ||
         raw.projectionKind === "cafe_menu" ||
         raw.projectionKind === "order_refund" ||
+        raw.projectionKind === "unplaced_capture" ||
+        raw.projectionKind === "checkout_profile" ||
         raw.projectionKind === "stock_operation") &&
       !Object.prototype.hasOwnProperty.call(raw, "providerResource")
     ) {

@@ -91,7 +91,25 @@ export type MerchantPaymentRefundCommand =
         | Readonly<{ kind: "unknown" }>;
     }>;
 
+/** A payment that the buyer has not paid yet, to end (Plan 98). */
+export type MerchantPaymentCancelCommand =
+  MerchantPaymentRequestBase<OnlinePaymentBinding>;
+
+/**
+ * `cancelled`: the payment can bring no money any more. `paid`: the provider
+ * refused because the buyer paid. `not_supported`: the provider cannot end a
+ * payment. `unavailable`: no answer now.
+ */
+export type PaymentCancelResult = Readonly<{
+  kind: "cancelled" | "paid" | "not_supported" | "unavailable";
+}>;
+
 export interface PaymentGateway {
+  /**
+   * Ends a payment that waits for the buyer. Only a provider whose payments
+   * wait (KOMOJU's vouchers and bank transfers) has it.
+   */
+  cancel?(request: MerchantPaymentCancelCommand): Promise<PaymentCancelResult>;
   binding(
     paymentProviderBindingId: string,
     merchantId: string,
@@ -168,6 +186,13 @@ export abstract class ChainedPaymentGateway<
   abstract createSession(
     request: MerchantPaymentSessionCommand,
   ): Promise<CommercePaymentSessionResultV1>;
+
+  /** A gateway that cannot end a payment passes the request on. */
+  async cancel(
+    request: MerchantPaymentCancelCommand,
+  ): Promise<PaymentCancelResult> {
+    return (await this.fallback.cancel?.(request)) ?? { kind: "not_supported" };
+  }
 
   abstract reconcile(
     request: MerchantPaymentReconciliationCommand,

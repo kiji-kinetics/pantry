@@ -1,16 +1,35 @@
-import type { FirstOperationalTask, OnboardingActivation, OrganisationOnboardingLifecycle } from "@purin-labs/contracts";
-import type { CommerceSystemSyncView, CommerceSystemView } from "@purin-labs/control-api/portal/portal-types";
+import type {
+  FirstOperationalTask,
+  OnboardingActivation,
+  OrganisationOnboardingLifecycle,
+} from "@purin-labs/contracts";
+import type {
+  CommerceSystemSyncView,
+  CommerceSystemView,
+} from "@purin-labs/control-api/portal/portal-types";
 import React from "react";
 import type { ControlErrorKind } from "@purin-labs/control-api/portal/errors";
-import type { CredentialInventory, CredentialRotationReceipt } from "@purin-labs/control-api/portal/credential-inventory";
+import type {
+  CredentialInventory,
+  CredentialRotationReceipt,
+} from "@purin-labs/control-api/portal/credential-inventory";
 import type { PageContent } from "@purin-labs/control/portal/page-content";
-import type { WhatsAppPolicyDraft, WhatsAppSurface } from "@purin-labs/control-api/portal/whatsapp";
+import type {
+  WhatsAppPolicyDraft,
+  WhatsAppSurface,
+} from "@purin-labs/control-api/portal/whatsapp";
 import type {
   MutationLedger,
   MutationProvider,
   OrganisationMutation,
 } from "@purin-labs/control/portal/mutation-state";
-import type { AgentMailboxView, EmailReplyPreviewResult, EmailReplyQueueItem, EmailOperationalPreviewResult, EmailOperationalQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
+import type {
+  AgentMailboxView,
+  EmailReplyPreviewResult,
+  EmailReplyQueueItem,
+  EmailOperationalPreviewResult,
+  EmailOperationalQueueItem,
+} from "@purin-labs/control-api/portal/agent-mailbox";
 import type { MailboxInstallationOption } from "@purin-labs/area-inbox-contract/ui/pages/agent-mailbox";
 import type { EmailReviewActions } from "@purin-labs/area-inbox-contract/ui/features/email-review/api";
 import type { Variant } from "@purin-labs/type-utils";
@@ -22,7 +41,21 @@ import type {
   MailboxSetupPlan,
 } from "@purin-labs/control-api";
 import type { ReadMailboxSetup } from "@purin-labs/area-inbox-contract/ui/features/mail-setup/use-mailbox-setup";
-import type { CapabilityProfile, ControlRole, IntegrationAccount, OrganisationCodexConnection, OrganisationInferenceSelection, OrganisationInvitation, OrganisationMember, ProviderResource, ReadinessAssessment, SelectInferenceCommand, SetupSelection, SlackRoutingConnection, SupportDiagnostics } from "@purin-labs/control-api/portal/settings";
+import type {
+  CapabilityProfile,
+  ControlRole,
+  IntegrationAccount,
+  OrganisationCodexConnection,
+  OrganisationInferenceSelection,
+  OrganisationInvitation,
+  OrganisationMember,
+  ProviderResource,
+  ReadinessAssessment,
+  SelectInferenceCommand,
+  SetupSelection,
+  SlackRoutingConnection,
+  SupportDiagnostics,
+} from "@purin-labs/control-api/portal/settings";
 
 type OrganisationLifecycle = OrganisationOnboardingLifecycle["kind"];
 
@@ -347,9 +380,15 @@ type StripeSetupPart = React.ComponentType<{
   readonly connectFeedback: React.ReactNode;
 }>;
 
+/** The KOMOJU setup part of the payment accounts (Plan 98), given the same way. */
+type KomojuSetupPart = React.ComponentType<{
+  readonly organisationId: string;
+}>;
+
 export type IntegrationsPageProps = {
   readonly organisationId: string;
   readonly stripeSetup: StripeSetupPart;
+  readonly komojuSetup: KomojuSetupPart;
   readonly organisationHandle: string;
   readonly workspaceHandle: string;
   readonly commerceSystem: CommerceSystem | null;
@@ -482,6 +521,7 @@ export type IntegrationsRouteTransport = {
   ) => Promise<EmailOperationalPreviewResult>;
   readonly whatsapp: WhatsAppRouteTransport;
   readonly stripeSetup: StripeSetupPart;
+  readonly komojuSetup: KomojuSetupPart;
 };
 
 /**
@@ -530,6 +570,7 @@ export type IntegrationsRouteProps = Omit<
   | "actions"
   | "feedback"
   | "stripeSetup"
+  | "komojuSetup"
 > & {
   readonly organisationId: string;
   readonly refreshKey: string;

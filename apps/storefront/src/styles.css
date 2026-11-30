@@ -2354,14 +2354,16 @@ main :where(h1, h2, h3)[id] {
   color: var(--muted);
   font-size: 0.75rem;
 }
-.shipping-service-options {
+.shipping-service-options,
+.payment-method-options {
   display: grid;
   gap: 0.75rem;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.shipping-service-options legend {
+.shipping-service-options legend,
+.payment-method-options legend {
   padding: 0;
   font-size: 0.92rem;
   font-weight: 500;
@@ -2370,11 +2372,13 @@ main :where(h1, h2, h3)[id] {
   margin: 0;
   font-size: 0.82rem;
 }
-.shipping-service-options > div {
+.shipping-service-options > div,
+.payment-method-options > div {
   display: grid;
   gap: 0.65rem;
 }
-.shipping-service-options label {
+.shipping-service-options label,
+.payment-method-options label {
   display: flex;
   min-height: 3rem;
   align-items: center;
@@ -2385,19 +2389,26 @@ main :where(h1, h2, h3)[id] {
   box-shadow: var(--ring);
   cursor: pointer;
 }
-.shipping-service-options input {
+.shipping-service-options input,
+.payment-method-options input {
   width: 1.15rem;
   height: 1.15rem;
   margin: 0;
   accent-color: var(--ink);
 }
-.shipping-service-options span {
+.shipping-service-options span,
+.payment-method-options span {
   font-size: 0.92rem;
   font-weight: 500;
 }
 .shipping-service-options label:has(input:disabled) {
   cursor: default;
   opacity: 0.62;
+}
+
+.payment-method-form {
+  display: grid;
+  gap: 0.9rem;
 }
 
 .shipping-mobile-summary {

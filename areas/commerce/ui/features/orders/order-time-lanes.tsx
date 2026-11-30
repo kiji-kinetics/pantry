@@ -24,6 +24,7 @@ import {
   type TimeLanesTone,
 } from "@purin-labs/ui/index";
 import { readOrderTimes } from "./requests";
+import { NeedsReview } from "./needs-review";
 
 // How long each order took: a bar from when it was placed to when its stage
 // began, or to now for an order that is still preparing. An order is late only
@@ -262,15 +263,22 @@ function OrderTimes(props: {
 const ORDER_VIEWS = [
   { view: "list", name: "List" },
   { view: "timeline", name: "Timeline" },
+  { view: "review", name: "Needs review" },
 ] as const;
 
-/** The order list and its timeline, for staff who work the orders. */
+/**
+ * The order list, its timeline and the items that need review, for staff who
+ * work the orders.
+ */
 export function OrdersDisplay(props: {
   readonly organisationId: string;
   readonly orderHref: (orderId: string) => string;
   readonly list: React.ReactNode;
+  /** An owner or admin may send a resolution for approval. */
+  readonly canResolve: boolean;
 }): React.ReactNode {
-  const [view, setView] = React.useState<"list" | "timeline">("list");
+  const [view, setView] =
+    React.useState<(typeof ORDER_VIEWS)[number]["view"]>("list");
   const navigate = useNavigate();
   const { orderHref } = props;
   const open = React.useCallback(
@@ -291,6 +299,13 @@ export function OrdersDisplay(props: {
         ) : null}
       </div>
       {view === "list" ? props.list : null}
+      {view === "review" ? (
+        <NeedsReview
+          organisationId={props.organisationId}
+          canResolve={props.canResolve}
+          orderHref={orderHref}
+        />
+      ) : null}
     </>
   );
 }

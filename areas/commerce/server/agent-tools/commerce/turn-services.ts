@@ -7,6 +7,11 @@ import {
   proposeStockActionForHarness,
 } from "../../actors/harness-commerce-proposal";
 import {
+  proposeCaptureResolutionForHarness,
+  proposeProviderRefundForHarness,
+} from "../../actors/harness-order-review";
+import { readOrdersNeedingReviewForEmbeddedHarness } from "./order-review";
+import {
   beginProposalStaging,
   type StageConfigurationDraft,
 } from "@purin-labs/agent/actors/session/proposal-staging";
@@ -41,6 +46,10 @@ import {
   readSalesForEmbeddedHarness,
   readSoldOutForEmbeddedHarness,
 } from "./handlers";
+import {
+  proposePaymentRoutesForHarness,
+  readPaymentRoutesForEmbeddedHarness,
+} from "./payment-routes-handlers";
 import type {
   CommerceToolServices,
   HarnessConfigurationProposalRequest,
@@ -81,11 +90,16 @@ export function commerceToolServices(
     readPayments: tool(readPaymentsForEmbeddedHarness),
     readSales: tool(readSalesForEmbeddedHarness),
     readBankPayouts: tool(readBankPayoutsForEmbeddedHarness),
+    readPaymentRoutes: tool(readPaymentRoutesForEmbeddedHarness),
     proposeCommerceAction: tool(proposeCommerceActionForHarness),
     proposeMerchantPlugin: tool(proposeMerchantPluginForHarness),
     proposeOrderRefund: tool(proposeOrderRefundForHarness),
+    readOrdersNeedingReview: tool(readOrdersNeedingReviewForEmbeddedHarness),
+    proposeCaptureResolution: tool(proposeCaptureResolutionForHarness),
+    proposeProviderRefund: tool(proposeProviderRefundForHarness),
     proposeStockAction: tool(proposeStockActionForHarness),
     proposeCafeMenuPublication: tool(proposeCafeMenuPublicationForHarness),
+    proposePaymentRoutes: tool(proposePaymentRoutesForHarness),
     proposeConfiguration: proposeConfigurationForEmbeddedHarness.bind(
       null,
       turn,

@@ -152,10 +152,25 @@ export abstract class BuyerFamily extends PaymentFamily {
     return this.buyerCheckout.readBuyerRecoverableCheckout(claims, checkoutId);
   }
 
+  /** The buyer's checkout with the methods that it can pay with now. */
+  readBuyerCheckout(
+    claims: BuyerCheckoutProfileClaims,
+    checkoutId: string,
+  ): Promise<BuyerCheckoutRecovery | undefined> {
+    return this.buyerCheckout.readBuyerCheckout(claims, checkoutId);
+  }
+
   async createBuyerPaymentSession(
     input: Parameters<BuyerCheckoutAuthority["createBuyerPaymentSession"]>[0],
   ): Promise<BuyerPaymentSessionResult> {
     return this.buyerCheckout.createBuyerPaymentSession(input);
+  }
+
+  /** Ends a voucher or a bank transfer that waits, to pay another way. */
+  cancelBuyerPayment(
+    input: Parameters<BuyerCheckoutAuthority["cancelBuyerPayment"]>[0],
+  ): ReturnType<BuyerCheckoutAuthority["cancelBuyerPayment"]> {
+    return this.buyerCheckout.cancelBuyerPayment(input);
   }
 
   /** Places a captured online payment's order from a provider notification. */

@@ -30,6 +30,7 @@ import {
   type CancelCommerceOrderV1,
   type RefundCommerceOrderTendersV1,
   type RecordCommerceCounterManualCashRefundV1,
+  type RecordCommerceProviderRefundV1,
   type RefundCommerceOrderV1,
   type CommerceTenderRefundV1,
 } from "./after-sale.ts";
@@ -116,7 +117,16 @@ import {
   type CommerceMutationReceiptV1,
   type CommerceMutationResultV1,
 } from "./mutations.ts";
-import type { ObserveCommercePaymentDisputeV1 } from "./payment-dispute.ts";
+import {
+  parsePaymentDisputes,
+  parseUnplacedCapture,
+  parseUnplacedCaptures,
+  type CommercePaymentDisputesV1,
+  type CommerceUnplacedCaptureV1,
+  type CommerceUnplacedCapturesV1,
+  type ObserveCommercePaymentDisputeV1,
+  type ResolveCommerceUnplacedCaptureV1,
+} from "./payment-dispute.ts";
 import type {
   UpdateCommerceOfferV1,
   UpdateCommerceStorefrontTaxV1,
@@ -317,6 +327,7 @@ import {
   parseCommerceStripePaymentAccountV1Record,
   parseCommerceStripeOnboardingV1Record,
   parseCommercePaymentAccountsV1Record,
+  parseCommerceKomojuPaymentAccountV1Record,
   parseCommerceSquareConnectionV1Record,
   parseCommerceSquareLocationsV1Record,
   parseCommerceSquareDevicesV1Record,
@@ -360,6 +371,16 @@ type CommerceStripePaymentAccountV1 =
 type CommerceStripeOnboardingV1 =
   WireAdmin.CommerceStripeOnboardingV1;
 type CommercePaymentAccountsV1 = WireAdmin.CommercePaymentAccountsV1;
+/** The keys and methods of a merchant's own KOMOJU account (Plan 98). */
+export type ConnectCommerceKomojuAccountV1 = Readonly<{
+  paymentProviderBindingId: string;
+  publishableKey: string;
+  secretKey: string;
+  webhookSecret: string;
+  methods: readonly WireAdmin.CommerceKomojuPaymentAccountV1["methods"][number][];
+  /** Whole days, 1 to 30, that a voucher or a bank transfer waits; default 3. */
+  offlinePaymentDays?: number;
+}>;
 export type CommerceSquareConnectionV1 = WireAdmin.CommerceSquareConnectionV1;
 type CommerceSquareLocationsV1 = WireAdmin.CommerceSquareLocationsV1;
 type CommerceSquareDevicesV1 = WireAdmin.CommerceSquareDevicesV1;
@@ -1596,6 +1617,18 @@ export class CommerceAdminClient {
     );
   }
 
+  /** Connects or replaces a KOMOJU account; the answer holds no secret. */
+  async connectKomojuAccount(
+    merchantId: string,
+    input: ConnectCommerceKomojuAccountV1,
+  ): Promise<CommerceClientResult<WireAdmin.CommerceKomojuPaymentAccountV1>> {
+    return this.#request(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-accounts/komoju`,
+      { method: "PUT", body: JSON.stringify(input) },
+      (value) => decodeRecord(parseCommerceKomojuPaymentAccountV1Record, value),
+    );
+  }
+
   async connectSquare(
     merchantId: string,
     command: ConnectCommerceSquareV1,
@@ -2111,6 +2144,51 @@ export class CommerceAdminClient {
       "POST",
       command,
       ["orderId"],
+    );
+  }
+
+  /** Records a refund made on the provider's dashboard; calls no provider. */
+  async recordProviderRefund(
+    command: CommerceCommandInput<RecordCommerceProviderRefundV1>,
+  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
+    return this.#command(
+      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/orders/${encodeURIComponent(command.orderId)}/provider-refunds`,
+      "POST",
+      command,
+      ["orderId"],
+    );
+  }
+
+  /** Captures that placed no order: the open ones first. */
+  async listUnplacedCaptures(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceUnplacedCapturesV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/unplaced-captures`,
+      parseUnplacedCaptures,
+    );
+  }
+
+  /** A stale `expectedRevision` answers HTTP 409. */
+  async resolveUnplacedCapture(
+    merchantId: string,
+    paymentAttemptId: string,
+    command: ResolveCommerceUnplacedCaptureV1,
+  ): Promise<CommerceClientResult<CommerceUnplacedCaptureV1>> {
+    return this.#request(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/unplaced-captures/${encodeURIComponent(paymentAttemptId)}/resolution`,
+      { method: "POST", body: JSON.stringify(command) },
+      parseUnplacedCapture,
+    );
+  }
+
+  /** The merchant's payment disputes: the open ones first. */
+  async listPaymentDisputes(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommercePaymentDisputesV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-disputes`,
+      parsePaymentDisputes,
     );
   }
 

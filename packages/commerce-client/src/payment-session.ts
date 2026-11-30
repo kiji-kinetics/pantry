@@ -4,6 +4,10 @@ import type {
   PaymentEnvironment,
 } from "@purin-labs/commerce-contracts";
 import {
+  parseCancelCommerceBuyerPaymentV1,
+  parseCommerceBuyerPaymentCancellationV1,
+  type CancelCommerceBuyerPaymentV1,
+  type CommerceBuyerPaymentCancellationV1,
   parseCreateCommerceBuyerPaymentSessionV1 as parseCreateCommerceBuyerPaymentSessionV1Record,
   parseReconcileCommerceBuyerPaymentV1 as parseReconcileCommerceBuyerPaymentV1Record,
   parseCommerceBuyerPaymentSessionV1 as parseCommerceBuyerPaymentSessionV1Record,
@@ -213,6 +217,24 @@ export function parseReconcileBuyerPaymentCommand(
   raw: unknown,
 ): ReconcileCommerceBuyerPaymentV1 {
   return decodeRecord(parseReconcileCommerceBuyerPaymentV1Record, raw);
+}
+
+// A change of method (Plan 98): the buyer ends a payment that waits.
+export type {
+  CancelCommerceBuyerPaymentV1,
+  CommerceBuyerPaymentCancellationV1,
+};
+
+export function parseCancelBuyerPaymentCommand(
+  raw: unknown,
+): CancelCommerceBuyerPaymentV1 {
+  return decodeRecord(parseCancelCommerceBuyerPaymentV1, raw);
+}
+
+export function parseBuyerPaymentCancellation(
+  raw: unknown,
+): CommerceBuyerPaymentCancellationV1 {
+  return decodeRecord(parseCommerceBuyerPaymentCancellationV1, raw);
 }
 
 export function parseBuyerPaymentSession(

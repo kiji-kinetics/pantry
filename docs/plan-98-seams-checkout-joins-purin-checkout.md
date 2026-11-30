@@ -1,8 +1,9 @@
 # Plan 98 — Seams Checkout joins Purin Checkout
 
 Status: accepted by the owner on 2026-11-30, with the recommended default of
-each decision. Slices 0, 1 and 2 are done (Slice 2 on branch `plan-98-checkout`,
-not merged or deployed); Slice 3 is next. Each fact below was read from
+each decision. Slices 0 to 4 are done (Slices 2 to 4 on branch
+`plan-98-checkout`, not merged or deployed; Slice 3 took in Slice 4); Slice 5
+is next. Each fact below was read from
 Pantry `origin/main` at `41eee9bfb`, `seams-wallet` `dev` at `569ee3ee0` and
 `seams-console` `dev` at `476617a4`.
 
@@ -342,14 +343,47 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
      quote expires and one at its deadline.
    - Proof: four journeys on a fake KOMOJU in `services/commerce/tests/komoju-*`.
      No KOMOJU test account exists yet (T1), so no call reached KOMOJU.
-3. **KOMOJU after sale.** Open: the record of a refund that KOMOJU makes by hand,
-   KOMOJU disputes, and a change of method that cancels the old voucher (today
-   the buyer cannot change the method of a started payment). The Home count of
-   failed payments is a separate fix (see "Analytics after the merge").
-4. **Routing and Portal.** The profile routes each method to a binding. The
-   Integrations card for KOMOJU. The Checkout page edits the routing. The order
-   dossier shows vouchers, unplaced captures and the provider-only refund. Agent
-   tools: read the routing, propose a routing change with an approval.
+3. **KOMOJU after sale, routing and the Portal.** Done on 2026-11-30 (it took in
+   Slice 4). Built:
+   - The profile's `paymentPolicy` kind `method_routes` sends each method to one
+     binding. The editor and the template write only this kind; the engine still
+     reads `external_provider` in stored revisions. A method with no route is
+     refused before any provider call. Publish and activate refuse a route to a
+     binding that is not active or does not take the method. The buyer's
+     checkout read lists the offered methods, and the storefront draws them.
+   - Integrations has a KOMOJU card (admin): the keys, the methods and the
+     voucher days. Pantry passes the secrets to the engine and stores, logs and
+     shows none. The card shows the webhook URL and offers "Replace keys".
+   - The Checkout page edits the routes, with the review panel.
+   - Orders: the order page shows the payment method; the Payments page shows
+     vouchers and bank transfers that wait, with their deadline; a "Needs
+     review" view lists unplaced captures and open disputes. Staff resolve an
+     unplaced capture as `refunded` or `placed_by_hand` after an owner or admin
+     approval with a fresh sign-in.
+   - "Record a refund made in KOMOJU" for a konbini, bank transfer or Pay-easy
+     payment, with the same approval as a refund. The engine records a
+     succeeded refund with the reference `provider:<reference>` and calls
+     nothing; the same reference again changes nothing.
+   - A buyer with a waiting voucher or bank transfer can pay another way: the
+     engine cancels the KOMOJU payment first; a paid payment is placed instead.
+   - A signed KOMOJU `chargeback_request.*` event records a dispute, as Stripe
+     disputes do.
+   - The Home count of failed payments counts the declined attempts of the day
+     (the fault below is fixed).
+   - Agent tools: read the routes, propose a routing change, list the review
+     items, propose a capture resolution, propose a provider-refund record. Each
+     change waits for the person's approval.
+   - Proof: engine journeys `komoju-routing`, `komoju-provider-refund`,
+     `komoju-method-change` and `komoju-dispute`; Platform journeys
+     `komoju-account-setup`, `checkout-payment-routes`, `komoju-orders-review`
+     and `home-payment-failures`; chat journeys `pi-payment-routes` and
+     `chat-agent-orders-review`; two browser journeys in `scripts/plan-98/`.
+     No call reached KOMOJU (T1).
+   - Open: a check of KOMOJU's cancel answers and chargeback fields against a
+     test account (T1); a waiting voucher shows its deadline only after its
+     quote expires; the agent report `payment_failures` still counts failed
+     `payment` records only; the webhook subscriptions page.
+4. **Routing and Portal.** Done in Slice 3.
 5. **The frame and the SDK.** A checkout origin of the engine serves the frame
    with a strict CSP (only Stripe.js and KOMOJU Fields). Modal, inline and
    headless modes, and one theme for both providers. Site origins on the
@@ -375,9 +409,9 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
   (`areas/commerce/server/entity-plane/merchant-reports.ts:126-136`). A Purin
   Checkout payment is only `captured`, `partially_refunded` or `refunded`;
   declines stay in `checkout_payment_attempt` (COM-04 table). So the count is
-  always zero for a Purin Checkout shop. This is inferred from the code and the
-  spec; no run checked it. It stays a separate fix after Slice 2, because
-  offline payments add more attempts that fail.
+  always zero for a Purin Checkout shop. A journey proved it in Slice 3, and
+  Slice 3 fixed the Home count: it now counts the declined attempts. The agent
+  report `payment_failures` keeps the old rule and stays open.
 
 ## What stays open from Refactor 250
 

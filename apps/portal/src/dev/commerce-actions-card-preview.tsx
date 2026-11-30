@@ -101,6 +101,7 @@ createRoot(root).render(
           ],
           taxes: [],
           shippingMinor: 0,
+          providerRefundReference: null,
         }}
       />
     </section>

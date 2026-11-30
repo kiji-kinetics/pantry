@@ -134,7 +134,7 @@ export async function handleCheckoutProfile(
       if (!body.ok) return body.response;
       try {
         return checkoutProfileCommandResponse(
-          executeCheckoutProfileCommand(ctx.authority, route, body.value),
+          await executeCheckoutProfileCommand(ctx.authority, route, body.value),
         );
       } catch (error) {
         return jsonResponse(400, { message: errorMessage(error) });
@@ -143,7 +143,7 @@ export async function handleCheckoutProfile(
   }
 }
 
-function executeCheckoutProfileCommand(
+async function executeCheckoutProfileCommand(
   authority: CommerceAuthority,
   route: Exclude<
     CheckoutProfileRoute,
@@ -174,7 +174,7 @@ function executeCheckoutProfileCommand(
       }>
   >,
   raw: unknown,
-): CheckoutProfileCommandResult<unknown> {
+): Promise<CheckoutProfileCommandResult<unknown>> {
   switch (route.kind) {
     case "create_checkout_profile": {
       const command = parseCreateCheckoutProfileDraftCommand(raw);

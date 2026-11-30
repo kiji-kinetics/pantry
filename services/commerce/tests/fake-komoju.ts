@@ -51,6 +51,11 @@ export class FakeKomoju {
   readonly #answers = new Map<string, { at: number; body: unknown }>();
   /** When set, the next POST to this path is done but its answer is lost. */
   loseNextAnswerOf: string | null = null;
+  /**
+   * When set, a cancel answers 404 and changes nothing, as KOMOJU answers
+   * for a payment that this account does not show.
+   */
+  cancelFindsNothing = false;
 
   constructor(now: () => string) {
     this.#now = now;
@@ -113,19 +118,51 @@ export class FakeKomoju {
     return payment.id;
   }
 
+  /** A chargeback event as KOMOJU posts it, with its signature. */
+  chargeback(
+    type: string,
+    disputeId: string,
+    paymentId: string,
+    secret: string,
+    fields: Readonly<Record<string, unknown>> = {},
+  ): Readonly<{ body: string; signature: string }> {
+    const payment = this.payment(paymentId);
+    return this.#signed(secret, {
+      id: `evt_${type.replaceAll(".", "_")}_${disputeId}_${this.calls.length}`,
+      type,
+      resource: "event",
+      data: {
+        id: disputeId,
+        resource: "chargeback_request",
+        payment_id: payment.id,
+        amount: payment.amount,
+        currency: "JPY",
+        ...fields,
+      },
+      created_at: this.#now(),
+    });
+  }
+
   /** A webhook as KOMOJU posts it, with its signature. */
   webhook(
     type: string,
     paymentId: string,
     secret: string,
   ): Readonly<{ body: string; signature: string }> {
-    const body = JSON.stringify({
+    return this.#signed(secret, {
       id: `evt_${type.replaceAll(".", "_")}_${this.calls.length}`,
       type,
       resource: "event",
       data: this.#paymentBody(this.payment(paymentId)),
       created_at: this.#now(),
     });
+  }
+
+  #signed(
+    secret: string,
+    event: unknown,
+  ): Readonly<{ body: string; signature: string }> {
+    const body = JSON.stringify(event);
     return {
       body,
       signature: createHmac("sha256", secret).update(body).digest("hex"),
@@ -179,6 +216,21 @@ export class FakeKomoju {
       return payment === undefined
         ? error(404, "not_found")
         : Response.json(this.#paymentBody(payment));
+    }
+    if (
+      method === "POST" &&
+      segments[0] === "payments" &&
+      segments[2] === "cancel"
+    ) {
+      const payment = this.#payments.get(segments[1] ?? "");
+      if (payment === undefined || this.cancelFindsNothing)
+        return error(404, "not_found");
+      // KOMOJU cancels only a payment that waits; a paid or ended payment
+      // is refused.
+      if (payment.status !== "authorized" && payment.status !== "pending")
+        return error(422, "invalid_payment_status");
+      payment.status = "cancelled";
+      return this.#answer(key, path, this.#paymentBody(payment));
     }
     if (
       method === "POST" &&

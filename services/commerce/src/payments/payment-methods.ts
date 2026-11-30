@@ -1,11 +1,29 @@
 // The online payment methods that Commerce runs (Plan 98): which ones the
-// buyer pays later at a store or a bank, what the provider needs to start
-// each one, and how many whole days an offline payment may wait.
-import type { CommerceBuyerPayerV1 } from "@purin-labs/commerce-client";
-import type { CommercePaymentMethodV1 } from "@purin-labs/commerce-contracts";
+// buyer pays later at a store or a bank, which ones a checkout offers, and
+// how many whole days an offline payment may wait. What the provider needs
+// to start each one is `COMMERCE_PAYER_FIELDS` of the contracts, which a
+// storefront reads too.
+import {
+  paymentBindingMethods,
+  paymentPolicyBindingId,
+  paymentPolicyBindingIds,
+  type CheckoutProfileConfiguration,
+  type CommercePaymentMethodV1,
+  type OnlinePaymentBinding,
+} from "@purin-labs/commerce-contracts";
+import { COMMERCE_PAYMENT_METHODS } from "@purin-labs/commerce-contracts/records/payment-bindings";
 
 const DAY_MS = 86_400_000;
 const JAPAN_OFFSET_MS = 9 * 3_600_000;
+
+/**
+ * How long after its deadline an unpaid voucher or bank transfer is read
+ * again and declined: KOMOJU marks it expired at the deadline.
+ */
+export const OFFLINE_DEADLINE_GRACE_MS = 60 * 60_000;
+
+/** The reason of an attempt that waits for the buyer's money. */
+export const AWAITING_BUYER_PAYMENT = "awaiting_buyer_payment";
 
 /**
  * The methods that the buyer pays days later. The checkout keeps its holds
@@ -13,43 +31,6 @@ const JAPAN_OFFSET_MS = 9 * 3_600_000;
  */
 export const OFFLINE_PAYMENT_METHODS: ReadonlySet<CommercePaymentMethodV1> =
   new Set(["konbini", "bank_transfer", "pay_easy"]);
-
-type PayerField = keyof CommerceBuyerPayerV1;
-
-const FULL_NAME: readonly PayerField[] = [
-  "familyName",
-  "givenName",
-  "familyNameKana",
-  "givenNameKana",
-  "email",
-  "phone",
-];
-
-/** What the provider needs before it starts each method. */
-const PAYER_FIELDS: Readonly<
-  Record<CommercePaymentMethodV1, readonly PayerField[]>
-> = {
-  card: [],
-  konbini: ["konbiniStore", "email"],
-  bank_transfer: FULL_NAME,
-  pay_easy: FULL_NAME,
-  paypay: [],
-  rakuten_pay: [],
-  merpay: [],
-  au_pay: [],
-  d_barai: [],
-  paidy: ["familyName", "givenName", "email"],
-};
-
-/** The first payer field that a method needs and the buyer did not give. */
-export function missingPayerField(
-  method: CommercePaymentMethodV1,
-  payer: CommerceBuyerPayerV1 | undefined,
-): PayerField | undefined {
-  return PAYER_FIELDS[method].find(
-    (field) => payer?.[field] === undefined || payer[field].trim() === "",
-  );
-}
 
 /** The end, as a time, of the day in Japan that `atMs` falls in. */
 function endOfJapanDayMs(atMs: number): number {
@@ -93,4 +74,30 @@ export function offlineMethodFitsPromise(
     !OFFLINE_PAYMENT_METHODS.has(method) ||
     offlinePaymentDays(Number.MAX_SAFE_INTEGER, latestPayBy, now) >= 1
   );
+}
+
+/**
+ * The methods that a buyer can pay with now (Plan 98): each method that the
+ * profile sends to a binding that can charge and takes the method, in the
+ * order of the method list. An offline method that cannot be due before the
+ * promise is left out, as the payment would refuse it.
+ */
+export async function offeredPaymentMethods(
+  policy: CheckoutProfileConfiguration["paymentPolicy"],
+  binding: (bindingId: string) => Promise<OnlinePaymentBinding | null>,
+  latestPayBy: string | null,
+  now: string,
+): Promise<readonly CommercePaymentMethodV1[]> {
+  const offered = new Set<CommercePaymentMethodV1>();
+  for (const bindingId of paymentPolicyBindingIds(policy)) {
+    const found = await binding(bindingId);
+    if (found === null) continue;
+    for (const method of paymentBindingMethods(found))
+      if (
+        paymentPolicyBindingId(policy, method) === bindingId &&
+        offlineMethodFitsPromise(method, latestPayBy, now)
+      )
+        offered.add(method);
+  }
+  return COMMERCE_PAYMENT_METHODS.filter((method) => offered.has(method));
 }

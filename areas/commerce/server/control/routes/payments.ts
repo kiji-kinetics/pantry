@@ -55,6 +55,13 @@ export async function handleCommercePaymentsControlRoute(
   const day: PaymentsDay = {
     truncated: payments.value.truncated,
     steps: payments.value.steps,
+    waiting: (payments.value.waiting ?? []).map((waiting) => ({
+      paymentAttemptId: waiting.paymentAttemptId,
+      method: waiting.method,
+      amount: waiting.amount,
+      payBy: waiting.payBy,
+      lines: waiting.lines,
+    })),
   };
   return controlJson({ ok: true, ...day });
 }

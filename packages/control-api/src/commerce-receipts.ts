@@ -74,6 +74,8 @@ export type CommerceEngineProviderReceipt =
         | "merchant_plugin"
         | "cafe_menu"
         | "order_refund"
+        | "unplaced_capture"
+        | "checkout_profile"
         | "stock_operation";
       readonly providerResource?: never;
     })

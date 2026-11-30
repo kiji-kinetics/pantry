@@ -18,6 +18,8 @@ type ProviderPaymentViewProps = Readonly<{
   session: CommercePaymentPublicSessionV1;
   total: Readonly<{ amountMinor: number; currency: string }>;
   onConfirmed: (confirmation: CommercePaymentClientConfirmationV1) => void;
+  /** Ends a voucher or a bank transfer that waits (Plan 98). */
+  onPayAnotherWay?: () => Promise<string | null>;
 }>;
 
 type ProviderPaymentViewState =
@@ -227,7 +229,14 @@ export class ProviderPaymentView extends React.Component<
   render(): React.ReactNode {
     const session = this.props.session;
     if (session.kind === "voucher" || session.kind === "bank_details")
-      return <OfflinePaymentInstructions session={session} />;
+      return (
+        <OfflinePaymentInstructions
+          session={session}
+          {...(this.props.onPayAnotherWay === undefined
+            ? {}
+            : { onPayAnotherWay: this.props.onPayAnotherWay })}
+        />
+      );
     const hosted = session.kind === "hosted_redirect";
     return (
       <section
@@ -330,6 +339,7 @@ function OfflinePaymentInstructions(
       CommercePaymentPublicSessionV1,
       "voucher" | "bank_details"
     >;
+    onPayAnotherWay?: () => Promise<string | null>;
   }>,
 ): React.ReactNode {
   const session = props.session;
@@ -388,8 +398,50 @@ function OfflinePaymentInstructions(
           </a>
         </p>
       )}
+      {props.onPayAnotherWay === undefined ? null : (
+        <PayAnotherWay onPayAnotherWay={props.onPayAnotherWay} />
+      )}
     </section>
   );
+}
+
+type PayAnotherWayState = Readonly<{ busy: boolean; message: string | null }>;
+
+/** Ends the waiting payment, so the buyer can check out with another method. */
+class PayAnotherWay extends React.Component<
+  Readonly<{ onPayAnotherWay: () => Promise<string | null> }>,
+  PayAnotherWayState
+> {
+  state: PayAnotherWayState = { busy: false, message: null };
+
+  change = (): void => {
+    this.setState({ busy: true, message: null });
+    void this.props.onPayAnotherWay().then(
+      (message) => this.setState({ busy: false, message }),
+      (error: unknown) =>
+        this.setState({ busy: false, message: paymentUiError(error) }),
+    );
+  };
+
+  render(): React.ReactNode {
+    return (
+      <>
+        <button
+          className="text-button"
+          type="button"
+          onClick={this.change}
+          disabled={this.state.busy}
+        >
+          {this.state.busy ? "Cancelling this payment…" : "Pay another way"}
+        </button>
+        {this.state.message === null ? null : (
+          <p className="form-error" role="alert">
+            {this.state.message}
+          </p>
+        )}
+      </>
+    );
+  }
 }
 
 async function loadProviderScript(id: string, source: string): Promise<void> {

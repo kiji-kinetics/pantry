@@ -1,5 +1,4 @@
 import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { ensureCaseProject } from "@purin-labs/conversation/projects/case-project";
 import { controlActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
 import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
 import type { Env } from "@purin-labs/kernel/env";
@@ -7,14 +6,13 @@ import type {
   PendingDecisionAnswer,
   PendingDecisionProof,
 } from "@purin-labs/control/worker/decide-pending-decision";
-import type { CaseActorStub, OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
 import type { Result } from "@purin-labs/kernel/result";
 import {
   ACTION_PROPOSAL_EXPIRY_MS,
   isCommerceLedgerAction,
   type ActionLedgerEntry,
 } from "@purin-labs/authority/actors/action-ledger";
-import type { CaseBinding } from "@purin-labs/contracts";
 import {
   resolveActiveCaseActor,
   requireActiveOrganisationActor,
@@ -26,14 +24,12 @@ import {
   type ApprovalEvidence,
   type MerchantActionRejectionEvidence,
 } from "@purin-labs/authority/approval-authentication";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
 import type { ProviderCapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
 import {
   buildCommerceActionDraft,
   buildSupplierPayoutActionDraft,
   buildCommerceCancellationActionDraft,
   commerceActionExpectedRevision,
-  commerceActionMutationDigest,
   commerceActionProjectionTarget,
   commerceActionProviderSupported,
   commerceTrackingAttachmentTargetMatches,
@@ -54,10 +50,7 @@ import {
 } from "@purin-labs/control/worker/permission-required";
 import { consumeGoogleApprovalCeremony } from "@purin-labs/control/worker/oidc";
 import { verifyApprovalStepUp } from "@purin-labs/control/worker/approval-step-up";
-import {
-  readActiveOrganisationMembershipRevision,
-  type ActiveOrganisationMembership,
-} from "@purin-labs/tenancy/data/control-plane";
+import type { ActiveOrganisationMembership } from "@purin-labs/tenancy/data/control-plane";
 import {
   type UnversionedControlMutationBoundary,
   type ControlMutationReceiptScope,
@@ -66,30 +59,14 @@ import {
   resolveOrganisationCommerceMerchantBinding,
   resolveCommerceMerchantBinding,
 } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import {
-  bindUnboundSetupChannel,
-  prepareSlackRoutingAuditEvent,
-  resolveActiveSlackDestinationConnection,
-} from "@purin-labs/authority/slack/installation-store";
 import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
 import { previewMerchantPluginAction } from "../../../provider-execution";
 import type { CommerceProviderExecutionError } from "@purin-labs/area-commerce-contract/server/commerce-provider";
-import { prepareTurnAuthority } from "@purin-labs/agent/context/turn-context";
 import {
-  parseCaseId,
-  parseChannelId,
-  parseConnectorId,
   parseIntegrationAccountId,
   parseSessionId,
-  parseWorkspaceId,
-  type CaseId,
-  type IntegrationAccountId,
   type OrganisationId,
 } from "@purin-labs/kernel/ids";
-import { loadOrganisationPolicyOrDefaultDeny } from "@purin-labs/authority/policy-snapshot";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { resolveOrganisationModelRoute } from "@purin-labs/agent/models/route";
 import { resolveCommerceCancellationAuthority } from "../../../provider";
 import {
   commerceCanonicalResourceId,
@@ -97,9 +74,7 @@ import {
 } from "@purin-labs/area-commerce-contract/server/resource-ids";
 import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
 import {
-  onboardingProjection,
   admitUserMutation,
-  controlMutationIdentity,
   controlMutationScope,
   parseMutationBoundary,
   replayControlMutation,
@@ -113,7 +88,11 @@ import { readSupplierPayout } from "../../../data/supplier-payout-store";
 import { readSealedPayoutPlan } from "../../../data/supplier-payout-plan";
 import { readSupplierPayoutAttempt } from "../../../data/supplier-payout-attempt";
 import { readSupplierDestinationRevision } from "../../../data/supplier-payable-store";
-import { controlError, controlJson, readJsonRecord } from "@purin-labs/control/worker/http";
+import {
+  controlError,
+  controlJson,
+  readJsonRecord,
+} from "@purin-labs/control/worker/http";
 import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
 import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
 import { executeApprovedSupplierPayout } from "../supplier-payout-execution";
@@ -126,19 +105,14 @@ import {
   executeCommerceAction,
 } from "../../../actions";
 import { commerceActionLedgerError } from "./support";
-
-function controlCommerceActionCapability(
-  integrationAccountId: IntegrationAccountId,
-  resourceScope: string,
-): ProviderCapabilityDefinition {
-  return {
-    kind: "provider_resource",
-    capabilityId: "commerce.action.propose",
-    capabilityVersion: 1,
-    integrationAccountId,
-    resourceScope,
-  };
-}
+import {
+  merchantProposalIdentity,
+  recordMerchantProposal,
+} from "./merchant-proposal";
+import {
+  parseEngineProposalRequest,
+  proposeEngineAction,
+} from "./engine-proposals";
 
 /**
  * The refusals that the propose prompt can resolve: a missing grant, or the
@@ -239,6 +213,38 @@ async function withCanonicalOrderId(
     : body;
 }
 
+/**
+ * The answer to a person who may not propose this change. A person who only
+ * lacks the propose permission can be given it here, for this resource,
+ * through the same Access mutations as the Access page. While the
+ * organisation keeps the capability switched off, the policy admits no tool
+ * for it, and the prompt offers to switch it on as well.
+ */
+async function proposeRefusal(
+  env: Env,
+  authorized: AuthorizedOrganisationRequest,
+  error: Readonly<{ code: string; detail?: string }>,
+  required: ProviderCapabilityDefinition,
+): Promise<Response> {
+  const permission = proposePermissionMayBeOffered(error, required)
+    ? await commerceActionPermission(
+        env,
+        authorized.executionScope,
+        authorized.membership.personId,
+        required,
+        error,
+      )
+    : null;
+  return permission === null ||
+    (error.code === "organisation_policy_superseded" &&
+      permission.mode !== "disabled")
+    ? controlError("commerce_action_forbidden", 403)
+    : permissionRequiredResponse(
+        "commerce_action_permission_required",
+        permission,
+      );
+}
+
 export async function handleCommerceActions(
   request: Request,
   env: Env,
@@ -276,14 +282,21 @@ export async function handleCommerceActions(
     return controlError("method_not_allowed", 405);
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("commerce_action_invalid", 422);
-  const parsed = parseCommerceActionRequest(
-    await withCanonicalOrderId(
-      authorized.executionScope.database,
-      authorized.organisationId,
-      body.value,
-    ),
-  );
-  if (!parsed.ok) return commerceActionErrorResponse(parsed.error);
+  const engine = parseEngineProposalRequest(body.value);
+  if (engine !== null && !engine.ok)
+    return commerceActionErrorResponse(engine.error);
+  const parsed =
+    engine === null
+      ? parseCommerceActionRequest(
+          await withCanonicalOrderId(
+            authorized.executionScope.database,
+            authorized.organisationId,
+            body.value,
+          ),
+        )
+      : null;
+  if (parsed !== null && !parsed.ok)
+    return commerceActionErrorResponse(parsed.error);
   const admitted = await admitUserMutation({
     request,
     env,
@@ -296,6 +309,23 @@ export async function handleCommerceActions(
   });
   if (admitted instanceof Response) return admitted;
   const { boundary, scope, user: identity } = admitted;
+  const admission = {
+    request,
+    env,
+    authorized,
+    organisation,
+    identity,
+    scope,
+    boundary,
+  };
+  if (parsed === null)
+    return engine === null || !engine.ok
+      ? commerceActionErrorResponse({ code: "commerce_action_path_invalid" })
+      : proposeEngineAction(
+          admission,
+          engine.value,
+          proposeRefusal.bind(null, env, authorized),
+        );
   const target = commerceActionProjectionTarget(parsed.value);
   if (target === null) {
     if (
@@ -307,13 +337,7 @@ export async function handleCommerceActions(
       });
     }
     return proposePayoutAction({
-      request,
-      env,
-      authorized,
-      organisation,
-      identity,
-      scope,
-      boundary,
+      ...admission,
       action: parsed.value,
       now: Date.now(),
     });
@@ -425,15 +449,12 @@ export async function handleCommerceActions(
       });
     }
   }
-  const digest = await commerceActionMutationDigest(boundary);
   const sessionId = parseSessionId(
     authorized.authenticated.session.controlSessionId,
   );
-  if (!sessionId.ok)
+  const names = await merchantProposalIdentity(boundary);
+  if (!sessionId.ok || names === null)
     return controlError("commerce_action_identity_invalid", 500);
-  const caseId = parseCaseId(`case_merchant_action_${digest}`);
-  if (!caseId.ok) return controlError("commerce_action_identity_invalid", 500);
-  const proposalId = `proposal_merchant_action_${digest}`;
   const integrationAccountId = parseIntegrationAccountId(
     current.value.projection.provenance.integrationAccountId,
   );
@@ -451,19 +472,6 @@ export async function handleCommerceActions(
   ) {
     return controlError("commerce_action_authority_rebase_required", 409);
   }
-  const membershipRevision = await readActiveOrganisationMembershipRevision({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-  });
-  if (membershipRevision === null)
-    return controlError("commerce_action_authority_unavailable", 503);
-  const requestAuthority = buildControlAuthority({
-    organisationId: authorized.organisationId,
-    requesterPersonId: authorized.membership.personId,
-    userId: authorized.authenticated.session.userId,
-    membershipRevision,
-    role: authorized.membership.role,
-  }).requestAuthority;
   const now = Date.now();
   let draft: Awaited<ReturnType<typeof buildCommerceActionDraft>>;
   if (
@@ -535,7 +543,7 @@ export async function handleCommerceActions(
       organisationId: authorized.organisationId,
       integrationAccountId: integrationAccountId.value,
       sessionId: sessionId.value,
-      threadId: caseId.value,
+      threadId: names.caseId,
       request: parsed.value,
       current: current.value,
       exp: now + ACTION_PROPOSAL_EXPIRY_MS,
@@ -543,200 +551,24 @@ export async function handleCommerceActions(
     });
   }
   if (!draft.ok) return commerceActionErrorResponse(draft.error);
-  const modelRoute = await resolveOrganisationModelRoute({
-    env,
-    organisationId: authorized.organisationId,
-    now,
-  });
-  if (!modelRoute.ok)
-    return controlError("commerce_action_authority_unavailable", 503);
-  const loadedPolicy = await loadOrganisationPolicyOrDefaultDeny({
-    bindings: { db: authorized.executionScope.database, kv: env.POLICY_KV },
-    organisationId: authorized.organisationId,
-    now,
-  });
-  const turnAuthority = await prepareTurnAuthority({
-    db: authorized.executionScope.database,
-    accountAccess: authorized.executionScope.accountAccess,
-    userAuthority: {
-      kind: "authenticated_session",
-      nativeSessionId: authorized.authenticated.session.controlSessionId,
-    },
-    action: "execute",
-    organisationId: authorized.organisationId,
-    requestAuthority,
-    policy: { version: loadedPolicy.snapshot.version },
-  });
-  if (!turnAuthority.ok) return controlError("commerce_action_forbidden", 403);
-  const requiredCapability = controlCommerceActionCapability(
-    integrationAccountId.value,
-    draft.value.resourceKey,
-  );
-  const actionAuthority = await authorizeCapabilityUse({
-    db: authorized.executionScope.database,
-    accountAccess: authorized.executionScope.accountAccess,
-    userAuthority: {
-      kind: "authenticated_session",
-      nativeSessionId: authorized.authenticated.session.controlSessionId,
-    },
-    action: "execute",
-    organisationId: authorized.organisationId,
-    authority: requestAuthority,
-    authorityPartition: turnAuthority.value.authorityPartition,
-    request: { capabilities: [requiredCapability] },
-  });
-  if (!actionAuthority.ok) {
-    // A person who only lacks the propose permission can be given it here,
-    // for this product, through the same Access mutations as the Access page.
-    // While the organisation keeps the capability switched off, the policy
-    // admits no tool for it, and the prompt offers to switch it on as well.
-    const permission = proposePermissionMayBeOffered(
-      actionAuthority.error,
-      requiredCapability,
-    )
-      ? await commerceActionPermission(
-          env,
-          authorized.executionScope,
-          authorized.membership.personId,
-          requiredCapability,
-          actionAuthority.error,
-        )
-      : null;
-    return permission === null ||
-      (actionAuthority.error.code === "organisation_policy_superseded" &&
-        permission.mode !== "disabled")
-      ? controlError("commerce_action_forbidden", 403)
-      : permissionRequiredResponse(
-          "commerce_action_permission_required",
-          permission,
-        );
-  }
-  const caseActor = await resolveActiveCaseActor({
-    env: env,
-    namespace: env.CASE,
-    organisationId: authorized.organisationId,
-    caseId: caseId.value,
-    now,
-  });
-  if (!caseActor.ok)
-    return controlError("commerce_action_case_unavailable", 503);
-  const placed = await ensureCaseProject({
-    scope: authorized.executionScope,
-    caseId: caseId.value,
-    origin: "commerce_approval",
-    now,
-  });
-  if (!placed.ok) return controlError(placed.error.code, 409);
-  const ensured = await caseActor.value.ensure({
-    identity: {
-      organisationId: authorized.organisationId,
-      caseId: caseId.value,
-    },
-    purpose: "merchant commerce action",
-    workspaceRevision: `commerce:${integrationAccountId.value}`,
-    lifecycle: { kind: "open", openedAt: now },
-  });
-  if (!ensured.ok) return controlError("commerce_action_case_unavailable", 409);
-  const bound = await attachMerchantActionDestination({
-    env,
-    execution: authorized.executionScope,
-    membership: authorized.membership,
-    caseId: caseId.value,
-    caseActor: caseActor.value,
-    mutationIdentity: await controlMutationIdentity(request, identity, now),
-  });
-  if (!bound.ok) return controlError(bound.error.code, 409);
-  const inspected = await caseActor.value.inspect();
-  if (inspected.ok !== true)
-    return controlError("commerce_action_case_unavailable", 409);
-  const actionExecution = await controlActionMutationExecution(
-    env,
-    authorized.organisationId,
-    authorized.authenticated.session,
-  );
-  if (!actionExecution.ok) return controlError(actionExecution.error.code, 409);
-  const caseProposal = await caseActor.value.acceptCommerceProposal({
-    execution: actionExecution.value,
-    authorityPartition: turnAuthority.value.authorityPartition,
-    proposal: {
-      proposalId,
-      caseId: caseId.value,
-      basedOnRevision: inspected.value.revision,
-      requestAuthority,
-      action: parsed.value,
-      authority: {
-        kind: "commerce_system",
-        system: commerceAuthority.value.commerceSystem.kind,
-        revision: commerceAuthority.value.commerceSystem.revision,
-        integrationAccountId: commerceAuthority.value.integrationAccountId,
-      },
-      provenance: current.value.projection.provenance,
-      origin: {
-        kind: "merchant_control",
-        userId: authorized.authenticated.session.userId,
-        controlSessionId: authorized.authenticated.session.controlSessionId,
-      },
-    },
-    acceptedAt: now,
-  });
-  if (!caseProposal.ok)
-    return controlError("commerce_action_case_proposal_rejected", 409);
-
-  const proposed = await organisation.proposeAction({
-    execution: actionExecution.value,
-    organisationId: authorized.organisationId,
+  return recordMerchantProposal(admission, {
+    action: parsed.value,
+    draft: draft.value,
     integrationAccountId: integrationAccountId.value,
-    requestAuthority,
-    authorityPartition: turnAuthority.value.authorityPartition,
     authority: {
       kind: "commerce_system",
       system: commerceAuthority.value.commerceSystem.kind,
       revision: commerceAuthority.value.commerceSystem.revision,
+      integrationAccountId: commerceAuthority.value.integrationAccountId,
     },
-    caseId: caseId.value,
-    proposalId,
-    sessionId: sessionId.value,
-    threadId: caseId.value,
-    draft: draft.value,
-    flowBinding: caseProposal.value.flowBinding,
-    exp: now + ACTION_PROPOSAL_EXPIRY_MS,
+    provenance: current.value.projection.provenance,
+    purpose: "merchant commerce action",
+    workspaceRevision: `commerce:${integrationAccountId.value}`,
+    expiresAt: now + ACTION_PROPOSAL_EXPIRY_MS,
+    sourceRevision: expectedRevision,
     now,
+    refused: proposeRefusal.bind(null, env, authorized),
   });
-  if (!proposed.ok) return commerceActionLedgerError(proposed.error);
-  const waiting = await caseActor.value.waitForCommerceApproval({
-    execution: actionExecution.value,
-    caseId: caseId.value,
-    proposalId,
-    actionNonce: proposed.value.action.nonce.value,
-    expectedCaseRevision: caseProposal.value.revision,
-    requestedAt: now,
-  });
-  if (!waiting.ok)
-    return controlError("commerce_action_case_approval_wait_failed", 409);
-  const responseBody = {
-    ok: true,
-    action: commerceActionRecord(proposed.value),
-    case: {
-      caseId: caseId.value,
-      proposalId,
-      revision: waiting.value.revision,
-    },
-    state: proposed.value.state,
-    source_revision: expectedRevision,
-    approval: { kind: "required" as const, next: "request_approval" as const },
-  };
-  const recordedMutationReceipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now,
-  });
-  if (!recordedMutationReceipt.ok)
-    return controlError(recordedMutationReceipt.error.code, 409);
-  return controlJson(responseBody);
 }
 
 async function proposePayoutAction(
@@ -759,17 +591,7 @@ async function proposePayoutAction(
     now: number;
   }>,
 ): Promise<Response> {
-  const {
-    request,
-    env,
-    authorized,
-    organisation,
-    identity,
-    scope,
-    boundary,
-    action,
-    now,
-  } = input;
+  const { authorized, action, now } = input;
   const payout = await readSupplierPayout(
     authorized.executionScope.database,
     authorized.organisationId,
@@ -816,311 +638,33 @@ async function proposePayoutAction(
   const integrationAccountId = parseIntegrationAccountId(
     payout.integrationAccountId,
   );
-  const sessionId = parseSessionId(
-    authorized.authenticated.session.controlSessionId,
-  );
-  const digest = await commerceActionMutationDigest(boundary);
-  const caseId = parseCaseId(`case_merchant_action_${digest}`);
-  if (!integrationAccountId.ok || !sessionId.ok || !caseId.ok)
+  if (!integrationAccountId.ok)
     return controlError("commerce_action_identity_invalid", 500);
-  const proposalId = `proposal_merchant_action_${digest}`;
-  const membershipRevision = await readActiveOrganisationMembershipRevision({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-  });
-  if (membershipRevision === null)
-    return controlError("commerce_action_authority_unavailable", 503);
-  const requestAuthority = buildControlAuthority({
-    organisationId: authorized.organisationId,
-    requesterPersonId: authorized.membership.personId,
-    userId: identity.userId,
-    membershipRevision,
-    role: authorized.membership.role,
-  }).requestAuthority;
-  const modelRoute = await resolveOrganisationModelRoute({
-    env,
-    organisationId: authorized.organisationId,
-    now,
-  });
-  if (!modelRoute.ok)
-    return controlError("commerce_action_authority_unavailable", 503);
-  const loaded = await loadOrganisationPolicyOrDefaultDeny({
-    bindings: { db: authorized.executionScope.database, kv: env.POLICY_KV },
-    organisationId: authorized.organisationId,
-    now,
-  });
-  const turn = await prepareTurnAuthority({
-    db: authorized.executionScope.database,
-    accountAccess: authorized.executionScope.accountAccess,
-    userAuthority: {
-      kind: "authenticated_session",
-      nativeSessionId: authorized.authenticated.session.controlSessionId,
-    },
-    action: "execute",
-    organisationId: authorized.organisationId,
-    requestAuthority,
-    policy: { version: loaded.snapshot.version },
-  });
-  if (!turn.ok) return controlError("commerce_action_forbidden", 403);
   const draft = await buildSupplierPayoutActionDraft(action);
   if (!draft.ok) return commerceActionErrorResponse(draft.error);
-  const capability = controlCommerceActionCapability(
-    integrationAccountId.value,
-    draft.value.resourceKey,
-  );
-  const allowed = await authorizeCapabilityUse({
-    db: authorized.executionScope.database,
-    accountAccess: authorized.executionScope.accountAccess,
-    userAuthority: {
-      kind: "authenticated_session",
-      nativeSessionId: authorized.authenticated.session.controlSessionId,
+  return recordMerchantProposal(input, {
+    action,
+    draft: draft.value,
+    integrationAccountId: integrationAccountId.value,
+    authority: {
+      kind: "integration_account",
+      integrationAccountId: integrationAccountId.value,
     },
-    action: "execute",
-    organisationId: authorized.organisationId,
-    authority: requestAuthority,
-    authorityPartition: turn.value.authorityPartition,
-    request: { capabilities: [capability] },
-  });
-  if (!allowed.ok) return controlError("commerce_action_forbidden", 403);
-  const resolved = await resolveActiveCaseActor({
-    env: env,
-    namespace: env.CASE,
-    organisationId: authorized.organisationId,
-    caseId: caseId.value,
-    now,
-  });
-  if (!resolved.ok)
-    return controlError("commerce_action_case_unavailable", 503);
-  const actor = resolved.value;
-  const placed = await ensureCaseProject({
-    scope: authorized.executionScope,
-    caseId: caseId.value,
-    origin: "commerce_approval",
-    now,
-  });
-  if (!placed.ok) return controlError(placed.error.code, 409);
-  const ensured = await actor.ensure({
-    identity: {
-      organisationId: authorized.organisationId,
-      caseId: caseId.value,
-    },
+    provenance: null,
     purpose: "supplier payout approval",
     workspaceRevision: `payout:${payout.payoutId}:${payout.revision}`,
-    lifecycle: { kind: "open", openedAt: now },
-  });
-  if (!ensured.ok) return controlError("commerce_action_case_unavailable", 409);
-  const bound = await attachMerchantActionDestination({
-    env,
-    execution: authorized.executionScope,
-    membership: authorized.membership,
-    caseId: caseId.value,
-    caseActor: actor,
-    mutationIdentity: await controlMutationIdentity(request, identity, now),
-  });
-  if (!bound.ok) return controlError(bound.error.code, 409);
-  const inspected = await actor.inspect();
-  if (!inspected.ok)
-    return controlError("commerce_action_case_unavailable", 409);
-  const actionExecution = await controlActionMutationExecution(
-    env,
-    authorized.organisationId,
-    authorized.authenticated.session,
-  );
-  if (!actionExecution.ok) return controlError(actionExecution.error.code, 409);
-  const accepted = await actor.acceptCommerceProposal({
-    execution: actionExecution.value,
-    authorityPartition: turn.value.authorityPartition,
-    proposal: {
-      proposalId,
-      caseId: caseId.value,
-      basedOnRevision: inspected.value.revision,
-      requestAuthority,
-      action,
-      authority: {
-        kind: "integration_account",
-        integrationAccountId: integrationAccountId.value,
-      },
-      provenance: null,
-      origin: {
-        kind: "merchant_control",
-        userId: identity.userId,
-        controlSessionId: sessionId.value,
-      },
-    },
-    acceptedAt: now,
-  });
-  if (!accepted.ok)
-    return controlError("commerce_action_case_proposal_rejected", 409);
-
-  const proposed = await organisation.proposeAction({
-    execution: actionExecution.value,
-    organisationId: authorized.organisationId,
-    integrationAccountId: integrationAccountId.value,
-    requestAuthority,
-    authorityPartition: turn.value.authorityPartition,
-    authority: { kind: "integration_account" },
-    caseId: caseId.value,
-    proposalId,
-    sessionId: sessionId.value,
-    threadId: caseId.value,
-    draft: draft.value,
-    flowBinding: accepted.value.flowBinding,
-    exp: Math.min(
+    expiresAt: Math.min(
       now + ACTION_PROPOSAL_EXPIRY_MS,
       Date.parse(plan.seal.executionDeadline),
     ),
+    sourceRevision: payout.revision,
     now,
+    refused: payoutProposeRefusal,
   });
-  if (!proposed.ok) return commerceActionLedgerError(proposed.error);
-  const waiting = await actor.waitForCommerceApproval({
-    execution: actionExecution.value,
-    caseId: caseId.value,
-    proposalId,
-    actionNonce: proposed.value.action.nonce.value,
-    expectedCaseRevision: accepted.value.revision,
-    requestedAt: now,
-  });
-  if (!waiting.ok)
-    return controlError("commerce_action_case_approval_wait_failed", 409);
-  const responseBody = {
-    ok: true,
-    action: commerceActionRecord(proposed.value),
-    case: {
-      caseId: caseId.value,
-      proposalId,
-      revision: waiting.value.revision,
-    },
-    state: proposed.value.state,
-    source_revision: payout.revision,
-    approval: { kind: "required", next: "request_approval" },
-  };
-  const recordedMutationReceipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now,
-  });
-  if (!recordedMutationReceipt.ok)
-    return controlError(recordedMutationReceipt.error.code, 409);
-  return controlJson(responseBody);
 }
 
-async function attachMerchantActionDestination(input: {
-  readonly env: Env;
-  readonly execution: OrganisationExecutionScope;
-  readonly membership: ActiveOrganisationMembership;
-  readonly caseId: CaseId;
-  readonly caseActor: CaseActorStub;
-  readonly mutationIdentity: Readonly<{
-    auditEventId: string;
-    receiptId: string;
-  }>;
-}): Promise<
-  Result<
-    { readonly kind: "attached" | "already_attached" },
-    { readonly code: string }
-  >
-> {
-  const projection = await onboardingProjection.use()({
-    db: input.execution.database,
-    organisationId: input.execution.organisationId,
-    membership: input.membership,
-    now: Date.now(),
-  });
-  if (
-    projection === null ||
-    projection.operating_profile.kind !== "configured" ||
-    projection.operating_profile.cue_target.kind !== "slack"
-  ) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_destination_unavailable" },
-    };
-  }
-  const workspaceId = parseWorkspaceId(
-    projection.operating_profile.cue_target.workspace_id,
-  );
-  const channelId = parseChannelId(
-    projection.operating_profile.cue_target.channel_id,
-  );
-  if (!workspaceId.ok || !channelId.ok) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_destination_invalid" },
-    };
-  }
-  const installationIdentity = resolveConfiguredSlackInstallationIdentity({
-    deploymentProfile: input.env.PANTRY_DEPLOYMENT_PROFILE,
-    appId: input.env.SLACK_APP_ID,
-  });
-  if (!installationIdentity.ok) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_connector_unavailable" },
-    };
-  }
-  const destination = {
-    environment: installationIdentity.value.environment,
-    appId: installationIdentity.value.appId,
-    organisationId: input.execution.organisationId,
-    workspaceId: workspaceId.value,
-    channelId: channelId.value,
-  };
-  let connection = await resolveActiveSlackDestinationConnection(
-    input.env,
-    destination,
-  );
-  if (!connection.ok) {
-    // A workspace that saved its setup before setup saves bound the channel
-    // has no binding for it. The admin who sends binds it, as a setup save
-    // would; a channel that another active connection holds stays refused.
-    const bound = await bindUnboundSetupChannel(input.env, {
-      ...destination,
-      userId: input.membership.userId,
-      changedAt: Date.now(),
-    });
-    if (bound.ok) {
-      await prepareSlackRoutingAuditEvent(input.env.DB, {
-        change: bound.value.change,
-        revision: bound.value.channelDefault.revision,
-        nextConnectionId: bound.value.channelDefault.connectionId,
-        mutationIdentity: input.mutationIdentity,
-      }).run();
-      connection = await resolveActiveSlackDestinationConnection(
-        input.env,
-        destination,
-      );
-    }
-  }
-  if (!connection.ok) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_connector_unavailable" },
-    };
-  }
-  const connectorId = parseConnectorId(
-    `connector_slack_${connection.value.integrationAccountId}`,
-  );
-  if (!connectorId.ok) {
-    return { ok: false, error: { code: "commerce_action_connector_invalid" } };
-  }
-  const binding: CaseBinding = {
-    bindingId: `binding_${input.caseId}`,
-    caseId: input.caseId,
-    connectorId: connectorId.value,
-    address: {
-      kind: "slack_channel",
-      workspaceId: workspaceId.value,
-      channelId: channelId.value,
-    },
-  };
-  const attached = await input.caseActor.attachBinding(binding);
-  return attached.ok
-    ? { ok: true, value: { kind: attached.value.kind } }
-    : { ok: false, error: { code: attached.error.code } };
+function payoutProposeRefusal(): Promise<Response> {
+  return Promise.resolve(controlError("commerce_action_forbidden", 403));
 }
 
 /**

@@ -960,6 +960,9 @@ export const parseCommerceStripeOnboardingV1Record = wireRecordParser(
 export const parseCommercePaymentAccountsV1Record = wireRecordParser(
   commercePaymentAccountsV1Schema,
 );
+export const parseCommerceKomojuPaymentAccountV1Record = wireRecordParser(
+  commerceKomojuPaymentAccountV1Schema,
+);
 export const parseCommerceSquarePaymentAccountV1Record = wireRecordParser(
   commerceSquarePaymentAccountV1Schema,
 );

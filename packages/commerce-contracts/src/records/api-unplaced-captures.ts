@@ -67,6 +67,9 @@ export type CommerceUnplacedCapturesV1 = Static<
 export const parseCommerceUnplacedCaptureV1 = wireRecordParser(
   commerceUnplacedCaptureV1Schema,
 );
+export const parseCommerceUnplacedCapturesV1 = wireRecordParser(
+  commerceUnplacedCapturesV1Schema,
+);
 
 /** Staff record what they did for a capture with no order. */
 const resolveCommerceUnplacedCaptureV1Schema = ReadonlyStrictObject({
@@ -75,6 +78,9 @@ const resolveCommerceUnplacedCaptureV1Schema = ReadonlyStrictObject({
   resolution: unplacedCaptureResolutionSchema,
   note: Type.Optional(text),
 });
+export type ResolveCommerceUnplacedCaptureV1 = Static<
+  typeof resolveCommerceUnplacedCaptureV1Schema
+>;
 
 export const parseResolveCommerceUnplacedCaptureV1 = wireRecordParser(
   resolveCommerceUnplacedCaptureV1Schema,

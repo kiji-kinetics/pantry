@@ -6,6 +6,7 @@ import { readJsonBody } from "../request-body.ts";
 import { receiveKomojuWebhook } from "../../payments/komoju/komoju-webhooks.ts";
 import { jsonResponse } from "../responses.ts";
 import type { Variant } from "@purin-labs/type-utils";
+import type { CommercePaymentMethodV1 } from "@purin-labs/commerce-contracts";
 
 /** A merchant's Square connection and what it reads (Plan 80 step 4). */
 export async function squareConnectionRoute(
@@ -138,6 +139,8 @@ export async function receiveKomojuWebhookRoute(
       accounts,
       settle: (merchantId, paymentAttemptId) =>
         ctx.authority.settleOnlineCheckoutPayment(merchantId, paymentAttemptId),
+      observeDispute: (merchantId, dispute) =>
+        ctx.authority.observeKomojuDispute(merchantId, dispute),
     },
     route.merchantId,
     route.paymentProviderBindingId,
@@ -192,12 +195,18 @@ export async function stripeAccountRoute(
 function followLinkedAccount(
   ctx: HttpRouteContext,
   merchantId: string,
-  account: Readonly<{ paymentProviderBindingId: string; state: string }>,
+  account: Readonly<{
+    paymentProviderBindingId: string;
+    state: string;
+    /** A KOMOJU account names its methods; Stripe and Square take cards. */
+    methods?: readonly CommercePaymentMethodV1[];
+  }>,
 ): void {
   if (account.state === "active")
     ctx.authority.followWorkingPaymentBinding(
       merchantId,
       account.paymentProviderBindingId,
+      account.methods ?? ["card"],
     );
 }
 
@@ -222,6 +231,16 @@ export async function listUnplacedCapturesRoute(
   return captures === undefined
     ? jsonResponse(404, { message: "Merchant not found" })
     : jsonResponse(200, captures);
+}
+
+export async function listPaymentDisputesRoute(
+  ctx: HttpRouteContext,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "list_payment_disputes">,
+): Promise<Response> {
+  const disputes = ctx.authority.listPaymentDisputes(route.merchantId);
+  return disputes === undefined
+    ? jsonResponse(404, { message: "Merchant not found" })
+    : jsonResponse(200, disputes);
 }
 
 export async function resolveUnplacedCaptureRoute(

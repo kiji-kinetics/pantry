@@ -413,6 +413,32 @@ function integrationEntries(
       ),
     },
     {
+      // The shop's own KOMOJU account (Plan 98). It is not a Pantry
+      // integration account: Purin Checkout keeps its keys.
+      id: "komoju",
+      label: "KOMOJU",
+      description: "Take konbini, bank transfer and Japanese app payments.",
+      optional: true,
+      tile: "generic",
+      accounts: [],
+      connected: false,
+      panel:
+        props.commerceSystem?.kind !== "builtin_commerce" ? (
+          <p className="field-hint">
+            KOMOJU takes payments for Purin Checkout. Set up Purin Checkout
+            first.
+          </p>
+        ) : props.canManage ? (
+          <IntegrationSetup title={null}>
+            <props.komojuSetup organisationId={props.organisationId} />
+          </IntegrationSetup>
+        ) : (
+          <p className="field-hint">
+            An owner or an admin connects the shop's KOMOJU account.
+          </p>
+        ),
+    },
+    {
       id: "square",
       label: PROVIDER_PRESENTATION.square.label,
       description: PROVIDER_PRESENTATION.square.description,

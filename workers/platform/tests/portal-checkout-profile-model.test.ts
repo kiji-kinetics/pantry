@@ -53,8 +53,8 @@ const CONFIGURATION: CheckoutProfileConfiguration = {
     jurisdictionPolicyId: "tax_japan",
   },
   paymentPolicy: {
-    kind: "external_provider",
-    paymentProviderBindingId: "payment_binding",
+    kind: "method_routes",
+    routes: [{ method: "card", paymentProviderBindingId: "payment_binding" }],
   },
   afterSalePolicy: {
     cancellationPolicyId: "cancellation_standard",
@@ -213,6 +213,7 @@ describe("checkout profile screen model", () => {
       profiles: [selected, previous],
       activations: [activation("previous", 1)],
       storefrontIds: ["storefront_web"],
+      paymentBindings: [],
     });
     const nextActivation = activation("replacement", 2);
     const succeeded = reduceCheckoutProfilesState(ready, {
@@ -316,7 +317,7 @@ describe("checkout profile screen model", () => {
           active: true,
         },
       },
-      { source, draft },
+      { source, draft, paymentBindings: [] },
       { preventDefault: () => {} },
     );
 
@@ -382,6 +383,15 @@ function collection(
     storefrontIds: [
       ...new Set(activations.map(readActivationStorefrontId)),
     ].sort(),
+    paymentBindings: [
+      {
+        paymentProviderBindingId: "payment_binding",
+        provider: "stripe",
+        active: true,
+        methods: ["card"],
+        environment: "development",
+      },
+    ],
   };
 }
 
