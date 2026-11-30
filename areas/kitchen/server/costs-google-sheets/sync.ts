@@ -119,7 +119,8 @@ type LinkedAccess = Readonly<{
 
 /**
  * The Costs & margins page: the saved model and the state of its Google
- * Sheet link. The link state is null when the Organisation Actor is cold.
+ * Sheet link. The link is null when the Organisation Actor does not answer:
+ * the page still shows the model. The read writes nothing.
  */
 export async function readCostsPage(
   input: Readonly<{

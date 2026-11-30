@@ -106,6 +106,15 @@ const WEEK_COLS = [
 ] as const;
 const DAY_COLS = ["C", "D", "E", "F", "G", "H", "I"] as const;
 
+/**
+ * The text of a record, such as a name or an id. Google Sheets reads a text
+ * that starts with "=", "+", "-" or "@" as a formula, so such a text gets a
+ * leading apostrophe and stays text. A pull reads it back without the mark.
+ */
+function textCell(value: string): string {
+  return /^[=+\-@]/u.test(value) ? `'${value}` : value;
+}
+
 function costsSheetCurrencyFormat(currency: string): string {
   const code = currency.toUpperCase();
   const symbol = CURRENCY_SYMBOLS[code] ?? `${code} `;
@@ -232,7 +241,14 @@ export function buildCostsGoogleSheetWorkbook(
 
   // 1. Assumptions & Executive KPI Summary
   const assumptionsRows: SheetCellValue[][] = [
-    [input.title ?? "Purin Pantry — Financial Projections", "", "", "", "", ""],
+    [
+      textCell(input.title ?? "Purin Pantry — Financial Projections"),
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
     [
       "Live financial model synced with Purin Pantry (Kitchen › Costs & margins). Edit blue input cells; formulas update automatically.",
       "",
@@ -466,8 +482,8 @@ export function buildCostsGoogleSheetWorkbook(
     const dailyNetFormula = `=P${r}*E${r}`;
 
     menuRows.push([
-      prod.productId,
-      prod.productTitle,
+      textCell(prod.productId),
+      textCell(prod.productTitle),
       prod.fulfillmentKind,
       prod.batchYield,
       unitsFormula,
@@ -545,8 +561,8 @@ export function buildCostsGoogleSheetWorkbook(
     const sevenDayNetFormula = `=J${r}*Menu!P${r}`;
 
     weeklyRows.push([
-      prod.productId,
-      prod.productTitle,
+      textCell(prod.productId),
+      textCell(prod.productTitle),
       prod.weekUnits[0],
       prod.weekUnits[1],
       prod.weekUnits[2],
@@ -638,9 +654,9 @@ export function buildCostsGoogleSheetWorkbook(
     const savingsFormula = `=IF(P${r}="UNLOCKED",MAX(0,N${r}*(J${r}-Q${r})),0)`;
 
     suppliesRows.push([
-      sup.inventoryItemId,
-      sup.merchantCode,
-      sup.name,
+      textCell(sup.inventoryItemId),
+      textCell(sup.merchantCode),
+      textCell(sup.name),
       sup.category,
       sup.baseUnit,
       packQty,
@@ -728,10 +744,10 @@ export function buildCostsGoogleSheetWorkbook(
     }
 
     bomRows.push([
-      line.productId,
-      line.productTitle,
-      line.supplyId,
-      line.supplyName,
+      textCell(line.productId),
+      textCell(line.productTitle),
+      textCell(line.supplyId),
+      textCell(line.supplyName),
       line.category,
       line.source,
       line.qtyPerBatch,
