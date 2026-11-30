@@ -18,7 +18,7 @@ All brand persona guides, `16:9` storyboard manifests, bilingual previews, and t
 | `docs/brand/storyboard-deck/images/slide-01-cover.jpg` … `slide-11-flagship-studio.jpg` | 11 widescreen (`16:9`) pastel 2D indie-anime `Mika` illustrations (thin charcoal pencil-ink linework, soft lavender cel shadows, zero embedded brand text). File names keep their original numbers; Slide 03 has no artwork, so slides 04–12 use images `03`–`11` |
 | `docs/brand/storyboard-deck/references/ref-01-*.jpg` … `ref-11-*.jpg` | 11 style reference images locking the pastel linework, character, and lavender-shadow art direction |
 
-**Storage note (`Plan 92`):** Binary files (`.jpg`, `.pdf`) go to R2 via `node scripts/repo-binaries.mjs upload` rather than directly into Git. Text, JSON, and script files commit normally to Git.
+**Storage note (2026-11-30):** The deck binaries — `images/`, `references/`, and the built PDFs — stay on this Mac only. `.gitignore` keeps them out of git, and `repo-binaries.json` does not list them, so they never go to R2 and deck work needs no Cloudflare sign-in. A fresh clone does not have them: copy the folder from this Mac. Text, JSON, and script files commit normally to Git.
 
 ### Why the 11 Illustrations Stay Brand-Agnostic
 
@@ -42,33 +42,17 @@ Core robotics thesis: standalone bakery robots stall as cute `20/100` demos; **c
 
 **2026-11-30 pitch alignment (advisor call):** Robotics orchestration and simulation come later, inside **Purin Gantry** (smart kitchen sensors and appliance reports first, then cobot workflows). **Purin Pantry** is the product today (kitchen automation and café operations management). **Sous Chef** is the Seams agent infrastructure applied to bakery and café operations; **Purin Checkout** uses the open-source Seams Wallet SDK to connect Square, KOMOJU, or GMO. The target is small bakery and small café owners at a competitive `~$20/month` plus usage. The Gantry slide (Slide 10) is outside the 6-slide web cut.
 
-### Task 1 — Upload the Updated Binaries to R2 and Commit
+### Task 1 — Rebuild the Decks Locally
 
-The Slide 09 v4 and Slide 11 Flagship #1 images are already copied into `images/`, and both 12-page PDFs are built. Run this command from `/Users/pta/Dev/purin-labs/pantry` to rebuild both PDFs, sync updated binaries to R2 (`Plan 92`), and commit explicit paths:
+The deck text is committed on branch `brand/storyboard-pitch-alignment` (not pushed). The Slide 09 v4 and Slide 11 Flagship #1 images are in `images/` on this Mac. Run this command from `/Users/pta/Dev/purin-labs/pantry` to rebuild both PDFs; nothing is uploaded:
 
 ```bash
 cd /Users/pta/Dev/purin-labs/pantry && \
 python3 docs/brand/storyboard-deck/build_pdf_deck.py && \
-python3 docs/brand/storyboard-deck/build_pdf_deck.py docs/brand/storyboard-deck/pdf_manifest.ja.json && \
-node scripts/repo-binaries.mjs upload \
-  docs/brand/storyboard-deck/images \
-  docs/brand/storyboard-deck/purin_storyboard.pdf \
-  docs/brand/storyboard-deck/purin_storyboard_ja.pdf && \
-git add \
-  docs/brand/storyboard-deck/story-and-persona.md \
-  docs/brand/storyboard-deck/pdf_manifest.json \
-  docs/brand/storyboard-deck/pdf_manifest.ja.json \
-  docs/brand/storyboard-deck/storyboard-slideshow.md \
-  docs/brand/storyboard-deck/storyboard-slideshow.ja.md \
-  docs/brand/storyboard-deck/build_pdf_deck.py \
-  docs/handoffs/2026-11-18-brand-persona-and-storyboard-deck.md \
-  repo-binaries.json \
-  .gitignore && \
-git commit -m "Align Purin 12-slide EN/JA storyboard decks with the Bakery OS pitch" && \
-git push
+python3 docs/brand/storyboard-deck/build_pdf_deck.py docs/brand/storyboard-deck/pdf_manifest.ja.json
 ```
 
-This builds `docs/brand/storyboard-deck/purin_storyboard.pdf` (English, 12 pages) and `docs/brand/storyboard-deck/purin_storyboard_ja.pdf` (Japanese, 12 pages, no native review yet).
+This builds `docs/brand/storyboard-deck/purin_storyboard.pdf` (English, 12 pages) and `docs/brand/storyboard-deck/purin_storyboard_ja.pdf` (Japanese, 12 pages, no native review yet). The deck PDFs are build output: they stay on this Mac, and `.gitignore` keeps them out of git. They never go to R2.
 
 *(Keep `.art-card` free of CSS `box-shadow` blur so Chromium's Skia PDF exporter never emits grey bounding rectangles in macOS `PDFKit`.)*
 
@@ -77,7 +61,7 @@ This builds `docs/brand/storyboard-deck/purin_storyboard.pdf` (English, 12 pages
 When ready to publish this story on the web (`apps/portal/src/features/ecommerce/page.tsx` or the standalone site repo):
 
 1. Use the updated 6-slide web pitch cut: Slide 01 (`slide-01-cover`), Slide 03 One System (module cards, no artwork), Slide 04 (`slide-03-no-4am`), Slide 08 (`slide-07-sous-chef`), Slide 09 (`slide-08-pantry-counter`), and Slide 11 (`slide-10-six-pm-close`).
-2. Optimize the selected `.jpg` illustrations to `.webp` and store binary assets above repository thresholds in R2 via `node scripts/repo-binaries.mjs upload` (`Plan 92`).
+2. Optimize the selected `.jpg` illustrations to `.webp` for the site. The source images stay local on this Mac (see the storage note).
 
 ### Task 3 — Train the New Wake-Phrase ONNX Model Before Changing Voice UI Text (`Plan 82`)
 

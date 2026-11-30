@@ -99,8 +99,14 @@ services/shop-gateway/dist/
 # Plan 82C Phase 3: real voice recordings stay on this Mac.
 /.cache/
 
+# Storyboard deck binaries stay on this Mac, not in git or R2, so deck work needs no
+# Cloudflare sign-in: the PDFs (build output of build_pdf_deck.py), the slide images,
+# and the style references.
+/docs/brand/storyboard-deck/*.pdf
+/docs/brand/storyboard-deck/images/
+/docs/brand/storyboard-deck/references/
+
 # Large files in R2 (written by scripts/repo-binaries.mjs; fetch them with its fetch command)
-/docs/brand/storyboard-deck/seams_storyboard_deck.pdf
 /docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json
 /docs/evidence/experiment-1/sdk-adoption/fault-results.json
 /docs/evidence/experiment-1/sdk-adoption/live-comparison-results.json
@@ -223,7 +229,5 @@ services/shop-gateway/dist/
 /assets/bakery-mujoco/
 /assets/bakery-robots/
 /assets/bakery-rooms/
-/docs/brand/storyboard-deck/images/
-/docs/brand/storyboard-deck/references/
 /docs/equipment/
 # End of large files in R2
