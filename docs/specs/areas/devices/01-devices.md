@@ -1,8 +1,9 @@
 # DEV-01 — Devices
 
-The Devices page of Purin Pantry shows each device in the shop in one list. It is a tab
-of the Kitchen sidebar entry. For each device, it answers one question: can this device take
-the next task, and if not, why not? A shop gateway is a small computer in the shop. It
+The Devices page of Purin Pantry shows each device in the shop in one list. It is the
+Devices entry of the sidebar, under the heading "Gantry". For each device, it answers
+one question: can this device take the next task, and if not, why not? A shop gateway is
+a small computer in the shop. It
 enrolls one time with a one-time code, dials out and holds one socket to the
 `DeviceFleetActor` of its location. Pantry never calls the gateway. People and Sous Chef
 agents read devices, pause work and change access through one set of commands, with role

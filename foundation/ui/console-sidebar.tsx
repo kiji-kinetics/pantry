@@ -56,7 +56,10 @@ type ConsoleSidebarNavigationItem = {
 
 export type ConsoleSidebarNavigationGroup = {
   readonly id: string;
+  /** The name of the group, which a screen reader always says. */
   readonly label: string;
+  /** The sidebar shows the name as a heading over the group. */
+  readonly headed: boolean;
   readonly items: readonly ConsoleSidebarNavigationItem[];
 };
 
@@ -230,7 +233,13 @@ function renderNavigationGroup(
       className="console-sidebar-group"
       key={group.id}
       aria-label={group.label}
+      data-headed={group.headed ? "" : undefined}
     >
+      {group.headed ? (
+        <p className="console-sidebar-group-heading" aria-hidden="true">
+          {group.label}
+        </p>
+      ) : null}
       <ul className="console-nav-list">
         {group.items.map(
           renderNavigationItem.bind(

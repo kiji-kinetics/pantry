@@ -84,6 +84,17 @@ export type WorkspaceNavigationEntry = {
   readonly pages: readonly [WorkspaceDetailPage, ...WorkspaceDetailPage[]];
 };
 
+/**
+ * One group of sidebar entries. Every group has a name; the sidebar shows the
+ * name as a heading only when the group is `headed`.
+ */
+type WorkspaceNavigationSection = {
+  readonly id: string;
+  readonly label: string;
+  readonly headed: boolean;
+  readonly entries: readonly WorkspaceNavigationEntry[];
+};
+
 const WORKSPACE_PAGE_DESCRIPTORS: Record<
   WorkspaceDetailPage,
   WorkspacePageDescriptor
@@ -285,8 +296,8 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   "workflow-simulator": {
     page: "workflow-simulator",
     segment: "workflow-simulator",
-    navigationLabel: "Production",
-    title: "Production",
+    navigationLabel: "Simulator",
+    title: "Simulator",
     description:
       "Replay a bakery shift, inspect resource queues, and compare an oven outage.",
     titleOnly: true,
@@ -458,14 +469,25 @@ const WORKSPACE_ROUTE_PATTERN = buildWorkspaceRoutePattern(
 );
 
 /**
- * The sidebar: the pages of the shop day, then the pages around them. Every
- * page of the Portal that a person opens from the sidebar is in one entry.
- * The `group` of a page descriptor is its surface area, not its entry.
+ * The sidebar: Today, the pages of the shop under "Pantry", the simulation
+ * and the devices under "Gantry", then the pages around them. Every page of
+ * the Portal that a person opens from the sidebar is in one entry. The
+ * `group` of a page descriptor is its surface area, not its entry.
  */
-export const WORKSPACE_NAVIGATION: readonly (readonly WorkspaceNavigationEntry[])[] =
-  [
-    [
+export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
+  {
+    id: "today",
+    label: "Today",
+    headed: false,
+    entries: [
       { id: "today", label: "Today", icon: "overview", pages: ["overview"] },
+    ],
+  },
+  {
+    id: "pantry",
+    label: "Pantry",
+    headed: true,
+    entries: [
       {
         id: "orders",
         label: "Orders",
@@ -478,22 +500,18 @@ export const WORKSPACE_NAVIGATION: readonly (readonly WorkspaceNavigationEntry[]
         icon: "register",
         pages: ["register"],
       },
+      { id: "menus", label: "Menus", icon: "menus", pages: ["menus"] },
       {
         id: "products",
         label: "Products",
         icon: "products",
-        pages: ["products", "menus", "recipes", "costs"],
+        pages: ["products", "recipes", "costs"],
       },
       {
         id: "kitchen",
         label: "Kitchen",
         icon: "bakes",
-        pages: [
-          "bakes",
-          "production-requests",
-          "workflow-simulator",
-          "devices",
-        ],
+        pages: ["bakes", "production-requests"],
       },
       {
         id: "stock",
@@ -502,7 +520,26 @@ export const WORKSPACE_NAVIGATION: readonly (readonly WorkspaceNavigationEntry[]
         pages: ["inventory", "suppliers"],
       },
     ],
-    [
+  },
+  {
+    id: "gantry",
+    label: "Gantry",
+    headed: true,
+    entries: [
+      {
+        id: "simulator",
+        label: "Simulator",
+        icon: "workflow-simulator",
+        pages: ["workflow-simulator"],
+      },
+      { id: "devices", label: "Devices", icon: "devices", pages: ["devices"] },
+    ],
+  },
+  {
+    id: "workspace",
+    label: "Workspace",
+    headed: false,
+    entries: [
       { id: "inbox", label: "Inbox", icon: "inbox", pages: ["inbox"] },
       {
         id: "agents",
@@ -527,10 +564,12 @@ export const WORKSPACE_NAVIGATION: readonly (readonly WorkspaceNavigationEntry[]
         ],
       },
     ],
-  ];
+  },
+];
 
-const WORKSPACE_NAVIGATION_ENTRIES: readonly WorkspaceNavigationEntry[] =
-  WORKSPACE_NAVIGATION.flat();
+/** Every sidebar entry, in the order of the sidebar. */
+export const WORKSPACE_NAVIGATION_ENTRIES: readonly WorkspaceNavigationEntry[] =
+  WORKSPACE_NAVIGATION.flatMap((section) => section.entries);
 
 /** The sidebar entry that holds a page; null for a page outside the sidebar. */
 export function workspaceNavigationEntry(

@@ -126,8 +126,7 @@ function WorkflowDemo(): React.ReactNode {
         <WorkflowSimulatorRoute connection={{ kind: "preview" }} />
       ) : (
         <p>
-          This fixture shows only Production. Open Kitchen › Production to
-          return.
+          This fixture shows only the Simulator. Open the Simulator to return.
         </p>
       )}
     </PortalFrame>

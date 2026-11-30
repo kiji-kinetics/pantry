@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   readPortalRoute,
-  WORKSPACE_NAVIGATION,
+  WORKSPACE_NAVIGATION_ENTRIES,
   workspacePagePath,
   workspaceResourcePath,
 } from "@purin-labs/ui/route";
@@ -17,7 +17,7 @@ describe("Café Plan 21 contracts", () => {
       kind: "organisation",
       organisationHandle: ORGANISATION_HANDLE,
     });
-    for (const entry of WORKSPACE_NAVIGATION.flat()) {
+    for (const entry of WORKSPACE_NAVIGATION_ENTRIES) {
       for (const page of entry.pages) {
         const route = readPortalRoute(
           workspacePagePath(ORGANISATION_HANDLE, WORKSPACE_HANDLE, page),
