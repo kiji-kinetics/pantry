@@ -6,6 +6,7 @@ import "./workflow-catalog.css";
 export type CatalogSection =
   | "active-production"
   | "rehearsal-production"
+  | "spanner-oven-cobot"
   | "cafe-shift"
   | "siphon"
   | "espresso"
@@ -61,6 +62,11 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
     tier: "action",
     name: "Robot tray rehearsal",
     fact: "Tray A → Tray B · rack handoff",
+  },
+  "spanner-oven-cobot": {
+    tier: "action",
+    name: "Spanner-oven cobot (MBCO-4ME)",
+    fact: "FR10 · UR5e · CRX-10iA/L · Browser MuJoCo",
   },
   "appliance-rehearsals": {
     tier: "action",

@@ -3,10 +3,7 @@ import type {
   ProductionWorkcell,
   ProductionWorkcells,
 } from "../recipes/bakery/production-workcells.ts";
-import type {
-  Handoff,
-  Run,
-} from "../recipes/bakery/schedule.ts";
+import type { Handoff, Run } from "../recipes/bakery/schedule.ts";
 import type { WaitingAttempt } from "../recipes/bakery/workcell-attempt.ts";
 
 export type ExecutableProductionOperation = ProductionWorkcell &
@@ -88,6 +85,24 @@ export function nextProductionExecution(
     kind: "complete",
     message: "Every native operation has a result.",
   };
+}
+
+// A completed run can run again in browser MuJoCo when every root tray or
+// batch starts from a browser-runnable fixture request after clearing results.
+export function canRerunProductionInBrowser(
+  plan: ProductionWorkcells,
+): boolean {
+  const roots = plan.operations.filter(isRootOperation);
+  return roots.length > 0 && roots.every(isBrowserRunnableRoot);
+}
+
+function isRootOperation(operation: ProductionWorkcell): boolean {
+  return operation.step === 1;
+}
+
+function isBrowserRunnableRoot(operation: ProductionWorkcell): boolean {
+  const kind = operation.attempt.input.kind;
+  return kind === "transfer" || kind === "native-cycle";
 }
 
 // A first skill starts from its prepared fixture; a continuation resumes the

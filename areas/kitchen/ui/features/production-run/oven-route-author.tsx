@@ -1,17 +1,11 @@
 import { Select } from "@purin-labs/ui/select";
 import React from "react";
-import { assertNever, isRecord } from "@purin-labs/std";
-import type { StrictUnion, VariantBy } from "@purin-labs/type-utils";
-import {
-  bakeryFingerprint,
-  parseSettings,
-} from "@purin-labs/bakery-model/bakery";
-import { parsePersistentCell } from "@purin-labs/bakery-model/bakery-physics";
+import { assertNever } from "@purin-labs/std";
+import type { StrictUnion } from "@purin-labs/type-utils";
+import { parseSettings } from "@purin-labs/bakery-model/bakery";
 import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
 import {
   parseProductionManualTasks,
-  parseProductionScenario,
-  productionDefinitionFingerprint,
   productionTaskChoices,
   validProductionWorkflow,
   type ProductionManualTask,
@@ -19,10 +13,18 @@ import {
 } from "@purin-labs/bakery-model/bakery-production-scenario";
 import type { SimulatorConnection } from "../workflow-simulator/simulator-state";
 import { saveProductionScenario } from "../workflow-simulator/production-scenario-api";
-import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
-import { prepareOvenDefinition, type OvenRunSource } from "@purin-labs/production-simulation/runs/oven-run-file";
+import type { OvenRunSource } from "@purin-labs/production-simulation/runs/oven-run-file";
+import {
+  OVEN_FIXTURE_ITEMS,
+  SPANNER_ROBOT_ITEMS,
+  isSpannerRobot,
+  preparePersistentOvenRoute,
+  type OvenDefinitionSource,
+  type OvenRouteFixture,
+  type SpannerRobotModel,
+} from "./spanner-oven-cobot";
 
-type DefinitionSource = VariantBy<OvenRunSource, "kind", "definition">;
+type DefinitionSource = OvenDefinitionSource;
 type Choice = Readonly<{ value: string; label: string }>;
 const VARIANTS: readonly Choice[] = [
   { value: "normal", label: "Normal" },
@@ -32,6 +34,8 @@ type Draft = Readonly<{
   id: string;
   name: string;
   note: string;
+  fixture: OvenRouteFixture;
+  robot: SpannerRobotModel;
   variant: "normal" | "outage";
   manualTasks: readonly ProductionManualTask[];
 }>;
@@ -60,6 +64,8 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
       id: `production-${crypto.randomUUID()}`,
       name: "Oven production",
       note: "One shared oven cell. Worker handling and recipe timings are assumed.",
+      fixture: "oven-rack",
+      robot: "universal-robots-ur5e",
       variant: "normal",
       manualTasks: [],
     },
@@ -92,6 +98,8 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
         id,
         name: draft.name,
         note: draft.note,
+        fixture: draft.fixture,
+        robot: draft.robot,
         variant: draft.variant,
         manualTasks: draft.manualTasks,
       },
@@ -104,6 +112,22 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
   }
   private note(event: React.ChangeEvent<HTMLTextAreaElement>): void {
     this.edit({ ...this.state.draft, note: event.currentTarget.value });
+  }
+  private fixture(value: string | null): void {
+    if (value !== "oven-rack" && value !== "spanner-oven-rack") return;
+    this.edit({
+      ...this.state.draft,
+      fixture: value,
+      robot:
+        value === "oven-rack"
+          ? "universal-robots-ur5e"
+          : this.state.draft.fixture === "oven-rack"
+            ? "fairino-fr10"
+            : this.state.draft.robot,
+    });
+  }
+  private robot(value: string | null): void {
+    if (isSpannerRobot(value)) this.edit({ ...this.state.draft, robot: value });
   }
   private variant(variant: string | null): void {
     if (variant === "normal" || variant === "outage")
@@ -196,77 +220,37 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
       review: { kind: "preparing" },
       notice: "Preparing the shared oven cell…",
     });
-    let worker: ExecutionWorker | null = null;
-    try {
-      const opened = await openExecutionWorker();
-      if (!opened.ok)
-        throw new Error(`Cannot prepare the oven cell: ${opened.error.code}.`);
-      worker = opened.value;
-      if (!this.mounted) return;
-      const reply = await worker.request({
-        kind: "define",
-        cell: "oven-cell-1",
-        fixture: "oven-rack",
-        robot: "universal-robots-ur5e",
+    const prepared = await preparePersistentOvenRoute({
+      id: draft.id,
+      name: draft.name,
+      note: draft.note,
+      procedureId: this.props.procedure.reference.entityId,
+      sourceRevisionKey: this.props.procedure.revisionKey,
+      settings: settings.settings,
+      variant: draft.variant,
+      manualTasks: rules,
+      cellId:
+        draft.fixture === "spanner-oven-rack"
+          ? "spanner-oven-cell-1"
+          : "oven-cell-1",
+      fixture: draft.fixture,
+      robot:
+        draft.fixture === "spanner-oven-rack"
+          ? draft.robot
+          : "universal-robots-ur5e",
+    });
+    if (!this.mounted) return;
+    if (prepared.ok)
+      this.setState({
+        review: { kind: "reviewed", source: prepared.value },
+        notice:
+          "Route reviewed. The oven has one tray slot. Each batch performs loading, baking, retrieval, racking, and rack clearance.",
       });
-      if (!isRecord(reply) || reply.kind !== "defined")
-        throw new Error("The oven cell could not be prepared.");
-      const cell = parsePersistentCell(reply.definition);
-      if (cell === null || cell.fixture !== "persistent-oven-rack/1")
-        throw new Error("The prepared oven cell is invalid.");
-      const route = {
-        route: "oven-rack" as const,
-        cell,
-        executionBundleId: worker.manifest.bundle.id,
-      };
-      const sourceFingerprint = await bakeryFingerprint(
-        this.props.procedure.revisionKey,
-      );
-      const definition = parseProductionScenario({
-        id: draft.id,
-        name: draft.name.trim(),
-        note: draft.note.trim(),
-        procedureId: this.props.procedure.reference.entityId,
-        sourceFingerprint,
-        definitionFingerprint: await productionDefinitionFingerprint(
-          sourceFingerprint,
-          settings.settings,
-          draft.variant,
-          [],
-          rules,
-          route,
-        ),
-        settings: settings.settings,
-        variant: draft.variant,
-        assignments: [],
-        manualTasks: rules,
-        presentation: {},
-        route: route.route,
-        cell,
-        executionBundleId: route.executionBundleId,
+    else
+      this.setState({
+        review: { kind: "editing" },
+        notice: prepared.error,
       });
-      if (definition?.route !== "oven-rack")
-        throw new Error("Enter a name and note for this route.");
-      const prepared = await prepareOvenDefinition(definition);
-      if (!prepared.ok) throw new Error(prepared.error);
-      if (this.mounted)
-        this.setState({
-          review: { kind: "reviewed", source: prepared.value },
-          notice:
-            "Route reviewed. The oven has one tray slot. Each batch performs loading, baking, retrieval, racking, and rack clearance.",
-        });
-    } catch (error) {
-      if (this.mounted)
-        this.setState({
-          review: { kind: "editing" },
-          notice:
-            error instanceof Error
-              ? error.message
-              : "Route preparation failed.",
-        });
-    } finally {
-      worker?.terminate();
-    }
   }
 
   private async save(): Promise<void> {
@@ -383,6 +367,36 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
               onChange={this.note.bind(this)}
             />
           </label>
+          <label>
+            Oven fixture
+            <Select.Root
+              items={OVEN_FIXTURE_ITEMS}
+              value={this.state.draft.fixture}
+              onValueChange={this.fixture.bind(this)}
+            >
+              <Select.Trigger>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Popup>{OVEN_FIXTURE_ITEMS.map(choiceItem)}</Select.Popup>
+            </Select.Root>
+          </label>
+          {this.state.draft.fixture === "spanner-oven-rack" && (
+            <label>
+              Cobot arm
+              <Select.Root
+                items={SPANNER_ROBOT_ITEMS}
+                value={this.state.draft.robot}
+                onValueChange={this.robot.bind(this)}
+              >
+                <Select.Trigger>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Popup>
+                  {SPANNER_ROBOT_ITEMS.map(choiceItem)}
+                </Select.Popup>
+              </Select.Root>
+            </label>
+          )}
           <label>
             Oven availability
             <Select.Root

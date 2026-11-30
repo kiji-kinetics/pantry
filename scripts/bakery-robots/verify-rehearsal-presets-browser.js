@@ -53,6 +53,13 @@ async function verifyRehearsalPresetsBrowser(page) {
     await choosePreset(page, name);
     await presetNotice(page, `${name} opened from its recorded result.`);
     await presetRunStatus(page, "Every native operation has a result", 10000);
+    if (name === "Table to rack") {
+      // Run in browser clears accepted results and reruns in browser MuJoCo directly.
+      await page
+        .getByRole("button", { name: "Run in browser", exact: true })
+        .click();
+      await presetRunStatus(page, "Browser run complete.");
+    }
     opened[name] = (await trayLegends(page)).filter((text) =>
       text.startsWith("Tray "),
     );
@@ -72,6 +79,14 @@ async function verifyRehearsalPresetsBrowser(page) {
     .getByRole("button", { name: "Run in browser", exact: true })
     .click();
   await presetRunStatus(page, "Browser run complete.");
+  if (
+    await page
+      .getByRole("button", { name: "Run in browser", exact: true })
+      .isDisabled()
+  )
+    throw new Error(
+      "Run in browser must stay enabled to rerun a completed rehearsal chain.",
+    );
   await page.getByRole("button", { name: "Files", exact: true }).click();
   const [chain] = await Promise.all([
     page.waitForEvent("download"),
@@ -92,6 +107,14 @@ async function verifyRehearsalPresetsBrowser(page) {
     .getByRole("button", { name: "Run in browser", exact: true })
     .click();
   await presetRunStatus(page, "Browser run complete.");
+  if (
+    await page
+      .getByRole("button", { name: "Run in browser", exact: true })
+      .isDisabled()
+  )
+    throw new Error(
+      "Run in browser must stay enabled to rerun a completed Financier run.",
+    );
   await page.getByRole("button", { name: "Files", exact: true }).click();
   const [financier] = await Promise.all([
     page.waitForEvent("download"),
@@ -109,8 +132,9 @@ async function verifyRehearsalPresetsBrowser(page) {
     opened,
     checks: [
       "Table to rack, Table to oven, Cold oven cycle and Oven → table → rack open as recorded one-tray rehearsals",
+      "Run in browser reruns a recorded preset directly in browser MuJoCo without clearing trays first",
       "clearing the chain's results reruns loading, retrieval and racking in browser MuJoCo",
-      "Financier + robot opens one batch of one tray and runs its transfer in browser MuJoCo",
+      "Financier + robot opens one batch of one tray, runs its transfer in browser MuJoCo, and keeps Run in browser enabled",
       "chain, financier and 390px evidence captured",
     ],
   };

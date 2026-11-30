@@ -27,20 +27,17 @@ import { jobStepLabel, type JobProgress } from "../production-run/job-progress";
 import { downloadBakeryFile } from "./file-download";
 import { RobotLimits } from "./robot-limits";
 import { summarizeMargins } from "@purin-labs/bakery-model/bakery-margins";
+import {
+  SPANNER_ROBOT_IDS,
+  SPANNER_ROBOT_ITEMS,
+  SPANNER_SCENARIO_ITEMS,
+  isSpannerRobot,
+} from "../production-run/spanner-oven-cobot";
 
 type Task = "table-to-rack" | "table-to-oven";
 type Workcell = "separate" | "spanner-oven";
 type Scenario = "nominal" | "blocked" | "unreachable" | "closed-door" | "slip";
 const ROBOT_ITEMS = ROBOT_IDS.map((robot) => ({
-  value: robot,
-  label: ROBOTS[robot].label,
-}));
-const SPANNER_ROBOT_IDS: readonly RobotModel[] = [
-  "fairino-fr10",
-  "universal-robots-ur5e",
-  "fanuc-crx10ial",
-];
-const SPANNER_ROBOT_ITEMS = SPANNER_ROBOT_IDS.map((robot) => ({
   value: robot,
   label: ROBOTS[robot].label,
 }));
@@ -56,12 +53,6 @@ const SCENARIO_ITEMS = [
   { value: "nominal", label: "Nominal" },
   { value: "blocked", label: "Blocked destination" },
   { value: "unreachable", label: "Unreachable destination" },
-];
-const SPANNER_SCENARIO_ITEMS = [
-  { value: "nominal", label: "Nominal" },
-  { value: "blocked", label: "Blocked destination" },
-  { value: "closed-door", label: "Closed door" },
-  { value: "slip", label: "Slip (lost grasp)" },
 ];
 type Entry = Readonly<{
   robot: RobotModel;
@@ -153,9 +144,7 @@ export class RobotComparison extends React.Component<Props, State> {
     if (value === "spanner-oven") {
       this.setState((state) => ({
         cell: "spanner-oven",
-        robot: SPANNER_ROBOT_IDS.includes(state.robot)
-          ? state.robot
-          : "fairino-fr10",
+        robot: isSpannerRobot(state.robot) ? state.robot : "fairino-fr10",
         task: "table-to-oven",
         scenario: state.scenario === "unreachable" ? "nominal" : state.scenario,
       }));

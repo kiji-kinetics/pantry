@@ -18,7 +18,10 @@ import {
   canPrepareWorkcell,
   type PreparedWorkcell,
 } from "./workcell-preparation";
-import { rehearsalFromRecording, rehearsalSettings } from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+import {
+  rehearsalFromRecording,
+  rehearsalSettings,
+} from "@purin-labs/production-simulation/simulator/rehearsal-presets";
 import { applyPlaybackAction, withLiveTime } from "./playback-actions";
 import type { BakeryPlaybackAction } from "@purin-labs/bakery-model/bakery-surface";
 import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
@@ -2294,6 +2297,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     if (
       workspace.kind !== "production" ||
       workspace.production.data.kind !== "ready" ||
+      workspace.production.readOnly.length > 0 ||
       workspace.production.pending.kind !== "none" ||
       workspace.production.rehearsalReview !== null ||
       workspace.production.replacement !== null ||
@@ -2307,11 +2311,33 @@ export default class WorkflowSimulatorRoute extends React.Component<
       this.state.run.layout,
       {
         commit: this.commitBrowserProductionRun.bind(this, generation),
+        reset: this.resetBrowserProductionRun.bind(this, generation),
         progress: this.browserProgress.bind(this, generation),
         finished: this.browserRunFinished.bind(this),
         failed: this.browserFailed.bind(this),
       },
     );
+  }
+  private resetBrowserProductionRun(
+    generation: number,
+    previous: ProductionWorkcells,
+    next: ProductionWorkcells,
+  ): Promise<boolean> {
+    if (!this.mounted) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      this.setState(
+        (state) =>
+          !this.mounted ||
+          generation !== this.browserRunGeneration ||
+          !this.browserProduction.running
+            ? state
+            : applyBakeryWorkspaceAction(
+                { kind: "productionBrowserReset", previous, next },
+                state,
+              ),
+        this.browserProductionCommitted.bind(this, next, resolve),
+      );
+    });
   }
   private async commitBrowserProductionRun(
     generation: number,
