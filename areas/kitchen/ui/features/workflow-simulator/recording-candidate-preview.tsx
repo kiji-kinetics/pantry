@@ -4,7 +4,10 @@ import type {
   PhysicsReplay,
 } from "@purin-labs/bakery-model/bakery-physics";
 import { PlaybackController } from "./playback-controller";
-import type { PlaybackSnapshot, PlaybackUpdate } from "@purin-labs/production-simulation/simulator/playback-state";
+import type {
+  PlaybackSnapshot,
+  PlaybackUpdate,
+} from "@purin-labs/production-simulation/simulator/playback-state";
 import {
   physicsDuration,
   physicsLegAt,
@@ -15,16 +18,30 @@ import type { WorkcellSelection } from "@purin-labs/production-simulation/simula
 import type { RecordedFitEvent } from "./spatial/floor-plan-geometry";
 import "./recording-candidate-preview.css";
 import { assertNever } from "@purin-labs/std";
+import { LiveValue } from "../production-run/shared/live-value";
+import { LiveText } from "../production-run/shared/live";
+import {
+  PlaybackScrubber,
+  PlaybackTimeContext,
+  secondsText,
+} from "./playback-cursor";
 
 type Props = Readonly<{ recording: PhysicsReplay }>;
 type State = Readonly<{
-  time: number;
   playback: "paused" | "playing";
   scene: "loading" | "ready" | "unavailable";
 }>;
 
+/**
+ * A preview of a native recording before a person accepts it. The preview
+ * time is a live value: the scene, the scrubber and the time text follow it
+ * with no React render, and React renders only at play, pause and a change
+ * of the scene status.
+ */
 export class RecordingCandidatePreview extends React.Component<Props, State> {
-  state: State = { time: 0, playback: "paused", scene: "loading" };
+  state: State = { playback: "paused", scene: "loading" };
+  private readonly time = new LiveValue(0);
+  private unsubscribeTime: (() => void) | null = null;
   private readonly host = React.createRef<HTMLDivElement>();
   private readonly playback = new PlaybackController(
     this.snapshot.bind(this),
@@ -45,36 +62,40 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
 
   componentDidMount(): void {
     this.mounted = true;
+    this.unsubscribeTime = this.time.subscribe(this.drawTime.bind(this));
     void this.loadScene();
   }
 
-  componentDidUpdate(previous: Props, previousState: State): void {
+  componentDidUpdate(previous: Props): void {
     if (previous.recording !== this.props.recording) {
       this.playback.stop();
+      this.time.set(0);
       this.setState(
-        { time: 0, playback: "paused", scene: "loading" },
+        { playback: "paused", scene: "loading" },
         this.loadScene.bind(this),
       );
-      return;
     }
-    if (previousState.time !== this.state.time)
-      this.scene?.update({
-        seconds: this.state.time,
-        workcell: { kind: "empty" },
-        layout: null,
-        trays: null,
-      });
   }
 
   componentWillUnmount(): void {
     this.mounted = false;
+    this.unsubscribeTime?.();
     this.playback.stop();
     this.disposeScene();
   }
 
+  private drawTime(): void {
+    this.scene?.update({
+      seconds: this.time.get(),
+      workcell: { kind: "empty" },
+      layout: null,
+      trays: null,
+    });
+  }
+
   private snapshot(): PlaybackSnapshot {
     return {
-      time: this.state.time,
+      time: this.time.get(),
       playback: this.state.playback,
       speed: 1,
       end: physicsDuration(this.props.recording),
@@ -82,20 +103,25 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
   }
 
   private updatePlayback(update: PlaybackUpdate): void {
-    if (this.mounted) this.setState(update);
+    if (!this.mounted) return;
+    this.time.set(update.time);
+    if (update.playback !== this.state.playback)
+      this.setState({ playback: update.playback });
+  }
+
+  /** Stops the preview at a time that a person chose. */
+  private stopAt(time: number): void {
+    this.playback.stop();
+    this.time.set(time);
+    this.setState({ playback: "paused" });
   }
 
   private seek(event: React.ChangeEvent<HTMLInputElement>): void {
-    this.playback.stop();
-    this.setState({
-      time: Number(event.currentTarget.value),
-      playback: "paused",
-    });
+    this.stopAt(Number(event.currentTarget.value));
   }
 
   private restart(): void {
-    this.playback.stop();
-    this.setState({ time: 0, playback: "paused" });
+    this.stopAt(0);
   }
 
   private disposeScene(): void {
@@ -106,12 +132,7 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
   ): void {
     if (!this.mounted) return;
     this.setState({ scene: status === "empty" ? "loading" : status });
-    this.scene?.update({
-      seconds: this.state.time,
-      workcell: { kind: "empty" },
-      layout: null,
-      trays: null,
-    });
+    this.drawTime();
   }
   private async loadScene(): Promise<void> {
     if (this.host.current !== null)
@@ -120,8 +141,7 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
 
   private inspectFinding(event: RecordedFitEvent): void {
     if (!this.mounted || event.recording !== this.props.recording) return;
-    this.playback.stop();
-    this.setState({ time: event.time, playback: "paused" });
+    this.stopAt(event.time);
   }
 
   private pause(): void {
@@ -132,51 +152,55 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
   render(): React.ReactNode {
     const recording = this.props.recording;
     const duration = physicsDuration(recording);
-    const leg = physicsLegAt(recording, this.state.time);
     return (
-      <section
-        className="recording-candidate-preview"
-        aria-label="Unaccepted native recording preview"
-      >
-        <p>
-          Preview only · {outcomeLabel(physicsOutcome(recording))} ·{" "}
-          {duration.toFixed(2)}s recorded
-        </p>
-        <div ref={this.host} className="recording-candidate-scene" />
-        <p role="status">{sceneStatusMessage(this.state.scene)}</p>
-        <div
-          className="recording-candidate-controls"
-          role="group"
-          aria-label="Preview playback"
+      <PlaybackTimeContext.Provider value={this.time}>
+        <section
+          className="recording-candidate-preview"
+          aria-label="Unaccepted native recording preview"
         >
-          <button
-            type="button"
-            disabled={duration <= 0}
-            onClick={this.playback.toggle.bind(this.playback)}
+          <p>
+            Preview only · {outcomeLabel(physicsOutcome(recording))} ·{" "}
+            {duration.toFixed(2)}s recorded
+          </p>
+          <div ref={this.host} className="recording-candidate-scene" />
+          <p role="status">{sceneStatusMessage(this.state.scene)}</p>
+          <div
+            className="recording-candidate-controls"
+            role="group"
+            aria-label="Preview playback"
           >
-            {this.state.playback === "playing"
-              ? "Pause preview"
-              : "Play preview"}
-          </button>
-          <button type="button" onClick={this.restart.bind(this)}>
-            Restart preview
-          </button>
-          <label>
-            Seek within recording preview
-            <input
-              type="range"
-              min={0}
-              max={Math.max(duration, 0.01)}
-              step={0.01}
-              value={this.state.time}
-              onChange={this.seek.bind(this)}
-            />
-          </label>
-        </div>
-        <output aria-live="off">
-          {leg.label} · {this.state.time.toFixed(2)} / {duration.toFixed(2)} s
-        </output>
-      </section>
+            <button
+              type="button"
+              disabled={duration <= 0}
+              onClick={this.playback.toggle.bind(this.playback)}
+            >
+              {this.state.playback === "playing"
+                ? "Pause preview"
+                : "Play preview"}
+            </button>
+            <button type="button" onClick={this.restart.bind(this)}>
+              Restart preview
+            </button>
+            <label>
+              Seek within recording preview
+              <PlaybackScrubber
+                min={0}
+                end={Math.max(duration, 0.01)}
+                step={0.01}
+                onChange={this.seek.bind(this)}
+              />
+            </label>
+          </div>
+          <output aria-live="off">
+            <LiveText
+              source={this.time}
+              text={legLabel.bind(null, recording)}
+            />{" "}
+            · <LiveText source={this.time} text={secondsText} /> /{" "}
+            {duration.toFixed(2)} s
+          </output>
+        </section>
+      </PlaybackTimeContext.Provider>
     );
   }
 }
@@ -208,3 +232,7 @@ function sceneStatusMessage(scene: State["scene"]): string {
 }
 
 function ignoreSceneSelection(_selection: WorkcellSelection): void {}
+
+function legLabel(recording: PhysicsReplay, seconds: number): string {
+  return physicsLegAt(recording, seconds).label;
+}

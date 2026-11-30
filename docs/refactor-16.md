@@ -636,6 +636,28 @@ Done when: the recipe browser journeys pass, a paused scene draws no frame, and
 playback causes no React commit for each frame. The artifact is the count of
 commits and frames before and after.
 
+Two faults stayed after step 13. They were fixed on 2026-11-30:
+
+- **The recording viewer and the recording preview committed to React on each
+  frame.** The recording viewer (Robot rehearsal) and the preview of an unaccepted
+  native recording read the playback time from React state. They now follow the
+  live time, as the production does, and `SimulatorPlayback` has no `coarse()`
+  switch. Each playback action and each capture of the surface for the agent
+  starts from the live time (`withLiveTime` in `playback-actions.ts`). Without
+  it, a pause left React state at the time where the recording started to play,
+  and Next event after the pause went back from 5.9 s to 0.5 s.
+  `verify-playback-render-browser.js` also measures the recording viewer ("Table
+  to rack", 5 s of playback, then 10 s of pause) and checks Next event after the
+  pause. Before the fix: 221 React commits for 83 frames. After the fix: 0
+  commits for 101 frames, no frame in the pause, and Next event goes forward.
+- **"Rehearse this recording" left the production scene "loading".** The
+  workflow preview renders in React StrictMode, so React mounts the production
+  workspace two times. The first unmount freed the scene but kept `sceneMounted`
+  true, so the second mount loaded no scene. `disposeScene()` now clears it too.
+  `verify-recording-rehearsal-browser.js` waits for the scene and fails if it is
+  not ready. Before the fix, the scene did not load in the 240 s wait. After the
+  fix, the journey passed in 10.9 s.
+
 ### Step 14 — A journey index and a wider ratchet (F6, F7)
 
 - `scripts/production-simulation/journeys.json` lists each journey: tier (fast,

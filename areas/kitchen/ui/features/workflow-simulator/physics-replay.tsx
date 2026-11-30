@@ -15,6 +15,12 @@ import React from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
 import { PlaybackToggle } from "./playback-toggle";
+import {
+  PlaybackScrubber,
+  PlaybackTimeContext,
+  PlaybackTimeText,
+} from "./playback-cursor";
+import { Live, LiveText } from "../production-run/shared/live";
 import type { Settings } from "@purin-labs/bakery-model/bakery";
 import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
 import { MAX_RUN_FILE_BYTES } from "@purin-labs/bakery-model/bakery-run-snapshot";
@@ -37,6 +43,7 @@ import {
   recordingReplayStart,
   recordingReplayEnd,
   recordingSampleTime,
+  recordingSampleTimeAt,
   recordingSpeeds,
   prepareRecordingNavigation,
   type RecordingDocument,
@@ -115,8 +122,13 @@ type Example = PhysicsRequest["bakeryTaskId"] | "oven-cycle" | "rack-cycle";
 
 // The recording viewer: open an example or file, watch the recorded motion and
 // rehearse it on the production scheduler. Production and rehearsal runs open
-// in the production workspace.
+// in the production workspace. The scene, the clock, the scrubber and the
+// recorded readouts follow the live playback time; React renders again only
+// when the recorded phase changes, not on each frame.
 export class PhysicsReplay extends React.Component<Props, State> {
+  static contextType = PlaybackTimeContext;
+  declare context: React.ContextType<typeof PlaybackTimeContext>;
+  private unsubscribeTime: (() => void) | null = null;
   get doorInspectionAvailable(): boolean {
     return (
       this.props.workspace.kind === "rehearsal" &&
@@ -162,6 +174,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
 
   componentDidMount(): void {
     this.mounted = true;
+    this.unsubscribeTime = this.context.subscribe(this.drawTime.bind(this));
     if (this.props.view.open) {
       this.heading.current?.focus();
       void this.mountScene();
@@ -208,6 +221,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
 
   componentWillUnmount(): void {
     this.mounted = false;
+    this.unsubscribeTime?.();
     this.importGeneration++;
     this.disposeScene();
     this.sceneHost.dispose();
@@ -248,20 +262,31 @@ export class PhysicsReplay extends React.Component<Props, State> {
 
   private updateScene(): void {
     const document = this.props.view.document;
-    const frame: PhysicsFrame = {
-      seconds: document.kind === "ready" ? recordingSampleTime(document) : 0,
-      workcell: { kind: "empty" },
-      layout: null,
-      trays: null,
-    };
-    this.scene?.update(frame);
-    this.floorPlan?.update(frame);
+    this.drawTime();
     this.sceneHost.setSelection(
       document.kind === "ready" ? document.selection : null,
     );
     this.sceneHost.setDoorPreview(
       document.kind === "ready" ? document.doorPreviewDegrees : null,
     );
+  }
+
+  /** Moves the robot to the live playback time, with no React render. */
+  private drawTime(): void {
+    // The production workspace draws its own scene.
+    if (this.props.workspace.kind === "production") return;
+    const document = this.props.view.document;
+    const frame: PhysicsFrame = {
+      seconds:
+        document.kind === "ready"
+          ? recordingSampleTimeAt(document, this.context.get())
+          : 0,
+      workcell: { kind: "empty" },
+      layout: null,
+      trays: null,
+    };
+    this.scene?.update(frame);
+    this.floorPlan?.update(frame);
   }
 
   private controlDoorPreview(degrees: number | null): void {
@@ -271,7 +296,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
   private selectRecordingResource(selection: WorkcellSelection): void {
     const document = this.props.view.document;
     if (document.kind === "ready")
-      this.navigateRecording(selection, document.replay.time);
+      this.navigateRecording(selection, this.context.get());
   }
 
   private navigateRecording(selection: WorkcellSelection, time: number): void {
@@ -999,9 +1024,12 @@ export class PhysicsReplay extends React.Component<Props, State> {
       <>
         <div className="workflow-playback-controls">
           <div className="workflow-playback-clock">
-            <output aria-label="Recording time" aria-live="off">
-              {formatDuration(replay.time)} / {formatDuration(end)}
-            </output>
+            <PlaybackTimeText
+              as="output"
+              aria-label="Recording time"
+              aria-live="off"
+              text={recordingClockText.bind(null, end)}
+            />
           </div>
           <div
             className="workflow-playback-transport"
@@ -1057,13 +1085,11 @@ export class PhysicsReplay extends React.Component<Props, State> {
         </div>
         <label className="physics-scrubber">
           Recording position
-          <input
-            type="range"
+          <PlaybackScrubber
             min={0}
-            max={end}
+            end={end}
             step={step}
-            value={replay.time}
-            aria-valuetext={`${replay.time.toFixed(2)} seconds`}
+            valueText={recordingValueText}
             disabled={end === 0}
             onChange={this.scrub.bind(this)}
           />
@@ -1076,18 +1102,14 @@ export class PhysicsReplay extends React.Component<Props, State> {
     document: Variant<RecordingDocument, "ready">,
   ): React.ReactNode {
     const replay = document.recording;
-    const leg = physicsLegAt(replay, recordingSampleTime(document));
-    const recording = leg.recording;
-    const sample = samplePhysics(replay, recordingSampleTime(document));
     const end = recordingReplayEnd(document);
+    // The scrubber steps by the timestep of the phase in React state.
+    const step = physicsLegAt(replay, recordingSampleTime(document)).recording
+      .request.timestep;
+    const leg = recordingLegAt.bind(null, document);
     return (
       <footer className="physics-controls">
-        {this.renderTransport(
-          document.replay,
-          document.source,
-          end,
-          recording.request.timestep,
-        )}
+        {this.renderTransport(document.replay, document.source, end, step)}
         <section
           aria-label="Recorded transfers"
           className="physics-transfers-row"
@@ -1097,75 +1119,110 @@ export class PhysicsReplay extends React.Component<Props, State> {
               this.renderRecordedTransfer.bind(this, document),
             )}
           </div>
-          <p className="physics-phase-summary">
-            Current phase: <strong>{leg.label}</strong> · {leg.time.toFixed(2)}{" "}
-            / {physicsDuration(recording).toFixed(2)} s · Recorded phase result:{" "}
-            <span
-              className="physics-outcome-badge"
-              data-outcome={recording.outcome.kind}
-            >
-              {outcomeLabel(recording.outcome)}
-            </span>
-          </p>
+          <Live source={this.context} select={leg} equal={sameLeg}>
+            {this.renderPhase.bind(this, document)}
+          </Live>
         </section>
         {physicsEvidenceVisible() && (
-          <details className="physics-telemetry-drawer">
-            <summary>Events, poses and provenance</summary>
-            <p className="physics-recording-status">
-              <strong>Recording preview</strong> · {replayLabel(replay)} ·
-              Recording result: {outcomeLabel(physicsOutcome(replay))} ·
-              Recorded motion: {recordingSampleTime(document).toFixed(2)} /{" "}
-              {duration(replay).toFixed(2)} s
-            </p>
-            <div className="physics-details">
-              <nav aria-label="Recording events">
-                {physicsEvents(replay).map(this.renderEvent.bind(this))}
-              </nav>
-              <div className="physics-telemetry-grid">
-                <div className="physics-telemetry-card">
-                  <p>
-                    Tray XYZ (m):{" "}
-                    {sample.tray.slice(0, 3).map(formatCoordinate).join(", ")}
-                  </p>
-                  <p>
-                    Arm joints (rad):{" "}
-                    {sample.joints.map(formatCoordinate).join(", ")}
-                  </p>
-                  <p>{outcomeDescription(recording.outcome)}</p>
-                </div>
-                <div className="physics-telemetry-card">
-                  <p>
-                    Run: {recording.request.runId}
-                    <br />
-                    Attempt: {recording.request.attemptId}
-                  </p>
-                  <p>
-                    MuJoCo {recording.provenance.version} ·{" "}
-                    {recording.samples.length} samples
-                    <br />
-                    Model: <code>{recording.provenance.modelHash}</code>
-                  </p>
-                </div>
-                <ul>
-                  {recording.provenance.assumptions.map(renderAssumption)}
-                </ul>
-                <p className="physics-telemetry-note">
-                  Structural validation checks file consistency. Imported
-                  evidence is unauthenticated and is never a physical production
-                  receipt.
-                </p>
-                {replay.kind === "bakery-physics-sequence" && (
-                  <p className="physics-telemetry-note">
-                    Native handoff digest: <code>{replay.handoffDigest}</code>.
-                    Matching boundary poses check visible continuity. This file
-                    cannot authenticate or reconstruct the full native state.
-                  </p>
-                )}
-              </div>
-            </div>
-          </details>
+          <Live source={this.context} select={leg} equal={sameLeg}>
+            {this.renderTelemetry.bind(this, document)}
+          </Live>
         )}
       </footer>
+    );
+  }
+
+  /** The recorded phase; React renders it again only at a phase change. */
+  private renderPhase(
+    document: Variant<RecordingDocument, "ready">,
+    leg: RecordingLeg,
+  ): React.ReactNode {
+    return (
+      <p className="physics-phase-summary">
+        Current phase: <strong>{leg.label}</strong> ·{" "}
+        <LiveText
+          source={this.context}
+          text={legTimeText.bind(null, document)}
+        />{" "}
+        / {physicsDuration(leg.recording).toFixed(2)} s · Recorded phase result:{" "}
+        <span
+          className="physics-outcome-badge"
+          data-outcome={leg.recording.outcome.kind}
+        >
+          {outcomeLabel(leg.recording.outcome)}
+        </span>
+      </p>
+    );
+  }
+
+  private renderTelemetry(
+    document: Variant<RecordingDocument, "ready">,
+    leg: RecordingLeg,
+  ): React.ReactNode {
+    const replay = document.recording;
+    const recording = leg.recording;
+    return (
+      <details className="physics-telemetry-drawer">
+        <summary>Events, poses and provenance</summary>
+        <p className="physics-recording-status">
+          <strong>Recording preview</strong> · {replayLabel(replay)} · Recording
+          result: {outcomeLabel(physicsOutcome(replay))} · Recorded motion:{" "}
+          <LiveText
+            source={this.context}
+            text={motionText.bind(null, document)}
+          />{" "}
+          / {duration(replay).toFixed(2)} s
+        </p>
+        <div className="physics-details">
+          <nav aria-label="Recording events">
+            {physicsEvents(replay).map(this.renderEvent.bind(this))}
+          </nav>
+          <div className="physics-telemetry-grid">
+            <div className="physics-telemetry-card">
+              <p>
+                Tray XYZ (m):{" "}
+                <LiveText
+                  source={this.context}
+                  text={trayText.bind(null, document)}
+                />
+              </p>
+              <p>
+                Arm joints (rad):{" "}
+                <LiveText
+                  source={this.context}
+                  text={jointsText.bind(null, document)}
+                />
+              </p>
+              <p>{outcomeDescription(recording.outcome)}</p>
+            </div>
+            <div className="physics-telemetry-card">
+              <p>
+                Run: {recording.request.runId}
+                <br />
+                Attempt: {recording.request.attemptId}
+              </p>
+              <p>
+                MuJoCo {recording.provenance.version} ·{" "}
+                {recording.samples.length} samples
+                <br />
+                Model: <code>{recording.provenance.modelHash}</code>
+              </p>
+            </div>
+            <ul>{recording.provenance.assumptions.map(renderAssumption)}</ul>
+            <p className="physics-telemetry-note">
+              Structural validation checks file consistency. Imported evidence
+              is unauthenticated and is never a physical production receipt.
+            </p>
+            {replay.kind === "bakery-physics-sequence" && (
+              <p className="physics-telemetry-note">
+                Native handoff digest: <code>{replay.handoffDigest}</code>.
+                Matching boundary poses check visible continuity. This file
+                cannot authenticate or reconstruct the full native state.
+              </p>
+            )}
+          </div>
+        </div>
+      </details>
     );
   }
 
@@ -1205,6 +1262,73 @@ export class PhysicsReplay extends React.Component<Props, State> {
       </button>
     );
   }
+}
+
+type RecordingLeg = ReturnType<typeof physicsLegAt>;
+
+/** The recorded phase at a playback time. */
+function recordingLegAt(
+  document: Variant<RecordingDocument, "ready">,
+  time: number,
+): RecordingLeg {
+  return physicsLegAt(
+    document.recording,
+    recordingSampleTimeAt(document, time),
+  );
+}
+
+/** Two times in one phase: the phase readout keeps its render. */
+function sameLeg(a: RecordingLeg, b: RecordingLeg): boolean {
+  return a.recording === b.recording && a.label === b.label;
+}
+
+function legTimeText(
+  document: Variant<RecordingDocument, "ready">,
+  time: number,
+): string {
+  return recordingLegAt(document, time).time.toFixed(2);
+}
+
+function motionText(
+  document: Variant<RecordingDocument, "ready">,
+  time: number,
+): string {
+  return recordingSampleTimeAt(document, time).toFixed(2);
+}
+
+function recordedSample(
+  document: Variant<RecordingDocument, "ready">,
+  time: number,
+): ReturnType<typeof samplePhysics> {
+  return samplePhysics(
+    document.recording,
+    recordingSampleTimeAt(document, time),
+  );
+}
+
+function trayText(
+  document: Variant<RecordingDocument, "ready">,
+  time: number,
+): string {
+  return recordedSample(document, time)
+    .tray.slice(0, 3)
+    .map(formatCoordinate)
+    .join(", ");
+}
+
+function jointsText(
+  document: Variant<RecordingDocument, "ready">,
+  time: number,
+): string {
+  return recordedSample(document, time).joints.map(formatCoordinate).join(", ");
+}
+
+function recordingClockText(end: number, seconds: number): string {
+  return `${formatDuration(seconds)} / ${formatDuration(end)}`;
+}
+
+function recordingValueText(seconds: number): string {
+  return `${seconds.toFixed(2)} seconds`;
 }
 
 function renderSpeed(
