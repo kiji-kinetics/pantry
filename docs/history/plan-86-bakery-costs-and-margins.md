@@ -307,7 +307,10 @@ consumption tax.
 Status: **in production since 2026-11-30 10:26 UTC** (`pantry` `74a1fd46`, a narrow
 release). KIT-04 describes it. The Google Sheets API of the OAuth project
 `purin-pantry` (item 5) is on (checked 2026-11-30 with `gcloud services list`).
-Not yet run in production: a Create, Push or Pull against a real Sheet.
+Production proof, 2026-11-30 11:49 UTC, Purin workspace: **Create a Google Sheet**
+made and linked "Purin Pantry — Financial Projections" and pushed the saved model;
+**Pull to draft** read it back ("The Google Sheet matches the saved model", the
+draft unchanged). The `pantry` Worker logged no error or warning.
 
 1. **What the operator gets.** An Organisation with an active `google_drive`
    (`drive.file`) connection creates a live 6-tab Google Sheet (`Assumptions`, `Menu`,
