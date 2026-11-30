@@ -95,6 +95,13 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* A link that no feature styles has the theme's link colour, also after a
+   visit, and not the browser's blue and purple. */
+:where(a) {
+  color: var(--pantry-link);
+  text-underline-offset: 3px;
+}
+
 button:not(:where(.pantry-select-trigger)) {
   transition:
     background-color var(--pantry-motion-fast) ease,
@@ -1196,10 +1203,15 @@ h2 {
   padding-top: 0;
 }
 
-.portal-main:is([data-page="overview"], [data-page="integrations"])
-  > .portal-main-inner {
+.portal-main[data-page="overview"] > .portal-main-inner {
   max-width: 1040px;
   margin-inline: auto;
+}
+
+/* The Settings pages share one column from the page edge, so the title and
+   the tabs stay in place from tab to tab. */
+.portal-main[data-entry="settings"] > .portal-main-inner {
+  max-width: 1096px;
 }
 
 /* Title and its description stack, so the description reads as a subtitle
@@ -1241,6 +1253,14 @@ h2 {
 .portal-band {
   padding: 34px 0 40px;
   border-top: 1px solid var(--border);
+}
+
+/* The first band of a page sits under the page head with no rule: the head
+   already ends the title, the tabs and the description. */
+.portal-main-inner > .portal-heading + .portal-band,
+.portal-main-inner > .portal-heading + * > .portal-band:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .portal-band h2 {
@@ -1622,6 +1642,12 @@ h2 {
 
 .inline-form label {
   flex: 1 1 300px;
+}
+
+/* The note of a form has its own line under the fields, at every width. */
+.inline-form > .notice-text {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .inline-form input,

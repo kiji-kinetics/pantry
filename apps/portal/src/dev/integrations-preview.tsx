@@ -1570,6 +1570,7 @@ function PreviewApp(): React.ReactNode {
     >
       <main
         className="portal-main"
+        data-entry="settings"
         style={{ padding: "24px", minHeight: "100vh" }}
       >
         <div className="portal-main-inner">

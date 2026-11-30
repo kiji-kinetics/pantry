@@ -188,7 +188,7 @@
 .checkout-profile-detail-header {
   align-items: flex-start;
   padding: 22px 24px;
-  border-block-end: 1px solid var(--hairline);
+  border-block-end: 1px solid var(--border);
 }
 
 .checkout-profile-title-line {
@@ -287,7 +287,7 @@
 .checkout-profile-review {
   margin: 0 24px 24px;
   padding-block-start: 20px;
-  border-block-start: 1px solid var(--hairline);
+  border-block-start: 1px solid var(--border);
   scroll-margin-block-start: var(--pantry-space-4);
 }
 

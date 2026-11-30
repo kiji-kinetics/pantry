@@ -11,6 +11,7 @@ import { Link, Outlet, useLocation } from "react-router";
 import { Toaster } from "sonner";
 
 import {
+  workspaceNavigationEntry,
   workspacePageDescriptor,
   workspacePagePath,
   type WorkspaceDetailPage,
@@ -328,6 +329,11 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
             className="portal-main"
             id="portal-content"
             data-page={props.sidebar.activePage}
+            data-entry={
+              props.sidebar.activePage === null
+                ? undefined
+                : workspaceNavigationEntry(props.sidebar.activePage)?.id
+            }
             tabIndex={-1}
           >
             <div className="portal-main-inner">{props.children}</div>
