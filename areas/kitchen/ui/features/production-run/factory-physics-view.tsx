@@ -20,6 +20,7 @@ import {
 } from "./morning-shift-appliances";
 import {
   BAKERY_FLOOR_PLANS,
+  BAKERY_FLOOR_PLAN_ORDER,
   type BakeryFloorPlanId,
 } from "@purin-labs/production-simulation/floor/bakery-room";
 import { rotateApplianceWithCollisions } from "../workflow-simulator/bakery-appliance-layout";
@@ -537,15 +538,7 @@ export class FactoryPhysicsView extends React.Component<
           <SegmentedControl
             ariaLabel="Floor plan model"
             value={this.state.floorPlan}
-            options={(
-              [
-                "reference",
-                "kinshicho-6992842011",
-                "asakusabashi-t101940",
-                "machiya-sun-reve",
-                "hongo-8257562",
-              ] as const
-            ).map((id) => ({
+            options={BAKERY_FLOOR_PLAN_ORDER.map((id) => ({
               value: id,
               label: BAKERY_FLOOR_PLANS[id].shortLabel,
               onSelect: this.chooseFloorPlan.bind(this, id),

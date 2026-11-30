@@ -456,18 +456,16 @@ export function createFloorPlanShell(
   }
 
   // 7b. Exterior street-front sidewalk apron, granite curb, welcome mat & planters
-  if (spec.id !== "reference") {
-    root.add(
-      buildExteriorStorefrontThreshold(
-        spec,
-        textures,
-        plinthMat,
-        brassMat,
-        wainscotMat,
-        ceramicMat,
-      ),
-    );
-  }
+  root.add(
+    buildExteriorStorefrontThreshold(
+      spec,
+      textures,
+      plinthMat,
+      brassMat,
+      wainscotMat,
+      ceramicMat,
+    ),
+  );
 
   // 8. Overhead lighting fixtures & stainless canopy ventilation hood
   const overhead = buildOverheadLightingAndHood(

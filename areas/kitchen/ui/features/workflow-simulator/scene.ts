@@ -2,7 +2,6 @@ import type { StrictUnion } from "@purin-labs/type-utils";
 import type { FloorPlanOpening } from "@purin-labs/production-simulation/floor/openings";
 import { pickFloorPlanOpening } from "./spatial/floor-plan-openings-3d";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
-import { createBakeryGrid, updateBakeryGrid } from "./spatial/bakery-grid";
 import {
   buildArticulatedCustomerVisitor,
   buildArticulatedHumanWorker,
@@ -38,7 +37,7 @@ import {
   type BakeryLightingRig,
 } from "./spatial/scene-lighting";
 import { FloorPlan } from "./spatial/floor-plan";
-import { bakeryRoom, type BakeryFloorPlanId } from "@purin-labs/production-simulation/floor/bakery-room";
+import type { BakeryFloorPlanId } from "@purin-labs/production-simulation/floor/bakery-room";
 import {
   getApplianceHandoffPoint,
   getApplianceLocalHandoffPoint,
@@ -187,14 +186,6 @@ export class BakeryScene {
   private readonly observer: ResizeObserver;
   private readonly motionObserver: MutationObserver;
   private readonly themeObserver: MutationObserver;
-  private readonly floor: THREE.Mesh<
-    THREE.BoxGeometry,
-    THREE.MeshStandardMaterial
-  >;
-  private readonly wall: THREE.Mesh<
-    THREE.BoxGeometry,
-    THREE.MeshStandardMaterial
-  >;
   private customFloorShell: FloorPlanShell | null = null;
   private readonly unsubscribeFloorPlan: () => void;
   private readonly unsubscribePlacements: () => void;
@@ -207,7 +198,6 @@ export class BakeryScene {
   );
   private readonly rotationGizmo = buildRotationGizmo3D();
   private gesture: SceneGesture = { kind: "idle" };
-  private readonly grid = createBakeryGrid();
   private readonly floorPlan: FloorPlan<Selection>;
   private readonly stationModels = new Map<StationId, THREE.Group>();
   private readonly stationContactShadows = new Map<StationId, THREE.Group>();
@@ -417,20 +407,6 @@ export class BakeryScene {
       this.scene,
       this.camera,
     );
-    this.floor = this.box(
-      [bakeryRoom.width, 0.1, bakeryRoom.depth],
-      [0, -0.05, 0],
-      "#d4dac9",
-    );
-    this.wall = this.box(
-      [
-        bakeryRoom.width,
-        bakeryRoom.rearWallHeight,
-        bakeryRoom.rearWallThickness,
-      ],
-      [0, bakeryRoom.rearWallHeight / 2, -bakeryRoom.depth / 2],
-      "#f1ecdc",
-    );
     for (const item of stations) {
       const label = sceneLabel(item.label);
       label.position.set(item.position[0], 2.1, item.position[2]);
@@ -469,7 +445,6 @@ export class BakeryScene {
         this.render();
       },
     );
-    this.scene.add(this.grid);
     for (let i = 0; i < 6; i++) {
       const marker = buildBatchTrayVisual(paletteColor(i));
       this.scene.add(marker.root);
@@ -1167,7 +1142,7 @@ export class BakeryScene {
       });
       if (this.selectedStation(id)) selected.push(id);
     }
-    if (planId !== "reference" && getStoreInteriorDesign().showFurnishings) {
+    if (getStoreInteriorDesign().showFurnishings) {
       for (const [decorIndex, decorId] of STORE_DECOR_IDS.entries()) {
         const pose = floorPlanWorkspace.getPose(planId, decorId);
         const fp = APPLIANCE_FOOTPRINTS[decorId];
@@ -1225,31 +1200,13 @@ export class BakeryScene {
     this.cameraMoved = moved;
     this.view?.({ kind: "camera", moved });
   }
-  private box(
-    size: readonly [number, number, number],
-    position: readonly [number, number, number],
-    color: string,
-  ): THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial> {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(...size),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.7 }),
-    );
-    mesh.position.set(...position);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
-    return mesh;
-  }
   private motionChanged(): void {
     this.update(this.frame);
   }
   private themeChanged(): void {
     if (this.life === "disposed") return;
     const dark = document.documentElement.dataset.portalTheme === "dark";
-    this.floor.material.color.set(dark ? "#343b35" : "#d4dac9");
-    this.wall.material.color.set(dark ? "#474a43" : "#f1ecdc");
     this.lighting.setDarkTheme(dark);
-    updateBakeryGrid(this.grid, dark);
     this.render();
   }
   private selectedStation(id: StationId): boolean {
@@ -1796,22 +1753,13 @@ export class BakeryScene {
       this.customFloorShell.dispose();
       this.customFloorShell = null;
     }
-    this.lighting.setExteriorPlaneY(id === "reference" ? -0.102 : -0.092);
-    if (id === "reference") {
-      this.floor.visible = true;
-      this.wall.visible = true;
-      this.grid.visible = true;
-    } else {
-      this.floor.visible = false;
-      this.wall.visible = false;
-      this.grid.visible = false;
-      this.customFloorShell = createFloorPlanShell(
-        id,
-        "bake",
-        floorPlanWorkspace,
-      );
-      this.scene.add(this.customFloorShell.root);
-    }
+    this.lighting.setExteriorPlaneY(-0.092);
+    this.customFloorShell = createFloorPlanShell(
+      id,
+      "bake",
+      floorPlanWorkspace,
+    );
+    this.scene.add(this.customFloorShell.root);
     this.syncStationPlacements(id);
   }
   private syncStationPlacements(planId: BakeryFloorPlanId): void {

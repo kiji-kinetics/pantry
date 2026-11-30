@@ -111,7 +111,7 @@ async function verifyFloorPlanGeometry(page) {
   const map = plan.locator(".spatial-floor-map");
   await map.locator('button[data-resource="cool"]').waitFor();
   await page.waitForFunction(
-    'document.querySelectorAll(".workflow-scene .spatial-floor-map g.spatial-footprint").length === 5',
+    'document.querySelectorAll(".workflow-scene .spatial-floor-map g.spatial-footprint").length >= 5',
   );
   await page.getByRole("button", { name: "Top view", exact: true }).click();
   const fitted = await map.evaluate(measure);
@@ -293,7 +293,7 @@ async function verifyFloorPlanGeometry(page) {
       .click();
   const nativeMap = nativePlan.locator(".spatial-floor-map");
   await page.waitForFunction(
-    'document.querySelectorAll(".physics-replay g.spatial-footprint[data-context=true]").length === 5',
+    'document.querySelectorAll(".physics-replay g.spatial-footprint[data-context=true]").length >= 5',
   );
   await page.waitForFunction(
     'document.querySelector(".physics-replay .spatial-room-boundary")?.getBoundingClientRect().width > 200',

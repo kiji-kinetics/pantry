@@ -1343,7 +1343,7 @@ export function buildExteriorStorefrontThreshold(
     spec.windows.some((w) => Math.abs(w.z0 - frontZ) < 0.3);
 
   if (!hasSouthOpening) {
-    // Basement / north-foyer entrance (e.g. HP Hongo B1F): street apron sits outside
+    // Basement / north-foyer entrance: street apron sits outside
     // the north-east foyer wall while the welcome mat and menu board sit in the B1F foyer.
     const foyerDoor =
       spec.doors.find(

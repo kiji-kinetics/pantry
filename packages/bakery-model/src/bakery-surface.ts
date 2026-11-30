@@ -7,10 +7,13 @@ export {
   type BakeryProductionTarget,
 } from "./bakery-persistent-surface.ts";
 export {
+  BAKERY_FLOOR_PLAN_ORDER,
+  floorPlanId,
   isBakeryFloorPlanResetAction,
   normalizeYawDegrees,
   parseBakeryStoreInteriorAction,
   quarterTurnDegrees,
+  type BakeryFloorPlanId,
   type BakeryFloorPlanResetAction,
   type BakeryStoreInteriorAction,
   type BakerySurfaceEquipment,

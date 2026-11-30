@@ -1,6 +1,6 @@
 import { floorPlanWorkspace } from "../floor-plan-workspace";
 import * as THREE from "three";
-import { bakeryRoom, type BakeryFloorPlanId } from "@purin-labs/production-simulation/floor/bakery-room";
+import type { BakeryFloorPlanId } from "@purin-labs/production-simulation/floor/bakery-room";
 
 import type { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import type { StationId } from "@purin-labs/bakery-model/bakery";
@@ -30,8 +30,6 @@ export class RehearsalBakery {
   readonly root = new THREE.Group();
   readonly labels = new Map<StationId, CSS2DObject>();
   private readonly objects = new Map<StationId, THREE.Group>();
-  private readonly referenceFloor: THREE.Mesh;
-  private readonly referenceWall: THREE.Mesh;
   private customShell: FloorPlanShell | null = null;
   private readonly unsubscribeFloorPlan: () => void;
   private readonly unsubscribePlacements: () => void;
@@ -40,28 +38,6 @@ export class RehearsalBakery {
   private disposed = false;
 
   constructor(private readonly onChange?: () => void) {
-    this.referenceFloor = new THREE.Mesh(
-      new THREE.BoxGeometry(bakeryRoom.width, 0.1, bakeryRoom.depth),
-      new THREE.MeshStandardMaterial({ color: "#d4dac9", roughness: 0.7 }),
-    );
-    this.referenceFloor.position.y = -0.06;
-    this.referenceFloor.receiveShadow = true;
-    this.referenceWall = new THREE.Mesh(
-      new THREE.BoxGeometry(
-        bakeryRoom.width,
-        bakeryRoom.rearWallHeight,
-        bakeryRoom.rearWallThickness,
-      ),
-      new THREE.MeshStandardMaterial({ color: "#f1ecdc", roughness: 0.7 }),
-    );
-    this.referenceWall.position.set(
-      0,
-      bakeryRoom.rearWallHeight / 2,
-      -bakeryRoom.depth / 2,
-    );
-    this.referenceWall.castShadow = true;
-    this.referenceWall.receiveShadow = true;
-    this.root.add(this.referenceFloor, this.referenceWall);
     for (const station of stations) {
       const label = sceneLabel(`${station.label}\nBakery context`);
       label.position.set(station.position[0], 2.1, station.position[2]);
@@ -95,15 +71,8 @@ export class RehearsalBakery {
       this.customShell.dispose();
       this.customShell = null;
     }
-    if (id === "reference") {
-      this.referenceFloor.visible = true;
-      this.referenceWall.visible = true;
-    } else {
-      this.referenceFloor.visible = false;
-      this.referenceWall.visible = false;
-      this.customShell = createFloorPlanShell(id, "bake", floorPlanWorkspace);
-      this.root.add(this.customShell.root);
-    }
+    this.customShell = createFloorPlanShell(id, "bake", floorPlanWorkspace);
+    this.root.add(this.customShell.root);
     this.syncStationPlacements(id);
   }
 
@@ -170,7 +139,7 @@ export class RehearsalBakery {
       });
     }
     const planId = floorPlanWorkspace.getActivePlan();
-    if (planId !== "reference" && getStoreInteriorDesign().showFurnishings) {
+    if (getStoreInteriorDesign().showFurnishings) {
       for (const decorId of STORE_DECOR_IDS) {
         const pose = floorPlanWorkspace.getPose(planId, decorId);
         const fp = APPLIANCE_FOOTPRINTS[decorId];

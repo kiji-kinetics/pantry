@@ -622,81 +622,19 @@ async function verifyStoreLayoutBrowser(page) {
     );
   }
   await page.screenshot({ path: `${evidence}/machiya-sun-reve.png` });
-  await selectStoreRoom(page, "Hongo 8257562");
-  for (const hongoDoorId of ["door:door-front-entry", "door:door-foyer-subleaf"]) {
-    const hongoDoorEl = map.locator(`[data-opening="${hongoDoorId}"]`);
-    await hongoDoorEl.focus();
-    await hongoDoorEl.press("Enter");
-    await page.waitForFunction(
-      `(${readOpening.toString()})("${hongoDoorId}").progress === 1`,
-      null,
-      { polling: "raf" },
-    );
-    assertOpeningMatches(await page.evaluate(readOpening, hongoDoorId));
-  }
-  const hongoCheck = await page.evaluate(() => {
-    const { workspace, layout, plans } = window.storeLayoutProbe;
-    const spec = plans["hongo-8257562"];
-    const activePlan = workspace.getActivePlan();
-    const blockedCount = document.querySelectorAll(
-      '.spatial-floor-map [data-state="blocked"]',
-    ).length;
-    const uncheckedCount = document.querySelectorAll(
-      '.spatial-floor-map [data-state="unchecked"]',
-    ).length;
-    const svgStairCount = document.querySelectorAll(
-      ".spatial-floor-map [data-stair]",
-    ).length;
-    const stairDrag = layout.moveApplianceWithCollisions(
-      "hongo-8257562",
-      "pack",
-      -1.25,
-      -1.95,
-      ["stage", "portion", "bake", "cool", "pack", "robot-cell"],
-    );
-    const packAfterStairAttempt = workspace.getPose("hongo-8257562", "pack");
-    workspace.resetPlacements("hongo-8257562");
-    const customerPts = layout.getStorefrontCustomerPoints("hongo-8257562");
-    const walkLegs = layout.getLiveStationWalkLegs("hongo-8257562");
-    return {
-      activePlan,
-      areaSqm: spec.areaSqm,
-      voidCount: spec.voids?.length ?? 0,
-      stairCount: spec.stairs?.length ?? 0,
-      svgStairCount,
-      blockedCount,
-      uncheckedCount,
-      stairDragKind: stairDrag.kind,
-      packClampedZ: packAfterStairAttempt.z,
-      doorThresholdZ: customerPts.doorThreshold[1],
-      walkLegs: walkLegs.map((leg) => ({
-        from: leg.from,
-        to: leg.to,
-        distanceMeters: leg.distanceMeters,
-        walkSeconds: leg.walkSeconds,
-      })),
-    };
-  });
+  await page.getByRole("button", { name: /^Floor plan room:/ }).click();
+  await page.screenshot({ path: `${evidence}/room-menu.png` });
+  const roomMenuLabels = await page
+    .getByRole("menuitemradio")
+    .allTextContents();
   if (
-    hongoCheck.activePlan !== "hongo-8257562" ||
-    hongoCheck.areaSqm !== 30.1 ||
-    hongoCheck.voidCount !== 1 ||
-    hongoCheck.stairCount !== 1 ||
-    hongoCheck.svgStairCount !== 1 ||
-    hongoCheck.blockedCount !== 0 ||
-    hongoCheck.uncheckedCount !== 0 ||
-    hongoCheck.packClampedZ < -1.15 ||
-    hongoCheck.doorThresholdZ < -1.35 ||
-    hongoCheck.walkLegs.length !== 4 ||
-    hongoCheck.walkLegs.some((leg) => leg.distanceMeters <= 0)
+    roomMenuLabels.some((label) => /Hongo|Reference/i.test(label)) ||
+    roomMenuLabels.length !== 3
   ) {
     throw new Error(
-      `Hongo 8257562 layout, stair collision or walk routing failed: ${JSON.stringify(hongoCheck)}`,
+      `Unexpected floor plan room menu options: ${JSON.stringify(roomMenuLabels)}`,
     );
   }
-  await page.screenshot({ path: `${evidence}/hongo-8257562.png` });
-  await page.getByRole("button", { name: /^Floor plan room:/ }).click();
-  await page.screenshot({ path: `${evidence}/hongo-room-menu.png` });
   await page.getByRole("menuitemradio", { name: /Asakusabashi/ }).click();
   assertOpeningMatches(await page.evaluate(readOpening, doorId));
   const retained = await page.evaluate(readAppliance, "bake");
@@ -949,7 +887,7 @@ async function verifyStoreLayoutBrowser(page) {
     storageAndSurfaceCheck,
     kinshichoCheck,
     machiyaCheck,
-    hongoCheck,
+    roomMenuLabels,
     doorWalkRoutes: {
       closedCorridorRoute,
       openCorridorRoute,

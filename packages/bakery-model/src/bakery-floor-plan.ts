@@ -366,15 +366,18 @@ export function floorPlanCoordinateMm(value: unknown): value is number {
   );
 }
 
-const FLOOR_PLAN_IDS: ReadonlySet<unknown> = new Set([
+export const BAKERY_FLOOR_PLAN_ORDER = [
   "asakusabashi-t101940",
   "kinshicho-6992842011",
   "machiya-sun-reve",
-  "hongo-8257562",
-  "reference",
-]);
+] as const;
 
-export const floorPlanId = (v: unknown): v is string => FLOOR_PLAN_IDS.has(v);
+export type BakeryFloorPlanId = (typeof BAKERY_FLOOR_PLAN_ORDER)[number];
+
+const FLOOR_PLAN_IDS: ReadonlySet<unknown> = new Set(BAKERY_FLOOR_PLAN_ORDER);
+
+export const floorPlanId = (v: unknown): v is BakeryFloorPlanId =>
+  FLOOR_PLAN_IDS.has(v);
 
 function sameEquipmentId(id: string, item: BakerySurfaceEquipment): boolean {
   return item.id === id;

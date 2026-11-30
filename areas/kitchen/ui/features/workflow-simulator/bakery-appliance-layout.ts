@@ -276,7 +276,7 @@ export function getOutfittedFactoryStations(
 
 function roomBoundsFor(planId: BakeryFloorPlanId): Box2D {
   const spec = BAKERY_FLOOR_PLANS[planId];
-  const inset = planId === "reference" ? 0.08 : 0.1;
+  const inset = 0.1;
   return {
     x0: -spec.width / 2 + inset,
     z0: -spec.depth / 2 + inset,
@@ -493,16 +493,6 @@ const WORKER_READY_SLOTS: Readonly<
     [-0.25, 0.35],
     [0.48, 1.98],
   ],
-  "hongo-8257562": [
-    [-0.45, 0.55],
-    [-0.25, 1.75],
-    [0.42, 0.58],
-  ],
-  reference: [
-    [-2.5, 0.45],
-    [-1.6, 0.45],
-    [-0.7, 0.45],
-  ],
 };
 
 /**
@@ -534,7 +524,7 @@ function getWorkerRoomBoundsAndObstacles(
   activeApplianceIds: readonly ApplianceId[],
 ): Readonly<{ roomBounds: Box2D; obstacles: readonly Box2D[] }> {
   const spec = BAKERY_FLOOR_PLANS[planId];
-  const wallInset = planId === "reference" ? 0.08 : 0.1;
+  const wallInset = 0.1;
   const roomBounds: Box2D = {
     x0: -spec.width / 2 + wallInset,
     z0: -spec.depth / 2 + wallInset,
@@ -638,23 +628,6 @@ const ROOM_PASSAGE_WAYPOINTS: Readonly<
     [-0.15, 1.98],
     [-0.82, 1.98],
   ],
-  "hongo-8257562": [
-    [1.12, -1.88],
-    [0.12, -1.88],
-    [0.08, -2.56],
-    [1.06, -0.92],
-    [-0.35, -0.58],
-    [-0.2, 0.58],
-    [0.45, 0.58],
-    [-0.2, 1.75],
-    [0.45, 1.75],
-    [-0.2, 2.75],
-  ],
-  reference: [
-    [-1.5, 0.1],
-    [0, 0.1],
-    [1.5, 0.1],
-  ],
 };
 
 const walkPolylineCache = new Map<
@@ -711,13 +684,8 @@ function computeRoomWalkPolyline(
 
   const spec = BAKERY_FLOOR_PLANS[planId];
   const rawCandidates: (readonly [number, number])[] = [
-    [
-      planId === "reference"
-        ? (startPt[0] + endPt[0]) * 0.5
-        : (startPt[0] + endPt[0]) * 0.25,
-      planId === "reference" ? 0.1 : 0.35,
-    ],
-    [0, planId === "reference" ? 0.1 : 0.35],
+    [(startPt[0] + endPt[0]) * 0.25, 0.35],
+    [0, 0.35],
     ...ROOM_PASSAGE_WAYPOINTS[planId],
   ];
 

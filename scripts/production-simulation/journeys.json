@@ -1350,7 +1350,7 @@
       "owner": "Plan 42D",
       "run": {
         "tool": "browser",
-        "url": "/workflow-preview.html?floorPlan=reference"
+        "url": "/workflow-preview.html"
       },
       "status": "passes",
       "lastRun": {

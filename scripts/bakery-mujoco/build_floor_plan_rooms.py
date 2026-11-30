@@ -22,7 +22,6 @@ PLAN_PRESET_MAP = {
     "asakusabashi-t101940": "kuramae-artisan",
     "kinshicho-6992842011": "noix-parisien",
     "machiya-sun-reve": "kuramae-artisan",
-    "hongo-8257562": "kiyosumi-minimal",
 }
 
 WALL_PALETTES = {
@@ -110,7 +109,6 @@ import { splitWallByWindows } from './packages/production-simulation/src/floor/a
 import { STORE_INTERIOR_PRESETS } from './apps/portal/src/features/workflow-simulator/store-interior-design.ts';
 const plans = [];
 for (const id of BAKERY_FLOOR_PLAN_ORDER) {
-  if (id === 'reference') continue;
   const spec = BAKERY_FLOOR_PLANS[id];
   const wallSegments = [];
   for (const wall of spec.walls) {

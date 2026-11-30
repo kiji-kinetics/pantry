@@ -1,6 +1,8 @@
 import { textLimit } from "@purin-labs/contract-schema";
 import { parseBakeryProductionControl } from "@purin-labs/bakery-model/bakery-surface";
 import {
+  BAKERY_FLOOR_PLAN_ORDER,
+  floorPlanId,
   isBakeryFloorPlanResetAction,
   normalizeYawDegrees,
   parseBakeryFileAction,
@@ -1712,19 +1714,13 @@ const surfaceSelectFloorPlan = defineKitchenTool({
   modelOnly: true,
   name: "bakery_surface_select_floor_plan",
   description:
-    "Switch the active room floor plan in the attached Kitchen shift ('asakusabashi-t101940', 'kinshicho-6992842011', 'machiya-sun-reve', 'hongo-8257562' or 'reference'). Walk times and the shift schedule recalculate for the selected room.",
+    "Switch the active room floor plan in the attached Kitchen shift ('asakusabashi-t101940', 'kinshicho-6992842011' or 'machiya-sun-reve'). Walk times and the shift schedule recalculate for the selected room.",
   input: jsonSchema({
     type: "object",
     properties: {
       floorPlan: {
         type: "string",
-        enum: [
-          "asakusabashi-t101940",
-          "kinshicho-6992842011",
-          "machiya-sun-reve",
-          "hongo-8257562",
-          "reference",
-        ],
+        enum: [...BAKERY_FLOOR_PLAN_ORDER],
       },
     },
     required: ["floorPlan"],
@@ -2457,14 +2453,7 @@ function parseBakerySurfaceToolRequest(
   if (name === "bakery_surface_select_floor_plan") {
     if (
       !hasExactKeys(input, ["floorPlan"]) ||
-      typeof input.floorPlan !== "string" ||
-      ![
-        "asakusabashi-t101940",
-        "kinshicho-6992842011",
-        "machiya-sun-reve",
-        "hongo-8257562",
-        "reference",
-      ].includes(input.floorPlan)
+      !floorPlanId(input.floorPlan)
     ) {
       throw new TypeError("Kitchen floor plan selection is invalid");
     }
