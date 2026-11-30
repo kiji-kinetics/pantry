@@ -77,11 +77,12 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   engine passes the buyer's payer details to KOMOJU on the first start and keeps none.
   It refuses a method before any provider call when the binding does not take it, when
   a payer field is missing, or when the method waits for the buyer and the pickup is
-  ready in less than a day. Each refusal leaves the checkout quoted, so a card still
+  ready before the end of tomorrow in Japan. Each refusal leaves the checkout quoted, so a card still
   works.
 - **Payments that wait.** A konbini voucher, a bank transfer or Pay-easy keeps the
   checkout `payment_pending` and its stock holds until KOMOJU's deadline: the smaller of
-  the account's days (1 to 30, default 3) and the whole days until the pickup is ready.
+  the account's days (1 to 30, default 3) and the whole days from the end of today in
+  Japan to the pickup (KOMOJU can end a voucher at the end of a day).
   The attempt is `processing` until one hour after the deadline. When KOMOJU reports the
   money (its signed webhook, or the alarm's read at the deadline), the engine places
   the order, also before `reconcileAfter`. With no money, the alarm declines the attempt
@@ -135,7 +136,7 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 | Provider | How it connects                                                                                                                                                                                                    | Account states                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | Stripe   | Stripe Connect through the Integrations page, or Stripe hosted onboarding (Accounts v2) through the engine. The engine links the account under `payment_binding_primary_online`                                    | `onboarding`, `active` (charges enabled), `restricted` (details sent, no charges) |
-| KOMOJU   | The merchant's own keys through `PUT …/payment-accounts/komoju` of the engine (no Portal page yet). The engine seals the secret key and the webhook secret, and answers the webhook URL for KOMOJU's dashboard | A connected account is `active` |
+| KOMOJU   | The merchant's own keys through `PUT …/payment-accounts/komoju` of the engine (no Portal page yet). The engine seals the secret key and the webhook secret, and answers the webhook URL for KOMOJU's dashboard     | A connected account is `active`                                                   |
 | Square   | Square OAuth through the Integrations page. The engine exchanges the code with its Square application secret and keeps the tokens. Pantry links each location that takes card payments under `square_<locationId>` | A linked location is `active`                                                     |
 
 - The engine stores no Stripe merchant secret. It makes the PaymentIntent on the

@@ -360,6 +360,38 @@ it(
         Date.parse(pickupReadyAt(tomorrow.checkout)),
       );
       evidence.tomorrow = { payByDays: 1 };
+
+      // At 08:00 in Japan, a pickup at 10:00 the next day is more than a day
+      // away. A one-day voucher can still end at the end of that next day in
+      // Japan, after the pickup, so konbini is refused.
+      cafe.advance(13 * HOUR);
+      const morning = await quoteTins(
+        cafe,
+        "gen",
+        1,
+        later(cafe.now(), 26 * HOUR),
+      );
+      expect(
+        Date.parse(pickupReadyAt(morning.checkout)) - Date.parse(cafe.now()),
+      ).toBeGreaterThanOrEqual(DAY);
+      const callsBefore = komoju.calls.length;
+      const endOfDay = await startPayment(
+        cafe,
+        morning.buyer,
+        morning.checkout,
+        "gen_konbini",
+        "konbini",
+        LAWSON_PAYER,
+      );
+      expect(endOfDay.ok ? null : endOfDay.error).toMatchObject({
+        kind: "rejected",
+        error: {
+          code: "resource_relationship_invalid",
+          field: "buyerCheckout.paymentMethod.pickupTooSoon",
+        },
+      });
+      expect(komoju.calls).toHaveLength(callsBefore);
+      evidence.nextMorning = { konbini: "refused" };
       writeEvidence(
         "KOMOJU_KONBINI_ARTIFACT_DIR",
         "komoju-konbini-promise",

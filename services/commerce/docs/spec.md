@@ -613,7 +613,8 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   provider on the first start and stores none of it. Before any provider
   call, a first start is refused when the binding does not take the method
   (`buyerCheckout.paymentMethod`), when the method waits for the buyer and the
-  pickup is ready in less than a day (`buyerCheckout.paymentMethod.pickupTooSoon`),
+  pickup is ready before the end of tomorrow in Japan
+  (`buyerCheckout.paymentMethod.pickupTooSoon`),
   or when a payer field that the method needs is missing
   (`invalid_command`, `payer.<field>`). Each refusal leaves the checkout
   quoted, so the buyer can pay another way.
@@ -647,9 +648,10 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   KOMOJU's `authorized` state: the attempt is `processing`
   (`awaiting_buyer_payment`) with `reconcileAfter` one hour after KOMOJU's
   deadline. The deadline is the smaller of the account's
-  `offlinePaymentDays` and the whole days until the pickup's `readyAt`, so a
-  placed order never promises a time that has passed. A capture is taken
-  whenever the money arrives, also before `reconcileAfter`. KOMOJU's
+  `offlinePaymentDays` and the whole days from the end of today in Japan to
+  the pickup's `readyAt`. KOMOJU can end a voucher at the end of a day in
+  Japan, so a placed order never promises a time that has passed. A capture
+  is taken whenever the money arrives, also before `reconcileAfter`. KOMOJU's
   `expired` and `cancelled` decline the attempt (`payment_expired`,
   `payment_cancelled`), and a voucher still unpaid an hour after its deadline
   is declined as `payment_expired`. An app wallet in `pending` waits as

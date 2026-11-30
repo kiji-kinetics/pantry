@@ -5,6 +5,7 @@ import type { CommerceBuyerPayerV1 } from "@purin-labs/commerce-client";
 import type { CommercePaymentMethodV1 } from "@purin-labs/commerce-contracts";
 
 const DAY_MS = 86_400_000;
+const JAPAN_OFFSET_MS = 9 * 3_600_000;
 
 /**
  * The methods that the buyer pays days later. The checkout keeps its holds
@@ -50,10 +51,20 @@ export function missingPayerField(
   );
 }
 
+/** The end, as a time, of the day in Japan that `atMs` falls in. */
+function endOfJapanDayMs(atMs: number): number {
+  return (
+    (Math.floor((atMs + JAPAN_OFFSET_MS) / DAY_MS) + 1) * DAY_MS -
+    JAPAN_OFFSET_MS
+  );
+}
+
 /**
  * The whole days that an offline payment may wait: the account's own limit,
- * and never past `latestPayBy` (a pickup's ready time). Below one, the
- * method cannot be offered.
+ * and never past `latestPayBy` (a pickup's ready time). KOMOJU can end a
+ * voucher of n days at the end of the day in Japan n days later, so the days
+ * count from the end of today in Japan. Below one, the method cannot be
+ * offered.
  */
 export function offlinePaymentDays(
   accountDays: number,
@@ -63,7 +74,9 @@ export function offlinePaymentDays(
   if (latestPayBy === null) return accountDays;
   return Math.min(
     accountDays,
-    Math.floor((Date.parse(latestPayBy) - Date.parse(now)) / DAY_MS),
+    Math.floor(
+      (Date.parse(latestPayBy) - endOfJapanDayMs(Date.parse(now))) / DAY_MS,
+    ),
   );
 }
 

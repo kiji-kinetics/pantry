@@ -325,8 +325,10 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
    - New session kinds `voucher` and `bank_details`; an app wallet uses
      `hosted_redirect`; a KOMOJU card uses `embedded_public_session`.
    - Stock holds last until KOMOJU's deadline, which is never after the
-     pickup's ready time. A pickup ready in less than a day refuses the
-     offline methods before any KOMOJU call.
+     pickup's ready time. The voucher days count from the end of today in
+     Japan, because KOMOJU can end a voucher at the end of a day. A pickup
+     ready before the end of tomorrow in Japan refuses the offline methods
+     before any KOMOJU call.
    - A capture is taken at any time while the attempt is open: the `capture`
      move lost its time guard, which would have refused every early konbini
      payment.
