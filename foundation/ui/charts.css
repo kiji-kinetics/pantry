@@ -1,0 +1,298 @@
+/* The charts of the Portal (`charts.tsx`). The colors mix in oklab: a mix
+   with a gray in oklch turns toward red. */
+:root {
+  --pantry-chart-track: color-mix(in oklab, var(--ink) 9%, var(--paper));
+  --pantry-chart-ok: color-mix(in oklab, var(--ok-text) 60%, var(--paper));
+}
+
+/* ----- the card ----- */
+.pantry-chart-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.pantry-chart-card > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pantry-chart-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.pantry-chart-card > header p,
+.pantry-chart-line {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.pantry-chart-line {
+  margin: 0 0 -6px;
+}
+
+/* A link in the facts of a card is part of its sentence. */
+.pantry-chart-card > header p .pantry-button,
+.pantry-chart-line .pantry-button {
+  min-height: 0;
+  font-size: inherit;
+}
+
+.pantry-chart-card [data-tone="ok"] {
+  color: var(--ok-text);
+  font-weight: 500;
+}
+
+.pantry-chart-card [data-tone="accent"] {
+  color: var(--warn-text);
+}
+
+.pantry-chart-card [data-tone="bad"] {
+  color: var(--danger-text);
+}
+
+.pantry-chart-legend {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pantry-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pantry-chart-legend i {
+  width: 14px;
+}
+
+.pantry-chart-legend [data-mark="line"] {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--pantry-accent);
+}
+
+.pantry-chart-legend [data-mark="dots"] {
+  border-top: 2px dotted var(--ink-3);
+}
+
+.pantry-chart-legend [data-mark="dash"] {
+  border-top: 2px dashed var(--pantry-accent);
+  opacity: 0.7;
+}
+
+/* ----- text inside a chart ----- */
+.pantry-chart-tick {
+  fill: var(--ink-3);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.pantry-chart-mark {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4px;
+}
+
+/* ----- ring ----- */
+.pantry-ring {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.pantry-ring svg {
+  display: block;
+}
+
+.pantry-ring-inside {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+/* The picture fills the ring, whatever its own shape is. */
+.pantry-ring .pantry-ring-inside > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  outline: 0;
+  object-fit: cover;
+}
+
+/* ----- level bar ----- */
+.pantry-level-bar {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--pantry-chart-track);
+}
+
+.pantry-level-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--pantry-chart-ok);
+}
+
+.pantry-level-bar[data-tone="accent"] > span {
+  background: var(--pantry-accent);
+}
+
+.pantry-level-bar[data-tone="bad"] > span {
+  background: var(--danger-text);
+}
+
+.pantry-level-bar[data-tone="bad"][data-empty="true"] {
+  background: color-mix(in oklab, var(--danger-text) 28%, var(--paper));
+}
+
+.pantry-level-bar > i {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+/* ----- share bar ----- */
+.pantry-share-bar {
+  display: grid;
+  gap: 6px;
+}
+
+.pantry-share-bar > div {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+}
+
+.pantry-share-bar > div span {
+  flex-basis: 0;
+  min-width: 3px;
+  border-radius: 4px;
+}
+
+.pantry-share-bar [data-shade="0"] {
+  background: var(--pantry-accent);
+}
+
+.pantry-share-bar [data-shade="1"] {
+  background: color-mix(in oklab, var(--ink) 55%, var(--paper));
+}
+
+.pantry-share-bar [data-shade="2"] {
+  background: color-mix(in oklab, var(--ink) 34%, var(--paper));
+}
+
+.pantry-share-bar [data-shade="3"] {
+  background: color-mix(in oklab, var(--ink) 18%, var(--paper));
+}
+
+.pantry-share-bar > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.pantry-share-bar > p span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.pantry-share-bar > p i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.pantry-share-bar > p strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* ----- day bars ----- */
+.pantry-day-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  text-align: center;
+}
+
+.pantry-day-bars li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--ink-3);
+}
+
+.pantry-day-bars-text {
+  min-height: 14px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pantry-day-bars-bar {
+  width: 100%;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--pantry-accent);
+}
+
+.pantry-day-bars-bar[data-empty="true"] {
+  border-radius: 2px;
+  background: var(--pantry-chart-track);
+}
+
+.pantry-day-bars [data-today="true"] .pantry-day-bars-day {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+@media (max-width: 720px) {
+  .pantry-chart-card > header {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pantry-chart-legend {
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    white-space: normal;
+  }
+}

@@ -24,7 +24,7 @@ import {
   type TimeLanesStep,
   type TimeLanesTone,
 } from "@purin-labs/ui/index";
-import { readBankPayouts } from "./requests";
+import { PAYOUT_PROVIDER_NAMES, localDay, readBankPayouts } from "./requests";
 
 // The money from card sales that reaches the shop's bank: a bar from the first
 // sale that a payout pays out to the day that it arrives. Payouts are few, so
@@ -60,17 +60,9 @@ const PROVIDER: Record<
   BankPayout["provider"],
   Readonly<{ name: string; letter: string }>
 > = {
-  stripe: { name: "Stripe", letter: "St" },
-  square: { name: "Square", letter: "Sq" },
+  stripe: { name: PAYOUT_PROVIDER_NAMES.stripe, letter: "St" },
+  square: { name: PAYOUT_PROVIDER_NAMES.square, letter: "Sq" },
 };
-
-/** A local calendar day: the provider gives the day at the bank, not a time. */
-function localDay(at: number): string {
-  const date = new Date(at);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${String(date.getFullYear())}-${month}-${day}`;
-}
 
 function arrivalTime(arrivalDate: string): number {
   const [year = 0, month = 1, day = 1] = arrivalDate.split("-").map(Number);

@@ -1,5 +1,5 @@
-/* A titled list of work: one row is one thing to do, with one number at most
-   and one action at most. A quiet row has nothing to do and reads muted. */
+/* One list of work: one row is one thing to do, with its kind, one number at
+   most and one action at most. */
 .work-list h2 {
   margin: 0 0 10px;
   font-size: 15px;
@@ -27,6 +27,10 @@
   background: var(--paper);
 }
 
+.work-list-rows[hidden] {
+  display: none;
+}
+
 .work-list-rows li {
   display: flex;
   align-items: center;
@@ -37,6 +41,14 @@
 
 .work-list-rows li + li {
   border-top: 1px solid var(--border);
+}
+
+/* One width for each kind, so the titles of a list stand in one column. */
+.work-list-kind {
+  flex: none;
+  width: 64px;
+  color: var(--ink-3);
+  font-size: 13px;
 }
 
 .work-list-main {
@@ -69,12 +81,6 @@
   text-align: right;
 }
 
-.work-list-rows li[data-quiet="true"] .work-list-main strong,
-.work-list-rows li[data-quiet="true"] .work-list-amount {
-  color: var(--ink-3);
-  font-weight: 400;
-}
-
 /* One width for each action, so the numbers of a list stand in one column. */
 .work-list-action {
   display: flex;
@@ -93,5 +99,9 @@
 
   .work-list-amount {
     min-width: 0;
+  }
+
+  .work-list-kind {
+    display: none;
   }
 }

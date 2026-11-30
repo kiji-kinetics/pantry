@@ -186,60 +186,89 @@ choice. FND-03 and FND-09 own the conversation and the screen context.
 
 ### Today
 
-Today is the first page of a workspace. It shows the work of the day as four lists, in
-this order. Each list is a `WorkList` (`foundation/ui/work-list.tsx`): a row has a title,
-one note, one number at most and one action at most. An action is a write from this page
-or a link to the page of the work.
+Today is the first page of a workspace. It shows what needs the person, then how the shop
+does. A line above the list says the day and how many rows wait.
 
-1. **Bake**: each fresh product with a stock level, from the Bakes read. A product with
-   an open bake proposal shows its pieces and one action for a person who may decide. The
-   action approves the proposal, as **Approve bake** does on the Bakes page. It reads
+**To do** is one `WorkList` (`foundation/ui/work-list.tsx`). Each source of work gives its
+rows with `WorkRows`, and each row starts with its kind. A row has a title, one note, one
+number at most and one action at most. An action is a write from this page or a link to
+the page of the work. A row with nothing to do is not in the list, and a list with no row
+says "Nothing needs you now." A source whose read fails is one row that says so. The
+kinds come in this order.
+
+1. **Approve**: the commerce actions in the ledger that wait for a review (the Home
+   attention items with the status `awaiting_review`). The action opens the approval.
+2. **Bake**: each fresh product below its stock level, from the Bakes read. A product
+   with an open bake proposal shows its pieces and one action for a person who may decide.
+   The action approves the proposal, as **Approve bake** does on the Bakes page. It reads
    **Start** where the kitchen is in approval mode, and **Approve** in shadow mode, where
    the oven gets nothing. Each other person, and a proposal with no oven, gets **Open**,
    which opens Bakes. An approved proposal shows the mode and the state of its run, in the
-   words of the Bakes page. Only a product whose counted stock is at its level is a muted
-   row with the number 0. A product of a robot kitchen that is below its level with no
+   words of the Bakes page. A product of a robot kitchen that is below its level with no
    active proposal, or a product with no count, shows no number and **Open**. A product
    that a person bakes by hand shows the number of the Platform and **Bake**, which opens
-   Bakes: Today records no bake. The rows with something to do come first.
-2. **Order**: each ingredient and supply that is low or out, by the rule of the stock
+   Bakes: Today records no bake. A product whose counted stock is at its level has no row.
+3. **Order**: each ingredient and supply that is low or out, by the rule of the stock
    pages. The number is the quantity that fills the stock to its target, in the unit of
    the item. A row opens Purchasing. Products that are low or out are one last row, which
    opens Products.
-3. **Pack and ship**: the customer orders that are not fulfilled and not cancelled, the
-   oldest first and eight at most, each with its state, its total and its time. A row opens
-   the order. With more orders, a last row opens Orders. Today reads one page of 50 orders
-   and sorts it, because the Shopify read cannot sort by the placed time. With more than 50
-   open orders, the oldest are only on Orders.
-4. **Problems**: the commerce actions in the ledger that wait for a person or need
-   recovery (the states `proposed`, `approval_requested`, `signed`, `failed` and
-   `indeterminate`, with the urgent items first, then the newest), then the blockers from
-   the lifecycle, the readiness check and the action ledger, then one row for payment
-   failures and one for delayed shipments when the count is above zero. When a count
-   could not be read, one muted row says so: a failed read does not look like a day with
-   no problem.
-5. **Source line**: the state and time of the approval workflow and the readiness check.
+4. **Pack**: one row with the number of the customer orders that are not fulfilled and
+   not cancelled. Its note names the order that waited longest. With one order the row
+   opens that order, and with more it opens Orders. Today reads one page of 50 orders and
+   sorts it, because the Shopify read cannot sort by the placed time. With more than 50
+   open orders, the row says "More than 50".
+5. **Problem**: the other attention items (`blocked`, `failed` and `uncertain`), then the
+   blockers from the lifecycle, the readiness check and the action ledger, then one row
+   for payment failures and one for delayed shipments when the count is above zero. When
+   a count could not be read, one row with no action says so: a failed read does not look
+   like a day with no problem.
+
+**The board** is one card for each part of the business (`ChartCard`,
+`foundation/ui/charts.tsx`). Each card says its facts in one line of words, at the size
+of the text, and draws them below. No fact is only in a chart.
+
+| Card           | What it shows                                                                                                                                                                                                                                                                | Read                                                                                |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Sales today    | The sales of the day as they add up (`PaceChart`), against the same weekday of the week before: green where today is ahead, red where it is behind, and a dashed line to the end of the day at the pace of now. A sale is an order that is not cancelled, at its placed time | `GET …/commerce/order-times`, one read for each day; today again each 5 minutes     |
+| On the counter | Each product with a stock level: its photo in a `Ring` of the counter stock against the level, with "Bake N", "Baking", "No bake yet", "Full" or "Good". Eight products at most; the line links to Bakes for the others                                                      | The Bakes read of the Bake rows                                                     |
+| Stock to watch | The five ingredients and supplies with the least stock, each as a `LevelBar` of what is left against the target, with a mark at the reorder point                                                                                                                            | The inventory read of the Order rows                                                |
+| Money          | The margin of the plan of Costs & margins, as the parts of the planned sales of a day (`ShareBar`): ingredients, packaging, waste, fees and tax, margin. Then the payouts of Stripe and Square that arrive today and in the six days after (`DayBars`)                       | `GET …/commerce/costs` and `GET …/commerce/bank-payouts`, one time when Today opens |
+
+Below the board, the **source line** shows the state and time of the approval workflow
+and the readiness check, when one of them is not current.
 
 `GET /v1/control/organisations/:id/home` builds the attention items, the blockers and the
-source line on the server, and a viewer may read it. Kitchen owns the Bake block
-(`areas/kitchen/ui/features/bakes/today-bakes.tsx`), and commerce owns Order and Pack and
-ship (`today-stock.tsx` and `today-orders.tsx` in `areas/commerce/ui/features/commerce/`).
-The page table loads the three blocks, and `pages.tsx` gives them to the page with the
-addresses that their rows open. Each block reads by itself, and again each 60 seconds
-while the page is on screen. A block whose read fails says that it could not be read, and
-the other blocks stay.
+source line on the server, and a viewer may read it. Kitchen owns the Bake rows and the
+counter card (`areas/kitchen/ui/features/bakes/today-bakes.tsx`), and commerce owns the
+Order rows and the stock card (`today-stock.tsx`), the Pack row (`today-orders.tsx`), the
+sales card (`today-sales.tsx`) and the money card (`today-money.tsx`) in
+`areas/commerce/ui/features/commerce/`. The page table loads the blocks, and `pages.tsx`
+gives them to the page with the addresses that they open. A frame around the page holds
+the two reads that a row source and a card share (`TodayBakeBoard`, `TodayInventory`).
+The Bakes, the inventory and the open orders read again each 60 seconds while the page
+is on screen. A block whose read fails says that it could not be read, and the other
+blocks stay. No read of Today writes a record, and a closed page reads nothing.
 
-| Lifecycle     | What Today shows                                                                   |
-| ------------- | ---------------------------------------------------------------------------------- |
-| `configuring` | The setup surface of Integrations, then Problems when an action waits              |
-| `activating`  | The setup surface, Problems when it has a row, and the source line                 |
-| `active`      | Bake, Order, Pack and ship, Problems (also when empty), the source line, approvals |
-| `archived`    | Problems when it has a row, the source line and approvals                          |
+The chat agent reads the same records: `bake_read`, `commerce_merchant_report`
+(`open_orders`, `low_stock_exposure`, `payment_failures`), `costs_read` and `sales_read`
+(COM-04). No agent tool reads the bank payouts.
 
-"Approvals" is the **Approvals and activity** section below the brief. Its heading has
-the id `OPERATIONS_SECTION_ID` (`foundation/ui/route.ts`). A Problems link to it, such as
-**Review change**, **Review recovery** or **Open operations**, moves the section into view
-and focuses its heading, also when the address with the hash opens Today. While the
+| Lifecycle     | What Today shows                                                      |
+| ------------- | --------------------------------------------------------------------- |
+| `configuring` | The setup surface of Integrations, then Problems when an action waits |
+| `activating`  | The setup surface, Problems when it has a row, and the source line    |
+| `active`      | To do (also when empty), the board, the source line, approvals        |
+| `archived`    | Problems when it has a row, the source line and approvals             |
+
+"Problems" for a workspace that is not active is the To do list with the Problem rows
+only. "Approvals" is the section below the board. With a shipment to fix or an approval to
+decide, its heading is **Approvals and activity** and it shows that work first. With no
+such work, its heading is **Recent activity** and it shows the last six commerce actions
+as quiet lines; a line opens the outcome. With no action in the ledger, the section is
+absent. Its heading has the id `OPERATIONS_SECTION_ID` (`foundation/ui/route.ts`). A To
+do link to it, such as **Review change**, **Review recovery** or **Open operations**,
+moves the section into view and focuses its heading, also when the address with the hash
+opens Today. While the
 workspace is `configuring` or `activating`, the section is absent, and Today shows no link
 to it. The client can show a warning for a `delayed` source on an active workspace. The server sends only
 `current` or `unavailable`, so this warning does not appear. During a refresh, Today
@@ -341,7 +370,7 @@ guidance.
 
 The shell changes between the rail and the drawer at 1160 px. `styles.css` has
 `max-width` breakpoints at 360, 420, 520, 560, 680, 720, 760, 900, 1100 and 1160 px. The
-most used are 560 and 680 px. Today is at most 720 px wide, and Integrations 1040 px.
+most used are 560 and 680 px. Today is at most 984 px wide, and Integrations 1040 px.
 
 ## Contracts
 

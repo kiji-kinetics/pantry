@@ -24,11 +24,12 @@ a.commerce-count:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* A long source wraps, so the line fits a phone of 320 pixels. */
 .home-source {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .home-source-dot {

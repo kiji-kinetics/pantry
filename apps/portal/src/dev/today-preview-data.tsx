@@ -5,10 +5,17 @@ import {
 import React from "react";
 import {
   HomePage,
+  TodayBakeBoard,
   TodayBakes,
+  TodayCounter,
+  TodayInventory,
+  TodayMoney,
   TodayOrders,
+  TodaySales,
   TodayStock,
+  TodayStockCard,
 } from "@purin-labs/surface-portal/ui/page-code";
+import { costsOverview } from "./kitchen-preview-data";
 
 /*
  * Today with example data, for the Today preview and the frame preview.
@@ -18,6 +25,8 @@ import {
  *           for a review, two payments failed, and the commerce source is late
  *   shadow  as late, and the kitchen is in shadow mode
  *   hand    as late, in a shop with no robots: a person bakes each product
+ * Each scenario has the sales of today up to now and of the same weekday last
+ * week, the costs of the Kitchen preview, and two payouts on their way.
  * The fetch answers each read of Today, and the one write: a started bake.
  */
 type TodayScenario = "quiet" | "late" | "shadow" | "hand";
@@ -224,6 +233,82 @@ function supply(
   };
 }
 
+/** Orders for each hour from 7:00, and the amounts that they cycle through. */
+const HOUR_ORDERS = [2, 6, 8, 7, 6, 10, 9, 7, 6, 5, 6, 4, 2];
+const AMOUNTS = [680, 1140, 760, 1520, 420, 980, 1900, 640];
+const HOUR_MS = 60 * 60_000;
+
+function startOfLocalDay(at: number): number {
+  const date = new Date(at);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+/**
+ * The orders of the day that starts at `dayStart`, up to `until`. Today is
+ * slow in the morning and busy from noon, so the chart shows both colors.
+ */
+function orderTimesResponse(dayStart: number, until: number): unknown {
+  const today = dayStart === startOfLocalDay(Date.now());
+  const orders: unknown[] = [];
+  HOUR_ORDERS.forEach((count, index) => {
+    const hour = 7 + index;
+    const scale = !today ? 1 : hour < 11 ? 0.78 : 1.32;
+    for (let order = 0; order < count; order += 1) {
+      const at = dayStart + (hour + (order + 0.5) / count) * HOUR_MS;
+      if (at > until) return;
+      const amount = AMOUNTS[(hour * 7 + order * 3) % AMOUNTS.length] ?? 680;
+      orders.push({
+        orderId: `ord_${dayStart}_${hour}_${order}`,
+        code: `${hour}${order}`,
+        channel: order % 4 === 0 ? "online" : "counter",
+        amount: {
+          amountMinor: Math.round((amount * scale) / 10) * 10,
+          currency: "JPY",
+        },
+        placedAt: new Date(at).toISOString(),
+        expectedBy: null,
+        stage: "finished",
+        stageAt: null,
+        lines: [],
+      });
+    }
+  });
+  return { ok: true, truncated: false, orders };
+}
+
+function payout(
+  provider: "stripe" | "square",
+  days: number,
+  amountMinor: number,
+): unknown {
+  const sentAt = new Date().toISOString();
+  return {
+    provider,
+    payoutId: `payout_${provider}`,
+    amount: { amountMinor, currency: "JPY" },
+    status: "on_its_way",
+    // The Canadian English date is the local day as `YYYY-MM-DD`.
+    arrivalDate: new Date(
+      startOfLocalDay(Date.now()) + days * 24 * HOUR_MS,
+    ).toLocaleDateString("en-CA"),
+    sentAt,
+    sales: null,
+  };
+}
+
+function bankPayoutsResponse(): unknown {
+  return {
+    ok: true,
+    sources: [
+      { provider: "stripe", state: "read" },
+      { provider: "square", state: "read" },
+    ],
+    truncated: false,
+    payouts: [payout("stripe", 2, 212_400), payout("square", 4, 38_900)],
+  };
+}
+
 function inventoryResponse(): unknown {
   return {
     ok: true,
@@ -239,6 +324,24 @@ function inventoryResponse(): unknown {
         reorderPoint: "3",
         target: "5",
         status: state.scenario !== "quiet" ? "out" : "healthy",
+      }),
+      supply("sugar", "Cane sugar (kg)", {
+        available: "6",
+        reorderPoint: "4",
+        target: "10",
+        status: "healthy",
+      }),
+      supply("flour", "Cake flour (kg)", {
+        available: "12",
+        reorderPoint: "5",
+        target: "15",
+        status: "healthy",
+      }),
+      supply("eggs", "Eggs", {
+        available: "90",
+        reorderPoint: "40",
+        target: "120",
+        status: "healthy",
       }),
     ],
     untrackedProducts: [],
@@ -416,6 +519,15 @@ async function previewFetch(
     return json({ ok: true });
   }
   if (url.endsWith("/commerce/inventory")) return json(inventoryResponse());
+  if (url.includes("/commerce/order-times")) {
+    const from = Number(
+      new URL(url, window.location.href).searchParams.get("from"),
+    );
+    return json(orderTimesResponse(from, Date.now()));
+  }
+  if (url.endsWith("/commerce/costs")) return json(costsOverview());
+  if (url.includes("/commerce/bank-payouts"))
+    return json(bankPayoutsResponse());
   if (url.endsWith("/commerce/graph")) {
     const body = await requestBody(input, init);
     // One query is the open orders; a list of queries is the problem counts.
@@ -429,9 +541,10 @@ async function previewFetch(
 }
 
 /** The pages that the rows of Today open. */
-type TodayPage = "bakes" | "suppliers" | "products" | "orders";
+type TodayPage =
+  "bakes" | "suppliers" | "products" | "orders" | "inventory" | "costs";
 
-/** The Today page with its three area blocks, as `pages.tsx` mounts it. */
+/** The Today page with the blocks of the areas, as `pages.tsx` mounts it. */
 export function TodayPreviewPage(props: {
   readonly organisationHandle: string;
   readonly workspaceHandle: string;
@@ -448,17 +561,18 @@ export function TodayPreviewPage(props: {
         workspaceHandle={props.workspaceHandle}
         operationsOnPage={true}
         blocks={{
-          bake: (
+          frame: (content) => (
             <ProductPhotosIndexProvider value={PREVIEW_PHOTOS}>
-              <TodayBakes
-                organisationId={organisationId}
-                bakesHref={pageHref("bakes")}
-              />
+              <TodayBakeBoard organisationId={organisationId}>
+                <TodayInventory organisationId={organisationId}>
+                  {content}
+                </TodayInventory>
+              </TodayBakeBoard>
             </ProductPhotosIndexProvider>
           ),
+          bake: <TodayBakes bakesHref={pageHref("bakes")} />,
           order: (
             <TodayStock
-              organisationId={organisationId}
               purchasingHref={pageHref("suppliers")}
               productsHref={pageHref("products")}
             />
@@ -468,6 +582,15 @@ export function TodayPreviewPage(props: {
               organisationId={organisationId}
               ordersHref={pageHref("orders")}
               orderHref={(orderId) => `${pageHref("orders")}/${orderId}`}
+            />
+          ),
+          sales: <TodaySales organisationId={organisationId} />,
+          counter: <TodayCounter bakesHref={pageHref("bakes")} />,
+          stock: <TodayStockCard stockHref={pageHref("inventory")} />,
+          money: (
+            <TodayMoney
+              organisationId={organisationId}
+              costsHref={pageHref("costs")}
             />
           ),
         }}
@@ -487,8 +610,10 @@ function previewPhoto(name: string): string {
 const PREVIEW_PHOTOS: ProductPhotoIndex = {
   byProduct: new Map(),
   byInventoryItem: new Map([
+    ["item_brown_butter", previewPhoto("financier_hazelnut")],
     ["item_oolong", previewPhoto("financier_houjicha")],
     ["item_pineapple", previewPhoto("financier_maple")],
+    ["item_sesame", previewPhoto("financier_black_sesame")],
     ["item_financier", previewPhoto("financier_hazelnut")],
     ["item_canele", previewPhoto("pastry_pear")],
   ]),

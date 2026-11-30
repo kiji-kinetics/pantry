@@ -68,6 +68,7 @@ export { SideDrawer } from "./side-drawer";
 export { Switch } from "./switch";
 export {
   WorkList,
+  WorkRows,
   type WorkListAction,
   type WorkListContent,
   type WorkListRow,

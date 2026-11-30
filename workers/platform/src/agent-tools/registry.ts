@@ -27,6 +27,7 @@ import {
   soldOutRead,
 } from "@purin-labs/area-cafe/server/agent-tools/commerce/order-queue";
 import { paymentsRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/payments";
+import { salesRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/sales";
 import {
   commerceActionProposal,
   configurationProposal,
@@ -142,6 +143,7 @@ export const TOOLS = [
   commerceEntityContext,
   orderQueueRead,
   paymentsRead,
+  salesRead,
   orderQueueAdvance,
   soldOutRead,
   soldOutMark,

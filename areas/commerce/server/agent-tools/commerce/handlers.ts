@@ -42,6 +42,7 @@ import {
   presentPayments,
   type PaymentsToolRead,
 } from "../../payments-read";
+import { presentSales, type SalesToolRead } from "../../sales-read";
 import type { OrderQueueChange } from "@purin-labs/control-api";
 import { cafeServices } from "@purin-labs/area-cafe-contract/server/cafe-services";
 import {
@@ -507,6 +508,44 @@ export async function readPaymentsForEmbeddedHarness(
     value,
     Number(payments.value.merchantRevision),
     "payments",
+  );
+  return value;
+}
+
+/**
+ * The sales of a window, from the same orders as the Sales today card of
+ * Today and the Orders page read.
+ */
+export async function readSalesForEmbeddedHarness(
+  context: SessionToolContext,
+  request: PaymentsReadRequest,
+): Promise<SalesToolRead> {
+  const { env, storage, execution, lease, assignment } = context;
+  const work = await prepareStaffPageWork(
+    env,
+    execution,
+    lease,
+    assignment,
+    "order",
+    "sales",
+  );
+  await requireSessionExecution(execution, lease);
+  const times = await work.context.client.readOrderTimes(
+    work.context.merchantId,
+    request,
+  );
+  await requireSessionExecution(execution, lease);
+  if (!times.ok) {
+    throw new Error("sales unavailable");
+  }
+  const value = presentSales(times.value);
+  await admitCommerceReadObservation(
+    storage,
+    lease,
+    work.prepared,
+    value,
+    Number(times.value.merchantRevision),
+    "sales",
   );
   return value;
 }

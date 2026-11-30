@@ -14,9 +14,27 @@ export const InventoryProductionRequestsPage = React.lazy(
 );
 export const HomePage = React.lazy(loadHomePage);
 /** The blocks of Today that an area owns; `pages.tsx` gives them to the page. */
-export const TodayBakes = React.lazy(loadTodayBakes);
-export const TodayStock = React.lazy(loadTodayStock);
+export const TodayBakeBoard = React.lazy(async () => ({
+  default: (await loadTodayBakes()).TodayBakeBoard,
+}));
+export const TodayBakes = React.lazy(async () => ({
+  default: (await loadTodayBakes()).TodayBakes,
+}));
+export const TodayCounter = React.lazy(async () => ({
+  default: (await loadTodayBakes()).TodayCounter,
+}));
+export const TodayInventory = React.lazy(async () => ({
+  default: (await loadTodayStock()).TodayInventory,
+}));
+export const TodayStock = React.lazy(async () => ({
+  default: (await loadTodayStock()).TodayStock,
+}));
+export const TodayStockCard = React.lazy(async () => ({
+  default: (await loadTodayStock()).TodayStockCard,
+}));
 export const TodayOrders = React.lazy(loadTodayOrders);
+export const TodaySales = React.lazy(loadTodaySales);
+export const TodayMoney = React.lazy(loadTodayMoney);
 export const CommerceEntityPlaneRoute = React.lazy(
   loadCommerceEntityPlaneRoute,
 );
@@ -53,6 +71,8 @@ export function startWorkspacePageCode(page: WorkspaceDetailPage): void {
       loadTodayBakes().catch(ignoreFailedPageCode);
       loadTodayStock().catch(ignoreFailedPageCode);
       loadTodayOrders().catch(ignoreFailedPageCode);
+      loadTodaySales().catch(ignoreFailedPageCode);
+      loadTodayMoney().catch(ignoreFailedPageCode);
       loadIntegrationsRoute().catch(ignoreFailedPageCode);
       return;
     case "integrations":
@@ -131,22 +151,30 @@ async function loadHomePage() {
   return { default: module.HomePage };
 }
 
-async function loadTodayBakes() {
-  const { TodayBakes } =
-    await import("@purin-labs/area-kitchen/ui/features/bakes/today-bakes");
-  return { default: TodayBakes };
+function loadTodayBakes() {
+  return import("@purin-labs/area-kitchen/ui/features/bakes/today-bakes");
 }
 
-async function loadTodayStock() {
-  const { TodayStock } =
-    await import("@purin-labs/area-commerce/ui/features/commerce/today-stock");
-  return { default: TodayStock };
+function loadTodayStock() {
+  return import("@purin-labs/area-commerce/ui/features/commerce/today-stock");
 }
 
 async function loadTodayOrders() {
   const { TodayOrders } =
     await import("@purin-labs/area-commerce/ui/features/commerce/today-orders");
   return { default: TodayOrders };
+}
+
+async function loadTodaySales() {
+  const { TodaySales } =
+    await import("@purin-labs/area-commerce/ui/features/commerce/today-sales");
+  return { default: TodaySales };
+}
+
+async function loadTodayMoney() {
+  const { TodayMoney } =
+    await import("@purin-labs/area-commerce/ui/features/commerce/today-money");
+  return { default: TodayMoney };
 }
 
 async function loadCommerceEntityPlaneRoute() {

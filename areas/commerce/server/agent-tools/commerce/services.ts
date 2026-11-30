@@ -10,6 +10,7 @@ import type {
 import type { MerchantPluginDraft } from "../../merchant-plugin-action";
 import type { OrderRefundLineRequest } from "../../order-refund-action";
 import type { PaymentsToolRead } from "../../payments-read";
+import type { SalesToolRead } from "../../sales-read";
 import type {
   DraftAgentEditRequest,
   DraftAgentReadArgs,
@@ -32,12 +33,14 @@ type MerchantPluginProposal = (
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 
-/** The window of a payments read: two UTC instants, the start first. */
+/** The window of a payments or sales read: two UTC instants, the start first. */
 export type PaymentsReadRequest = Readonly<{ start: string; end: string }>;
 
 type PaymentsReadTool = (
   request: PaymentsReadRequest,
 ) => Promise<PaymentsToolRead>;
+
+type SalesReadTool = (request: PaymentsReadRequest) => Promise<SalesToolRead>;
 
 type CafeMenuPublicationProposal = (
   request: Readonly<{ documentRevision: number }>,
@@ -97,6 +100,7 @@ export type CommerceToolServices = {
   readonly readEntityContext: EntityContextRead;
   readonly readMerchantReport: MerchantReportRead;
   readonly readPayments: PaymentsReadTool;
+  readonly readSales: SalesReadTool;
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;
   readonly editProductDescriptionDraft: ProductDescriptionDraftEdit;
   readonly proposeCommerceAction: CommerceActionProposal;

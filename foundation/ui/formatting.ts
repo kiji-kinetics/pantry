@@ -66,6 +66,30 @@ export function formatMoneyMinor(
 }
 
 /**
+ * A minor-unit amount in a few characters, for a chart: "¥61K", "$1.2K".
+ */
+export function formatMoneyMinorCompact(
+  amountMinor: number,
+  currency: string,
+): string {
+  try {
+    const digits =
+      new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency,
+      }).resolvedOptions().maximumFractionDigits ?? 2;
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(amountMinor / 10 ** digits);
+  } catch {
+    return formatMoneyMinor(amountMinor, currency);
+  }
+}
+
+/**
  * A minor-unit amount in English, whatever the viewer's locale: the menu
  * boards, the menu price card and the refund card show money so.
  */

@@ -37,6 +37,7 @@ import {
   readMerchantReportForEmbeddedHarness,
   readOrderQueueForEmbeddedHarness,
   readPaymentsForEmbeddedHarness,
+  readSalesForEmbeddedHarness,
   readSoldOutForEmbeddedHarness,
 } from "./handlers";
 import type {
@@ -77,6 +78,7 @@ export function commerceToolServices(
     readEntityContext: tool(readEntityContextForEmbeddedHarness),
     readMerchantReport: tool(readMerchantReportForEmbeddedHarness),
     readPayments: tool(readPaymentsForEmbeddedHarness),
+    readSales: tool(readSalesForEmbeddedHarness),
     proposeCommerceAction: tool(proposeCommerceActionForHarness),
     proposeMerchantPlugin: tool(proposeMerchantPluginForHarness),
     proposeOrderRefund: tool(proposeOrderRefundForHarness),

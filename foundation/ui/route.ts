@@ -79,7 +79,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     segment: "",
     navigationLabel: PORTAL_PAGE_LABELS.overview,
     title: "Today",
-    description: "See what to bake, order and pack today, and what went wrong.",
+    description: "See what needs you today, and how the shop does.",
     titleOnly: true,
     group: "Workspace",
     resource: { kind: "none" },

@@ -47,6 +47,7 @@ import {
   OperationalAreasSection,
   SkillsLibraryPage,
 } from "./agent-console";
+import { Button } from "@purin-labs/ui/index";
 import { useLocation, useNavigate } from "react-router";
 import { pageAddress, pageLink } from "@purin-labs/ui/page-address";
 import { OPERATIONS_SECTION_ID } from "@purin-labs/ui/route";
@@ -697,32 +698,46 @@ type OperationsPageProps = {
   readonly refresh: () => void;
 };
 
+/**
+ * The approvals and the activity below Today. Work shows first: the shipments
+ * to fix and the approvals to decide, when there are some. What happened
+ * recently is a list of quiet lines. With no work and no activity, the
+ * section is not on the page.
+ */
 function OperationsPage(props: OperationsPageProps): React.ReactNode {
   const heading = useHashTarget(OPERATIONS_SECTION_ID);
+  const { commerceExceptions, actionLedger } = props.snapshot;
+  const exceptions =
+    commerceExceptions.kind !== "unavailable" &&
+    commerceExceptions.items.length > 0;
+  const approvals = actionLedger.some(actionLedgerNeedsAttention);
+  if (!exceptions && actionLedger.length === 0) return null;
+  const work = exceptions || approvals;
   return (
     <section
-      className="portal-band commerce-panel"
+      className={
+        work ? "portal-band commerce-panel" : "operations-activity-section"
+      }
       aria-labelledby={OPERATIONS_SECTION_ID}
     >
       <div className="section-heading">
         <div>
           <h2 id={OPERATIONS_SECTION_ID} ref={heading} tabIndex={-1}>
-            Approvals and activity
+            {work ? "Approvals and activity" : "Recent activity"}
           </h2>
-          <p>
-            Shipments to fix, approvals to decide, and what happened recently.
-          </p>
         </div>
       </div>
-      <CommerceExceptionWorkbench
-        organisationId={props.organisationId}
-        inbox={props.snapshot.commerceExceptions}
-        transport={props.commerceOperations}
-        canResolve={props.canDecide}
-        refresh={props.refresh}
-      />
+      {exceptions ? (
+        <CommerceExceptionWorkbench
+          organisationId={props.organisationId}
+          inbox={commerceExceptions}
+          transport={props.commerceOperations}
+          canResolve={props.canDecide}
+          refresh={props.refresh}
+        />
+      ) : null}
       <OperationsQueue
-        actionLedger={props.snapshot.actionLedger}
+        actionLedger={actionLedger}
         loadAction={props.loadAction}
         canDecide={props.canDecide}
         busy={props.busy}
@@ -1324,54 +1339,53 @@ function OperationsQueue(props: {
   readonly canDecide: boolean;
   readonly busy: boolean;
 }): React.ReactNode {
-  if (props.actionLedger.length === 0) {
-    return (
-      <EmptyState
-        title="Nothing to approve yet"
-        detail="Changes that need your approval appear here, with the recent activity behind them."
-      />
-    );
-  }
   const attention = props.actionLedger.filter(actionLedgerNeedsAttention);
-  const recent = props.actionLedger.filter(actionLedgerIsRecent).slice(0, 8);
+  const recent = props.actionLedger.filter(actionLedgerIsRecent).slice(0, 6);
   const expired = props.actionLedger.filter(actionLedgerIsExpired);
   return (
     <div className="action-inbox">
-      <section aria-labelledby="operations-approvals-title">
-        <div className="action-section-heading">
-          <h3 id="operations-approvals-title">Approvals</h3>
-          <span>{attention.length}</span>
-        </div>
-        <WorkQueue
-          label="Approvals needing a decision"
-          items={attention.map(
-            buildActionLedgerItem.bind(
-              null,
-              props.loadAction,
-              props.canDecide,
-              props.busy,
-            ),
-          )}
-          empty={<p className="quiet-success">You’re all caught up.</p>}
-        />
-      </section>
-      <section aria-labelledby="operations-recent-title">
-        <div className="action-section-heading">
-          <h3 id="operations-recent-title">Recent activity</h3>
-        </div>
-        <WorkQueue
-          label="Recent operations"
-          items={recent.map(
-            buildActionLedgerItem.bind(
-              null,
-              props.loadAction,
-              props.canDecide,
-              props.busy,
-            ),
-          )}
-          empty={<p className="empty-state">No completed actions yet.</p>}
-        />
-      </section>
+      {attention.length === 0 ? null : (
+        <section aria-labelledby="operations-approvals-title">
+          <div className="action-section-heading">
+            <h3 id="operations-approvals-title">Approvals</h3>
+            <span>{attention.length}</span>
+          </div>
+          <WorkQueue
+            label="Approvals needing a decision"
+            items={attention.map(
+              buildActionLedgerItem.bind(
+                null,
+                props.loadAction,
+                props.canDecide,
+                props.busy,
+              ),
+            )}
+            empty={null}
+          />
+        </section>
+      )}
+      {recent.length === 0 ? null : (
+        <ul className="operations-activity" aria-label="Recent activity">
+          {recent.map((item) => (
+            <li key={item.action.nonce.value}>
+              <time dateTime={new Date(item.updatedAt).toISOString()}>
+                {formatOperationsDate(new Date(item.updatedAt).toISOString())}
+              </time>
+              <Button
+                variant="link"
+                disabled={props.busy}
+                onClick={runAsync.bind(
+                  null,
+                  props.loadAction.bind(null, item.action.nonce.value),
+                )}
+              >
+                {commerceActionTitle(item.action.verb)}
+              </Button>
+              <span>{commerceActionStateLabel(item.state)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {expired.length === 0 ? null : (
         <details className="past-actions">
           <summary>

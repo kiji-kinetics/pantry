@@ -203,10 +203,11 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 
 ### Agents
 
-| Tool                      | Capability                      | Effect   | What it does                                                                                                                                                                    |
-| ------------------------- | ------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `payments_read`           | `commerce.entity_plane.context` | Read     | The payments of a window of at most 32 days, with a count of runs: paid first try, recovered after a decline, not recovered. The person who asked must be an operator or higher |
-| `commerce_propose_refund` | `commerce.action.propose`       | Proposal | Stages a refund of a whole order or of named lines. An owner or an admin approves the exact amount on its card, with a step-up                                                  |
+| Tool                      | Capability                      | Effect   | What it does                                                                                                                                                                                                                         |
+| ------------------------- | ------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `payments_read`           | `commerce.entity_plane.context` | Read     | The payments of a window of at most 32 days, with a count of runs: paid first try, recovered after a decline, not recovered. The person who asked must be an operator or higher                                                      |
+| `sales_read`              | `commerce.entity_plane.context` | Read     | The sales of a window of at most 32 days, as the Sales today card of Today counts them: the orders that are not cancelled, in total and for each hour, at the counter and online. The person who asked must be an operator or higher |
+| `commerce_propose_refund` | `commerce.action.propose`       | Proposal | Stages a refund of a whole order or of named lines. An owner or an admin approves the exact amount on its card, with a step-up                                                                                                       |
 
 No agent tool reads or changes a checkout profile, a payment account or a terminal
 assignment. No agent tool starts a collection.
@@ -285,6 +286,7 @@ Platform files are
 | Assign a Sandbox device, pair a Terminal, assign the Point of Sale app | No     | No       | Yes                 | No                                       |
 | Retire a counter's assignment                                          | No     | Yes      | Yes                 | No                                       |
 | Read payments, failed payments and payouts                             | No     | Yes      | Yes                 | `payments_read`                          |
+| Read the sales of a window                                             | No     | Yes      | Yes                 | `sales_read`                             |
 | Approve a refund that an agent proposed                                | No     | No       | Yes, with a step-up | `commerce_propose_refund`, proposal only |
 
 | Limit                                            | Value                                           | Constant                                                                                                            |

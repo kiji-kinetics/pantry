@@ -217,6 +217,9 @@ full. Do not raise a ratchet count. When one falls, run its lint with `--update`
 - Use [Base UI](https://base-ui.com) for behaviour and plain CSS with Portal
   tokens. Do not add shadcn/ui, Tailwind or a second component library. Look
   in `foundation/ui/` before you build a control, and build a new one there.
+- Charts are in `@purin-labs/ui/charts` (`foundation/ui/charts.tsx`), drawn
+  with [visx](https://visx.airbnb.tech/). Build a new chart there. Do not add
+  a second chart library.
 - A button with a label is `Button` with a `variant`. Each dropdown is the
   `Select` of `foundation/ui/select.tsx`, with `items` on `Select.Root`
   (`pnpm lint:portal-select`). Each drawer is `SideDrawer`, or `CartDrawer` on

@@ -11,6 +11,7 @@ import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
   parseOrderQueueEntries,
+  parseOrderTimes,
   parsePaymentsDay,
   parseSoldOutItems,
   type OrderQueueEntry,
@@ -127,6 +128,13 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
     CLEARSOLDOUT: { tool: "sold_out_mark", args: mark(item, false, null) },
     READPAYMENTS: {
       tool: "payments_read",
+      args: () => ({
+        start: new Date(Date.now() - 3_600_000).toISOString(),
+        end: new Date(Date.now() + 3_600_000).toISOString(),
+      }),
+    },
+    READSALES: {
+      tool: "sales_read",
       args: () => ({
         start: new Date(Date.now() - 3_600_000).toISOString(),
         end: new Date(Date.now() + 3_600_000).toISOString(),
@@ -377,6 +385,35 @@ it(
     evidence.paymentsRead = { steps: page.steps.length };
     await chatDirect(fixture, author, "BADWINDOW");
     expect(lastOutput("BADWINDOW")).toContain("ISO 8601");
+
+    // 10b. Sales. The agent reads the sales of a window from the same orders
+    //      as the Sales today card of the Today page: the count and the total
+    //      of the orders that are not cancelled. It names no buyer.
+    const salesNow = Date.now();
+    const timesRead = await postJson(
+      author,
+      `${paths.organisation}/commerce/order-times?from=${String(salesNow - 3_600_000)}&to=${String(salesNow + 3_600_000)}`,
+      null,
+    );
+    expect(timesRead.status, JSON.stringify(timesRead.body)).toBe(200);
+    const sold = parseOrderTimes(timesRead.body).orders.filter(
+      (order) => order.stage !== "cancelled",
+    );
+    expect(sold.length).toBeGreaterThanOrEqual(2);
+    const soldMinor = sold.reduce(
+      (total, order) => total + order.amount.amountMinor,
+      0,
+    );
+    await chatDirect(fixture, author, "READSALES");
+    const salesOutput = lastOutput("READSALES").replaceAll("\\", "");
+    expect(salesOutput).not.toContain(BUYER_EMAIL);
+    expect(salesOutput).toContain(
+      `"summary":{"orders":${String(sold.length)},"cancelledOrders":0`,
+    );
+    expect(salesOutput).toContain(
+      `"sales":[{"currency":"${sold[0]?.amount.currency ?? ""}","amountMinor":${String(soldMinor)}}]`,
+    );
+    evidence.salesRead = { orders: sold.length, amountMinor: soldMinor };
 
     // 11. A Portal chat is for an owner or an admin. A viewer's message does
     //     not reach the agent, and the page refuses the queue.

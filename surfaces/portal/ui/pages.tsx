@@ -35,9 +35,15 @@ import {
   RegisterRoute,
   SupplierPayoutsPanel,
   TerminalOperationsPanel,
+  TodayBakeBoard,
   TodayBakes,
+  TodayCounter,
+  TodayInventory,
+  TodayMoney,
   TodayOrders,
+  TodaySales,
   TodayStock,
+  TodayStockCard,
   VaultRoute,
   WorkspaceSettingsRoute,
 } from "./page-code";
@@ -692,8 +698,8 @@ function renderSupplierPayouts(
 
 /**
  * The blocks of Today that an area owns, each with the addresses of the pages
- * that its rows open. Each block loads by itself, so a slow one holds no
- * other block.
+ * that it opens. Each block loads by itself, so a slow one holds no other
+ * block; the frame holds the two reads that a row source and a card share.
  */
 function todayBlocks(page: PageContext): TodayBlocks {
   const { state } = page;
@@ -706,22 +712,50 @@ function todayBlocks(page: PageContext): TodayBlocks {
     workspaceHandle,
   );
   return {
-    bake: (
+    frame: (content) => (
       <React.Suspense fallback={null}>
         <ProductPhotosProvider organisationId={organisationId}>
-          <TodayBakes
-            organisationId={organisationId}
-            bakesHref={pageHref("bakes")}
-          />
+          <TodayBakeBoard organisationId={organisationId}>
+            <TodayInventory organisationId={organisationId}>
+              {content}
+            </TodayInventory>
+          </TodayBakeBoard>
         </ProductPhotosProvider>
+      </React.Suspense>
+    ),
+    bake: (
+      <React.Suspense fallback={null}>
+        <TodayBakes bakesHref={pageHref("bakes")} />
       </React.Suspense>
     ),
     order: (
       <React.Suspense fallback={null}>
         <TodayStock
-          organisationId={organisationId}
           purchasingHref={pageHref("suppliers")}
           productsHref={pageHref("products")}
+        />
+      </React.Suspense>
+    ),
+    sales: (
+      <React.Suspense fallback={null}>
+        <TodaySales organisationId={organisationId} />
+      </React.Suspense>
+    ),
+    counter: (
+      <React.Suspense fallback={null}>
+        <TodayCounter bakesHref={pageHref("bakes")} />
+      </React.Suspense>
+    ),
+    stock: (
+      <React.Suspense fallback={null}>
+        <TodayStockCard stockHref={pageHref("inventory")} />
+      </React.Suspense>
+    ),
+    money: (
+      <React.Suspense fallback={null}>
+        <TodayMoney
+          organisationId={organisationId}
+          costsHref={pageHref("costs")}
         />
       </React.Suspense>
     ),

@@ -174,11 +174,19 @@ async function verifyPortalInterface(page) {
   // Today: the preview answers each read. A started bake is the one write,
   // and only an approval of that proposal changes its row.
   await page.goto(`${origin}/home-preview.html?scenario=late`);
-  const bake = page.getByRole("region", { name: "Bake", exact: true });
-  const brownButter = bake
-    .getByRole("listitem")
-    .filter({ hasText: "Brown butter financier" });
+  const todo = page.getByRole("region", { name: "To do", exact: true });
+  const todoRow = (text) =>
+    todo.getByRole("listitem").filter({ hasText: text });
+  const card = (name) => page.getByRole("region", { name, exact: true });
+  const brownButter = todoRow("Brown butter financier");
   await brownButter.getByText("48", { exact: true }).waitFor();
+  // The counter card shows the same product from the same read.
+  const counter = card("On the counter");
+  const counterItem = (name) =>
+    counter.getByRole("listitem").filter({ hasText: name });
+  await counterItem("Brown butter financier")
+    .getByText("Bake 48", { exact: true })
+    .waitFor();
   await brownButter.getByRole("button", { name: "Start", exact: true }).focus();
   await page.keyboard.press("Enter");
   await brownButter.getByText("Bake run: running.", { exact: true }).waitFor();
@@ -189,9 +197,10 @@ async function verifyPortalInterface(page) {
   ) {
     throw new Error("A started bake can start a second time.");
   }
-  const oolong = bake
-    .getByRole("listitem")
-    .filter({ hasText: "Oolong financier" });
+  await counterItem("Brown butter financier")
+    .getByText("Baking", { exact: true })
+    .waitFor();
+  const oolong = todoRow("Oolong financier");
   if (
     (await oolong
       .getByRole("button", { name: "Start", exact: true })
@@ -199,50 +208,78 @@ async function verifyPortalInterface(page) {
   ) {
     throw new Error("A started bake changed the row of another product.");
   }
-  await page
-    .getByRole("region", { name: "Order", exact: true })
-    .getByRole("listitem")
-    .filter({ hasText: "Almond flour" })
-    .getByText("5", { exact: true })
-    .waitFor();
-  const failedPayments = await page
-    .getByRole("region", { name: "Problems", exact: true })
-    .getByRole("listitem")
-    .filter({ hasText: "2 payments failed" })
+  await todoRow("Almond flour").getByText("5", { exact: true }).waitFor();
+  const failedPayments = await todoRow("2 payments failed")
     .getByRole("link", { name: "Open", exact: true })
     .getAttribute("href");
   if (failedPayments === null || !failedPayments.endsWith("/payments")) {
     throw new Error("The failed payments row does not open Payments.");
   }
+  // Each row says its kind, and the page counts the rows.
+  await todoRow("Refund for order #1042")
+    .getByText("Approve", { exact: true })
+    .waitFor();
+  const rows = await todo.getByRole("listitem").count();
+  await page.getByText(`${rows} things need you.`).waitFor();
+  // The read answers newest first; the row names the order that waits longest.
+  const pack = todoRow("2 orders to pack");
+  await pack.getByText(/The oldest is Order #1048/).waitFor();
+  const orders = await pack
+    .getByRole("link", { name: "Open", exact: true })
+    .getAttribute("href");
+  if (orders === null || !orders.endsWith("/orders"))
+    throw new Error("The row of two open orders does not open Orders.");
+  // A low product with no proposal is work to look at, not "nothing to bake";
+  // a product at its level is no work, so it has no row.
+  await todoRow("Sesame financier")
+    .getByText(/No bake is proposed/)
+    .waitFor();
+  await counterItem("Sesame financier")
+    .getByText("No bake yet", { exact: true })
+    .waitFor();
+  if (await todoRow("Pineapple financier").count())
+    throw new Error("A product at its level reads as work.");
+  await counterItem("Pineapple financier")
+    .getByText("Full", { exact: true })
+    .waitFor();
+  // The cards say their facts in words, so no fact is only in a chart.
+  await card("Sales today")
+    .getByText(/so far from \d+ orders?/)
+    .waitFor();
+  await card("Sales today")
+    .getByRole("img", { name: /^Sales today against last / })
+    .waitFor();
+  await card("Stock to watch")
+    .getByText("Of 5 items, 1 is out and 1 is low.", { exact: false })
+    .waitFor();
+  const almond = card("Stock to watch")
+    .getByRole("listitem")
+    .filter({ hasText: "Almond flour" });
+  await almond.getByText("0 of 5", { exact: true }).waitFor();
+  await card("Money")
+    .getByText(/The margin is \d+% of the planned sales/)
+    .waitFor();
+  await card("Money")
+    .getByText(/¥251,300 arrives in the bank in the next 7 days/)
+    .waitFor();
   await page.screenshot({
     path: `${evidence}/today-after.png`,
     fullPage: true,
   });
+  // The main pane clips what is wider than the screen, so the page measures
+  // its own content too.
   await page.setViewportSize({ width: 320, height: 800 });
   if (
-    !(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    !(await page.evaluate(
+      "document.documentElement.scrollWidth <= innerWidth && document.querySelector('.today').getBoundingClientRect().right <= innerWidth",
+    ))
   ) {
     throw new Error("Today exceeds the narrow viewport.");
   }
-  // The read answers newest first; the order that waits longest is on top.
-  const firstOrder = await page
-    .getByRole("region", { name: "Pack and ship", exact: true })
-    .getByRole("listitem")
-    .first()
-    .innerText();
-  if (!firstOrder.includes("Order #1048"))
-    throw new Error(`The oldest open order is not first: ${firstOrder}.`);
-  // A low product with no proposal is work to look at, not "nothing to bake".
-  const sesame = bake
-    .getByRole("listitem")
-    .filter({ hasText: "Sesame financier" });
-  await sesame.getByText(/No bake is proposed/).waitFor();
-  if (await sesame.getByText("0", { exact: true }).count())
-    throw new Error("A product below its level reads as nothing to bake.");
   // In shadow mode an approval sends nothing, so no text may say that it bakes.
   await page.goto(`${origin}/home-preview.html?scenario=shadow`);
   const shadowRow = page
-    .getByRole("region", { name: "Bake", exact: true })
+    .getByRole("region", { name: "To do", exact: true })
     .getByRole("listitem")
     .filter({ hasText: "Brown butter financier" });
   await shadowRow.getByRole("button", { name: "Approve", exact: true }).click();
@@ -250,24 +287,32 @@ async function verifyPortalInterface(page) {
   if (await page.getByRole("button", { name: "Start", exact: true }).count())
     throw new Error("Shadow mode offers to start a bake.");
   await page
-    .getByRole("region", { name: "Problems", exact: true })
+    .getByRole("region", { name: "To do", exact: true })
     .getByText(/Order #1042, /)
     .waitFor();
   await page.goto(`${origin}/home-preview.html`);
-  await page.getByText("No problems.", { exact: true }).waitFor();
-  await page.getByText("Nothing to order.", { exact: true }).waitFor();
-  await page.getByText("No open orders.", { exact: true }).waitFor();
+  await page.getByText("Nothing needs you now.", { exact: true }).waitFor();
+  await page
+    .getByText("Each product is at its level.", { exact: false })
+    .waitFor();
+  await page
+    .getByText("Each of the 5 counted items has enough stock.", {
+      exact: true,
+    })
+    .waitFor();
   if (await page.getByRole("button", { name: "Start", exact: true }).count()) {
     throw new Error("A day with enough stock offers a bake to start.");
   }
+  if (await page.getByText(/things? needs? you\./).count())
+    throw new Error("A quiet day counts work.");
   checks.push(
-    "Today starts one bake by keyboard and leaves the other rows; each problem row opens its page; a quiet day shows no work, and the page fits 320 pixels.",
+    "Today starts one bake by keyboard from the To do list, and the counter card follows; each row says its kind and opens its page; the cards say their facts in words; a quiet day shows no work, and the page fits 320 pixels.",
   );
 
   // A shop with no robots: Today shows how many to bake and opens Bakes.
   await page.goto(`${origin}/home-preview.html?scenario=hand`);
   const handRow = page
-    .getByRole("region", { name: "Bake", exact: true })
+    .getByRole("region", { name: "To do", exact: true })
     .getByRole("listitem")
     .filter({ hasText: "Brown butter financier" });
   await handRow.getByText("48", { exact: true }).waitFor();

@@ -267,15 +267,40 @@ needs a swipe or drag gesture, add it to `SideDrawer`.
 
 ### Work list
 
-`WorkList` is a titled list of work for a person, as the four blocks of the
-Today page: Bake, Order, Pack and ship, Problems. A row is one thing to do. It
-has a title, one note, one number at most and one action at most. An action is
-`write` (a button that changes a record from this page, with `busy` while the
+`WorkList` is one list of work for a person, as To do on the Today page. Its
+children are `WorkRows`, one for each source of work: Approve, Bake, Order,
+Pack, Problem. A row is one thing to do. It starts with the kind of its source
+and has a title, one note, one number at most and one action at most. An action
+is `write` (a button that changes a record from this page, with `busy` while the
 write runs) or `open` (a link to the page where the person does the work). A
-`quiet` row has nothing to do and reads muted. `content` is `loading`,
-`unavailable` or `ready` with the rows; a list with no rows shows the `empty`
-line. Do not put a second number or a second action in a row: open the page of
-the work instead.
+`quiet` row has nothing to do, so the list does not show it. The `content` of a
+source is `loading`, `unavailable` or `ready` with the rows; an `unavailable`
+source is one row that says so. A list with no rows shows the `empty` line, and
+`onCount` gives the page the number of rows. Do not put a second number or a
+second action in a row: open the page of the work instead.
+
+### Charts
+
+`@purin-labs/ui/charts` holds the charts of the Portal, drawn with
+[visx](https://visx.airbnb.tech/). Import them from that entry, not from the
+index, so that a page with no chart loads no chart code. A chart takes numbers
+that the page calculated and reads nothing.
+
+- `ChartCard` is the frame: a title, the facts of the chart in one line of
+  words (`line`), a `ChartLegend`, and the chart. `wide` takes a full row of a
+  board. `ChartLine` is a second line of facts inside a card.
+- `PaceChart` shows how a total grows through a period against an earlier
+  period, with a dashed projection. The space between the lines is green where
+  the current period is ahead and red where it is behind.
+- `Ring` fills with a share around a picture, in the tone `accent`, `ok` or
+  `bad`.
+- `LevelBar` is a level against a target, with a mark.
+- `ShareBar` is the parts of one whole as one bar, with their names below; the
+  `accent` part is the one that the bar is about.
+- `DayBars` is one bar for each day of a week.
+
+Say each fact of a chart in words beside it, at the size of the text. Do not
+add a second chart library; build a new chart in `charts.tsx` on visx.
 
 ### Trace
 

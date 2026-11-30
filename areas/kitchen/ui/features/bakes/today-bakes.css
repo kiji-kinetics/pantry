@@ -1,0 +1,29 @@
+/* The "On the counter" card of Today: one ring for each product. */
+.today-counter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 16px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today-counter li {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  font-size: 13px;
+  text-align: center;
+}
+
+.today-counter strong {
+  max-width: 100%;
+  margin-top: 8px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.today-counter li > span {
+  color: var(--ink-2);
+}
