@@ -41,11 +41,11 @@ the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
 A release needs one passed run of the workflow Pantry on the exact release commit. Choose
 the tier ([ENG-04](../specs/engineering/04-testing.md) gives what each tier tests):
 
-| Tier       | When                                                                     | Time             |
-| ---------- | ------------------------------------------------------------------------ | ---------------- |
-| `quick`    | Each development release. This is the default                            | About 5 minutes  |
-| `affected` | A release with a large change of the foundation, the Worker or a package | About 12 minutes |
-| `full`     | A promotion of `dev` to `main`, and when you want the complete proof     | About 30 minutes |
+| Tier       | When                                                                     | Time                                                          |
+| ---------- | ------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `quick`    | Each development release. This is the default                            | 3 to 5 minutes (measured: docs 2.7, Portal 4.7, Platform 4.5) |
+| `affected` | A release with a large change of the foundation, the Worker or a package | About 12 minutes (estimate, not measured)                     |
+| `full`     | A promotion of `dev` to `main`, and when you want the complete proof     | 30 to 38 minutes (measured)                                   |
 
 1. Read the commit that production runs. It is the base of the run.
 2. Start the run on the release commit:
