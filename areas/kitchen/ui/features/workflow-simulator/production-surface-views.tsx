@@ -8,6 +8,7 @@ import { FinancierPackRecipeAuthor } from "../production-run/financier-pack/fina
 import { CafeShiftRecipeAuthor } from "../production-run/cafe-shift/cafe-shift-recipe-author";
 import { BakeryShiftAuthor } from "../production-run/bakery-shift-author";
 import { ColdCellRouteAuthor } from "../production-run/cold-cell-route-author";
+import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
 import { BlackSesameRecipeAuthor } from "../production-run/black-sesame-recipe-author";
 import { BlackSesameCobotRecipeAuthor } from "../production-run/black-sesame/black-sesame-cobot-recipe-author";
 import { GingerTeaRecipeAuthor } from "../production-run/ginger-tea-recipe-author";
@@ -166,6 +167,15 @@ export const productionSurfaceViews = {
       case "active-production":
       case "rehearsal-production":
         return null;
+      case "spanner-oven-cobot":
+        return (
+          <SpannerOvenCobotAuthor
+            settings={this.props.settings}
+            procedure={this.props.procedure}
+            runInViewer={this.props.runSpanner}
+            preparedOven={this.showOven.bind(this)}
+          />
+        );
       case "siphon":
         return <SiphonRecipeAuthor prepared={this.showSiphon.bind(this)} />;
       case "espresso":
@@ -302,6 +312,10 @@ export const productionSurfaceViews = {
                   },
                 ]
               : []),
+            {
+              id: "spanner-oven-cobot",
+              open: this.openCatalogSection.bind(this, "spanner-oven-cobot"),
+            },
             {
               id: "appliance-rehearsals",
               open: this.openCatalogSection.bind(this, "appliance-rehearsals"),

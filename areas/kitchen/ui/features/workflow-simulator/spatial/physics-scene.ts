@@ -467,6 +467,7 @@ export class PhysicsScene {
     this.camera.position.set(...view.position);
     this.controls.target.set(...view.target);
     this.controls.update();
+    this.render();
   }
 
   private useCamera(
@@ -569,6 +570,7 @@ export class PhysicsScene {
     this.orthographic.updateProjectionMatrix();
     this.controls.target.copy(center);
     this.controls.update();
+    this.render();
   }
 
   operatorView(selection: THREE.Box3): void {
@@ -587,6 +589,7 @@ export class PhysicsScene {
       center.z,
     );
     this.controls.update();
+    this.render();
   }
 
   private frameBounds(bounds: THREE.Box3, padding = 1): void {
@@ -607,6 +610,7 @@ export class PhysicsScene {
         distance,
       );
     this.controls.update();
+    this.render();
   }
 
   private resized(width: number, height: number): void {

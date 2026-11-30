@@ -1,4 +1,14 @@
+import { Select } from "@purin-labs/ui/select";
 import { ROBOTS } from "@purin-labs/bakery-model/bakery-robots";
+import {
+  SPANNER_ROBOT_ITEMS,
+  isSpannerRobot,
+  spannerRobotShortLabel,
+  type SpannerLaunchRequest,
+  type SpannerRobotModel,
+  type SpannerRunMode,
+  type SpannerScenario,
+} from "../production-run/spanner-oven-cobot";
 import type { ScheduleSpatialLayout } from "@purin-labs/production-simulation/recipes/bakery/schedule";
 import { BakeryAppearanceControl } from "@purin-labs/ui/preferences/appearance-controls";
 import { SegmentedControl } from "./docks/shared";
@@ -97,6 +107,7 @@ type State = Readonly<{
   notice: string;
   setupOpen: boolean;
   setupTab: "examples" | "files";
+  spannerRobot: SpannerRobotModel;
 }>;
 type Props = Readonly<{
   robotRunner: EngineJobs;
@@ -148,6 +159,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
     notice: "",
     setupOpen: true,
     setupTab: "examples",
+    spannerRobot: "fairino-fr10",
   };
   private readonly host = React.createRef<HTMLDivElement>();
   private readonly file = React.createRef<HTMLInputElement>();
@@ -171,6 +183,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
   }
   private importGeneration = 0;
   private mounted = false;
+  private pendingFocusCell = false;
 
   componentDidMount(): void {
     this.mounted = true;
@@ -246,7 +259,15 @@ export class PhysicsReplay extends React.Component<Props, State> {
       this.controlDoorPreview(null);
     this.updateScene();
     this.setState({ scene });
-    if (scene === "ready") this.applyCamera();
+    if (scene === "ready") {
+      if (this.pendingFocusCell) {
+        this.pendingFocusCell = false;
+        this.sceneHost.setCamera("cell");
+        this.controlCamera("cell");
+      } else {
+        this.applyCamera();
+      }
+    }
   }
 
   private async mountScene(): Promise<void> {
@@ -329,31 +350,49 @@ export class PhysicsReplay extends React.Component<Props, State> {
     await this.readFile(readExample(task));
   }
 
+  private chooseSpannerRobot(value: string | null): void {
+    if (isSpannerRobot(value)) this.setState({ spannerRobot: value });
+  }
+
+  private launchSpanner(launch: SpannerLaunchRequest): void {
+    this.setState({
+      spannerRobot: launch.robot,
+      setupOpen: true,
+      setupTab: "examples",
+    });
+    this.closeProduction();
+    void this.runSpanner(launch.mode, launch.robot, launch.scenario, true);
+  }
+
   private async runSpanner(
-    mode: "transfer" | "oven-cycle" | "rack-cycle",
+    mode: SpannerRunMode,
+    robot: SpannerRobotModel = this.state.spannerRobot,
+    scenario: SpannerScenario = "nominal",
+    fromCatalog = false,
   ): Promise<void> {
     if (this.props.robotRunner.running) return;
     this.props.actions.pause();
     const generation = ++this.importGeneration;
+    const shortName = spannerRobotShortLabel(robot);
     this.setState({
       importing: { kind: "reading" },
       rehearsing: { kind: "idle" },
       notice:
         mode === "rack-cycle"
-          ? "Running FR10 spanner oven → table → rack cycle in browser MuJoCo…"
+          ? `Running ${shortName} spanner oven → table → rack cycle in browser MuJoCo…`
           : mode === "oven-cycle"
-            ? "Running FR10 spanner oven cycle in browser MuJoCo…"
-            : "Running FR10 spanner oven load in browser MuJoCo…",
+            ? `Running ${shortName} spanner oven cycle in browser MuJoCo…`
+            : `Running ${shortName} spanner oven load (${scenario}) in browser MuJoCo…`,
     });
     try {
       const result = await this.props.robotRunner.execute(
         {
           kind: "selection",
-          robot: "fairino-fr10",
+          robot,
           cell:
             mode === "rack-cycle" ? "spanner-oven-combined" : "spanner-oven",
           task: "table-to-oven",
-          scenario: "nominal",
+          scenario: mode === "transfer" ? scenario : "nominal",
           mode,
           ingredients: { massKg: 1, forwardMm: 0, lateralMm: 0 },
         },
@@ -373,7 +412,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
                 )
               : 0;
           this.setState({
-            notice: `Running FR10 spanner oven in browser MuJoCo… ${percent}%`,
+            notice: `Running ${shortName} spanner oven in browser MuJoCo… ${percent}%`,
           });
         },
       );
@@ -383,12 +422,13 @@ export class PhysicsReplay extends React.Component<Props, State> {
         generation !== this.importGeneration
       )
         return;
+      this.pendingFocusCell = true;
       this.props.actions.loaded(result.recording);
-      this.setState({
+      this.setState((state) => ({
         importing: { kind: "idle" },
-        notice:
-          "FR10 spanner oven simulation finished. Watch its motion here, or rehearse it on the production scheduler.",
-      });
+        setupOpen: fromCatalog === true ? false : state.setupOpen,
+        notice: `${shortName} spanner oven simulation finished. Watch its motion here, or rehearse it on the production scheduler.`,
+      }));
     } catch (error) {
       if (
         !this.mounted ||
@@ -642,6 +682,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
           browserNotice={this.props.browserNotice}
           runInBrowser={this.props.browser.runProductionInBrowser}
           stopSimulation={this.props.browser.stopSimulation}
+          runSpanner={this.launchSpanner.bind(this)}
           persistentOvenVisible={this.props.browser.persistentOvenVisible}
           close={this.closeProduction.bind(this)}
           initialCatalogSection={this.props.initialCatalogSection}
@@ -857,17 +898,43 @@ export class PhysicsReplay extends React.Component<Props, State> {
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
+              <label className="physics-spanner-robot">
+                Spanner cobot (MBCO-4ME)
+                <Select.Root
+                  items={SPANNER_ROBOT_ITEMS}
+                  value={this.state.spannerRobot}
+                  onValueChange={this.chooseSpannerRobot.bind(this)}
+                  disabled={busy || this.props.robotRunner.running}
+                >
+                  <Select.Trigger aria-label="Spanner cobot">
+                    <Select.Value />
+                  </Select.Trigger>
+                  <Select.Popup>
+                    {SPANNER_ROBOT_ITEMS.map((item) => (
+                      <Select.Item key={item.value} value={item.value}>
+                        {item.label}
+                      </Select.Item>
+                    ))}
+                  </Select.Popup>
+                </Select.Root>
+              </label>
               <button
                 className="physics-example"
                 disabled={busy || this.props.robotRunner.running}
-                onClick={this.runSpanner.bind(this, "transfer")}
+                onClick={this.runSpanner.bind(
+                  this,
+                  "transfer",
+                  this.state.spannerRobot,
+                  "nominal",
+                  false,
+                )}
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
                   <strong>Spanner oven (MBCO-4ME)</strong>
                   <small>
-                    FR10 · Overhead spanner to Rail #2 · 26.5 sec · Browser
-                    MuJoCo
+                    {spannerRobotShortLabel(this.state.spannerRobot)} · Overhead
+                    spanner to Rail #2 · Browser MuJoCo
                   </small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
@@ -875,14 +942,20 @@ export class PhysicsReplay extends React.Component<Props, State> {
               <button
                 className="physics-example"
                 disabled={busy || this.props.robotRunner.running}
-                onClick={this.runSpanner.bind(this, "oven-cycle")}
+                onClick={this.runSpanner.bind(
+                  this,
+                  "oven-cycle",
+                  this.state.spannerRobot,
+                  "nominal",
+                  false,
+                )}
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
                   <strong>Spanner oven cycle (MBCO-4ME)</strong>
                   <small>
-                    FR10 · Load and retrieve on MBCO-4ME · 52.3 sec · Browser
-                    MuJoCo
+                    {spannerRobotShortLabel(this.state.spannerRobot)} · Load and
+                    retrieve on MBCO-4ME · Browser MuJoCo
                   </small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
@@ -890,14 +963,20 @@ export class PhysicsReplay extends React.Component<Props, State> {
               <button
                 className="physics-example"
                 disabled={busy || this.props.robotRunner.running}
-                onClick={this.runSpanner.bind(this, "rack-cycle")}
+                onClick={this.runSpanner.bind(
+                  this,
+                  "rack-cycle",
+                  this.state.spannerRobot,
+                  "nominal",
+                  false,
+                )}
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
                   <strong>Spanner oven → table → rack (MBCO-4ME)</strong>
                   <small>
-                    FR10 · Load, retrieve and rack on MBCO-4ME · 70.1 sec ·
-                    Browser MuJoCo
+                    {spannerRobotShortLabel(this.state.spannerRobot)} · Load,
+                    retrieve and rack on MBCO-4ME · Browser MuJoCo
                   </small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
@@ -995,11 +1074,21 @@ export class PhysicsReplay extends React.Component<Props, State> {
             {document.kind !== "ready" && (
               <div className="physics-empty">
                 <Box size={36} strokeWidth={1.5} aria-hidden="true" />
-                <h3>See your robot in motion</h3>
-                <p>
-                  Choose Table to rack to get started. Then rehearse it with
-                  bakers, trays and the shared robot cell.
-                </p>
+                {this.state.importing.kind === "reading" &&
+                this.state.notice !== "" ? (
+                  <>
+                    <h3>Running browser MuJoCo</h3>
+                    <p>{this.state.notice}</p>
+                  </>
+                ) : (
+                  <>
+                    <h3>See your robot in motion</h3>
+                    <p>
+                      Choose Table to rack to get started. Then rehearse it with
+                      bakers, trays and the shared robot cell.
+                    </p>
+                  </>
+                )}
               </div>
             )}
             {this.state.scene === "loading" && (
@@ -1382,7 +1471,9 @@ function isSpannerReplay(replay: PhysicsReplayData): boolean {
 
 function replayLabel(replay: PhysicsReplayData): string {
   if (replay.kind === "bakery-physics-rack-sequence")
-    return `${ROBOTS[replay.loading.request.robot].label} · Cold oven → table → cooling rack`;
+    return isSpannerReplay(replay)
+      ? `${ROBOTS[replay.loading.request.robot].label} · Spanner oven (MBCO-4ME) → table → cooling rack`
+      : `${ROBOTS[replay.loading.request.robot].label} · Cold oven → table → cooling rack`;
   if (replay.kind === "bakery-physics-sequence")
     return isSpannerReplay(replay)
       ? `${ROBOTS[replay.loading.request.robot].label} · Spanner oven (MBCO-4ME) load–unload cycle`

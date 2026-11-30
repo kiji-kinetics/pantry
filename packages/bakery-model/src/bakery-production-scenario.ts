@@ -19,7 +19,10 @@ import {
 import {
   parsePersistentCell,
   type PersistentOvenCell,
+  type PersistentSpannerOvenCell,
 } from "./bakery-physics.ts";
+
+type PersistentOvenRouteCell = PersistentOvenCell | PersistentSpannerOvenCell;
 import { isCustomCommerceEntity } from "@purin-labs/commerce-contracts";
 
 const validated: unique symbol = Symbol("validated bakery production scenario");
@@ -40,7 +43,7 @@ export type ProductionRoute =
   | Readonly<{ route: "cold-racking"; cell?: never; executionBundleId?: never }>
   | Readonly<{
       route: "oven-rack";
-      cell: PersistentOvenCell;
+      cell: PersistentOvenRouteCell;
       executionBundleId: string;
     }>;
 
@@ -68,7 +71,7 @@ export type ProductionScenario = ScenarioFields &
       }>
     | Readonly<{
         route: "oven-rack";
-        cell: PersistentOvenCell;
+        cell: PersistentOvenRouteCell;
         executionBundleId: string;
         assignments: readonly [];
       }>
@@ -133,7 +136,7 @@ export async function productionDefinitionFingerprint(
       .map(assignmentFingerprint),
     handling:
       route.route === "oven-rack"
-        ? "persistent-oven-rack/1"
+        ? route.cell.fixture
         : {
             stagingSeconds: 30,
             clearanceSeconds: 15,
@@ -314,7 +317,8 @@ export function parseProductionScenario(
     const cell = parsePersistentCell(value.cell);
     if (
       cell === null ||
-      cell.fixture !== "persistent-oven-rack/1" ||
+      (cell.fixture !== "persistent-oven-rack/1" &&
+        cell.fixture !== "persistent-spanner-oven-rack/1") ||
       !isSha256Hex(value.executionBundleId)
     )
       return null;

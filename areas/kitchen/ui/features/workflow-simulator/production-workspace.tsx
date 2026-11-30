@@ -32,6 +32,7 @@ import {
   type RecipeWorkspace,
 } from "../production-run/recipe-workspace";
 import type { OvenRunSource } from "@purin-labs/production-simulation/runs/oven-run-file";
+import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import {
   prepareProductionFile,
   exportProductionFile,
@@ -176,6 +177,7 @@ type Props = Readonly<{
   browserNotice: string;
   runInBrowser(): void;
   stopSimulation(): void;
+  runSpanner(launch: SpannerLaunchRequest): void;
   persistentOvenVisible(visible: boolean): void;
   close(): void;
   initialCatalogSection?: CatalogSection | null;
@@ -722,10 +724,7 @@ export class ProductionWorkspace extends React.Component<
   changeNote(event: React.ChangeEvent<HTMLTextAreaElement>): void {
     this.editDraft({ kind: "note", note: event.currentTarget.value });
   }
-  moveNode(
-    id: string,
-    event: React.KeyboardEvent<HTMLButtonElement>,
-  ): void {
+  moveNode(id: string, event: React.KeyboardEvent<HTMLButtonElement>): void {
     const step = event.shiftKey ? 50 : 10;
     let x = 0;
     let y = 0;
@@ -1253,9 +1252,7 @@ export class ProductionWorkspace extends React.Component<
       this.update({ notice: message(error) });
     }
   }
-  async open(
-    event: React.ChangeEvent<HTMLInputElement>,
-  ): Promise<void> {
+  async open(event: React.ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (file === undefined || this.props.session.data.kind !== "ready") return;

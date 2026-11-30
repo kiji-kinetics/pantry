@@ -84,7 +84,9 @@
 .physics-header nav {
   gap: 8px;
 }
-.physics-replay .physics-header button:not(:where(.pantry-select-trigger))[aria-expanded="true"] {
+.physics-replay
+  .physics-header
+  button:not(:where(.pantry-select-trigger))[aria-expanded="true"] {
   background: var(--pantry-primary);
   color: var(--pantry-on-primary);
   border-color: var(--pantry-link);
@@ -102,6 +104,15 @@
   gap: 10px;
   margin-top: 16px;
 }
+.physics-spanner-robot {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
 .physics-replay button:not(:where(.pantry-select-trigger)) {
   display: inline-flex;
   align-items: center;
@@ -116,7 +127,8 @@
   line-height: 1.4;
   font-size: 13px;
 }
-.physics-replay button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
+.physics-replay
+  button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
   background: var(--surface);
 }
 .physics-replay button:not(:where(.pantry-select-trigger)).replay-primary {
@@ -124,7 +136,10 @@
   color: var(--pantry-on-primary);
   border-color: var(--pantry-link);
 }
-.physics-replay button:not(:where(.pantry-select-trigger)).replay-primary:hover:not(:disabled) {
+.physics-replay
+  button:not(:where(.pantry-select-trigger)).replay-primary:hover:not(
+    :disabled
+  ) {
   background: var(--pantry-primary-hover);
   border-color: var(--pantry-primary-border);
 }
@@ -204,7 +219,9 @@
   overflow: auto;
   overscroll-behavior: var(--portal-contained-overscroll);
 }
-.physics-controls .workflow-playback-controls button:not(:where(.pantry-select-trigger)) {
+.physics-controls
+  .workflow-playback-controls
+  button:not(:where(.pantry-select-trigger)) {
   border: 0;
   background: transparent;
   border-radius: 10px;
@@ -214,7 +231,9 @@
   flex: 0 0 auto;
   min-width: 140px;
 }
-.physics-controls .workflow-playback-controls button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
+.physics-controls
+  .workflow-playback-controls
+  button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
   background: var(--surface);
 }
 .physics-controls .workflow-playback-controls .primary-button {
@@ -388,7 +407,9 @@
 
 .physics-replay
   .physics-header
-  button:not(:where(.pantry-select-trigger))[aria-expanded="true"]:hover:not(:disabled) {
+  button:not(:where(.pantry-select-trigger))[aria-expanded="true"]:hover:not(
+    :disabled
+  ) {
   background: var(--pantry-primary-hover);
 }
 .physics-rehearse {
@@ -480,10 +501,12 @@
   font-size: 12px;
   font-weight: 500;
 }
-.physics-camera-group button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
+.physics-camera-group
+  button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
   background: var(--paper);
 }
-.physics-camera-group button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
+.physics-camera-group
+  button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
   background: var(--paper);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 12%, transparent);
   font-weight: 600;
