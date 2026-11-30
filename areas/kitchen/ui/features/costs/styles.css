@@ -7,8 +7,9 @@
   max-width: none;
 }
 
-/* The workbook's colours are the Portal tokens of the person's theme. */
-:where(.costs-sheet-page, .costs-assumptions-popover) {
+/* The workbook's colours are the Portal tokens of the person's theme. A
+   popover renders outside the page, so it takes the tokens too. */
+:where(.costs-sheet-page, .costs-assumptions-popover, .costs-sheets-popover) {
   --costs-bg: var(--paper);
   --costs-subtle: color-mix(in oklch, var(--paper), var(--surface) 55%);
   --costs-hover: var(--pantry-hover);
@@ -40,7 +41,7 @@
 
 /* In the dark theme the cards sit flat on the ground. */
 [data-portal-theme="dark"]
-  :where(.costs-sheet-page, .costs-assumptions-popover) {
+  :where(.costs-sheet-page, .costs-assumptions-popover, .costs-sheets-popover) {
   --costs-bg: var(--ground);
   --costs-subtle: var(--surface);
   --costs-border-strong: var(--hairline);
@@ -718,8 +719,8 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Assumptions Popover (Base UI Popover.Popup) */
-.pantry-popover-popup.costs-assumptions-popover {
+/* The Assumptions and Google Sheets popovers (Base UI Popover.Popup) */
+.pantry-popover-popup:is(.costs-assumptions-popover, .costs-sheets-popover) {
   width: 344px;
   padding: 16px;
   border-radius: 12px;
@@ -2543,17 +2544,6 @@ button:where(.pantry-select-trigger).costs-forecast-select {
 
 .costs-sheets-dot.is-error {
   background: var(--costs-neg-ink);
-}
-
-.costs-sheets-popover {
-  width: 340px;
-  padding: 16px;
-  border-radius: 12px;
-  border: 1px solid var(--costs-border);
-  background: var(--costs-bg);
-  color: var(--costs-ink);
-  box-shadow: var(--costs-shadow-pop);
-  z-index: 60;
 }
 
 .costs-sheets-body,
