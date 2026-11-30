@@ -74,7 +74,11 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   name and the price, `catalogue` whole on the ground over a thin rule with a number, the
   name and the description, `gallery` on the ground with the section's name at the left,
   and `round` in a circle with the price after the name, all items of a band in one row.
-  An item with no photo keeps a blank place, so that the cards of a band line up.
+  Every band of photos on a board has the same equal columns: as many as the most items
+  in one band (fewer when a column would be narrower than 160 units, except for `round`).
+  A band with fewer items leaves its last columns empty. Every label of a photo row has a
+  fixed room (a name keeps to one line), so the photos of all bands have one size and
+  line up. An item with no photo keeps a blank place.
   `thumbnail` puts a small round photo before the name and the description, under the
   section's name in condensed capitals between two rules; an item with no photo keeps
   its name in line. `compact` lists the name, the price and the description in columns.

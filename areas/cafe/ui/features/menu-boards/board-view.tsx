@@ -175,7 +175,10 @@ function BoardSurface(props: Readonly<{
     selectedElementId: props.selectedElementId ?? null,
     onSelectElement: props.onSelectElement,
   };
-  const variables = styleVariables(content.style);
+  const variables = {
+    ...styleVariables(content.style),
+    "--board-columns": String(photoColumns(content, context.entries)),
+  } as React.CSSProperties;
   // The board's own item row lets a design style its heading too.
   const itemRow = content.style?.itemRow;
   if (shape.canvas) return <div
@@ -386,12 +389,7 @@ function renderPickupCode(code: string, index: number): React.ReactNode {
 function renderSection(context: RenderContext, sectionId: string, note: string, row: MenuBoardItemRow): React.ReactNode {
   const section = context.content.sections.find((candidate) => candidate.sectionId === sectionId);
   if (section === undefined) return <p className="menu-board-missing">This section is not in Menu items.</p>;
-  const items = section.itemIds.flatMap((itemId) => {
-    const item = context.content.items.find((candidate) => candidate.itemId === itemId);
-    // With live facts, the board shows only the items on the published menu.
-    if (item === undefined || (context.entries !== null && !context.entries.has(itemId))) return [];
-    return [item];
-  });
+  const items = shownItems(context.content, context.entries, section);
   return <>
     <h2 className="menu-board-section-title">{section.title}</h2>
     {note.length > 0 ? <span className="menu-board-note">{note}</span> : null}
@@ -399,6 +397,36 @@ function renderSection(context: RenderContext, sectionId: string, note: string, 
       {items.map(renderItem.bind(null, context, row))}
     </ul>
   </>;
+}
+
+/** The items of a section that the board shows, in menu order. */
+function shownItems(
+  content: BoardContent,
+  entries: ReadonlyMap<string, MenuScreenEntry> | null,
+  section: MenuBoardReleaseSection,
+): readonly MenuBoardReleaseItem[] {
+  return section.itemIds.flatMap((itemId) => {
+    const item = content.items.find((candidate) => candidate.itemId === itemId);
+    // With live facts, the board shows only the items on the published menu.
+    if (item === undefined || (entries !== null && !entries.has(itemId))) return [];
+    return [item];
+  });
+}
+
+/**
+ * The number of columns of every band of photos on the board: the most
+ * items in one band. Every band takes this many equal columns, so that the
+ * photos of all bands have one size and line up, and a band with fewer
+ * items leaves its last columns empty.
+ */
+function photoColumns(content: BoardContent, entries: ReadonlyMap<string, MenuScreenEntry> | null): number {
+  let most = 1;
+  for (const element of content.elements) {
+    if (element.kind !== "section" || !PHOTO_ROWS.has(element.row ?? content.style?.itemRow ?? "line")) continue;
+    const section = content.sections.find((candidate) => candidate.sectionId === element.sectionId);
+    if (section !== undefined) most = Math.max(most, shownItems(content, entries, section).length);
+  }
+  return most;
 }
 
 /** The item rows that put each item's photo first, over its label. */

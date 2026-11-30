@@ -505,38 +505,50 @@
   background: var(--board-rule, #2e2922);
 }
 
-/* The photo rows of the designed menus: each item's photo first, in equal
-   columns that fill the band of its section. A band wraps to a second row
-   when its items do not fit in one. */
+/* The photo rows of the designed menus: each item's photo first. Every
+   band of photos on a board has the same equal columns: the most items in
+   one band (--board-columns, from the renderer), or fewer when a column
+   would be narrower than 160px. A band with fewer items leaves its last
+   columns empty, so that the photos of all bands have one size and line
+   up. Each card spans the band's two rows (subgrid): the photos of a band
+   share one height, and the labels share another. */
 .menu-board-canvas-element.menu-board-element-section:has(> .menu-board-items:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"], [data-row="round"])) {
   display: flex;
   flex-direction: column;
-  container-type: size;
+  container: band / size;
 }
 
 .menu-board-items:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"], [data-row="round"]) {
+  --board-column: calc((100% - (var(--board-columns, 4) - 1) * 24px) / var(--board-columns, 4) - 0.5px);
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(max(min(var(--board-column-min, 160px), 100%), var(--board-column)), 1fr));
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-auto-rows: minmax(0, 1fr) auto;
+  column-gap: 24px;
+  row-gap: 12px;
   margin: 14px 0 0;
 }
 
 .menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"], [data-row="round"]) {
   min-width: 0;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  /* One column across the card: the base item row is a flex line with
+     space between its parts, which would keep this column narrow. */
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
   align-items: stretch;
-  justify-content: flex-start;
   padding: 0;
   border: 0;
 }
 
 .menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-photo {
-  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
   min-height: 0;
   aspect-ratio: auto;
   object-fit: cover;
@@ -576,7 +588,7 @@
 }
 
 .menu-board-item[data-row="poster"] .menu-board-item-label {
-  padding: 14px 4px;
+  padding: 2px 4px 14px;
 }
 
 .menu-board-item[data-row="poster"] .menu-board-item-name {
@@ -590,7 +602,6 @@
 
 .menu-board-item[data-row="catalogue"] {
   counter-increment: catalogue;
-  gap: 14px;
 }
 
 /* The whole photo sits on the ground, as a product shot in a catalogue:
@@ -601,6 +612,8 @@
 
 .menu-board-item[data-row="catalogue"] img.menu-board-photo {
   object-fit: contain;
+  /* The photo sits on the rule, in line with the number and the name. */
+  object-position: left bottom;
   background: none;
 }
 
@@ -648,7 +661,7 @@
   margin: 0;
 }
 
-@container (max-width: 900px) {
+@container band (max-width: 900px) {
   .menu-board-element-section:has(> .menu-board-items[data-row="gallery"]) > :is(.menu-board-section-title, .menu-board-note) {
     grid-column: 1 / -1;
   }
@@ -671,10 +684,6 @@
   color: var(--board-accent, #7b7b78);
 }
 
-.menu-board-item[data-row="gallery"] {
-  gap: 12px;
-}
-
 .menu-board-item[data-row="gallery"] .menu-board-photo {
   border-radius: 6px;
   box-shadow: 0 12px 20px -14px color-mix(in srgb, var(--board-ink, #2f2f2e) 60%, transparent);
@@ -688,10 +697,23 @@
   color: var(--board-muted-62, #8a8a88);
 }
 
-/* Every card of a band keeps the same room for its text, so that the photos
-   and the rules line up: one line for the name and two for the notes. */
+/* Every label of a photo row has a fixed room, so that the photos of all
+   bands of a board have one height: a name keeps to one line, and the
+   notes get two lines (one under a round photo, where the price may take a
+   line of its own). */
+.menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .menu-board-item:is([data-row="catalogue"], [data-row="gallery"]) .menu-board-item-copy {
   min-height: calc(var(--board-step-0, 18px) * 1.25 + var(--board-step-m1, 14px) * 1.35 * 2 + 4px);
+}
+
+.menu-board-item[data-row="round"] .menu-board-item-label {
+  min-height: calc(var(--board-step-0, 18px) * 1.25 * 2 + var(--board-step-m1, 14px) * 1.35 + 8px);
 }
 
 .menu-board-item:is([data-row="catalogue"], [data-row="gallery"], [data-row="round"]) .menu-board-item-description {
@@ -707,23 +729,11 @@
 
 /* Round photos: each photo in a circle with a white rim, as a cup seen from
    above; the price follows the name after a slash, and the notes keep to
-   one line. A band keeps its items in one row. The frame is the cell's
+   one line. A band keeps all its items in one row, however narrow: a
+   second row would leave no room for the circles. The frame is the cell's
    square, so the photo stays a circle in a wide or a tall cell. */
 .menu-board-items[data-row="round"] {
-  grid-template-columns: none;
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  column-gap: 20px;
-  row-gap: 12px;
-}
-
-/* Each item spans the band's two rows, so that every label takes the height
-   of the tallest one and every circle has the same size. */
-.menu-board-item[data-row="round"] {
-  display: grid;
-  grid-row: 1 / span 2;
-  grid-template-rows: subgrid;
+  --board-column-min: 0px;
 }
 
 .menu-board-photo-frame {
@@ -762,11 +772,18 @@
   font-weight: 700;
 }
 
+/* A round name keeps to one line, so that every label of the board has the
+   same height; a narrow cell gives the name a smaller size first. */
+.menu-board-item[data-row="round"] .menu-board-item-label {
+  container: label / inline-size;
+}
+
 .menu-board-item[data-row="round"] .menu-board-item-name {
   order: 1;
   min-width: 0;
-  /* A word that is a little wider than its cell runs into the gap. */
-  overflow-wrap: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu-board-item[data-row="round"] :is(.menu-board-price, .menu-board-sold-out) {
@@ -864,6 +881,10 @@
   color: var(--board-ink, #3b3b3a);
 }
 
+.menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) {
+  container: price-list / inline-size;
+}
+
 .menu-board-items[data-row="thumbnail"] {
   margin-top: 10px;
 }
@@ -901,12 +922,42 @@
 
 /* A narrow band of round photos (a portrait board) has a smaller name and
    no notes, so that the circles keep their room. */
-@container (max-width: 680px) {
+@container band (max-width: 680px) {
   .menu-board-element-section:has(> .menu-board-items[data-row="round"]) > .menu-board-section-title {
     font-size: var(--board-step-3, 33px);
   }
 
   .menu-board-item[data-row="round"] .menu-board-item-description {
     display: none;
+  }
+
+  /* A name may take two lines in a narrow cell, so every label keeps room
+     for two lines of name and one of price. */
+  .menu-board-item[data-row="round"] .menu-board-item-name {
+    white-space: normal;
+  }
+
+  .menu-board-item[data-row="round"] .menu-board-item-label {
+    min-height: calc(var(--board-step-m1, 14px) * (1.25 * 2 + 1.35) + 8px);
+  }
+}
+
+/* A narrow price list column (a portrait board) has a smaller photo and no
+   notes, so that its sections keep their items in view. */
+@container price-list (max-width: 360px) {
+  .menu-board-item[data-row="thumbnail"] {
+    grid-template-columns: calc(var(--board-step-0, 16px) * 2.5) minmax(0, 1fr) auto;
+    column-gap: 12px;
+    padding: 5px 0;
+  }
+
+  .menu-board-item[data-row="thumbnail"] .menu-board-item-description {
+    display: none;
+  }
+}
+
+@container label (max-width: 180px) {
+  .menu-board-item[data-row="round"] .menu-board-item-name {
+    font-size: var(--board-step-m1, 14px);
   }
 }
