@@ -150,7 +150,8 @@ type check refuses a page without one. Page code loads on demand.
 - **Commerce actions.** On each workspace page, a `?commerceAction=<nonce>` link opens
   the action status. An approval can need a step-up sign-in in a popup. If the browser
   blocks the popup, the sign-in uses the full page, and the approval resumes after the
-  return. An approval on the action status also executes the action. After a full-page
+  return, after the linked action opens. An approval on the action status also executes
+  the action. After a full-page
   sign-in, the place that began it executes the action: the action status or the chat
   card.
 - **Onboarding.** When a workspace opens, the shell evaluates readiness if it needs a

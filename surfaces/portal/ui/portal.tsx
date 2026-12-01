@@ -639,8 +639,7 @@ export class ControlPortalApp extends React.Component<
         this.recordStageViewed(snapshot);
         this.maybeAdvanceOnboarding();
         this.loadCurrentWorkspaceRoute();
-        void this.resumePendingCommerceApproval(membership.organisationId);
-        this.openLinkedCommerceAction();
+        void this.openCommerceApprovals(membership.organisationId);
       },
     );
   }
@@ -1526,24 +1525,18 @@ export class ControlPortalApp extends React.Component<
           `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
         ),
       );
-      this.setState((current) =>
-        current.kind === "workspace_detail"
-          ? {
-              ...current,
-              commerceAction: status,
-              mutations: current.mutations.remove({
-                kind: "commerce_action",
-                operation: "load",
-              }),
-              error: null,
-            }
-          : current,
-      );
+      await this.refreshOperationsAfterAction(status, {
+        kind: "commerce_action",
+        operation: "load",
+      });
     } catch (error) {
       this.setOrganisationError(portalError(error), {
         kind: "commerce_action",
         operation: "load",
       });
+      await new Promise<void>((committed) =>
+        this.setState((current) => current, committed),
+      );
     }
   }
 
@@ -1629,13 +1622,23 @@ export class ControlPortalApp extends React.Component<
     window.location.assign(`/v1/control/auth/google/start?${query.toString()}`);
   }
 
+  /**
+   * The linked action opens before a pending approval resumes: the two share
+   * one lock, and a late read must not put the old state or no error back.
+   */
+  async openCommerceApprovals(organisationId: string): Promise<void> {
+    await this.openLinkedCommerceAction();
+    if (this.currentOrganisationId() === organisationId)
+      await this.resumePendingCommerceApproval(organisationId);
+  }
+
   /** Opens the action that a link names, such as an approval link in Slack. */
-  openLinkedCommerceAction(): void {
+  async openLinkedCommerceAction(): Promise<void> {
     const nonce = new URL(window.location.href).searchParams.get(
       "commerceAction",
     );
     if (nonce !== null && nonce.length > 0 && nonce.length <= 128)
-      void this.loadCommerceAction(nonce);
+      await this.loadCommerceAction(nonce);
   }
 
   async resumePendingCommerceApproval(organisationId: string): Promise<void> {

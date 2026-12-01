@@ -39,6 +39,29 @@ async function portalJourney(page) {
     .waitFor();
   const todayPath = await path();
 
+  // An approval link, a browser that blocks the sign-in window, and a slow
+  // read after the return. The change must still be approved and applied.
+  const action = "action_plan21_step_up";
+  const read = new RegExp(`/commerce/actions/${action}$`, "u");
+  await page.goto(`${origin}${workspace}?commerceAction=${action}`);
+  await status.getByRole("button", { name: "Approve and apply" }).waitFor();
+  await page.evaluate(() => {
+    globalThis.open = () => null;
+  });
+  let reads = 0;
+  const slowFirstRead = async (route) => {
+    reads += 1;
+    if (reads === 1) await page.waitForTimeout(1_500);
+    await route.fallback();
+  };
+  await page.route(read, slowFirstRead);
+  await status.getByRole("button", { name: "Approve and apply" }).click();
+  await showsState("Accepted");
+  await page.unroute(read, slowFirstRead);
+  const stepUpApplied =
+    reads > 1 &&
+    (await status.getByRole("button", { name: "Apply change" }).count()) === 0;
+
   // Operations is a section of Today. A saved link to the old page must still
   // bring the operator to the approvals.
   await page.goto(`${origin}${workspace}/operations`);
@@ -61,7 +84,8 @@ async function portalJourney(page) {
   const applied =
     (await status.getByRole("button", { name: "Apply change" }).count()) === 0;
   const receiptClaimed = (await status.locator(".action-receipt").count()) > 0;
-  await activity.getByText("Accepted", { exact: true }).waitFor();
+  // The change of the sign-in is the other one.
+  await activity.getByText("Accepted", { exact: true }).nth(1).waitFor();
 
   // "Reject" asks one more time. "Keep proposal" goes back and changes
   // nothing.
@@ -122,6 +146,7 @@ async function portalJourney(page) {
   const todayMobileFits = await fits();
   return {
     todayPath,
+    stepUpApplied,
     oldLinkApprovals,
     applied,
     receiptClaimed,

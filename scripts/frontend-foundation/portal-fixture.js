@@ -358,7 +358,11 @@ async function browserAcceptanceFixture(page) {
     salesChannelId: "channel_cafe",
     salesChannelRevision: 1,
   };
+  // This action needs a new sign-in before its approval counts.
+  const stepUpAction = "action_plan21_step_up";
+  let steppedUp = false;
   const providerActions = new Map([
+    [stepUpAction, "approval_requested"],
     ["action_plan21_approval", "approval_requested"],
     ["action_plan21_rejection", "approval_requested"],
   ]);
@@ -1012,6 +1016,20 @@ async function browserAcceptanceFixture(page) {
         },
       });
     }
+    if (pathname === "/v1/control/auth/google/start") {
+      const query = route.request().url().split("?")[1] ?? "";
+      const read = (name) =>
+        query
+          .split("&")
+          .map((pair) => pair.split("="))
+          .find(([key]) => key === name)?.[1] ?? "";
+      steppedUp =
+        read("purpose") === "approval" && read("action") === stepUpAction;
+      return route.fulfill({
+        status: 302,
+        headers: { location: decodeURIComponent(read("returnTo")) },
+      });
+    }
     const providerActionRoute = new RegExp(
       `^/v1/control/organisations/${organisationId}/commerce/actions/([^/]+)$`,
       "u",
@@ -1065,6 +1083,16 @@ async function browserAcceptanceFixture(page) {
           route,
           { ok: false, error: "commerce_action_not_found" },
           404,
+        );
+      if (
+        providerApprovalRoute[2] === "approval" &&
+        actionNonce === stepUpAction &&
+        !steppedUp
+      )
+        return json(
+          route,
+          { ok: false, error: "approval_step_up_required" },
+          401,
         );
       const nextState =
         providerApprovalRoute[2] === "approval" ? "signed" : "rejected";

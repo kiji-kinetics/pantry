@@ -244,6 +244,10 @@ function checkPortal() {
     "portal journey opens Today of the workspace from the organisation list",
   );
   assertCheck(
+    portal.stepUpApplied,
+    "an approval that signs in on the page applies the change after the return",
+  );
+  assertCheck(
     portal.oldLinkApprovals === 2,
     "a saved link to the old Operations page shows both approvals on Today",
   );
@@ -253,11 +257,11 @@ function checkPortal() {
   );
   assertCheck(
     portal.decisionsLeft === 0 &&
-      portal.activityTexts.length === 2 &&
+      portal.activityTexts.length === 3 &&
       ["Accepted", "Rejected"].every((label) =>
         portal.activityTexts.some((text) => text.endsWith(label)),
       ),
-    "a rejection asks again, and both decisions move to the recent activity",
+    "a rejection asks again, and each decision moves to the recent activity",
   );
   assertCheck(
     portal.integrationsPath === `${workspace}/integrations` &&
