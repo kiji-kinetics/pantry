@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// Plan 100: the name Purin becomes Kiji (the company: Kiji Kinetics).
+//
+//   node scripts/rename/plan-100-kiji-names.mjs           # dry run: report only
+//   node scripts/rename/plan-100-kiji-names.mjs --write   # change the tree
+//
+// Run it from the repository root, after plan-99-kiji-hosts.mjs and again after
+// each rebase on dev. A second run changes nothing. After --write, run
+// `pnpm install --prefer-offline` (the package scope is in the lock file).
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import { dirname } from "node:path";
+
+const WRITE = process.argv.includes("--write");
+
+/** Records keep the names of their time. */
+const EXCLUDED_PATHS = [
+  /^docs\/(?:history|handoffs|evidence|brand)\//,
+  /^docs\/(?:plan|refactor)-[^/]*\.md$/,
+  /^docs\/specs\/engineering\/(?:01-decision-log|03-names)\.md$/,
+  /^scripts\/rename\//,
+  /^workers\/platform\/scripts\/.*-d1-patch\.sql$/,
+  /^pnpm-lock\.yaml$/,
+];
+
+/** A line that tells what happened under the old name is a record. */
+const RECORD_LINES = [
+  [/new-organisation-first-chat\.test\.ts$/, /used 71,114 tokens/],
+  [/template-payment-follow-journey\.test\.ts$/, /25 November 2026/],
+  [/storefront-journey\.js$/, /had none on 25/],
+  [
+    /specs\/areas\/cafe\/01-/,
+    /since 2026-11-25|on 2026-11-24|after one redirect \(checked in/,
+  ],
+];
+
+/** Text that no rule may touch. */
+const PROTECTED = [
+  // A Google Cloud project id cannot change.
+  /(?:projects\/|@|project[ =`"']+)purin-pantry\b/g,
+  /`purin-pantry`/g,
+  // The brand folder and the plan file are records.
+  /docs\/brand\/purin-(?:logo|crow|ram)[\w./-]*/g,
+  /brand\/purin-(?:logo|crow|ram)\b[\w./-]*/g,
+  /plan-94-purin-labs-organisation/g,
+  // Plan 100, decision N2: the owner confirms the legal name first.
+  /Purin Heavy Industries/g,
+  // The old hosts in records and in the Plan 99 redirect rules.
+  /\b(?:[a-z]+\.)*purin\.io\b/g,
+];
+
+const LEGAL_PAGE =
+  /(?:^|\/)(?:privacy|terms|deletion)[\w-]*\.(?:md|tsx?|vue|html)$/i;
+
+const RULES = [
+  ["package scope", /@purin-labs(?=\\?\/)/g, "@kiji-kinetics"],
+  ["GitHub organisation", /\bpurin-labs\b/g, "kiji-kinetics"],
+  ["launchd label", /\bio\.purin\.pantry\b/g, "sh.kiji.pantry"],
+  [
+    "product name",
+    /\bPurin (?=(?:Pantry|Checkout|Vault|Gantry|AI)\b)/g,
+    "Kiji ",
+  ],
+  [
+    "company in legal text",
+    /\bPurin\b(?![A-Za-z0-9_-])/g,
+    "Kiji Kinetics",
+    LEGAL_PAGE,
+  ],
+  ["company", /\bPurin\b(?![A-Za-z0-9_])/g, "Kiji"],
+  ["code name", /Purin(?=[A-Z_])/g, "Kiji"],
+  ["code name", /(?<=[a-z_])Purin/g, "Kiji"],
+  ["code name", /PURIN/g, "KIJI"],
+  ["code name", /purin(?=[A-Z])/g, "kiji"],
+  ["css, file or value", /purin(?=[-_./"'`])/g, "kiji"],
+  ["css, file or value", /(?<=[-_/"'`])purin/g, "kiji"],
+  ["word", /\bpurin\b/g, "kiji"],
+];
+
+const git = (...args) =>
+  execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
+const tracked = git("ls-files", "-z")
+  .split("\0")
+  .filter(Boolean)
+  .filter((file) => fs.existsSync(file) && fs.lstatSync(file).isFile())
+  .filter((file) => !EXCLUDED_PATHS.some((path) => path.test(file)));
+
+const counts = new Map();
+const left = new Map();
+let files = 0;
+for (const file of tracked) {
+  const buffer = fs.readFileSync(file);
+  if (buffer.includes(0)) continue;
+  const text = buffer.toString("utf8");
+  if (!/purin/i.test(text)) continue;
+  const records = RECORD_LINES.filter(([path]) => path.test(file)).map(
+    ([, line]) => line,
+  );
+  const next = text
+    .split("\n")
+    .map((line) => {
+      if (!/purin/i.test(line) || records.some((record) => record.test(line)))
+        return line;
+      const held = [];
+      let value = line;
+      for (const pattern of PROTECTED)
+        value = value.replace(
+          pattern,
+          (match) => `\u0000${held.push(match) - 1}\u0000`,
+        );
+      for (const [label, from, to, only] of RULES) {
+        if (only !== undefined && !only.test(file)) continue;
+        value = value.replace(from, () => {
+          counts.set(label, (counts.get(label) ?? 0) + 1);
+          return to;
+        });
+      }
+      for (const form of value.match(/[A-Za-z0-9_-]*purin[A-Za-z0-9_-]*/gi) ??
+        [])
+        left.set(form, [...(left.get(form) ?? []), file]);
+      return value.replace(
+        /\u0000(\d+)\u0000/g,
+        (_, index) => held[Number(index)],
+      );
+    })
+    .join("\n");
+  if (next === text) continue;
+  files += 1;
+  if (WRITE) fs.writeFileSync(file, next);
+}
+
+const moves = tracked
+  .filter((file) => /purin/i.test(file))
+  .map((file) => [
+    file,
+    file.replace(/purin/g, "kiji").replace(/Purin/g, "Kiji"),
+  ]);
+for (const [from, to] of moves) {
+  if (fs.existsSync(to)) throw new Error(`${to} exists already`);
+  if (WRITE) {
+    fs.mkdirSync(dirname(to), { recursive: true });
+    git("mv", from, to);
+  }
+}
+
+for (const [label, count] of counts)
+  console.log(`${String(count).padStart(6)}  ${label}`);
+console.log(
+  `${WRITE ? "changed" : "would change"} ${files} files, and ${moves.length} file names`,
+);
+for (const [from, to] of moves) console.log(`  ${from} -> ${to}`);
+if (left.size > 0) {
+  console.log("forms that no rule covers:");
+  for (const [form, where] of left)
+    console.log(`  ${form} (${where.length}) ${where[0]}`);
+}
