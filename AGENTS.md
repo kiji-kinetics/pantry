@@ -133,11 +133,10 @@ operate it through the Portal and Slack. It covers the full bakery and café
 business, from purchasing to production, sales and customer service. The
 business reference is a pâtisserie such as Noix de Beurre or Lenôtre.
 
-The company is Kiji Kinetics ("Kiji" after the first use on a page). The public
-names are Kiji Pantry ("Pantry" after the first use on a page), Sous Chef (the
-agents), Kitchen, Kiji Checkout (the built-in commerce), Kiji Vault, Kiji AI,
-Jev from Kiji, Kiji Gantry (robots; the page stays "Devices") and Seams Pay.
-Worker names and wire values use the code names `pantry` and `commerce`. Plans, evidence and handoffs
+The public names are Kiji Pantry ("Pantry" after the first use on a page),
+Sous Chef (the agents), Kitchen, Kiji Checkout (the built-in commerce), Kiji
+Vault, Kiji Gantry (robots; the page stays "Devices") and Seams Pay. Code,
+Worker names and wire values use these names. Plans, evidence and handoffs
 keep the names of their time: do not rewrite them.
 [ENG-03](docs/specs/engineering/03-names.md) maps each old name.
 
