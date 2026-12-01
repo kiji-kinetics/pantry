@@ -242,6 +242,7 @@ import {
   parseEventPage,
   parseFeedConsumer,
   parseWebhookSecretRotated,
+  parseWebhookSecretShown,
   parseWebhookSubscriptionCreated,
   parseWebhookSubscriptions,
   type CreateCommerceWebhookSubscriptionV1,
@@ -251,6 +252,7 @@ import {
   type CommerceFeedConsumerV1,
   type CommerceReceivedEventPageV1,
   type CommerceWebhookSecretRotatedV1,
+  type CommerceWebhookSecretShownV1,
   type CommerceWebhookSubscriptionCreatedV1,
   type CommerceWebhookSubscriptionV1,
 } from "./events.ts";
@@ -297,38 +299,13 @@ import {
   responseMessage,
 } from "./wire-readers.ts";
 import {
-  parseAdjustOfferPriceCommandRecord,
-  parseBeginCheckoutPaymentCommandRecord,
-  parseCollectInPersonCheckoutPaymentCommandRecord,
-  parseCompletePickupCommandRecord,
-  parseConfigurePickupStorefrontCommandRecord,
-  parseConfigureShippingStorefrontCommandRecord,
   parseCounterSaleRecord,
-  parseCreateInPersonCheckoutCommandRecord,
-  parseCreateInventoryItemCommandRecord,
-  parseCreateLocationCommandRecord,
-  parseCreatePickupCheckoutCommandRecord,
   parseDemoProfileRecord,
-  parseExpireCheckoutCommandRecord,
   parseInventoryReconciliationChangeRecord,
   parseInventoryReconciliationTargetRecord,
-  parseMarkPickupReadyCommandRecord,
   parseMerchantProvisioningResultRecord,
   parseMigrationInventoryRecord,
   parseOfferPriceResultRecord,
-  parseOpenInventoryPositionCommandRecord,
-  parsePlaceChannelListingCommandRecord,
-  parsePlacePaidCheckoutCommandRecord,
-  parsePrepareCatalogListingCommandRecord,
-  parseProvisionDemoCommandRecord,
-  parseProvisionMerchantCommandRecord,
-  parsePublishCatalogListingCommandRecord,
-  parsePublishPointOfSaleConfigurationCommandRecord,
-  parseReceiveInventoryCommandRecord,
-  parseReconcileInventoryCommandRecord,
-  parseRecordCheckoutPaymentCaptureCommandRecord,
-  parseRecordCounterCashPaymentCommandRecord,
-  parseResolveCheckoutPaymentCommandRecord,
   parseCommerceSquarePaymentAccountV1Record,
   parseCommerceStripePaymentAccountV1Record,
   parseCommerceStripeOnboardingV1Record,
@@ -338,7 +315,6 @@ import {
   parseCommerceSquareLocationsV1Record,
   parseCommerceSquareDevicesV1Record,
   parseCommerceSquareDeviceCodeV1Record,
-  parseUpdateProductDescriptionCommandRecord,
 } from "@purin-labs/commerce-contracts/records/api-admin";
 import type * as WireAdmin from "@purin-labs/commerce-contracts/records/api-admin";
 
@@ -439,10 +415,6 @@ export type AdjustCommerceOfferPriceV1 = WireAdmin.AdjustCommerceOfferPriceV1;
  * Commerce carries the revisions the approval was bound to rather than
  * whatever is current.
  */
-export function parseAdjustOfferPriceCommand(value: unknown): AdjustCommerceOfferPriceV1 {
-  return decodeRecord(parseAdjustOfferPriceCommandRecord, value);
-}
-
 type SetCommerceOfferPricePolicyV1 = Readonly<{
   merchantId: string;
   offerId: string;
@@ -1583,6 +1555,27 @@ export class CommerceAdminClient {
       command,
       ["subscriptionId"],
       parseWebhookSecretRotated,
+    );
+  }
+
+  /**
+   * Shows a secret that was kept for later, one time (Plan 98): null when it
+   * was shown before, or when the subscription changed.
+   */
+  async showWebhookSecret(
+    input: Readonly<{
+      merchantId: string;
+      subscriptionId: string;
+      expectedRevision: number;
+    }>,
+  ): Promise<CommerceClientResult<CommerceWebhookSecretShownV1>> {
+    return this.#request(
+      `${webhookSubscriptionPath(input)}/secret-display`,
+      {
+        method: "POST",
+        body: JSON.stringify({ expectedRevision: input.expectedRevision }),
+      },
+      parseWebhookSecretShown,
     );
   }
 
@@ -2838,14 +2831,6 @@ function parsePickupQueue(value: unknown): CommercePickupQueueV2 {
   return decodeRecord(parseCommercePickupQueue, value);
 }
 
-export function parseProvisionMerchantCommand(value: unknown): ProvisionCommerceMerchantV1 {
-  return decodeRecord(parseProvisionMerchantCommandRecord, value);
-}
-
-export function parseProvisionDemoCommand(value: unknown): ProvisionCommerceDemoV1 {
-  return decodeRecord(parseProvisionDemoCommandRecord, value);
-}
-
 export function parseCommerceDemoProfile(value: unknown): CommerceDemoProfile {
   return decodeRecord(parseDemoProfileRecord, value);
 }
@@ -2869,102 +2854,10 @@ function parseMerchantProvisioningResult(value: unknown): CommerceMerchantProvis
   return decodeRecord(parseMerchantProvisioningResultRecord, value);
 }
 
-export function parseCreateLocationCommand(value: unknown): CreateCommerceLocationV1 {
-  return decodeRecord(parseCreateLocationCommandRecord, value);
-}
-
-export function parsePrepareCatalogListingCommand(value: unknown): PrepareCommerceCatalogListingV1 {
-  return decodeRecord(parsePrepareCatalogListingCommandRecord, value);
-}
-
-export function parseUpdateProductDescriptionCommand(value: unknown): UpdateCommerceProductDescriptionV1 {
-  return decodeRecord(parseUpdateProductDescriptionCommandRecord, value);
-}
-
-export function parseConfigurePickupStorefrontCommand(value: unknown): ConfigureCommercePickupStorefrontV1 {
-  return decodeRecord(parseConfigurePickupStorefrontCommandRecord, value);
-}
-
-export function parseConfigureShippingStorefrontCommand(value: unknown): ConfigureCommerceShippingStorefrontV1 {
-  return decodeRecord(parseConfigureShippingStorefrontCommandRecord, value);
-}
-
-export function parsePlaceChannelListingCommand(value: unknown): PlaceCommerceChannelListingV1 {
-  return decodeRecord(parsePlaceChannelListingCommandRecord, value);
-}
-
-export function parseCreatePickupCheckoutCommand(value: unknown): CreateCommercePickupCheckoutV1 {
-  return decodeRecord(parseCreatePickupCheckoutCommandRecord, value);
-}
-
-export function parsePublishPointOfSaleConfigurationCommand(value: unknown): PublishCommercePointOfSaleConfigurationV1 {
-  return decodeRecord(parsePublishPointOfSaleConfigurationCommandRecord, value);
-}
-
-export function parseCreateInPersonCheckoutCommand(value: unknown): CreateCommerceInPersonCheckoutV1 {
-  return decodeRecord(parseCreateInPersonCheckoutCommandRecord, value);
-}
-
-export function parseBeginCheckoutPaymentCommand(value: unknown): BeginCommerceCheckoutPaymentV1 {
-  return decodeRecord(parseBeginCheckoutPaymentCommandRecord, value);
-}
-
-export function parseCollectInPersonCheckoutPaymentCommand(value: unknown): CollectCommerceInPersonCheckoutPaymentV1 {
-  return decodeRecord(parseCollectInPersonCheckoutPaymentCommandRecord, value);
-}
-
-export function parseRecordCounterCashPaymentCommand(value: unknown): RecordCommerceCounterCashPaymentV1 {
-  return decodeRecord(parseRecordCounterCashPaymentCommandRecord, value);
-}
-
 function parseInPersonCheckoutPaymentCollection(
   value: unknown,
 ): CommerceInPersonCheckoutPaymentCollectionV1 {
   return decodeRecord(parseCommerceInPersonCheckoutPaymentCollectionV1Record, value);
-}
-
-export function parseRecordCheckoutPaymentCaptureCommand(value: unknown): RecordCommerceCheckoutPaymentCaptureV1 {
-  return decodeRecord(parseRecordCheckoutPaymentCaptureCommandRecord, value);
-}
-
-export function parsePlacePaidCheckoutCommand(value: unknown): PlaceCommercePaidCheckoutV1 {
-  return decodeRecord(parsePlacePaidCheckoutCommandRecord, value);
-}
-
-export function parseMarkPickupReadyCommand(value: unknown): MarkCommercePickupReadyV1 {
-  return decodeRecord(parseMarkPickupReadyCommandRecord, value);
-}
-
-export function parseCompletePickupCommand(value: unknown): CompleteCommercePickupV1 {
-  return decodeRecord(parseCompletePickupCommandRecord, value);
-}
-
-export function parseResolveCheckoutPaymentCommand(value: unknown): ResolveCommerceCheckoutPaymentV1 {
-  return decodeRecord(parseResolveCheckoutPaymentCommandRecord, value);
-}
-
-export function parseExpireCheckoutCommand(value: unknown): ExpireCommerceCheckoutV1 {
-  return decodeRecord(parseExpireCheckoutCommandRecord, value);
-}
-
-export function parsePublishCatalogListingCommand(value: unknown): PublishCommerceCatalogListingV1 {
-  return decodeRecord(parsePublishCatalogListingCommandRecord, value);
-}
-
-export function parseCreateInventoryItemCommand(value: unknown): CreateCommerceInventoryItemV1 {
-  return decodeRecord(parseCreateInventoryItemCommandRecord, value);
-}
-
-export function parseOpenInventoryPositionCommand(value: unknown): OpenCommerceInventoryPositionV1 {
-  return decodeRecord(parseOpenInventoryPositionCommandRecord, value);
-}
-
-export function parseReceiveInventoryCommand(value: unknown): ReceiveCommerceInventoryV3 {
-  return decodeRecord(parseReceiveInventoryCommandRecord, value);
-}
-
-export function parseReconcileInventoryCommand(value: unknown): ReconcileCommerceInventoryV1 {
-  return decodeRecord(parseReconcileInventoryCommandRecord, value);
 }
 
 export function parseInventoryReconciliationTarget(value: unknown): ReconcileCommerceInventoryV1["target"] {

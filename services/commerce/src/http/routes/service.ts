@@ -46,6 +46,7 @@ import {
   credentialRoute,
   feedConsumerRoute,
   listWebhookSubscriptionsRoute,
+  showWebhookSecretRoute,
   webhookSubscriptionChangeRoute,
 } from "./integrations.ts";
 import {
@@ -403,6 +404,8 @@ export async function handleServiceRoute(
     case "rotate_webhook_secret":
     case "delete_webhook_subscription":
       return webhookSubscriptionChangeRoute(ctx, request, route);
+    case "show_webhook_secret":
+      return showWebhookSecretRoute(ctx, request, route);
     case "list_webhook_subscriptions":
       return listWebhookSubscriptionsRoute(ctx, route);
     case "list_notifications":

@@ -360,6 +360,11 @@ export type CommerceRoute =
       subscriptionId: string;
     }>
   | Readonly<{
+      kind: "show_webhook_secret";
+      merchantId: string;
+      subscriptionId: string;
+    }>
+  | Readonly<{
       kind: "rotate_webhook_secret";
       merchantId: string;
       subscriptionId: string;
@@ -1180,6 +1185,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/restart",
     "restart_webhook_subscription",
     "commerce.restart-webhook-subscription.v1",
+  ),
+  route(
+    "POST",
+    "/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/secret-display",
+    "show_webhook_secret",
   ),
   route(
     "POST",

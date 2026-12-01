@@ -1297,6 +1297,12 @@ Shopify: webhooks and their topics. Status: **Partial**.
   change its secret without refusing a post. An endpoint accepts a post when
   one signature matches. The list shows `previousSecretExpiresAt` while the
   previous secret signs.
+- A create or a rotation with `showSecret: "later"` answers no secret, and the
+  list shows `secretUnshown` (Plan 98; schema 95). An admin then reads the
+  secret one time, at the revision of the list
+  (`POST …/:subscriptionId/secret-display`); a second read, or an old
+  revision, answers null. So an approved change of an agent carries no
+  secret.
 - Staff delete a subscription (`DELETE …/:subscriptionId`). The record and
   its deliveries go; the feed keeps the events. A new subscription can take
   the same id; it starts after the newest event.
@@ -1794,6 +1800,7 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/webhook-subscriptions`                                                      | `create_webhook_subscription`              | webhooks:write     | `commerce.create-webhook-subscription.v1`        | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/webhook-subscriptions`                                                      | `list_webhook_subscriptions`               | events:read        |                                                  | §18     |
 | `POST`   | `/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/restart`                              | `restart_webhook_subscription`             | webhooks:write     | `commerce.restart-webhook-subscription.v1`       | §18     |
+| `POST`   | `/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/secret-display`                       | `show_webhook_secret`                      | webhooks:write     |                                                  | §18     |
 | `POST`   | `/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/secret-rotations`                     | `rotate_webhook_secret`                    | webhooks:write     | `commerce.rotate-webhook-secret.v1`              | §18     |
 | `DELETE` | `/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId`                                      | `delete_webhook_subscription`              | webhooks:write     | `commerce.delete-webhook-subscription.v1`        | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/orders/:orderId/changes`                                                    | `read_order_changes`                       | orders:read        |                                                  | §13     |

@@ -99,6 +99,7 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   create_webhook_subscription: "webhooks:write",
   restart_webhook_subscription: "webhooks:write",
   rotate_webhook_secret: "webhooks:write",
+  show_webhook_secret: "webhooks:write",
   delete_webhook_subscription: "webhooks:write",
   list_webhook_subscriptions: "events:read",
 

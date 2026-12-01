@@ -706,6 +706,7 @@ CREATE TABLE IF NOT EXISTS webhook_subscription (
   occurred_at TEXT NOT NULL,
   previous_secret TEXT,
   previous_secret_expires_at TEXT,
+  secret_unshown INTEGER NOT NULL DEFAULT 0 CHECK (secret_unshown IN (0, 1)),
   PRIMARY KEY (merchant_id, subscription_id)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS webhook_delivery (
@@ -2189,7 +2190,8 @@ function applySchemaV94(database: CommerceDatabase, appliedAt: string): void {
 }
 
 // Schema 95 (Plan 98) only adds the sites that may embed a storefront's
-// payment frame, so no row moves. Frozen DDL.
+// payment frame, and whether a webhook secret still waits to be shown (the
+// baseline has it in WEBHOOK_SCHEMA), so no row moves. Frozen DDL.
 const SITE_ORIGIN_SCHEMA_V95 = `
 CREATE TABLE IF NOT EXISTS storefront_site_origin (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -2200,8 +2202,13 @@ CREATE TABLE IF NOT EXISTS storefront_site_origin (
   PRIMARY KEY (merchant_id, storefront_id)
 ) STRICT;`;
 
+const WEBHOOK_SECRET_UNSHOWN_SCHEMA_V95 = `
+ALTER TABLE webhook_subscription ADD COLUMN secret_unshown INTEGER NOT NULL
+  DEFAULT 0 CHECK (secret_unshown IN (0, 1));`;
+
 function applySchemaV95(database: CommerceDatabase, appliedAt: string): void {
   database.exec(SITE_ORIGIN_SCHEMA_V95);
+  database.exec(WEBHOOK_SECRET_UNSHOWN_SCHEMA_V95);
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(95, appliedAt);

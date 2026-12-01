@@ -263,6 +263,26 @@ async function manageWebhookSubscriptions(): Promise<void> {
         .sort(),
     ).toEqual([...rinEvents].sort());
 
+    // An agent's approved rotation keeps the new secret for an admin, who
+    // reads it one time. An old revision reads nothing.
+    const rinOwn = await staff.subscription("rin");
+    expect(rinOwn.secretUnshown).toBe(false);
+    expect(await staff.showSecret("rin", rinOwn.revision)).toBeNull();
+    expect(
+      await staff.rotate("rin", rinOwn.revision, 3_600, "later"),
+    ).toMatchObject({ mutation: { outcome: "applied" }, secret: null });
+    const rinKept = await staff.subscription("rin");
+    expect(rinKept.secretUnshown).toBe(true);
+    expect(await staff.showSecret("rin", rinOwn.revision)).toBeNull();
+    const rinShown = secretOf(await staff.showSecret("rin", rinKept.revision));
+    expect(rinShown).not.toBe(rinSecret);
+    expect(await staff.showSecret("rin", rinKept.revision)).toBeNull();
+    expect((await staff.subscription("rin")).secretUnshown).toBe(false);
+    endpoints.secrets.set(RIN, rinShown);
+    await order("kai");
+    await tick(5, 2);
+    expect(endpoints.all(RIN).at(-1)?.status).toBe(200);
+
     // Rin's endpoint goes down and Yui orders. Staff delete Rin's
     // subscription with its pending posts: Rin gets no more posts.
     endpoints.downUntil.set(RIN, Number.MAX_SAFE_INTEGER);
@@ -308,7 +328,8 @@ async function manageWebhookSubscriptions(): Promise<void> {
       ["webhook_subscription.secret_rotated", ["sora@3"]],
       ["webhook_subscription.restarted", ["sora@4"]],
       ["webhook_subscription.secret_rotated", ["rin@2"]],
-      ["webhook_subscription.deleted", ["rin@3"]],
+      ["webhook_subscription.secret_rotated", ["rin@3"]],
+      ["webhook_subscription.deleted", ["rin@4"]],
       ["webhook_subscription.created", ["rin@1"]],
     ]);
 
@@ -402,6 +423,7 @@ class HookDesk extends StaffDesk {
     subscriptionId: string,
     expectedRevision: number,
     keepPreviousSecretSeconds: number,
+    showSecret?: "later",
   ) {
     const rotated = await required(
       this.admin.rotateWebhookSecret({
@@ -409,10 +431,25 @@ class HookDesk extends StaffDesk {
         subscriptionId,
         expectedRevision,
         keepPreviousSecretSeconds,
+        ...(showSecret === undefined ? {} : { showSecret }),
       }),
     );
     this.#record(rotated.mutation);
     return rotated;
+  }
+
+  async showSecret(
+    subscriptionId: string,
+    expectedRevision: number,
+  ): Promise<string | null> {
+    const shown = await required(
+      this.admin.showWebhookSecret({
+        merchantId,
+        subscriptionId,
+        expectedRevision,
+      }),
+    );
+    return shown.secret;
   }
 
   async remove(

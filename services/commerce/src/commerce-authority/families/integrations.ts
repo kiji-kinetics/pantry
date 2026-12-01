@@ -131,6 +131,19 @@ export abstract class IntegrationFamily extends PromotionFamily {
     return this.webhooks.rotateSecret(rawCommand);
   }
 
+  /** Shows a webhook secret that no answer held yet, one time. */
+  showWebhookSecret(
+    merchantId: string,
+    subscriptionId: string,
+    expectedRevision: number,
+  ): ReturnType<WebhookAuthority["showSecret"]> {
+    return this.webhooks.showSecret(
+      merchantId,
+      subscriptionId,
+      expectedRevision,
+    );
+  }
+
   listWebhookSubscriptions(
     merchantId: string,
   ): readonly CommerceWebhookSubscriptionV1[] {
