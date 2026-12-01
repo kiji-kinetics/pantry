@@ -66,8 +66,9 @@ export type CheckoutOptions = {
  *
  * - `paid`: the order is placed. `order` reads it.
  * - `pending`: the payment waits for the buyer or the provider.
- * - `cancelled`: the buyer closed the checkout before a payment.
- * - `failed`: the checkout cannot be paid. Quote a new one when it `expired`.
+ * - `cancelled`: the buyer closed the checkout, and no payment waits.
+ * - `failed`: the checkout cannot be paid. Quote a new one, but not after
+ *   `payment_received`: the shop has the money.
  */
 export type CheckoutResult =
   | { readonly kind: "paid"; readonly order: PlacedOrder }
@@ -91,6 +92,12 @@ export type HeadlessEvent =
       readonly method: CheckoutMethod;
       readonly step: NextStep;
     }
+  /** The order changed. The page draws it again before the buyer pays. */
+  | {
+      readonly kind: "order";
+      readonly summary: CheckoutSummary;
+      readonly methods: readonly MethodOption[];
+    }
   /** `pending`: the checkout waits for the provider or the buyer. */
   | {
       readonly kind: "status";
@@ -99,8 +106,8 @@ export type HeadlessEvent =
   /**
    * The last command did not work: `declined`, `payment_ended`,
    * `wallet_unavailable`, `details_required`, `pickup_too_soon`, `no_method`,
-   * `method_unavailable`, `not_open` or `unavailable`. `message` is the
-   * provider's text, if any.
+   * `method_unavailable`, `order_changed`, `not_open` or `unavailable`.
+   * `message` is the provider's text, if any.
    */
   | {
       readonly kind: "error";
@@ -115,7 +122,10 @@ export type HeadlessEvent =
 export type HeadlessCheckout = {
   /** Puts the provider's fields into an element. Nothing starts before it. */
   mountCardFrame(element: HTMLElement): void;
-  /** The checkout and the methods that can pay it. Rejects when none can. */
+  /**
+   * The checkout and the methods that can pay it, after `mountCardFrame`.
+   * Rejects when the checkout cannot be paid, and after `unmount`.
+   */
   readonly ready: Promise<{
     readonly summary: CheckoutSummary;
     readonly methods: readonly MethodOption[];
@@ -213,8 +223,10 @@ export function createCheckout(config: CheckoutConfig): Checkout {
     return open;
   }
 
-  function titleOf(open: OpenMessage): string {
-    return open.locale === "ja" ? "お支払い" : "Checkout";
+  function textsOf(open: OpenMessage): { title: string; close: string } {
+    return open.locale === "ja"
+      ? { title: "お支払い", close: "閉じる" }
+      : { title: "Checkout", close: "Close" };
   }
 
   /** A second click on Pay gets the checkout that is open. */
@@ -228,6 +240,7 @@ export function createCheckout(config: CheckoutConfig): Checkout {
     const open = openMessage("modal", options);
     const { promise, resolve } = deferred<CheckoutResult>();
     let status: CheckoutStatus = { kind: "open" };
+    let away = false;
     let ended = false;
     const end = (): void => {
       if (ended) return;
@@ -237,10 +250,14 @@ export function createCheckout(config: CheckoutConfig): Checkout {
       if (opened?.end === end) opened = null;
       resolve(resultOf(status));
     };
-    const frame = createFrame(address, titleOf(open));
-    const dialog = showDialog(frame, titleOf(open), () => {
-      // The provider takes the payment now, and its own dialog can be open.
-      if (status.kind !== "submitting") end();
+    const texts = textsOf(open);
+    const frame = createFrame(address, texts.title);
+    const dialog = showDialog(frame, texts, {
+      // The provider takes the payment now, and its own dialog can be open. A
+      // page of the provider in the frame has no way back.
+      mayLeave: (how) =>
+        status.kind !== "submitting" || (away && how !== "outside"),
+      onLeave: end,
     });
     const session = runSession(frame, open, {
       onSize: (height) => dialog.resize(height),
@@ -248,6 +265,10 @@ export function createCheckout(config: CheckoutConfig): Checkout {
         status = next;
       },
       onClose: end,
+      onAway(next) {
+        away = next;
+        dialog.away(next);
+      },
     });
     opened = { checkoutId: options.checkoutId, result: promise, end };
     return promise;
@@ -265,7 +286,7 @@ export function createCheckout(config: CheckoutConfig): Checkout {
       const { promise, resolve } = deferred<CheckoutResult>();
       const waits = listeners<boolean>();
       let status: CheckoutStatus = { kind: "open" };
-      const frame = createFrame(address, titleOf(open));
+      const frame = createFrame(address, textsOf(open).title);
       frame.style.height = "0";
       const session = runSession(frame, open, {
         onSize(height) {
@@ -302,6 +323,8 @@ export function createCheckout(config: CheckoutConfig): Checkout {
       let status: CheckoutStatus = { kind: "open" };
       let frame: HTMLIFrameElement | null = null;
       let session: FrameSession | null = null;
+      let known = false;
+      let removed = false;
       const early: Parameters<FrameSession["send"]>[0][] = [];
       const send: FrameSession["send"] = (command) => {
         if (session === null) early.push(command);
@@ -313,7 +336,8 @@ export function createCheckout(config: CheckoutConfig): Checkout {
         mountCardFrame(element) {
           if (frame !== null)
             throw new Error("The card frame is mounted already");
-          const own = createFrame(address, titleOf(open));
+          if (removed) throw new Error("The checkout is unmounted");
+          const own = createFrame(address, textsOf(open).title);
           frame = own;
           own.style.height = "0";
           session = runSession(own, open, {
@@ -333,12 +357,12 @@ export function createCheckout(config: CheckoutConfig): Checkout {
             },
             onClose: () => undefined,
             onHeadless(message) {
-              if (message.type === "methods")
-                ready.resolve({
-                  summary: message.summary,
-                  methods: message.methods,
-                });
-              else if (message.type === "next_step")
+              if (message.type === "methods") {
+                const { summary, methods } = message;
+                if (known) events.emit({ kind: "order", summary, methods });
+                known = true;
+                ready.resolve({ summary, methods });
+              } else if (message.type === "next_step")
                 events.emit({
                   kind: "next_step",
                   method: message.method,
@@ -361,6 +385,7 @@ export function createCheckout(config: CheckoutConfig): Checkout {
         pay: () => send({ type: "pay" }),
         on: events.add,
         unmount() {
+          removed = true;
           session?.stop();
           frame?.remove();
           notReady();

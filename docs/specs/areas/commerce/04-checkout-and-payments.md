@@ -173,9 +173,10 @@ provider, and no script of a provider runs on the shop's page.
   no form target. Permission to pay with the device (`allow="payment"`) goes to the
   checkout origin only.
 - **Its messages.** The page and the frame talk with `postMessage`. Each side takes a
-  message only from the exact window, at the exact origin, for the exact request, and in
-  the exact form. The page sends the buyer's token to the checkout origin only. Each
-  document of the frame gets a new request.
+  message only from the exact window, at the exact origin and for the exact request. The
+  frame takes only the exact form. The page takes what it knows of it, because the frame
+  can be newer than the package of the page. The page sends the buyer's token to the
+  checkout origin only. Each document of the frame gets a new request.
 - **Only the engine's answer moves a payment.** What a provider says in the browser is a
   hint: the frame asks the engine, which reads the payment from the provider
   (`payment-refreshes`). A lost answer is never shown as a refusal. The frame reads the
@@ -183,6 +184,14 @@ provider, and no script of a provider runs on the shop's page.
 - **A payment is one payment.** The key of a start is the checkout revision and the
   method. A reload and a second tab get the payment that exists. Other payer details, or
   another method, end the old payment at its provider first.
+- **The buyer pays what the screen shows.** A start names the order that the buyer saw.
+  When another tab or the page gave the checkout other lines, the frame starts nothing
+  and shows the new order. Headless sends it as the event `order`.
+- **There is always a way on.** A start that the provider refused leaves the details open
+  for a correction. A payment that the provider cannot show, or a bank's check that never
+  ends (after 8 seconds), leaves the other methods. A provider's own page in the dialog
+  gets a close button of the page. While a submitted payment has no answer, the result is
+  `pending`, also from the method list.
 - **What it draws:** the order, the methods as a list, an accordion or tabs, in the
   page's order and subset; the payer fields; the card fields; Apple Pay and Google Pay
   (Stripe); a voucher with its codes and deadline; bank details; an app to open in its
@@ -193,7 +202,7 @@ provider, and no script of a provider runs on the shop's page.
   screens, Stripe's `appearance` and KOMOJU's stylesheet, which the checkout origin
   serves. A value of another form is dropped, so a page cannot put CSS into the frame.
 - **The SDK.** `/client`: `createCheckout` with `open` (a dialog), `mount` (inline) and
-  `headless` (the page draws the list, and `mountCardFrame` holds the fields). `/react`:
+  `headless` (the page draws the list, and `mountCardFrame` holds the fields and starts it). `/react`:
   `CheckoutHost`. `/server`: `createCommerceServer` (the Commerce API with a key, and
   the buyer routes without one) and `verifyWebhook`. A browser result is `paid`,
   `pending`, `cancelled` or `failed`, and the shop's server learns the order from the
@@ -202,7 +211,8 @@ provider, and no script of a provider runs on the shop's page.
   its payment step. After a reload it shows the payment again, or the order that a
   notification placed meanwhile. "Edit order" ends a payment that is not paid. A shop
   whose cards go to Square gets a button "Pay by card" beside the frame, with Square's
-  fields on the page (`square-card.tsx`).
+  fields on the page (`square-card.tsx`). While a payment waits, both buttons say that
+  they cancel it. A session that ended opens the shop again.
 
 ### Cancellation and refunds
 

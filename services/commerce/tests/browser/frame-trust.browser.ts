@@ -449,4 +449,65 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       await shop.close();
     }
   });
+
+  it("understands a frame that is newer than the page", async () => {
+    const shop = await openShop(browser());
+    const { cafe, page } = shop;
+    try {
+      await recordRequests(shop);
+      const mei = await buyerCheckout(cafe, "mei");
+      await pay(page, mei, {}, "headless");
+      await page.waitForFunction(() => "ready" in window);
+      const own = await frameWindow(page);
+      const request = await requestNow(page);
+      const line = { title: "Tea", quantity: 1, lineTotalMinor: 100, sku: "T" };
+      await tellPage(
+        own,
+        envelope(request, {
+          type: "methods",
+          summary: {
+            amountDue: { amountMinor: 100, currency: "JPY", exact: true },
+            lines: [line],
+            charges: [
+              { kind: "tip", amountMinor: 1 },
+              { kind: "tax", amountMinor: 2 },
+            ],
+          },
+          methods: [
+            { method: "card", fields: [], icon: "card" },
+            { method: "shells", fields: [] },
+            { method: "konbini", fields: ["shoeSize"] },
+          ],
+          build: 7,
+        }),
+      );
+      const order = async () =>
+        (await events(page)).find(
+          (event) => (event as { kind?: string }).kind === "order",
+        );
+      await until(
+        "the page heard the order",
+        async () => (await order()) !== undefined,
+      );
+      expect(await order()).toEqual({
+        kind: "order",
+        summary: {
+          amountDue: { amountMinor: 100, currency: "JPY" },
+          lines: [{ title: "Tea", quantity: 1, lineTotalMinor: 100 }],
+          charges: [{ kind: "tax", amountMinor: 2 }],
+        },
+        methods: [{ method: "card", fields: [] }],
+      });
+      await tellPage(
+        own,
+        envelope(request, status({ kind: "failed", reason: "eclipse" })),
+      );
+      expect(await result(page)).toEqual({
+        kind: "failed",
+        reason: "unavailable",
+      });
+    } finally {
+      await shop.close();
+    }
+  });
 });

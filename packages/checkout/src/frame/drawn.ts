@@ -51,6 +51,11 @@ export type Frame = Readonly<{
   returnUrl: string;
   /** What the buyer entered. It stays for each list of this checkout. */
   payer: { current: Payer };
+  /**
+   * The payment that was submitted to the provider and that has no answer
+   * yet. The buyer can look at the list meanwhile, and it can still be paid.
+   */
+  submitted: { current: string | null };
   report(status: CheckoutStatus): void;
   close(): void;
   /** Reads the checkout and shows the screen of its state. */
@@ -90,6 +95,7 @@ export function runDrawn(
     controller,
     returnUrl,
     payer: { current: open.payer },
+    submitted: { current: null },
     report(next) {
       status = next;
       send({ type: "status", status: next });
@@ -123,6 +129,7 @@ export function runDrawn(
       }
     },
     outcome(outcome, method) {
+      frame.submitted.current = null;
       switch (outcome.kind) {
         case "closed":
           return frame.route(outcome.payment);
@@ -145,8 +152,10 @@ export function runDrawn(
       if (step === null) return showList(frame, payment, { select: method });
       showNextStep(frame, payment, method, started.paymentAttemptId, step);
     },
-    confirm: (paymentAttemptId, method) =>
-      showConfirming(frame, paymentAttemptId, method),
+    confirm(paymentAttemptId, method) {
+      frame.submitted.current = paymentAttemptId;
+      showConfirming(frame, paymentAttemptId, method);
+    },
     fail(reason) {
       frame.report({ kind: "failed", reason });
       showClosed(frame, reason);
@@ -176,7 +185,12 @@ export function runDrawn(
       const started = await controller.resume(payment);
       if (screen.isCurrent()) frame.started(payment, payment.method, started);
     } catch (error) {
-      if (screen.isCurrent()) showFailure(error, list);
+      if (!screen.isCurrent()) return;
+      // The provider did not make it, or cannot show it. Another method ends
+      // it, so the buyer always has a way on.
+      if (error instanceof EngineError && error.kind === "refused")
+        return void frame.chooseAgain({ error: texts.errorStart, hold: true });
+      showFailure(error, list, true);
     }
   }
 
@@ -199,10 +213,10 @@ export function runDrawn(
   }
 
   /** Only an answer of the engine says that this buyer cannot pay here. */
-  function showFailure(error: unknown, list: ListOptions): void {
+  function showFailure(error: unknown, list: ListOptions, waits = false): void {
     if (error instanceof EngineError && error.kind === "gone")
       frame.fail("unavailable");
-    else showOffline(frame, list);
+    else showOffline(frame, list, waits);
   }
 
   void frame.boot();

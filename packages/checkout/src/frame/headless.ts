@@ -19,10 +19,12 @@ import {
 } from "./controller.ts";
 import {
   EngineError,
+  contentOf,
   offeredMethods,
   opensAtSelect,
   summaryOf,
   type Engine,
+  type Payable,
   type Payment,
 } from "./engine.ts";
 import {
@@ -36,6 +38,8 @@ import { el, showRoot } from "./view.ts";
 const RETRY_MS = 3_000;
 const WATCH_MS = 6_000;
 const OFFLINE_MS = 10_000;
+/** A provider can leave a payment with no answer, such as a closed check. */
+const EXIT_AFTER_MS = 8_000;
 
 export function runHeadless(
   open: OpenMessage,
@@ -72,6 +76,9 @@ export function runHeadless(
   let attempt: string | null = null;
   /** A payment is at the provider, so a second `pay` does nothing. */
   let busy = false;
+  let exitTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The order that the page got last: `contentOf`. */
+  let seen = "";
   /** A voucher or an app payment waits. Only `pay` replaces it. */
   let waits = false;
   let ended = false;
@@ -79,8 +86,25 @@ export function runHeadless(
   let following: Watch | null = null;
   let watching: Watch | null = null;
 
+  /** The provider gets the payment. The page can go on when it never answers. */
+  function hold(): void {
+    release();
+    busy = true;
+    exitTimer = setTimeout(() => {
+      busy = false;
+      report({ kind: "pending" });
+    }, EXIT_AFTER_MS);
+  }
+
+  function release(): void {
+    busy = false;
+    if (exitTimer !== null) clearTimeout(exitTimer);
+    exitTimer = null;
+  }
+
   function clear(): void {
     turn += 1;
+    release();
     part?.destroy();
     part = null;
     following?.stop();
@@ -99,7 +123,7 @@ export function runHeadless(
   }
 
   function settle(outcome: Outcome): void {
-    busy = false;
+    release();
     waits = false;
     switch (outcome.kind) {
       case "closed":
@@ -145,7 +169,7 @@ export function runHeadless(
   async function onAnswer(answer: CardAnswer): Promise<void> {
     if (attempt === null) return;
     if (answer.kind === "invalid") {
-      busy = false;
+      release();
       return report({ kind: "open" });
     }
     if (answer.kind === "submitted") return follow(attempt, "submitted");
@@ -155,7 +179,7 @@ export function runHeadless(
     // The browser can lose the answer of a charge that was made.
     if (outcome === null) return follow(attempt, "submitted");
     if (outcome.kind !== "refused") return settle(outcome);
-    busy = false;
+    release();
     report({ kind: "open" });
     fail("declined", answer.message);
   }
@@ -194,7 +218,7 @@ export function runHeadless(
             },
             onConfirm() {
               if (own !== turn) return;
-              busy = true;
+              hold();
               report({ kind: "submitting" });
             },
             onAnswer(answer) {
@@ -215,8 +239,12 @@ export function runHeadless(
   async function start(chosen: NonNullable<typeof selected>): Promise<void> {
     const own = turn;
     try {
-      const started = await controller.start(chosen.method, chosen.payer);
+      const started = await controller.start(chosen.method, chosen.payer, seen);
       if (started === null || own !== turn) return;
+      if ("changed" in started) {
+        announce(started.changed);
+        return fail("order_changed");
+      }
       if ("closed" in started) {
         if (isClosed(started.closed)) return end(started.closed);
         return void resume();
@@ -250,7 +278,7 @@ export function runHeadless(
     if (own !== turn || busy || ended || selected === null) return;
     const submit = part?.submit;
     if (submit !== undefined && submit !== null) {
-      busy = true;
+      hold();
       report({ kind: "submitting" });
       const answer = await submit().catch((): CardAnswer => ({
         kind: "refused",
@@ -291,6 +319,21 @@ export function runHeadless(
       : Promise.resolve();
   }
 
+  /** Gives the page the order and its methods, when it has not got them. */
+  function announce(payment: Payable): void {
+    offered = offeredMethods(payment, open.methods);
+    if (contentOf(payment) === seen) return;
+    seen = contentOf(payment);
+    send({
+      type: "methods",
+      summary: summaryOf(payment),
+      methods: offered.map(({ method, fields }) => ({
+        method,
+        fields: [...fields],
+      })),
+    });
+  }
+
   /** The commands of the page that came before the checkout was read. */
   let early: PageCommand[] | null = [];
 
@@ -302,16 +345,7 @@ export function runHeadless(
     }
     if (payment.state === "placed" || payment.state === "ended")
       return end(payment);
-    offered = offeredMethods(payment, open.methods);
-    if (early !== null)
-      send({
-        type: "methods",
-        summary: summaryOf(payment),
-        methods: offered.map(({ method, fields }) => ({
-          method,
-          fields: [...fields],
-        })),
-      });
+    announce(payment);
     const own = turn;
     if (payment.state === "paying") {
       const { paymentAttemptId, method } = payment;
@@ -343,7 +377,10 @@ export function runHeadless(
       WATCH_MS,
       () => `${turn}:${attempt}:${busy}`,
       (read) => {
-        if (read.state !== "placed" && read.state !== "ended") return false;
+        if (read.state !== "placed" && read.state !== "ended") {
+          announce(read);
+          return false;
+        }
         end(read);
         return true;
       },

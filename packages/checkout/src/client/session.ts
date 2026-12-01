@@ -9,12 +9,16 @@ import { openFrame } from "../shared/transport.ts";
 
 /** How long the page waits for the first message of the frame. */
 const FIRST_MESSAGE_MS = 15_000;
+/** A document of the frame that does not answer by then is not ours. */
+const AWAY_MS = 3_000;
 
 /** What the page does with the frame's messages. */
 export type SessionHandlers = Readonly<{
   onSize(height: number): void;
   onStatus(status: CheckoutStatus): void;
   onClose(): void;
+  /** The frame shows a page that is not ours, or nothing. */
+  onAway?(away: boolean): void;
   /** The messages of a headless frame. */
   onHeadless?(
     message: Extract<FrameMessage, { type: "methods" | "next_step" | "error" }>,
@@ -52,9 +56,17 @@ export function runSession(
   const waiting: PageCommand[] = [];
   let ready = false;
   let stopped = false;
+  let awayTimer: ReturnType<typeof setTimeout> | undefined;
+  const waitForReady = (): void => {
+    clearTimeout(awayTimer);
+    awayTimer = setTimeout(() => {
+      if (!stopped) handlers.onAway?.(true);
+    }, AWAY_MS);
+  };
   const stop = (): void => {
     stopped = true;
     clearTimeout(firstMessage);
+    clearTimeout(awayTimer);
     page.close();
   };
   // The frame never answers when its origin is out of reach, or when its
@@ -68,6 +80,8 @@ export function runSession(
   }, FIRST_MESSAGE_MS);
   const page = openFrame(frame, new URL(frame.src).origin, {
     onReady() {
+      clearTimeout(awayTimer);
+      handlers.onAway?.(false);
       page.send(open);
       ready = true;
       for (const command of waiting.splice(0)) page.send(command);
@@ -90,7 +104,9 @@ export function runSession(
   });
   frame.addEventListener("load", () => {
     ready = false;
+    if (!stopped) waitForReady();
   });
+  waitForReady();
   return {
     send(command) {
       if (ready) page.send(command);

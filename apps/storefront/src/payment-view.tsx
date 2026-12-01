@@ -19,14 +19,29 @@ const CHECKOUT_ORIGIN: unknown = import.meta.env.VITE_CHECKOUT_ORIGIN;
 const COPY: Readonly<
   Record<
     CafeLanguage,
-    Readonly<{ heading: string; card: string; edit: string }>
+    Readonly<{
+      heading: string;
+      card: string;
+      edit: string;
+      /** While a payment waits, both end it. */
+      cardInstead: string;
+      editInstead: string;
+    }>
   >
 > = {
-  en: { heading: "Payment", card: "Pay by card", edit: "Edit order" },
+  en: {
+    heading: "Payment",
+    card: "Pay by card",
+    edit: "Edit order",
+    cardInstead: "Cancel this payment and pay by card",
+    editInstead: "Cancel this payment and edit the order",
+  },
   ja: {
     heading: "お支払い",
     card: "クレジットカードで支払う",
     edit: "注文内容を変更",
+    cardInstead: "このお支払いを取り消して、クレジットカードで支払う",
+    editInstead: "このお支払いを取り消して、注文内容を変更",
   },
 };
 
@@ -64,6 +79,7 @@ export class PaymentView extends React.Component<
   render(): React.ReactNode {
     const { collection, context, language, quote } = this.props;
     const copy = COPY[language];
+    const { pending } = this.state;
     return (
       <section
         className="checkout-card payment-card"
@@ -80,13 +96,13 @@ export class PaymentView extends React.Component<
           />
         ) : (
           <>
-            {collection.squareCard && !this.state.pending ? (
+            {collection.squareCard ? (
               <button
                 className="primary-button"
                 type="button"
                 onClick={this.props.onSquareCard}
               >
-                {copy.card}
+                {pending ? copy.cardInstead : copy.card}
               </button>
             ) : null}
             <CheckoutHost
@@ -100,13 +116,13 @@ export class PaymentView extends React.Component<
               onResult={this.props.onResult}
               onPending={this.setPending}
             />
-            {this.state.pending ? null : (
+            {collection.closed === true ? null : (
               <button
                 className="text-button"
                 type="button"
                 onClick={this.props.onEdit}
               >
-                {copy.edit}
+                {pending ? copy.editInstead : copy.edit}
               </button>
             )}
           </>

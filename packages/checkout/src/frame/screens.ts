@@ -99,8 +99,15 @@ export function showClosed(frame: Frame, reason: FailReason): void {
   showScreen(frame, null, frame.texts.failed[reason], null, doneButton(frame));
 }
 
-/** The checkout could not be read. It can be paid, so the status stays. */
-export function showOffline(frame: Frame, list: ListOptions): void {
+/**
+ * The checkout could not be read. It can be paid, so the status stays.
+ * `waits`: a payment is open, and the buyer can also take another method.
+ */
+export function showOffline(
+  frame: Frame,
+  list: ListOptions,
+  waits: boolean,
+): void {
   const { texts } = frame;
   showScreen(
     frame,
@@ -113,6 +120,7 @@ export function showOffline(frame: Frame, list: ListOptions): void {
       textContent: texts.retry,
       onclick: () => void frame.boot(list),
     }),
+    waits ? otherMethodButton(frame) : null,
   );
 }
 

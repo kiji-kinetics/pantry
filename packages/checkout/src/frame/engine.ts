@@ -240,6 +240,14 @@ function deviceWallet(): "apple_pay" | "google_pay" | null {
   return "PaymentRequest" in window ? "google_pay" : null;
 }
 
+/**
+ * What the buyer sees of the order. A start names it, because another tab or
+ * the page can give the checkout other lines while the frame shows it.
+ */
+export function contentOf(payment: Payment): string {
+  return JSON.stringify(summaryOf(payment));
+}
+
 export function summaryOf(payment: Payment): CheckoutSummary {
   return {
     amountDue: {

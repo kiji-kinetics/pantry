@@ -1,6 +1,6 @@
 // For the server of a shop's own site: the Commerce API with the shop's API
 // key, the buyer routes, and the check of a webhook. It never runs in a page.
-import { exactly, isText } from "../shared/checks.ts";
+import { atLeast, isText } from "../shared/checks.ts";
 
 /** Where the Commerce API answers. */
 const COMMERCE_ORIGIN = "https://commerce.pantry.purin.io";
@@ -153,10 +153,16 @@ export function createCommerceServer(
   return server;
 }
 
-/** A path under the merchant, so that the key never goes to another route. */
+/**
+ * A path under the merchant, so that the key never goes to another route. A
+ * URL also takes a backslash as a slash, and leaves out tabs and line ends.
+ */
 function safePath(path: string): string {
-  const parts = path.split("/");
-  if (parts.some((part) => /^(?:\.|%2e){0,2}$/iu.test(part)))
+  const [plain = ""] = path.split("?");
+  if (
+    plain.split("/").some((part) => /^(?:\.|%2e){0,2}$/iu.test(part)) ||
+    /[\\#\p{Cc}]/u.test(path)
+  )
     throw new Error("The path must be under the merchant");
   return path;
 }
@@ -236,7 +242,8 @@ function parseEvent(body: string): WebhookEvent | null {
   } catch {
     return null;
   }
-  const event = exactly(value, [
+  // A newer engine can send more than this package knows.
+  const event = atLeast(value, [
     "schemaVersion",
     "eventId",
     "kind",

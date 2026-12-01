@@ -406,9 +406,12 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
      `payment-method-choice.tsx` are deleted.
    - Settings › Webhooks in the Portal: add, restart, new secret, delete. A
      secret is shown one time, and a proposal of Sous Chef never holds one.
-   - Proof: 64 browser journeys (32 in Chromium and in WebKit each) in
+   - A due payment ends at its provider before its stock goes back, and a start
+     that the provider refused leaves the checkout open at once.
+   - Proof: 82 browser journeys (41 in Chromium and in WebKit each) in
      `services/commerce/tests/browser`, the engine journeys `checkout-sites`,
-     `checkout-payment-state` and `checkout-server-sdk`, the Platform journeys
+     `checkout-payment-state`, `checkout-payment-end` and
+     `checkout-server-sdk`, the Platform journeys
      `merchant-webhooks`, `storefront-site-origins` and `pi-webhooks`, and
      `scripts/plan-98/run-browser-merchant-settings.py`. Stripe.js, KOMOJU
      Fields and both providers are fakes that record and answer (T1).
@@ -417,7 +420,8 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
      capture of an ended payment was dropped when another payment had placed the
      order; a start whose answer came after the buyer ended it could still be
      paid; a payment that the buyer ended counted as failed; a page could not
-     see an order that a notification placed.
+     see an order that a notification placed; open card fields could be charged
+     after the engine gave the stock back.
    - Open: a Square card is not in the frame, because the frame's policy names
      only Stripe and KOMOJU, so a shop's own site takes no Square card, and
      `apps/storefront` keeps Square's fields on its page. The registration of

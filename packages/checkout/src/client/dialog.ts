@@ -11,6 +11,11 @@ const STYLES = `
 }
 .${CLASS}::backdrop { background: rgb(20 16 12 / 0.5); }
 .${CLASS}:focus { outline: none; }
+.${CLASS} > button {
+  display: block; width: 100%; min-height: 44px; padding: 0 16px; border: 0; border-bottom: 1px solid #d9d2cb;
+  background: #ffffff; color: #231f1c; font: 600 15px/1.4 system-ui, sans-serif; text-align: right; cursor: pointer;
+}
+.${CLASS} > button[hidden] { display: none; }
 `;
 
 let styles: CSSStyleSheet | null = null;
@@ -26,41 +31,71 @@ function addStyles(): void {
 
 export type Dialog = Readonly<{
   resize(height: number): void;
+  /**
+   * The frame shows a page that is not ours, such as a bank's check, or
+   * nothing. Then the dialog has its own close button.
+   */
+  away(away: boolean): void;
   close(): void;
 }>;
 
+/** How the buyer asked to leave: with the keyboard, or beside the dialog. */
+export type Leave = "escape" | "outside" | "button";
+
 /**
- * Shows the frame in a modal dialog of the page. `onDismiss`: the buyer
- * pressed Escape on the page, or outside of the dialog.
+ * Shows the frame in a modal dialog of the page. `mayLeave` decides whether
+ * the buyer can leave it now, and `onLeave` ends it.
  */
 export function showDialog(
   frame: HTMLIFrameElement,
-  title: string,
-  onDismiss: () => void,
+  texts: Readonly<{ title: string; close: string }>,
+  handlers: Readonly<{
+    mayLeave(how: Leave): boolean;
+    onLeave(): void;
+  }>,
 ): Dialog {
   addStyles();
   const dialog = document.createElement("dialog");
   dialog.className = CLASS;
-  dialog.setAttribute("aria-label", title);
+  dialog.setAttribute("aria-label", texts.title);
   frame.style.height = "160px";
-  dialog.append(frame);
+  const leave = (how: Leave): void => {
+    if (handlers.mayLeave(how)) handlers.onLeave();
+  };
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = texts.close;
+  button.hidden = true;
+  button.onclick = () => leave("button");
+  dialog.append(button, frame);
   const before = document.activeElement;
   let height = 160;
   const fit = (): void => {
-    const room = Math.max(120, window.innerHeight - 2 * MARGIN);
+    const room = Math.max(
+      120,
+      window.innerHeight - 2 * MARGIN - button.offsetHeight,
+    );
     frame.style.height = `${Math.min(Math.ceil(height), room)}px`;
   };
   // The browser's own close would end the dialog with no result.
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
-    onDismiss();
+    leave("escape");
+  });
+  // A browser closes the dialog at a second Escape or a back gesture, also
+  // when the first was prevented.
+  let closing = false;
+  dialog.addEventListener("close", () => {
+    if (closing) return;
+    if (handlers.mayLeave("escape")) handlers.onLeave();
+    else dialog.showModal();
   });
   let pressedOutside = false;
   dialog.addEventListener("pointerdown", (event) => {
     pressedOutside = event.target === dialog;
   });
   dialog.addEventListener("pointerup", (event) => {
-    if (pressedOutside && event.target === dialog) onDismiss();
+    if (pressedOutside && event.target === dialog) leave("outside");
     pressedOutside = false;
   });
   window.addEventListener("resize", fit);
@@ -72,7 +107,14 @@ export function showDialog(
       height = next;
       fit();
     },
+    away(away) {
+      button.hidden = !away;
+      // A page that is not ours gives no height: it gets the room there is.
+      if (away) height = Math.max(height, 640);
+      fit();
+    },
     close() {
+      closing = true;
       window.removeEventListener("resize", fit);
       dialog.close();
       dialog.remove();

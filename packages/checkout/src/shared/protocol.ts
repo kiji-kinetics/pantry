@@ -1,11 +1,13 @@
-// The messages between the page and the payment frame. Each side drops a
-// message that does not have exactly the form below; transport.ts checks who
-// sent it.
+// The messages between the page and the payment frame. The frame takes a
+// message only in exactly the form below. The page takes what it needs of it,
+// because the frame can be newer. transport.ts checks who sent it.
 import {
+  atLeast,
   exactly,
-  isLinkOrNull,
+  isLink,
   isText,
   isTextOrNull,
+  knownOf,
   listOf,
 } from "./checks.ts";
 import {
@@ -16,6 +18,7 @@ import {
   type KonbiniStore,
   type MethodOption,
   type NextStep,
+  type VoucherCode,
   type Payer,
   type PayerField,
 } from "./methods.ts";
@@ -202,39 +205,44 @@ export function parseCommand(value: unknown): PageCommand | null {
     : null;
 }
 
-/** A message of the frame, as the page accepts it. */
+/**
+ * A message of the frame, as the page accepts it. The frame can be newer than
+ * the page: an unknown field, method or charge is left out, and an unknown
+ * reason is `unavailable`.
+ */
 export function parseFrameMessage(value: unknown): FrameMessage | null {
-  const type = (value as Readonly<{ type?: unknown }> | null)?.type;
-  switch (type) {
+  const message = atLeast(value, ["type"]);
+  switch (message?.type) {
     case "close":
-      return exactly(value, ["type"]) === null ? null : { type };
+      return { type: "close" };
     case "size": {
-      const height = exactly(value, ["type", "height"])?.height;
+      const { height } = message;
       return typeof height === "number" && height > 0 && height < 10_000
-        ? { type, height }
+        ? { type: "size", height }
         : null;
     }
     case "status": {
-      const status = parseStatus(exactly(value, ["type", "status"])?.status);
-      return status === null ? null : { type, status };
+      const status = parseStatus(message.status);
+      return status === null ? null : { type: "status", status };
     }
     case "methods": {
-      const fields = exactly(value, ["type", "summary", "methods"]);
-      const summary = parseSummary(fields?.summary);
-      return summary !== null && listOf(fields?.methods, isMethodOption)
-        ? { type, summary, methods: fields.methods }
-        : null;
+      const summary = parseSummary(message.summary);
+      const methods = knownOf(message.methods, parseMethodOption);
+      return summary === null || methods === null
+        ? null
+        : { type: "methods", summary, methods };
     }
     case "next_step": {
-      const fields = exactly(value, ["type", "method", "step"]);
-      return isCheckoutMethod(fields?.method) && isNextStep(fields.step)
-        ? { type, method: fields.method, step: fields.step }
+      const { method } = message;
+      const step = parseNextStep(message.step);
+      return isCheckoutMethod(method) && step !== null
+        ? { type: "next_step", method, step }
         : null;
     }
     case "error": {
-      const fields = exactly(value, ["type", "code", "message"]);
-      return isText(fields?.code, 64) && isTextOrNull(fields.message)
-        ? { type, code: fields.code, message: fields.message }
+      const { code, message: text } = message;
+      return isText(code, 64) && isTextOrNull(text)
+        ? { type: "error", code, message: text }
         : null;
     }
     default:
@@ -243,15 +251,15 @@ export function parseFrameMessage(value: unknown): FrameMessage | null {
 }
 
 function parseStatus(value: unknown): CheckoutStatus | null {
-  const kind = (value as Readonly<{ kind?: unknown }> | null)?.kind;
-  switch (kind) {
+  const status = atLeast(value, ["kind"]);
+  switch (status?.kind) {
     case "open":
     case "submitting":
     case "confirming":
     case "pending":
-      return exactly(value, ["kind"]) === null ? null : { kind };
+      return { kind: status.kind };
     case "paid": {
-      const order = exactly(exactly(value, ["kind", "order"])?.order, [
+      const order = atLeast(status.order, [
         "orderId",
         "recoveryToken",
         "recoveryExpiresAt",
@@ -260,7 +268,7 @@ function parseStatus(value: unknown): CheckoutStatus | null {
         isText(order.recoveryToken, MAX_TOKEN) &&
         isText(order.recoveryExpiresAt, 64)
         ? {
-            kind,
+            kind: "paid",
             order: {
               orderId: order.orderId,
               recoveryToken: order.recoveryToken,
@@ -269,10 +277,13 @@ function parseStatus(value: unknown): CheckoutStatus | null {
           }
         : null;
     }
-    case "failed": {
-      const reason = exactly(value, ["kind", "reason"])?.reason;
-      return oneOf(FAIL_REASONS, reason) ? { kind, reason } : null;
-    }
+    case "failed":
+      return {
+        kind: "failed",
+        reason: oneOf(FAIL_REASONS, status.reason)
+          ? status.reason
+          : "unavailable",
+      };
     default:
       return null;
   }
@@ -283,106 +294,109 @@ function isAmount(value: unknown): value is number {
 }
 
 function parseSummary(value: unknown): CheckoutSummary | null {
-  const summary = exactly(value, ["amountDue", "lines", "charges"]);
-  const due = exactly(summary?.amountDue, ["amountMinor", "currency"]);
+  const summary = atLeast(value, ["amountDue", "lines", "charges"]);
+  const due = atLeast(summary?.amountDue, ["amountMinor", "currency"]);
+  const lines = knownOf(summary?.lines, parseLine, 1_000);
+  const charges = knownOf(summary?.charges, parseCharge);
   return isAmount(due?.amountMinor) &&
     isText(due.currency, 3) &&
-    listOf(summary?.lines, isSummaryLine, 1_000) &&
-    listOf(summary.charges, isCharge)
+    lines !== null &&
+    charges !== null
     ? {
         amountDue: { amountMinor: due.amountMinor, currency: due.currency },
-        lines: summary.lines,
-        charges: summary.charges,
+        lines,
+        charges,
       }
     : null;
 }
 
-function isCharge(value: unknown): value is CheckoutSummary["charges"][number] {
-  const charge = exactly(value, ["kind", "amountMinor"]);
-  return oneOf(CHARGES, charge?.kind) && isAmount(charge.amountMinor);
+function parseCharge(
+  value: unknown,
+): CheckoutSummary["charges"][number] | null {
+  const charge = atLeast(value, ["kind", "amountMinor"]);
+  return oneOf(CHARGES, charge?.kind) && isAmount(charge.amountMinor)
+    ? { kind: charge.kind, amountMinor: charge.amountMinor }
+    : null;
 }
 
-function isSummaryLine(
-  value: unknown,
-): value is CheckoutSummary["lines"][number] {
-  const line = exactly(value, ["title", "quantity", "lineTotalMinor"]);
-  return (
-    line !== null &&
-    (line.title === null || typeof line.title === "string") &&
+function parseLine(value: unknown): CheckoutSummary["lines"][number] | null {
+  const line = atLeast(value, ["title", "quantity", "lineTotalMinor"]);
+  return (line?.title === null || typeof line?.title === "string") &&
     isAmount(line.quantity) &&
     isAmount(line.lineTotalMinor)
-  );
+    ? {
+        title: line.title,
+        quantity: line.quantity,
+        lineTotalMinor: line.lineTotalMinor,
+      }
+    : null;
 }
 
 function isPayerField(value: unknown): value is PayerField {
   return oneOf(PAYER_FIELDS, value);
 }
 
-function isMethodOption(value: unknown): value is MethodOption {
-  const option = exactly(value, ["method", "fields"]);
-  return (
-    isCheckoutMethod(option?.method) && listOf(option.fields, isPayerField)
+/** A method that needs an unknown detail is left out: nobody could give it. */
+function parseMethodOption(value: unknown): MethodOption | null {
+  const option = atLeast(value, ["method", "fields"]);
+  return isCheckoutMethod(option?.method) && listOf(option.fields, isPayerField)
+    ? { method: option.method, fields: option.fields }
+    : null;
+}
+
+function parseVoucherCode(value: unknown): VoucherCode | null {
+  const code = atLeast(value, ["stores", "paymentCode", "confirmationCode"]);
+  const stores = knownOf(code?.stores, (store): KonbiniStore | null =>
+    oneOf(KONBINI_STORES, store) ? store : null,
   );
-}
-
-function isStore(value: unknown): value is KonbiniStore {
-  return oneOf(KONBINI_STORES, value);
-}
-
-function isVoucherCode(value: unknown): value is object {
-  const code = exactly(value, ["stores", "paymentCode", "confirmationCode"]);
-  return (
-    listOf(code?.stores, isStore) &&
+  return stores !== null &&
     isTextOrNull(code?.paymentCode) &&
-    isTextOrNull(code?.confirmationCode)
-  );
+    isTextOrNull(code.confirmationCode)
+    ? {
+        stores,
+        paymentCode: code.paymentCode,
+        confirmationCode: code.confirmationCode,
+      }
+    : null;
 }
 
-function isNextStep(value: unknown): value is NextStep {
-  switch ((value as Readonly<{ kind?: unknown }> | null)?.kind) {
-    case "redirect": {
-      const step = exactly(value, ["kind", "url"]);
-      return step !== null && step.url !== null && isLinkOrNull(step.url);
-    }
+function parseNextStep(value: unknown): NextStep | null {
+  const step = atLeast(value, ["kind"]);
+  switch (step?.kind) {
+    case "redirect":
+      return isLink(step.url) ? { kind: "redirect", url: step.url } : null;
     case "voucher": {
-      const step = exactly(value, [
-        "kind",
-        "payBy",
-        "instructionsUrl",
-        "codes",
-      ]);
-      return (
-        step !== null &&
-        isTextOrNull(step.payBy) &&
-        isLinkOrNull(step.instructionsUrl) &&
-        listOf(step.codes, isVoucherCode)
-      );
+      const { payBy, instructionsUrl } = step;
+      const codes = knownOf(step.codes, parseVoucherCode);
+      return isTextOrNull(payBy) &&
+        (instructionsUrl === null || isLink(instructionsUrl)) &&
+        codes !== null
+        ? { kind: "voucher", payBy, instructionsUrl, codes }
+        : null;
     }
     case "bank_details": {
-      const step = exactly(value, [
-        "kind",
-        "payBy",
-        "instructionsUrl",
-        "bankName",
-        "branchName",
-        "accountType",
-        "accountNumber",
-        "accountHolder",
-      ]);
-      return (
-        step !== null &&
-        isTextOrNull(step.payBy) &&
-        isLinkOrNull(step.instructionsUrl) &&
-        [
-          step.bankName,
-          step.branchName,
-          step.accountType,
-          step.accountNumber,
-          step.accountHolder,
-        ].every((text) => isText(text))
-      );
+      const { payBy, instructionsUrl, bankName, branchName } = step;
+      const { accountType, accountNumber, accountHolder } = step;
+      return isTextOrNull(payBy) &&
+        (instructionsUrl === null || isLink(instructionsUrl)) &&
+        isText(bankName) &&
+        isText(branchName) &&
+        isText(accountType) &&
+        isText(accountNumber) &&
+        isText(accountHolder)
+        ? {
+            kind: "bank_details",
+            payBy,
+            instructionsUrl,
+            bankName,
+            branchName,
+            accountType,
+            accountNumber,
+            accountHolder,
+          }
+        : null;
     }
     default:
-      return false;
+      return null;
   }
 }

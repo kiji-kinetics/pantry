@@ -139,10 +139,13 @@ inEachBrowser("Purin's storefront", (browser, engine) => {
       await frame.getByRole("button", { name: /^Pay/u }).click();
       const open = frame.getByRole("link", { name: "Open PayPay" });
       await open.waitFor();
-      // While a payment waits, the order stays as it is.
+      // While a payment waits, an edit says that it ends the payment.
       expect(
         await page.getByRole("button", { name: "Edit order" }).count(),
       ).toBe(0);
+      await page
+        .getByRole("button", { name: "Cancel this payment and edit the order" })
+        .waitFor();
       expect(
         await page.evaluate(
           () =>
@@ -200,14 +203,17 @@ inEachBrowser("Purin's storefront", (browser, engine) => {
       await frame.getByLabel("PayPay").check();
       await frame.getByRole("button", { name: /^Pay/u }).click();
       await frame.getByRole("link", { name: "Open PayPay" }).waitFor();
-      const byCard = page.getByRole("button", { name: "Pay by card" });
+      const byCard = page.getByRole("button", {
+        name: "Pay by card",
+        exact: true,
+      });
       expect(await byCard.count()).toBe(0);
-      // The app refuses, so the card is there again.
-      cafe.komoju.fail("pay_fake_1");
-      await frame
-        .getByText("The payment did not complete.")
-        .waitFor({ timeout: 20_000 });
-      await byCard.click();
+      // She takes her card in place of the app: the app's payment ends first.
+      await page
+        .getByRole("button", { name: "Cancel this payment and pay by card" })
+        .click();
+      await page.getByLabel("Card number").waitFor();
+      expect(cafe.komoju.payment("pay_fake_1").status).toBe("cancelled");
       const card = page.getByLabel("Card number");
       await card.fill("4242");
       const button = page.getByRole("button", { name: /^Pay ¥/u });
@@ -273,6 +279,50 @@ inEachBrowser("Purin's storefront", (browser, engine) => {
         20_000,
       );
       expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
+      expect(shop.strays).toEqual([]);
+    } finally {
+      await shop.close();
+    }
+  });
+
+  it("ends what it cannot go on with: money without an order, and a session that is over", async () => {
+    const shop = await openShop(browser());
+    const { cafe, page } = shop;
+    try {
+      // The app's payment ended, and the app took the money after all.
+      await openStorefront(shop);
+      await checkOut(page, "kai@example.test");
+      await payButton(page).click();
+      const frame = frameOf(page);
+      await frame.getByLabel("PayPay").check();
+      await frame.getByRole("button", { name: /^Pay/u }).click();
+      await frame.getByRole("link", { name: "Open PayPay" }).waitFor();
+      await frame.getByText("Use another payment method").click();
+      await frame.getByLabel("Card", { exact: true }).check();
+      await frame.getByRole("button", { name: "Continue" }).click();
+      await frame.getByLabel("Card number").waitFor();
+      cafe.komoju.capture("pay_fake_1");
+      expect(await notifyKomoju(cafe, "pay_fake_1")).toBe(200);
+      await screen(frame, "We received your payment.");
+      expect(
+        await page
+          .getByRole("button", { name: /edit the order|Edit order/u })
+          .count(),
+      ).toBe(0);
+      expect(cafe.stripe.intentObject("pi_fake_1").status).toBe("canceled");
+
+      // The buyer's session ends while the list is open: the shop opens again.
+      await page.evaluate(() => sessionStorage.clear());
+      await page.reload();
+      await checkOut(page, "rin@example.test");
+      await payButton(page).click();
+      await frame.getByLabel("PayPay").waitFor();
+      cafe.advance(40 * 60_000);
+      await page
+        .getByRole("button", { name: "Add one Taro financier" })
+        .first()
+        .waitFor({ timeout: 20_000 });
+      expect(await page.locator("iframe").count()).toBe(0);
       expect(shop.strays).toEqual([]);
     } finally {
       await shop.close();

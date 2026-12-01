@@ -31,11 +31,22 @@ if (result.kind === "paid") showOrder(result.order);
 
 - `open` shows a dialog.
 - `mount(element, options)` puts the checkout into your page.
-- `headless(options)` gives you the methods, and you draw the list. Put the card
-  fields into your page with `mountCardFrame(element)`.
+- `headless(options)` gives you the methods, and you draw the list. It starts when
+  you put the frame into your page with `mountCardFrame(element)`. An `order` event
+  says that the order changed: draw it again before the buyer pays.
 
 A result in the browser is for your page only. Your server reads the order from
 the engine, or gets a signed webhook.
+
+- `paid`: the order is placed.
+- `pending`: the provider or the buyer still has the payment. It can become an order.
+- `cancelled`: the buyer closed the checkout, and no payment waits.
+- `failed`: this checkout cannot be paid any more. Quote a new one, but not after
+  `payment_received`: the shop has the money, and its staff look at it.
+
+The frame takes cards of Stripe and KOMOJU, Apple Pay and Google Pay of Stripe, and
+the other methods of KOMOJU. It takes no card of Square. A browser needs Safari
+16.4, Chrome 99 or Firefox 101, or a newer one.
 
 ## React
 

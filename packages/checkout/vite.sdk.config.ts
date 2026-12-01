@@ -5,8 +5,9 @@ import { defineConfig } from "vite";
 export default defineConfig({
   publicDir: false,
   build: {
-    outDir: "dist",
-    emptyOutDir: false,
+    // A folder of its own, so that a chunk of an older build is never packed.
+    outDir: "dist/sdk",
+    emptyOutDir: true,
     target: "es2022",
     minify: false,
     lib: {

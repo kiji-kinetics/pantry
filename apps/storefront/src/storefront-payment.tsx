@@ -27,6 +27,7 @@ import {
 import { configurationFulfillment, formatDate } from "./order-presentation.ts";
 import {
   clearStoredCheckoutContext,
+  isUnavailableBuyerSession,
   pickupReceipt,
   saveOrderReceipt,
   saveOrderStatusUrl,
@@ -37,6 +38,18 @@ import {
 const FRAME_UNAVAILABLE: Readonly<Record<CafeLanguage, string>> = {
   en: "The payment page did not open. Try again.",
   ja: "お支払い画面を開けませんでした。もう一度お試しください。",
+};
+
+const PAYMENT_NOT_ENDED: Readonly<Record<CafeLanguage, string>> = {
+  en: "The payment could not be cancelled now. Try again in a minute.",
+  ja: "現在お支払いを取り消せません。しばらくしてから、もう一度お試しください。",
+};
+
+/** The frame of a checkout that cannot be paid any more. */
+const CLOSED_FRAME: PaymentCollection = {
+  kind: "frame",
+  squareCard: false,
+  closed: true,
 };
 
 const CHECK_OUT_AGAIN: Readonly<Record<CafeLanguage, string>> = {
@@ -110,9 +123,7 @@ export const storefrontPayment = {
         return;
       case "ended":
         // The frame says why, also that the shop has the buyer's money.
-        this.setState(
-          paymentState(context, quote, { kind: "frame", squareCard: false }),
-        );
+        this.setState(paymentState(context, quote, CLOSED_FRAME));
         return;
       case "open":
       case "paying": {
@@ -158,6 +169,7 @@ export const storefrontPayment = {
     if (result.kind !== "failed") return;
     switch (result.reason) {
       case "payment_received":
+        this.setState(paymentState(context, quote, CLOSED_FRAME));
         return;
       case "declined":
         this.setState({
@@ -176,9 +188,25 @@ export const storefrontPayment = {
         else this.restoreQuote(context, fresh, null, true);
         return;
       }
-      case "unavailable":
-        this.restoreQuote(context, quote, FRAME_UNAVAILABLE[this.cafeLanguage]);
+      case "unavailable": {
+        // A session that ended cannot pay here: the shop opens a new one.
+        const read = await this.client.readCheckoutPayment(
+          this.props.config.merchantId,
+          this.props.config.storefrontId,
+          quote.checkoutId,
+          context.session.token,
+        );
+        if (!read.ok && isUnavailableBuyerSession(read.error)) {
+          clearStoredCheckoutContext(this.props.config);
+          await this.bootstrap();
+        } else
+          this.restoreQuote(
+            context,
+            quote,
+            FRAME_UNAVAILABLE[this.cafeLanguage],
+          );
         return;
+      }
       default:
         return assertNever(result.reason, "Unhandled payment result");
     }
@@ -192,48 +220,9 @@ export const storefrontPayment = {
       current.kind !== "payment_shipping"
     )
       return;
-    const config = this.props.config;
     const { context, quote } = current;
     this.setState({ kind: "quoting", context });
-    const address = [
-      config.merchantId,
-      config.storefrontId,
-      quote.checkoutId,
-      context.session.token,
-    ] as const;
-    const payment = await this.client.readCheckoutPayment(...address);
-    if (!payment.ok) {
-      this.restoreQuote(context, quote, buyerClientError(payment.error));
-      return;
-    }
-    if (payment.value.state === "placed") {
-      await this.readPlacedOrder(
-        context,
-        quote,
-        payment.value.orderRecovery.token,
-      );
-      return;
-    }
-    if (payment.value.state === "paying") {
-      const ended = await this.client.cancelPayment(...address, {
-        schemaVersion: "commerce.cancel-buyer-payment.v1",
-        paymentAttemptId: payment.value.paymentAttemptId,
-      });
-      if (!ended.ok || ended.value.state === "unavailable") {
-        this.restoreQuote(
-          context,
-          quote,
-          ended.ok
-            ? FRAME_UNAVAILABLE[this.cafeLanguage]
-            : buyerClientError(ended.error),
-        );
-        return;
-      }
-      if (ended.value.state === "placed") {
-        await this.openPayment(context, quote);
-        return;
-      }
-    }
+    if (!(await this.endPayment(context, quote))) return;
     const fresh = await this.readQuote(context, quote);
     if (fresh === undefined) {
       this.restartOrder(context, { kind: "none" });
@@ -250,7 +239,58 @@ export const storefrontPayment = {
     });
   },
 
-  /** The buyer takes Square's card after another method of the frame. */
+  /**
+   * Ends the payment that the checkout waits for, if any. False: the page
+   * shows something else now, such as an order that was paid meanwhile.
+   */
+  async endPayment(
+    this: StorefrontApp,
+    context: BuyerContext,
+    quote: QuotedCheckout,
+  ): Promise<boolean> {
+    const config = this.props.config;
+    const address = [
+      config.merchantId,
+      config.storefrontId,
+      quote.checkoutId,
+      context.session.token,
+    ] as const;
+    const payment = await this.client.readCheckoutPayment(...address);
+    if (!payment.ok) {
+      this.restoreQuote(context, quote, buyerClientError(payment.error));
+      return false;
+    }
+    if (payment.value.state === "placed") {
+      await this.readPlacedOrder(
+        context,
+        quote,
+        payment.value.orderRecovery.token,
+      );
+      return false;
+    }
+    if (payment.value.state !== "paying") return true;
+    const ended = await this.client.cancelPayment(...address, {
+      schemaVersion: "commerce.cancel-buyer-payment.v1",
+      paymentAttemptId: payment.value.paymentAttemptId,
+    });
+    if (ended.ok && ended.value.state === "cancelled") return true;
+    if (ended.ok && ended.value.state === "placed")
+      await this.openPayment(context, quote);
+    else
+      this.restoreQuote(
+        context,
+        quote,
+        ended.ok
+          ? PAYMENT_NOT_ENDED[this.cafeLanguage]
+          : buyerClientError(ended.error),
+      );
+    return false;
+  },
+
+  /**
+   * The buyer takes Square's card. A payment of the frame that waits ends
+   * first.
+   */
   async openSquareCard(this: StorefrontApp): Promise<void> {
     const current = this.state;
     if (
@@ -260,9 +300,15 @@ export const storefrontPayment = {
       return;
     const { context, quote } = current;
     this.setState(payingState(context, quote));
-    // A method that ended in the frame gave the quote a new revision.
+    if (!(await this.endPayment(context, quote))) return;
+    // A payment that ended gave the quote a new revision.
     const fresh = await this.readQuote(context, quote);
-    await this.startSquareCard(context, fresh ?? quote);
+    if (fresh === undefined)
+      this.restartOrder(context, {
+        kind: "notice",
+        message: CHECK_OUT_AGAIN[this.cafeLanguage],
+      });
+    else await this.startSquareCard(context, fresh);
   },
 
   async startSquareCard(

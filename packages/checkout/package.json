@@ -12,7 +12,7 @@
     "./frame-origin": "./src/frame-origin.ts"
   },
   "files": [
-    "dist/*.js",
+    "dist/sdk",
     "dist/types",
     "README.md"
   ],
@@ -21,15 +21,15 @@
     "exports": {
       "./client": {
         "types": "./dist/types/client/index.d.ts",
-        "import": "./dist/client.js"
+        "import": "./dist/sdk/client.js"
       },
       "./react": {
         "types": "./dist/types/react/index.d.ts",
-        "import": "./dist/react.js"
+        "import": "./dist/sdk/react.js"
       },
       "./server": {
         "types": "./dist/types/server/index.d.ts",
-        "import": "./dist/server.js"
+        "import": "./dist/sdk/server.js"
       }
     }
   },

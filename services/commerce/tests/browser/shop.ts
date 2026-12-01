@@ -138,7 +138,7 @@ export async function openShop(
         if (/^\/[\w.-]+\.js$/u.test(url.pathname))
           return answer(
             route,
-            readFileSync(`${dist}${url.pathname.slice(1)}`, "utf8"),
+            readFileSync(`${dist}sdk${url.pathname}`, "utf8"),
             "text/javascript",
           );
         return answer(route, SITE_PAGE, "text/html");
@@ -163,6 +163,13 @@ export async function openShop(
         shop.scripts.push({ address: url.href, by: request.frame().url() });
         return answer(route, FAKE_SQUARE, "text/javascript");
       case "https://komoju.test":
+        // The bank's own page, which sends the buyer back.
+        if (url.pathname === "/3ds")
+          return answer(
+            route,
+            `<!doctype html><title>Bank</title><p>Bank check</p><a href="${CHECKOUT_ORIGIN}/frame/${merchantId}/${STOREFRONT}/return?${url.searchParams.toString()}">Approve</a>`,
+            "text/html",
+          );
         // The wallet's own page.
         return answer(
           route,
@@ -283,6 +290,10 @@ export async function openShop(
       cafe.komoju.cardPayment(sent.session, "failed");
       return json(route, { error: { message: "KOMOJU declined the card." } });
     }
+    if (sent.card === CARD.challenge)
+      return json(route, {
+        redirect: `https://komoju.test/3ds?session_id=${sent.session}`,
+      });
     const payment = cafe.komoju.cardPayment(sent.session, "captured");
     if (shop.settings.notify) await notifyKomoju(cafe, payment);
     return json(route, {
@@ -381,7 +392,14 @@ export async function pay(
       if (element === null) throw new Error("No element");
       headless.mountCardFrame(element);
     },
-    { options: { ...checkout, ...options }, presentation },
+    {
+      options: {
+        checkoutId: checkout.checkoutId,
+        token: checkout.token,
+        ...options,
+      },
+      presentation,
+    },
   );
 }
 

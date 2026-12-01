@@ -47,17 +47,20 @@ export type MethodOption = {
   readonly fields: readonly PayerField[];
 };
 
+/** One code to pay with, and the stores that take it. */
+export type VoucherCode = Readonly<{
+  stores: readonly KonbiniStore[];
+  paymentCode: string | null;
+  confirmationCode: string | null;
+}>;
+
 /** What the buyer does next, for a method with no fields of its own. */
 export type NextStep =
   | {
       readonly kind: "voucher";
       readonly payBy: string | null;
       readonly instructionsUrl: string | null;
-      readonly codes: readonly {
-        readonly stores: readonly KonbiniStore[];
-        readonly paymentCode: string | null;
-        readonly confirmationCode: string | null;
-      }[];
+      readonly codes: readonly VoucherCode[];
     }
   | {
       readonly kind: "bank_details";

@@ -40,6 +40,7 @@ export type Texts = Readonly<{
   errorField: (field: string) => string;
   errorPickup: string;
   errorLastStep: string;
+  errorChanged: string;
   offlineTitle: string;
   offlineBody: string;
   editDetails: string;
@@ -125,6 +126,7 @@ const en: Texts = {
   errorPickup: "The pickup is too soon for this method. Use another method.",
   errorLastStep:
     "Another payment of this order is in its last step. Wait a moment.",
+  errorChanged: "The order changed. Check the total before you pay.",
   offlineTitle: "The checkout has no connection",
   offlineBody: "Check your internet connection, and try again.",
   editDetails: "Change your details",
@@ -234,6 +236,8 @@ const ja: Texts = {
     "受け取りまでの時間が短いため、この方法はご利用いただけません。別の方法をお選びください。",
   errorLastStep:
     "このご注文の別のお支払いが処理中です。しばらくお待ちください。",
+  errorChanged:
+    "ご注文内容が変更されました。合計金額をご確認のうえ、お支払いください。",
   offlineTitle: "接続できませんでした",
   offlineBody: "インターネット接続をご確認のうえ、もう一度お試しください。",
   editDetails: "入力内容を変更する",

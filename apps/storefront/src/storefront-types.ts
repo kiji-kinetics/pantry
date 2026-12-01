@@ -15,8 +15,10 @@ import type { VariantBy } from "@purin-labs/type-utils";
 import type { PatisserieProductId } from "./patisserie.tsx";
 import type { SquareConfiguration } from "./square-card.tsx";
 
-export type ShippingListingImage = Readonly<{ imageUrl: string; imageAlt: string }>;
-
+export type ShippingListingImage = Readonly<{
+  imageUrl: string;
+  imageAlt: string;
+}>;
 
 export type NukiCafeProductId =
   | "menu_entry_sesame_latte"
@@ -232,8 +234,11 @@ export type QuotedCheckout =
 
 /** How the payment step takes the payment. */
 export type PaymentCollection =
-  /** `squareCard`: the page offers the card, which Square takes. */
-  | Readonly<{ kind: "frame"; squareCard: boolean }>
+  /**
+   * `squareCard`: the page offers the card, which Square takes. `closed`: the
+   * checkout cannot be paid any more, and the frame says why.
+   */
+  | Readonly<{ kind: "frame"; squareCard: boolean; closed?: true }>
   | Readonly<{ kind: "square"; configuration: SquareConfiguration }>;
 
 export type BuyerContextRecovery =
@@ -482,4 +487,5 @@ export type StorefrontAppProps = Readonly<{ config: StorefrontConfiguration }>;
 
 export type BuyerContactPolicy =
   CommerceBuyerSessionV4["checkoutProfileConfiguration"]["buyerPolicy"]["requiredContact"];
-export type BuyerFulfillment = CommerceBuyerCatalogV1["storefront"]["fulfillment"];
+export type BuyerFulfillment =
+  CommerceBuyerCatalogV1["storefront"]["fulfillment"];

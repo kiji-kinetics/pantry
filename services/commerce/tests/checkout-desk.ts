@@ -31,6 +31,7 @@ import {
   LAWSON_PAYER,
   PUBLISHABLE_KEY,
   SECRET_KEY,
+  SENCHA,
   WEBHOOK_SECRET,
   admin,
   notify,
@@ -199,10 +200,20 @@ export async function buyerCheckout(
   name: string,
   quantity = 1,
   pickupAt?: string,
-): Promise<Readonly<{ checkoutId: string; token: string }>> {
+): Promise<BuyerCheckout & Readonly<{ refresh: RefreshCheckout }>> {
   const { buyer, checkout } = await quoteTins(cafe, name, quantity, pickupAt);
-  return { checkoutId: checkout.checkoutId, token: buyer.token };
+  let quote = checkout;
+  return {
+    checkoutId: checkout.checkoutId,
+    token: buyer.token,
+    refresh: async (quantity) => {
+      quote = await buyer.refresh(quote, [{ ...SENCHA, quantity }]);
+    },
+  };
 }
+
+/** The page, or another tab, gives the checkout another number of tins. */
+type RefreshCheckout = (quantity: number) => Promise<void>;
 
 type BuyerCheckout = Readonly<{ checkoutId: string; token: string }>;
 

@@ -281,4 +281,58 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       await shop.close();
     }
   });
+
+  it("draws an order that changed, and goes on when a bank never answers", async () => {
+    const shop = await openShop(browser());
+    const { cafe, page } = shop;
+    try {
+      const pickup = later(cafe, 5 * DAY);
+      const aya = await buyerCheckout(cafe, "aya", 1, pickup);
+      await pay(page, aya, {}, "headless");
+      expect(await ready(page)).toMatchObject({
+        summary: { amountDue: { amountMinor: 1_320 } },
+      });
+      await aya.refresh(3);
+      await act(page, "card");
+      expect(await next(page, "order")).toMatchObject({
+        summary: { amountDue: { amountMinor: 3_960 } },
+      });
+      expect((await next(page, "error")).code).toBe("order_changed");
+      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
+      await act(page, "card");
+      const card = frameOf(page).getByLabel("Card number");
+      await card.fill(CARD.challenge);
+      await act(page);
+      await frameOf(page).getByRole("button", { name: "Complete" }).waitFor();
+      await act(page, "paypay");
+      expect((await next(page, "error")).code).toBe("not_open");
+      // The bank's check never ends. After a while the page can go on.
+      await page.waitForTimeout(9_000);
+      await act(page, "paypay");
+      await act(page);
+      expect((await next(page, "next_step")).step?.kind).toBe("redirect");
+      expect(cafe.stripe.intentObject("pi_fake_1")).toMatchObject({
+        status: "canceled",
+        amount: 3_960,
+      });
+      // What is unmounted does not come back.
+      const refused = await page.evaluate(() => {
+        const { mounted } = window as unknown as {
+          mounted: { unmount(): void; mountCardFrame(element: Element): void };
+        };
+        mounted.unmount();
+        try {
+          mounted.mountCardFrame(document.body);
+          return "mounted";
+        } catch (error) {
+          return String(error);
+        }
+      });
+      expect(refused).toContain("Error");
+      expect(await page.locator("iframe").count()).toBe(0);
+      expectClean(shop);
+    } finally {
+      await shop.close();
+    }
+  });
 });

@@ -3,6 +3,7 @@ import type { Started, Watch } from "./controller.ts";
 import type { Frame, ListOptions } from "./drawn.ts";
 import {
   EngineError,
+  contentOf,
   engineMethod,
   offeredMethods,
   opensAtSelect,
@@ -78,11 +79,20 @@ export function showList(
     payment.amountDue.currency,
     open.locale,
   );
+  const seen = contentOf(payment);
+  /** The payment whose fields are on the screen, or that waits. */
+  let attempt = payment.state === "paying" ? payment.paymentAttemptId : null;
   // A voucher or an app payment that waits is still the result for the page,
-  // until the buyer starts another one.
+  // until the buyer starts another one. So is a card that the provider has.
   const waits = payment.state === "paying" && payment.method !== "card";
-  const idle = { kind: waits ? "pending" : "open" } as const;
-  frame.report(idle);
+  const reportIdle = (): void =>
+    frame.report({
+      kind:
+        waits || (attempt !== null && attempt === frame.submitted.current)
+          ? "pending"
+          : "open",
+    });
+  reportIdle();
   const summary = orderSummary(frame, payment);
   if (options.length === 0) {
     shell.show(
@@ -172,17 +182,32 @@ export function showList(
   let step: "choose" | "details" | "fields" | "starting" = "choose";
   let details: PayerForm | null = null;
   let selected: CheckoutMethod | null = null;
-  /** The payment whose fields are on the screen, or that waits. */
-  let attempt = payment.state === "paying" ? payment.paymentAttemptId : null;
   /** A payment is at the provider. */
   let busy = false;
   let exitTimer: ReturnType<typeof setTimeout> | null = null;
   /** Counts the selections and starts. What an old one waited for is over. */
   let turn = 0;
 
+  // An open card payment comes back after a reload. A buyer who came here to
+  // choose again chooses by hand, also the method that waits.
+  const only = options.length === 1 ? options[0]?.method : undefined;
+  const resumed =
+    payment.state === "paying" && !waits ? ("card" as const) : undefined;
+  const wanted =
+    list.select ?? (list.hold === true ? undefined : (resumed ?? only));
+  const first =
+    wanted === undefined
+      ? undefined
+      : (optionOf(wanted) ??
+        options.find(
+          (option) => engineMethod(option.method) === engineMethod(wanted),
+        ));
   const screen = shell.show([summary, body], {
+    // After a refusal the buyer goes on at the method that was refused.
     focus:
-      list.select === undefined ? (radios.values().next().value ?? null) : null,
+      (first === undefined ? undefined : radios.get(first.method)) ??
+      radios.values().next().value ??
+      null,
   });
   const isCurrent = (own: number): boolean =>
     screen.isCurrent() && own === turn;
@@ -206,6 +231,13 @@ export function showList(
       : null;
   }
 
+  /** The provider gets the payment now. */
+  function submitting(): void {
+    frame.submitted.current = attempt;
+    lock(true);
+    frame.report({ kind: "submitting" });
+  }
+
   function clearPart(): void {
     part?.destroy();
     part = null;
@@ -224,6 +256,7 @@ export function showList(
     // The browser can lose the answer of a charge that was made, and the
     // provider can be out of reach: the next card waits for its answer.
     if (outcome === null) return frame.confirm(attempt, selected ?? "card");
+    frame.submitted.current = null;
     if (outcome.kind === "ended")
       return frame.route(outcome.payment, {
         error: text,
@@ -232,7 +265,7 @@ export function showList(
     if (outcome.kind !== "refused")
       return frame.outcome(outcome, selected ?? "card");
     lock(false);
-    frame.report(idle);
+    reportIdle();
     error.textContent = text;
     if (step === "fields") button.disabled = false;
   }
@@ -245,8 +278,9 @@ export function showList(
       case "refused":
         return void afterRefusal(answer.message);
       case "invalid":
+        frame.submitted.current = null;
         lock(false);
-        frame.report(idle);
+        reportIdle();
         if (step === "fields") button.disabled = false;
     }
   }
@@ -282,8 +316,7 @@ export function showList(
         },
         onConfirm() {
           if (!isCurrent(own)) return;
-          lock(true);
-          frame.report({ kind: "submitting" });
+          submitting();
         },
         onAnswer(answer) {
           if (isCurrent(own)) onAnswer(answer);
@@ -319,11 +352,21 @@ export function showList(
   function showStartError(method: CheckoutMethod, failure: unknown): void {
     clearPart();
     const field = failure instanceof EngineError ? failure.field : "";
-    const wrongDetails = field.startsWith("payer.");
     error.textContent = field.endsWith("pickupTooSoon")
       ? texts.errorPickup
       : texts.errorStart;
-    askDetails(method, texts.retry, wrongDetails);
+    // The provider can refuse a detail that has the right form.
+    askDetails(method, texts.retry, true);
+    // The start can have made a payment that this list does not know. It is
+    // no payment of another tab.
+    const own = turn;
+    void controller.read().then(
+      (read) => {
+        if (isCurrent(own))
+          attempt = read.state === "paying" ? read.paymentAttemptId : null;
+      },
+      () => undefined,
+    );
   }
 
   /** Shows the inputs of the method. `all`: also those that are complete. */
@@ -362,19 +405,32 @@ export function showList(
     };
     shell.say(texts.preparing);
     try {
-      const started = await controller.start(method, payer.current);
+      const started = await controller.start(method, payer.current, seen);
       if (started === null || !isCurrent(own)) return;
       if ("closed" in started) return frame.route(started.closed);
-      frame.report({ kind: "open" });
+      if ("changed" in started)
+        return frame.route(started.changed, {
+          error: texts.errorChanged,
+          hold: true,
+        });
+      if (frame.submitted.current !== started.paymentAttemptId) {
+        frame.submitted.current = null;
+        frame.report({ kind: "open" });
+      }
       await mount(method, started, own);
     } catch (failure) {
       if (!isCurrent(own)) return;
       if (failure instanceof EngineError && failure.kind === "gone")
         return frame.fail("unavailable");
-      // Another payment cannot be ended now: it decides the checkout.
-      if (failure instanceof EngineError && failure.field.includes("payment"))
-        if (!failure.field.includes("paymentMethod"))
-          return void frame.boot({ error: texts.errorLastStep, hold: true });
+      // Another payment cannot be ended now: it decides the checkout. A method
+      // or a start that was refused is not one.
+      if (
+        failure instanceof EngineError &&
+        /^buyerCheckout\.payment(?!Method\b|Start$|Binding$)/u.test(
+          failure.field,
+        )
+      )
+        return void frame.boot({ error: texts.errorLastStep, hold: true });
       showStartError(method, failure);
     }
   }
@@ -405,8 +461,7 @@ export function showList(
     if (submit === undefined || submit === null) return;
     const own = turn;
     error.textContent = "";
-    lock(true);
-    frame.report({ kind: "submitting" });
+    submitting();
     const answer = await submit().catch((): CardAnswer => ({
       kind: "refused",
       message: null,
@@ -435,9 +490,11 @@ export function showList(
         return true;
       }
       const now = read.state === "paying" ? read.paymentAttemptId : null;
-      if (now === attempt) return false;
+      if (contentOf(read) !== seen)
+        frame.route(read, { error: texts.errorChanged, hold: true });
       // Another tab started a payment, or ended the one on this screen.
-      void frame.boot();
+      else if (now !== attempt) void frame.boot();
+      else return false;
       return true;
     },
     // A payment that waits, or that is at the provider, can still be paid.
@@ -451,20 +508,6 @@ export function showList(
     if (exitTimer !== null) clearTimeout(exitTimer);
   });
 
-  // An open card payment comes back after a reload. A buyer who came here to
-  // choose again chooses by hand, also the method that waits.
-  const only = options.length === 1 ? options[0]?.method : undefined;
-  const resumed =
-    payment.state === "paying" && !waits ? ("card" as const) : undefined;
-  const wanted =
-    list.select ?? (list.hold === true ? undefined : (resumed ?? only));
-  const first =
-    wanted === undefined
-      ? undefined
-      : (optionOf(wanted) ??
-        options.find(
-          (option) => engineMethod(option.method) === engineMethod(wanted),
-        ));
   if (first !== undefined) {
     const radio = radios.get(first.method);
     if (radio !== undefined) radio.checked = true;

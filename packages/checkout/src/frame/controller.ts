@@ -5,6 +5,7 @@ import type { CheckoutMethod, NextStep, Payer } from "../shared/methods.ts";
 import type { CheckoutStatus } from "../shared/protocol.ts";
 import {
   EngineError,
+  contentOf,
   engineMethod,
   payerOf,
   type Engine,
@@ -43,6 +44,13 @@ export type Started = Readonly<{
   paymentAttemptId: string;
   session: Session;
 }>;
+
+/** Why a start started nothing. */
+type NotStarted =
+  /** The checkout was paid or ended first, or the provider has the money. */
+  | Readonly<{ closed: Payment }>
+  /** The order is not the one that the buyer saw. */
+  | Readonly<{ changed: Payable }>;
 
 export type Controller = ReturnType<typeof createController>;
 
@@ -98,22 +106,30 @@ export function createController(engine: Engine) {
   /** Starts reach the engine one at a time, and the newest one counts. */
   let newest = 0;
   let last: Promise<unknown> = Promise.resolve();
-  /** The method and the details that the engine was asked for last. */
+  /** The method and the details of the payment that this frame started last. */
   let asked: string | null = null;
 
   async function startNow(
     method: CheckoutMethod,
     payer: Payer,
-  ): Promise<Started | Readonly<{ closed: Payment }>> {
+    seen: string,
+  ): Promise<Started | NotStarted> {
     let payment = await engine.read();
-    if (isClosed(payment)) return { closed: payment };
+    if (payment.state !== "open" && payment.state !== "paying")
+      return { closed: payment };
+    if (contentOf(payment) !== seen) return { changed: payment };
     const wanted = engineMethod(method);
     const details = payerOf(wanted, payer);
     // A voucher for other details is another payment, such as for another
     // store. The details of a payment that another tab started are not known.
-    const before = asked;
-    asked = JSON.stringify([wanted, details]);
-    const other = Object.keys(details).length > 0 && before !== asked;
+    const asks = JSON.stringify([wanted, details]);
+    const other = Object.keys(details).length > 0 && asked !== asks;
+    const start = async (payable: Payable): Promise<Started | NotStarted> => {
+      if (contentOf(payable) !== seen) return { changed: payable };
+      const started = await engine.start(payable, wanted, payer);
+      asked = asks;
+      return started;
+    };
     if (
       payment.state === "paying" &&
       (payment.received || payment.method !== wanted || other)
@@ -126,7 +142,7 @@ export function createController(engine: Engine) {
     if (payment.state !== "open" && payment.state !== "paying")
       return { closed: payment };
     try {
-      return await engine.start(payment, wanted, payer);
+      return await start(payment);
     } catch (error) {
       // An open payment of the same method that this frame did not start.
       if (
@@ -137,9 +153,7 @@ export function createController(engine: Engine) {
         throw error;
       await engine.end(payment.paymentAttemptId);
       const reopened = await engine.read();
-      return reopened.state === "open"
-        ? engine.start(reopened, wanted, payer)
-        : { closed: reopened };
+      return reopened.state === "open" ? start(reopened) : { closed: reopened };
     }
   }
 
@@ -147,18 +161,19 @@ export function createController(engine: Engine) {
     read: (): Promise<Payment> => engine.read(),
 
     /**
-     * Starts a method for the buyer. `closed`: the checkout was paid or ended
-     * first. A payment of another method, or with other details, ends before
-     * this one starts. Null: a newer start, or `drop`, replaced this one.
+     * Starts a method for the buyer, who saw `seen` (`contentOf`). A payment
+     * of another method, or with other details, ends before this one starts.
+     * Null: a newer start, or `drop`, replaced this one.
      */
     async start(
       method: CheckoutMethod,
       payer: Payer,
-    ): Promise<Started | Readonly<{ closed: Payment }> | null> {
+      seen: string,
+    ): Promise<Started | NotStarted | null> {
       const own = ++newest;
       const run = last.then(async () => {
         if (own !== newest) return null;
-        const started = await startNow(method, payer);
+        const started = await startNow(method, payer, seen);
         return own === newest ? started : null;
       });
       last = run.catch(() => null);

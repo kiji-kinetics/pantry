@@ -8,6 +8,7 @@ import {
   verifyWebhook,
   type WebhookEvent,
 } from "@purin-labs/checkout/server";
+import { createHmac } from "node:crypto";
 import { expect, it } from "vitest";
 
 import type { WebhookPost } from "../src/webhooks.ts";
@@ -203,6 +204,33 @@ it(
         await verified(post, secret, new Date(clock + 4 * MINUTE)),
       ).not.toBeNull();
 
+      // A newer engine can send more than this package knows.
+      const newer = JSON.stringify({ ...JSON.parse(post.body), region: "jp" });
+      const signed = createHmac("sha256", secret)
+        .update(`${post.headers["x-commerce-timestamp"] ?? ""}.${newer}`)
+        .digest("hex");
+      expect(
+        await forged({
+          body: newer,
+          ...headers({ "x-commerce-signature": `v1=${signed}` }),
+        }),
+      ).toMatchObject({ kind: "order.created" });
+      const { eventId: _left, ...less } = JSON.parse(post.body) as Record<
+        string,
+        unknown
+      >;
+      const short = JSON.stringify(less);
+      expect(
+        await forged({
+          body: short,
+          ...headers({
+            "x-commerce-signature": `v1=${createHmac("sha256", secret)
+              .update(`${post.headers["x-commerce-timestamp"] ?? ""}.${short}`)
+              .digest("hex")}`,
+          }),
+        }),
+      ).toBeNull();
+
       // A rotation with an hour of overlap: both secrets verify a post, and
       // after the hour only the new one does.
       const rotated = await bakery.request(
@@ -266,6 +294,10 @@ it(
         "orders//order_1",
         "/orders",
         "",
+        "..\\..\\other\\orders",
+        "x/.\t./.\t./other",
+        "orders#other",
+        "../merchant_other/orders?x=1",
       ])
         await expect(bakery.request("GET", path)).rejects.toThrow(
           "The path must be under the merchant",

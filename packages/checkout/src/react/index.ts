@@ -1,3 +1,5 @@
+"use client";
+
 import { createElement, useEffect, useRef, type ReactNode } from "react";
 
 import type {

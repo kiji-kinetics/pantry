@@ -56,7 +56,7 @@ try {
     .sort();
   for (const file of files)
     if (
-      !/^(?:package\.json|README\.md|dist\/[\w.-]+\.js|dist\/types\/[\w/.-]+\.d\.ts)$/u.test(
+      !/^(?:package\.json|README\.md|dist\/sdk\/[\w.-]+\.js|dist\/types\/[\w/.-]+\.d\.ts)$/u.test(
         file,
       )
     )
@@ -84,6 +84,13 @@ try {
       if (!files.includes(path.slice(2)))
         problems.push(`${entry} names ${path}, which is not in the package`);
 
+  if (
+    !/^"use client";/u.test(
+      readFileSync(join(packed, "dist/sdk/react.js"), "utf8"),
+    )
+  )
+    problems.push("/react does not say that it is for the browser");
+
   const read = (file) => readFileSync(join(packed, file), "utf8");
   for (const file of files) {
     if (file === "package.json") continue;
@@ -109,20 +116,26 @@ try {
     for (const [, specifier] of read(file).matchAll(
       /from\s*["']\.\/([^"']+)["']/gu,
     ))
-      closure(`dist/${specifier}`, seen);
+      closure(`dist/sdk/${specifier}`, seen);
     return seen;
   };
+  const reached = new Set();
   for (const [entry, forbidden] of [
     ["client", PAGE_FORBIDDEN],
     ["react", PAGE_FORBIDDEN],
     ["server", SERVER_FORBIDDEN],
   ])
-    for (const file of closure(`dist/${entry}.js`))
+    for (const file of closure(`dist/sdk/${entry}.js`)) {
+      reached.add(file);
       for (const [pattern, what] of forbidden) {
         const found = pattern.exec(read(file));
         if (found !== null)
           problems.push(`/${entry} holds ${what} (${file}: ${found[0]})`);
       }
+    }
+  for (const file of files)
+    if (file.endsWith(".js") && !reached.has(file))
+      problems.push(`no entry imports ${file}`);
 
   // A shop that installed the package and React's types.
   const shop = join(scratch, "shop");

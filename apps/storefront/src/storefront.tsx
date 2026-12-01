@@ -815,6 +815,10 @@ export class StorefrontApp extends React.Component<
     void storefrontPayment.leavePayment.apply(this);
   };
 
+  endPayment(...args: Parameters<typeof storefrontPayment.endPayment>) {
+    return storefrontPayment.endPayment.apply(this, args);
+  }
+
   openSquareCard = (): void => {
     void storefrontPayment.openSquareCard.apply(this);
   };
