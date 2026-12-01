@@ -24,7 +24,9 @@ import {
 } from "../../payments/payment-methods.ts";
 import {
   END_ABANDONED_MS,
+  END_UNANSWERED,
   dueRetryAt,
+  endWasAsked,
   paymentAttemptDueAt,
   paymentDueSince,
 } from "../../payments/due-payments.ts";
@@ -684,9 +686,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
           const waited = Date.parse(now) - Date.parse(dueSince);
           // The first end without an answer is asked again, also when the
           // reads before it had none for long.
-          const isFirst =
-            paymentAttempt.lifecycle.state !== "indeterminate" ||
-            paymentAttempt.lifecycle.reasonCode !== END_UNANSWERED;
+          const isFirst = !endWasAsked(paymentAttempt.lifecycle);
           // The provider has the money of a paid payment, so it never ends as
           // a decline.
           if (
@@ -905,9 +905,6 @@ type OnlineSettlement =
         Readonly<{ kind: "captured" }>
       >;
     }>;
-
-/** The reason of a due payment whose end got no answer. */
-const END_UNANSWERED = "payment_end_unanswered";
 
 /** The payments that one alarm pass settles; the rest wait for the next. */
 const DUE_PAYMENTS_PER_PASS = 20;

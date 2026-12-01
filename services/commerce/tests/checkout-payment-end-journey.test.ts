@@ -25,6 +25,9 @@
 //    there. Mio pays in the last second, and the read after it is lost: the
 //    payment is no decline. For Neo, KOMOJU is away for a day and then loses
 //    one more answer: the end of the voucher is still asked again.
+// 9. KOMOJU loses the end and the read of Ren's voucher in turn. After the
+//    first day, the next lost end gives the tin back, and late money is a
+//    staff item.
 import { expect, it } from "vitest";
 
 import {
@@ -337,6 +340,32 @@ it(
           isPaid ? orders + 1 : orders,
         );
       }
+
+      // 9. Ren.
+      const tins = await available(cafe);
+      const ren = await buyerCheckout(cafe, "ren", 1, later(cafe, 20 * DAY));
+      const renVoucher = await startedMethod(cafe, ren, "konbini");
+      await untilDue(cafe, () => backend.runDueWork());
+      const dueAt = Date.parse(cafe.now());
+      const isOver = () => Date.parse(cafe.now()) - dueAt > 5 * DAY;
+      for (let pass = 1; ; pass += 1) {
+        komoju.loseCancels = 1;
+        komoju.down = pass % 2 === 0;
+        const next = await backend.runDueWork();
+        komoju.down = false;
+        if ((await available(cafe)) === tins || isOver()) break;
+        cafe.advance(Date.parse(String(next)) - Date.parse(cafe.now()));
+      }
+      komoju.loseCancels = 0;
+      expect(await available(cafe)).toBe(tins);
+      const heldFor = Date.parse(cafe.now()) - dueAt;
+      expect(heldFor).toBeGreaterThanOrEqual(DAY);
+      expect(heldFor).toBeLessThan(2 * DAY + HOUR);
+      komoju.capture(renVoucher.reference);
+      expect(await notifyKomoju(cafe, renVoucher.reference)).toBe(200);
+      expect((await unplaced()).map((item) => item.paymentAttemptId)).toContain(
+        renVoucher.paymentAttemptId,
+      );
     } finally {
       backend.close();
     }

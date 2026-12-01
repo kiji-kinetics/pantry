@@ -55,6 +55,36 @@ export function paymentDueSince(
   );
 }
 
+/** The reason of a due payment whose end got no answer. */
+export const END_UNANSWERED = "payment_end_unanswered";
+
+/** Whether the provider was asked before to end the payment, with no answer. */
+export function endWasAsked(lifecycle: PaymentAttemptLifecycle): boolean {
+  return (
+    lifecycle.state === "indeterminate" && lifecycle.endAskedAt !== undefined
+  );
+}
+
+/**
+ * What the record keeps of a payment while answers are lost: since when it is
+ * due, and when its end first got no answer. A lost read changes neither.
+ */
+export function lostAnswerTimes(
+  lifecycle: PaymentAttemptLifecycle,
+  quoteExpiresAt: string,
+  reasonCode: string,
+  now: string,
+): Readonly<{ dueSince?: string; endAskedAt?: string }> {
+  const dueSince = paymentDueSince(lifecycle, quoteExpiresAt, now);
+  const endAskedAt =
+    (lifecycle.state === "indeterminate" ? lifecycle.endAskedAt : undefined) ??
+    (reasonCode === END_UNANSWERED ? now : undefined);
+  return {
+    ...(dueSince === null ? {} : { dueSince }),
+    ...(endAskedAt === undefined ? {} : { endAskedAt }),
+  };
+}
+
 /**
  * When a due payment without an answer is asked again: after a minute, and
  * then each wait is as long as all the time since it was due, up to a day. A

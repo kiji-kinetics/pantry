@@ -2077,6 +2077,8 @@ const checkoutPaymentAttemptLifecycleSchema = Type.Union([
     reconcileAfter: utcTimestampSchema,
     /** Since when the payment is due, while its provider gives no answer. */
     dueSince: Type.Optional(utcTimestampSchema),
+    /** When its provider first gave no answer to the end of the payment. */
+    endAskedAt: Type.Optional(utcTimestampSchema),
   }),
 ]);
 export type CheckoutPaymentAttemptLifecycle = Static<

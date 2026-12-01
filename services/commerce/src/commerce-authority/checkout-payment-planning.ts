@@ -70,7 +70,7 @@ import {
 } from "./checkout-shared.ts";
 import { orderWithAddedPayment } from "./order-changes.ts";
 import { storedValuePaymentId } from "../plugins/stored-value/index.ts";
-import { paymentDueSince } from "../payments/due-payments.ts";
+import { lostAnswerTimes } from "../payments/due-payments.ts";
 import type { ManualTender } from "../payments/manual-tender.ts";
 import { termsInvoice } from "../plugins/companies/index.ts";
 import type { Variant } from "@purin-labs/type-utils";
@@ -1730,9 +1730,10 @@ export function planCheckoutPaymentResolution(
         paymentAttempt: indeterminatePaymentAttempt(
           paymentAttempt,
           command.outcome,
-          paymentDueSince(
+          lostAnswerTimes(
             paymentAttempt.lifecycle,
             checkout.lifecycle.quote.expiresAt,
+            command.outcome.reasonCode,
             command.requestedAt,
           ),
         ),
@@ -1894,7 +1895,7 @@ function indeterminatePaymentAttempt(
     ResolveCommerceCheckoutPaymentV1["outcome"],
     "indeterminate"
   >,
-  dueSince: string | null,
+  times: ReturnType<typeof lostAnswerTimes>,
 ): CheckoutPaymentAttempt {
   return parseCheckoutPaymentAttempt({
     paymentAttemptId: attempt.paymentAttemptId,
@@ -1904,7 +1905,7 @@ function indeterminatePaymentAttempt(
       state: "indeterminate",
       reasonCode: outcome.reasonCode,
       reconcileAfter: outcome.reconcileAfter,
-      ...(dueSince === null ? {} : { dueSince }),
+      ...times,
     },
   });
 }
