@@ -104,12 +104,12 @@ describe("actual Wrangler configuration loading", function configurationLoading(
     expect(
       releaseTargetProblems({ ...commerceEngine, workers_dev: true }),
     ).toEqual(["a workers.dev address"]);
-    const account = { account_id: "kiji" };
-    expect(releaseAccountProblems(account, "kiji")).toEqual([]);
-    expect(releaseAccountProblems(account, "purin")).toEqual([
+    const account = { account_id: "this-account" };
+    expect(releaseAccountProblems(account, "this-account")).toEqual([]);
+    expect(releaseAccountProblems(account, "other-account")).toEqual([
       "an account other than the production Cloudflare account",
     ]);
-    expect(releaseAccountProblems({}, "kiji")).toHaveLength(1);
+    expect(releaseAccountProblems({}, "this-account")).toHaveLength(1);
     expect(releaseAccountProblems(account, null)).toHaveLength(1);
   });
 });
