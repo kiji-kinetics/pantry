@@ -2,23 +2,23 @@ import { requireOrganisationExecutionScope } from "../organisation-execution-fix
 import { fixtureDatabase } from "./organisation-database";
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   parseOrganisationId,
   parseIntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { acquireSlackAttachmentBatch } from "@purin-labs/surface-slack/server/attachments";
-import { parseSlackEnvelope } from "@purin-labs/surface-slack/server/events";
+} from "@kiji-kinetics/kernel/ids";
+import { acquireSlackAttachmentBatch } from "@kiji-kinetics/surface-slack/server/attachments";
+import { parseSlackEnvelope } from "@kiji-kinetics/surface-slack/server/events";
 import {
   collectOrganisationAttachments,
   ATTACHMENT_COLLECTION_GRACE_MS,
-} from "@purin-labs/conversation/messages/attachment-collection";
+} from "@kiji-kinetics/conversation/messages/attachment-collection";
 import {
   chatForkHistoryDigest,
   type ChatForkHistory,
   parseChatForkHistory,
-} from "@purin-labs/agent/chat/fork-history";
-import { readChatForkHistoryForCase } from "@purin-labs/conversation/chat/forks";
+} from "@kiji-kinetics/agent/chat/fork-history";
+import { readChatForkHistoryForCase } from "@kiji-kinetics/conversation/chat/forks";
 import {
   RecordingBoundary,
   sdkInput,

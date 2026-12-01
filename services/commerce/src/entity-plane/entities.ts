@@ -19,7 +19,7 @@ import type {
   SystemSchemaRevision,
   MerchantExtensionSchemaRevision,
   CustomCommerceEntityTypeDraft,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceDatabase } from "../database.ts";
 import {
   parseAttributeAssignment,
@@ -46,8 +46,8 @@ import {
   FOOD_SERVICE_ENTITY_TYPES,
   foodServiceLatestRevision,
 } from "../plugins/food-service/index.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { isRecord, parseJson } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { isRecord, parseJson } from "@kiji-kinetics/std";
 
 type SystemKind = SystemCommerceEntityRef["typeId"];
 type EntityState = "active" | "archived";

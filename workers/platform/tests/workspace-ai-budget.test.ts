@@ -1,16 +1,16 @@
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { d1Database } from "./sqlite-d1";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   changeWorkspaceAiBudget,
   parseWorkspaceAiBudgetLimits,
   readWorkspaceAiBudget,
-} from "@purin-labs/tenancy/data/workspace-ai-budget";
+} from "@kiji-kinetics/tenancy/data/workspace-ai-budget";
 
 const baseline = singleDatabaseSchema();
 

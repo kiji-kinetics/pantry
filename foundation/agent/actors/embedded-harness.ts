@@ -12,14 +12,14 @@ import type {
   SessionId,
   StoredMessageAttachment,
   Timestamp,
-} from "@purin-labs/contracts";
-import type { CancellableTask } from "@purin-labs/async-control/cancellable-task";
+} from "@kiji-kinetics/contracts";
+import type { CancellableTask } from "@kiji-kinetics/async-control/cancellable-task";
 export type {
   EmbeddedHarnessBackendId,
   EmbeddedHarnessModelUsage,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   AcceptHarnessEventInput,
   AppendHarnessHistoryInput,
@@ -31,7 +31,7 @@ import type { HarnessHistoryRead } from "./harness-history";
 import type {
   HarnessCodeModeSandbox,
   HarnessNativeCodeMode,
-} from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/agent-tools/catalog/types";
 /** `picocodex` and `codex` name retired backends; their checkpoints restart fresh. */
 export type ActiveEmbeddedHarnessBackendId = Exclude<
   EmbeddedHarnessBackendId,

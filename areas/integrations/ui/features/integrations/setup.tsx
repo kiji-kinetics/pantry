@@ -1,16 +1,16 @@
-import type { FileContextProvider } from "@purin-labs/contracts";
+import type { FileContextProvider } from "@kiji-kinetics/contracts";
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import { toast } from "sonner";
-import { EmptyState } from "@purin-labs/ui/page-components";
-import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
+import { EmptyState } from "@kiji-kinetics/ui/page-components";
+import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import {
   LastAttemptNotice,
   ProviderConnectAction,
   providerAttemptFailureCopy,
   type ProviderAttemptDiagnostics,
 } from "../../provider-onboarding";
-import { providerLabel } from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
+import { providerLabel } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import { ConsentPoint } from "./connect-consent-dialog";
 import { connectionNeedsAttention } from "./accounts";
 import {
@@ -18,8 +18,8 @@ import {
   mutationFeedbackMessage,
   providerConnectionState,
 } from "./settings-support";
-import type { IntegrationAccount, SupportDiagnostics } from "@purin-labs/control-api/portal/settings";
-import type { IntegrationsPageActions, PendingProviderAuthorization, SettingsMutationFeedback } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import type { IntegrationAccount, SupportDiagnostics } from "@kiji-kinetics/control-api/portal/settings";
+import type { IntegrationsPageActions, PendingProviderAuthorization, SettingsMutationFeedback } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 /**
  * Connection health is not page furniture: a healthy strip says nothing, and
@@ -188,7 +188,7 @@ function FileStorageSetup(props: {
     >
       <ul
         className="connect-consent-points"
-        aria-label={`What Purin Pantry can access in ${service}`}
+        aria-label={`What Kiji Pantry can access in ${service}`}
       >
         <ConsentPoint
           title="You choose what to share"
@@ -200,7 +200,7 @@ function FileStorageSetup(props: {
         />
         <ConsentPoint
           title="Read only"
-          detail="Purin Pantry never edits, moves or shares your files."
+          detail="Kiji Pantry never edits, moves or shares your files."
         />
         <ConsentPoint
           title="You stay in control"

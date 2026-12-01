@@ -11,7 +11,7 @@ import type {
   SessionIdentity,
   Sha256Digest,
   Timestamp,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   validateCanonicalHarnessCheckpointRestore,
@@ -23,9 +23,9 @@ import {
   MAX_CHECKPOINT_PLAINTEXT_BYTES,
   type HarnessCheckpointError,
 } from "../harness-checkpoint";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   canonicalHarnessCheckpointObjectKey,
   preflightHarnessCheckpoint,
@@ -46,9 +46,9 @@ import type {
   ActiveEmbeddedHarnessBackendId,
   EmbeddedHarnessManifest,
 } from "./embedded-harness";
-import type { HarnessHistoryCursor } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
-import { errorMessage, sha256Hex } from "@purin-labs/std";
+import type { HarnessHistoryCursor } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { errorMessage, sha256Hex } from "@kiji-kinetics/std";
 
 const CHECKPOINT_METADATA_FORMAT = "pantry-actor-checkpoint-v1";
 

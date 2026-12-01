@@ -1,24 +1,24 @@
 import type {
   BakeStockLevelInput,
   HandBakeDraft,
-} from "@purin-labs/kitchen-control-api";
-import type { WorkflowChangeCommand } from "@purin-labs/area-kitchen-contract/server/workflow-changes";
+} from "@kiji-kinetics/kitchen-control-api";
+import type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import type {
   AgentOperationInput,
   AgentOperationsSnapshot,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   previewCode,
   type OperatorConfigurationDraft,
   type DeviceDraftCommand,
   type OperatorDraftCommand,
-} from "@purin-labs/area-organisation-contract/server/operator-drafts";
+} from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 
 export { previewCode };
-import type { OfferPriceAllowanceCommand } from "@purin-labs/area-commerce-contract/server/offer-price-allowance";
-import { presentJevDraftCommand } from "@purin-labs/area-integrations-contract/server/jev-draft";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
+import { presentJevDraftCommand } from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * How one configuration command is presented to an operator.
@@ -77,7 +77,7 @@ function presentBakeStockLevel(
         summary: `${set}, with ${level.piecesPerGroup} pieces in each mould group. Recipe workflow: ${level.workflowId}. Kitchen: ${level.kitchenLocation}.`,
         actionLabel: "Set stock level",
         consequence:
-          "When the counter stock falls below this level, Purin Pantry opens one bake proposal. Nothing is baked until an operator, an admin or the owner approves a proposal.",
+          "When the counter stock falls below this level, Kiji Pantry opens one bake proposal. Nothing is baked until an operator, an admin or the owner approves a proposal.",
         portalSection: "overview",
       };
 }
@@ -109,7 +109,7 @@ function presentWorkflowChange(
     summary: `${command.title}: ${parts.join("; ")}. Reason: ${command.reason}.`,
     actionLabel: "Approve workflow change",
     consequence:
-      "Purin Pantry writes a new revision of this recipe, and new runs use it. Every member can then read its step names. A run that started keeps its revision.",
+      "Kiji Pantry writes a new revision of this recipe, and new runs use it. Every member can then read its step names. A run that started keeps its revision.",
     portalSection: "overview",
   };
 }
@@ -123,14 +123,14 @@ function presentDeviceCommand(
         summary: `Restrict ${command.deviceName}. Reason: ${command.reason}.`,
         actionLabel: "Restrict device",
         consequence:
-          "Purin Pantry sends it no new task until an admin lifts this. A task that runs now continues.",
+          "Kiji Pantry sends it no new task until an admin lifts this. A task that runs now continues.",
         portalSection: "overview",
       }
     : {
         summary: `Resume ${command.deviceName}.`,
         actionLabel: "Resume device",
         consequence:
-          "Check that the area around it is clear. Purin Pantry can send it new tasks after this.",
+          "Check that the area around it is clear. Kiji Pantry can send it new tasks after this.",
         portalSection: "overview",
       };
 }

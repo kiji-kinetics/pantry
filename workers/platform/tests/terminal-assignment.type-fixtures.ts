@@ -3,7 +3,7 @@ import type {
   TerminalPairingAttemptState,
   TerminalPaymentObservation,
   TerminalTarget,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 const account = {
   integrationAccountId: "integration_square_fixture",

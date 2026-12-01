@@ -1,6 +1,6 @@
 # FND-03 — Cases, Sessions and conversations
 
-A Case is one body of related work in Purin Pantry, and it does not depend on a
+A Case is one body of related work in Kiji Pantry, and it does not depend on a
 provider. A Connector brings provider messages in and sends answers out. A Session is
 one Sous Chef agent that works in one Case. A Project groups the Cases of an
 Organisation. A Portal chat, a Slack thread, an email thread and a WhatsApp conversation

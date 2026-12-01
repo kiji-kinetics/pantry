@@ -9,7 +9,7 @@ import {
   MEDIA_MAX_BYTES,
   type CommerceMediaContentType,
   type CommerceMediaUploadV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 export type StoredMedia = Readonly<{
   size: number;

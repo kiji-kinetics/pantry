@@ -1,9 +1,9 @@
 import React from "react";
 
-import { formatMoneyMinorEnglish as money } from "@purin-labs/ui/formatting";
+import { formatMoneyMinorEnglish as money } from "@kiji-kinetics/ui/formatting";
 
-import type { CommerceActionDetails } from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import type { Variant } from "@purin-labs/type-utils";
+import type { CommerceActionDetails } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The exact money that goes back, and where it comes from on the order. */
 export function OrderRefundDetails(input: {

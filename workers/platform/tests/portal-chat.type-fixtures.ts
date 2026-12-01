@@ -1,4 +1,4 @@
-import type { ConversationId } from "@purin-labs/control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 declare const fixtureConversation: ConversationId;
 import type {
   ChatMessage,
@@ -6,8 +6,8 @@ import type {
   Conversation,
   ConversationWork,
   ConnectorCardTarget,
-} from "@purin-labs/conversation/chat/conversation";
-import type { SessionId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import type { SessionId } from "@kiji-kinetics/kernel/ids";
 
 declare const sessionId: SessionId;
 declare const conversation: Conversation;
@@ -102,7 +102,7 @@ void [
   partialConversation,
 ];
 
-import type { DirectCasePathResult } from "@purin-labs/conversation/actors/case-walking-path";
+import type { DirectCasePathResult } from "@kiji-kinetics/conversation/actors/case-walking-path";
 declare const completion: Variant<DirectCasePathResult, "completed">;
 const missingFlow: Variant<DirectCasePathResult, "completed"> = {
   ...completion,
@@ -111,8 +111,8 @@ const missingFlow: Variant<DirectCasePathResult, "completed"> = {
 };
 void missingFlow;
 
-import type { ChatModelAction } from "@purin-labs/conversation/chat/conversation";
-import type { Variant } from "@purin-labs/type-utils";
+import type { ChatModelAction } from "@kiji-kinetics/conversation/chat/conversation";
+import type { Variant } from "@kiji-kinetics/type-utils";
 declare const questionAction: Variant<ChatModelAction, "question">;
 // @ts-expect-error Question actions cannot carry an alternative plain-text reply through a spread.
 const questionWithReply: ChatModelAction = { ...questionAction, text: "Reply" };

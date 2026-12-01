@@ -4,8 +4,8 @@ import { requireOrganisationId, requireIntegrationAccountId } from "./test-ids";
 /// <reference types="@cloudflare/workers-types" />
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { CommerceProjection } from "@purin-labs/commerce-contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
 const accountMocks = vi.hoisted(() => ({
   resolveActiveProviderAccountContext: vi.fn(),
@@ -28,20 +28,20 @@ const commerceSystemMocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "@purin-labs/connections/data/integration-account",
+  "@kiji-kinetics/connections/data/integration-account",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/connections/data/integration-account")
+      typeof import("@kiji-kinetics/connections/data/integration-account")
     >()),
     resolveActiveProviderAccountContext:
       accountMocks.resolveActiveProviderAccountContext,
   }),
 );
 vi.mock(
-  "@purin-labs/area-integrations/shopify/action-execution",
+  "@kiji-kinetics/area-integrations/shopify/action-execution",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-integrations/shopify/action-execution")
+      typeof import("@kiji-kinetics/area-integrations/shopify/action-execution")
     >()),
     reconcileShopifyOrderCancellation:
       shopifyMocks.reconcileShopifyOrderCancellation,
@@ -51,24 +51,24 @@ vi.mock(
     executeShopifyAction: shopifyMocks.executeShopifyAction,
   }),
 );
-vi.mock("@purin-labs/connections/data/commerce-merchant-binding", () => ({
+vi.mock("@kiji-kinetics/connections/data/commerce-merchant-binding", () => ({
   resolveCommerceMerchantBinding:
     commerceEngineMocks.resolveCommerceMerchantBinding,
 }));
 vi.mock(
-  "@purin-labs/area-commerce-contract/server/client",
+  "@kiji-kinetics/area-commerce-contract/server/client",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-commerce-contract/server/client")
+      typeof import("@kiji-kinetics/area-commerce-contract/server/client")
     >()),
     createCommerceClient: commerceEngineMocks.createCommerceClient,
   }),
 );
 vi.mock(
-  "@purin-labs/area-commerce/server/provider",
+  "@kiji-kinetics/area-commerce/server/provider",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-commerce/server/provider")
+      typeof import("@kiji-kinetics/area-commerce/server/provider")
     >()),
     reconcileCommerceCatalogPublication:
       commerceEngineMocks.reconcileCommerceCatalogPublication,
@@ -79,10 +79,10 @@ vi.mock(
   }),
 );
 vi.mock(
-  "@purin-labs/connections/data/organisation-commerce-system",
+  "@kiji-kinetics/connections/data/organisation-commerce-system",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/connections/data/organisation-commerce-system")
+      typeof import("@kiji-kinetics/connections/data/organisation-commerce-system")
     >()),
     resolveOrganisationCommerceSystemAuthority:
       commerceSystemMocks.resolveOrganisationCommerceSystemAuthority,
@@ -92,16 +92,16 @@ vi.mock(
 import {
   executeCommerceProviderAction,
   reconcileCommerceProviderAction,
-} from "@purin-labs/area-commerce/server/provider-execution";
+} from "@kiji-kinetics/area-commerce/server/provider-execution";
 import type {
   ActionLedgerEntry,
   ExecutingActionLedgerEntry,
-} from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   parseApprovalProofDigest,
   type ApprovalEvidence,
-} from "@purin-labs/authority/approval-authentication";
-import { parseCommerceSystemRevision } from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/authority/approval-authentication";
+import { parseCommerceSystemRevision } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   parseCaseId,
   parseControlSessionId,
@@ -109,8 +109,8 @@ import {
   parsePersonId,
   parseSessionId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   realProviderActionAuthority,
   realProviderExecutionFixture,
@@ -122,8 +122,8 @@ import {
   InformationFlowContext,
   type FlowAudience,
   type SerializedFlowBinding,
-} from "@purin-labs/authority/policy/index";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/index";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 
 const NOW = Date.parse("2026-08-04T00:00:00.000Z");
 

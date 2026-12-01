@@ -1,9 +1,9 @@
 import {
   parseBakerySurfaceReceipt,
   parseScenarioSaveManifest,
-} from "@purin-labs/bakery-model/bakery-surface";
-import { parseRunSnapshotSummary } from "@purin-labs/bakery-model/bakery-run-snapshot";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import { parseRunSnapshotSummary } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   AgentRunSaveVerification,
   AgentScenarioSaveResult,

@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
-import { providerLabel } from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
-import type { SupportDiagnostics } from "@purin-labs/control-api/portal/settings";
+import { providerLabel } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import type { SupportDiagnostics } from "@kiji-kinetics/control-api/portal/settings";
 
 /**
  * Every integration dialog reads the organisation's newest open support

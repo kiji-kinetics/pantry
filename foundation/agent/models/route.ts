@@ -1,11 +1,11 @@
 import { readClaudeConnection } from "./claude-connection";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { ModelRoute } from "@purin-labs/contracts";
-import type { ChatEffort, ChatModelCapabilities } from "@purin-labs/control-api";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
+import type { ChatEffort, ChatModelCapabilities } from "@kiji-kinetics/control-api";
 
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { readOrganisationCodexConnectionAtScope } from "./codex-connection";
 import {
   PLATFORM_DEFAULT_PI_MODEL,
@@ -16,7 +16,7 @@ import {
 import {
   resolveCurrentOrganisationModelCredential,
   type ModelKeyProvider,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   readOrganisationInferenceSelection,
   type OrganisationInferenceSelection,
@@ -32,8 +32,8 @@ import {
   ORGANISATION_CODEX_MODEL_OPTIONS,
   ORGANISATION_GOOGLE_MODEL_OPTIONS,
 } from "./catalog";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever, sha256Hex } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 
 export const ORGANISATION_CODEX_MODEL = DEFAULT_ORGANISATION_CODEX_MODEL;
 

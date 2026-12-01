@@ -1,29 +1,29 @@
 import type {
   CounterRegisterDeps,
   CounterRegisterFailure,
-} from "@purin-labs/area-cafe-contract/server/counter-sale";
+} from "@kiji-kinetics/area-cafe-contract/server/counter-sale";
 import type {
   ControlMutationReceiptScope,
   UnversionedControlMutationBoundary,
-} from "@purin-labs/tenancy/data/control-mutation";
-import type { Env } from "@purin-labs/kernel/env";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   authorizeMerchantRead,
   resolveMerchantControlContext,
   type MerchantControlContext,
-} from "@purin-labs/area-commerce-contract/server/merchant-control";
+} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 
 /**
  * The steps that every café counter route shares (Plan 90): the merchant

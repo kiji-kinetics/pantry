@@ -1,14 +1,14 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   PayoutIndeterminateOperation,
   SupplierPayoutExecutionPlan,
   SupplierPayoutState,
-} from "@purin-labs/commerce-contracts";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
+} from "@kiji-kinetics/commerce-contracts";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   createSupplierPayoutAttemptStore,
   listSupplierPayoutAttempts,
@@ -26,16 +26,16 @@ import {
   listSupplierPayoutsForInquiry,
 } from "../data/supplier-payout-store";
 import { validateSupplierPayoutPlanWithLexicon } from "../commerce-wasm";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseOrganisationId, type OrganisationId } from "@purin-labs/kernel/ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   recoverSupplierPayout,
   type SupplierPayoutProvider,
 } from "./executor";
 import { resolveSupplierPayoutProvider } from "../payout-providers/unavailable";
 import { reconcilePayoutInbox } from "./reconciliation";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type PayoutRecoveryProvider = SupplierPayoutProvider &
   Readonly<{

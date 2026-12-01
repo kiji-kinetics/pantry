@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { triggerShopifyDevelopmentOrder } from "@purin-labs/area-integrations/shopify/acceptance";
-import { isRecord } from "@purin-labs/std";
+import { triggerShopifyDevelopmentOrder } from "@kiji-kinetics/area-integrations/shopify/acceptance";
+import { isRecord } from "@kiji-kinetics/std";
 
 type CapturedShopifyAcceptanceRequest = {
   body: Record<string, unknown>;

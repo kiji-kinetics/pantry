@@ -1,8 +1,8 @@
 import type {
   CheckoutProfileConfiguration,
   Storefront,
-} from "@purin-labs/commerce-contracts";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { assertNever } from "@kiji-kinetics/std";
 
 import { TEMPLATE_PAYMENT_BINDING_ID } from "./working-payment-bindings.ts";
 

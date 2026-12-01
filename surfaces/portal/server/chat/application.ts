@@ -3,60 +3,60 @@ import {
   newRequestId,
   parseRequestId,
   type ControlSessionId,
-} from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   attachmentParts,
   surfaceObservationFromParts,
   type PendingChatInput,
-} from "@purin-labs/conversation/chat/timeline";
+} from "@kiji-kinetics/conversation/chat/timeline";
 import { pendingInputSurfaceContext } from "./input-parts";
 import {
   authorizeConversation,
   conversationCaseIdentity,
-} from "@purin-labs/conversation/chat/conversation-access";
-import type { ConversationId } from "@purin-labs/control-api";
+} from "@kiji-kinetics/conversation/chat/conversation-access";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 import {
   projectSnapshotFromParts,
   bindConversationProjectSnapshot,
-} from "@purin-labs/conversation/chat/project-context-binding";
+} from "@kiji-kinetics/conversation/chat/project-context-binding";
 import {
   browserContextFromParts,
   removePendingChatInput,
   conversationTimeline,
   normalizeConversationTimeline,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
-import type { Env } from "@purin-labs/kernel/env";
-import type { CaseActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { CaseActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import {
   deriveDirectCaseIdentities,
   type ConversationCaseActor,
-} from "@purin-labs/conversation/actors/case-direct-processing";
+} from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import {
   resolveActiveCaseActorAtScope,
   resolveActiveSessionActorAtPlacement,
   resolveActiveSessionActorAtScope,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import type { ConversationExecution } from "@purin-labs/conversation/chat/execution";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { ConversationExecution } from "@kiji-kinetics/conversation/chat/execution";
 import {
   resolveControlSessionById,
   readActiveOrganisationMembership,
   roleMayConfigure,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   resolveOrganisationModelRouteAtScope,
   type OrganisationModelRoute,
-} from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/agent/models/route";
 import {
   readConversation,
   readConversationForExecution,
   saveConversation,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/conversation/chat/store";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   admitTurn,
   pendingInputText,
@@ -67,14 +67,14 @@ import { latestRequestCarriesOperatorPage } from "./screen-observation-admission
 import {
   conversationUsesInferenceSource,
   selectStoredConversationModel,
-} from "@purin-labs/conversation/chat/turn/model";
+} from "@kiji-kinetics/conversation/chat/turn/model";
 import { conversationStreamIdentity, runConversation } from "./turn/run";
 import {
   MODEL_ROUTE_UNAVAILABLE_MESSAGE,
   conversationTransition,
   conversationWorkAtRest,
   failConversationWork,
-} from "@purin-labs/conversation/chat/conversation-machine";
+} from "@kiji-kinetics/conversation/chat/conversation-machine";
 import { nextTimelineSequence } from "./turn/timeline";
 
 

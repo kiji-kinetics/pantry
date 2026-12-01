@@ -1,20 +1,20 @@
 import {
   parseWorkflowDocument,
   type BakeryWorkflowDocument,
-} from "@purin-labs/bakery-workflow";
-import type { ProposalChangeSummary } from "@purin-labs/bakery-workflow/changes";
+} from "@kiji-kinetics/bakery-workflow";
+import type { ProposalChangeSummary } from "@kiji-kinetics/bakery-workflow/changes";
 import {
   parseRunFindings,
   type RunFinding,
-} from "@purin-labs/bakery-workflow/findings";
-import { canonicalJson, isRecord, sha256Hex } from "@purin-labs/std";
-import type { CompiledScenario } from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/bakery-workflow/findings";
+import { canonicalJson, isRecord, sha256Hex } from "@kiji-kinetics/std";
+import type { CompiledScenario } from "@kiji-kinetics/production-simulation";
 import React from "react";
 import {
   controlRead,
   ControlApiError,
-} from "@purin-labs/control/portal/control-client";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/control/portal/control-client";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import type { RecipeGraphSource } from "./recipe-graph";
 
 /**

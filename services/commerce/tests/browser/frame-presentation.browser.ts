@@ -1,6 +1,6 @@
 // Plan 98: how the payment frame looks and how a buyer works it, in Chromium
 // and WebKit: English and Japanese, each layout, a phone and a desktop, the
-// dialog and the page's own element, the keyboard, and one theme for Purin's
+// dialog and the page's own element, the keyboard, and one theme for Kiji's
 // screens and for the fields of both providers.
 import { expect, it } from "vitest";
 

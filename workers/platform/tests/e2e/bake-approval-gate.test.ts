@@ -6,7 +6,7 @@
 // that a Platform task started; only the one approved run moves, once for
 // each task.
 import { expect, it } from "vitest";
-import type { CobotTaskMessage } from "@purin-labs/control-api";
+import type { CobotTaskMessage } from "@kiji-kinetics/control-api";
 
 import {
   closeCobotKitchen,

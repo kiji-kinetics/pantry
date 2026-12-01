@@ -1,6 +1,6 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Result } from "@purin-labs/kernel/result";
-import { isRecord } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   readPlacementByEpoch,
   samePlacement,

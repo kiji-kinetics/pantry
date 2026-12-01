@@ -22,7 +22,7 @@ import {
   productWasteCellKey,
   supplyFieldCellKey,
   type CostsSheetCellChange,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import {
   calculateBakery12WeekForecast,
   calculateBakeryCostsAndMargins,
@@ -34,7 +34,7 @@ import {
   type CostScenarioAssumptions,
   type CostUnit,
   type CostsOverview,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
 export const COSTS_GOOGLE_SHEET_TABS = [
   "Income_Statement",
@@ -254,7 +254,7 @@ export function buildCostsGoogleSheetWorkbook(
   // 1. Assumptions & Executive KPI Summary
   const assumptionsRows: SheetCellValue[][] = [
     [
-      textCell(input.title ?? "Purin Pantry — Financial Projections"),
+      textCell(input.title ?? "Kiji Pantry — Financial Projections"),
       "",
       "",
       "",
@@ -262,7 +262,7 @@ export function buildCostsGoogleSheetWorkbook(
       "",
     ],
     [
-      "Live financial model synced with Purin Pantry (Kitchen › Costs & margins). Edit blue input cells; formulas update automatically.",
+      "Live financial model synced with Kiji Pantry (Kitchen › Costs & margins). Edit blue input cells; formulas update automatically.",
       "",
       "",
       "",
@@ -432,7 +432,7 @@ export function buildCostsGoogleSheetWorkbook(
   const incomeStatementRows: SheetCellValue[][] = [
     [
       textCell(
-        `${input.title ?? "Purin Pantry — Financial Projections"} · Income Statement`,
+        `${input.title ?? "Kiji Pantry — Financial Projections"} · Income Statement`,
       ),
       "",
       "",
@@ -1399,7 +1399,7 @@ export function buildCostsGoogleSheetWorkbook(
   ];
 
   return {
-    title: input.title ?? "Purin Pantry — Financial Projections",
+    title: input.title ?? "Kiji Pantry — Financial Projections",
     currency,
     minorDigits: digits,
     currencyFormat,

@@ -6,8 +6,8 @@ particular to this area.
 
 - **Specs:** [DEV-01](../../docs/specs/areas/devices/01-devices.md) (Devices). A spec says
   what is built; change it in the same commit as the behavior.
-- **Packages:** `@purin-labs/area-devices` (`server/` for the Worker, `ui/` for the Portal) and
-  `@purin-labs/area-devices-contract` (`contract/`).
+- **Packages:** `@kiji-kinetics/area-devices` (`server/` for the Worker, `ui/` for the Portal) and
+  `@kiji-kinetics/area-devices-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `devices`.
 - **Portal features** (`ui/features/`): `devices`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas devices`, or

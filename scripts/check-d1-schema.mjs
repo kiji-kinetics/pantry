@@ -61,7 +61,7 @@ for (const database of databases) {
     console.error(
       `EMPTY   ${database.binding} (${database.database_name}) has no schema.` +
         (environment === "local"
-          ? " Run: pnpm --filter @purin-labs/platform d1:migrate:local"
+          ? " Run: pnpm --filter @kiji-kinetics/platform d1:migrate:local"
           : ""),
     );
     continue;

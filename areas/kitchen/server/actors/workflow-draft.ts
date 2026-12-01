@@ -1,5 +1,5 @@
-import { draftSeed } from "@purin-labs/bakery-workflow/draft";
-import { hasExactKeys, isPositiveInteger, isRecord } from "@purin-labs/std";
+import { draftSeed } from "@kiji-kinetics/bakery-workflow/draft";
+import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import {
   DRAFT_ENCODING_LIMITS,
   DraftEncoding,
@@ -7,7 +7,7 @@ import {
   WorkflowDraftDoc,
   type DraftChangeSet,
   type DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft";
 import {
   FRAME_LIMIT,
   encodeDraftServerMessage,
@@ -15,21 +15,24 @@ import {
   type DraftProtocolFailureCode,
   type DraftRoomMetadata,
   type DraftSelection,
-} from "@purin-labs/workflow-canvas-crdt/draft-protocol";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft-protocol";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   isBakeryWorkflowId,
   readCurrentWorkflow,
 } from "../bakery/workflow-revisions";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
-import { resolveUser } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   CollaborationRoom,
   openRoomSockets,
@@ -37,7 +40,7 @@ import {
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
 
 type DraftUpdate = DraftEncoding<"update">;
 type DraftStateVector = DraftEncoding<"state_vector">;

@@ -4,21 +4,21 @@ import type {
   FileResourceScope,
   ProviderFileCursor,
   ProviderFileRevision,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   hasExactKeys,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export const FILE_PROJECTION_COMMAND_TYPE =
   "context.file_projection.v1" as const;

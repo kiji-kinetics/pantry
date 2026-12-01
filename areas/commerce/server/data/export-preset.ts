@@ -1,5 +1,5 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import type {
   CommerceEntityTypeId,
@@ -9,7 +9,7 @@ import type {
   PublishedCommerceSelectorId,
   PublishedCommerceSelectorRevision,
   SavedCommerceView,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   EXPORT_COORDINATION_PRESET_ID,
   EXPORT_COORDINATION_PRESET_VERSION,
@@ -20,9 +20,9 @@ import {
   type CommerceEntityPlaneExportPresetPublishRequest,
   type CommerceEntityPlaneExportPresetPublishResponse,
   type CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import type { CommerceReadGrantScope } from "@purin-labs/authority/authorization/access-grants/types";
+import type { CommerceReadGrantScope } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import {
   prepareControlMutationReceiptAfterWrite,
   readControlMutationReplay,
@@ -30,34 +30,34 @@ import {
   type ControlMutationBoundary,
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   prepareCapabilityPolicyWrite,
   capabilityPolicyAdmission,
   type CapabilityPolicyAdmission,
-} from "@purin-labs/authority/data/capability-policy";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/data/capability-policy";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   prepareExportCoordinationArea,
   prepareExportCoordinatorInstallation,
   prepareExportResponsibilityScope,
-} from "@purin-labs/agent/data/agent-operations/export-coordinator-rows";
-import { prepareGuardedFirstGrant } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/agent/data/agent-operations/export-coordinator-rows";
+import { prepareGuardedFirstGrant } from "@kiji-kinetics/authority/data/access-grants";
 import {
   prepareGuardedConfigurationVersionFence,
   preparePublicationRevision,
-} from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import {
   assertNever,
   isRecord,
   nonNegativeIntegerOrNull,
   positiveIntegerOrNull,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 const EXPORT_AREA_ID = "area_export_coordination_v1";
 const EXPORT_SKILL_ID = "skill_export_coordination_v1";

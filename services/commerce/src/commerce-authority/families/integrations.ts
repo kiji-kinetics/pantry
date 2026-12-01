@@ -3,7 +3,7 @@ import {
   type CommercePluginListV1,
   type CommercePluginPreviewV1,
   type CommerceWebhookSubscriptionV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   PluginAuthority,
   HANDLER_RUNS,
@@ -22,7 +22,7 @@ import type {
   CommerceStorefrontSiteOriginsChangeV1,
   CommerceStorefrontSiteOriginsV1,
   SetCommerceStorefrontSiteOriginsV1,
-} from "@purin-labs/commerce-contracts/records/api-site-origins";
+} from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import { readSiteOrigins, setSiteOrigins } from "../../site-origins.ts";
 import { PromotionFamily } from "./promotions.ts";
 

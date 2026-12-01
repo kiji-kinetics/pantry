@@ -2,8 +2,8 @@ import React from "react";
 import {
   counterPrinterJobMessage,
   type CounterSaleReceipt,
-} from "@purin-labs/control-api";
-import { Button } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/control-api";
+import { Button } from "@kiji-kinetics/ui/index";
 
 import { printOnPrinter, readSaleReceipt } from "./receipt-requests";
 
@@ -93,7 +93,7 @@ export function ReceiptPrintControl(
       }
     } catch {
       setNotice({
-        text: "Purin Pantry could not reach the printer. You can print in the browser.",
+        text: "Kiji Pantry could not reach the printer. You can print in the browser.",
         fallback: true,
         error: true,
       });

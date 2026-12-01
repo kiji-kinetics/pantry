@@ -1,6 +1,6 @@
-import { parseInventory } from "@purin-labs/commerce-contracts";
-import { controlRead } from "@purin-labs/control/portal/control-client";
-import type { ProductPhotoIndex } from "@purin-labs/ui/product-photos";
+import { parseInventory } from "@kiji-kinetics/commerce-contracts";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import type { ProductPhotoIndex } from "@kiji-kinetics/ui/product-photos";
 
 /** Reads the first photo of each product from the Products read. */
 export async function readProductPhotos(

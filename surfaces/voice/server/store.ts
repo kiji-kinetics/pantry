@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   DEFAULT_MAC_VOICE_ENGINE,
   isVoiceEngineId,
@@ -9,16 +9,16 @@ import {
   VOICE_MAC_HEARTBEAT_FRESH_MS,
   type VoiceMacHeartbeat,
   type VoiceMacView,
-} from "@purin-labs/control-api";
-import { encodeBase64Url, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { encodeBase64Url, sha256Hex } from "@kiji-kinetics/std";
 
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { readOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { readOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 
 const CODE_TTL_MS = 15 * 60_000;
 /**

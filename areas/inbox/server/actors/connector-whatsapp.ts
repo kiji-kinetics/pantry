@@ -1,9 +1,9 @@
-import type { AlarmReconciler } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+import type { AlarmReconciler } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import type { SqlStorage } from "@cloudflare/workers-types";
 
-import type { Result } from "@purin-labs/kernel/result";
-import { backoffDelay, isRecord } from "@purin-labs/std";
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { backoffDelay, isRecord } from "@kiji-kinetics/std";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   advanceWhatsAppProposal,
   createConnectorWhatsAppProposalSchema,
@@ -14,9 +14,9 @@ import {
 import type {
   WhatsAppOperatorNotice,
   WhatsAppPauseReason,
-} from "@purin-labs/area-inbox-contract/server/whatsapp-operator-notices";
+} from "@kiji-kinetics/area-inbox-contract/server/whatsapp-operator-notices";
 
-export type { WhatsAppPauseReason } from "@purin-labs/area-inbox-contract/server/whatsapp-operator-notices";
+export type { WhatsAppPauseReason } from "@kiji-kinetics/area-inbox-contract/server/whatsapp-operator-notices";
 
 /**
  * Phone-number-addressed Connector runtime. This is the only durable home for

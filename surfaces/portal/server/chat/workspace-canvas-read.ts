@@ -1,29 +1,29 @@
-import type { ConversationId } from "@purin-labs/control-api";
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { authorizeConversation } from "@purin-labs/conversation/chat/conversation-access";
-import { checkConversationDisclosure } from "@purin-labs/conversation/chat/conversation-disclosure";
-import { readDisclosureState } from "@purin-labs/conversation/chat/disclosure-evidence";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { authorizeConversation } from "@kiji-kinetics/conversation/chat/conversation-access";
+import { checkConversationDisclosure } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
+import { readDisclosureState } from "@kiji-kinetics/conversation/chat/disclosure-evidence";
 import { publicConversation } from "./public-conversation";
 import {
   readConversation,
   readConversationStatus,
   reconcileRevokedConversationRun,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import { reconcileFailedConversationTurn } from "./turn/failure";
 import {
   canvasConversationMatches,
   listCanvasConversations,
   type CanvasChatSelection,
   type CanvasConversation,
-} from "@purin-labs/conversation/chat/workspace-canvas";
+} from "@kiji-kinetics/conversation/chat/workspace-canvas";
 
 /**
  * The chat panel of a workflow canvas page: the Portal shape of the chat
  * that the page selected. The canvas chat records stay in
- * `@purin-labs/conversation/chat/workspace-canvas.ts`.
+ * `@kiji-kinetics/conversation/chat/workspace-canvas.ts`.
  */
 export async function readWorkspaceCanvasChat(
   env: Env,

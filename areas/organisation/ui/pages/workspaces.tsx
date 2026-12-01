@@ -3,7 +3,7 @@ import {
   ORGANISATION_NAME_MIN,
   readOrganisationName,
   type ControlMembershipAvailability,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import React from "react";
 import {
   Archive,
@@ -20,20 +20,23 @@ import type {
   OnboardingControlRole,
   OnboardingEnvironment,
   OrganisationOnboardingLifecycle,
-} from "@purin-labs/contracts";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import { logoPath, signInPath } from "@purin-labs/control/portal/control-paths";
-import { IdentityTile } from "@purin-labs/ui/index";
-import { ArchiveConfirm } from "@purin-labs/area-integrations-contract/ui/features/integrations/archive-confirm";
+} from "@kiji-kinetics/contracts";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import {
+  logoPath,
+  signInPath,
+} from "@kiji-kinetics/control/portal/control-paths";
+import { IdentityTile } from "@kiji-kinetics/ui/index";
+import { ArchiveConfirm } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/archive-confirm";
 import {
   EmptyState,
   Notice,
   PageHeader,
   PageSkeleton,
   RecoverableError,
-} from "@purin-labs/ui/page-components";
-import type { PageContent } from "@purin-labs/control/portal/page-content";
-import { organisationPath, workspacePagePath } from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/page-components";
+import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
+import { organisationPath, workspacePagePath } from "@kiji-kinetics/ui/route";
 import { AgentModal } from "./agent-modal";
 import { OrganisationLogosDialog } from "./organisation-logos-dialog";
 import type {
@@ -42,10 +45,10 @@ import type {
   OrganisationListItem,
   OrganisationWorkspaceListItem,
   WorkspaceSupportTools,
-} from "@purin-labs/area-organisation-contract/ui/pages/organisations";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import { ORGANISATION_LOGO_ACTIONS } from "./organisation-logo-transport";
 import { AccountSetup } from "./account-onboarding";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import "./organisations.css";
 
 export type WorkspaceRouteTarget = {
@@ -347,7 +350,7 @@ export function OrganisationListPage(props: {
       className="organisation-create-button"
       onClick={props.openSetup}
     >
-      Set up Purin Pantry
+      Set up Kiji Pantry
     </button>
   );
   return (
@@ -642,7 +645,7 @@ function RenameOrganisationDialog(props: {
   return (
     <AgentModal
       title="Rename organisation"
-      description="Update the name shown across Purin Pantry. Workspace URLs stay the same."
+      description="Update the name shown across Kiji Pantry. Workspace URLs stay the same."
       close={resetOrganisationRow.bind(null, props.setState)}
       footer={
         <>

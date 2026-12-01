@@ -1,19 +1,19 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   readContactVerificationStanding,
   type ContactEndpoint,
   type VerifiedContactEndpoint,
 } from "../data/contact-verification";
 import { readEmailMessageReceiptContact } from "../data/email-mailbox";
-import type { OperationalEmailTarget } from "@purin-labs/area-inbox-contract/server/verified-contacts";
+import type { OperationalEmailTarget } from "@kiji-kinetics/area-inbox-contract/server/verified-contacts";
 import type {
   CaseId,
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import type { FlowRecipient } from "@purin-labs/authority/policy/information-flow/types";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/ids";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import type { FlowRecipient } from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type VerifiedSupplierEndpoint = Omit<
   VerifiedContactEndpoint,

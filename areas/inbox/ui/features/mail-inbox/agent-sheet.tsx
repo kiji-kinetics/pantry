@@ -1,22 +1,22 @@
 import React from "react";
-import { WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS } from "@purin-labs/control-api";
-import type { WhatsAppAgentMode } from "@purin-labs/control-api";
+import { WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS } from "@kiji-kinetics/control-api";
+import type { WhatsAppAgentMode } from "@kiji-kinetics/control-api";
 import { Check } from "lucide-react";
 import {
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   parseWhatsAppSurface,
   type WhatsAppAccountView,
-} from "@purin-labs/control-api/portal/whatsapp";
+} from "@kiji-kinetics/control-api/portal/whatsapp";
 import {
   whatsappAccountActionPath,
   whatsappAccountsPath,
-} from "@purin-labs/area-inbox-contract/ui/whatsapp";
-import { ConnectionDialog } from "@purin-labs/area-integrations-contract/ui/features/integrations/connection-dialog";
+} from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
+import { ConnectionDialog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/connection-dialog";
 import { disableMailAgent } from "./api";
-import type { MailAgentState } from "@purin-labs/control-api/portal/mail-agent";
+import type { MailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
 
 type Channel = "email" | "whatsapp";
 type Props = Readonly<{

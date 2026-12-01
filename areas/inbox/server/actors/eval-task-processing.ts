@@ -1,4 +1,4 @@
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   MAX_EVAL_REPLY_LENGTH,
   type EvalObservation,
@@ -6,34 +6,34 @@ import {
   type EvalTaskOutcome,
   type EvalTaskPins,
   type EvalUnavailableReason,
-} from "@purin-labs/control-api";
-import type { SessionProposal } from "@purin-labs/contracts";
+} from "@kiji-kinetics/control-api";
+import type { SessionProposal } from "@kiji-kinetics/contracts";
 import {
   parseEntityRef,
   SUPPLIER_ENTITY_TYPE_ID,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   BACKGROUND_MEMORY_DEADLINE_MS,
   prepareTurnAuthority,
   prepareTurnContext,
-} from "@purin-labs/agent/context/turn-context";
+} from "@kiji-kinetics/agent/context/turn-context";
 import { readContactVerificationStanding } from "../data/contact-verification";
 import { readAgentMailboxBinding } from "../data/email-mailbox";
 import { readGmailInferenceEligibility } from "../mail-inbox/contract/gmail-inference-eligibility";
-import { ensureOrganisationDefaultWorkspace } from "@purin-labs/agent/data/organisation-workspace";
+import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
 import {
   composeAgentInstructions,
   resolveCaseTurnAgentProfile,
-} from "@purin-labs/agent/data/pinned-agent-profile";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/agent/data/pinned-agent-profile";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   ClaimedEvalTask,
   EvalTaskEnd,
   EvalTaskServices,
   SettledEvalTask,
-} from "@purin-labs/area-brain-contract/server/evals/eval-task";
-import { scoreEvalScenario } from "@purin-labs/area-brain-contract/server/evals/scorer";
+} from "@kiji-kinetics/area-brain-contract/server/evals/eval-task";
+import { scoreEvalScenario } from "@kiji-kinetics/area-brain-contract/server/evals/scorer";
 import type { GmailMessageContent } from "../mail/gmail-adapter";
 import {
   newRequestId,
@@ -42,35 +42,35 @@ import {
   parseIntegrationAccountId,
   parseOrganisationId,
   parseSessionId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { supplierReplyRecipient } from "../mail-inbox/verified-sender";
 import {
   digestModelRoute,
   resolveOrganisationModelRouteForSelection,
-} from "@purin-labs/agent/models/route";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/agent/models/route";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   loadOrganisationPolicyOrDefaultDeny,
   type PinnedSessionPolicy,
-} from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy-snapshot";
 import {
   canonicalFlowLabel,
   digestCanonical,
   FlowBinding,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { ensureCaseProject } from "@purin-labs/conversation/projects/case-project";
-import { buildAgentMailboxAuthority } from "@purin-labs/authority/request-authority/index";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { serializeContextBundle } from "@purin-labs/agent/actors/actor-journal/parsers";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
+import { buildAgentMailboxAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { serializeContextBundle } from "@kiji-kinetics/agent/actors/actor-journal/parsers";
 import {
   resolveActiveCaseActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   prepareTransientEmailAssignment,
   settleTransientEmailAssignment,
-} from "@purin-labs/conversation/actors/case-walking-path";
+} from "@kiji-kinetics/conversation/actors/case-walking-path";
 import {
   emailTokenWindowTotals,
   readEmailRuntime,
@@ -85,7 +85,7 @@ import {
   EMAIL_HARNESS_INSTRUCTIONS,
   emailReplyRequest,
 } from "./email-case-processing";
-import { MODEL_AUTHORITY_EXHAUSTED } from "@purin-labs/agent/actors/transient-turn";
+import { MODEL_AUTHORITY_EXHAUSTED } from "@kiji-kinetics/agent/actors/transient-turn";
 
 /**
  * One task of an eval run: one scenario, under one configuration, on one

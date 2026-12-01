@@ -3,19 +3,19 @@ import type {
   CommerceCueFact,
   CommerceProjection,
   CommerceSource,
-} from "@purin-labs/commerce-contracts";
-import type { CommerceCueEvent } from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceCueEvent } from "@kiji-kinetics/agent/cues/engine";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CommerceLabRunEvidence } from "../commerce-lab/lab-metadata";
 import {
   assertRequiredColumns,
   runSchemaMigrations,
   type SchemaTransaction,
-} from "@purin-labs/actor-runtime/actors/schema-migrations";
+} from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   COMMERCE_PROJECTION_SCHEMA_V16,
   execSchemaStatements,
@@ -28,8 +28,8 @@ import {
   isNonNegativeInteger,
   isPositiveInteger,
   parseJsonOrNull,
-} from "@purin-labs/std";
-import type { CommerceObservationDisposition } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/std";
+import type { CommerceObservationDisposition } from "@kiji-kinetics/commerce-control-api";
 import {
   advanceCommerceProjectionWatermark,
   deleteProjection,
@@ -82,8 +82,8 @@ import type {
   CommerceSystemStorageAuthority,
   PendingCommerceCue,
   ReadExactCommerceProjectionReferenceInput,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
-import type { CommerceSystemSyncStatus } from "@purin-labs/area-commerce-contract/server/system-readiness";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+import type { CommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 
 export type {
   ApplyCommerceDeliveryInput,
@@ -91,7 +91,7 @@ export type {
   CommerceProjectionRecord,
   CommerceSystemStorageAuthority,
   PendingCommerceCue,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
 export type CommerceLowStockCueFact = {
   readonly kind: "inventory_low_stock";

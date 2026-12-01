@@ -1,16 +1,16 @@
 import type {
   GlobalDatabase,
   GlobalDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseVaultHandle,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/domain";
+} from "@kiji-kinetics/authority/credential-vault/domain";
 import {
   parseCaseId,
   parseIntegrationAccountId,
@@ -26,17 +26,17 @@ import {
   type SlackOrganisationConnectionId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseOrganisationPlacement,
   type OrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { parseSlackUserId, type SlackUserId } from "./events";
-import type { Variant } from "@purin-labs/type-utils";
-import { isPositiveInteger } from "@purin-labs/std";
-import { parseStringId } from "@purin-labs/authority/slack/installation-store";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isPositiveInteger } from "@kiji-kinetics/std";
+import { parseStringId } from "@kiji-kinetics/authority/slack/installation-store";
 
 export type SlackThreadRouteRequest =
   | {

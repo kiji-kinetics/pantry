@@ -1,13 +1,13 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseListEntryReadRequest,
   parseProductionRequestFields,
   productionRequestAttributes,
-} from "@purin-labs/commerce-client";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/commerce-client";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   accessControlPath,
   mutationHeaders,

@@ -5,12 +5,12 @@ import { expect, it } from "vitest";
 import {
   parseDeviceSnapshotList,
   type KitchenDeviceView,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   accessControlPath,

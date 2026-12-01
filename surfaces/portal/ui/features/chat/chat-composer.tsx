@@ -3,11 +3,11 @@ import {
   newConversationId,
   sideCaseHereRequestId,
   type ChatSideCaseView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   MESSAGE_ATTACHMENT_POLICY,
   type ConversationId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   clearSubmittedDraft,
   removeAcceptedQueue,
@@ -19,7 +19,7 @@ import {
   type QuestionAnswer,
   type QuestionAvailability,
   type QuestionSubmitResult,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import React from "react";
 import { holdSendForScreenQuestion } from "./screen-chip";
 import { updateSavedDraft } from "./page-state";
@@ -30,8 +30,8 @@ import {
   saveChatDraft,
 } from "./api";
 import { sendChat } from "./screen-send";
-import { bakerySurfaceForOrganisation } from "@purin-labs/area-kitchen-contract/ui/features/bakery-surface-registry";
-import { errorMessage } from "@purin-labs/std";
+import { bakerySurfaceForOrganisation } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
+import { errorMessage } from "@kiji-kinetics/std";
 import {
   selectedEffortFromState,
   selectedModelFromState,

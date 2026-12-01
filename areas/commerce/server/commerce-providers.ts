@@ -5,13 +5,13 @@
 import {
   commerceSystemKindOfSource,
   type CommerceSystemKind,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { builtInCommerceProvider } from "./built-in-commerce-provider";
 import {
   connectedCommerceProviders,
   type CommerceProvider,
   type CommerceProviderPermit,
-} from "@purin-labs/area-commerce-contract/server/commerce-provider";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 
 type CommerceProviders = { [K in CommerceSystemKind]: CommerceProvider<K> };
 

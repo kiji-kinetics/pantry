@@ -1,19 +1,19 @@
-import { CanvasLayout } from "@purin-labs/workflow-canvas-crdt";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import type { WorkflowCanvasSource } from "@purin-labs/bakery-model/bakery-canvas-source";
+import { CanvasLayout } from "@kiji-kinetics/workflow-canvas-crdt";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { WorkflowCanvasSource } from "@kiji-kinetics/bakery-model/bakery-canvas-source";
 import {
   parseRunSnapshot,
   MAX_RUN_SNAPSHOT_BYTES,
-} from "@purin-labs/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
   parseApplianceWorkflow,
   applianceCanvasObjects,
-} from "@purin-labs/bakery-model/bakery-appliance-workflow";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-workflow";
 import { bakeryRunSnapshotPrefix } from "../bakery/saved-runs";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 type CanvasSource = Readonly<{
   layout: CanvasLayout;

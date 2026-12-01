@@ -1,8 +1,8 @@
 import type {
   CommerceContextRequest,
   CommerceGraphQueryResult,
-} from "@purin-labs/commerce-contracts";
-import type { CommerceActionRequest } from "@purin-labs/area-commerce-contract/server/action-requests";
+} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import type {
   MerchantReportName,
   MerchantReportResult,
@@ -11,15 +11,15 @@ import type { MerchantPluginDraft } from "../../merchant-plugin-action";
 import type { OrderRefundLineRequest } from "../../order-refund-action";
 import type { UnplacedCaptureResolutionRequest } from "../../unplaced-capture-action";
 import type { ProviderRefundProposalRequest } from "../../actors/harness-order-review";
-import type { OrdersNeedingReview } from "@purin-labs/control-api";
+import type { OrdersNeedingReview } from "@kiji-kinetics/control-api";
 import type { PaymentsToolRead } from "../../payments-read";
 import type { SalesToolRead } from "../../sales-read";
 import type { BankPayoutsToolRead } from "../../bank-payouts-read";
-import type { CommerceWebhookSubscriptionV1 } from "@purin-labs/commerce-client";
-import type { CommerceStorefrontSiteOriginsV1 } from "@purin-labs/commerce-contracts/records/api-site-origins";
+import type { CommerceWebhookSubscriptionV1 } from "@kiji-kinetics/commerce-client";
+import type { CommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import type { SiteOriginsChangeRequest } from "../../site-origins-action";
 import type { WebhookChangeRequest } from "../../webhook-subscription-action";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type {
   CheckoutPaymentRoutingRead,
   CheckoutRoutesChangeRequest,
@@ -29,12 +29,12 @@ import type {
   DraftAgentReadArgs,
   DraftAgentSnapshot,
 } from "../../actors/product-description-draft";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
-import type { CommerceActionProposalOrigin } from "@purin-labs/agent-tools/catalog/types";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import { defineToolFamily } from "@purin-labs/agent-tools/define-tool";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
+import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import type { StockActionProposal } from "./proposals";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 type CommerceActionProposal = (
   request: CommerceActionRequest,

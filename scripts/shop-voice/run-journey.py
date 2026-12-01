@@ -276,7 +276,7 @@ def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="shop-voice-journey-")).resolve()
     voice_home = work / "home"
-    label = f"io.purin.pantry.shop-voice.journey-{uuid.uuid4().hex[:8]}"
+    label = f"sh.kiji.pantry.shop-voice.journey-{uuid.uuid4().hex[:8]}"
     env = {**os.environ, "PANTRY_VOICE_HOME": str(voice_home), "PANTRY_VOICE_LABEL": label}
     python = voice_home / "venv/bin/python"
     domain_job = f"gui/{os.getuid()}/{label}"
@@ -292,7 +292,7 @@ def main() -> None:
                        check=True, capture_output=True)
         config = ROOT / "scripts/shop-voice/wrangler.jsonc"
         persistence = work / "worker"
-        wrangler = ["pnpm", "--filter", "@purin-labs/platform", "exec", "wrangler"]
+        wrangler = ["pnpm", "--filter", "@kiji-kinetics/platform", "exec", "wrangler"]
         with (ARTIFACTS / "schema.log").open("w") as log:
             subprocess.run([*wrangler, "d1", "execute", "DB", "--config", str(config), "--local", "--persist-to", str(persistence),
                             "--file", str(single_database_schema_file())],

@@ -10,10 +10,10 @@ import {
   isConversationId,
   isSideCaseProposalId,
   sideCaseHereRequestId,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
-import { authorizeConversation } from "@purin-labs/conversation/chat/conversation-access";
-import { decideChatFlowDelivery } from "@purin-labs/conversation/chat/information-flow";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import { authorizeConversation } from "@kiji-kinetics/conversation/chat/conversation-access";
+import { decideChatFlowDelivery } from "@kiji-kinetics/conversation/chat/information-flow";
 import {
   startSideCase,
   type SideCaseStartRefusal,
@@ -23,22 +23,22 @@ import {
   readSideCaseProposal,
   sideCaseView,
   type SideCaseProposal,
-} from "@purin-labs/conversation/chat/side-cases";
-import type { ChatTimelineEvent } from "@purin-labs/conversation/chat/timeline";
-import { signalChat } from "@purin-labs/conversation/chat/signals";
+} from "@kiji-kinetics/conversation/chat/side-cases";
+import type { ChatTimelineEvent } from "@kiji-kinetics/conversation/chat/timeline";
+import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
 import {
   readConversation,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/conversation/chat/store";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 export type SideCaseAction = "start" | "dismiss";
 

@@ -1,28 +1,28 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseAgentOperationInput,
   readAgentOperations,
   type AgentOperationInput,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   readAgentDefinitionRevisions,
   readSkillRevisions,
-} from "@purin-labs/agent/data/agent-operations/revisions";
+} from "@kiji-kinetics/agent/data/agent-operations/revisions";
 import {
   isPublishedResourceBoundaryError,
   runAgentOperation,
 } from "../../../data/agent-operation-runner";
-import type { PublishedResourceBoundaryError } from "@purin-labs/agent/data/agent-operations/scope-commerce";
-import { readAgentOperationsWithActivity } from "@purin-labs/agent/control/agent-operation-activity";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { PublishedResourceBoundaryError } from "@kiji-kinetics/agent/data/agent-operations/scope-commerce";
+import { readAgentOperationsWithActivity } from "@kiji-kinetics/agent/control/agent-operation-activity";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * Operator-initiated manual agent run (plan 30 phase 4). Follows the
@@ -182,7 +182,7 @@ function operationIdFor(
 }
 
 function agentOperationsErrorResponse(
-  error: import("@purin-labs/agent/data/agent-operations").AgentOperationsError,
+  error: import("@kiji-kinetics/agent/data/agent-operations").AgentOperationsError,
 ): Response {
   switch (error.code) {
     case "agent_operation_invalid":

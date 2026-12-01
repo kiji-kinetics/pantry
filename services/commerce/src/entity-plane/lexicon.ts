@@ -1,24 +1,24 @@
-import { parseCommerceEntityPlaneCommand } from "@purin-labs/commerce-contracts/entity-plane-commands";
-import { validateCommerceEntityPlaneCommandAuthority } from "@purin-labs/commerce-contracts/entity-plane-command-authority";
+import { parseCommerceEntityPlaneCommand } from "@kiji-kinetics/commerce-contracts/entity-plane-commands";
+import { validateCommerceEntityPlaneCommandAuthority } from "@kiji-kinetics/commerce-contracts/entity-plane-command-authority";
 import {
   parseCommerceList,
   parseCommerceListEntry,
-} from "@purin-labs/commerce-contracts/list-records";
-import { parseSavedCommerceView } from "@purin-labs/commerce-contracts/view-records";
-import { parseCommerceMutationReceipt } from "@purin-labs/commerce-contracts/entity-plane-receipts";
-import type { ContractDecodeResult } from "@purin-labs/contract-schema";
-import { parseCommerceEntityAuthority } from "@purin-labs/commerce-contracts/command-authority";
+} from "@kiji-kinetics/commerce-contracts/list-records";
+import { parseSavedCommerceView } from "@kiji-kinetics/commerce-contracts/view-records";
+import { parseCommerceMutationReceipt } from "@kiji-kinetics/commerce-contracts/entity-plane-receipts";
+import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
+import { parseCommerceEntityAuthority } from "@kiji-kinetics/commerce-contracts/command-authority";
 import {
   parseRelationshipDefinition,
   parseCommerceRelationship,
-} from "@purin-labs/commerce-contracts/relationships";
-import { planCommerceGraphQuery } from "@purin-labs/commerce-contracts/query-planner";
-import { parseCommerceCursorPayload } from "@purin-labs/commerce-contracts/cursor-payload";
-import { encodeCommerceCursor } from "@purin-labs/commerce-contracts/query-encoders";
-import { parseCommerceQueryPlan } from "@purin-labs/commerce-contracts/query-plan";
-import { normalizeCommerceUnicodeV1 } from "@purin-labs/commerce-contracts/unicode";
-import { parseCommerceGraphQuery } from "@purin-labs/commerce-contracts/graph-query";
-import { parseCommerceEntity } from "@purin-labs/commerce-contracts/entity-definition";
+} from "@kiji-kinetics/commerce-contracts/relationships";
+import { planCommerceGraphQuery } from "@kiji-kinetics/commerce-contracts/query-planner";
+import { parseCommerceCursorPayload } from "@kiji-kinetics/commerce-contracts/cursor-payload";
+import { encodeCommerceCursor } from "@kiji-kinetics/commerce-contracts/query-encoders";
+import { parseCommerceQueryPlan } from "@kiji-kinetics/commerce-contracts/query-plan";
+import { normalizeCommerceUnicodeV1 } from "@kiji-kinetics/commerce-contracts/unicode";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-contracts/graph-query";
+import { parseCommerceEntity } from "@kiji-kinetics/commerce-contracts/entity-definition";
 import type {
   AttributeDefinition,
   CommerceCursorPayload,
@@ -39,9 +39,9 @@ import type {
   CommerceGraphQueryPlanRequest,
   CommerceQueryPlanOutcome,
   CommerceMutationReceiptV1,
-} from "@purin-labs/commerce-contracts";
-import { parseCommerceCursorValue } from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { parseCommerceCursorValue } from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 
 type LexiconBoundaryError = Readonly<{
   kind: "wasm_rejected" | "wasm_response_invalid";

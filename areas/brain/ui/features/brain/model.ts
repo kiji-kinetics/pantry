@@ -4,10 +4,10 @@ import type {
   MemoryRevisionState,
   MemoryRevisionView,
   MemoryView,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 
 /** The revision now in use, when a person accepted one that still stands. */
 export function acceptedRevision(

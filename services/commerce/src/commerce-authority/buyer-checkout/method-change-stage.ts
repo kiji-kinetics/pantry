@@ -3,8 +3,8 @@ import {
   type CancelCommerceBuyerPaymentV1,
   type CommerceBuyerPaymentCancellationV1,
   type CommerceMutationErrorV1,
-} from "@purin-labs/commerce-client";
-import { isOnlinePaymentBinding } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import { isOnlinePaymentBinding } from "@kiji-kinetics/commerce-contracts";
 
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import {

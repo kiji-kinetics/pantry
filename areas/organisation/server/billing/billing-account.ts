@@ -1,16 +1,16 @@
 import {
   isBillingPaymentState,
   type BillingPaymentState,
-} from "@purin-labs/control-api/portal/billing";
+} from "@kiji-kinetics/control-api/portal/billing";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseOrganisationPlan,
   type OrganisationPlan,
-} from "@purin-labs/tenancy/plans";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+} from "@kiji-kinetics/tenancy/plans";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
 /**
  * The organisation_billing_account row (Plan 95, "Billing"): the Stripe

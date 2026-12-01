@@ -1,4 +1,4 @@
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { defineCommerceTool } from "./services";
 import { decodeWindow, windowInput } from "./window-input";
 

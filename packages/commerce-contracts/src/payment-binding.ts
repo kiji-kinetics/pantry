@@ -12,7 +12,7 @@ import {
   type SquareTerminalTransport,
 } from "./records/commerce-records.ts";
 import type { CommerceBuyerPayerV1 } from "./records/api-payment-session.ts";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 
 const IDENTITY_MAX_LENGTH = 255;
 const COUNTRY_PATTERN = /^[A-Z]{2}$/u;

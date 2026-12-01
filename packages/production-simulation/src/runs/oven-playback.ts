@@ -10,11 +10,11 @@ import {
   parseJsonOrNull,
   sha256Hex,
   canonicalJson,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   parsePersistentPhysicsMotion,
   type PersistentPhysicsScene,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import type { OvenSave } from "./oven-run-file.ts";
 import { ovenOperation, type OvenLiveFrame } from "./oven-live-physics.ts";
 

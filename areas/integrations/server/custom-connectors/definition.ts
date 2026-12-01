@@ -1,22 +1,22 @@
-import type { CommerceSensitivity } from "@purin-labs/commerce-contracts";
-import type { JsonRecord } from "@purin-labs/control/worker/http";
+import type { CommerceSensitivity } from "@kiji-kinetics/commerce-contracts";
+import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   digestCanonical,
   serializeCanonical,
-} from "@purin-labs/authority/policy/information-flow/digest";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/digest";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseCustomConnectorDefinitionDigest,
   type CustomConnectorDefinitionDigest,
-} from "@purin-labs/connections/custom-connectors/identity";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
 import { CUSTOM_CONNECTOR_LIMITS } from "./limits";
 import {
   assertNever,
   isNonNegativeInteger,
   isRecord,
   isSha256Hex,
-} from "@purin-labs/std";
-import { isCommerceSensitivity } from "@purin-labs/area-commerce-contract/server/sensitivity";
+} from "@kiji-kinetics/std";
+import { isCommerceSensitivity } from "@kiji-kinetics/area-commerce-contract/server/sensitivity";
 
 type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | readonly JsonValue[] | JsonObject;

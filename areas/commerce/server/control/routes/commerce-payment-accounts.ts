@@ -1,21 +1,21 @@
-import type { CommerceClientError } from "@purin-labs/commerce-client";
+import type { CommerceClientError } from "@kiji-kinetics/commerce-client";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   resolveMerchantControlContext,
   type MerchantControlContext,
-} from "@purin-labs/area-commerce-contract/server/merchant-control";
-import type { CommercePaymentMethodV1 } from "@purin-labs/commerce-contracts";
-import { isPaymentMethod } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
-import { hasExactKeys } from "@purin-labs/std";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { resolveOpenProviderSupportReferences } from "@purin-labs/area-organisation-contract/server/provider-support-references";
+} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import type { CommercePaymentMethodV1 } from "@kiji-kinetics/commerce-contracts";
+import { isPaymentMethod } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
+import { hasExactKeys } from "@kiji-kinetics/std";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { resolveOpenProviderSupportReferences } from "@kiji-kinetics/area-organisation-contract/server/provider-support-references";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { PRIMARY_ONLINE_PAYMENT_BINDING_ID } from "@purin-labs/area-commerce-contract/server/stripe-link";
+} from "@kiji-kinetics/control/worker/http";
+import { PRIMARY_ONLINE_PAYMENT_BINDING_ID } from "@kiji-kinetics/area-commerce-contract/server/stripe-link";
 
 /**
  * The payment accounts of an organisation's merchant (Plan 80 step 5): an

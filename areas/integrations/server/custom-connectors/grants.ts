@@ -1,17 +1,17 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
 import type {
   EffectiveCapability,
   EffectiveGrantSet,
-} from "@purin-labs/authority/authorization/access-grants/index";
-import { encodeCapabilityKey } from "@purin-labs/authority/authorization/access-grants/index";
+} from "@kiji-kinetics/authority/authorization/access-grants/index";
+import { encodeCapabilityKey } from "@kiji-kinetics/authority/authorization/access-grants/index";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CustomConnectorAuthentication,
   CustomConnectorDefinitionLimits,
@@ -25,11 +25,11 @@ import {
   type CustomConnectorDefinitionDigest,
   type CustomConnectorId,
   type CustomConnectorRevision,
-} from "@purin-labs/connections/custom-connectors/identity";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
 import { CUSTOM_CONNECTOR_LIMITS } from "./limits";
 import { resolveActiveCustomConnectorAccount } from "./accounts";
 import { resolveCustomConnectorRevision } from "./revisions";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type CustomConnectorCatalogEntry = Readonly<{
   readonly toolName: string;

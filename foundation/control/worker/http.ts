@@ -1,5 +1,5 @@
-import { isRecord } from "@purin-labs/std";
-import { readBoundedText } from "@purin-labs/kernel/http";
+import { isRecord } from "@kiji-kinetics/std";
+import { readBoundedText } from "@kiji-kinetics/kernel/http";
 export type JsonRecord = Record<string, unknown>;
 
 export async function readBoundedJsonRecord(

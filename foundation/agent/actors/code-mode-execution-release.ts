@@ -1,7 +1,7 @@
-import { errorMessage } from "@purin-labs/std";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import { errorMessage } from "@kiji-kinetics/std";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CodeModeBudgetError,
   CodeModeOrganisationCancelInput,

@@ -1,7 +1,7 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
-import { createActorExecutionBarrierSchema } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import { describe, expect, it, vi } from "vitest";
 
@@ -15,40 +15,40 @@ const admissionMocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "@purin-labs/area-inbox/server/actors/email-case-admission",
+  "@kiji-kinetics/area-inbox/server/actors/email-case-admission",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-inbox/server/actors/email-case-admission")
+      typeof import("@kiji-kinetics/area-inbox/server/actors/email-case-admission")
     >()),
     admitEmailThreadCase: admissionMocks.admitEmailThreadCase,
   }),
 );
 
 vi.mock(
-  "@purin-labs/connections/data/integration-account",
+  "@kiji-kinetics/connections/data/integration-account",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/connections/data/integration-account")
+      typeof import("@kiji-kinetics/connections/data/integration-account")
     >()),
     resolveActiveProviderAccountContext:
       credentialMocks.resolveActiveProviderAccountContext,
   }),
 );
 vi.mock(
-  "@purin-labs/authority/credential-vault/provider-connection-resolution",
+  "@kiji-kinetics/authority/credential-vault/provider-connection-resolution",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/authority/credential-vault/provider-connection-resolution")
+      typeof import("@kiji-kinetics/authority/credential-vault/provider-connection-resolution")
     >()),
     resolveActiveProviderConnectionCredential:
       credentialMocks.resolveActiveProviderConnectionCredential,
   }),
 );
 vi.mock(
-  "@purin-labs/area-integrations-contract/server/mail/gmail-oauth",
+  "@kiji-kinetics/area-integrations-contract/server/mail/gmail-oauth",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-integrations-contract/server/mail/gmail-oauth")
+      typeof import("@kiji-kinetics/area-integrations-contract/server/mail/gmail-oauth")
     >()),
     resolveGmailAccessToken: credentialMocks.resolveGmailAccessToken,
   }),
@@ -69,26 +69,26 @@ import {
   emailMessageDisposition,
   readEmailRuntime,
   type EmailIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
-import { createConnectorEvalSchema } from "@purin-labs/area-brain/server/actors/connector-eval";
-import { runConnectorEmailEvaluation } from "@purin-labs/area-inbox/server/actors/connector-email-evaluation";
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
+import { createConnectorEvalSchema } from "@kiji-kinetics/area-brain/server/actors/connector-eval";
+import { runConnectorEmailEvaluation } from "@kiji-kinetics/area-inbox/server/actors/connector-email-evaluation";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   assignAgentMailbox,
   readEmailThreadCase,
   registerEmailMailboxAccount,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
 import {
   createConnectedIntegration,
   setIntegrationAccountLifecycle,
   type ConnectedIntegrationSeed,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,

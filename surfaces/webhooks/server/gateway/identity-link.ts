@@ -1,9 +1,9 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readStringField,
   readOrganisationIdField,
   readWorkspaceIdField,
-} from "@purin-labs/contracts/boundary";
+} from "@kiji-kinetics/contracts/boundary";
 import {
   consumeIdentityLink,
   issueIdentityLink,
@@ -11,12 +11,12 @@ import {
   resolveIdentityLink,
   type ConsumeIdentityLinkError,
   type ResolveIdentityLinkError,
-} from "@purin-labs/surface-slack/server/data/identity-link";
+} from "@kiji-kinetics/surface-slack/server/data/identity-link";
 import {
   resolveControlSession,
   validateControlCsrf,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
@@ -24,19 +24,19 @@ import {
   notFound,
   readJsonObject,
   type JsonObject,
-} from "@purin-labs/kernel/http";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
-import { parseSlackUserId } from "@purin-labs/surface-slack/server/events";
-import { assertNever } from "@purin-labs/std";
-import { identityLinkBrowserUrl } from "@purin-labs/surface-slack/server/slack-ingress/support";
+} from "@kiji-kinetics/kernel/http";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import { parseSlackUserId } from "@kiji-kinetics/surface-slack/server/events";
+import { assertNever } from "@kiji-kinetics/std";
+import { identityLinkBrowserUrl } from "@kiji-kinetics/surface-slack/server/slack-ingress/support";
 import {
   decodePathSegment,
   fieldErrorResponse,
   isAuthorizedOrganisationAdminRequest,
   isLocalDebugRequest,
   jsonBodyErrorResponse,
-} from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleIssueIdentityLink(
   request: Request,

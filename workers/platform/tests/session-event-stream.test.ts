@@ -1,11 +1,11 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { describe, expect, it } from "vitest";
-import { createSessionSchema } from "@purin-labs/agent/actors/agent-session-schema";
+import { createSessionSchema } from "@kiji-kinetics/agent/actors/agent-session-schema";
 import {
   persistAgentEventEnvelope,
   type SessionAgentEventInput,
-} from "@purin-labs/agent/actors/agent-session-event-stream";
+} from "@kiji-kinetics/agent/actors/agent-session-event-stream";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { requireRequestId, requireOrganisationId } from "./test-ids";
 

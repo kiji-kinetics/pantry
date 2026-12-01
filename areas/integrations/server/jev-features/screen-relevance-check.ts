@@ -1,19 +1,19 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { ScreenRelevanceBand } from "@purin-labs/control-api";
-import type { Variant } from "@purin-labs/type-utils";
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import type { TypeSafeCredential } from "@purin-labs/agent/typesafe/credential";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { ScreenRelevanceBand } from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { TypeSafeCredential } from "@kiji-kinetics/agent/typesafe/credential";
 import {
   reserveTypeSafeEvaluation,
   settleTypeSafeEvaluation,
   type TypeSafeUsageAuthority,
   type TypeSafeUsageLimits,
-} from "@purin-labs/agent/typesafe/evaluation-ledger";
-import { traceLog } from "@purin-labs/kernel/observability";
-import { FlowLabel } from "@purin-labs/authority/policy/information-flow/labels";
-import type { SerializedFlowLabel } from "@purin-labs/authority/policy/information-flow/types";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/labels";
+import type { SerializedFlowLabel } from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   insertScreenRelevanceRecord,
   readJevScreenRelevanceSwitch,
@@ -23,7 +23,7 @@ import {
   SCREEN_RELEVANCE_JEV_MODEL,
   SCREEN_RELEVANCE_MAX_REQUEST_BYTES,
 } from "./screen-relevance-jev";
-import type { ScreenRelevanceState } from "@purin-labs/area-integrations-contract/server/screen-relevance";
+import type { ScreenRelevanceState } from "@kiji-kinetics/area-integrations-contract/server/screen-relevance";
 
 /**
  * Plan 87 D14, tuned on 2026-11-10 from 48 labelled drafts: every draft that

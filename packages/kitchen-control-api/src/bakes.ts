@@ -4,7 +4,7 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 
 /**
  * Plan 24 S1: the stock levels of fresh products, the bake proposals that a

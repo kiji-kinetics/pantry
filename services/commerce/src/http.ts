@@ -1,6 +1,6 @@
 import { functionScope } from "./plugins/function-runtime.ts";
 import { commandActor } from "./command-actor.ts";
-import type { CommerceFetch } from "@purin-labs/commerce-client";
+import type { CommerceFetch } from "@kiji-kinetics/commerce-client";
 import { CommerceAuthority } from "./commerce-authority.ts";
 import type { NotificationGateway } from "./notification-gateway.ts";
 import type { WebhookSender } from "./webhooks.ts";
@@ -58,7 +58,7 @@ type CommerceHttpApiOptions = Readonly<{
   media?: MediaStore;
   /** Shop names (Plan 40B phase 2); without it the shop name routes answer 503. */
   shopNames?: ShopNameRegistry;
-  /** Purin's own pages, such as shop.kiji.sh; none when absent. */
+  /** Kiji's own pages, such as shop.kiji.sh; none when absent. */
   firstPartyOrigins?: readonly string[];
   entityPlane?: EntityPlaneService;
 }>;

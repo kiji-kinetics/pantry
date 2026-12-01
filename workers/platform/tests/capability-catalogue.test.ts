@@ -1,22 +1,22 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { CapabilityDefinition } from "@purin-labs/contracts";
+import type { CapabilityDefinition } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
 
 import { ACTION_REGISTRY } from "../action-registry/registry";
-import { harnessBaseCapabilities } from "@purin-labs/agent-tools/catalog/selection";
+import { harnessBaseCapabilities } from "@kiji-kinetics/agent-tools/catalog/selection";
 import { TOOL_REGISTRY } from "../src/agent-tools/registry";
 import {
   CONTEXT_CASE_READ_CAPABILITY,
   CASE_CONTEXT_COLLECTION_METADATA_READ_CAPABILITY,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   CAPABILITY_CATALOGUE,
   CAPABILITY_KEYS,
   compileCapabilityCatalogue,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { PROVIDER_ADAPTERS } from "@purin-labs/area-integrations/server/provider-adapters/catalogue";
-import { CUSTOM_CONNECTOR_CAPABILITY_IDS } from "@purin-labs/area-integrations/server/custom-connectors/index";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { PROVIDER_ADAPTERS } from "@kiji-kinetics/area-integrations/server/provider-adapters/catalogue";
+import { CUSTOM_CONNECTOR_CAPABILITY_IDS } from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
 
 describe("capability catalogue", capabilityCatalogueSuite);
 

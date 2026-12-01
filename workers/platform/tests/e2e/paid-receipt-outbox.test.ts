@@ -1,23 +1,23 @@
 import { env, exports } from "cloudflare:workers";
-import { parseOrderQueueEntries } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import { commercePickupCode } from "@purin-labs/commerce-client";
+import { parseOrderQueueEntries } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { commercePickupCode } from "@kiji-kinetics/commerce-client";
 import { expect, it, type TestContext } from "vitest";
 
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseIntegrationAccountId,
   parseRequestId,
   parseSlackInstallationId,
   parseSlackOrganisationConnectionId,
-} from "@purin-labs/kernel/ids";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+} from "@kiji-kinetics/kernel/ids";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   createSlackOrganisationConnection,
   disableSlackOrganisationConnection,
-} from "@purin-labs/authority/slack/installation-store";
-import { reconcileCommerceOutbox } from "@purin-labs/area-commerce/server/outbox-worker";
-import { runScheduledPaidReceiptDelivery } from "@purin-labs/area-commerce/server/paid-receipt";
+} from "@kiji-kinetics/authority/slack/installation-store";
+import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
+import { runScheduledPaidReceiptDelivery } from "@kiji-kinetics/area-commerce/server/paid-receipt";
 import { placeCafeOrder, publishCafeMenu } from "./cafe-order-support";
 import { connectCommerceFixture } from "./commerce-support";
 import {

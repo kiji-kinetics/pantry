@@ -4,9 +4,9 @@
 import {
   parseCommerceListEntryRef,
   parseCommerceRelationshipRef,
-} from "@purin-labs/commerce-client";
-import type { ResponsibilityScopeCommerce } from "@purin-labs/agent/data/agent-operations/scope-commerce";
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/commerce-client";
+import type { ResponsibilityScopeCommerce } from "@kiji-kinetics/agent/data/agent-operations/scope-commerce";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   createPublishedResourceClient,
   publishedResourceEvidenceMatchesScope,

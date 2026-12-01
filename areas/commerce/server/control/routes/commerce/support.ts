@@ -1,10 +1,10 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   permissionRequiredResponse,
   personPermission,
-} from "@purin-labs/control/worker/permission-required";
-import { controlError } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/permission-required";
+import { controlError } from "@kiji-kinetics/control/worker/http";
 
 /**
  * The refusal of a person's direct commerce write that the organisation's

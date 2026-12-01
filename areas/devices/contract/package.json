@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/area-devices-contract",
+  "name": "@kiji-kinetics/area-devices-contract",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,9 +10,9 @@
     }
   },
   "dependencies": {
-    "@purin-labs/control-api": "workspace:*",
-    "@purin-labs/kernel": "workspace:*",
-    "@purin-labs/tenancy": "workspace:*"
+    "@kiji-kinetics/control-api": "workspace:*",
+    "@kiji-kinetics/kernel": "workspace:*",
+    "@kiji-kinetics/tenancy": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260707.1",

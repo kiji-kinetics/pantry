@@ -1,9 +1,9 @@
-import type { ConnectorDeliveryReceipt } from "@purin-labs/contracts";
+import type { ConnectorDeliveryReceipt } from "@kiji-kinetics/contracts";
 import {
   checkPreparedConnectorDelivery,
   streamConnectorCaseTurn,
-} from "@purin-labs/surface-slack/server/actors/connector-slack-stream";
-import type { ConnectorCaseTurnStreamInput } from "@purin-labs/conversation/actors/case-turn-stream";
+} from "@kiji-kinetics/surface-slack/server/actors/connector-slack-stream";
+import type { ConnectorCaseTurnStreamInput } from "@kiji-kinetics/conversation/actors/case-turn-stream";
 
 declare const streamInput: Parameters<typeof streamConnectorCaseTurn>[0];
 declare const deliveryInput: Parameters<

@@ -1,11 +1,11 @@
-import { isAgentRole, type AgentRole } from "@purin-labs/contracts";
+import { isAgentRole, type AgentRole } from "@kiji-kinetics/contracts";
 import {
   hasExactKeys,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * A read-only projection of what the runtime recorded while it worked on one

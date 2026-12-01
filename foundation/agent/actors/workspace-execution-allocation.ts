@@ -1,13 +1,13 @@
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   parseSessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   CODE_MODE_PRICE_BOOK_REVISION_V2,
   WORKSPACE_EXECUTOR_ALLOCATION_PROFILE,
@@ -19,7 +19,7 @@ import {
   type WorkspaceExecutorAllocationSettleInput,
 } from "./code-mode-budget";
 import { codeModePlatformGovernor } from "./code-mode-platform-governor-stub";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const CLEANUP_MARGIN_MS = 5_000;
 

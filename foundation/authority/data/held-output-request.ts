@@ -1,17 +1,17 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { RequestAuthority } from "@purin-labs/contracts";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import {
   parseHeldEffectAction,
   type HeldEffectAction,
-} from "@purin-labs/control-api";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { parseStoredRequestAuthority } from "../request-authority";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * Something that the exit check stopped and that waits for a person (Plan

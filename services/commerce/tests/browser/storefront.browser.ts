@@ -1,11 +1,11 @@
-// Plan 98: buyers pay on Purin's own storefront, in Chromium and WebKit. The
+// Plan 98: buyers pay on Kiji's own storefront, in Chromium and WebKit. The
 // payment step is the payment frame in the page. A shop whose cards Square
 // takes keeps Square's fields on the page, because the frame holds only Stripe
 // and KOMOJU.
 import { expect, it } from "vitest";
 
 import {
-  PURIN_PAGE,
+  KIJI_PAGE,
   notifyKomoju,
   type CheckoutCafe,
 } from "../checkout-desk.ts";
@@ -32,7 +32,7 @@ async function openStorefront(shop: Shop): Promise<void> {
       static now() { return Real.now() + ${offset}; }
     };
   }`);
-  await shop.page.goto(`${PURIN_PAGE}/store/cafe`);
+  await shop.page.goto(`${KIJI_PAGE}/store/cafe`);
 }
 
 /** A buyer with a financier in the cart, at the quote. */
@@ -65,7 +65,7 @@ async function orderCount(cafe: CheckoutCafe): Promise<number> {
   return (await sales(cafe)).orders.length;
 }
 
-inEachBrowser("Purin's storefront", (browser, engine) => {
+inEachBrowser("Kiji's storefront", (browser, engine) => {
   it("takes the payment in the frame and opens the order", async () => {
     const shop = await openShop(browser());
     const { cafe, page } = shop;
@@ -171,14 +171,14 @@ inEachBrowser("Purin's storefront", (browser, engine) => {
       await page.goto("https://komoju.test/app");
       cafe.komoju.capture("pay_fake_1");
       expect(await notifyKomoju(cafe, "pay_fake_1")).toBe(200);
-      await page.goto(`${PURIN_PAGE}/store/cafe`);
+      await page.goto(`${KIJI_PAGE}/store/cafe`);
       await heading(page, ORDER);
       expect(await orderCount(cafe)).toBe(1);
 
       // In Japanese, with a card that the bank checks and a late notification.
       shop.settings.notify = false;
       await page.goto("about:blank");
-      await page.goto(`${PURIN_PAGE}/store/cafe`);
+      await page.goto(`${KIJI_PAGE}/store/cafe`);
       await checkOut(page, "hana@example.test");
       await payButton(page).click();
       await heading(page, "Payment");
@@ -284,9 +284,9 @@ inEachBrowser("Purin's storefront", (browser, engine) => {
           new URL(by).origin,
         ]),
       ).toEqual([
-        ["web.squarecdn.com", PURIN_PAGE],
-        ["web.squarecdn.com", PURIN_PAGE],
-        ["web.squarecdn.com", PURIN_PAGE],
+        ["web.squarecdn.com", KIJI_PAGE],
+        ["web.squarecdn.com", KIJI_PAGE],
+        ["web.squarecdn.com", KIJI_PAGE],
       ]);
       expect(shop.strays).toEqual([]);
       expect(shop.violations).toEqual([]);

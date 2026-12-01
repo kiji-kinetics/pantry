@@ -1,7 +1,7 @@
 import React from "react";
 import { Plus, Search } from "lucide-react";
-import type { MenuScreenFacts } from "@purin-labs/cafe-control-api";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
+import type { MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { MenuDraftClient } from "../content-studio/menu-client";
 import { readCafeMenuOptions, type CafeMenuProduct } from "../content-studio/route";
 import { money } from "./board-view";

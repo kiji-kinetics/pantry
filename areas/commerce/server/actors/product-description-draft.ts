@@ -1,6 +1,6 @@
-import { sha256Hex } from "@purin-labs/std";
-import type { CollaborationAgent } from "@purin-labs/collaboration";
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
+import { sha256Hex } from "@kiji-kinetics/std";
+import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import {
   ProductDescriptionDoc,
   PRODUCT_DESCRIPTION_SCHEMA,
@@ -9,7 +9,7 @@ import {
   type ProductDescriptionPresenceSelection,
   type ProductDescriptionStateVector,
   type ProductDescriptionUpdate,
-} from "@purin-labs/product-description-crdt";
+} from "@kiji-kinetics/product-description-crdt";
 import {
   encodeDraftServerMessage,
   parseDraftClientMessage,
@@ -17,47 +17,47 @@ import {
   type DraftClientMessage,
   type DraftFailureCode,
   type ProductDescriptionRoomMetadata,
-} from "@purin-labs/product-description-crdt/protocol";
+} from "@kiji-kinetics/product-description-crdt/protocol";
 import {
   listOrganisationMembers,
   resolveUser,
-} from "@purin-labs/tenancy/data/control-plane";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   readExactCommerceProjectionReference,
   COMMERCE_PROJECTION_STALE_AFTER_MS,
 } from "./commerce-projection";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import {
   parseCaseId,
   parseIntegrationAccountId,
   type CaseId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { readJsonRecord } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { readJsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   CollaborationRoom,
   type CollaborationRoomBacking,
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
-import { resolveCollaborationSlackThread } from "@purin-labs/collaboration/worker/collaboration-slack-thread";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import { resolveCollaborationSlackThread } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
 import {
   addAgentEditReceiptTime,
   oldestAnsweringReceiptAt,
-} from "@purin-labs/collaboration/worker/agent-edit-receipts";
-import { assertNever, hasExactKeys } from "@purin-labs/std";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/collaboration/worker/agent-edit-receipts";
+import { assertNever, hasExactKeys } from "@kiji-kinetics/std";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 
 export type DraftSharedThread = Readonly<{
   caseId: CaseId;

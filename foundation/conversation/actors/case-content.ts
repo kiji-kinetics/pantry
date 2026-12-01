@@ -2,10 +2,10 @@ import type {
   CaseContent,
   StoredMessageAttachment,
   UserMessage,
-} from "@purin-labs/contracts";
-import { deriveUserMessageViews } from "@purin-labs/agent/messages/message-contract";
+} from "@kiji-kinetics/contracts";
+import { deriveUserMessageViews } from "@kiji-kinetics/agent/messages/message-contract";
 import { parseSourceProvenance } from "./case/source-provenance";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export function parseMessageCaseContent(
   value: unknown,

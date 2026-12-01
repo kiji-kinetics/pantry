@@ -1,11 +1,11 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { readInstallationPins } from "@purin-labs/control/worker/installation-pins";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { readInstallationPins } from "@kiji-kinetics/control/worker/installation-pins";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
@@ -13,14 +13,14 @@ import {
   noStoreJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   parseControlMutationBoundary,
   readControlMutationReplay,
   type UnversionedControlMutationBoundary,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { resolveUser } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   assignWhatsAppSupportAgent,
   ensureWhatsAppSupportContextGrant,
@@ -39,20 +39,20 @@ import {
   type WhatsAppIngressPolicy,
   type WhatsAppPhoneNumber,
 } from "../../../data/whatsapp";
-import type { Env } from "@purin-labs/kernel/env";
-import { permissionRequiredResponse } from "@purin-labs/control/worker/permission-required";
-import { mailControlAuthority } from "@purin-labs/area-inbox-contract/server/control-authority";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { permissionRequiredResponse } from "@kiji-kinetics/control/worker/permission-required";
+import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import { whatsappConnector } from "../../../mail-inbox/agent-mailbox-connector";
 import {
   authorizeWhatsAppSupportRead,
   whatsappSupportReadPermission,
 } from "../../../whatsapp/read-authorization";
-import { parseIntegrationAccountId, type IntegrationAccountId } from "@purin-labs/kernel/ids";
-import { resolveWhatsAppApplicationConfiguration } from "@purin-labs/connections/whatsapp/application";
+import { parseIntegrationAccountId, type IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { resolveWhatsAppApplicationConfiguration } from "@kiji-kinetics/connections/whatsapp/application";
 import { resolveWhatsAppOrganisationCredential } from "../../../whatsapp/credential";
-import { unsubscribeWhatsAppApp } from "@purin-labs/connections/whatsapp/graph";
-import type { Variant } from "@purin-labs/type-utils";
-import { hasExactKeys, isPositiveInteger, isRecord } from "@purin-labs/std";
+import { unsubscribeWhatsAppApp } from "@kiji-kinetics/connections/whatsapp/graph";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 /**
  * The WhatsApp operator control plane: connect-time account inspection, agent

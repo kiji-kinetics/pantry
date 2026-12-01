@@ -2,17 +2,17 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse } from "msw";
 import { expect, it, vi, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   digestApprovalAction,
   type MerchantActionRejectionEvidence,
-} from "@purin-labs/authority/approval-authentication";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
+} from "@kiji-kinetics/authority/approval-authentication";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import { mutationHeaders } from "./access-route-support";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { network } from "./network";
@@ -240,7 +240,7 @@ async function slackCommerceApprovalJourney({
   await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(3);
   expect(answers[2]).toMatchObject({ replaceOriginal: true });
   expect(answers[2]?.text).toContain(`Approved by <@${USER_ID}>`);
-  expect(answers[2]?.text).toContain("Purin Pantry made the change.");
+  expect(answers[2]?.text).toContain("Kiji Pantry made the change.");
   expect(answers[2]?.buttons).not.toContain("commerce_action_approve");
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })

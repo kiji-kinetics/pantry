@@ -3,7 +3,7 @@
 // Each reader returns the value or an `IngressQueueMessageError`.
 // A reader that only one message owner uses lives in the file of that owner.
 
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import type { JsonObject } from "./http";
 import {

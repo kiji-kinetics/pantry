@@ -33,7 +33,7 @@ the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
 4. Deploy:
 
    ```bash
-   pnpm --filter @purin-labs/platform run deploy
+   pnpm --filter @kiji-kinetics/platform run deploy
    ```
 
 ## The commerce engine and the payment frame
@@ -42,7 +42,7 @@ The Worker `pantry-commerce` has its own deploy, which builds the payment frame
 first (`packages/checkout/dist/frame`, the asset of `CHECKOUT_ASSETS`):
 
 ```bash
-pnpm --filter @purin-labs/commerce-worker run deploy
+pnpm --filter @kiji-kinetics/commerce-worker run deploy
 ```
 
 - Plan 98 deploys with the cutover of Plan 99 or after it, and never before it.

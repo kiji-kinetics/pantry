@@ -10,12 +10,12 @@ import {
   type CommerceResourcesV1,
   type CommerceFoodServiceResourcesV1,
   type CommerceMutationErrorV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   InventoryConsumptionPlan,
   ShippingProfile,
   VariantShippingSpecification,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "../database.ts";
 import { readChannelShippingStorefront } from "../checkout-persistence.ts";

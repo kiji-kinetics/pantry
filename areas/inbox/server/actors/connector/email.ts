@@ -4,8 +4,8 @@ import {
   acceptMailClassificationHint,
   eraseMailOrganization,
 } from "../../mail-inbox/store";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   acceptEmailHint,
   createConnectorEmailSchema,
@@ -24,10 +24,10 @@ import {
 } from "../connector-email";
 import { nextOperationalEmailMaintenanceAt } from "../connector-email-operational";
 import type { EmailDisposalOutcome } from "../connector-email-proposal";
-import { connectorEvalStore } from "@purin-labs/area-brain-contract/server/evals/connector-eval-store";
+import { connectorEvalStore } from "@kiji-kinetics/area-brain-contract/server/evals/connector-eval-store";
 import type { GmailMessageContent } from "../../mail/gmail-adapter";
 import { nextMailOrganizationAt } from "../../mail-inbox/store";
-import type { AlarmReconciler } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+import type { AlarmReconciler } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import { digestEmailBody } from "../../mail-inbox/reply-target";
 import {
   createEmailProposalDraft,
@@ -37,9 +37,9 @@ import {
   type EmailReplyProposalCreateRequest,
   parseEmailChangeRequest,
 } from "./email-parsers";
-import { ensureConnectorIdentity } from "@purin-labs/conversation/actors/connector/ingress-parsers";
-import { invalid } from "@purin-labs/conversation/actors/connector/support";
-import type { ConnectorResult } from "@purin-labs/conversation/actors/connector/types";
+import { ensureConnectorIdentity } from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
+import { invalid } from "@kiji-kinetics/conversation/actors/connector/support";
+import type { ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 import type { EmailMailboxRevocationRequest } from "./whatsapp-parsers";
 
 export type EmailMailboxDisposal = {

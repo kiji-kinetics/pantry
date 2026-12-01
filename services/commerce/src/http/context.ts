@@ -34,6 +34,6 @@ export type HttpRouteContext = Readonly<{
   archive: ArchiveStore | undefined;
   media: MediaStore | undefined;
   shopNames: ShopNameRegistry | undefined;
-  /** Purin's own pages, which may embed the frame of every storefront. */
+  /** Kiji's own pages, which may embed the frame of every storefront. */
   firstPartyOrigins: readonly string[];
 }>;

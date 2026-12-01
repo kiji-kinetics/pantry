@@ -1,12 +1,12 @@
-import { AccountAppearanceControl } from "@purin-labs/ui/preferences/appearance-controls";
+import { AccountAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import { createPortal } from "react-dom";
 import React, { useEffect } from "react";
-import { voiceControlIsOn } from "@purin-labs/surface-voice/ui/features/voice/setting";
+import { voiceControlIsOn } from "@kiji-kinetics/surface-voice/ui/features/voice/setting";
 import {
   chatRouteState,
   isPrimaryNavigationClick,
   pageAddress,
-} from "@purin-labs/ui/page-address";
+} from "@kiji-kinetics/ui/page-address";
 import { Link, Outlet, useLocation } from "react-router";
 import { Toaster } from "sonner";
 
@@ -15,11 +15,11 @@ import {
   workspacePageDescriptor,
   workspacePagePath,
   type WorkspaceDetailPage,
-} from "@purin-labs/ui/route";
-import { useBrainItemsToReview } from "@purin-labs/area-brain/ui/brain-summary";
-import { useRequestsToDecide } from "@purin-labs/area-organisation/ui/features/access/permission-requests-summary";
-import type { AccessRouteTransport } from "@purin-labs/control-api/portal/access-models";
-import "@purin-labs/area-organisation/ui/features/access/permission-requests-drawer.css";
+} from "@kiji-kinetics/ui/route";
+import { useBrainItemsToReview } from "@kiji-kinetics/area-brain/ui/brain-summary";
+import { useRequestsToDecide } from "@kiji-kinetics/area-organisation/ui/features/access/permission-requests-summary";
+import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
+import "@kiji-kinetics/area-organisation/ui/features/access/permission-requests-drawer.css";
 import "./portal-brand.css";
 import "./sidebar-frame.css";
 import {
@@ -29,26 +29,26 @@ import {
 } from "./workspace-search";
 
 const VoicePageMark = React.lazy(
-  () => import("@purin-labs/surface-voice/ui/features/voice/page-mark"),
+  () => import("@kiji-kinetics/surface-voice/ui/features/voice/page-mark"),
 );
 const PermissionRequestsDrawer = React.lazy(
   () =>
-    import("@purin-labs/area-organisation/ui/features/access/permission-requests-drawer"),
+    import("@kiji-kinetics/area-organisation/ui/features/access/permission-requests-drawer"),
 );
 import { ChatUnderlay, type WorkspaceChat } from "./features/chat/underlay";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
 import {
   useAgentNavigation,
   useSurfaceOnScreen,
-} from "@purin-labs/ui/features/surface-observation";
+} from "@kiji-kinetics/ui/features/surface-observation";
 import {
   ConsoleSidebarToggle,
   ConsoleSidebarTooltip,
   useConsoleSidebarController,
   type ConsoleSidebarControl,
   type ConsoleSidebarResolvedLink,
-} from "@purin-labs/ui/console-sidebar";
-import { runLayoutMotion } from "@purin-labs/ui/layout-motion";
+} from "@kiji-kinetics/ui/console-sidebar";
+import { runLayoutMotion } from "@kiji-kinetics/ui/layout-motion";
 import { DashboardNavigation } from "./dashboard-navigation";
 import {
   WorkspaceSwitcher,
@@ -56,14 +56,14 @@ import {
   type OrganisationShellContext,
   type WorkspaceChoice,
   type WorkspaceShellContext,
-} from "@purin-labs/ui/workspace-switcher";
+} from "@kiji-kinetics/ui/workspace-switcher";
 
 export type { OrganisationChoice, WorkspaceChoice };
 import { useConsoleSidebarPreference } from "./use-console-sidebar-preference";
-import { ConsoleToolsProvider } from "@purin-labs/ui/console-tools";
-import type { ToolbarItem } from "@purin-labs/ui/overflow-toolbar";
-import { HoverLabel } from "@purin-labs/ui/hover-label";
-import { PantryMark } from "@purin-labs/ui/pantry-mark";
+import { ConsoleToolsProvider } from "@kiji-kinetics/ui/console-tools";
+import type { ToolbarItem } from "@kiji-kinetics/ui/overflow-toolbar";
+import { HoverLabel } from "@kiji-kinetics/ui/hover-label";
+import { PantryMark } from "@kiji-kinetics/ui/pantry-mark";
 import {
   AccountMenu,
   waitingRequestsText,
@@ -681,11 +681,11 @@ function PortalBrand(props: {
     <Link
       to="/portal"
       className={props.className}
-      aria-label="Purin Pantry organisations"
+      aria-label="Kiji Pantry organisations"
       inert={props.inert}
     >
       <PantryMark tone="mono" className="portal-brand-mark" />
-      <span className="portal-brand-copy">Purin Pantry</span>
+      <span className="portal-brand-copy">Kiji Pantry</span>
     </Link>
   );
 }

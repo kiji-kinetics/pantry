@@ -1,6 +1,6 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { assertNever, canonicalJson, sha256Hex } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import {
   readDisclosureState,
   sameDisclosureState,
@@ -8,29 +8,29 @@ import {
   type DisclosureProof,
   type DisclosureDestination,
 } from "./disclosure-evidence";
-import type { ChatDisclosureFailure } from "@purin-labs/control-api";
+import type { ChatDisclosureFailure } from "@kiji-kinetics/control-api";
 import {
   decideChatFlowDelivery,
   evaluateChatFlowLabelSink,
 } from "./information-flow";
-import { resolveActiveSessionActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { resolveActiveSessionActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   FlowBinding,
   labelAllowsAudiences,
   type FlowLabel,
   type FlowSource,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import { readCaseProject } from "../projects/case-moves";
-import type { ConversationId, UserId } from "@purin-labs/control-api";
-import { parseSessionId, type OrganisationId } from "@purin-labs/kernel/ids";
+import type { ConversationId, UserId } from "@kiji-kinetics/control-api";
+import { parseSessionId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { listProjectMembers } from "../projects/access";
 import { deriveDirectCaseIdentities } from "../actors/case-direct-processing";
 import {
   listOrganisationMembers,
   readActiveOrganisationMembershipRevision,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { authorizeProjectContextDisclosure } from "../projects/context";
 import { projectSnapshotFromParts } from "./project-context-binding";
 import type { ChatTimelineEvent } from "./timeline";
@@ -51,7 +51,7 @@ import {
   authorizeSideCaseAccess,
   readSideCaseOriginForCase,
 } from "./side-cases";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * Whether every source that the chat's turns read is the chat itself: its
@@ -128,7 +128,7 @@ function isOwnSource(
  */
 export async function conversationAudienceMayReceive(
   db: OrganisationDatabase,
-  accountAccess: import("@purin-labs/tenancy/organisation-access/access").OrganisationAccess,
+  accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess,
   scope: ConversationScope,
   conversationId: ConversationId,
   label: FlowLabel,
@@ -576,7 +576,7 @@ function disclosureStream(
 }
 
 export function workspaceCanvasLabelAllowsReaders(
-  label: import("@purin-labs/authority/policy/information-flow/index").FlowLabel,
+  label: import("@kiji-kinetics/authority/policy/information-flow/index").FlowLabel,
 ): boolean {
   for (const role of ["owner", "admin", "operator", "viewer"] as const) {
     if (!labelAllowsAudiences(label, [{ kind: "organisation_role", role }]))

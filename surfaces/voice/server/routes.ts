@@ -14,18 +14,18 @@ import {
   type VoiceMacList,
   type VoiceTranscription,
   type VoiceVocabulary,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { removeRevokedVoiceMacName, voiceMacHostname } from "./dns";
 import {
   checkVoiceConfirmation,
@@ -45,7 +45,7 @@ import {
 } from "./store";
 import { transcribeWithWorkersAi } from "./transcribe";
 import { readVoiceVocabulary } from "./vocabulary";
-import { readBoundedBytes } from "@purin-labs/kernel/http";
+import { readBoundedBytes } from "@kiji-kinetics/kernel/http";
 import { readVoiceWav, VOICE_BODY_BYTE_LIMIT } from "./wav";
 
 /** The fallback does not wait longer than this for the shop vocabulary. */

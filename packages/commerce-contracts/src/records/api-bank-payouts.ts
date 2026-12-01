@@ -1,7 +1,7 @@
 // The money that Stripe and Square send to the merchant's bank: how much, the
 // day that it arrives, and the sales that it pays out. It names no bank account.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, SafeInteger } from "@purin-labs/contract-schema";
+import { NonNegativeInteger, SafeInteger } from "@kiji-kinetics/contract-schema";
 import {
   currencyCodeTextSchema,
   normalizedTextSchema,

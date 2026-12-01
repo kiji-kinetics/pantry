@@ -1,6 +1,6 @@
 import React from "react";
-import { assertNever } from "@purin-labs/std";
-import type { MailInboxThreadMessage } from "@purin-labs/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import type { MailInboxThreadMessage } from "@kiji-kinetics/control-api";
 
 /**
  * The fixed text that the mailbox sends when a reply waits for review. The

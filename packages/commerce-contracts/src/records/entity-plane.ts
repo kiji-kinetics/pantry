@@ -25,7 +25,7 @@ import {
   SafeInteger,
   StrictObject,
   recordParser,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { normalizedTextSchema } from "./fields.ts";
 import { commerceListEntryRefSchema } from "../authority-scope.ts";
 import {

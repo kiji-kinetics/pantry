@@ -1,8 +1,8 @@
 import React from "react";
 
-import type { CommerceActionDetails } from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { PAYMENT_METHOD_LABELS } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
-import type { Variant } from "@purin-labs/type-utils";
+import type { CommerceActionDetails } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { PAYMENT_METHOD_LABELS } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The payment account of each method before and after the change, as the

@@ -3,23 +3,23 @@
 // only while a listed product shows it, so the Platform serves a board's
 // image itself: to the board editor under the person's session, and to a
 // TV only while a published board names it.
-import { storefrontMediaBase } from "@purin-labs/area-kitchen-contract/server/inventory-overview";
-import type { Env } from "@purin-labs/kernel/env";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
-import { resolveOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
-import { commerceCommandInput, type CommerceAdminClient } from "@purin-labs/commerce-client";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { storefrontMediaBase } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { commerceCommandInput, type CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { MenuBoardOrganisationActor } from "./menu-board-commands";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   MenuBoardCommand,
   MenuBoardCommandReply,
 } from "./menu-board-commands";
 import { CAFE_STOREFRONT_ID } from "./menu-publication";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The café storefront's media address for a merchant, ending in "/". */
 export function cafeMediaBaseFor(

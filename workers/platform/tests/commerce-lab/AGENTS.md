@@ -38,6 +38,6 @@ copy, or provider-specific implementation details.
 Run this folder with:
 
 ```bash
-pnpm --filter @purin-labs/platform exec vitest run tests/commerce-lab
-pnpm --filter @purin-labs/platform check:test-types
+pnpm --filter @kiji-kinetics/platform exec vitest run tests/commerce-lab
+pnpm --filter @kiji-kinetics/platform check:test-types
 ```

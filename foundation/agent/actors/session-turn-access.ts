@@ -1,12 +1,12 @@
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
-import { definePort } from "@purin-labs/kernel/port";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { definePort } from "@kiji-kinetics/kernel/port";
 
 /**
  * Whether the person of a Session turn may still use it: the live authority

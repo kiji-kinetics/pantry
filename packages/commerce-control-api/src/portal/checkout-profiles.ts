@@ -1,6 +1,6 @@
-import type { CheckoutProfile } from "@purin-labs/commerce-contracts";
-import { parseCheckoutProfile } from "@purin-labs/commerce-client";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import type { CheckoutProfile } from "@kiji-kinetics/commerce-contracts";
+import { parseCheckoutProfile } from "@kiji-kinetics/commerce-client";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 
 export type CheckoutProfileSummary = Readonly<{
   profile: CheckoutProfile;

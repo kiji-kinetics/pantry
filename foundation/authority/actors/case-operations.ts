@@ -1,19 +1,19 @@
 import {
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   CaseAssignmentLifecycle,
   CaseLifecycle,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   listRecentActiveCaseRegistryEntries,
   type ActiveActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type ActiveCaseOperationsView = {
   readonly caseId: string;

@@ -4,28 +4,28 @@ import {
   RECEIPT_OWNER_COLUMN,
   RECEIPT_TABLE,
   sharedRowOwnerColumn,
-} from "@purin-labs/tenancy/data/shared-rows/regional-copy-rules";
-import { prepareRetiredCellOrganisationRow } from "@purin-labs/tenancy/data/shared-rows/organisation-row";
-import { organisationRowsWhere } from "@purin-labs/tenancy/data/organisation-purge";
+} from "@kiji-kinetics/tenancy/data/shared-rows/regional-copy-rules";
+import { prepareRetiredCellOrganisationRow } from "@kiji-kinetics/tenancy/data/shared-rows/organisation-row";
+import { organisationRowsWhere } from "@kiji-kinetics/tenancy/data/organisation-purge";
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
-import type { Result } from "@purin-labs/kernel/result";
-import { encodeBase64, isRecord } from "@purin-labs/std";
-import type { ActorRelocationId } from "@purin-labs/tenancy/data/organisation-placement";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { encodeBase64, isRecord } from "@kiji-kinetics/std";
+import type { ActorRelocationId } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   ActorExportEnvelopeV1,
   ActorExportId,
   ActorExportR2Object,
 } from "../actors/actor-export";
-import { readPlacementByEpoch } from "@purin-labs/tenancy/data/organisation-placement";
+import { readPlacementByEpoch } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   ORGANISATION_RELOCATION_PUBLICATION_BUDGET_MS,
   type OrganisationPlacementFenceToken,
-} from "@purin-labs/tenancy/data/organisation-placement";
-import type { FrozenOrganisationPlacementMove } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
+import type { FrozenOrganisationPlacementMove } from "@kiji-kinetics/tenancy/data/organisation-placement";
 
 type Cell = string | number | null;
 type CopyTable = {

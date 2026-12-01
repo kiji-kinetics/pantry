@@ -1,5 +1,5 @@
-import type { EmailReviewProjection } from "@purin-labs/area-inbox-contract/server/email-review";
-import { assertNever } from "@purin-labs/std";
+import type { EmailReviewProjection } from "@kiji-kinetics/area-inbox-contract/server/email-review";
+import { assertNever } from "@kiji-kinetics/std";
 
 type SlackEmailReviewNotice = Readonly<{
   deliveryId: string;

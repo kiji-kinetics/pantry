@@ -2,39 +2,39 @@ import {
   isCommerceSystemKind,
   type CommerceSystemKind,
   type ActionState,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   parseStockOperationDetails,
   type StockOperationDetails,
-} from "@purin-labs/control-api/portal/stock-operation";
-import { DESCRIPTION_LIMIT } from "@purin-labs/product-description-crdt/limits";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api/portal/stock-operation";
+import { DESCRIPTION_LIMIT } from "@kiji-kinetics/product-description-crdt/limits";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   isEngineRecordKind,
   type CommerceProviderReceipt,
   type CommerceShopifyProviderReceipt,
   type CommerceEngineProviderReceipt,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   parseMenuPriceDetails,
   type MenuPriceDetails,
-} from "@purin-labs/control-api/portal/menu-price-details";
+} from "@kiji-kinetics/control-api/portal/menu-price-details";
 import {
   parseSiteOriginsChangeDetails,
   type SiteOriginsChangeDetails,
-} from "@purin-labs/control-api/portal/site-origins-change";
+} from "@kiji-kinetics/control-api/portal/site-origins-change";
 import {
   parseWebhookChangeDetails,
   type WebhookChangeDetails,
-} from "@purin-labs/control-api/portal/webhook-change";
-import type { CheckoutPaymentMethodRoute } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/control-api/portal/webhook-change";
+import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
 import { isPaymentMethod } from "./checkout-payment-routes.ts";
 
 type CommerceActionAuthority =

@@ -2,8 +2,8 @@ import type {
   DiscordApplicationId,
   DiscordGuildId,
 } from "../data/discord-install";
-import type { Result } from "@purin-labs/kernel/result";
-import { isRecord } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isRecord } from "@kiji-kinetics/std";
 
 type DiscordPublicKey = Uint8Array & { readonly length: 32 };
 

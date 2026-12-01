@@ -1,11 +1,11 @@
-# ORG-02 — Jev from Purin
+# ORG-02 — Jev from Kiji
 
-Jev is a small AI model (`jev-1.13.0`) that TypeSafe runs. Three Purin Pantry features
+Jev is a small AI model (`jev-1.13.0`) that TypeSafe runs. Three Kiji Pantry features
 call it: mail classification, related Cases and the screen relevance suggestion. An
-Organisation needs no TypeSafe account: Pantry calls Jev with the Purin key
+Organisation needs no TypeSafe account: Pantry calls Jev with the Kiji key
 `TYPESAFE_API_KEY`. An Organisation can connect its own key instead. An admin turns each
 feature on or off on Settings › Jev. Each Organisation gets $1.00 of free TypeSafe cost
-on the Purin key in each UTC month. At that amount, Jev stops until the next month,
+on the Kiji key in each UTC month. At that amount, Jev stops until the next month,
 unless the owner set up payment and turned on paid use. Pantry bills paid use through its
 own Stripe account: one meter event for each paid hour, for the tokens above the free
 use. Sous Chef reads the settings and the billing state, and proposes a switch change on
@@ -18,7 +18,7 @@ a card that an admin approves.
 - `currentTypeSafeAuthority` (`typesafe/authority.ts`) gives each new call
   its authority. If the Organisation connected its own key, the authority is
   `organisation_byo` with the connection revision. Otherwise it is `pantry_platform`.
-- `resolveTypeSafeCredential` reads the Purin key from the Worker secret, or the
+- `resolveTypeSafeCredential` reads the Kiji key from the Worker secret, or the
   Organisation's key from the Vault. It reads the Vault only for `organisation_byo`.
 - Each call stores its authority in `typesafe_evaluation.funding`. If the authority
   changes while a call is in flight, the ledger marks the call `stale`, and its answer
@@ -35,7 +35,7 @@ a card that an admin approves.
 - Integrations › TypeSafe stays for an Organisation that wants its own key. Pantry saves
   a key only after a probe passes, and allows one probe in each 30 s.
 - If TypeSafe rejects the key in an own-key test (HTTP 401 or 403), Pantry disconnects
-  the key. The authority then moves to the Purin key, and the switches that were on
+  the key. The authority then moves to the Kiji key, and the switches that were on
   move with it. Later use counts toward the free use.
 
 ### Settings › Jev
@@ -49,7 +49,7 @@ The page is in the Settings group of the Portal (`areas/integrations/ui/features
 | Screen relevance    | The suggestion of FND-09                                                              | `jev_screen_relevance_switch` (Organisation Actor)                                                            |
 
 - Each switch is off until an admin turns it on. Each row states what goes to TypeSafe.
-  On the Purin key, the row says that the use counts toward the allowance. On an own
+  On the Kiji key, the row says that the use counts toward the allowance. On an own
   key, it says that TypeSafe bills that key.
 - A switch writes only the record of its feature. Pantry keeps no second record of a
   switch.
@@ -71,7 +71,7 @@ The page is in the Settings group of the Portal (`areas/integrations/ui/features
 
 ### The free use and the stop
 
-- On the Purin key, each reservation adds the cost of the UTC month across the three
+- On the Kiji key, each reservation adds the cost of the UTC month across the three
   features. A settled call counts its measured cost. A call with no measure counts its
   reservation.
 - If the reservation does not fit in $1.00, the call fails with `allowance_reached`
@@ -89,7 +89,7 @@ The page is in the Settings group of the Portal (`areas/integrations/ui/features
 
 ### The fair share
 
-The ledger refuses a sixth call on the Purin key in one second for one Organisation,
+The ledger refuses a sixth call on the Kiji key in one second for one Organisation,
 with `rate_limited`. Mail work then retries after 60 s, and becomes `blocked` after 5
 attempts. Related Cases retries. The relevance check drops.
 
@@ -119,7 +119,7 @@ The byte and token limits of Related Cases alone stop it at 50 calls.
 
 ### Hourly records of use
 
-- The Organisation Actor alarm seals each closed UTC hour of use on the Purin key, five
+- The Organisation Actor alarm seals each closed UTC hour of use on the Kiji key, five
   minutes after the hour ends (`SEAL_GRACE_MS`). It writes one `jev_usage_hour` row for
   each feature, with the token total and the call count. Its `source_digest` column
   holds canonical JSON that names the calls of the hour. It is not a hash.
@@ -140,7 +140,7 @@ The byte and token limits of Related Cases alone stop it at 50 calls.
 - Stripe answers 429 or 5xx, or billing is closed: the record waits and tries again, from
   1 minute up to 1 hour. Stripe refuses the event: the record is `refused`. A record
   older than 34 days is `refused` (`meter_event_too_old`), so the retry has an end.
-- Jev asks for an alarm only while an unsealed call on the Purin key or a `pending`
+- Jev asks for an alarm only while an unsealed call on the Kiji key or a `pending`
   record exists. The seal step runs on each alarm of the Organisation Actor, also an
   alarm for other work. It moves `jev_usage_cursor` only past closed hours that hold
   calls, so an hour with no Jev use writes nothing.
@@ -155,7 +155,7 @@ The byte and token limits of Related Cases alone stop it at 50 calls.
   (`stripeBillingConfig`). In production, a test-mode key keeps it closed. The view field
   `paidUse.priced` says if it is open. When it is closed, a command that turns paid use
   on fails with `jev_paid_use_closed`, and the Portal disables the switch and says: "Paid
-  Jev use is not open yet. It opens when Purin Pantry billing starts."
+  Jev use is not open yet. It opens when Kiji Pantry billing starts."
 - To turn paid use on, the payment state must be `active`. If not, the command fails
   with `jev_payment_setup_required`, and the Portal says "Set up payment in Settings ›
   Billing first." The owner can always turn paid use off and change the limit.
@@ -265,7 +265,7 @@ The tools are in `areas/integrations/server/agent-tools/jev/`, the family `jev`.
   - `jev_paid_use`, `jev_payment_account` and `jev_paid_hold`
     (`jev-features/paid-use.ts`).
 - Regional D1 (`workers/platform/migrations-regional/0001_current_schema.sql`):
-  `mail_classification_eligibility`, with `funding` and `connection_revision`. The Purin
+  `mail_classification_eligibility`, with `funding` and `connection_revision`. The Kiji
   key pins revision 0. The model is `jev-1.13.0`, the recipient `typesafe`, and the
   review ends 10 years after the switch (`SWITCH_REVIEW_MS`).
   `organisation_billing_account` is the billing account; its patch script is
@@ -332,16 +332,16 @@ parser refuses, gives 422. Another refusal gives 409, and a failure of the Actor
 | Read the billing state                       | No                  | Yes   | Yes                                                | `billing_account_read`                 |
 | Set up or manage payment                     | No                  | No    | Yes                                                | No                                     |
 
-| Limit                     | Value                                  | Constant                         |
-| ------------------------- | -------------------------------------- | -------------------------------- |
-| Free use on the Purin key | $1.00 each UTC month                   | `JEV_MONTHLY_ALLOWANCE_MICROUSD` |
-| Fair share                | 5 calls a second for each Organisation | `JEV_REQUESTS_PER_SECOND`        |
-| Seal of an hour           | 5 minutes after the hour ends          | `SEAL_GRACE_MS`                  |
-| Default spending limit    | 500 cents                              | The `beta` plan in `plans.ts`    |
-| Highest spending limit    | 1,000 cents                            | The `beta` plan in `plans.ts`    |
-| Hold of paid use          | 5 cents                                | `JEV_HOLD_MINOR`                 |
-| Paid use                  | Open with the Stripe billing values    | `stripeBillingConfig`            |
-| Own-key probe             | 1 each 30 s                            | In `typesafe/connection.ts`      |
+| Limit                    | Value                                  | Constant                         |
+| ------------------------ | -------------------------------------- | -------------------------------- |
+| Free use on the Kiji key | $1.00 each UTC month                   | `JEV_MONTHLY_ALLOWANCE_MICROUSD` |
+| Fair share               | 5 calls a second for each Organisation | `JEV_REQUESTS_PER_SECOND`        |
+| Seal of an hour          | 5 minutes after the hour ends          | `SEAL_GRACE_MS`                  |
+| Default spending limit   | 500 cents                              | The `beta` plan in `plans.ts`    |
+| Highest spending limit   | 1,000 cents                            | The `beta` plan in `plans.ts`    |
+| Hold of paid use         | 5 cents                                | `JEV_HOLD_MINOR`                 |
+| Paid use                 | Open with the Stripe billing values    | `stripeBillingConfig`            |
+| Own-key probe            | 1 each 30 s                            | In `typesafe/connection.ts`      |
 
 - **Information flow.** Each feature request passes `TypeSafeDisclosure` with its
   purpose and a source authority: `control` for mail classification and screen
@@ -379,7 +379,7 @@ parser refuses, gives 422. Another refusal gives 409, and a failure of the Actor
 ## Open work
 
 - No deployment has the Stripe billing values, so paid use is closed everywhere. The
-  owner makes the Purin Stripe account, its meter and its price (Plan 95 step 6). No
+  owner makes the Kiji Stripe account, its meter and its price (Plan 95 step 6). No
   journey ran on real Stripe (Plan 95 J7).
 - Pantry computes the month's charge itself for the spending limit, and Stripe prices the
   invoice from the meter. The two can differ by the rounding of one cent.

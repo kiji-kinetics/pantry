@@ -1,22 +1,22 @@
 import { SLACK_STREAM_TEXT_LIMIT } from "../../stream";
-import type { ConnectorDelivery } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
+import type { ConnectorDelivery } from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   readSlackThreadCredentialRoute,
   resolveActiveSlackOrganisationCredential,
   resolveRoutedSlackThreadCredential,
   slackThreadCredentialIsAtScope,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   newRequestId,
   parseChannelId,
   parseOrganisationId,
   type OrganisationId,
   parseWorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import {
   commerceActionPortalUrl,
   commerceCardBlocks,
@@ -25,8 +25,8 @@ import {
   commerceApprovalNoticeDeliveryId,
   commerceApprovalNoticeNonce,
   commerceOutcomeNonce,
-} from "@purin-labs/conversation/actors/case/commerce-delivery-ids";
-import { readOrganisationDefaultWorkspacePortalAddress } from "@purin-labs/agent/data/organisation-workspace";
+} from "@kiji-kinetics/conversation/actors/case/commerce-delivery-ids";
+import { readOrganisationDefaultWorkspacePortalAddress } from "@kiji-kinetics/agent/data/organisation-workspace";
 import {
   permissionCardBlocks,
   permissionDecidedCardBlocks,
@@ -51,7 +51,7 @@ import { workspacePortalUrl } from "../../portal-links";
 import {
   mailModelNoticeMailbox,
   mailModelNoticeOfUpdate,
-} from "@purin-labs/area-inbox/server/mail-inbox/contract/mail-model-notice-delivery";
+} from "@kiji-kinetics/area-inbox/server/mail-inbox/contract/mail-model-notice-delivery";
 import {
   deviceAlertCardBlocks,
   devicesPortalUrl,
@@ -70,10 +70,10 @@ import {
 import {
   deviceAlertNoticeOfUpdate,
   isDeviceAlertDelivery,
-} from "@purin-labs/area-devices/server/contract/alert-delivery";
-import { actionLedgerCommerce } from "@purin-labs/authority/actors/action-ledger";
-import { resolveActiveSlackDestinationConnection } from "@purin-labs/authority/slack/installation-store";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/area-devices/server/contract/alert-delivery";
+import { actionLedgerCommerce } from "@kiji-kinetics/authority/actors/action-ledger";
+import { resolveActiveSlackDestinationConnection } from "@kiji-kinetics/authority/slack/installation-store";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { checkPreparedConnectorDelivery } from "../connector-slack-stream";
 import {
   isAmbiguousSlackOutcome,
@@ -81,14 +81,14 @@ import {
   slackRetryAt,
   SLACK_NO_LINK_PREVIEW,
 } from "../../messages";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isNonBlankString, isRecord } from "@purin-labs/std";
-import { parseDeliveryState } from "@purin-labs/conversation/actors/connector/ingress-parsers";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isNonBlankString, isRecord } from "@kiji-kinetics/std";
+import { parseDeliveryState } from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
 import {
   type ConnectorDeliveryRequest,
   type ConnectorDeliveryResult,
   DELIVERY_RETRY_MS,
-} from "@purin-labs/conversation/actors/connector/types";
+} from "@kiji-kinetics/conversation/actors/connector/types";
 
 type SlackDeliveryResponse =
   | { readonly kind: "delivered"; readonly timestamp: string }

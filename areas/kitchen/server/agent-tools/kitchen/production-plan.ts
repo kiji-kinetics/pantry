@@ -1,13 +1,13 @@
-import { isPlanQuantity } from "@purin-labs/production-plan-crdt";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { isPlanQuantity } from "@kiji-kinetics/production-plan-crdt";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type {
   HarnessProductionPlanEdit,
   HarnessProductionPlanRead,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { STORED_ACCESS_ENDED_NOTE } from "@purin-labs/agent-tools/tool-effect";
-import { defineKitchenTool } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
+import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 export const productionPlanRead = defineKitchenTool({
   name: "production_plan_read",

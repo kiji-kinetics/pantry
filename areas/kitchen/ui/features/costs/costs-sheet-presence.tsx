@@ -3,8 +3,8 @@ import { MousePointer2, Sparkles } from "lucide-react";
 import {
   COLLABORATION_POINTER_IDLE_MS,
   type CollaborationAgentActivity,
-} from "@purin-labs/collaboration";
-import type { CostsSheetTab } from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/collaboration";
+import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
 import type { CostsSheetPresence, CostsSheetView } from "./costs-sheet-client";
 
 const FIGMA_PRESENCE_PALETTE = [

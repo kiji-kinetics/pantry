@@ -1,5 +1,5 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { bytesToHex } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { bytesToHex } from "@kiji-kinetics/std";
 
 /**
  * The check of a `Stripe-Signature` header. Each Stripe webhook of Pantry

@@ -1,8 +1,8 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
 
-import { sourceReaderForAuthority } from "@purin-labs/authority/policy/information-flow/source-readers";
-import type { Variant } from "@purin-labs/type-utils";
+import { sourceReaderForAuthority } from "@kiji-kinetics/authority/policy/information-flow/source-readers";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 describe("information-flow source readers", function sourceReaderSuite() {
   it("binds direct and control ingress to the exact requester", function exactPersonReaders() {

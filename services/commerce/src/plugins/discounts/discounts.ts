@@ -6,9 +6,9 @@ import {
   type CommerceDiscountV1,
   type CommerceMutationErrorV1,
   type CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { commerceTransition } from "@purin-labs/commerce-contracts";
+import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "../../database.ts";
 import type { MerchantRow } from "../../commerce-authority/ledger.ts";

@@ -2,14 +2,14 @@
 // the shop, or changes its secret (Plan 98 Slice 4). The proposal freezes the
 // subscription at the revision that was read. The approved action holds no
 // secret: an admin reads a new one on the Webhooks page, one time.
-import type { CommerceAdminClient } from "@purin-labs/commerce-client";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import {
   webhookSubscriptionChangeSchema,
   type WebhookSubscriptionChange,
-} from "@purin-labs/control-api/portal/webhook-change";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { ChangeWebhookSubscriptionAction } from "@purin-labs/area-commerce-contract/server/action-requests";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/control-api/portal/webhook-change";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { ChangeWebhookSubscriptionAction } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { Value } from "typebox/value";
 import {
   definitionActionPath,

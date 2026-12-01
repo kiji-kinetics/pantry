@@ -7,14 +7,14 @@ import { expect, it, vi, type TestContext } from "vitest";
 import {
   parseInventory,
   type InventoryData,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
   type CommerceClientResult,
-} from "@purin-labs/commerce-client";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/commerce-client";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { placeCafeOrder, publishCafeMenu } from "./cafe-order-support";
 import {
   commerceClient,

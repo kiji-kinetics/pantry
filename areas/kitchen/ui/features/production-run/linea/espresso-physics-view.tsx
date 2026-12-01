@@ -1,24 +1,24 @@
 import React from "react";
-import { isRecord, parseJsonOrNull, sha256Hex } from "@purin-labs/std";
+import { isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
 import {
   readCellRecordingDocument,
   type PhysicsView,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import {
   parseApplianceSample,
   type ApplianceSample,
-} from "@purin-labs/bakery-model/bakery-appliance-protocol";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import {
   espressoVisualHash,
   type EspressoMachine,
   type PersistentEspressoCell,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   EspressoScene,
   parseEspressoLiveTelemetry,
   type EspressoCameraPreset,
 } from "./espresso-scene";
-import { physicsEvidenceVisible } from "@purin-labs/production-simulation/runs/physics-evidence";
+import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import "../pour-over/pour-over.css";
 import { RecipeSampleStation } from "../shared/recipe-station";
 

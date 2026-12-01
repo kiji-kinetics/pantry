@@ -1,6 +1,6 @@
 import { Type, type TSchema } from "typebox";
-import { isRecord, sameJson, sha256HexSync, utf8ByteLength } from "@purin-labs/std";
-import { StrictObject, NonNegativeInteger } from "@purin-labs/contract-schema";
+import { isRecord, sameJson, sha256HexSync, utf8ByteLength } from "@kiji-kinetics/std";
+import { StrictObject, NonNegativeInteger } from "@kiji-kinetics/contract-schema";
 import { encodeHarnessCheckpointRecord } from "./digest-encoders.ts";
 import { encodeModelRoute } from "./model-route.ts";
 import {
@@ -27,7 +27,7 @@ import {
   type TurnLifecycle,
   type WorkspaceRevisionReceipt,
 } from "./session-schemas.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 // The Plan 78 port of the Rust session reducer (actor.rs) and its JSON
 // boundary (actor/serialized.rs). Each function takes the decoded request and

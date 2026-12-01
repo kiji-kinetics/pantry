@@ -1,18 +1,18 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
 import {
   parseTerminalAssignment,
   type TerminalAssignment,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { activateTerminalAssignment } from "@purin-labs/area-cafe/server/data/terminal-assignment-store";
-import { readTerminalOperations } from "@purin-labs/area-cafe/server/data/terminal-operations-readback";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import { activateTerminalAssignment } from "@kiji-kinetics/area-cafe/server/data/terminal-assignment-store";
+import { readTerminalOperations } from "@kiji-kinetics/area-cafe/server/data/terminal-operations-readback";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 const ORGANISATION = "organisation_1" as OrganisationId;
 const OTHER_ORGANISATION = "organisation_2" as OrganisationId;

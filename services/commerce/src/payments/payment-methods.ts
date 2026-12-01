@@ -10,8 +10,8 @@ import {
   type CheckoutProfileConfiguration,
   type CommercePaymentMethodV1,
   type OnlinePaymentBinding,
-} from "@purin-labs/commerce-contracts";
-import { COMMERCE_PAYMENT_METHODS } from "@purin-labs/commerce-contracts/records/payment-bindings";
+} from "@kiji-kinetics/commerce-contracts";
+import { COMMERCE_PAYMENT_METHODS } from "@kiji-kinetics/commerce-contracts/records/payment-bindings";
 
 const DAY_MS = 86_400_000;
 const JAPAN_OFFSET_MS = 9 * 3_600_000;

@@ -5,8 +5,8 @@ import {
   retireTerminalCounter,
   type TerminalMutationTransport,
   type TerminalReadTransport,
-} from "@purin-labs/area-cafe/ui/features/terminals/api";
-import type { TerminalCounterReadback } from "@purin-labs/control-api";
+} from "@kiji-kinetics/area-cafe/ui/features/terminals/api";
+import type { TerminalCounterReadback } from "@kiji-kinetics/control-api";
 
 const ORGANISATION = "organisation_1";
 const PATH = `/v1/control/organisations/${ORGANISATION}/commerce/terminal-operations`;

@@ -7,11 +7,11 @@
 import type {
   CommerceAdminClient,
   CommerceUnplacedCaptureV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { Result } from "@purin-labs/kernel/result";
-import type { ResolveUnplacedCaptureAction } from "@purin-labs/area-commerce-contract/server/action-requests";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { ResolveUnplacedCaptureAction } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import {
   definitionActionPath,
   parseDefinitionActionPath,

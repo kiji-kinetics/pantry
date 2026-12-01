@@ -1,10 +1,10 @@
 import type { ContextVisibility as AuthorityVisibility } from "../../authorization/access-grants/types";
 import { parseContextVisibility as parseAuthorityVisibility } from "../../authorization/access-grants/visibility";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 
 import { parseFlowReader as parseContextVisibility } from "./readers";
 import type { FlowAudience as ContextVisibility } from "./types";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { digestCanonical } from "./digest";
 import type {
   CanonicalFlowPolicy,
@@ -19,7 +19,7 @@ import type {
   SerializedFlowPolicy,
   SerializedFlowReader,
 } from "./types";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
@@ -27,7 +27,7 @@ import {
   isPositiveInteger,
   isRecord,
   isSha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export class FlowLabel {
   readonly policies: readonly CanonicalFlowPolicy[];

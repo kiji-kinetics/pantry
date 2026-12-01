@@ -1,10 +1,17 @@
 import React from "react";
 import { toast } from "sonner";
-import { assertNever } from "@purin-labs/std";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
-import { Button } from "@purin-labs/ui/index";
-import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
+import { assertNever } from "@kiji-kinetics/std";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { Button } from "@kiji-kinetics/ui/index";
+import {
+  PageSkeleton,
+  RecoverableError,
+} from "@kiji-kinetics/ui/page-components";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
 
 import {
   collectCounterSale,
@@ -16,7 +23,7 @@ import {
   refundCounterSale,
   type CounterSaleMutationTransport,
 } from "./counter-sale-api";
-import type { CounterSale } from "@purin-labs/control-api/portal/counter-sale";
+import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
 import { SaleFacts } from "./sale-facts";
 import "./styles.css";
 
@@ -116,8 +123,7 @@ export function CounterSaleRoute(
         <div className="counter-sale-recovery">
           <p>
             Payment {sale.recoverable.paymentAttemptId} is unresolved (
-            {sale.recoverable.reasonCode}). Purin Checkout will reconcile it
-            from{" "}
+            {sale.recoverable.reasonCode}). Kiji Checkout will reconcile it from{" "}
             {new Date(sale.recoverable.reconcileAfter).toLocaleTimeString()}.
             Recover this attempt rather than starting a new one.
           </p>

@@ -1,11 +1,11 @@
 import React, { useId } from "react";
 import { joinClasses } from "./class-name";
-import { PURIN_MARK } from "./purin-mark-paths";
-import "./purin-mark.css";
+import { KIJI_MARK } from "./kiji-mark-paths";
+import "./kiji-mark.css";
 
-export type PurinMarkProps = {
+export type KijiMarkProps = {
   /**
-   * The cat sways, the pudding jiggles and the ears flick, one then the
+   * The cat sways and the ears flick, one then the
    * other. The less-motion setting of the device stops the motion.
    */
   animated?: boolean;
@@ -16,7 +16,7 @@ export type PurinMarkProps = {
   className?: string;
 };
 
-const { paths, colours, box } = PURIN_MARK;
+const { paths, colours, box } = KIJI_MARK;
 
 /** A group that turns about `pivot`, so that CSS needs no origin in user units. */
 function About({
@@ -42,7 +42,7 @@ function About({
  * and each ear is in a group that leans about the base of the ear.
  */
 function CatWithEars({ id }: { id: string }): React.ReactNode {
-  const { ears, earClips } = PURIN_MARK;
+  const { ears, earClips } = KIJI_MARK;
   const shape = `${id}-shape`;
   const part = (name: keyof typeof earClips): React.ReactNode => (
     <use href={`#${shape}`} clipPath={`url(#${id}-clip-${name})`} />
@@ -62,10 +62,10 @@ function CatWithEars({ id }: { id: string }): React.ReactNode {
         </clipPath>
       </defs>
       {part("body")}
-      <About pivot={[ears.left, ears.base]} className="purin-mark-ear-left">
+      <About pivot={[ears.left, ears.base]} className="kiji-mark-ear-left">
         {part("left")}
       </About>
-      <About pivot={[ears.right, ears.base]} className="purin-mark-ear-right">
+      <About pivot={[ears.right, ears.base]} className="kiji-mark-ear-right">
         {part("right")}
       </About>
     </g>
@@ -73,9 +73,9 @@ function CatWithEars({ id }: { id: string }): React.ReactNode {
 }
 
 /**
- * The drawing: the cat behind, the pudding in front. The cream gap round the
- * pudding is a cut-out in the cat, and it moves with the pudding. The mark
- * that does not move draws the cat as one shape.
+ * The drawing. The curves of the pudding are empty in the cat mark (Plan 100,
+ * N4), so only the cat shows. The mark that does not move draws the cat as
+ * one shape.
  */
 function Artwork({ animated }: { animated: boolean }): React.ReactNode {
   const id = useId();
@@ -93,7 +93,7 @@ function Artwork({ animated }: { animated: boolean }): React.ReactNode {
           height={box}
         >
           <rect width={box} height={box} fill="#fff" />
-          <About pivot={PURIN_MARK.puddingPivot} className="purin-mark-pudding">
+          <About pivot={KIJI_MARK.puddingPivot} className="kiji-mark-pudding">
             <path d={paths.gap} fill="#000" />
           </About>
         </mask>
@@ -102,7 +102,7 @@ function Artwork({ animated }: { animated: boolean }): React.ReactNode {
         </clipPath>
       </defs>
       <g mask={`url(#${gap})`}>
-        <About pivot={PURIN_MARK.catPivot} className="purin-mark-cat">
+        <About pivot={KIJI_MARK.catPivot} className="kiji-mark-cat">
           {animated ? (
             <CatWithEars id={id} />
           ) : (
@@ -111,7 +111,7 @@ function Artwork({ animated }: { animated: boolean }): React.ReactNode {
           <path d={paths.face} fill={colours.cream} />
         </About>
       </g>
-      <About pivot={PURIN_MARK.puddingPivot} className="purin-mark-pudding">
+      <About pivot={KIJI_MARK.puddingPivot} className="kiji-mark-pudding">
         <path d={paths.pudding} fill={colours.custard} />
         <path
           d={paths.caramel}
@@ -131,13 +131,13 @@ function Frame({
   size,
   className,
   children,
-}: PurinMarkProps & {
+}: KijiMarkProps & {
   viewBox: string;
   children: React.ReactNode;
 }): React.ReactNode {
   return (
     <svg
-      className={joinClasses("purin-mark", className)}
+      className={joinClasses("kiji-mark", className)}
       viewBox={viewBox}
       width={size}
       height={size}
@@ -152,31 +152,31 @@ function Frame({
 }
 
 /**
- * The Purin cat mark on a transparent ground. The cat is dark, so use it on a
- * light surface. On a dark surface, use `PurinIcon`.
+ * The Kiji cat mark on a transparent ground. The cat is dark, so use it on a
+ * light surface. On a dark surface, use `KijiIcon`.
  */
-export function PurinMark(props: PurinMarkProps): React.ReactNode {
+export function KijiMark(props: KijiMarkProps): React.ReactNode {
   return (
-    <Frame viewBox={PURIN_MARK.markViewBox} {...props}>
+    <Frame viewBox={KIJI_MARK.markViewBox} {...props}>
       <Artwork animated={props.animated ?? false} />
     </Frame>
   );
 }
 
 /**
- * The Purin cat mark on its cream tile. The tile carries its own ground, so
+ * The Kiji cat mark on its cream tile. The tile carries its own ground, so
  * the icon reads on a light surface and on a dark surface.
  */
-export function PurinIcon(props: PurinMarkProps): React.ReactNode {
+export function KijiIcon(props: KijiMarkProps): React.ReactNode {
   return (
-    <Frame viewBox={PURIN_MARK.iconViewBox} {...props}>
+    <Frame viewBox={KIJI_MARK.iconViewBox} {...props}>
       <rect
         width={box}
         height={box}
-        rx={PURIN_MARK.iconRadius}
+        rx={KIJI_MARK.iconRadius}
         fill={colours.cream}
       />
-      <g transform={PURIN_MARK.iconTransform}>
+      <g transform={KIJI_MARK.iconTransform}>
         <Artwork animated={props.animated ?? false} />
       </g>
     </Frame>

@@ -2,11 +2,11 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { SLACK_PERMISSION_RESUME_TEXT } from "@purin-labs/surface-slack/server/actors/connector-slack-case-work";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { SLACK_PERMISSION_RESUME_TEXT } from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { lastCalledTool } from "./chat-permission-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { network } from "./network";

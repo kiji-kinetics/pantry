@@ -1,29 +1,29 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   parseChatSummary,
   type ChatConversationSummary,
-} from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/control-api/portal/chat";
 import {
   organisationDatabase,
   fixtureDatabase,
   onboardFixtureOrganisation,
 } from "./organisation-database";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   newSlackOrganisationConnectionId,
   parseSessionId,
   parseSlackInstallationId,
-} from "@purin-labs/kernel/ids";
-import { createOrganisationInstall } from "@purin-labs/tenancy/data/organisation";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/domain";
-import { resolveActiveSlackOrganisationCredential } from "@purin-labs/authority/credential-vault/surface-installation-resolution";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import { createSlackOrganisationConnection } from "@purin-labs/authority/slack/installation-store";
+} from "@kiji-kinetics/kernel/ids";
+import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
+import { resolveActiveSlackOrganisationCredential } from "@kiji-kinetics/authority/credential-vault/surface-installation-resolution";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import { createSlackOrganisationConnection } from "@kiji-kinetics/authority/slack/installation-store";
 import { env, exports } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it, vi, type TestContext } from "vitest";
@@ -31,27 +31,27 @@ import type { SessionDO } from "../../src/actors/agent-session";
 import {
   archiveOrganisation,
   restoreOrganisation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   listOrganisationActorRegistryEntries,
   type ActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { readOrganisationHarnessErasureReceipts } from "@purin-labs/area-organisation/server/data/onboarding-reconciliation";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { readOrganisationHarnessErasureReceipts } from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation";
 import {
   readOrganisationArchiveCleanup,
   type OrganisationArchiveCleanupRequest,
-} from "@purin-labs/actor-runtime/actors/organisation-archive-cleanup";
-import type { SessionId } from "@purin-labs/kernel/ids";
-import { readPortalChatErasure } from "@purin-labs/agent/actors/portal-chat-cleanup";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/actor-runtime/actors/organisation-archive-cleanup";
+import type { SessionId } from "@kiji-kinetics/kernel/ids";
+import { readPortalChatErasure } from "@kiji-kinetics/agent/actors/portal-chat-cleanup";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   startActorRelocation,
   resumeActorRelocation,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import { http, type HttpResponseResolver } from "msw";
 import {
   isConversationId,
@@ -59,27 +59,27 @@ import {
   newConversationId,
   type ConversationId,
   type UserId,
-} from "@purin-labs/control-api";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/control-api";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import { readConversation, saveConversation } from "@purin-labs/conversation/chat/store";
-import { readProjectDirectory } from "@purin-labs/conversation/chat/projects";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { readConversation, saveConversation } from "@kiji-kinetics/conversation/chat/store";
+import { readProjectDirectory } from "@kiji-kinetics/conversation/chat/projects";
 import { requireDefaultProjectId } from "../fixtures/default-project";
-import { conversationCaseIdentity } from "@purin-labs/conversation/chat/conversation-access";
+import { conversationCaseIdentity } from "@kiji-kinetics/conversation/chat/conversation-access";
 import {
   authorizeChatTurnAccess,
   readAdmittedChatInput,
-} from "@purin-labs/conversation/chat/turn-access";
-import { readChatControlAuthority } from "@purin-labs/conversation/chat/information-flow";
-import { observeProjectReference } from "@purin-labs/conversation/projects/references";
+} from "@kiji-kinetics/conversation/chat/turn-access";
+import { readChatControlAuthority } from "@kiji-kinetics/conversation/chat/information-flow";
+import { observeProjectReference } from "@kiji-kinetics/conversation/projects/references";
 import { platformConversation } from "./chat-journey-support";
 import { commerceClient } from "./commerce-support";
 import {
@@ -98,7 +98,7 @@ import {
   verifyChatCaseExecution,
   verifyExecutionHidden,
 } from "./case-execution-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 it(
   "shares accepted Actor history, attributes a peer turn, restores history, rejects an incompatible member, and revokes a running contributor",

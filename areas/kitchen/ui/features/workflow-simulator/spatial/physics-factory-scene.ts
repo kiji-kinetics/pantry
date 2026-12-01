@@ -1,9 +1,9 @@
-import type { FloorPlanOpening } from "@purin-labs/production-simulation/floor/openings";
+import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import { pickFloorPlanOpening } from "./floor-plan-openings-3d";
 import { floorPlanWorkspace } from "../floor-plan-workspace";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
-import type { LogisticsView } from "@purin-labs/production-simulation";
-import type { PersistentPhysicsMotion } from "@purin-labs/bakery-model/bakery-physics";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
+import type { LogisticsView } from "@kiji-kinetics/production-simulation";
+import type { PersistentPhysicsMotion } from "@kiji-kinetics/bakery-model/bakery-physics";
 import * as THREE from "three";
 import {
   buildRotationGizmo3D,
@@ -39,19 +39,19 @@ import type {
   SynchronizedApplianceState,
   SynchronizedCobotTransferState,
 } from "../../production-run/morning-shift-appliances";
-import { type BakeryFloorPlanId } from "@purin-labs/production-simulation/floor/bakery-room";
+import { type BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   moveApplianceWithCollisions,
   rotateApplianceWithCollisions,
   setApplianceRotationWithCollisions,
 } from "../bakery-appliance-layout";
-import { getApplianceBox } from "@purin-labs/production-simulation/floor/collisions";
+import { getApplianceBox } from "@kiji-kinetics/production-simulation/floor/collisions";
 import {
   APPLIANCE_FOOTPRINTS,
   STORE_DECOR_IDS,
   isApplianceId,
   type ApplianceId,
-} from "@purin-labs/production-simulation/floor/appliance-catalogue";
+} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import { createFloorPlanShell, type FloorPlanShell } from "./floor-plan-shell";
 import {
   getStoreInteriorDesign,

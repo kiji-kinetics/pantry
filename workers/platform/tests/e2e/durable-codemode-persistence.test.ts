@@ -1,8 +1,8 @@
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import type { AuthorizedHarnessToolResult } from "@purin-labs/contracts";
-import type { HarnessCodeModeAdmittedExecution, HarnessCodeModeExecutionLease } from "@purin-labs/agent-tools/catalog/types";
+import { isRecord } from "@kiji-kinetics/std";
+import type { AuthorizedHarnessToolResult } from "@kiji-kinetics/contracts";
+import type { HarnessCodeModeAdmittedExecution, HarnessCodeModeExecutionLease } from "@kiji-kinetics/agent-tools/catalog/types";
 import { network } from "./network";
 import {
   RecordingBoundary,

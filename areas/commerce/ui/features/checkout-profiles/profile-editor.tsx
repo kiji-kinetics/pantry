@@ -1,7 +1,7 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 
-import type { CheckoutProfileSummary } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
+import type { CheckoutProfileSummary } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
 import {
   REFUND_GOVERNANCE_DESCRIPTION,
   type BusyAction,
@@ -9,9 +9,9 @@ import {
   type ProfileDraft,
   type Readiness,
 } from "./model";
-import type { Variant } from "@purin-labs/type-utils";
-import type { CheckoutPaymentMethodRoute } from "@purin-labs/commerce-contracts";
-import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
+import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 import { PaymentRoutesEditor } from "./payment-routes";
 
 type ProfileEditorAction = Variant<CheckoutProfilesAction, "replaceDraft">;

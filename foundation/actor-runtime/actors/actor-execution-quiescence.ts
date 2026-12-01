@@ -1,6 +1,6 @@
-import { errorMessage } from "@purin-labs/std";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { errorMessage } from "@kiji-kinetics/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { ActorFenceToken } from "./actor-registry";
 import {
   readActivationExportSource,

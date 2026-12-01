@@ -3,7 +3,7 @@
 // step 2). Each rule is the rule of one hand-written reader; the record
 // schemas apply it where that reader runs.
 import { Type, type TSchema } from "typebox";
-import { NonNegativeInteger, OpenObject } from "@purin-labs/contract-schema";
+import { NonNegativeInteger, OpenObject } from "@kiji-kinetics/contract-schema";
 import {
   boundedTextSchema,
   currencyCodeTextSchema,

@@ -1,7 +1,7 @@
-import { authorizeMerchantRead } from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { parseSetCommerceStorefrontSiteOriginsV1 } from "@purin-labs/commerce-contracts/records/api-site-origins";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import type { Env } from "@purin-labs/kernel/env";
+import { authorizeMerchantRead } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { parseSetCommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { readSiteOrigins, setSiteOrigins } from "../../site-origins";
 import { merchantMutation } from "./merchant-mutation";
 

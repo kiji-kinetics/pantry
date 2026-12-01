@@ -2,15 +2,15 @@ import type {
   CaseContent,
   RequestAuthority,
   SessionProposal,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   CaseContextReplayAuthority,
   ContextVisibility,
-} from "@purin-labs/agent/context/projection/index";
-import { FlowBinding, FlowLabel } from "@purin-labs/authority/policy/index";
-import type { SerializedFlowBinding } from "@purin-labs/authority/policy/index";
-import { sourceReaderForAuthority } from "@purin-labs/authority/policy/information-flow/source-readers";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/agent/context/projection/index";
+import { FlowBinding, FlowLabel } from "@kiji-kinetics/authority/policy/index";
+import type { SerializedFlowBinding } from "@kiji-kinetics/authority/policy/index";
+import { sourceReaderForAuthority } from "@kiji-kinetics/authority/policy/information-flow/source-readers";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   caseContentPreview,
   contextVisibilityKey,
@@ -25,8 +25,8 @@ import {
 import {
   machineTransition,
   type MachineEvent,
-} from "@purin-labs/std/state-machine";
-import { writeActorTransition } from "@purin-labs/actor-runtime/actors/lifecycle/state-transition";
+} from "@kiji-kinetics/std/state-machine";
+import { writeActorTransition } from "@kiji-kinetics/actor-runtime/actors/lifecycle/state-transition";
 import { retainContextProjection } from "./lifecycle";
 import {
   CASE_OUTPUT_MACHINE,

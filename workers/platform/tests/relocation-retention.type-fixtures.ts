@@ -2,8 +2,8 @@ import type {
   ActorRelocation,
   ActorRelocationId,
   RelocationPreflightInventory,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 declare const relocationId: ActorRelocationId;
 declare const organisationId: OrganisationId;
@@ -65,7 +65,7 @@ const missingRecovery: ActorRelocation = {
   abandonedAt: 3,
   status: "abandoned",
 };
-import type { OrganisationPlacementRecord } from "@purin-labs/tenancy/data/organisation-placement";
+import type { OrganisationPlacementRecord } from "@kiji-kinetics/tenancy/data/organisation-placement";
 declare const abandonedPlacement: Extract<
   OrganisationPlacementRecord,
   { status: "abandoned" }

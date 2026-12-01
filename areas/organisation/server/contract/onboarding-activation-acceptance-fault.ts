@@ -1,7 +1,7 @@
-import { parseRequestId, type RequestId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { isNonNegativeInteger } from "@purin-labs/std";
+import { parseRequestId, type RequestId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { isNonNegativeInteger } from "@kiji-kinetics/std";
 
 const ONBOARDING_ACTIVATION_ACCEPTANCE_FAULT_KEY =
   "acceptance:onboarding-activation-fault:v1";

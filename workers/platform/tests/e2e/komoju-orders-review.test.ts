@@ -12,8 +12,8 @@ import { expect, it } from "vitest";
 import {
   parseOrderPaymentsView,
   parseOrdersNeedingReview,
-} from "@purin-labs/control-api";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/control-api";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { placeCafeOrder } from "./cafe-order-support";
 import {
   actionNonce,

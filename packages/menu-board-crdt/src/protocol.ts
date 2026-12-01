@@ -4,7 +4,7 @@ import {
   type SyncClientMessage,
   type SyncFailureCode,
   type SyncServerMessage,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import {
   MENU_BOARD_MAX_COORDINATE,
   MENU_BOARD_MOVING_LIMIT,
@@ -18,7 +18,7 @@ import {
   type MenuBoardUpdate,
   type MenuBoardPresenceSelection,
 } from "./index.ts";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 const MENU_BOARD_PROTOCOL = "menu_board_sync.v1";
 export const FRAME_LIMIT = snapshotFrameLimit(MENU_BOARD_UPDATE_LIMIT, MENU_BOARD_STATE_VECTOR_LIMIT);

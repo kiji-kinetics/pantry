@@ -1,16 +1,16 @@
 import {
   isUnregisteredActorKind,
   type UnregisteredActorKind,
-} from "@purin-labs/actor-runtime/actors/unregistered-actor-erasure";
+} from "@kiji-kinetics/actor-runtime/actors/unregistered-actor-erasure";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readStringField,
   readOrganisationIdField,
-} from "@purin-labs/contracts/boundary";
-import type { OrganisationMetaInput } from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/contracts/boundary";
+import type { OrganisationMetaInput } from "@kiji-kinetics/tenancy/actors/organisation/types";
 import {
   advanceActiveActorRegistrySchema,
   discardQuarantinedActorRegistryEntry,
@@ -22,34 +22,34 @@ import {
   type ActorRegistryEntry,
   type ActorRegistryId,
   type ActorRegistrySchemaAdvanceError,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import type {
   ActorActivationInspection,
   ActorActivationSchemaAdvanceError,
-} from "@purin-labs/actor-runtime/actors/actor-activation";
-import { currentActorSchemaVersion } from "@purin-labs/actor-runtime/actors/current-actor-schema-version";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import { currentActorSchemaVersion } from "@kiji-kinetics/actor-runtime/actors/current-actor-schema-version";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   OrganisationActorStub,
   PlacedActorRpc,
   SessionActorStub,
-} from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import {
   inspectOrganisationActorRegistry,
   reconcileOrganisationActorRegistry,
   type ActorRegistryInventoryEntry,
   type ActorRegistryReconciliationError,
-} from "@purin-labs/actor-runtime/actors/actor-registry-reconciliation";
-import type { CaseSnapshot } from "@purin-labs/conversation/actors/case/types";
-import type { ConnectorResult } from "@purin-labs/conversation/actors/connector/types";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry-reconciliation";
+import type { CaseSnapshot } from "@kiji-kinetics/conversation/actors/case/types";
+import type { ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 import {
   requireActiveOrganisationActorAtPlacement,
   resolveActiveConnectorActor,
   resolveImportedCanonicalSessionActor,
   type ActorNamespaces,
   type ActorResolutionError,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import {
   errorResponse,
   jsonResponse,
@@ -57,7 +57,7 @@ import {
   notFound,
   readJsonObject,
   type JsonObject,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   newRequestId,
   parseCaseId,
@@ -68,19 +68,19 @@ import {
   type ConnectorId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   inspectRetainedVaultRootClosure,
   type RetainedVaultRootClosureError,
-} from "@purin-labs/authority/credential-vault/root-closure";
-import { customConnectorFetchObjectName } from "@purin-labs/area-integrations-contract/server/custom-connector-fetch";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import { conversationResidencyStub } from "@purin-labs/actor-runtime/actors/conversation-residency";
+} from "@kiji-kinetics/authority/credential-vault/root-closure";
+import { customConnectorFetchObjectName } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-fetch";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { conversationResidencyStub } from "@kiji-kinetics/actor-runtime/actors/conversation-residency";
 import { type QuarantinedCaseActorRegistryEntry, actorResolutionErrorResponse } from "../support";
-import { isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse, readPositiveSafeIntegerField } from "@purin-labs/control/worker/gateway/request-helpers";
+import { isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse, readPositiveSafeIntegerField } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 type ActorRegistryAdminRequest =
   | {

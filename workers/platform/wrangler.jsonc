@@ -304,7 +304,7 @@
         // regional database, the archive bucket and the Actors are in Tokyo.
         "PANTRY_ORGANISATION_PLACEMENT_PROFILE": "{\"kind\":\"affinity\",\"placementCellId\":\"production-apac\",\"locationHint\":\"apac\",\"databaseBinding\":\"ORGANISATION_DB_APAC\"}",
         "PANTRY_VAULT_ACTIVE_KEY_VERSION": "v1",
-        // The Purin Pantry OAuth integrations at Airtable and Notion (Plan 91).
+        // The Kiji Pantry OAuth integrations at Airtable and Notion (Plan 91).
         "AIRTABLE_OAUTH_CLIENT_ID": "7abda7cf-c1eb-40f8-b5fa-2efb85d9edc3",
         "NOTION_OAUTH_CLIENT_ID": "420d872b-594c-8155-af3d-003739e7cf01",
         "DROPBOX_OAUTH_CLIENT_ID": "08go391f1qw6vbd",
@@ -315,7 +315,7 @@
         "GMAIL_PUBSUB_TOPIC": "projects/purin-pantry/topics/pantry-gmail-push",
         "GMAIL_PUBSUB_SERVICE_ACCOUNT": "pantry-gmail-push@purin-pantry.iam.gserviceaccount.com",
         "COMMERCE_BASE_URL": "https://commerce.pantry.kiji.sh",
-        // The QR order page of a shop with a shop name; purin-shop serves
+        // The QR order page of a shop with a shop name; kiji-shop serves
         // menu.kiji.sh. A shop with no name keeps the
         // shop.kiji.sh/shops/<merchant> address.
         "SHOP_ORDER_PAGE_ORIGIN": "https://menu.kiji.sh/{name}",

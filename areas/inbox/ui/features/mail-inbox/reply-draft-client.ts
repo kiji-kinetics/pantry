@@ -5,18 +5,18 @@ import {
   type MailReplySelection,
   type MailReplyStateVector,
   type MailReplyUpdate,
-} from "@purin-labs/mail-reply-crdt";
-import { encodeDraftClientMessage, type DraftFailureCode, type MailReplyRoomMetadata } from "@purin-labs/mail-reply-crdt/protocol";
+} from "@kiji-kinetics/mail-reply-crdt";
+import { encodeDraftClientMessage, type DraftFailureCode, type MailReplyRoomMetadata } from "@kiji-kinetics/mail-reply-crdt/protocol";
 import type {
   CollaborationAgentActivity,
   TextSelectionDirection,
-} from "@purin-labs/collaboration";
-import { assertNever } from "@purin-labs/std";
-import { TextCollaborationClient, type TextCollaborationClientMessage, type TextCollaborationView, type TextDocumentAdapter, type TextProtocolAdapter } from "@purin-labs/collaboration/portal/text-client";
-import type { DraftPresenceView } from "@purin-labs/collaboration/portal/draft-presence";
+} from "@kiji-kinetics/collaboration";
+import { assertNever } from "@kiji-kinetics/std";
+import { TextCollaborationClient, type TextCollaborationClientMessage, type TextCollaborationView, type TextDocumentAdapter, type TextProtocolAdapter } from "@kiji-kinetics/collaboration/portal/text-client";
+import type { DraftPresenceView } from "@kiji-kinetics/collaboration/portal/draft-presence";
 import {
   parseReplyServerMessage,
-} from "@purin-labs/inbox-control-api/portal/reply-draft";
+} from "@kiji-kinetics/inbox-control-api/portal/reply-draft";
 
 /**
  * Plan 40D: the shared draft of one Inbox reply. People and agents edit the

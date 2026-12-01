@@ -2,15 +2,15 @@ import {
   createCancellableTask,
   type CancellableTask,
   type TaskCancellationReason,
-} from "@purin-labs/async-control/cancellable-task";
+} from "@kiji-kinetics/async-control/cancellable-task";
 import { readGmailInferenceEligibility } from "../../mail-inbox/contract/gmail-inference-eligibility";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { authorizeMailAssistant } from "../../mail-inbox/assistant-eligibility";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import type { Result } from "@purin-labs/kernel/result";
-import type { TransientSessionExecution } from "@purin-labs/agent/actors/session/support";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { TransientSessionExecution } from "@kiji-kinetics/agent/actors/session/support";
 import type {
   TransientMailAssistantRequest,
   TransientWhatsAppTurnReply,
@@ -18,7 +18,7 @@ import type {
 } from "./rpc";
 
 export async function rejectMailAssistantTool(): Promise<
-  import("@purin-labs/contracts").AuthorizedHarnessToolResult
+  import("@kiji-kinetics/contracts").AuthorizedHarnessToolResult
 > {
   const text = "Inbox assistance has no action or code tools.";
   const digest = await digestCanonical({ text });
@@ -45,7 +45,7 @@ export async function reauthorizeTransientMailAssistant(
 export async function reauthorizeTransientEmail(
   scope: OrganisationExecutionScope,
   organisationId: OrganisationId,
-  modelRoute: import("@purin-labs/agent/models/route").OrganisationModelRoute,
+  modelRoute: import("@kiji-kinetics/agent/models/route").OrganisationModelRoute,
 ): Promise<Result<null, Readonly<{ code: string }>>> {
   const eligibility = await readGmailInferenceEligibility({
     db: scope.database,

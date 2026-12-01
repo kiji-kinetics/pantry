@@ -1,19 +1,19 @@
-import type { CheckoutProfile } from "@purin-labs/commerce-contracts";
+import type { CheckoutProfile } from "@kiji-kinetics/commerce-contracts";
 
 import type {
   CheckoutProfileCollection,
   DraftCheckoutProfileSummary,
   PublishedCheckoutProfileSummary,
 } from "./api";
-import type { CheckoutProfileSummary } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { CheckoutProfileSummary } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   checkoutPaymentRouteProblems,
   checkoutPaymentRoutes,
   editableConfiguration,
   type CheckoutPaymentBinding,
-} from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+} from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
 export type {
   DraftCheckoutProfileSummary,

@@ -1,19 +1,19 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { describe, expect, it } from "vitest";
 
-import { createOrganisationInstall } from "@purin-labs/tenancy/data/organisation";
-import { readAccessControlView } from "@purin-labs/authority/access-control/read-model";
-import { READ_AND_PROPOSE_ORGANISATION_GRANT_IDS } from "@purin-labs/authority/data/capability-policy";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
+import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
+import { readAccessControlView } from "@kiji-kinetics/authority/access-control/read-model";
+import { READ_AND_PROPOSE_ORGANISATION_GRANT_IDS } from "@kiji-kinetics/authority/data/capability-policy";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   newSlackInstallationId,
   parseSlackAppId,
-} from "@purin-labs/kernel/ids";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { admitSlackInstallOrganisation } from "@purin-labs/surface-slack/server/install-organisation";
-import type { SlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import { createSlackInstallation } from "@purin-labs/authority/slack/installation-store";
+} from "@kiji-kinetics/kernel/ids";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { admitSlackInstallOrganisation } from "@kiji-kinetics/surface-slack/server/install-organisation";
+import type { SlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import { createSlackInstallation } from "@kiji-kinetics/authority/slack/installation-store";
 import { createMigratedDatabase } from "./sqlite-d1";
 import { requireOrganisationId, requireWorkspaceId } from "./test-ids";
 import "./provide-organisation-lifecycle-parts";

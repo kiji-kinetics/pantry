@@ -9,11 +9,11 @@ import {
   type GatewayMessage,
   type KitchenDeviceView,
   type PlatformGatewayMessage,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   commerceClient,
   commerceHeaders,

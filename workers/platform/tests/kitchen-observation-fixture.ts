@@ -1,5 +1,5 @@
-import type { SurfaceObservationV2 } from "@purin-labs/control-api";
-import type { BakerySurfaceContextV1 } from "@purin-labs/bakery-model/bakery-surface";
+import type { SurfaceObservationV2 } from "@kiji-kinetics/control-api";
+import type { BakerySurfaceContextV1 } from "@kiji-kinetics/bakery-model/bakery-surface";
 
 /**
  * The screen observation that the Portal sends from the Kitchen (Plan 87

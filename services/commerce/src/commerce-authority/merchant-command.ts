@@ -7,7 +7,7 @@ import type {
   CommerceMerchantSnapshotV1,
   CommerceMutationErrorV1,
   CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { MerchantRow } from "./ledger.ts";
 

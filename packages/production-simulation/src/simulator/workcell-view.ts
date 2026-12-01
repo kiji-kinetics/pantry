@@ -7,7 +7,7 @@ import {
   type WorkcellTask,
   type ActiveAttempt,
 } from "../recipes/bakery/workcell-attempt.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type WorkcellCursor =
   | Readonly<{ kind: "awaiting"; time: number; end?: never }>

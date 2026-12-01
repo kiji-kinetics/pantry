@@ -1,4 +1,4 @@
-import { compileDraft, draftSeed } from "@purin-labs/bakery-workflow/draft";
+import { compileDraft, draftSeed } from "@kiji-kinetics/bakery-workflow/draft";
 import {
   applyWorkflowChanges,
   parseProposalChangeSummary,
@@ -6,15 +6,18 @@ import {
   proposalDraftMerge,
   proposalOverlap,
   type WorkflowChange,
-} from "@purin-labs/bakery-workflow/changes";
-import { parseRunFindings } from "@purin-labs/bakery-workflow/findings";
-import { isRecord } from "@purin-labs/std";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/bakery-workflow/changes";
+import { parseRunFindings } from "@kiji-kinetics/bakery-workflow/findings";
+import { isRecord } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   applyWorkflowRevision,
   readCurrentWorkflow,
@@ -27,9 +30,9 @@ import type {
   ApprovedWorkflowChange,
   WorkflowChangeCommand,
   WorkflowRevisionReceipt,
-} from "@purin-labs/area-kitchen-contract/server/workflow-changes";
+} from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 
-export type { WorkflowChangeCommand } from "@purin-labs/area-kitchen-contract/server/workflow-changes";
+export type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 
 type PreparedWorkflowProposal =
   | Readonly<{ kind: "ready"; command: WorkflowChangeCommand }>

@@ -1,29 +1,29 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseOperationalEmailTarget,
   resolveOperationalEmailContact,
 } from "./email-operational";
-import { resolveActiveProviderAccountContext } from "@purin-labs/connections/data/integration-account";
-import { resolveCurrentOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
+import { resolveActiveProviderAccountContext } from "@kiji-kinetics/connections/data/integration-account";
+import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 import type {
   ContactEndpoint,
   OperationalEmailTarget,
   VerifiedContactEndpoint,
   VerifiedContactQuery,
-} from "@purin-labs/area-inbox-contract/server/verified-contacts";
+} from "@kiji-kinetics/area-inbox-contract/server/verified-contacts";
 
 export type {
   ContactEndpoint,
   VerifiedContactEndpoint,
-} from "@purin-labs/area-inbox-contract/server/verified-contacts";
+} from "@kiji-kinetics/area-inbox-contract/server/verified-contacts";
 
 export type ContactVerificationCommand = Readonly<{
   commandId: string;

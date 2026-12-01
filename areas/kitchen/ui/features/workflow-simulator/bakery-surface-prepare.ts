@@ -4,9 +4,9 @@ import {
 } from "./production-files.ts";
 import { prepareProductionNavigation } from "./production-navigation.ts";
 import { prepareProductionReplacement } from "./production-draft.ts";
-import { isRehearsalChange } from "@purin-labs/bakery-model/bakery-surface";
+import { isRehearsalChange } from "@kiji-kinetics/bakery-model/bakery-surface";
 import { prepareRehearsalReview } from "./rehearsal-edits.ts";
-import { parseRunFaults } from "@purin-labs/production-simulation/recipes/bakery/run-faults";
+import { parseRunFaults } from "@kiji-kinetics/production-simulation/recipes/bakery/run-faults";
 import { applyPlaybackAction } from "./playback-actions.ts";
 import { prepareWorkcell } from "./workcell-preparation.ts";
 import { prepareRackLayout, evaluateRackLayout } from "./rack-layout.ts";
@@ -19,7 +19,7 @@ import {
   exportRehearsalWorkcells,
   type ProductionWorkcells,
   type RehearsalEdit,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type { ProductionSession } from "./production-session.ts";
 import {
   editProductionDraft,
@@ -27,7 +27,7 @@ import {
   productionDraftSource,
   type ProductionDraftEdit,
 } from "./production-draft.ts";
-import { productionAssignmentId } from "@purin-labs/bakery-model/bakery-production-scenario";
+import { productionAssignmentId } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import { prepareRehearsalEdit, trayChainEdit } from "./rehearsal-edits.ts";
 import type {
   RejectedBakerySurfaceCommandResultV1,
@@ -39,20 +39,20 @@ import type {
   BakeryRehearsalEdit,
   BakeryProductionEdit,
   BakerySurfaceTaskDetail,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import { resolveRecordingAcceptanceReference } from "./recording-acceptance.ts";
 import {
   prepareRecordingNavigation,
   recordingHasDoor,
-} from "@purin-labs/production-simulation/simulator/playback-state";
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import {
   fields,
   parseSettings,
   type Settings,
   type SettingsField,
-} from "@purin-labs/bakery-model/bakery";
-import { parseProcedureAssumptions } from "@purin-labs/bakery-model/bakery-procedure";
-import { simulate } from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/bakery-model/bakery";
+import { parseProcedureAssumptions } from "@kiji-kinetics/bakery-model/bakery-procedure";
+import { simulate } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
   activeRun,
   canReviewRehearsal,
@@ -72,21 +72,21 @@ import {
   openRehearsalRunWorkspace,
   openProductionWorkspaceRun,
 } from "./workspace-runs-api.ts";
-import { rehearsalSettings } from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+import { rehearsalSettings } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import { prepareWorkspaceRunReview } from "./workspace-run-review.ts";
 import { canOpenWorkspaceRun, shiftProcedure } from "./simulator-state.ts";
-import { bakeryFingerprint } from "@purin-labs/bakery-model/bakery";
-import { parseScenarioCopy } from "@purin-labs/bakery-model/bakery-scenario";
+import { bakeryFingerprint } from "@kiji-kinetics/bakery-model/bakery";
+import { parseScenarioCopy } from "@kiji-kinetics/bakery-model/bakery-scenario";
 import {
   parseProductionScenario,
   productionDefinitionFingerprint,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import {
   agentScenarioSaveManifest,
   type AgentScenarioSavePayload,
-} from "@purin-labs/bakery-model/bakery-agent-scenario-save";
-import type { Variant } from "@purin-labs/type-utils";
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/bakery-model/bakery-agent-scenario-save";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type {
   BakeryWorkspaceRead,
   PreparedBakerySurfaceCommand,

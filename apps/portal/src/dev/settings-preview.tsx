@@ -1,25 +1,25 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import {
   EMPTY_AGENT_OPERATIONS_SNAPSHOT,
   type AgentOperationsSnapshot,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import type { CommerceApiKey } from "@purin-labs/control-api/portal/api-keys";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { CommerceApiKey } from "@kiji-kinetics/control-api/portal/api-keys";
 import type {
   OrganisationInvitation,
   OrganisationMember,
-} from "@purin-labs/control-api/portal/settings";
+} from "@kiji-kinetics/control-api/portal/settings";
 import {
   AgentOperationsRoute,
   CommerceApiKeysRoute,
   WebhooksRoute,
   WorkspaceSettingsRoute,
-} from "@purin-labs/surface-portal/ui/page-code";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
-import { SignIn } from "@purin-labs/surface-portal/ui/portal-shell";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
+} from "@kiji-kinetics/surface-portal/ui/page-code";
+import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
+import { SignIn } from "@kiji-kinetics/surface-portal/ui/portal-shell";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
 import { previewWebhooks } from "./merchant-settings-preview";
 
 /*

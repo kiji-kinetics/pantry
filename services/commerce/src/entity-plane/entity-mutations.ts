@@ -5,7 +5,7 @@ import type {
   CustomCommerceEntityRef,
   MerchantRevision,
   CommerceEntityPlaneObservationV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceDatabase } from "../database.ts";
 import {
   archiveCustomEntity,
@@ -240,7 +240,7 @@ export class EntityMutationHandler {
 }
 
 function customEntityObservation(
-  observationId: import("@purin-labs/commerce-contracts").CommerceCommandId,
+  observationId: import("@kiji-kinetics/commerce-contracts").CommerceCommandId,
   entityRef: CustomCommerceEntityRef,
   revision: CommerceEntityRevision,
   merchantRevision: MerchantRevision,

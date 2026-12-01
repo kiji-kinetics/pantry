@@ -1,4 +1,8 @@
-import { hasExactKeys, isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import {
+  hasExactKeys,
+  isNonNegativeInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 
 /**
  * The shop's open pickups (Plan 40B phase 3). Staff work through them in the

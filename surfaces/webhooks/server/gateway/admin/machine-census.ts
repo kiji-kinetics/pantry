@@ -1,15 +1,15 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   jsonResponse,
   methodNotAllowed,
   notFound,
-} from "@purin-labs/kernel/http";
-import { configuredOrganisationDatabases } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/http";
+import { configuredOrganisationDatabases } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   MachineCensus,
   MachineStateAge,
-} from "@purin-labs/actor-runtime/actors/lifecycle/machine-census";
-import { isAuthorizedOrganisationAdminRequest } from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/machine-census";
+import { isAuthorizedOrganisationAdminRequest } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 /** The most Actors that one census request reads. */
 const CENSUS_ACTOR_LIMIT = 2_000;

@@ -1,20 +1,20 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   DraftEncoding,
   WorkflowDraftDoc,
-} from "@purin-labs/workflow-canvas-crdt/draft";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft";
 import {
   encodeDraftClientMessage,
   parseDraftServerMessage,
   type DraftClientMessage,
   type DraftParticipant,
   type DraftServerMessage,
-} from "@purin-labs/workflow-canvas-crdt/draft-protocol";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft-protocol";
 import {
   DocumentSocket,
   webSocketUrl,
   type DocumentConnection,
-} from "@purin-labs/collaboration/portal/document-client";
+} from "@kiji-kinetics/collaboration/portal/document-client";
 
 export type DraftConnectionView = Readonly<{
   status: "connecting" | "syncing" | "synced" | "reconnecting" | "failed";

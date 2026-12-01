@@ -2,20 +2,23 @@ import { env } from "cloudflare:workers";
 import {
   organisationDatabase as organisationHandle,
   type OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { upsertUser, type User } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/kernel/ids";
+import {
+  upsertUser,
+  type User,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import { organisationBootstrapMutation } from "../control-mutation-fixture";
 import { requireOrganisationBootstrap } from "../organisation-execution-fixture";
-import { selectOrganisationPlacementDatabase } from "@purin-labs/tenancy/organisation-execution-scope";
+import { selectOrganisationPlacementDatabase } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseOrganisationPlacementCells,
   type InitialOrganisationPlacement,
   type OrganisationPlacementCell,
-} from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/tenancy/placement";
 
 /**
  * The database that holds an Organisation's own records, as production picks

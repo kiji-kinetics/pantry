@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
-import type { ModelRoute } from "@purin-labs/contracts";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { isNonBlankString, isNonNegativeInteger } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { isNonBlankString, isNonNegativeInteger } from "@kiji-kinetics/std";
 import {
   findGmailModelReview,
   type GmailModelReview,
@@ -19,7 +19,7 @@ type GmailInferenceEligibility =
 
 /**
  * Recheck the exact pinned model at dispatch. Mail goes to the model only
- * while Purin's review of the route stands (`gmail-model-reviews.ts`) and
+ * while Kiji's review of the route stands (`gmail-model-reviews.ts`) and
  * an owner or admin accepted that review's terms: a new provider or model,
  * new terms, an ended review or a withdrawn acceptance blocks it.
  */

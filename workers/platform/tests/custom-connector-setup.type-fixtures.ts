@@ -1,9 +1,9 @@
 import type {
   CustomConnectorSetupAttempt,
   CustomConnectorSetupTarget,
-} from "@purin-labs/area-integrations/server/custom-connectors/index";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 type AwaitingCredentialAttempt = VariantBy<
   CustomConnectorSetupAttempt,

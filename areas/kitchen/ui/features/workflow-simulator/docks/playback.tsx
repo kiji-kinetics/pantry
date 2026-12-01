@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
   PlaybackCursor,
@@ -36,8 +36,8 @@ import {
   type Batch,
   type HumanResource,
   type Run,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
-import { selectionContext } from "@purin-labs/production-simulation/simulator/selection";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { selectionContext } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { PlaybackView } from "../simulator-state";
 import { TimelineTrack, WorkerTimelineTrack } from "../timeline";
@@ -45,10 +45,10 @@ import { EquipmentLanes } from "../equipment-lanes";
 import {
   equipmentAt,
   equipmentSummary,
-} from "@purin-labs/production-simulation/simulator/equipment-timeline";
+} from "@kiji-kinetics/production-simulation/simulator/equipment-timeline";
 import { SegmentedControl } from "./shared";
-import { assertNever } from "@purin-labs/std";
-import { ActionMenu } from "@purin-labs/ui/index";
+import { assertNever } from "@kiji-kinetics/std";
+import { ActionMenu } from "@kiji-kinetics/ui/index";
 
 type PlaybackState = Pick<
   PlaybackView,

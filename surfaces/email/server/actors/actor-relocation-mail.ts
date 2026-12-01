@@ -3,24 +3,24 @@ import {
   isNonEmptyString,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   parseConnectorId,
   parseIntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   resolveFrozenReceiptActors,
   type ActorRelocationError,
   type ActorRelocationId,
   type RelocationBindings,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { RelocationReceiptError } from "@purin-labs/actor-runtime/actors/actor-relocation-state";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { RelocationReceiptError } from "@kiji-kinetics/actor-runtime/actors/actor-relocation-state";
 import {
   rejectedRelocationMailReceipt as rejectedReceipt,
   type RelocationMailReceipt,
-} from "@purin-labs/area-inbox-contract/server/relocation-mail-receipt";
+} from "@kiji-kinetics/area-inbox-contract/server/relocation-mail-receipt";
 
 export type { RelocationMailReceipt };
 

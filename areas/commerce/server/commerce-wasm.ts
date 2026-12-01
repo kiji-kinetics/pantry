@@ -10,40 +10,40 @@ import type {
   CommerceGraphQuery,
   CommerceQueryPlan,
   CommerceQueryPlanOutcome,
-} from "@purin-labs/commerce-contracts";
-import { parseCommerceCursorValue } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { parseCommerceCursorValue } from "@kiji-kinetics/commerce-client";
 import {
   decodeCommerceCursor as decodeCommerceCursorTypescript,
   parseCommerceCursorPayload,
-} from "@purin-labs/commerce-contracts/cursor-payload";
-import { validateCommerceEntityPlaneCommandAuthority } from "@purin-labs/commerce-contracts/entity-plane-command-authority";
-import { parseCommerceEntityPlaneCommand } from "@purin-labs/commerce-contracts/entity-plane-commands";
-import { parseCommerceGraphQuery } from "@purin-labs/commerce-contracts/graph-query";
-import { encodeCommerceCursor as encodeCommerceCursorTypescript } from "@purin-labs/commerce-contracts/query-encoders";
-import { parseCommerceQueryPlan } from "@purin-labs/commerce-contracts/query-plan";
-import { planCommerceGraphQuery as planCommerceGraphQueryTypescript } from "@purin-labs/commerce-contracts/query-planner";
-import type { ContractDecodeResult } from "@purin-labs/contract-schema";
-import type { CommerceBoundaryResponse } from "@purin-labs/commerce-contracts/commerce-boundary";
+} from "@kiji-kinetics/commerce-contracts/cursor-payload";
+import { validateCommerceEntityPlaneCommandAuthority } from "@kiji-kinetics/commerce-contracts/entity-plane-command-authority";
+import { parseCommerceEntityPlaneCommand } from "@kiji-kinetics/commerce-contracts/entity-plane-commands";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-contracts/graph-query";
+import { encodeCommerceCursor as encodeCommerceCursorTypescript } from "@kiji-kinetics/commerce-contracts/query-encoders";
+import { parseCommerceQueryPlan } from "@kiji-kinetics/commerce-contracts/query-plan";
+import { planCommerceGraphQuery as planCommerceGraphQueryTypescript } from "@kiji-kinetics/commerce-contracts/query-planner";
+import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
+import type { CommerceBoundaryResponse } from "@kiji-kinetics/commerce-contracts/commerce-boundary";
 import {
   deriveLabEventCueFacts as deriveLabEventCueFactsTypescript,
   normalizeLabEvent as normalizeLabEventTypescript,
-} from "@purin-labs/commerce-contracts/lab-normalizer";
+} from "@kiji-kinetics/commerce-contracts/lab-normalizer";
 import {
   applySupplierPayableCommand as applySupplierPayableCommandTypescript,
   reconcileSupplierPayout as reconcileSupplierPayoutTypescript,
   validateSupplierPayoutObservation as validateSupplierPayoutObservationTypescript,
   validateSupplierPayoutPlan as validateSupplierPayoutPlanTypescript,
-} from "@purin-labs/commerce-contracts/supplier-payouts";
+} from "@kiji-kinetics/commerce-contracts/supplier-payouts";
 import {
   parseCanonicalCommerceDelivery,
   parseCommerceCueFacts,
 } from "./actors/commerce-projection";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { assertNever, isRecord } from "@purin-labs/std";
-import type { CommerceWasmError } from "@purin-labs/area-commerce-contract/server/delivery-intake";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import type { CommerceWasmError } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 
-export type { CommerceWasmError } from "@purin-labs/area-commerce-contract/server/delivery-intake";
+export type { CommerceWasmError } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 
 /** Proves a shared query at the Platform boundary. */
 export function assertCommerceGraphQueryWithLexicon(

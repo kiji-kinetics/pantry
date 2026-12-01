@@ -1,7 +1,7 @@
 import type {
   LocationKind,
   ShopifyResourceEnvelopeV202607,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   normalizeShopifyCommerceResourceDelivery,
@@ -11,22 +11,22 @@ import {
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CommerceSystemError,
   CommerceSystemProviderAuthority,
-} from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   commerceDeliveryIntake,
   type AppliedCommerceDeliveryResult,
   type CommerceProjectionError,
   type CommerceSystemStorageAuthority,
   type CommerceWasmError,
-} from "@purin-labs/area-commerce-contract/server/delivery-intake";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { exhaustiveList, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { exhaustiveList, isRecord } from "@kiji-kinetics/std";
 
 const SHOPIFY_LOCATION_CLASSIFICATION_KINDS = exhaustiveList<LocationKind>()([
   "store",

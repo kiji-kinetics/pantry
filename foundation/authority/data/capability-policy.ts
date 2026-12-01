@@ -1,10 +1,10 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   CapabilityMode,
   CapabilityPolicyModes,
   CapabilityPolicyProvenance,
   OrganisationCapabilityPolicy,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   CAPABILITY_CATALOGUE,
@@ -16,12 +16,12 @@ import type {
   ChannelId,
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { InitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import type { StrictUnion } from "@purin-labs/type-utils";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { InitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import {
   assertNever,
   hasExactKeys,
@@ -30,7 +30,7 @@ import {
   isPositiveInteger,
   isRecord,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 const BASELINE_PROFILE = "read_and_propose";
 const BASELINE_PROFILE_VERSION = 1;

@@ -52,8 +52,8 @@ const slackRoutingMocks = vi.hoisted(() => ({
   resolveActiveSlackDestinationConnection: vi.fn(),
 }));
 
-vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-plane")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
   authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
   resolveControlSession: controlMocks.resolveControlSession,
   validateControlCsrf: controlMocks.validateControlCsrf,
@@ -61,11 +61,11 @@ vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
   readActiveOrganisationMembershipRevision:
     controlMocks.readActiveOrganisationMembershipRevision,
 }));
-vi.mock("@purin-labs/connections/data/integration-account", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/connections/data/integration-account")>()),
+vi.mock("@kiji-kinetics/connections/data/integration-account", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/connections/data/integration-account")>()),
   listIntegrationAccounts: accountMocks.listIntegrationAccounts,
 }));
-vi.mock("@purin-labs/conversation/projects/case-project", () => ({
+vi.mock("@kiji-kinetics/conversation/projects/case-project", () => ({
   ensureCaseProject: vi.fn(async () => ({
     ok: true,
     value: {
@@ -76,8 +76,8 @@ vi.mock("@purin-labs/conversation/projects/case-project", () => ({
     },
   })),
 }));
-vi.mock("@purin-labs/actor-runtime/actors/actor-router", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/actor-runtime/actors/actor-router")>()),
+vi.mock("@kiji-kinetics/actor-runtime/actors/actor-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/actor-runtime/actors/actor-router")>()),
   requireActiveOrganisationActor: actorMocks.requireActiveOrganisationActor,
   requireActiveOrganisationActorAtScope:
     actorMocks.requireActiveOrganisationActor,
@@ -85,76 +85,76 @@ vi.mock("@purin-labs/actor-runtime/actors/actor-router", async (importOriginal) 
   resolveActiveCaseActor: actorMocks.resolveActiveCaseActorAtPlacement,
   resolveActiveConnectorActorAtPlacement: actorMocks.resolveActiveConnectorActorAtPlacement,
 }));
-vi.mock("@purin-labs/connections/data/organisation-commerce-system", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/connections/data/organisation-commerce-system", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/connections/data/organisation-commerce-system")
+    typeof import("@kiji-kinetics/connections/data/organisation-commerce-system")
   >()),
   resolveOrganisationCommerceSystem: commerceSystemMocks.resolveOrganisationCommerceSystem,
   resolveOrganisationCommerceSystemAuthority:
     commerceSystemMocks.resolveOrganisationCommerceSystemAuthority,
 }));
-vi.mock("@purin-labs/tenancy/data/control-mutation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-mutation")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-mutation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-mutation")>()),
   readControlMutationReplay: mutationMocks.readControlMutationReplay,
   prepareControlMutationReceipt: mutationMocks.prepareControlMutationReceipt,
   prepareOrganisationControlMutationReceipt: mutationMocks.prepareControlMutationReceipt,
 }));
-vi.mock("@purin-labs/area-organisation/server/data/onboarding-projection", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/area-organisation/server/data/onboarding-projection", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/area-organisation/server/data/onboarding-projection")
+    typeof import("@kiji-kinetics/area-organisation/server/data/onboarding-projection")
   >()),
   buildOnboardingProjection: onboardingMocks.buildOnboardingProjection,
 }));
 vi.mock(
-  "@purin-labs/area-commerce/server/data/commerce-capability-activation",
+  "@kiji-kinetics/area-commerce/server/data/commerce-capability-activation",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-commerce/server/data/commerce-capability-activation")
+      typeof import("@kiji-kinetics/area-commerce/server/data/commerce-capability-activation")
     >()),
     admitCommerceCapability: capabilityMocks.admitCommerceCapability,
   }),
 );
-vi.mock("@purin-labs/area-commerce/server/provider-execution", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/area-commerce/server/provider-execution", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/area-commerce/server/provider-execution")
+    typeof import("@kiji-kinetics/area-commerce/server/provider-execution")
   >()),
   reconcileCommerceProviderAction:
     providerExecutionMocks.reconcileCommerceProviderAction,
 }));
 vi.mock(
-  "@purin-labs/authority/authorization/access-grants/turn-authority",
+  "@kiji-kinetics/authority/authorization/access-grants/turn-authority",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/authority/authorization/access-grants/turn-authority")
+      typeof import("@kiji-kinetics/authority/authorization/access-grants/turn-authority")
     >()),
     authorizeCapabilityUse: turnAuthorityMocks.authorizeCapabilityUse,
   }),
 );
-vi.mock("@purin-labs/agent/context/turn-context", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/agent/context/turn-context")>()),
+vi.mock("@kiji-kinetics/agent/context/turn-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/agent/context/turn-context")>()),
   prepareTurnAuthority: turnContextMocks.prepareTurnAuthority,
 }));
-vi.mock("@purin-labs/agent/models/route", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/agent/models/route")>()),
+vi.mock("@kiji-kinetics/agent/models/route", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/agent/models/route")>()),
   resolveOrganisationModelRoute: modelRouteMocks.resolveOrganisationModelRoute,
 }));
-vi.mock("@purin-labs/authority/policy-snapshot", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/authority/policy-snapshot")>()),
+vi.mock("@kiji-kinetics/authority/policy-snapshot", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/authority/policy-snapshot")>()),
   loadOrganisationPolicyOrDefaultDeny: policyMocks.loadOrganisationPolicyOrDefaultDeny,
 }));
-vi.mock("@purin-labs/authority/slack/installation-store", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/authority/slack/installation-store", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/authority/slack/installation-store")
+    typeof import("@kiji-kinetics/authority/slack/installation-store")
   >()),
   resolveActiveSlackDestinationConnection:
     slackRoutingMocks.resolveActiveSlackDestinationConnection,
 }));
 
 import { handleControlRequest } from "../src/control-router";
-import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@purin-labs/area-commerce/server/commerce-lab/lab-metadata";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { fixtureFlowBinding } from "./fixtures/plan25-turn";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
 const ORGANISATION_ID = "organisation_commerce_console";
@@ -553,7 +553,7 @@ describe("Google OIDC callback state binding", () => {
 });
 
 describe("commerce control query routes", () => {
-  it("queues one Purin Checkout sync and replays the accepted mutation", async () => {
+  it("queues one Kiji Checkout sync and replays the accepted mutation", async () => {
     const organisationId = parseOrganisationId(ORGANISATION_ID);
     if (!organisationId.ok) throw new Error("organisation fixture is invalid");
     const queueSend = vi.fn(

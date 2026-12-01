@@ -1,23 +1,23 @@
 import type { SessionShared } from "./session-shared";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
-import type { Outcome } from "@purin-labs/contracts";
-import { validateLiveRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
+import type { Outcome } from "@kiji-kinetics/contracts";
+import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { readAcceptedCheckpointFinalization } from "../agent-session-finalization";
 import type {
   HarnessCheckpointRecord,
   HarnessTurnLease,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   parseSessionId,
   newRequestId,
   type RequestId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { verifyWorkspaceRevisionReceipt } from "../../workspace-revision-store";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   SessionExecutionAdmission,
   reusableWorkspaceReceiptCheck,
@@ -53,7 +53,7 @@ import {
   type SessionTurnStreamError,
 } from "../agent-session-turn-stream";
 import { readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding } from "../agent-session-information-flow";
-import type { SerializedFlowBinding } from "@purin-labs/authority/policy/index";
+import type { SerializedFlowBinding } from "@kiji-kinetics/authority/policy/index";
 import { checkpointPublicationFailure } from "./harness-source";
 import { checkpointReceipt } from "./support";
 import { traceSessionTurnCompletion } from "./traces";

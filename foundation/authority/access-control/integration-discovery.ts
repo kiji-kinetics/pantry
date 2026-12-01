@@ -1,8 +1,8 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   OrganisationAccess,
   OrganisationUserAuthority,
-} from "@purin-labs/tenancy/organisation-access/access";
+} from "@kiji-kinetics/tenancy/organisation-access/access";
 import type {
   AuthorityPartition,
   CapabilityDefinition,
@@ -12,7 +12,7 @@ import type {
   IntegrationDiscoveryProvider,
   IntegrationDiscoveryView,
   RequestAuthority,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { selectActiveGrants } from "../authorization/access-grants/compiler";
 import { authorizeCapabilityUse } from "../authorization/access-grants/turn-authority";
@@ -27,17 +27,17 @@ import {
   listIntegrationAccounts,
   type IntegrationAccount,
   type IntegrationAccountLifecycle,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   resolveOrganisationCommerceSystem,
   type CommerceSystem,
-} from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveCommerceMerchantBindingById } from "@purin-labs/connections/data/commerce-merchant-binding";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveCommerceMerchantBindingById } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import type {
   CaseId,
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   createCurrentSourceFlowLabel,
   decideContextAdmission,
@@ -49,8 +49,8 @@ import {
   parseActiveIntegrationProvider,
   PROVIDER_DATA_CLASSES,
   type ActiveIntegrationProvider,
-} from "@purin-labs/connections/data/integration-provider-directory";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/connections/data/integration-provider-directory";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   assertNever,
   exhaustiveList,
@@ -58,7 +58,7 @@ import {
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 const DISCOVERY_LIMIT = 50;
 const ACCOUNT_REF_PATTERN = /^integration_ref_[0-9a-f]{64}$/u;
 export type IntegrationAccountReference = `integration_ref_${string}`;
@@ -410,7 +410,7 @@ async function readDiscoveryCandidates(
         kind: "builtin_commerce",
         sourceIntegrationAccountId: binding.value.integrationAccountId,
         provider: "builtin_commerce",
-        displayName: "Purin Checkout",
+        displayName: "Kiji Checkout",
         connection: "available",
         configuredDataClasses: ["commerce"],
       });

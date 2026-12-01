@@ -3,7 +3,7 @@ import {
   parseDeviceActivity,
   type CobotTask,
   type GatewayMessage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   CobotGatewayPump,

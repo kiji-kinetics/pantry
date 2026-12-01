@@ -1,25 +1,25 @@
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
 import type {
   CommerceGraphQuery,
   CommerceSensitivity,
-} from "@purin-labs/commerce-contracts";
-import { CommerceEntityPlaneClient } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { buildSavedSelectorCommerceReadAuthority } from "../entity-plane/authority";
 import { createCommerceGraphReader } from "../entity-plane/selected-graph-reader";
 import { CommerceEngineSource } from "../entity-plane/commerce-source";
-import { resolveOrganisationCommerceSystem } from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
+import { resolveOrganisationCommerceSystem } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import type {
   ControlCommerceGraph,
   ControlCommerceGraphError,
-} from "@purin-labs/area-commerce-contract/server/graph-reads";
+} from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
 /**
  * The commerce graph of one Organisation, as a person's control request reads

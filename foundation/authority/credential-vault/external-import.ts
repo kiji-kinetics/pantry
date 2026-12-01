@@ -1,10 +1,10 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CredentialVaultBindings } from "./keyring";
 import type { VaultHandle, VaultSecret, VaultStoreError } from "./domain";
 import { revokeVaultSecret, storeVaultSecret } from "./service";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type ExternalVaultSource = {
   readonly kind: "onepassword";

@@ -6,9 +6,9 @@ import {
   revokeControlSession,
   upsertUser,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { beginGoogleOidc } from "@purin-labs/control/worker/oidc";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { beginGoogleOidc } from "@kiji-kinetics/control/worker/oidc";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
 import { commerceHeaders } from "./commerce-support";
 import {

@@ -1,6 +1,6 @@
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
-import { PositiveInteger, textLimit } from "@purin-labs/contract-schema";
+import { PositiveInteger, textLimit } from "@kiji-kinetics/contract-schema";
 
 /**
  * A change of one webhook subscription of the shop (Plan 98): what a proposal

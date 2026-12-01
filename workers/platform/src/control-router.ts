@@ -1,283 +1,283 @@
 import {
   handleClaudeConnectionRoute,
   matchClaudeConnectionRoute,
-} from "@purin-labs/agent/control/routes/claude";
+} from "@kiji-kinetics/agent/control/routes/claude";
 import {
   handleChatGoalRoute,
   matchChatGoalRoute,
-} from "@purin-labs/conversation/control/routes/chat-goal";
-import { handleWorkflowCanvasRoute } from "@purin-labs/area-kitchen/server/control/routes/workflow-canvas";
-import { matchWorkflowCanvasRoute } from "@purin-labs/area-kitchen/server/control/admission/workflow-canvas";
+} from "@kiji-kinetics/conversation/control/routes/chat-goal";
+import { handleWorkflowCanvasRoute } from "@kiji-kinetics/area-kitchen/server/control/routes/workflow-canvas";
+import { matchWorkflowCanvasRoute } from "@kiji-kinetics/area-kitchen/server/control/admission/workflow-canvas";
 import {
   handleChatSharingRoute,
   matchChatSharingRoute,
-} from "@purin-labs/conversation/control/routes/chat-sharing";
+} from "@kiji-kinetics/conversation/control/routes/chat-sharing";
 import {
   handleProjectAccessRoute,
   matchProjectAccessRoute,
-} from "@purin-labs/conversation/control/routes/project-access";
+} from "@kiji-kinetics/conversation/control/routes/project-access";
 import {
   handleUserPreferencesRoute,
   matchUserPreferencesRoute,
-} from "@purin-labs/area-organisation/server/control/routes/user-preferences";
+} from "@kiji-kinetics/area-organisation/server/control/routes/user-preferences";
 import {
   handleBillingRoute,
   matchBillingRoute,
-} from "@purin-labs/area-organisation/server/control/routes/billing";
+} from "@kiji-kinetics/area-organisation/server/control/routes/billing";
 import {
   handleMailAssistantRoute,
   matchMailAssistantRoute,
-} from "@purin-labs/area-inbox/server/control/routes/mail-assistant";
+} from "@kiji-kinetics/area-inbox/server/control/routes/mail-assistant";
 import {
   handleMailOrganizationRoute,
   matchMailOrganizationRoute,
-} from "@purin-labs/area-inbox/server/control/routes/mail-organization";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/area-inbox/server/control/routes/mail-organization";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   handleProjectsRoute,
   matchProjectsRoute,
-} from "@purin-labs/conversation/control/routes/projects";
+} from "@kiji-kinetics/conversation/control/routes/projects";
 import {
   handleChatDirectoryRoute,
   matchChatDirectoryRoute,
-} from "@purin-labs/conversation/control/routes/chat-directory";
+} from "@kiji-kinetics/conversation/control/routes/chat-directory";
 import {
   handleMailInboxRoute,
   matchMailInboxRoute,
-} from "@purin-labs/area-inbox/server/control/routes/mail-inbox";
+} from "@kiji-kinetics/area-inbox/server/control/routes/mail-inbox";
 import {
   handleInboxConversationsRoute,
   matchInboxConversationsRoute,
-} from "@purin-labs/area-inbox/server/control/routes/inbox-conversations";
+} from "@kiji-kinetics/area-inbox/server/control/routes/inbox-conversations";
 import {
   handleMailPersonReplyRoute,
   matchMailPersonReplyRoute,
-} from "@purin-labs/area-inbox/server/control/routes/mail-person-reply";
-import { handleBakeryWorkflowRoute } from "@purin-labs/area-kitchen/server/control/routes/bakery-workflows";
-import { matchBakeryWorkflowRoute } from "@purin-labs/area-kitchen/server/control/admission/bakery-workflows";
+} from "@kiji-kinetics/area-inbox/server/control/routes/mail-person-reply";
+import { handleBakeryWorkflowRoute } from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-workflows";
+import { matchBakeryWorkflowRoute } from "@kiji-kinetics/area-kitchen/server/control/admission/bakery-workflows";
 import {
   handleBakeryPhysicsSummariesRoute,
   matchBakeryPhysicsSummariesRoute,
-} from "@purin-labs/area-kitchen/server/control/routes/bakery-physics-summaries";
+} from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-physics-summaries";
 import {
   handleBakeryRunRoute,
   matchBakeryRunRoute,
-} from "@purin-labs/area-kitchen/server/control/routes/bakery-runs";
+} from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-runs";
 import {
   handleBakeryRunArtifactRoute,
   matchBakeryRunArtifactRoute,
-} from "@purin-labs/area-kitchen/server/control/routes/bakery-run-artifacts";
+} from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-run-artifacts";
 import {
   handleJevFeaturesRoute,
   matchJevFeaturesRoute,
-} from "@purin-labs/area-integrations/server/control/routes/jev-features";
+} from "@kiji-kinetics/area-integrations/server/control/routes/jev-features";
 import {
   handleTypeSafeConnectionRoute,
   matchTypeSafeConnectionRoute,
-} from "@purin-labs/area-integrations/server/control/routes/typesafe";
+} from "@kiji-kinetics/area-integrations/server/control/routes/typesafe";
 import {
   handleCaseContextDiscoveryRoute,
   matchCaseContextDiscoveryRoute,
-} from "@purin-labs/conversation/control/routes/case-context-discovery";
-import { resolveCaseContextCollectionSelectionVerification } from "@purin-labs/area-inbox/server/case-context-discovery/source";
-import { handleCaseScreenObservationsRoute } from "@purin-labs/surface-portal/server/control/routes/case-screen-observations";
+} from "@kiji-kinetics/conversation/control/routes/case-context-discovery";
+import { resolveCaseContextCollectionSelectionVerification } from "@kiji-kinetics/area-inbox/server/case-context-discovery/source";
+import { handleCaseScreenObservationsRoute } from "@kiji-kinetics/surface-portal/server/control/routes/case-screen-observations";
 import {
   handleMemoryRoute,
   matchMemoryRoute,
-} from "@purin-labs/area-brain/server/control/routes/memories";
+} from "@kiji-kinetics/area-brain/server/control/routes/memories";
 import {
   handleVaultRoute,
   matchVaultRoute,
-} from "@purin-labs/control/worker/routes/vault";
+} from "@kiji-kinetics/control/worker/routes/vault";
 import {
   handleEvalRoute,
   matchEvalRoute,
-} from "@purin-labs/area-brain/server/control/routes/evals";
+} from "@kiji-kinetics/area-brain/server/control/routes/evals";
 import {
   handleBrainRoute,
   matchBrainRoute,
-} from "@purin-labs/area-brain/server/control/routes/brain";
+} from "@kiji-kinetics/area-brain/server/control/routes/brain";
 import {
   handleCaseExecutionRoute,
   matchCaseExecutionRoute,
-} from "@purin-labs/area-brain/server/control/routes/case-execution";
-import { handleProductDescriptionDraftRoute } from "@purin-labs/area-commerce/server/control/routes/product-description-draft";
-import { matchProductDescriptionDraftRoute } from "@purin-labs/area-commerce/server/control/admission/product-description-draft";
-import { handleMailReplyDraftRoute } from "@purin-labs/area-inbox/server/control/routes/mail-reply-draft";
-import { matchMailReplyDraftRoute } from "@purin-labs/area-inbox/server/control/admission/mail-reply-draft";
-import { handleProductionPlanRoute } from "@purin-labs/area-kitchen/server/control/routes/production-plan";
-import { matchProductionPlanRoute } from "@purin-labs/area-kitchen/server/control/admission/production-plan";
-import { handleCostsSheetRoute } from "@purin-labs/area-kitchen/server/control/routes/costs-sheet";
-import { matchCostsSheetRoute } from "@purin-labs/area-kitchen/server/control/admission/costs-sheet";
-import { handleEmailDraftRoute } from "@purin-labs/area-inbox/server/control/routes/email-draft";
-import { matchEmailDraftRoute } from "@purin-labs/area-inbox/server/control/admission/email-draft";
+} from "@kiji-kinetics/area-brain/server/control/routes/case-execution";
+import { handleProductDescriptionDraftRoute } from "@kiji-kinetics/area-commerce/server/control/routes/product-description-draft";
+import { matchProductDescriptionDraftRoute } from "@kiji-kinetics/area-commerce/server/control/admission/product-description-draft";
+import { handleMailReplyDraftRoute } from "@kiji-kinetics/area-inbox/server/control/routes/mail-reply-draft";
+import { matchMailReplyDraftRoute } from "@kiji-kinetics/area-inbox/server/control/admission/mail-reply-draft";
+import { handleProductionPlanRoute } from "@kiji-kinetics/area-kitchen/server/control/routes/production-plan";
+import { matchProductionPlanRoute } from "@kiji-kinetics/area-kitchen/server/control/admission/production-plan";
+import { handleCostsSheetRoute } from "@kiji-kinetics/area-kitchen/server/control/routes/costs-sheet";
+import { matchCostsSheetRoute } from "@kiji-kinetics/area-kitchen/server/control/admission/costs-sheet";
+import { handleEmailDraftRoute } from "@kiji-kinetics/area-inbox/server/control/routes/email-draft";
+import { matchEmailDraftRoute } from "@kiji-kinetics/area-inbox/server/control/admission/email-draft";
 import {
   handleVoiceRoute,
   matchVoiceRoute,
-} from "@purin-labs/surface-voice/server/routes";
-import { handleMenuDraftRoute } from "@purin-labs/area-cafe/server/control/routes/menu-draft";
-import { matchMenuDraftRoute } from "@purin-labs/area-cafe/server/control/admission/menu-draft";
+} from "@kiji-kinetics/surface-voice/server/routes";
+import { handleMenuDraftRoute } from "@kiji-kinetics/area-cafe/server/control/routes/menu-draft";
+import { matchMenuDraftRoute } from "@kiji-kinetics/area-cafe/server/control/admission/menu-draft";
 import {
   handleMenuBoardControlRoute,
   handleMenuBoardSocketRoute,
   matchMenuBoardControlRoute,
-} from "@purin-labs/area-cafe/server/control/routes/menu-boards";
-import { matchOrderQueueSocketRoute } from "@purin-labs/area-cafe/server/control/admission/order-queue";
-import { matchMenuBoardSocketRoute } from "@purin-labs/area-cafe/server/control/admission/menu-boards";
+} from "@kiji-kinetics/area-cafe/server/control/routes/menu-boards";
+import { matchOrderQueueSocketRoute } from "@kiji-kinetics/area-cafe/server/control/admission/order-queue";
+import { matchMenuBoardSocketRoute } from "@kiji-kinetics/area-cafe/server/control/admission/menu-boards";
 import {
   handleDeviceControlRoute,
   matchDeviceControlRoute,
-} from "@purin-labs/area-devices/server/control/routes/devices";
+} from "@kiji-kinetics/area-devices/server/control/routes/devices";
 import {
   handleBakeControlRoute,
   matchBakeControlRoute,
-} from "@purin-labs/area-kitchen/server/control/routes/bakes";
-import { handleChatSignalRoute } from "@purin-labs/conversation/control/routes/chat-signals";
-import { matchChatSignalRoute } from "@purin-labs/conversation/control/admission/chat-signals";
+} from "@kiji-kinetics/area-kitchen/server/control/routes/bakes";
+import { handleChatSignalRoute } from "@kiji-kinetics/conversation/control/routes/chat-signals";
+import { matchChatSignalRoute } from "@kiji-kinetics/conversation/control/admission/chat-signals";
 import {
   controlRouteFamily,
   controlRouteFamilyWith,
   handleControlRouteTable,
   type ControlRouteFamily,
-} from "@purin-labs/control/worker/route-table";
+} from "@kiji-kinetics/control/worker/route-table";
 import {
   handleAccessControlRoute,
   matchAccessControlRoute,
-} from "@purin-labs/control/worker/routes/access-control";
+} from "@kiji-kinetics/control/worker/routes/access-control";
 import {
   handleHeldOutputRequestRoute,
   matchHeldOutputRequestRoute,
-} from "@purin-labs/conversation/control/routes/held-output-requests";
+} from "@kiji-kinetics/conversation/control/routes/held-output-requests";
 import {
   handleAgentPermissionRequestRoute,
   matchAgentPermissionRequestRoute,
-} from "@purin-labs/conversation/control/routes/agent-permission-requests";
+} from "@kiji-kinetics/conversation/control/routes/agent-permission-requests";
 import {
   handleAgentInferenceRoute,
   matchAgentInferenceRoute,
-} from "@purin-labs/agent/control/routes/inference-routes";
+} from "@kiji-kinetics/agent/control/routes/inference-routes";
 import {
   handleOrganisationSlackReasoningEffort,
   matchSlackReasoningEffortRoute,
-} from "@purin-labs/surface-slack/server/control/routes/slack-reasoning-effort";
+} from "@kiji-kinetics/surface-slack/server/control/routes/slack-reasoning-effort";
 import {
   handleInboxAgentControlRoute,
   matchInboxAgentControlRoute,
-} from "@purin-labs/area-inbox/server/control/routes/agent-mail";
+} from "@kiji-kinetics/area-inbox/server/control/routes/agent-mail";
 import {
   handleAgentOperationRoute,
   matchAgentOperationRoute,
-} from "@purin-labs/conversation/control/routes/agents/operation-routes";
+} from "@kiji-kinetics/conversation/control/routes/agents/operation-routes";
 import {
   handleWhatsAppControlRoute,
   matchWhatsAppControlRoute,
-} from "@purin-labs/area-inbox/server/control/routes/whatsapp";
+} from "@kiji-kinetics/area-inbox/server/control/routes/whatsapp";
 import {
   handleKitchenCommerceRoute,
   matchKitchenCommerceRoute,
-} from "@purin-labs/area-kitchen/server/control/routes/kitchen-commerce-routes";
+} from "@kiji-kinetics/area-kitchen/server/control/routes/kitchen-commerce-routes";
 import {
   handleCheckoutProfileControlRoute,
   matchCheckoutProfileControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/checkout-profiles";
+} from "@kiji-kinetics/area-commerce/server/control/routes/checkout-profiles";
 import {
   handleTerminalOperationsControlRoute,
   matchTerminalOperationsControlRoute,
-} from "@purin-labs/area-cafe/server/control/routes/terminal-operations";
+} from "@kiji-kinetics/area-cafe/server/control/routes/terminal-operations";
 import {
   handleCounterPolicyControlRoute,
   matchCounterPolicyControlRoute,
-} from "@purin-labs/area-cafe/server/control/routes/counter-policy";
+} from "@kiji-kinetics/area-cafe/server/control/routes/counter-policy";
 import {
   handleCommerceApiKeyControlRoute,
   matchCommerceApiKeyControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/commerce-api-keys";
+} from "@kiji-kinetics/area-commerce/server/control/routes/commerce-api-keys";
 import {
   handleCommercePaymentAccountControlRoute,
   matchCommercePaymentAccountControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/commerce-payment-accounts";
+} from "@kiji-kinetics/area-commerce/server/control/routes/commerce-payment-accounts";
 import {
   handleCommerceMenuPublicationControlRoute,
   matchCommerceMenuPublicationControlRoute,
-} from "@purin-labs/area-cafe/server/control/routes/commerce-menu-publication";
+} from "@kiji-kinetics/area-cafe/server/control/routes/commerce-menu-publication";
 import {
   handleCounterSaleControlRoute,
   matchCounterSaleControlRoute,
-} from "@purin-labs/area-cafe/server/control/routes/counter-sale";
+} from "@kiji-kinetics/area-cafe/server/control/routes/counter-sale";
 import {
   handleFailedPaymentsControlRoute,
   matchFailedPaymentsControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/failed-payments";
+} from "@kiji-kinetics/area-commerce/server/control/routes/failed-payments";
 import {
   handleCommercePaymentsControlRoute,
   matchCommercePaymentsControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/payments";
+} from "@kiji-kinetics/area-commerce/server/control/routes/payments";
 import {
   handleMerchantWebhookControlRoute,
   matchMerchantWebhookControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/merchant-webhooks";
+} from "@kiji-kinetics/area-commerce/server/control/routes/merchant-webhooks";
 import {
   handleSiteOriginsControlRoute,
   matchSiteOriginsControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/site-origins";
+} from "@kiji-kinetics/area-commerce/server/control/routes/site-origins";
 import {
   handleOrderReviewControlRoute,
   matchOrderReviewControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/order-review";
+} from "@kiji-kinetics/area-commerce/server/control/routes/order-review";
 import {
   handleBankPayoutsControlRoute,
   matchBankPayoutsControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/bank-payouts";
+} from "@kiji-kinetics/area-commerce/server/control/routes/bank-payouts";
 import {
   handleOrderTimesControlRoute,
   matchOrderTimesControlRoute,
-} from "@purin-labs/area-cafe/server/control/routes/order-times";
+} from "@kiji-kinetics/area-cafe/server/control/routes/order-times";
 import {
   handleOrderQueueControlRoute,
   handleOrderQueueSocketRoute,
   matchOrderQueueControlRoute,
-} from "@purin-labs/area-cafe/server/control/routes/order-queue";
+} from "@kiji-kinetics/area-cafe/server/control/routes/order-queue";
 import {
   handleSoldOutControlRoute,
   matchSoldOutControlRoute,
-} from "@purin-labs/area-cafe/server/control/routes/sold-out";
+} from "@kiji-kinetics/area-cafe/server/control/routes/sold-out";
 import {
   handleSupplierPayoutControlRoute,
   matchSupplierPayoutControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/supplier-payouts";
+} from "@kiji-kinetics/area-commerce/server/control/routes/supplier-payouts";
 import {
   handleCommerceControlRoute,
   matchCommerceControlRoute,
-} from "@purin-labs/area-commerce/server/control/routes/commerce-control";
+} from "@kiji-kinetics/area-commerce/server/control/routes/commerce-control";
 import {
   handleIntegrationControlRoute,
   matchIntegrationControlRoute,
-} from "@purin-labs/area-integrations/server/control/routes/integrations";
+} from "@kiji-kinetics/area-integrations/server/control/routes/integrations";
 import {
   handleCustomConnectorControlRoute,
   matchCustomConnectorControlRoute,
-} from "@purin-labs/area-integrations/server/control/routes/custom-connectors";
+} from "@kiji-kinetics/area-integrations/server/control/routes/custom-connectors";
 import {
   handlePortalChatControlRoute,
   matchPortalChatControlRoute,
-} from "@purin-labs/surface-portal/server/control/routes/chat/router";
+} from "@kiji-kinetics/surface-portal/server/control/routes/chat/router";
 import {
   handleOnboardingControlRoute,
   matchOnboardingControlRoute,
-} from "@purin-labs/area-organisation/server/control/routes/onboarding";
+} from "@kiji-kinetics/area-organisation/server/control/routes/onboarding";
 import {
   handleOperatorControlRoute,
   matchOperatorControlRoute,
-} from "@purin-labs/area-organisation/server/control/routes/operators";
+} from "@kiji-kinetics/area-organisation/server/control/routes/operators";
 import {
   handleSessionControlRoute,
   matchSessionControlRoute,
-} from "@purin-labs/control/worker/routes/sessions";
-import { resolveControlSupportRole } from "@purin-labs/area-organisation/server/data/onboarding-support";
+} from "@kiji-kinetics/control/worker/routes/sessions";
+import { resolveControlSupportRole } from "@kiji-kinetics/area-organisation/server/data/onboarding-support";
 import {
   handleWorkspaceControlRoute,
   matchWorkspaceControlRoute,
-} from "@purin-labs/area-organisation/server/control/routes/workspace";
+} from "@kiji-kinetics/area-organisation/server/control/routes/workspace";
 import { ACCESS_CONTROL_PARTS } from "./control/access-control-parts";
 import {
   decidePendingDecisionWith,
@@ -286,7 +286,7 @@ import {
 import {
   handlePendingDecisionsRoute,
   matchPendingDecisionsRoute,
-} from "@purin-labs/control/worker/routes/pending-decisions";
+} from "@kiji-kinetics/control/worker/routes/pending-decisions";
 
 /**
  * The families of the control routes, in the order in which the router

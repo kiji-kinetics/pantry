@@ -2,13 +2,13 @@ import type {
   CommerceEntityRef,
   CommerceEntityPlaneError,
   ListEntryAttributeValue,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseAttributeDefinitionId,
   parseProductionRequestFields,
   parseRecipeRevision,
   type ProductionRequestFields,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 import {
   readInventoryItem,

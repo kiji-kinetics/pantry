@@ -5,38 +5,38 @@ import { env, exports } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import * as Y from "yjs";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   EmailDraftDoc,
   parseEmailDraftUpdate,
   type EmailDraftStateVector,
   type EmailDraftUpdate,
-} from "@purin-labs/email-draft-crdt";
+} from "@kiji-kinetics/email-draft-crdt";
 import {
   encodeEmailDraftClientMessage,
   parseEmailDraftServerMessage,
   type EmailDraftServerMessage,
-} from "@purin-labs/email-draft-crdt/protocol";
+} from "@kiji-kinetics/email-draft-crdt/protocol";
 import {
   MenuDraftDoc,
   type MenuDraftStateVector,
   type MenuDraftUpdate,
-} from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
   parseMenuDraftServerMessage,
   type MenuDraftParticipant,
   type MenuDraftServerMessage,
-} from "@purin-labs/menu-draft-crdt/protocol";
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { organisationBootstrapMutation } from "../control-mutation-fixture";
 import {
   PUBLIC_ORIGIN,
@@ -50,7 +50,7 @@ import {
   type ControlClient,
 } from "./hibernatable-socket-support";
 import { requiredPlacement } from "./slack-journey-support";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 
 const TEST_PLACEMENT = requiredPlacement();
@@ -1412,7 +1412,7 @@ function emailAgentRequest(
   oldText: string,
   newText: string,
   expectedRevision: number,
-): import("@purin-labs/area-inbox/server/actors/email-draft").EmailDraftAgentEdit {
+): import("@kiji-kinetics/area-inbox/server/actors/email-draft").EmailDraftAgentEdit {
   return {
     agent: { sessionId: execution.sessionId, displayName },
     organisationId: scenario.organisationId,
@@ -1432,19 +1432,19 @@ function successfulEmailEdit(
   return result.ok;
 }
 function agentName(
-  activity: import("@purin-labs/collaboration").CollaborationAgentActivity,
+  activity: import("@kiji-kinetics/collaboration").CollaborationAgentActivity,
 ): string {
   return activity.agent.displayName;
 }
 function agentCount(
-  agents: readonly import("@purin-labs/collaboration").CollaborationAgentActivity[],
+  agents: readonly import("@kiji-kinetics/collaboration").CollaborationAgentActivity[],
 ): number {
   return agents.length;
 }
 
 class EmailAgentObserver {
   invalidFrames = 0;
-  readonly frames: (readonly import("@purin-labs/collaboration").CollaborationAgentActivity[])[] =
+  readonly frames: (readonly import("@kiji-kinetics/collaboration").CollaborationAgentActivity[])[] =
     [];
   readonly receive = this.message.bind(this);
   constructor(readonly socket: WebSocket) {

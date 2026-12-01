@@ -1,12 +1,12 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import type {
   DraftAgentEditRequest,
   DraftAgentReadArgs,
 } from "../../actors/product-description-draft";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { STORED_ACCESS_ENDED_NOTE } from "@purin-labs/agent-tools/tool-effect";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
 import { defineCommerceTool } from "./services";
 
 const PRODUCT_ID_PATTERN = /^[A-Za-z0-9_:-]{1,256}$/;

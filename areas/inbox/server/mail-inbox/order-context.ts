@@ -1,13 +1,13 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceGraphQuery,
   CommerceGraphQueryResult,
-} from "@purin-labs/commerce-contracts";
-import { parseCommerceGraphQuery } from "@purin-labs/commerce-client";
-import { isRecord, sameJson } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/commerce-contracts";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
+import { isRecord, sameJson } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { GmailMessageContent } from "../mail/gmail-adapter";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   MAX_EMAIL_ORDER_READS,
   readMailboxCommerceQuery,
@@ -15,7 +15,7 @@ import {
   validateEmailCommerceEvidence,
   type EmailCommerceEvidence,
 } from "./supplier-context";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type MailboxAuthority = Variant<RequestAuthority, "agent_mailbox">;
 type CommerceEntity = CommerceGraphQueryResult["entities"][number];

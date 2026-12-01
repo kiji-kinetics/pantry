@@ -1,6 +1,6 @@
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import { parseSlackAppId, type SlackAppId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseSlackAppId, type SlackAppId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 export type SlackInstallationIdentity = {
   readonly environment: OrganisationEnvironment;

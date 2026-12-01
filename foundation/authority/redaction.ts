@@ -1,4 +1,4 @@
-import type { ChannelId } from "@purin-labs/kernel/ids";
+import type { ChannelId } from "@kiji-kinetics/kernel/ids";
 
 type SensitiveEntityKind = "email" | "payment_card" | "credential";
 

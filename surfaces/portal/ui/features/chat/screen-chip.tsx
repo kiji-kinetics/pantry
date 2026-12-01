@@ -1,12 +1,12 @@
 import React from "react";
 import { Plus, X } from "lucide-react";
-import type { Chat } from "@purin-labs/control-api/portal/chat";
-import { sharedChatMayCarry } from "@purin-labs/control-api";
+import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
+import { sharedChatMayCarry } from "@kiji-kinetics/control-api";
 import {
   surfaceOnScreenView,
   useSurfaceOnScreenView,
   type SurfaceOnScreenView,
-} from "@purin-labs/ui/features/surface-observation";
+} from "@kiji-kinetics/ui/features/surface-observation";
 import {
   currentSuggestion,
   holdForScreenQuestion,

@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { describe, expect, it } from "vitest";
@@ -9,18 +9,18 @@ import {
   storeVaultSecret,
   type AuthorizedProviderAction,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   createConnectedIntegration,
   setIntegrationAccountLifecycle,
   type ConnectedIntegration,
   type ConnectedIntegrationSeed,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   parseApprovalProofDigest,
   type ApprovalEvidence,
-} from "@purin-labs/authority/approval-authentication";
+} from "@kiji-kinetics/authority/approval-authentication";
 import {
   parseCaseId,
   parseControlSessionId,
@@ -29,14 +29,14 @@ import {
   parseOrganisationId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import { credentialPolicyRuleId } from "@purin-labs/authority/policy-rule-id";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import { credentialPolicyRuleId } from "@kiji-kinetics/authority/policy-rule-id";
 import {
   compilePublishAndActivateOrganisationPolicy,
   type OrganisationPolicySnapshot,
   writeStripeReadCredentialRef,
-} from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy-snapshot";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import {

@@ -3,7 +3,7 @@ import {
   steeringInputAccepts,
 } from "./harness-steering";
 import { clearPiDurableTables } from "./pi-durable-checkpoint";
-import { addMissingColumn } from "@purin-labs/actor-runtime/actors/schema-migrations";
+import { addMissingColumn } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import type {
   AcceptedHarnessEventCursor,
   EmbeddedHarnessBackendId,
@@ -18,11 +18,11 @@ import type {
   Sha256Digest,
   Timestamp,
   TurnIdentity,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { MAX_CHECKPOINT_PLAINTEXT_BYTES } from "../harness-checkpoint";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   digestHarnessHistoryEntry,
   encodeHarnessHistoryEntry,
@@ -38,7 +38,7 @@ import {
   prepareAcceptedHarnessEventProjection,
 } from "./agent-session-event-stream";
 import type { ActiveEmbeddedHarnessBackendId } from "./embedded-harness";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
@@ -46,7 +46,7 @@ import {
   isPositiveInteger,
   isRecord,
   nonNegativeIntegerOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export const MAX_DELIVERY_SEGMENT_BYTES = 1024 * 1024;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;

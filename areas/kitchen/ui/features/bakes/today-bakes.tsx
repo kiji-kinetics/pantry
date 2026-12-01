@@ -1,10 +1,10 @@
-import { usePagePhotos } from "@purin-labs/ui/product-photos";
+import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
 import React from "react";
 import type {
   BakeBoard,
   BakeProposalView,
   BakeStockLevelView,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
 import {
   ButtonLink,
@@ -16,8 +16,8 @@ import {
   type Mutation,
   type WorkListContent,
   type WorkListRow,
-} from "@purin-labs/ui/index";
-import { ChartCard, Ring } from "@purin-labs/ui/charts";
+} from "@kiji-kinetics/ui/index";
+import { ChartCard, Ring } from "@kiji-kinetics/ui/charts";
 import { decideBake, readBakes, refusalText } from "./requests";
 import { runStateWords } from "./run-words";
 import "./today-bakes.css";

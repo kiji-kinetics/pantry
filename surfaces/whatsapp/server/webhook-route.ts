@@ -1,32 +1,32 @@
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import { resolveActiveOrganisationPlacement } from "@purin-labs/tenancy/data/organisation-placement";
-import { whatsappConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { resolveActiveOrganisationPlacement } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import { whatsappConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import {
   channelIngress,
   type WhatsAppAdmissionRequest,
   type WhatsAppWebhookRoute,
-} from "@purin-labs/area-inbox-contract/server/channel-ingress";
+} from "@kiji-kinetics/area-inbox-contract/server/channel-ingress";
 import {
   parseWhatsAppWebhookBody,
   verifyWhatsAppWebhookChallenge,
   verifyWhatsAppWebhookSignature,
   type WhatsAppWebhookEvent,
 } from "./webhook";
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveActiveConnectorActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   newRequestId,
   parseConnectorId,
   parseOrganisationId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   traceLog,
   traceWarn,
-} from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/observability";
 
 /**
  * Meta's single WhatsApp callback. `GET` answers the subscription challenge;

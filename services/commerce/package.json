@@ -1,10 +1,10 @@
 {
-  "name": "@purin-labs/commerce-worker",
+  "name": "@kiji-kinetics/commerce-worker",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build:storefront": "pnpm --filter @purin-labs/storefront build",
+    "build:storefront": "pnpm --filter @kiji-kinetics/storefront build",
     "build:fixture-worker": "node scripts/build-fixture-worker.mjs",
     "check:types": "tsrs --noEmit",
     "test": "vitest run",
@@ -20,13 +20,13 @@
     "deploy": "node ../../scripts/run-worker.mjs commerce deploy production"
   },
   "dependencies": {
-    "@purin-labs/std": "workspace:*",
-    "@purin-labs/type-utils": "workspace:*",
-    "@purin-labs/checkout": "workspace:*",
-    "@purin-labs/commerce-client": "workspace:*",
-    "@purin-labs/commerce-query-sqlite": "workspace:*",
-    "@purin-labs/commerce-contracts": "workspace:*",
-    "@purin-labs/contract-schema": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*",
+    "@kiji-kinetics/checkout": "workspace:*",
+    "@kiji-kinetics/commerce-client": "workspace:*",
+    "@kiji-kinetics/commerce-query-sqlite": "workspace:*",
+    "@kiji-kinetics/commerce-contracts": "workspace:*",
+    "@kiji-kinetics/contract-schema": "workspace:*",
     "quickjs-wasi": "3.6.2"
   },
   "devDependencies": {

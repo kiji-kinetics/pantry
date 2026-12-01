@@ -1,4 +1,4 @@
-import { parseJson } from "@purin-labs/std";
+import { parseJson } from "@kiji-kinetics/std";
 import type { CellTransport } from "./cell-adapter.ts";
 
 /**

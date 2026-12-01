@@ -1,20 +1,20 @@
 // One change of a merchant's settings by an owner or an admin: the role, the
 // body, the control mutation boundary, the merchant and the receipt. The API
 // keys, the webhooks and the site list of a storefront share it.
-import type { Env } from "@purin-labs/kernel/env";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   resolveMerchantControlContext,
   type MerchantControlContext,
-} from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import { commerceActionMutationDigest } from "../../action-model";
 
 type MerchantMutationResult =

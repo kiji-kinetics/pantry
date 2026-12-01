@@ -1,9 +1,9 @@
-import type { GlobalDatabase, OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { GlobalDatabase, OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   acceptedExecutionAuthority,
   type OrganisationAccess,
-} from "@purin-labs/tenancy/organisation-access/access";
-import type { HarnessTurnLease, RequestAuthority } from "@purin-labs/contracts";
+} from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { HarnessTurnLease, RequestAuthority } from "@kiji-kinetics/contracts";
 import {
   isProjectId,
   isConversationId,
@@ -11,16 +11,16 @@ import {
   type ConversationId,
   type ProjectId,
   type UserId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   assertNever,
   hasExactKeys,
   isRecord,
   isNonBlankString,
   isNonNegativeInteger,
-} from "@purin-labs/std";
-import type { ControlSessionId, SessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import { resolveControlSessionById } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/std";
+import type { ControlSessionId, SessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { resolveControlSessionById } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { ConversationScope } from "./store";
 import {
   authorizeConversation,
@@ -28,18 +28,18 @@ import {
   VISIBLE_CONVERSATIONS_SQL,
 } from "./conversation-access";
 import { authorizeProject } from "../projects/access";
-import { createCurrentSourceFlowLabel } from "@purin-labs/authority/policy/information-flow/index";
+import { createCurrentSourceFlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
 import {
   parseControlSessionId,
   parseSessionId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Variant } from "@purin-labs/type-utils";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseStoredRequestAuthority,
   validateLiveRequestAuthority,
-} from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/request-authority/index";
 
 export type SessionTurnExecution = Readonly<{
   sessionId: SessionId;

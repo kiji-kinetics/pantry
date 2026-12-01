@@ -1,27 +1,27 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
 import type { CustomConnectorAuthentication } from "./egress";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
 import {
   resolveVaultHandle,
   revokeVaultSecret,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/service";
-import type { VaultHandle, VaultSecret } from "@purin-labs/authority/credential-vault/domain";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/domain";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/authority/credential-vault/service";
+import type { VaultHandle, VaultSecret } from "@kiji-kinetics/authority/credential-vault/domain";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   digestCanonical,
   serializeCanonical,
-} from "@purin-labs/authority/policy/information-flow/digest";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/digest";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CustomConnectorDefinitionV1,
   CustomConnectorOperation,
@@ -38,9 +38,9 @@ import {
   type CustomConnectorId,
   type CustomConnectorRevision,
   type CustomConnectorSetupAttemptId,
-} from "@purin-labs/connections/custom-connectors/identity";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
 import { resolveCustomConnectorRevision } from "./revisions";
-import type { ChatConnectorSetup } from "@purin-labs/area-integrations-contract/server/custom-connector-chat";
+import type { ChatConnectorSetup } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-chat";
 import {
   customConnectorSetupLifecycleAllows,
   parseCustomConnectorSetupAccountLifecycle,
@@ -1683,5 +1683,5 @@ import {
   basicApiKeyFromVault,
   basicApiKeyVaultSecret,
 } from "./basic-authentication";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { isPositiveInteger, isSha256Hex } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { isPositiveInteger, isSha256Hex } from "@kiji-kinetics/std";

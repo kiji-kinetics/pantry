@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { createOrganisationExecutionFixture } from "./organisation-execution-fixture";
 /// <reference types="@cloudflare/workers-types" />
@@ -15,36 +15,36 @@ const payoutControlMocks = vi.hoisted(() => ({
   applySupplierPayableCommandWithLexicon: vi.fn(),
 }));
 
-vi.mock("@purin-labs/control/worker/authorization", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/control/worker/authorization")>()),
+vi.mock("@kiji-kinetics/control/worker/authorization", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/control/worker/authorization")>()),
   authorizeOrganisationRequest: payoutControlMocks.authorizeOrganisationRequest,
 }));
-vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-plane")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
   resolveUser: payoutControlMocks.resolveUser,
 }));
-vi.mock("@purin-labs/tenancy/data/control-mutation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-mutation")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-mutation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-mutation")>()),
   readControlMutationReplay: payoutControlMocks.readControlMutationReplay,
 }));
-vi.mock("@purin-labs/control/worker/mutation-receipt", () => ({
+vi.mock("@kiji-kinetics/control/worker/mutation-receipt", () => ({
   recordCommerceMutationReceipt:
     payoutControlMocks.recordCommerceMutationReceipt,
 }));
-vi.mock("@purin-labs/area-commerce/server/commerce-wasm", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/area-commerce/server/commerce-wasm")>()),
+vi.mock("@kiji-kinetics/area-commerce/server/commerce-wasm", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/area-commerce/server/commerce-wasm")>()),
   applySupplierPayableCommandWithLexicon:
     payoutControlMocks.applySupplierPayableCommandWithLexicon,
 }));
 
 import { handleControlRequest } from "../src/control-router";
-import { readSupplierDestinationRevision } from "@purin-labs/area-commerce/server/data/supplier-payable-store";
-import { parseOrganisationId, type OrganisationId } from "@purin-labs/kernel/ids";
+import { readSupplierDestinationRevision } from "@kiji-kinetics/area-commerce/server/data/supplier-payable-store";
+import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 
 const ORGANISATION_ID = "organisation_payout_control";
 const BASE = `https://pantry.example/v1/control/organisations/${ORGANISATION_ID}/commerce`;

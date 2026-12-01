@@ -6,7 +6,7 @@ import {
   type CommerceBuyerV1,
   type CommerceMutationErrorV1,
   type CommercePaymentCaptureResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   isOnlinePaymentBinding,
   missingPayerField,
@@ -14,7 +14,7 @@ import {
   paymentPolicyBindingId,
   type Checkout,
   type CheckoutPaymentAttempt,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   PAYMENT_AUTHENTICATION_ABANDONED,
   PAYMENT_METHOD_CHANGED,

@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 /** What an open order on the order queue shows comes from these resources. */
 const ORDER_QUEUE_RESOURCES: readonly unknown[] = [

@@ -12,8 +12,8 @@ import type {
   FileContextProvider,
   FileResourceScope,
   OnboardingControlRole,
-} from "@purin-labs/contracts";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/contracts";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import type { ControlErrorKind } from "./errors.ts";
 import type {
   AccessControlAvailability,

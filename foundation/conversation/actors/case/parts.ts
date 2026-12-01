@@ -1,9 +1,9 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
-import type { Variant } from "@purin-labs/type-utils";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ConversationExecution } from "../../chat/execution";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { ConversationCaseActor } from "../case-direct-processing";
 import type { CaseCommerceProposalBody, CaseEntityPlaneCommand } from "./types";
 

@@ -1,14 +1,14 @@
 import type {
   PermissionRequired,
   PermissionRequiredGrantTarget,
-} from "@purin-labs/control-api";
-import { opaqueSubjectReference } from "@purin-labs/authority/access-control/references";
+} from "@kiji-kinetics/control-api";
+import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
 import {
   capabilityDefinitionById,
   type ActiveCapabilityId,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { readOrganisationCapabilityPolicies } from "@purin-labs/authority/data/capability-policy";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { readOrganisationCapabilityPolicies } from "@kiji-kinetics/authority/data/capability-policy";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { controlJson } from "./http";
 
 /**

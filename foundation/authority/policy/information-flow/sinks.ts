@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { nativeChatAudienceMatchesAuthority } from "./native-audience";
 import { digestCanonical } from "./digest";
 import {
@@ -23,14 +23,14 @@ import type {
   FlowSink,
   ToolEffectSink,
 } from "./types";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   decideOrganisationToolEffect,
   readCurrentOrganisationAuthz,
   type CurrentOrganisationAuthz,
 } from "./organisation-authz";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /** The audience of an effect that every member of the Organisation reads. */
 const EVERY_ROLE: readonly FlowAudience[] = [

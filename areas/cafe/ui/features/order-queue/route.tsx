@@ -4,9 +4,9 @@ import type {
   OrderQueueAction,
   OrderQueueEntry,
   SoldOutItem,
-} from "@purin-labs/control-api";
-import { Button, ButtonLink, ProductThumb, useLatestRead, useMutation } from "@purin-labs/ui/index";
-import { pageAddress, pageLink } from "@purin-labs/ui/page-address";
+} from "@kiji-kinetics/control-api";
+import { Button, ButtonLink, ProductThumb, useLatestRead, useMutation } from "@kiji-kinetics/ui/index";
+import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
 import { KitchenScreen } from "./kitchen-screen";
 import { clockTime, orderTime } from "./order-times";
 import { readSoldOutItems, writeSoldOut } from "./requests";

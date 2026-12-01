@@ -1,11 +1,11 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 
 import type {
   CheckoutPaymentMethodRoute,
   CheckoutProfileConfiguration,
   CommercePaymentMethodV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
@@ -15,7 +15,7 @@ import {
   sortedPaymentRoutes,
   type CheckoutPaymentBinding,
   type CheckoutPaymentRouteProblem,
-} from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+} from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
 /**
  * The payment methods of a draft (Plan 98): each method is on or off, and

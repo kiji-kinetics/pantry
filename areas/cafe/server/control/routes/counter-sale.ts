@@ -1,8 +1,8 @@
 import {
   isCounterRegisterPaymentMethod,
   type CounterRegisterPaymentMethod,
-} from "@purin-labs/control-api";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 import {
   cancelCounterSaleCollection,
@@ -19,8 +19,8 @@ import {
   recordCounterCashAndOpenDrawer,
   runCounterAfterSaleWithDrawer,
 } from "../../counter-printing";
-import type { Env } from "@purin-labs/kernel/env";
-import { controlError, controlJson, type JsonRecord } from "@purin-labs/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { controlError, controlJson, type JsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   beginMutation,
   beginRead,

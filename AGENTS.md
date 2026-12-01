@@ -1,4 +1,4 @@
-# Purin Pantry — Developer Guide
+# Kiji Pantry — Developer Guide
 
 ## This codebase is yours
 
@@ -128,15 +128,16 @@ Rules:
 
 ## Product
 
-Purin Pantry is the bakery operating system. People and Sous Chef agents
+Kiji Pantry is the bakery operating system. People and Sous Chef agents
 operate it through the Portal and Slack. It covers the full bakery and café
 business, from purchasing to production, sales and customer service. The
 business reference is a pâtisserie such as Noix de Beurre or Lenôtre.
 
-The public names are Purin Pantry ("Pantry" after the first use on a page),
-Sous Chef (the agents), Kitchen, Purin Checkout (the built-in commerce), Purin
-Vault, Purin Gantry (robots; the page stays "Devices") and Seams Pay. Code,
-Worker names and wire values use these names. Plans, evidence and handoffs
+The company is Kiji Kinetics ("Kiji" after the first use on a page). The public
+names are Kiji Pantry ("Pantry" after the first use on a page), Sous Chef (the
+agents), Kitchen, Kiji Checkout (the built-in commerce), Kiji Vault, Kiji AI,
+Jev from Kiji, Kiji Gantry (robots; the page stays "Devices") and Seams Pay.
+Worker names and wire values use the code names `pantry` and `commerce`. Plans, evidence and handoffs
 keep the names of their time: do not rewrite them.
 [ENG-03](docs/specs/engineering/03-names.md) maps each old name.
 
@@ -190,14 +191,14 @@ full. Do not raise a ratchet count. When one falls, run its lint with `--update`
   function returns a `Result` and knows no HTTP. Code throws only for a
   programmer error.
 - **The commerce engine.** Commerce code imports no Platform package. The
-  Platform reaches the engine only through `@purin-labs/commerce-contracts`,
-  `@purin-labs/commerce-client` or the Worker `pantry-commerce`. An API change
+  Platform reaches the engine only through `@kiji-kinetics/commerce-contracts`,
+  `@kiji-kinetics/commerce-client` or the Worker `pantry-commerce`. An API change
   updates [the commerce spec](services/commerce/docs/spec.md) in the same
   commit (`pnpm lint:commerce-spec`).
 - **No copy, no dead code, no large file** (`pnpm lint:clones`,
   `pnpm lint:unused`, `pnpm lint:file-size`). Use the shared helpers first:
-  `@purin-labs/std`, `@purin-labs/type-utils`, `@purin-labs/contract-schema`,
-  `@purin-labs/control-api`. No source file grows past 3,000 lines.
+  `@kiji-kinetics/std`, `@kiji-kinetics/type-utils`, `@kiji-kinetics/contract-schema`,
+  `@kiji-kinetics/control-api`. No source file grows past 3,000 lines.
 - **Contracts.** A contract is a TypeBox schema with `Value` checks in its
   package. Convert a raw D1 row or request body into a domain type at the boundary.
 - **Information flow** (`pnpm lint:ifc-boundaries`). Content from a source
@@ -217,7 +218,7 @@ full. Do not raise a ratchet count. When one falls, run its lint with `--update`
 - Use [Base UI](https://base-ui.com) for behaviour and plain CSS with Portal
   tokens. Do not add shadcn/ui, Tailwind or a second component library. Look
   in `foundation/ui/` before you build a control, and build a new one there.
-- Charts are in `@purin-labs/ui/charts` (`foundation/ui/charts.tsx`), drawn
+- Charts are in `@kiji-kinetics/ui/charts` (`foundation/ui/charts.tsx`), drawn
   with [visx](https://visx.airbnb.tech/). Build a new chart there. Do not add
   a second chart library.
 - A button with a label is `Button` with a `variant`. Each dropdown is the
@@ -260,12 +261,12 @@ bills each written row, each queue message, each KV write and each R2 write.
 corepack enable && pnpm install
 node scripts/repo-binaries.mjs fetch   # the large files, from R2 or the local cache
 pnpm portal:build
-pnpm --filter @purin-labs/platform dev
+pnpm --filter @kiji-kinetics/platform dev
 pnpm lint:static
-pnpm --filter @purin-labs/platform check:types
-pnpm --filter @purin-labs/platform check:test-types
+pnpm --filter @kiji-kinetics/platform check:types
+pnpm --filter @kiji-kinetics/platform check:test-types
 pnpm check:packages && pnpm test:units
-pnpm --filter @purin-labs/platform test:e2e tests/e2e/<file>
+pnpm --filter @kiji-kinetics/platform test:e2e tests/e2e/<file>
 ```
 
 Add a large file with `node scripts/repo-binaries.mjs upload <path>`, not with

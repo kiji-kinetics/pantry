@@ -1,12 +1,12 @@
-import type { PendingDecisionList } from "@purin-labs/control-api";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import { readTurnControlSession } from "@purin-labs/conversation/chat/turn-access";
-import { authorizeOrganisationSession } from "@purin-labs/control/worker/authorization";
+import type { PendingDecisionList } from "@kiji-kinetics/control-api";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import { readTurnControlSession } from "@kiji-kinetics/conversation/chat/turn-access";
+import { authorizeOrganisationSession } from "@kiji-kinetics/control/worker/authorization";
 import {
   listPendingDecisions,
   type PendingDecisionSources,
-} from "@purin-labs/control/worker/pending-decisions";
+} from "@kiji-kinetics/control/worker/pending-decisions";
 import { readMemberRecord } from "./member-record-read";
 
 /**

@@ -1,27 +1,27 @@
 import type {
   CommerceSystemKind,
   CommerceSystemSource,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseCommerceBindingId,
   parseCommerceEngineMerchantId,
   type CommerceBindingId,
   type CommerceEngineMerchantId,
 } from "./commerce-merchant-binding";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
 declare const commerceSystemRevisionBrand: unique symbol;
 declare const shopifyShopDomainBrand: unique symbol;

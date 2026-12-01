@@ -1,4 +1,4 @@
-import type { ApplianceCategory } from "@purin-labs/production-simulation/recipes/bakery/appliance-execution";
+import type { ApplianceCategory } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
 
 export type MorningShiftApplianceCode =
   | "ohaus-ranger-3000"

@@ -1,10 +1,10 @@
 // Reads that the Vault journeys share: an item of a Vault answer, the fake
 // 1Password service, and a login's handle and the secret it resolves to.
 import { env } from "cloudflare:workers";
-import { parseVaultItemResult, type VaultItemView } from "@purin-labs/control-api";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/domain";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import { parseVaultItemResult, type VaultItemView } from "@kiji-kinetics/control-api";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
 /** The item of a Vault answer. Any other answer fails the read. */

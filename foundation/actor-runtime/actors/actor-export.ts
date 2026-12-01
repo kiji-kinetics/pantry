@@ -4,8 +4,8 @@ import {
   parseSessionId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { organisationDataArchivePrefix } from "../data/organisation-regional-copy";
 import {
   parseActorFenceToken,
@@ -23,7 +23,7 @@ import {
   isNonEmptyString,
   isNonNegativeInteger,
   isPositiveInteger,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 declare const actorExportIdBrand: unique symbol;
 

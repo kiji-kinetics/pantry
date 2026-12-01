@@ -2,9 +2,9 @@ import {
   chatOriginFromObservation,
   parseChatOrigin,
   type ChatOrigin,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type { ChatTimelineEvent } from "./timeline";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * Where a chat started (Plan 87): the page that its first message carried.

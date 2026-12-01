@@ -1,6 +1,10 @@
-import type { ConnectorIdentity } from "@purin-labs/contracts";
-import { isNonBlankString, isPositiveInteger, isRecord } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
+import {
+  isNonBlankString,
+  isPositiveInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 import {
   parseCaseId,
@@ -10,7 +14,7 @@ import {
   parseSlackInstallationId,
   parseSlackOrganisationConnectionId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { parseSlackCaseEventEnvelope } from "../case-command-message";
 import type { SlackMessageEvent } from "../events";
 import type {

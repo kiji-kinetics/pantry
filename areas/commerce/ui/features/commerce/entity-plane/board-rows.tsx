@@ -3,10 +3,10 @@ import type {
   AttributeDefinitionId,
   CommerceListEntry,
   ListEntryAttributeDefinition,
-} from "@purin-labs/commerce-contracts";
-import { Select } from "@purin-labs/ui/select";
-import { StatusChip } from "@purin-labs/ui/page-components";
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
+} from "@kiji-kinetics/commerce-contracts";
+import { Select } from "@kiji-kinetics/ui/select";
+import { StatusChip } from "@kiji-kinetics/ui/page-components";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import {
   COMMERCE_VALUE_ABSENT,
   commerceAttributeLabel,

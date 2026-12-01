@@ -11,7 +11,7 @@ import {
   parseDeviceActivity,
   type CobotStation,
   type CobotTask,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   DEVICES,

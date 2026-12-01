@@ -1,14 +1,14 @@
-import { usePagePhotos } from "@purin-labs/ui/product-photos";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 import React from "react";
 import { Minus, Plus } from "lucide-react";
 import type {
   BakeBoard,
   BakeHandRecordView,
   BakeStockLevelView,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
-import { Button, EmptyState } from "@purin-labs/ui/index";
+import { Button, EmptyState } from "@kiji-kinetics/ui/index";
 import {
   bakedToday,
   bakeRowView,

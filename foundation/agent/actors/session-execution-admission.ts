@@ -1,27 +1,27 @@
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
-import { assertNever } from "@purin-labs/std";
-import type { OrganisationPlacementBindings } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { SessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { resolveActorRecoveryAdmission } from "@purin-labs/actor-runtime/actors/actor-activation";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { assertNever } from "@kiji-kinetics/std";
+import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { SessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { resolveActorRecoveryAdmission } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import type {
   EmbeddedHarnessModelRouteLease,
   HarnessNativeCodeMode,
   HarnessToolHost,
 } from "./embedded-harness";
 import { canAdmitSessionWork } from "./portal-chat-cleanup";
-import { parseSessionId } from "@purin-labs/kernel/ids";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
 import type {
   HarnessTurnLease,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { authorizeSessionTurnLease } from "./session-turn-access";
 import { preflightHarnessTurnLease } from "./agent-session-harness-authority";
 import {
   verifyWorkspaceRevisionReceipt,
   type WorkspaceRevisionStoreError,
 } from "../workspace-revision-store";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /** A receipt check whose statement also read the placement fence. */
 export type FencedWorkspaceReceiptCheck = {

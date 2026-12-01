@@ -1,6 +1,6 @@
 import React from "react";
-import { errorMessage } from "@purin-labs/std";
-import { BakeryAppearanceControl } from "@purin-labs/ui/preferences/appearance-controls";
+import { errorMessage } from "@kiji-kinetics/std";
+import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import type { RecipeFrames } from "./playback-controller";
 import { Live, LiveText, useLive } from "./live";
 import type { LiveSource } from "./live-value";

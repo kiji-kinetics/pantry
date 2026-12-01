@@ -3,13 +3,13 @@ import {
   executeCustomConnectorTransport,
   type CustomConnectorFetchNamespace,
 } from "./egress";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { type CustomConnectorOperation, type JsonValue } from "./definition";
 import type {
   CustomConnectorIdentityTestRequest,
   CustomConnectorIdentityTestResult,
 } from "./setup";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { buildCustomConnectorOperationRequest } from "./execution";
 import { executeReviewedConnectorOperation } from "./mcp";
 

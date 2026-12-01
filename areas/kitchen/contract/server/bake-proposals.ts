@@ -1,6 +1,6 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
 
 export type BakeProposalState =
   "waiting" | "open" | "approved" | "rejected" | "ended";

@@ -1,6 +1,6 @@
 import { Container } from "@cloudflare/containers";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 
 const MESSAGE_LINK_FETCH_PORT = 8080;
 
@@ -28,6 +28,6 @@ export type MessageLinkFetchEnv = {
   readonly MESSAGE_LINK_FETCH: DurableObjectNamespace<MessageLinkFetchContainer>;
 };
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env extends MessageLinkFetchEnv {}
 }

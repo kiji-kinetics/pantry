@@ -1,4 +1,4 @@
-import { bytesToHex } from "@purin-labs/std";
+import { bytesToHex } from "@kiji-kinetics/std";
 
 type SlackSignatureVerification =
   { ok: true } | { ok: false; reason: SlackSignatureFailure };

@@ -1,10 +1,10 @@
-import { organisationDatabase as organisationHandle } from "@purin-labs/kernel/database-handles";
+import { organisationDatabase as organisationHandle } from "@kiji-kinetics/kernel/database-handles";
 import {
   parseModelApiKey,
   storeOrganisationModelCredential,
-} from "@purin-labs/authority/credential-vault/index";
-import { resolveOrganisationModelRouteForSelection } from "@purin-labs/agent/models/route";
-import { readOrganisationCodexConnectionAtScope } from "@purin-labs/agent/models/codex-connection";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { resolveOrganisationModelRouteForSelection } from "@kiji-kinetics/agent/models/route";
+import { readOrganisationCodexConnectionAtScope } from "@kiji-kinetics/agent/models/codex-connection";
 import {
   seedRegionalCanvas,
   verifyRegionalCanvas,
@@ -13,19 +13,19 @@ import {
 import {
   startActorRestore,
   resumeActorRestore,
-} from "@purin-labs/actor-runtime/actors/actor-restore";
-import { prepareActorRestoreManifest } from "@purin-labs/actor-runtime/actors/actor-restore-manifest";
-import { parseRunSnapshot } from "@purin-labs/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/actor-runtime/actors/actor-restore";
+import { prepareActorRestoreManifest } from "@kiji-kinetics/actor-runtime/actors/actor-restore-manifest";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
   bakeryRunSnapshotPrefix,
   savedBakeryRunArchiveKeys,
-} from "@purin-labs/area-kitchen/server/bakery/saved-runs";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   workspaceRevisionArchiveKeys,
   verifyWorkspaceRevisionReceipt,
-} from "@purin-labs/agent/workspace-revision-store";
-import { ensureOrganisationDefaultWorkspace } from "@purin-labs/agent/data/organisation-workspace";
+} from "@kiji-kinetics/agent/workspace-revision-store";
+import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
 import {
   beginRegionalProviderRetry,
   finishRegionalProviderRetry,
@@ -40,15 +40,15 @@ import {
   regionalCallback,
   regionalQueue,
 } from "./regional-execution-support";
-import { resolveWhatsAppOrganisationCredential } from "@purin-labs/area-inbox/server/whatsapp/credential";
+import { resolveWhatsAppOrganisationCredential } from "@kiji-kinetics/area-inbox/server/whatsapp/credential";
 import { env, exports } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import {
   bootstrapOrganisation,
   upsertUser,
-} from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   startActorRelocation,
   abandonActorRelocation,
@@ -57,41 +57,41 @@ import {
   readRetainedActorRelocationExports,
   type ActorRelocationId,
   type RetainedActorRelocationExport,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   loadActorExport,
   restoreReferencedR2Objects,
   type ActorExportR2Object,
-} from "@purin-labs/actor-runtime/actors/actor-export";
-import { publishOrganisationPlacementMove } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+} from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import { publishOrganisationPlacementMove } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   readOrganisationPlacementMove,
   readPlacementByEpoch,
   parseOrganisationPlacementMoveTarget,
-} from "@purin-labs/tenancy/data/organisation-placement";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   actorStubForRegistryEntry,
   requireActiveSessionActor,
   requireActiveOrganisationActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { parseSessionId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
 import {
   listPlacementActorRegistryEntries,
   beginActorExport,
   retireActorRegistryEntry,
   type ActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import { OrganisationDO } from "../../src/actors/organisation";
 import {
   regionalCopyTables,
   countRegionalOrganisationRows,
-} from "@purin-labs/actor-runtime/data/organisation-regional-copy";
-import type { ActorImportRequest } from "@purin-labs/actor-runtime/actors/actor-export";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/actor-runtime/data/organisation-regional-copy";
+import type { ActorImportRequest } from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 
 it(

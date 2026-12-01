@@ -1,5 +1,5 @@
-import type { VoiceGrantClaims } from "@purin-labs/control-api";
-import { encodeBase64Url } from "@purin-labs/std";
+import type { VoiceGrantClaims } from "@kiji-kinetics/control-api";
+import { encodeBase64Url } from "@kiji-kinetics/std";
 
 const textEncoder = new TextEncoder();
 

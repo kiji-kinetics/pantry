@@ -1,4 +1,4 @@
-import { compareCodePoints } from "@purin-labs/std";
+import { compareCodePoints } from "@kiji-kinetics/std";
 import type { ArrivalSourceId } from "../../identity.ts";
 import type { CompiledScenario } from "../../scenario.ts";
 import type { RunState } from "../../state.ts";

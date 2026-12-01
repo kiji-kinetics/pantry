@@ -2,15 +2,15 @@
 // requests (Plan 81 slice 6). The proposal freezes what the card shows in the
 // action path, so an approval signs that exact change. Commerce checks the
 // revisions at commit.
-import { isRecord } from "@purin-labs/std";
-import type { Quantity } from "@purin-labs/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { Result } from "@purin-labs/kernel/result";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   StockOperation,
   StockOperationAction,
-} from "@purin-labs/area-commerce-contract/server/stock-operations";
+} from "@kiji-kinetics/area-commerce-contract/server/stock-operations";
 
 /** A refusal that the agent can act on, returned as the tool's words. */
 export class StockActionRequestError extends ToolRequestError {}

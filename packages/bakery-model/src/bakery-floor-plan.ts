@@ -1,5 +1,5 @@
-import { hasExactKeys, isRecord } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { identifier, label } from "./bakery-surface-text.ts";
 
 // The floor plan of the Kitchen surface: the equipment and the openings of

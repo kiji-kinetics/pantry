@@ -1,4 +1,4 @@
-import type { ConversationSubjectReads } from "@purin-labs/authority/access-control/subject-reads";
+import type { ConversationSubjectReads } from "@kiji-kinetics/authority/access-control/subject-reads";
 
 // The Slack channels of an Organisation as conversation subjects of an
 // access decision (Refactor 17). The Worker registers them

@@ -8,9 +8,9 @@ import type {
   CommerceEntityPlaneError,
   ListEntryAttributeValue,
   PurchaseRequestStatus,
-} from "@purin-labs/commerce-contracts";
-import { commerceTransition } from "@purin-labs/commerce-contracts";
-import { parseAttributeDefinitionId } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
+import { parseAttributeDefinitionId } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../../database.ts";
 

@@ -1,17 +1,17 @@
 import React from "react";
 import { toast } from "sonner";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   MutationLedger,
   type OrganisationMutation,
-} from "@purin-labs/control/portal/mutation-state";
+} from "@kiji-kinetics/control/portal/mutation-state";
 import {
   editEmailReply as editReplyBody,
   reloadEmailReplyDraft,
   saveEmailReplyDraft,
-} from "@purin-labs/area-inbox-contract/ui/features/email-review/api";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/api";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   saveInferenceSelection,
   selectSignedInAccount,
@@ -58,8 +58,8 @@ import {
   readControlRole,
   readCuePresetId,
 } from "./settings-support";
-import type { CredentialActionOutcome, IntegrationsCommand, IntegrationsPageActions, IntegrationsRouteData, IntegrationsRouteMutationContext, IntegrationsRouteProps, PendingProviderConnection, ProviderConnectionCommand, SettingsConfirmTimer, SettingsMutationFeedback, SettingsRouteContent, WorkspaceSettingsCommand, WorkspaceSettingsPageActions, WorkspaceSettingsRouteData, WorkspaceSettingsRouteMutationContext } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { IntegrationAccount } from "@purin-labs/control-api/portal/settings";
+import type { CredentialActionOutcome, IntegrationsCommand, IntegrationsPageActions, IntegrationsRouteData, IntegrationsRouteMutationContext, IntegrationsRouteProps, PendingProviderConnection, ProviderConnectionCommand, SettingsConfirmTimer, SettingsMutationFeedback, SettingsRouteContent, WorkspaceSettingsCommand, WorkspaceSettingsPageActions, WorkspaceSettingsRouteData, WorkspaceSettingsRouteMutationContext } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
 
 export function createIntegrationsPageActions(
   context: IntegrationsRouteMutationContext,
@@ -85,7 +85,7 @@ export function createIntegrationsPageActions(
       context,
       { kind: "provision_commerce" },
       { kind: "provision_commerce" },
-      "Purin Checkout is ready.",
+      "Kiji Checkout is ready.",
     ),
     publishExportCoordination: runIntegrationsCommand.bind(
       null,

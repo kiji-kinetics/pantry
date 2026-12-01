@@ -8,7 +8,7 @@ import {
   type CommerceBuyerOrderV1,
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceFetch,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   collectAndReconcilePayment,
@@ -16,8 +16,8 @@ import {
   replayAndReconcilePayment,
   type PunterPaymentSessionIdentity,
 } from "./payment.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 type PunterMoney = Readonly<{ amountMinor: number; currency: string }>;
 type PlacedPayment = VariantBy<

@@ -1,5 +1,5 @@
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, textLimit } from "@purin-labs/contract-schema";
+import { NonNegativeInteger, textLimit } from "@kiji-kinetics/contract-schema";
 
 import { shortText, sourceKey, strict } from "./device-shapes.ts";
 

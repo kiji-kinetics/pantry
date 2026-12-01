@@ -9,11 +9,11 @@ import type {
   CommercePluginFieldV1,
   CommercePluginHandlerV1,
   PublishMenuCommand,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
-import type { SiteOriginsChangeDetails } from "@purin-labs/control-api/portal/site-origins-change";
-import type { WebhookChangeDetails } from "@purin-labs/control-api/portal/webhook-change";
-import type { CheckoutPaymentMethodRoute } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { SiteOriginsChangeDetails } from "@kiji-kinetics/control-api/portal/site-origins-change";
+import type { WebhookChangeDetails } from "@kiji-kinetics/control-api/portal/webhook-change";
+import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
 
 export type MerchantPluginSettingKind =
   "integer" | "text" | "boolean" | "text_list";

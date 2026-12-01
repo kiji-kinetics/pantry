@@ -1,14 +1,14 @@
 import React from "react";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
   controlSecretMutation,
-} from "@purin-labs/control/portal/control-client";
-import { Button, ConfirmInPlace, useNow } from "@purin-labs/ui/index";
-import { StatusChip } from "@purin-labs/ui/page-components";
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
+} from "@kiji-kinetics/control/portal/control-client";
+import { Button, ConfirmInPlace, useNow } from "@kiji-kinetics/ui/index";
+import { StatusChip } from "@kiji-kinetics/ui/page-components";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import { openAuthorizationPopup } from "./authorization-popup";
 import {
   parseClaudeAuthorization,
@@ -16,8 +16,8 @@ import {
   type ClaudeConnection,
   type ClaudeAuthorization,
   type ClaudeConnectionView,
-} from "@purin-labs/control-api";
-import { parseConnection } from "@purin-labs/control-api/portal/claude-connection";
+} from "@kiji-kinetics/control-api";
+import { parseConnection } from "@kiji-kinetics/control-api/portal/claude-connection";
 
 export type ClaudeConnectionState =
   | Readonly<{ kind: "loading" }>

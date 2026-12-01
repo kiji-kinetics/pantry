@@ -1335,7 +1335,7 @@ class GantrySceneBuilder:
 
     for_gauntlet = bool(self.cfg.for_gauntlet)
     spec = mujoco.MjSpec()
-    spec.modelname = 'purin_pantry_bakery_workcell'
+    spec.modelname = 'kiji_pantry_bakery_workcell'
     spec.compiler.degree = False
     spec.compiler.autolimits = True
     spec.option.timestep = 0.002

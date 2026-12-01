@@ -1,11 +1,11 @@
-import { organisationDatabase as organisationHandle } from "@purin-labs/kernel/database-handles";
+import { organisationDatabase as organisationHandle } from "@kiji-kinetics/kernel/database-handles";
 import {
   startVaultRootRotation,
   runVaultRootRotationStep,
   parseVaultRootRotationId,
   parseVaultRotationBatchLimit,
   vaultRootVersionRemovalStatus,
-} from "@purin-labs/authority/credential-vault/root-rotation";
+} from "@kiji-kinetics/authority/credential-vault/root-rotation";
 import { env } from "cloudflare:workers";
 import {
   createExecutionContext,
@@ -16,27 +16,27 @@ import gateway from "../../src/integration-gateway";
 import {
   issueControlSession,
   revokeControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { runAgentOperation } from "@purin-labs/conversation/data/agent-operation-runner";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operation-runner";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   registerWhatsAppPhoneNumberAccount,
   selectWhatsAppPhoneNumberAccount,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
 import {
   parseE164PhoneNumber,
   parseMetaBusinessPortfolioId,
   parseWhatsAppBusinessAccountId,
   parseWhatsAppPhoneNumberId,
-} from "@purin-labs/connections/whatsapp/identifiers";
-import { resolveWhatsAppOrganisationCredential } from "@purin-labs/area-inbox/server/whatsapp/credential";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
+import { resolveWhatsAppOrganisationCredential } from "@kiji-kinetics/area-inbox/server/whatsapp/credential";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 const PHONE = "510000000000055";
 const WABA = "410000000000055";

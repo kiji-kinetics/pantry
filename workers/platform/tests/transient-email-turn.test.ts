@@ -3,12 +3,12 @@ import type {
   EmbeddedHarnessModelUsage,
   HarnessTurnLease,
   TurnIdentity,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   createCancellableTask,
   type CancellableTask,
   type TaskCancellationReason,
-} from "@purin-labs/async-control/cancellable-task";
+} from "@kiji-kinetics/async-control/cancellable-task";
 import { describe, expect, it } from "vitest";
 
 import type {
@@ -24,15 +24,15 @@ import type {
   EmbeddedHarnessTurnError,
   EmbeddedHarnessTurnResult,
   EmbeddedHarnessUserInput,
-} from "@purin-labs/agent/actors/embedded-harness";
+} from "@kiji-kinetics/agent/actors/embedded-harness";
 import {
   createTransientHarnessSinks,
   runTransientEmailTurn,
   type TransientEmailTeardownOutcome,
-} from "@purin-labs/area-inbox/server/actors/inbox-turns/transient-email-turn";
-import { piToolRules } from "@purin-labs/agent/actors/pi-tool-replay";
+} from "@kiji-kinetics/area-inbox/server/actors/inbox-turns/transient-email-turn";
+import { piToolRules } from "@kiji-kinetics/agent/actors/pi-tool-replay";
 import { TOOL_REGISTRY } from "../src/agent-tools/registry";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 const NOW = 1_784_016_325_277;
 

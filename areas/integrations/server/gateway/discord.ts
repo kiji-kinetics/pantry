@@ -1,8 +1,8 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readStringField,
   readOrganisationIdField,
-} from "@purin-labs/contracts/boundary";
+} from "@kiji-kinetics/contracts/boundary";
 import {
   parseDiscordApplicationId,
   parseDiscordGuildId,
@@ -17,24 +17,24 @@ import {
   verifyDiscordInteractionSignature,
   type DiscordInteractionError,
 } from "./discord-interactions";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
   readJsonObject,
-} from "@purin-labs/kernel/http";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/http";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseVaultHandle,
   resolveDiscordInteractionVerificationCredential,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { assertNever } from "@purin-labs/std";
-import { fieldErrorResponse, isAuthorizedOrganisationAdminRequest, isLocalDebugRequest, jsonBodyErrorResponse, parseOrganisationPath } from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { assertNever } from "@kiji-kinetics/std";
+import { fieldErrorResponse, isAuthorizedOrganisationAdminRequest, isLocalDebugRequest, jsonBodyErrorResponse, parseOrganisationPath } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleConfigureDiscordInteraction(
   request: Request,
@@ -299,7 +299,7 @@ function discordInteractionErrorResponse(
         400,
       );
     case "discord_command_unsupported":
-      return discordEphemeralResponse("This Purin Pantry command is unsupported.");
+      return discordEphemeralResponse("This Kiji Pantry command is unsupported.");
     default:
       return assertNever(error);
   }

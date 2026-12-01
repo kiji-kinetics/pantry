@@ -1,6 +1,6 @@
 import React from "react";
-import { Select } from "@purin-labs/ui/select";
-import { Switch } from "@purin-labs/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
+import { Switch } from "@kiji-kinetics/ui/index";
 import {
   MENU_BOARD_ITEM_ROWS,
   MENU_BOARD_STYLE_PRESETS,
@@ -13,7 +13,7 @@ import {
   type MenuBoardItemRow,
   type MenuBoardStyle,
   type MenuBoardTypeRatio,
-} from "@purin-labs/menu-board-crdt/board";
+} from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuBoardClient } from "./board-client";
 import { boardColors } from "./board-view";
 import "./board-style-panel.css";

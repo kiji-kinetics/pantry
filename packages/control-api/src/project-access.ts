@@ -3,7 +3,7 @@ import {
   hasExactKeys,
   isNonNegativeInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { isUserId, type ProjectId, type UserId } from "./ids.ts";
 
 export type ProjectRole = "owner" | "editor" | "viewer";

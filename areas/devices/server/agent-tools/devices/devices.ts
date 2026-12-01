@@ -1,13 +1,13 @@
-import { textLimit } from "@purin-labs/contract-schema";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type {
   DevicePauseRequest,
   DeviceProposeRequest,
 } from "./services";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineDeviceTool } from "./services";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 
 export const deviceRead = defineDeviceTool({
   name: "device_read",

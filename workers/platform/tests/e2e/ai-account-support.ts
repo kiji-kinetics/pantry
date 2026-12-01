@@ -1,8 +1,8 @@
 import { exports } from "cloudflare:workers";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { commerceHeaders } from "./commerce-support";
 
 /**

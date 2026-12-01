@@ -1,19 +1,19 @@
 import * as Views from "./workspace-views";
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import { SegmentedControl } from "./docks/shared";
 import { PRODUCTION_SCENARIO_PICKER, ScenarioPicker } from "./scenario-picker";
 import type { BatchWaitSummary } from "./production-workspace-helpers";
 import { OvenRouteAuthor } from "../production-run/oven-route-author";
 import React from "react";
-import { productionMaterialAt } from "@purin-labs/production-simulation/recipes/bakery/production-material";
-import type { Settings } from "@purin-labs/bakery-model/bakery";
+import { productionMaterialAt } from "@kiji-kinetics/production-simulation/recipes/bakery/production-material";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
 import {
   productionAssignmentId,
   productionTaskChoices,
   type ProductionTaskChoice,
   type ProductionManualTask,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
-import type { ProductionWorkcell } from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import type { ProductionWorkcell } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import {
   describe,
   humanResource,
@@ -23,11 +23,11 @@ import {
   type Run,
   type Interval,
   type Batch,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { TimelineTrack, WorkerTimelineTrack } from "./timeline";
-import { selectionContext } from "@purin-labs/production-simulation/simulator/selection";
+import { selectionContext } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { ProductionReady as Ready } from "./production-session";
-import { coldCell } from "@purin-labs/production-simulation/recipes/bakery/workcell-instances";
+import { coldCell } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import {
   ANY_BAKER,
   FINANCIER_PRESETS,

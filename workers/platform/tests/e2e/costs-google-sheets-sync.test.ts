@@ -12,19 +12,19 @@ import { expect, it } from "vitest";
 import {
   parseCostsOverview,
   parseCostsSheetWriteResult,
-} from "@purin-labs/kitchen-control-api";
-import { COSTS_GOOGLE_SHEET_TABS } from "@purin-labs/area-kitchen/server/costs-google-sheets/workbook";
+} from "@kiji-kinetics/kitchen-control-api";
+import { COSTS_GOOGLE_SHEET_TABS } from "@kiji-kinetics/area-kitchen/server/costs-google-sheets/workbook";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   CommerceEntityPlaneClient,
   configurePatisserieMenu,
-} from "@purin-labs/commerce-client";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   FORECAST_DEMAND_CURVE_CELL_KEY,
   FORECAST_OPENING_CASH_CELL_KEY,
@@ -33,7 +33,7 @@ import {
   productDayCellKey,
   productPriceCellKey,
   supplyFieldCellKey,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   chatDirect,
@@ -65,7 +65,7 @@ const SHEET_IDS: Readonly<Record<string, number>> = {
   Forecast_12w: 105,
 };
 
-function makeSheetMeta(title = "Purin Pantry — Financial Projections") {
+function makeSheetMeta(title = "Kiji Pantry — Financial Projections") {
   return {
     spreadsheetId: SPREADSHEET_ID,
     spreadsheetUrl: SPREADSHEET_URL,
@@ -84,7 +84,7 @@ const COSTS_READ_ARGS = {
   includedTaxBps: null,
   applyBulkTiers: null,
 };
-const STOPPED = "Purin Pantry stopped this step";
+const STOPPED = "Kiji Pantry stopped this step";
 
 type AgentJourney = {
   readonly outputs: Record<string, string[]>;

@@ -1,4 +1,4 @@
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseE164PhoneNumber,
   parseWhatsAppBusinessAccountId,
@@ -10,8 +10,8 @@ import {
   type WhatsAppCustomerId,
   type WhatsAppMessageId,
   type WhatsAppPhoneNumberId,
-} from "@purin-labs/connections/whatsapp/identifiers";
-import { bytesToHex, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
+import { bytesToHex, isRecord } from "@kiji-kinetics/std";
 
 /**
  * The Meta Cloud API webhook boundary. Raw provider JSON is parsed exactly

@@ -1,13 +1,13 @@
-import { errorMessage } from "@purin-labs/std";
+import { errorMessage } from "@kiji-kinetics/std";
 
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Env } from "@purin-labs/kernel/env";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   type CaseId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 
 /**
  * Tells a Case that the ledger decided the action that it may wait on

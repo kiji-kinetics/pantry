@@ -1,6 +1,6 @@
 # BRN-01 — Brain
 
-Brain is the area of Purin Pantry where people see and decide what the Sous Chef agents
+Brain is the area of Kiji Pantry where people see and decide what the Sous Chef agents
 learn. It has three parts. Memory keeps scoped, evidenced facts and preferences that a
 person accepted. Evals test a mailbox agent on reviewed synthetic scenarios, with and
 without a candidate Memory. Case execution shows the recorded work of one Case as a
@@ -274,7 +274,7 @@ records one Memory outcome.
   is gone from both baselines.
 - Contracts in `packages/control-api/src/`: `memory.ts`, `evals.ts`,
   `case-execution.ts`, `case-timeline.ts` and `brain.ts` (`BrainSummary`). They are
-  TypeScript types with hand-written parsers on the `@purin-labs/std` guards, not
+  TypeScript types with hand-written parsers on the `@kiji-kinetics/std` guards, not
   TypeBox schemas.
 - Public files of the area (`scripts/layers.json`): `memory/contract/`,
   `evals/contract/`, `evals/scorer.ts`, `areas/brain/contract/ui/execution-client.ts`,

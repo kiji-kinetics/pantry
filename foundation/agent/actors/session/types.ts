@@ -1,8 +1,8 @@
 import type { EmbeddedHarnessAdapterError } from "../embedded-harness-adapter";
 import type { SteeringRequester } from "../harness-steering";
-import type { Outcome } from "@purin-labs/contracts";
+import type { Outcome } from "@kiji-kinetics/contracts";
 import type { HarnessTurnContinuation } from "../agent-session-continuation";
-import type { LiveRequestAuthorityValidationError } from "@purin-labs/authority/request-authority/index";
+import type { LiveRequestAuthorityValidationError } from "@kiji-kinetics/authority/request-authority/index";
 import type {
   AcceptedHarnessEventCursor,
   UserMessage,
@@ -10,12 +10,12 @@ import type {
   HarnessCheckpointRecord,
   SessionBudgetUsage,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   RequestId,
   SessionId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import type { WorkspaceRevisionStoreError } from "../../workspace-revision-store";
 import type {
   SessionCutoverInspectionError,
@@ -51,8 +51,8 @@ import type { CanonicalTextTurnStartError } from "../agent-session-turn-start";
 import type {
   CaseConversationSinkRefusal,
   SerializedFlowBinding,
-} from "@purin-labs/authority/policy/index";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The fields that every transient turn gives to the harness: the identity of
@@ -68,7 +68,7 @@ export type TransientHarnessTurnInput = {
   readonly contentDigest: string;
   readonly workspaceRevision: string;
   readonly contextBundleDigest: string;
-  readonly requestAuthority: import("@purin-labs/contracts").RequestAuthority;
+  readonly requestAuthority: import("@kiji-kinetics/contracts").RequestAuthority;
   readonly authorityPartitionDigest: string;
   readonly harnessInstructions: string;
   readonly turnPrompt: string;

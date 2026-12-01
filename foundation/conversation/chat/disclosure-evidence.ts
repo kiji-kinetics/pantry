@@ -1,25 +1,25 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   ProjectId,
   UserId,
   ProjectAccessCommand,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   canonicalJson,
   sha256Hex,
   hasExactKeys,
   isRecord,
   isNonNegativeInteger,
-} from "@purin-labs/std";
-import { isConversationId, isUserId } from "@purin-labs/control-api";
+} from "@kiji-kinetics/std";
+import { isConversationId, isUserId } from "@kiji-kinetics/control-api";
 import type { ConversationScope } from "./store";
 import { authorizeProject, listProjectMembers } from "../projects/access";
-import { listOrganisationMembers } from "@purin-labs/tenancy/data/control-plane";
+import { listOrganisationMembers } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readProject } from "../projects/records";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import { authorizeConversation } from "./conversation-access";
-import type { ConversationId } from "@purin-labs/control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 import type { ConversationSharingCommand } from "./conversation-sharing";
 
 export class ProjectAudienceProposal {
@@ -290,7 +290,7 @@ export async function readDisclosureState(
   };
 }
 function grantRevision(
-  grant: import("@purin-labs/authority/authorization/access-grants/types").AccessGrant,
+  grant: import("@kiji-kinetics/authority/authorization/access-grants/types").AccessGrant,
 ): DisclosureState["grants"][number] {
   if (grant.lifecycle.kind !== "active")
     throw new Error("disclosure_grant_inactive");

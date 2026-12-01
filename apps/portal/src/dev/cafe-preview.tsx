@@ -1,17 +1,17 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
-import type { WorkspaceDetailPage } from "@purin-labs/ui/route";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
+import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
+import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
 // The pages come through page-code, as the Portal loads them.
 import {
   MenuDraftRoute,
   OrderQueueRoute,
   RegisterRoute,
   TerminalOperationsPanel,
-} from "@purin-labs/surface-portal/ui/page-code";
+} from "@kiji-kinetics/surface-portal/ui/page-code";
 import {
   CAFE_MENU,
   PREVIEW_MENU,
@@ -181,7 +181,7 @@ function facts(): unknown {
         availability: item.soldOut ? "unavailable" : "available",
         image: previewPhoto(item),
       })),
-      orderUrl: "https://kissa-purin.order.kiji.sh/",
+      orderUrl: "https://kissa-kiji.order.kiji.sh/",
     },
   };
 }
@@ -200,9 +200,9 @@ function menuPublication(): unknown {
     ],
     published: { revision: 5, entries: 8 },
     hours: null,
-    shopUrl: "https://kissa-purin.order.kiji.sh/",
+    shopUrl: "https://kissa-kiji.order.kiji.sh/",
     shopName: {
-      name: "kissa-purin",
+      name: "kissa-kiji",
       prefix: "https://",
       suffix: ".order.kiji.sh",
     },
@@ -612,7 +612,7 @@ function CafePage(): React.ReactNode {
       }}
       organisation={{
         organisationHandle: "kissa",
-        name: "Kissa Purin",
+        name: "Kissa Kiji",
         choices: [],
       }}
       workspace={{

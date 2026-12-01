@@ -1,7 +1,7 @@
 import React from "react";
-import type { BakeHandRecordView } from "@purin-labs/kitchen-control-api";
+import type { BakeHandRecordView } from "@kiji-kinetics/kitchen-control-api";
 
-import { useMutation } from "@purin-labs/ui/index";
+import { useMutation } from "@kiji-kinetics/ui/index";
 import { newestRecords, type HandBakeWrite } from "./hand-bake-rows";
 import { endIsUnknown, refusalText, saveHandBake } from "./requests";
 

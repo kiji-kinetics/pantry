@@ -7,7 +7,7 @@ import type {
   MerchantRevision,
   CommerceMutationReceiptV1,
   CommerceEntityPlaneObservationV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceAggregateObservationV1,
   CommerceObservationV1,
@@ -19,7 +19,7 @@ import type {
   CommerceEntityPlaneCommandRequest,
   CommerceEntityPlaneSystemExtensionResponse,
 } from "./parsers.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 declare const snapshotRevision: CommerceSnapshotRevision;
 declare const merchantRevision: MerchantRevision;

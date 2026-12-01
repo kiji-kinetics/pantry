@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { Inbox } from "lucide-react";
 import {
@@ -7,8 +7,8 @@ import {
   type Project,
   type ProjectCaseEntry,
   type ProjectId,
-} from "@purin-labs/control-api";
-import { assertNever, errorMessage } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever, errorMessage } from "@kiji-kinetics/std";
 import { moveCaseToProject, readProjectCases } from "./api";
 
 type Props = Readonly<{

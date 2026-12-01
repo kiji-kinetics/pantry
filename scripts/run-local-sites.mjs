@@ -28,7 +28,7 @@ const sites = runLocalProcesses(
       command: "pnpm",
       args: [
         "--filter",
-        "@purin-labs/storefront",
+        "@kiji-kinetics/storefront",
         "dev",
         "--host",
         "127.0.0.1",
@@ -45,7 +45,7 @@ const sites = runLocalProcesses(
       command: "pnpm",
       args: [
         "--filter",
-        "@purin-labs/portal",
+        "@kiji-kinetics/portal",
         "dev",
         "--host",
         "127.0.0.1",

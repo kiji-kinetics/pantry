@@ -4,16 +4,16 @@ import type {
   AgentDocumentRevision,
   AgentOperationKind,
   AgentRevisionTarget,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { Button } from "@purin-labs/ui/index";
-import { formatAbsoluteTime } from "@purin-labs/ui/formatting";
-import { Notice, RecoverableError } from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { Button } from "@kiji-kinetics/ui/index";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
+import { Notice, RecoverableError } from "@kiji-kinetics/ui/page-components";
 import {
   MutationFeedback,
   type AgentOperationMutationState,
   type AgentOperationSubmitter,
-} from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type AgentRevisionLoader = (
   target: AgentRevisionTarget,

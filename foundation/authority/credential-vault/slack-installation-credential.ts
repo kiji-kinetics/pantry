@@ -15,18 +15,18 @@
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseOrganisationId,
   parseSlackInstallationId,
   type OrganisationId,
   type SlackInstallationId,
-} from "@purin-labs/kernel/ids";
-import { organisationLifecycleParts } from "@purin-labs/tenancy/data/organisation-lifecycle-port";
+} from "@kiji-kinetics/kernel/ids";
+import { organisationLifecycleParts } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 import { parseVaultHandle } from "./domain";
 import type { CredentialVaultBindings } from "./keyring";
 import {

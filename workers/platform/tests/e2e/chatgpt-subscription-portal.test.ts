@@ -1,8 +1,8 @@
 import { exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   chat,
   preparePortalChatJourney,
@@ -60,7 +60,7 @@ async function portalSignInJourney(test: TestContext): Promise<void> {
   );
   expect(Object.fromEntries(authorize.searchParams.entries())).toMatchObject({
     client_id: "dynamic_agent_client",
-    agent_name_hint: "Purin Sous Chef",
+    agent_name_hint: "Kiji Sous Chef",
     redirect_uri: "http://127.0.0.1:1455/auth/callback",
     resource: "https://api.openai.com/v1",
     code_challenge_method: "S256",

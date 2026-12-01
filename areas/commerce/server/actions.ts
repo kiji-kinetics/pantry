@@ -1,36 +1,36 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveActiveCaseActor, resolveActiveCaseActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { ActionLedgerEntry } from "@purin-labs/authority/actors/action-ledger";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveActiveCaseActor, resolveActiveCaseActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { ActionLedgerEntry } from "@kiji-kinetics/authority/actors/action-ledger";
 import type { OrganisationCommerce } from "./actors/organisation/organisation-commerce";
-import type { MerchantActionRejectionEvidence } from "@purin-labs/authority/approval-authentication";
+import type { MerchantActionRejectionEvidence } from "@kiji-kinetics/authority/approval-authentication";
 import { isEngineAction } from "./engine-action";
 import { commerceActionProjectionTarget, parseCommerceActionPath, parseCommerceEntityPlaneActionPath, type CommerceEntityPlaneActionPath } from "./action-model";
-import { parseCommerceProviderReceipt } from "@purin-labs/area-commerce-contract/server/provider-receipts";
+import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
 import type {
   CommerceActionError,
   CommerceActionPath,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { executeCommerceEntityPlaneAction, type CommerceEntityPlaneExecutionOutcome } from "./entity-plane/execution";
 import { admitCommerceCapability } from "./data/commerce-capability-activation";
 import { admitCommerceActionCapability, executeCommerceProviderAction, reconcileCommerceProviderAction, validateCommerceActionAuthorityBeforeExecution } from "./provider-execution";
-import type { CommerceProviderExecutionError } from "@purin-labs/area-commerce-contract/server/commerce-provider";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import type { CommerceProviderExecutionError } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { deliverCommerceCaseOutput } from "./case-commerce-delivery";
 import { commerceApprovalCardTexts } from "./contract/approval-card-texts";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import type { CommerceActionFollowUp } from "@purin-labs/commerce-control-api";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { CommerceActionFollowUp } from "@kiji-kinetics/commerce-control-api";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import type {
   CommerceCaseOutcomeResult,
   DeliverCommerceOutcomeInput,
-} from "@purin-labs/area-commerce-contract/server/action-approvals";
+} from "@kiji-kinetics/area-commerce-contract/server/action-approvals";
 
 /** The finished outcome of a commerce action: the body that the caller records. */
 type CommerceActionDone = Readonly<{ body: Record<string, unknown> }>;

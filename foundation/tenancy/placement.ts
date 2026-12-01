@@ -1,5 +1,5 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { isRecord } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isRecord } from "@kiji-kinetics/std";
 
 declare const placementCellIdBrand: unique symbol;
 declare const placementEpochBrand: unique symbol;

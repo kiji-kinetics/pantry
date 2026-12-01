@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/ui",
+  "name": "@kiji-kinetics/ui",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -38,11 +38,11 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
-    "@purin-labs/contracts": "workspace:*",
-    "@purin-labs/control": "workspace:*",
-    "@purin-labs/control-api": "workspace:*",
-    "@purin-labs/std": "workspace:*",
-    "@purin-labs/type-utils": "workspace:*",
+    "@kiji-kinetics/contracts": "workspace:*",
+    "@kiji-kinetics/control": "workspace:*",
+    "@kiji-kinetics/control-api": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*",
     "@radix-ui/react-dropdown-menu": "^2.1.24",
     "@visx/axis": "4.0.0",
     "@visx/curve": "4.0.0",

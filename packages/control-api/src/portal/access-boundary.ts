@@ -3,15 +3,15 @@ import type {
   AccessGrantLifecycle,
   CapabilityMode,
   CapabilityPolicyProvenance,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   decodeAccessGrantLifecycle,
   decodeCapabilityDefinition,
-} from "@purin-labs/contracts/browser-validators";
+} from "@kiji-kinetics/contracts/browser-validators";
 import type {
   AccessDecodeError,
   AccessDecodeResult,
-} from "@purin-labs/contracts/browser-validators";
+} from "@kiji-kinetics/contracts/browser-validators";
 
 import type {
   AccessBoundaryName,
@@ -27,14 +27,14 @@ import type {
   AccessOptionsPage,
   AccessRequesterRole,
 } from "./access-models.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type { AccessControlAvailability } from "../index.ts";
 
 type JsonRecord = Record<string, unknown>;

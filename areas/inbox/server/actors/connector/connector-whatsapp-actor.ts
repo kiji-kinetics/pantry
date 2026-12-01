@@ -1,16 +1,16 @@
-import { admitNamedConnector } from "@purin-labs/conversation/actors/connector/module-admission";
-import type { ConnectorModuleHost } from "@purin-labs/conversation/actors/connector/channel-adapter";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { admitActorRecovery } from "@purin-labs/actor-runtime/actors/actor-activation";
+import { admitNamedConnector } from "@kiji-kinetics/conversation/actors/connector/module-admission";
+import type { ConnectorModuleHost } from "@kiji-kinetics/conversation/actors/connector/channel-adapter";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import { readWhatsAppIngressPolicy } from "../../data/whatsapp";
 import {
   newRequestId,
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   activateWhatsAppRuntime,
   claimDueWhatsAppCase,
@@ -38,7 +38,7 @@ import { fenceAbandonedWhatsAppSends } from "../connector-whatsapp-proposal";
 import type {
   ChannelAdapter,
   ChannelAlarmSteps,
-} from "@purin-labs/conversation/actors/connector/channel-adapter";
+} from "@kiji-kinetics/conversation/actors/connector/channel-adapter";
 import {
   acceptWhatsAppEvent,
   closeWhatsAppSupportCase,
@@ -70,9 +70,9 @@ import type {
   WhatsAppDispatchOutcome,
   WhatsAppProposalPreviewOutcome,
 } from "../connector-whatsapp-proposal";
-import { ensureConnectorIdentity } from "@purin-labs/conversation/actors/connector/ingress-parsers";
-import { invalid } from "@purin-labs/conversation/actors/connector/support";
-import { type ConnectorResult } from "@purin-labs/conversation/actors/connector/types";
+import { ensureConnectorIdentity } from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
+import { invalid } from "@kiji-kinetics/conversation/actors/connector/support";
+import { type ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 import {
   parseWhatsAppActivationRequest,
   parseWhatsAppCaseRequest,

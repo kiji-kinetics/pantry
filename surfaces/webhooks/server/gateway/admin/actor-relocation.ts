@@ -2,18 +2,18 @@ import {
   parseRelocationMailReceipt,
   reconcileActorRelocationMailReceipt,
   type RelocationMailReceipt,
-} from "@purin-labs/surface-email/server/actors/actor-relocation-mail";
-import { parseCommerceProviderReceipt } from "@purin-labs/area-commerce-contract/server/provider-receipts";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
+} from "@kiji-kinetics/surface-email/server/actors/actor-relocation-mail";
+import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import {
   readStringField,
   readOrganisationIdField,
-} from "@purin-labs/contracts/boundary";
+} from "@kiji-kinetics/contracts/boundary";
 import {
   parseOrganisationPlacementMoveTarget,
   type OrganisationPlacementMoveTarget,
-} from "@purin-labs/tenancy/data/organisation-placement";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   inspectActorRelocation,
   parseActorRelocationId,
@@ -24,12 +24,12 @@ import {
   startActorRelocation,
   type ActorRelocationError,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   parseActorRestoreManifest,
   prepareActorRestoreManifest,
   type ActorRestoreManifest,
-} from "@purin-labs/actor-runtime/actors/actor-restore-manifest";
+} from "@kiji-kinetics/actor-runtime/actors/actor-restore-manifest";
 import {
   abandonActorRestore,
   inspectActorRestore,
@@ -38,7 +38,7 @@ import {
   startActorRestore,
   type ActorRestoreError,
   type ActorRestoreId,
-} from "@purin-labs/actor-runtime/actors/actor-restore";
+} from "@kiji-kinetics/actor-runtime/actors/actor-restore";
 import {
   errorResponse,
   jsonResponse,
@@ -46,11 +46,11 @@ import {
   notFound,
   readJsonObject,
   type JsonObject,
-} from "@purin-labs/kernel/http";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertNever } from "@purin-labs/std";
-import { isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/kernel/http";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
+import { isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 type ActorRelocationAdminRequest =
   | {

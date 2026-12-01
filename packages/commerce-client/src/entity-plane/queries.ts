@@ -3,13 +3,13 @@ import type {
   CommerceEntityPlaneCapabilityMetadataRequest,
   CommerceEntityPlaneCapabilityMetadataResponse,
   CommerceEntityPlaneRelationshipTraversalStepRequest,
-} from "@purin-labs/commerce-contracts/entity-plane-queries";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-queries";
 export type {
   CommerceEntityPlaneQueryRequest,
   CommerceEntityPlaneCapabilityMetadataRequest,
   CommerceEntityPlaneCapabilityMetadataResponse,
   CommerceEntityPlaneRelationshipTraversalStepRequest,
-} from "@purin-labs/commerce-contracts/entity-plane-queries";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-queries";
 import type {
   CommerceCursor,
   CommerceCursorPayload,
@@ -17,13 +17,13 @@ import type {
   CommerceGraphQueryPlanRequest,
   CommerceQueryPlanOutcome,
   PublishedCommerceSelector,
-} from "@purin-labs/commerce-contracts";
-import { parsePublishedCommerceSelector as parseSelectorContract } from "@purin-labs/commerce-contracts/graph-query";
+} from "@kiji-kinetics/commerce-contracts";
+import { parsePublishedCommerceSelector as parseSelectorContract } from "@kiji-kinetics/commerce-contracts/graph-query";
 import { decodeRecord } from "./record-decoding.ts";
-import * as queryContracts from "@purin-labs/commerce-contracts/entity-plane-queries";
-import * as plannerContracts from "@purin-labs/commerce-contracts/query-planner";
-import { parseCommerceGraphQuery as parseQueryContract } from "@purin-labs/commerce-contracts/graph-query";
-import { parseCommerceCursorPayload as parseCursorContract } from "@purin-labs/commerce-contracts/cursor-payload";
+import * as queryContracts from "@kiji-kinetics/commerce-contracts/entity-plane-queries";
+import * as plannerContracts from "@kiji-kinetics/commerce-contracts/query-planner";
+import { parseCommerceGraphQuery as parseQueryContract } from "@kiji-kinetics/commerce-contracts/graph-query";
+import { parseCommerceCursorPayload as parseCursorContract } from "@kiji-kinetics/commerce-contracts/cursor-payload";
 
 import { brandText } from "./primitives.ts";
 export function parseEntityPlaneQueryRequest(

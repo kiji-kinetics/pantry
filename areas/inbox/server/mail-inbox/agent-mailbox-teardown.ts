@@ -1,10 +1,10 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { readEmailMailboxAccount } from "../data/email-mailbox";
 import { resolveEmailSenderAccount } from "../data/email-operational";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { agentMailboxConnector } from "./agent-mailbox-connector";
-import type { AgentMailboxTeardown } from "@purin-labs/area-inbox-contract/server/connection-parts";
+import type { AgentMailboxTeardown } from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
 
 /**
  * Stands a Gmail mailbox down before its connection is removed.

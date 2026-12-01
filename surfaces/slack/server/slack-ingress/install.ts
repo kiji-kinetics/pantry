@@ -1,22 +1,22 @@
-import { prepareInitialPlacementActivation } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { prepareInitialPlacementActivation } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import { selectOrganisationHomePlacement } from "@purin-labs/control/worker/home-region";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { selectOrganisationHomePlacement } from "@kiji-kinetics/control/worker/home-region";
 import { SLACK_INSTALL_REDIRECT_PATH } from "../gateway-routing/slack";
 import {
   createOrganisationInstallPreservingExistingInstallModel,
   listInstallLiveness,
   type InstallLivenessRecord,
-} from "@purin-labs/tenancy/data/organisation";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/organisation";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   newRequestId,
   newSlackInstallationId,
@@ -25,35 +25,35 @@ import {
   parseWorkspaceId,
   type SlackAppId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   admitSlackInstallOrganisation,
   type SlackInstallOrganisationAdmissionError,
 } from "../install-organisation";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import {
   createSlackInstallation,
   createSlackOrganisationConnection,
-} from "@purin-labs/authority/slack/installation-store";
+} from "@kiji-kinetics/authority/slack/installation-store";
 import {
   parseVaultHandle,
   storeVaultSecret,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   assertNever,
   encodeBase64Url,
   errorMessage,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { ensureOrganisationObject } from "./support";
 import {
   isLocalDebugRequest,
   parsePublicServiceUrl,
   readRuntimeSecret,
-} from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export const SLACK_INSTALL_SCOPES = [
   "app_mentions:read",
@@ -373,7 +373,7 @@ function slackInstallAdmissionErrorResponse(
     case "slack_install_existing_workspace_requires_organisation_flow":
       return errorResponse(
         error.code,
-        "Reconnect this Slack workspace from its Purin Pantry organisation portal.",
+        "Reconnect this Slack workspace from its Kiji Pantry organisation portal.",
         409,
       );
     case "slack_install_bootstrap_state_invalid":

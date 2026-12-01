@@ -2,7 +2,7 @@ import type {
   Money,
   RefundAllocation,
   RefundAttempt,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   type CommerceMutationErrorV1,
@@ -18,7 +18,7 @@ import {
   parseCommerceTenderRefundV1 as parseCommerceTenderRefundV1Record,
   parseWireRefundAttempt as parseRefundAttemptRecord,
   type RecordCommerceProviderRefundV1,
-} from "@purin-labs/commerce-contracts/records/api-after-sale";
+} from "@kiji-kinetics/commerce-contracts/records/api-after-sale";
 
 export type { RecordCommerceProviderRefundV1 };
 

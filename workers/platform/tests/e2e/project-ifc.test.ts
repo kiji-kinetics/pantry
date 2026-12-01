@@ -1,4 +1,4 @@
-import { storeFilePlacementCredential } from "@purin-labs/agent/provider-workflows/file-context-credential";
+import { storeFilePlacementCredential } from "@kiji-kinetics/agent/provider-workflows/file-context-credential";
 import {
   fixtureDatabase,
   onboardFixtureOrganisation,
@@ -14,50 +14,50 @@ import {
   newUserId,
   type ConversationId,
   type UserId,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   issueControlSession,
   readActiveOrganisationMembershipRevision,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   compileTurnAuthority,
   CONTEXT_CASE_READ_CAPABILITY,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { encodeContextVisibility } from "@purin-labs/authority/authorization/access-grants/visibility";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { encodeContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/visibility";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   requireActiveOrganisationActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import { readSessionInformationFlow } from "@purin-labs/agent/actors/agent-session-information-flow";
-import { audiencesForAdmission } from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { readSessionInformationFlow } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import { audiencesForAdmission } from "@kiji-kinetics/authority/policy/information-flow/index";
 import {
   applyFileProjectionCommand,
   createFileProjectionCommand,
   replaceFileGrantAdmissions,
-} from "@purin-labs/agent/context/files/index";
-import { ProviderFileProjectionSourceReader } from "@purin-labs/agent/context/files/provider-source";
-import { upsertFileResourceSource } from "@purin-labs/agent/context/files/persistence";
+} from "@kiji-kinetics/agent/context/files/index";
+import { ProviderFileProjectionSourceReader } from "@kiji-kinetics/agent/context/files/provider-source";
+import { upsertFileResourceSource } from "@kiji-kinetics/agent/context/files/persistence";
 import {
   readGrantedFile,
   type FileToolObservation,
   type CanonicalFileReference,
-} from "@purin-labs/agent/context/files/tools";
-import { parseSessionId, type OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/context/files/tools";
+import { parseSessionId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   readConversation,
   saveConversation,
-} from "@purin-labs/conversation/chat/store";
-import { observeProjectReference } from "@purin-labs/conversation/projects/references";
+} from "@kiji-kinetics/conversation/chat/store";
+import { observeProjectReference } from "@kiji-kinetics/conversation/projects/references";
 import { platformConversation } from "./chat-journey-support";
 import { commerceClient } from "./commerce-support";
 import {
@@ -67,8 +67,8 @@ import {
   ORGANISATION_ID,
 } from "./slack-journey-support";
 import { network } from "./network";
-import { revokeAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { revokeAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const SOURCE_NAME = "Restricted P54B supplier.pdf";
 const SOURCE_ID = "id:p54b-supplier";

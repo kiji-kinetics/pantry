@@ -6,11 +6,11 @@ import type {
   CheckoutPaymentMethodRoute,
   CheckoutProfileConfiguration,
   CommercePaymentMethodV1,
-} from "@purin-labs/commerce-contracts";
-import { COMMERCE_PAYMENT_METHODS } from "@purin-labs/commerce-contracts/records/payment-bindings";
-import type { CommercePaymentAccountsV1 } from "@purin-labs/commerce-contracts/records/api-admin";
-import { isRecord } from "@purin-labs/std";
-import { PAYMENT_METHOD_LABELS as METHOD_LABELS } from "@purin-labs/control-api/portal/payment-accounts";
+} from "@kiji-kinetics/commerce-contracts";
+import { COMMERCE_PAYMENT_METHODS } from "@kiji-kinetics/commerce-contracts/records/payment-bindings";
+import type { CommercePaymentAccountsV1 } from "@kiji-kinetics/commerce-contracts/records/api-admin";
+import { isRecord } from "@kiji-kinetics/std";
+import { PAYMENT_METHOD_LABELS as METHOD_LABELS } from "@kiji-kinetics/control-api/portal/payment-accounts";
 
 /** The words for each method. */
 export const PAYMENT_METHOD_LABELS: Readonly<

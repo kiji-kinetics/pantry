@@ -1,6 +1,6 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import {
   TEST_ACTIVE_ORGANISATION_PLACEMENT_ROW,
@@ -12,10 +12,10 @@ import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 import type {
   CapabilityMode,
   OrganisationCapabilityPolicy,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 
 const accessMocks = vi.hoisted(function createAccessMocks() {
   return {
@@ -30,55 +30,55 @@ const caseMocks = vi.hoisted(function createCaseMocks() {
 });
 
 vi.mock(
-  "@purin-labs/authority/data/access-grants",
+  "@kiji-kinetics/authority/data/access-grants",
   async function mockAccessGrants(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/authority/data/access-grants")
+        typeof import("@kiji-kinetics/authority/data/access-grants")
       >()),
       listAccessGrants: accessMocks.grants,
     };
   },
 );
 vi.mock(
-  "@purin-labs/authority/data/capability-policy",
+  "@kiji-kinetics/authority/data/capability-policy",
   async function mockCapabilityPolicy(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/authority/data/capability-policy")
+        typeof import("@kiji-kinetics/authority/data/capability-policy")
       >()),
       readOrganisationCapabilityPolicies: accessMocks.policies,
     };
   },
 );
 vi.mock(
-  "@purin-labs/authority/request-authority/index",
+  "@kiji-kinetics/authority/request-authority/index",
   async function mockRequestAuthority(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/authority/request-authority/index")
+        typeof import("@kiji-kinetics/authority/request-authority/index")
       >()),
       validateNativeRequestAuthority: accessMocks.validateAuthority,
     };
   },
 );
 vi.mock(
-  "@purin-labs/authority/policy/information-flow/index",
+  "@kiji-kinetics/authority/policy/information-flow/index",
   async function mockInformationFlow(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/authority/policy/information-flow/index")
+        typeof import("@kiji-kinetics/authority/policy/information-flow/index")
       >()),
       createCurrentSourceFlowLabel: accessMocks.createSourceLabel,
     };
   },
 );
 vi.mock(
-  "@purin-labs/authority/policy-snapshot",
+  "@kiji-kinetics/authority/policy-snapshot",
   async function mockPolicySnapshot(importOriginal) {
     const original =
       await importOriginal<
-        typeof import("@purin-labs/authority/policy-snapshot")
+        typeof import("@kiji-kinetics/authority/policy-snapshot")
       >();
     // The current organisation policy, with no capability rules.
     return {
@@ -91,11 +91,11 @@ vi.mock(
   },
 );
 vi.mock(
-  "@purin-labs/authority/actors/case-operations",
+  "@kiji-kinetics/authority/actors/case-operations",
   async function mockCaseOperations(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/authority/actors/case-operations")
+        typeof import("@kiji-kinetics/authority/actors/case-operations")
       >()),
       readActiveCaseOperations: caseMocks.readActiveCaseOperations,
     };
@@ -105,27 +105,27 @@ vi.mock(
 import {
   explainAccessDecision,
   resolveGrantSubjectReference,
-} from "@purin-labs/authority/access-control/decision-explanation";
+} from "@kiji-kinetics/authority/access-control/decision-explanation";
 import {
   opaqueAccessTargetReference,
   opaqueCaseReference,
   opaqueInformationSourceReference,
   opaqueSubjectReference,
-} from "@purin-labs/authority/access-control/references";
+} from "@kiji-kinetics/authority/access-control/references";
 import {
   parseCaseId,
   parsePersonId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   FlowLabel,
   evaluateFlowLabelSink,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { buildSharedSlackAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { buildSharedSlackAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { requireConnectorId, requireIntegrationAccountId } from "./test-ids";
-import { resolveActiveCustomConnectorAccount } from "@purin-labs/area-integrations/server/custom-connectors/accounts";
+import { resolveActiveCustomConnectorAccount } from "@kiji-kinetics/area-integrations/server/custom-connectors/accounts";
 
 const ORGANISATION_ID = requiredOrganisationId();
 const GRANT = activeGrant();

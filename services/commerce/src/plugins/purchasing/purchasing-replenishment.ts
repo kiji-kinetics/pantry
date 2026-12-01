@@ -6,19 +6,19 @@ import type {
   CommerceList,
   CommerceListEntry,
   ListEntryAttributeValue,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseAttributeOptionId,
   parseCommerceCommandId,
   parseFoodServiceObservation,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   readInventoryItem,
   readInventoryPositionForItemLocation,
   listInventoryLots,
 } from "../../inventory-persistence.ts";
 import { usableInventoryQuantity } from "../../commerce-authority/inventory-planning.ts";
-import type { CommerceInventoryLotV1 } from "@purin-labs/commerce-client";
+import type { CommerceInventoryLotV1 } from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../../database.ts";
 import type { PurchasingReconciliationResult } from "../built-in-ports.ts";
 import {

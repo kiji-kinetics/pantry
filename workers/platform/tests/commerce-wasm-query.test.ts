@@ -4,7 +4,7 @@ import {
   decodeCommerceCursor,
   encodeCommerceCursor,
   planCommerceGraphQuery,
-} from "@purin-labs/area-commerce/server/commerce-wasm";
+} from "@kiji-kinetics/area-commerce/server/commerce-wasm";
 
 describe("commerce query planner and cursor", function commerceQueryPlannerSuite() {
   it("returns the planner outcome and round-trips its cursor codec", function validPlannerOutput() {

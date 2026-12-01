@@ -4,8 +4,8 @@ import { readAcceptedCheckpointFinalization } from "../agent-session-finalizatio
 import {
   acceptedExecutionAuthority,
   organisationAccessOfOneRead,
-} from "@purin-labs/tenancy/organisation-access/access";
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+} from "@kiji-kinetics/tenancy/organisation-access/access";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import {
   createSessionGoalExecution,
   findServedGoalCase,
@@ -22,16 +22,16 @@ import {
   turnMayProposeSideCase,
   turnMayScheduleFollowUp,
 } from "./turn-tool-offers";
-import type { AgentSessionLifecycle, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { AgentSessionLifecycle, HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   parseSessionId,
   type RequestId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { verifyWorkspaceRevisionReceipt } from "../../workspace-revision-store";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
@@ -103,20 +103,20 @@ import {
   authorizeCapabilityUseWithAuthority,
   type CapabilityAuthorizationRequest,
   CONTEXT_CASE_READ_CAPABILITY,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { ModelRoute } from "@purin-labs/contracts";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
 import { failSessionTurnStream } from "../agent-session-turn-stream";
 import {
   buildCanonicalTextTurnStart,
   withNextRuntimeGeneration,
 } from "../agent-session-turn-start";
-import { sinkRefusalAsksPerson } from "@purin-labs/authority/policy/index";
+import { sinkRefusalAsksPerson } from "@kiji-kinetics/authority/policy/index";
 import {
   prepareSessionInformationFlow,
   readSessionInformationFlow,
   readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding,
 } from "../agent-session-information-flow";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   materializeAcceptedAttachment,
   materializeEmbeddedHarnessUserInput,

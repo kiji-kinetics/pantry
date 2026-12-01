@@ -3,34 +3,34 @@
 // system gives one `CommerceProvider`, and `commerce-providers.ts` holds the
 // one list of them. Code outside a provider asks the provider; it does not
 // branch on the system kind.
-import type { CommerceSystemKind } from "@purin-labs/contracts";
+import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
 import type {
   CanonicalCommerceDelivery,
   CommerceProjection,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceEngineProviderReceipt,
   CommerceLabProviderReceipt,
   CommerceShopifyProviderReceipt,
-} from "@purin-labs/control-api";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { definePort } from "@purin-labs/kernel/port";
+} from "@kiji-kinetics/control-api";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { definePort } from "@kiji-kinetics/kernel/port";
 import type {
   ActionExecutionRetryEvidence,
   ActionLedgerEntry,
   ExecutingActionLedgerEntry,
-} from "@purin-labs/authority/actors/action-ledger";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { CommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { ActiveProviderAccountContext } from "@purin-labs/connections/data/integration-account";
-import type { CommerceSystem } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { CommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { ActiveProviderAccountContext } from "@kiji-kinetics/connections/data/integration-account";
+import type { CommerceSystem } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { FlowDecision } from "@purin-labs/authority/policy/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { FlowDecision } from "@kiji-kinetics/authority/policy/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CommerceActionError,
   CommerceActionPath,

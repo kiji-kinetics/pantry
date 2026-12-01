@@ -2,8 +2,8 @@ import React from "react";
 import type {
   JevAllowance,
   JevFeaturesView,
-} from "@purin-labs/control-api/portal/jev-features";
-import { Switch } from "@purin-labs/ui/toggle-switch";
+} from "@kiji-kinetics/control-api/portal/jev-features";
+import { Switch } from "@kiji-kinetics/ui/toggle-switch";
 import { changeJevPaidUse, jevFeatureErrorMessage } from "./api";
 import { JevFacts } from "./facts";
 
@@ -94,7 +94,7 @@ export function JevUsePrompt(props: {
 function pricedNote(priced: boolean): string | null {
   return priced
     ? null
-    : "Paid Jev use is not open yet. It opens when Purin Pantry billing starts.";
+    : "Paid Jev use is not open yet. It opens when Kiji Pantry billing starts.";
 }
 
 /** The stop at the spending limit, while paid use is on. */
@@ -208,7 +208,7 @@ export function PaidUseSection(props: {
             "How you pay",
             paidUse.priced
               ? "Stripe sends an invoice each month. The owner sets up payment in Settings › Billing first."
-              : "Through Purin Pantry billing, which has not started yet.",
+              : "Through Kiji Pantry billing, which has not started yet.",
           ],
           ...(paidUse.enabled
             ? [

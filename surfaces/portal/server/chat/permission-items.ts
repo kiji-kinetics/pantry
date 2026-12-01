@@ -1,11 +1,11 @@
 import type {
   ChatPermissionItem,
   ChatPermissionRequest,
-} from "@purin-labs/control-api";
-import { readAgentPermissionRequest } from "@purin-labs/authority/data/agent-permission-request";
-import { readOrganisationCapabilityPolicies } from "@purin-labs/authority/data/capability-policy";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/control-api";
+import { readAgentPermissionRequest } from "@kiji-kinetics/authority/data/agent-permission-request";
+import { readOrganisationCapabilityPolicies } from "@kiji-kinetics/authority/data/capability-policy";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 
 /**
  * The items of a paused run that nobody has allowed yet. A chat action's

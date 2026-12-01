@@ -2,12 +2,12 @@
 // action path carries the exact Commerce menu and the names on the approval
 // card, so an approval signs what goes live. Draft edits after the proposal
 // stay in the draft for a later publication.
-import { isRecord } from "@purin-labs/std";
-import { parsePublishMenuCommand } from "@purin-labs/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
+import { parsePublishMenuCommand } from "@kiji-kinetics/commerce-client";
 
-import type { Result } from "@purin-labs/kernel/result";
-import { CAFE_MENU_ID, type CafeMenuDefinition } from "@purin-labs/area-cafe-contract/server/menu-publication";
-import type { PublishCafeMenuAction } from "@purin-labs/area-commerce-contract/server/action-requests";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { CAFE_MENU_ID, type CafeMenuDefinition } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import type { PublishCafeMenuAction } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 
 export const CAFE_MENU_PUBLISH_VERB = "commerce.menu.publish";
 

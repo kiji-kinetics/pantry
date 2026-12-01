@@ -8,17 +8,17 @@ import {
 } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   deriveDirectCaseIdentities,
   processTwoSessionDirectCaseCommand,
-} from "@purin-labs/conversation/actors/case-direct-processing";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   newRequestId,
   type CaseId,
@@ -26,14 +26,14 @@ import {
   parseConnectorId,
   parseSessionId,
   parseThreadKey,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   compileAndStoreCueSnapshot,
   writeTierOneCommerceSubscription,
-} from "@purin-labs/agent/cues/engine";
-import { buildWorkflowAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/agent/cues/engine";
+import { buildWorkflowAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import {
   ORGANISATION_ID,
   WORKSPACE_ID,
@@ -475,7 +475,7 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
   // The outcome updates the one card; the thread gets no new message.
   await expect
     .poll(() => JSON.stringify(slack.messages), { timeout: 15_000 })
-    .toContain("Purin Pantry made the change.");
+    .toContain("Kiji Pantry made the change.");
   expect(slack.visibleMessageCount()).toBe(4);
 
   // The Case's execution, read on the control plane by the owner. The Case
@@ -634,7 +634,7 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
   const artifact = {
     journey: "Plan 42J B2: Case execution acceptance journey",
     rerun:
-      "pnpm --filter @purin-labs/platform test:e2e tests/e2e/case-execution-journey.test.ts",
+      "pnpm --filter @kiji-kinetics/platform test:e2e tests/e2e/case-execution-journey.test.ts",
     substituted: [
       "model provider (deterministic OpenRouter transport)",
       "Slack",

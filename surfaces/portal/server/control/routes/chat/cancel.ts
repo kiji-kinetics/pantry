@@ -1,20 +1,23 @@
-import { isConversationId, type ConversationId } from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseRequestId, parseSessionId } from "@purin-labs/kernel/ids";
-import { resolveOrganisationModelRoute } from "@purin-labs/agent/models/route";
-import { authorizeOrganisationJsonPost } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import {
+  isConversationId,
+  type ConversationId,
+} from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseRequestId, parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
+import { authorizeOrganisationJsonPost } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import {
   isChatId,
   conversationTimeline,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/conversation/chat/conversation";
 import {
   readConversation,
   reconcileRevokedConversationRun,
   saveConversation,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import {
   type CancellingConversationExecution,
   scheduleConversationExecution,
@@ -24,7 +27,7 @@ import {
   timelineEventIsCancellation,
   timelineEventHasId,
 } from "../../../chat/turn/admission";
-import { selectStoredConversationModel } from "@purin-labs/conversation/chat/turn/model";
+import { selectStoredConversationModel } from "@kiji-kinetics/conversation/chat/turn/model";
 import { publicConversation } from "../../../chat/public-conversation";
 import { chatError, chatSaveError } from "./errors";
 

@@ -2,9 +2,9 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { Toaster } from "sonner";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { OrdersDisplay } from "@purin-labs/area-commerce/ui/features/orders/order-time-lanes";
-import { OrderPaymentsSection } from "@purin-labs/area-commerce/ui/features/commerce/entity-plane/order-payments";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { OrdersDisplay } from "@kiji-kinetics/area-commerce/ui/features/orders/order-time-lanes";
+import { OrderPaymentsSection } from "@kiji-kinetics/area-commerce/ui/features/commerce/entity-plane/order-payments";
 
 // Orders › Needs review and the Payment section of a konbini order (Plan 98
 // Slice 3), for the browser journey `scripts/plan-98/run-browser-orders-review.py`.
@@ -161,7 +161,7 @@ createRoot(root).render(
           <section className="portal-band commerce-panel commerce-dossier commerce-record">
             <div className="section-heading">
               <h1>Order 4821</h1>
-              <p>From Purin Checkout</p>
+              <p>From Kiji Checkout</p>
             </div>
             <OrderPaymentsSection
               organisationId={ORGANISATION}

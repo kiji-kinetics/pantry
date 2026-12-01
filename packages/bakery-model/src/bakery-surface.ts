@@ -40,14 +40,14 @@ export {
   parseBakeryPlaybackAction,
   type BakeryPlaybackAction,
 } from "./bakery-playback.ts";
-import { parseSurfacePageCommand } from "@purin-labs/control-api";
+import { parseSurfacePageCommand } from "@kiji-kinetics/control-api";
 import {
   hasExactKeys,
   isNonNegativeInteger,
   isRecord,
   sha256Hex,
   sha256HexSync,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type {
   BakerySurfaceAttachmentV1,
   BakerySurfaceContextV1,

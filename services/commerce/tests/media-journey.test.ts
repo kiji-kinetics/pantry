@@ -15,7 +15,7 @@ import {
   type CommerceAdminClient,
   type CommerceMutationResultV1,
   type CommerceProductMediaItemV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import { readPatisseriePhotos } from "../scripts/attach-patisserie-photos.ts";

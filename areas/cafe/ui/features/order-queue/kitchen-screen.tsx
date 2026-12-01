@@ -1,7 +1,7 @@
 import React from "react";
-import type { OrderQueueEntry } from "@purin-labs/control-api";
-import { cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
-import { Button, ProductThumb, ViewSwitch } from "@purin-labs/ui/index";
+import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
+import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
+import { Button, ProductThumb, ViewSwitch } from "@kiji-kinetics/ui/index";
 import { useArrivals, useTapGuard } from "./kitchen-arrivals";
 import { useKitchenDevice } from "./kitchen-device";
 import { useKitchenMoves } from "./kitchen-moves";

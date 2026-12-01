@@ -6,7 +6,7 @@ import type {
   OnboardingNextAction,
   OnboardingStepProjection,
   OrganisationOnboardingLifecycle,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   CapabilityProfile,
   ControlRole,

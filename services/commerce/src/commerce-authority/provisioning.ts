@@ -14,7 +14,7 @@ import {
   type CommerceMerchantSnapshotV1,
   type CommerceMutationResultV1,
   type CommerceQuantityV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { isMerchantId } from "../merchant-id.ts";
 import type { CommerceDatabase } from "../database.ts";
 import type { FoodServiceExtension } from "../plugins/built-in-ports.ts";

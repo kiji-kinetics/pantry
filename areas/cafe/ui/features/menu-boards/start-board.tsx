@@ -1,5 +1,5 @@
 import React from "react";
-import type { MenuScreenFacts } from "@purin-labs/cafe-control-api";
+import type { MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
 import {
   MENU_BOARD_DESIGNS,
   MENU_BOARD_TEXT_LIMIT,
@@ -7,14 +7,14 @@ import {
   type MenuBoardDesign,
   type MenuBoardLayout,
   type MenuBoardStart,
-} from "@purin-labs/menu-board-crdt/board";
-import { templateElements } from "@purin-labs/menu-board-crdt/templates";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
-import { isRecord } from "@purin-labs/std";
-import { Button } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/menu-board-crdt/board";
+import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
+import { isRecord } from "@kiji-kinetics/std";
+import { Button } from "@kiji-kinetics/ui/index";
 import { MonitorPlay, Ticket } from "lucide-react";
-import { controlAnswer, controlWrite } from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+import { controlAnswer, controlWrite } from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { SAMPLE_PICKUP, ScaledBoard, draftBoardContent } from "./board-view";
 import "./start-board.css";
 

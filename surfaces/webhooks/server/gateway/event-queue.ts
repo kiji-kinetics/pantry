@@ -1,43 +1,43 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { fetchWithOrganisationPlacement } from "@purin-labs/tenancy/organisation-execution-scope";
-import { storeFilePlacementCredential } from "@purin-labs/agent/provider-workflows/file-context-credential";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { fetchWithOrganisationPlacement } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { storeFilePlacementCredential } from "@kiji-kinetics/agent/provider-workflows/file-context-credential";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readScheduleDispatchReceipt,
   recordScheduleDispatchReceipt,
-} from "@purin-labs/agent/data/agent-operations/schedule-dispatch";
-import { recordCaseAssignmentPin } from "@purin-labs/agent/data/agent-operations/case-assignment-pins";
-import { resolveScheduleAutomation } from "@purin-labs/agent/data/agent-operations/automation";
-import type { ScheduleBinding } from "@purin-labs/agent/data/agent-operations";
-import { processDirectCaseCommand } from "@purin-labs/conversation/actors/case-direct-processing";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/agent/data/agent-operations/schedule-dispatch";
+import { recordCaseAssignmentPin } from "@kiji-kinetics/agent/data/agent-operations/case-assignment-pins";
+import { resolveScheduleAutomation } from "@kiji-kinetics/agent/data/agent-operations/automation";
+import type { ScheduleBinding } from "@kiji-kinetics/agent/data/agent-operations";
+import { processDirectCaseCommand } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   findActiveCaseActorAtScope,
   resolveActiveCaseActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { parseIngressQueueMessage } from "../ingress-queue";
-import type { ProviderQueueWork } from "@purin-labs/area-integrations/server/contract/provider-modules";
-import type { AgentScheduleDispatchQueueMessage } from "@purin-labs/agent/schedules/queue-messages";
+import type { ProviderQueueWork } from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
+import type { AgentScheduleDispatchQueueMessage } from "@kiji-kinetics/agent/schedules/queue-messages";
 import {
   newRequestId,
   parseCaseId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   traceLog,
   traceWarn,
-} from "@purin-labs/kernel/observability";
-import { buildWorkflowAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/kernel/observability";
+import { buildWorkflowAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   handleContextProjectionQueueMessage,
   type ContextProjectionCommand,
-} from "@purin-labs/agent/context/projection/index";
+} from "@kiji-kinetics/agent/context/projection/index";
 import {
   ProviderFileProjectionSourceReader,
   applyFileProjectionCommand,
   type FileProjectionCommand,
-} from "@purin-labs/agent/context/files/index";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/agent/context/files/index";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   EVENT_QUEUE_RETRY_DELAY_SECONDS,
   handleCommerceDeliveryQueueMessage,

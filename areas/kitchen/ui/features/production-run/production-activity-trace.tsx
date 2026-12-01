@@ -7,9 +7,9 @@ import {
   TriangleAlert,
   ArrowUpRight,
 } from "lucide-react";
-import type { HostView, TaskView } from "@purin-labs/production-simulation";
-import type { ApplianceTaskRisk } from "@purin-labs/production-simulation/recipes/bakery/appliance-execution";
-import { assertNever } from "@purin-labs/std";
+import type { HostView, TaskView } from "@kiji-kinetics/production-simulation";
+import type { ApplianceTaskRisk } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   Trace,
   TraceCollapsible,
@@ -20,9 +20,9 @@ import {
   TraceTitle,
   TraceDescription,
   type TraceStatus,
-} from "@purin-labs/ui/trace";
+} from "@kiji-kinetics/ui/trace";
 import { blockerDescription, taskTime } from "./oven-logistics";
-import "@purin-labs/ui/operations-trace.css";
+import "@kiji-kinetics/ui/operations-trace.css";
 import "./production-activity-trace.css";
 
 type Props = Readonly<{

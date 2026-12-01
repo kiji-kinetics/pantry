@@ -1,26 +1,26 @@
 import {
   isCommerceLedgerAction,
   type ActionLedgerActivity,
-} from "@purin-labs/authority/actors/action-ledger";
-import { requireActiveOrganisationActorAtScope } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { ActiveOrganisationMembership } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import { requireActiveOrganisationActorAtScope } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   buildOnboardingProjection,
   type OnboardingProjection,
 } from "../../data/onboarding-projection";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { readCommerceActionLedger } from "@purin-labs/agent/control/agent-operation-activity";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { readCommerceActionLedger } from "@kiji-kinetics/agent/control/agent-operation-activity";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   handleOrganisationLogoRoute,
   matchOrganisationLogoRoute,
   type OrganisationLogoRoute,
 } from "./logos";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import type { Variant } from "@purin-labs/type-utils";
-import type { OrganisationOnboardingLifecycle } from "@purin-labs/contracts";
-import { assertNever } from "@purin-labs/std";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { OrganisationOnboardingLifecycle } from "@kiji-kinetics/contracts";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   HomeAttentionItem,
   HomeAvailableAction,
@@ -28,7 +28,7 @@ import type {
   HomeDestination,
   HomeSourceObservation,
   HomeTodayFact,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 /** The Home page and the logos of an organisation and its workspaces. */
 export type WorkspaceControlRoute = Readonly<{
@@ -290,7 +290,7 @@ function buildHomeBlockers(input: HomeViewBuildInput): readonly HomeBlocker[] {
     blockers.push({
       kind: "synchronization",
       title: "Workspace activation is in progress",
-      reason: "Purin Pantry is still preparing this workspace.",
+      reason: "Kiji Pantry is still preparing this workspace.",
       consequence:
         "Daily operations will be available when activation completes.",
       observedAt: new Date(input.projection.updated_at).toISOString(),
@@ -329,7 +329,7 @@ function buildHomeBlockers(input: HomeViewBuildInput): readonly HomeBlocker[] {
     blockers.push({
       kind: "synchronization",
       title: "Operations are unavailable",
-      reason: "Purin Pantry cannot load changes that need approval right now.",
+      reason: "Kiji Pantry cannot load changes that need approval right now.",
       consequence: "Pending decisions may not be visible.",
       observedAt: null,
       nextAction: {
@@ -379,7 +379,7 @@ function homeReadinessBlockerDetail(
     case "readiness_not_evaluated":
       return {
         kind: "workspace",
-        title: "Purin Pantry is checking this workspace",
+        title: "Kiji Pantry is checking this workspace",
         reason: "The latest setup check has not finished.",
         consequence: "Actions that require approval are unavailable.",
         actionKind: "manage_workspace",
@@ -400,7 +400,7 @@ function homeReadinessBlockerDetail(
       return {
         kind: "workspace",
         title: "Workspace setup needs repair",
-        reason: "Purin Pantry cannot start this workspace right now.",
+        reason: "Kiji Pantry cannot start this workspace right now.",
         consequence: "Actions that require approval are unavailable.",
         actionKind: "manage_workspace",
         actionLabel: "Open workspace settings",
@@ -411,7 +411,7 @@ function homeReadinessBlockerDetail(
         kind: "authentication",
         title: "Slack is not connected",
         reason: "Connect Slack to receive requests and team updates.",
-        consequence: "Purin Pantry cannot send updates to your team.",
+        consequence: "Kiji Pantry cannot send updates to your team.",
         actionKind: "manage_workspace",
         actionLabel: "Connect Slack",
         destination: { kind: "integrations" },
@@ -420,8 +420,8 @@ function homeReadinessBlockerDetail(
       return {
         kind: "workspace",
         title: "Choose a Slack channel",
-        reason: "Choose where Purin Pantry should send team updates.",
-        consequence: "Purin Pantry cannot send updates to your team.",
+        reason: "Choose where Kiji Pantry should send team updates.",
+        consequence: "Kiji Pantry cannot send updates to your team.",
         actionKind: "manage_workspace",
         actionLabel: "Choose a channel",
         destination: { kind: "integrations" },
@@ -489,7 +489,7 @@ function homeReadinessBlockerDetail(
     case "runtime_admission_unavailable":
       return {
         kind: "synchronization",
-        title: "Purin Pantry is temporarily unavailable",
+        title: "Kiji Pantry is temporarily unavailable",
         reason: "Pantry cannot accept new work right now.",
         consequence: "Pending work will wait until service resumes.",
         actionKind: "review_operations",

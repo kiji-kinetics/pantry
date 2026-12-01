@@ -7,7 +7,7 @@ import {
   parseInventoryAllocation,
   parseInventoryConsumptionPlan,
   parseStorefront,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   COMMERCE_MACHINES,
   commerceTransition,
@@ -18,11 +18,11 @@ import {
   type InventoryAllocation,
   type InventoryConsumptionPlan,
   type Storefront,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "./database.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever, parseJson } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever, parseJson } from "@kiji-kinetics/std";
 
 type StoredJsonRow = Readonly<{ storedJson: string }>;
 type InventoryPositionIdentityRow = Readonly<{ inventoryPositionId: string }>;

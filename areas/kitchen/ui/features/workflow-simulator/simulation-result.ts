@@ -1,9 +1,9 @@
-import { assertNever } from "@purin-labs/std";
-import type { PhysicsReplay } from "@purin-labs/bakery-model/bakery-physics";
+import { assertNever } from "@kiji-kinetics/std";
+import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   summarizeMargins,
   type OperationMarginSummaries,
-} from "@purin-labs/bakery-model/bakery-margins";
+} from "@kiji-kinetics/bakery-model/bakery-margins";
 
 /**
  * What a browser simulation tells the agent (`simulate_workcell`): the

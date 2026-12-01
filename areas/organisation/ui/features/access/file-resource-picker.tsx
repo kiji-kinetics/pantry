@@ -1,14 +1,14 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 import type {
   DropboxResourcePage,
   FileResourceAccount,
   FileResourceSelection,
   GoogleDrivePickedFile,
-} from "@purin-labs/control-api/portal/access-models";
-import type { FileResourceDiscoveryEntry } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api/portal/access-models";
+import type { FileResourceDiscoveryEntry } from "@kiji-kinetics/control-api";
 export type FileResourcePickerTransport = Readonly<{
   discoverDropbox: (
     input: Readonly<{

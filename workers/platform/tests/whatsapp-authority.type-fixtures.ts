@@ -1,23 +1,23 @@
 import type {
   ConnectedIntegrationSeed,
   ProviderConnectionAuthority,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import type {
   WhatsAppConversationOwnership,
   WhatsAppIngressPolicy,
   WhatsAppIngressPolicyPublishRequest,
   WhatsAppReplyProposalLifecycle,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
-import type { WhatsAppSendOutcome } from "@purin-labs/connections/whatsapp/graph";
-import type { WhatsAppWebhookEvent } from "@purin-labs/surface-whatsapp/server/webhook";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
+import type { WhatsAppSendOutcome } from "@kiji-kinetics/connections/whatsapp/graph";
+import type { WhatsAppWebhookEvent } from "@kiji-kinetics/surface-whatsapp/server/webhook";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseWhatsAppCustomerId,
   parseWhatsAppMessageId,
   parseWhatsAppPhoneNumberId,
   parseWhatsAppBusinessAccountId,
-} from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
 
 /**
  * Compile-time evidence that the WhatsApp domain cannot express the states

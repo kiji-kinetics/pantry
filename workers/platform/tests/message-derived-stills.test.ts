@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { StoredMessageAttachment } from "@purin-labs/contracts";
+import type { StoredMessageAttachment } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,8 +8,8 @@ import {
   derivedStillsPrefix,
   persistDerivedStills,
   readDerivedStills,
-} from "@purin-labs/agent/messages/derived-stills";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/agent/messages/derived-stills";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 const ORGANISATION = "organisation_derived";
 const POLICY = "plan37.frames.v1";

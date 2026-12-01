@@ -1,10 +1,10 @@
 import {
   parseBankPayouts,
   type BankPayoutsWindow,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { controlRead } from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /** The reads of the bank payouts, for the Payouts page and Today. */
 

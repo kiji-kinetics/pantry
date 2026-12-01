@@ -6,7 +6,7 @@ import type {
   CommerceCommandResult,
   CommerceEntityPlaneError,
   ListEntryAttributeValue,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CompleteProductionBatchCommand,
   ConfigureStockPolicyCommand,
@@ -28,7 +28,7 @@ import type {
   CommerceMutationErrorV1,
   CommerceMutationReceiptV1,
   CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 import type { CommerceLists } from "../entity-plane/commerce-lists.ts";
 import type { EntityPlanePresetBundle } from "../entity-plane/presets.ts";

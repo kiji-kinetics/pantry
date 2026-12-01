@@ -7,9 +7,9 @@ particular to this area.
 - **Specs:** [INT-01](../../docs/specs/areas/integrations/01-integrations-and-connectors.md)
   (Integrations and connectors). A spec says what is built; change it in the same commit as
   the behavior.
-- **Packages:** `@purin-labs/area-integrations` (`server/` for the Worker, `ui/` for the
+- **Packages:** `@kiji-kinetics/area-integrations` (`server/` for the Worker, `ui/` for the
   Portal) and
-  `@purin-labs/area-integrations-contract` (`contract/`).
+  `@kiji-kinetics/area-integrations-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `integrations`, `jev`.
 - **Portal features** (`ui/features/`): `integrations`, `jev-features`, `vault`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas integrations`, or

@@ -1,5 +1,5 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type WhatsAppApplicationConfiguration = {
   readonly appId: string;

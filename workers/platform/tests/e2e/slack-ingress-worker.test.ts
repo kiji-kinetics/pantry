@@ -2,13 +2,13 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, vi, type TestContext } from "vitest";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
 import type { ConnectorDO } from "../../src/actors/connector";
 import {
   handleSlackIngress,
   type SlackIngressEnv,
-} from "@purin-labs/surface-slack/server/slack-ingress/handler";
+} from "@kiji-kinetics/surface-slack/server/slack-ingress/handler";
 import { network } from "./network";
 import {
   CHANNEL_ID,

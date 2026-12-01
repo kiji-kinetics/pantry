@@ -9,7 +9,7 @@ import {
   type CommerceClientResult,
   type CommercePaymentMethodV1,
   type CommercePaymentPublicSessionV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   KONBINI_STORES,

@@ -1,10 +1,10 @@
-import { parseMailboxSetupAgentChoice } from "@purin-labs/control-api";
+import { parseMailboxSetupAgentChoice } from "@kiji-kinetics/control-api";
 
-import type { Env } from "@purin-labs/kernel/env";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { readMailboxSetupPlan } from "../../mail-inbox/mailbox-setup";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
 /**
  * What a connected mailbox still needs before its agent writes a reply.

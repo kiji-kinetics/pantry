@@ -1,7 +1,7 @@
 import React from "react";
 
-import { startOfDay, useLatestRead } from "@purin-labs/ui/index";
-import { ChartCard, MixChart, type MixPart } from "@purin-labs/ui/charts";
+import { startOfDay, useLatestRead } from "@kiji-kinetics/ui/index";
+import { ChartCard, MixChart, type MixPart } from "@kiji-kinetics/ui/charts";
 import { readOrderTimes } from "../orders/requests";
 
 /**

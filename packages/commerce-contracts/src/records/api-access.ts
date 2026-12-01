@@ -2,7 +2,7 @@
 // installation that packages/commerce-client reads in
 // src/admin-client.ts. `pnpm lint:commerce-spec` reads the scope list here.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger } from "@purin-labs/contract-schema";
+import { NonNegativeInteger } from "@kiji-kinetics/contract-schema";
 import {
   ImmutableArray,
   ReadonlyOpenObject,

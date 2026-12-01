@@ -1,7 +1,7 @@
-import type { ChannelId, WorkspaceId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { ChannelId, WorkspaceId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { isAmbiguousSlackOutcome, slackRetryAt } from "./messages";
-import { errorMessage, isRecord } from "@purin-labs/std";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
 
 /**
  * Slack's streaming methods for an answer in a thread: start a message, append

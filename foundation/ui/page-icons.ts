@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 
 import type { WorkspaceDetailPage } from "./route";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * The icon of each page of `route.ts`, wherever the Portal names a page: the

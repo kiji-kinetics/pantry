@@ -1,10 +1,10 @@
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   OPERATOR_DRAFT_TTL_MS,
   type ProposalStaging,
   type ProposalTurn,
-} from "@purin-labs/agent/actors/session/proposal-staging";
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session/proposal-staging";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   createOperatorConfigurationDraft,
   type OperatorConfigurationDraft,

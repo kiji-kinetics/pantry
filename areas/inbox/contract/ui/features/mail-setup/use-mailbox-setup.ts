@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { MailboxSetupPlan } from "@purin-labs/control-api";
+import type { MailboxSetupPlan } from "@kiji-kinetics/control-api";
 
 import type { MailboxSetupState } from "./model";
 

@@ -2,8 +2,8 @@ import { exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { newConversationId, type ConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import { newConversationId, type ConversationId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import { commerceHeaders } from "./commerce-support";
 import {
   createConversation,

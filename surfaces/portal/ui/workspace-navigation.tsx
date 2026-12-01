@@ -1,11 +1,11 @@
 import type React from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import type { ConsoleSidebarNavigationGroup } from "@purin-labs/ui/console-sidebar";
-import { PageTabs, type PageTab } from "@purin-labs/ui/index";
-import { pageNavigation } from "@purin-labs/ui/page-address";
-import { PageHeader } from "@purin-labs/ui/page-components";
-import { workspaceNavigationIcon } from "@purin-labs/ui/page-icons";
+import type { ConsoleSidebarNavigationGroup } from "@kiji-kinetics/ui/console-sidebar";
+import { PageTabs, type PageTab } from "@kiji-kinetics/ui/index";
+import { pageNavigation } from "@kiji-kinetics/ui/page-address";
+import { PageHeader } from "@kiji-kinetics/ui/page-components";
+import { workspaceNavigationIcon } from "@kiji-kinetics/ui/page-icons";
 import {
   WORKSPACE_NAVIGATION,
   workspaceNavigationEntry,
@@ -14,7 +14,7 @@ import {
   workspacePagePath,
   type WorkspaceDetailPage,
   type WorkspaceNavigationEntry,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 
 /*
  * What the frame takes from the sidebar entries of `route.ts`: the links of

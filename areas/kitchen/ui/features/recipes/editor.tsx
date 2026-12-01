@@ -1,7 +1,7 @@
-import { isRecord } from "@purin-labs/std";
-import { parseMutationResult } from "@purin-labs/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
+import { parseMutationResult } from "@kiji-kinetics/commerce-client";
 import React from "react";
-import type { RecipeRevision } from "@purin-labs/commerce-contracts";
+import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import {
   parseInventoryQuantityText,
   parseRecipeCollection,
@@ -9,12 +9,12 @@ import {
   type RecipeCollection,
   type RecipeItem,
   type RecipeWrite,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   controlRead,
   ControlApiError,
-} from "@purin-labs/control/portal/control-client";
-import { Select } from "@purin-labs/ui/select";
+} from "@kiji-kinetics/control/portal/control-client";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   recipesPath,
   recipeError,

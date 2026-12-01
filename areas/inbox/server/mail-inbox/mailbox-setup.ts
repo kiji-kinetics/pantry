@@ -5,35 +5,35 @@ import type {
   MailboxSetupPlan,
   MailboxSetupRequirement,
   MailboxSetupRequirementId,
-} from "@purin-labs/control-api";
-import { MAILBOX_SETUP_REQUIREMENTS } from "@purin-labs/control-api";
-import type { CapabilityMode } from "@purin-labs/contracts";
+} from "@kiji-kinetics/control-api";
+import { MAILBOX_SETUP_REQUIREMENTS } from "@kiji-kinetics/control-api";
+import type { CapabilityMode } from "@kiji-kinetics/contracts";
 
-import { readAccessControlView } from "@purin-labs/authority/access-control/read-model";
-import { opaqueSubjectReference } from "@purin-labs/authority/access-control/references";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
+import { readAccessControlView } from "@kiji-kinetics/authority/access-control/read-model";
+import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
 import {
   readAgentOperations,
   type AgentDefinition,
   type AgentInstallation,
   type AgentOperationInput,
   type AgentOperationsSnapshot,
-} from "@purin-labs/agent/data/agent-operations";
-import type { ControlRole } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/agent/data/agent-operations";
+import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   readAgentMailboxBinding,
   readEmailMailboxAccount,
 } from "../data/email-mailbox";
 import { readGmailModelState } from "./gmail-model-consent";
-import type { Env } from "@purin-labs/kernel/env";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * The mail agent that Pantry creates for a workspace that has no agent. The
@@ -244,7 +244,7 @@ export async function readMailboxSetupPlan(
       });
   }
 
-  // 5. The model. Purin reviewed it, and an owner or admin accepted its
+  // 5. The model. Kiji reviewed it, and an owner or admin accepted its
   //    terms. Only the person's own checkbox gives the acceptance, so the
   //    plan has no change for it.
   if (model.kind === "approved") met.add("model");

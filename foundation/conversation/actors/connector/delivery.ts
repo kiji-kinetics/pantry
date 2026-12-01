@@ -1,13 +1,13 @@
 import type {
   ConnectorDelivery,
   ConnectorIdentity,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   inspectConnectorCaseWorkEfficiency,
   type CaseWorkOutcome,
   type ConnectorCaseWorkResult,
 } from "../connector-case-work";
-import { parseJsonOrNull } from "@purin-labs/std";
+import { parseJsonOrNull } from "@kiji-kinetics/std";
 import type { DeliveryChannel } from "./channel-adapter";
 import {
   ensureConnectorIdentity,

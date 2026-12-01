@@ -1,21 +1,24 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { ControlRole } from "@purin-labs/tenancy/data/control-plane";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import type {
   AgentOperationInput,
   AgentOperationsSnapshot,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import type {
   BakeStockLevelInput,
   HandBakeDraft,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import type { WorkflowChangeCommand } from "@purin-labs/area-kitchen-contract/server/workflow-changes";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import type {
   JevDraftCommand,
   JevDraftRefusal,
-} from "@purin-labs/area-integrations-contract/server/jev-draft";
-import type { OfferPriceAllowanceCommand } from "@purin-labs/area-commerce-contract/server/offer-price-allowance";
+} from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
+import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 
 // The configuration drafts that an operator or the chat agent asks for and a
 // person confirms, as the Organisation services name them. A part of the

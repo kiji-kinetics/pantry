@@ -4,10 +4,10 @@ import {
   ChatDraftConflictError,
   type saveChatDraft,
   type readChat,
-} from "@purin-labs/surface-portal/ui/features/chat/api";
-import type { Chat } from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/surface-portal/ui/features/chat/api";
+import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 // @ts-expect-error The portal build type-checks JSX separately from platform tests.
-import { ChatPage } from "@purin-labs/surface-portal/ui/features/chat/route";
+import { ChatPage } from "@kiji-kinetics/surface-portal/ui/features/chat/route";
 
 const transport = vi.hoisted(function createTransport() {
   return {
@@ -16,7 +16,7 @@ const transport = vi.hoisted(function createTransport() {
   };
 });
 
-vi.mock("@purin-labs/surface-portal/ui/features/chat/api", mockChatApi);
+vi.mock("@kiji-kinetics/surface-portal/ui/features/chat/api", mockChatApi);
 
 async function mockChatApi(importOriginal: () => Promise<object>) {
   return {

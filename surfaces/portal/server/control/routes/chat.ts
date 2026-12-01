@@ -1,48 +1,48 @@
-import { isVoiceTranscriptionEnabled } from "@purin-labs/surface-voice/server/store";
+import { isVoiceTranscriptionEnabled } from "@kiji-kinetics/surface-voice/server/store";
 import {
   MESSAGE_ATTACHMENT_POLICY,
   isConversationId,
   type ChatEffort,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   readChatSubmission,
   retainChatFiles,
   withChatAttachments,
-} from "@purin-labs/conversation/chat/attachments";
+} from "@kiji-kinetics/conversation/chat/attachments";
 import {
   latestRequestCarriesOperatorPage,
   operatorChatPage,
   withAdmittedScreenObservation,
 } from "../../chat/screen-observation-admission";
-import { checkConversationDisclosure } from "@purin-labs/conversation/chat/conversation-disclosure";
+import { checkConversationDisclosure } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
 import {
   authorizeConversation,
   currentCanvasConversation,
-} from "@purin-labs/conversation/chat/conversation-access";
-import { authorizeChatForkRead } from "@purin-labs/conversation/chat/forks";
-import { bindAdmittedProjectContext } from "@purin-labs/conversation/chat/project-context-binding";
+} from "@kiji-kinetics/conversation/chat/conversation-access";
+import { authorizeChatForkRead } from "@kiji-kinetics/conversation/chat/forks";
+import { bindAdmittedProjectContext } from "@kiji-kinetics/conversation/chat/project-context-binding";
 import { reconcileStoredContextObservations } from "../../chat/turn/context";
 import { timeThreadRead } from "../../chat/thread-read-timing";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import { setAdmittedConversationGoal } from "@purin-labs/conversation/control/routes/chat-goal";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { setAdmittedConversationGoal } from "@kiji-kinetics/conversation/control/routes/chat-goal";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   resolveOrganisationModelRoute,
   selectOrganisationChatModel,
   organisationChatModelOptions,
   type OrganisationModelRoute,
-} from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/agent/models/route";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import {
   isChatId,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/conversation/chat/conversation";
 import {
   listConversationDirectory,
   conversationSummary,
@@ -55,10 +55,10 @@ import {
   saveConversation,
   clearSubmittedConversationDraft,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
-import { readConversationSlackDrafts } from "@purin-labs/surface-slack/server/control/routes/chat-slack-messages";
+} from "@kiji-kinetics/conversation/chat/store";
+import { readConversationSlackDrafts } from "@kiji-kinetics/surface-slack/server/control/routes/chat-slack-messages";
 import { readConversationConfigurationDrafts } from "./chat-configuration-drafts";
-import { authorizeSideCaseChatRead } from "@purin-labs/conversation/chat/side-cases";
+import { authorizeSideCaseChatRead } from "@kiji-kinetics/conversation/chat/side-cases";
 import {
   type AdmittedConversationExecution,
   scheduleConversationExecution,
@@ -77,19 +77,19 @@ import {
   modelOptionHasId,
   selectStoredConversationModel,
   conversationUsesInferenceSource,
-} from "@purin-labs/conversation/chat/turn/model";
-import { listPendingChatDeletions } from "@purin-labs/conversation/chat/deletion";
-import { readAuthorizedProjectDirectory } from "@purin-labs/conversation/chat/projects";
+} from "@kiji-kinetics/conversation/chat/turn/model";
+import { listPendingChatDeletions } from "@kiji-kinetics/conversation/chat/deletion";
+import { readAuthorizedProjectDirectory } from "@kiji-kinetics/conversation/chat/projects";
 import {
   publicConversation,
   publicConversationWork,
 } from "../../chat/public-conversation";
-import { readOnboardingRow } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import {
   readConversationLinks,
   unreadConversationCount,
-} from "@purin-labs/conversation/chat/conversation-links";
-import { inboxServices } from "@purin-labs/area-inbox-contract/server/inbox-services";
+} from "@kiji-kinetics/conversation/chat/conversation-links";
+import { inboxServices } from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
 import { chatError, chatSaveError } from "./chat/errors";
 
 export type PortalChatExecution = Pick<ExecutionContext, "waitUntil">;
@@ -966,7 +966,7 @@ function validateChatEffort(
 
 function chatDirectoryCursors(
   url: URL,
-): import("@purin-labs/conversation/chat/store").ChatDirectoryCursors | null {
+): import("@kiji-kinetics/conversation/chat/store").ChatDirectoryCursors | null {
   const activeRaw = url.searchParams.get("activeAfter");
   const archivedRaw = url.searchParams.get("archivedAfter");
   const active = activeRaw === null ? null : timedCursor(activeRaw);

@@ -1,8 +1,8 @@
-import { usePagePhotos } from "@purin-labs/ui/product-photos";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 import { OrdersDisplay } from "../../orders/order-time-lanes";
-import { ViewTabs, type ViewTab } from "@purin-labs/ui/index";
-import { Select } from "@purin-labs/ui/select";
+import { ViewTabs, type ViewTab } from "@kiji-kinetics/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
 import { commerceOptionItem, renderCommerceSelectParts } from "./select-items";
 import React from "react";
 import { Package, Search, ShoppingCart } from "lucide-react";
@@ -18,23 +18,23 @@ import type {
   CommerceListId,
   SavedCommerceViewId,
   CommerceSnapshotRevision,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   REPLENISHMENT_QUEUE_LIST_ID,
   REPLENISHMENT_QUEUE_VIEW_ID,
   SUPPLIER_DIRECTORY_LIST_ID,
   SUPPLIER_ENTITY_TYPE_ID,
   SUPPLIERS_VIEW_ID,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   EmptyState,
   Notice,
   PageSkeleton,
   RecoverableError,
   StatusChip,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   COMMERCE_VALUE_ABSENT,
   commerceAttributeLabel,
@@ -63,7 +63,7 @@ import {
   type CommerceGraphFetch,
   type CommerceCollectionSelection,
   type CommercePublishedResourceMetadata,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { PurchasingControls } from "./purchasing-controls";
 import {
   listAttributeDefinition,
@@ -74,14 +74,14 @@ import {
   isSupplierDirectoryList,
   loadSupplierNames,
 } from "./supplier-directory";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   commerceEntityAttributeColumn,
   entityTableAttributeIds,
 } from "./entity-attribute-columns";
 import type { CommerceActivityRouteState } from "./activity-panel";
-import { CrmIdentity, CrmTable, type CrmColumn } from "@purin-labs/ui/index";
+import { CrmIdentity, CrmTable, type CrmColumn } from "@kiji-kinetics/ui/index";
 import type {
   CommerceBoardInteraction,
   CommerceBoardMoveIntent,

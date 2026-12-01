@@ -1,13 +1,13 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   typeSafeAuthorityRevision,
   type TypeSafeAuthority,
-} from "@purin-labs/agent/typesafe/authority";
-import { mailClassificationEligible } from "@purin-labs/area-integrations-contract/server/mail-classification-eligibility";
+} from "@kiji-kinetics/agent/typesafe/authority";
+import { mailClassificationEligible } from "@kiji-kinetics/area-integrations-contract/server/mail-classification-eligibility";
 
 export async function mailInferenceEligible(
   input: Readonly<{

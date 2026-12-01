@@ -3,13 +3,13 @@ import {
   parseCounterSaleReceipt,
   type CounterPrinterJob,
   type CounterSaleReceipt,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /** The receipt control's calls to the Platform. */
 

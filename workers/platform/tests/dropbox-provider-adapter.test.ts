@@ -8,7 +8,7 @@ import {
   listDropboxFolder,
   refreshDropboxAccessToken,
   verifyDropboxWebhookSignature,
-} from "@purin-labs/agent/provider-adapters/dropbox";
+} from "@kiji-kinetics/agent/provider-adapters/dropbox";
 
 describe("Dropbox provider protocol", () => {
   it("constructs an offline PKCE authorization request with exact scopes", () => {

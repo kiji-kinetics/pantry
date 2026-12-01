@@ -1,8 +1,8 @@
 import { createMigratedDatabase } from "./sqlite-d1";
 import { activateActorFixture } from "./organisation-execution-fixture";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
-import { CASE_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
-import { parseCaseId } from "@purin-labs/kernel/ids";
+import { CASE_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
+import { parseCaseId } from "@kiji-kinetics/kernel/ids";
 import {
   withCaseMutationExecution,
   admitCaseMutationFixture,
@@ -15,20 +15,20 @@ import type {
   CaseContent,
   CaseAssignment,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 vi.mock(
-  "@purin-labs/authority/policy/information-flow/source-labels",
+  "@kiji-kinetics/authority/policy/information-flow/source-labels",
   async function mockSourceLabels() {
     const { FlowLabel } =
-      await import("@purin-labs/authority/policy/information-flow/labels");
+      await import("@kiji-kinetics/authority/policy/information-flow/labels");
     const { sourceReaderForAuthority } =
-      await import("@purin-labs/authority/policy/information-flow/source-readers");
+      await import("@kiji-kinetics/authority/policy/information-flow/source-readers");
     return {
       createCurrentSourceFlowLabel: async function createFixtureSourceLabel(
         input: Readonly<{
           readonly kind: string;
-          readonly authority: import("@purin-labs/contracts").RequestAuthority;
+          readonly authority: import("@kiji-kinetics/contracts").RequestAuthority;
         }>,
       ) {
         if (input.kind !== "ingress") {
@@ -52,14 +52,14 @@ vi.mock(
 );
 
 import { CaseDO } from "../src/actors/case";
-import type { CaseSnapshot } from "@purin-labs/conversation/actors/case/types";
+import type { CaseSnapshot } from "@kiji-kinetics/conversation/actors/case/types";
 import {
   parseMessageCaseContent,
   caseContentAttachments,
   caseContentInstruction,
-} from "@purin-labs/conversation/actors/case-content";
-import { actorPhysicalName } from "@purin-labs/actor-runtime/actors/actor-registry";
-import { slackCaseTurnId } from "@purin-labs/conversation/actors/case-turn-stream";
+} from "@kiji-kinetics/conversation/actors/case-content";
+import { actorPhysicalName } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { slackCaseTurnId } from "@kiji-kinetics/conversation/actors/case-turn-stream";
 import {
   authorizeCaseConversationOutput,
   runDirectCasePath,
@@ -71,7 +71,7 @@ import {
   type OngoingCaseTurnInput as AdmittedOngoingCaseTurnInput,
   type OngoingCaseWalkingConnector,
   type OngoingCaseWalkingSession,
-} from "@purin-labs/conversation/actors/case-walking-path";
+} from "@kiji-kinetics/conversation/actors/case-walking-path";
 type OngoingCaseTurnInput = Omit<AdmittedOngoingCaseTurnInput, "admittedCase">;
 
 async function runOngoingCaseTurn(input: OngoingCaseTurnInput) {
@@ -97,9 +97,9 @@ import {
   parseOrganisationId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { parseSlackUserId } from "@purin-labs/surface-slack/server/events";
+} from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { parseSlackUserId } from "@kiji-kinetics/surface-slack/server/events";
 import {
   fixtureCaseTurnContext,
   fixtureDirectTwoSessionContext,
@@ -113,10 +113,10 @@ import {
   flowBindingForContext,
   InformationFlowContext,
   type SerializedFlowBinding,
-} from "@purin-labs/authority/policy/index";
-import { authorityPartitionKey } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/policy/index";
+import { authorityPartitionKey } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
 const PLAN15_REQUEST_AUTHORITY = fixtureControlRequestAuthority({
@@ -2338,7 +2338,7 @@ function requiredOrganisationId() {
 
 async function merchantInputAuthorityPartition(
   requestAuthority: Variant<
-    import("@purin-labs/contracts").RequestAuthority,
+    import("@kiji-kinetics/contracts").RequestAuthority,
     "control"
   >,
 ) {
@@ -2372,21 +2372,21 @@ function requiredSessionId(value = "session_plan15_1") {
 }
 
 vi.mock(
-  "@purin-labs/actor-runtime/actors/actor-activation",
+  "@kiji-kinetics/actor-runtime/actors/actor-activation",
   async function caseRecoveryMock(importOriginal) {
     const original =
       await importOriginal<
-        typeof import("@purin-labs/actor-runtime/actors/actor-activation")
+        typeof import("@kiji-kinetics/actor-runtime/actors/actor-activation")
       >();
     return { ...original, admitActorRecovery: caseFixtureRecovery };
   },
 );
 vi.mock(
-  "@purin-labs/conversation/actors/action-mutation-execution",
+  "@kiji-kinetics/conversation/actors/action-mutation-execution",
   async function caseAuthorityMock(importOriginal) {
     const original =
       await importOriginal<
-        typeof import("@purin-labs/conversation/actors/action-mutation-execution")
+        typeof import("@kiji-kinetics/conversation/actors/action-mutation-execution")
       >();
     return {
       ...original,

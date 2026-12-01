@@ -1,9 +1,9 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import {
   type MenuDraftEdit,
   type MenuDraftRead,
 } from "../../actors/menu-draft";
-import { MenuDraftRequestError } from "@purin-labs/area-cafe-contract/server/request-errors";
+import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
   isMenuBoardFrameId,
   isMenuBoardItemRow,
@@ -32,22 +32,22 @@ import {
   type MenuBoardStart,
   MENU_BOARD_PRODUCT_LOOKS,
   type MenuBoardProductLook,
-} from "@purin-labs/menu-board-crdt";
+} from "@kiji-kinetics/menu-board-crdt";
 import type {
   MenuBoardEdit,
   MenuBoardLayoutEdit,
   MenuBoardStackEdit,
   MenuBoardStackSettings,
 } from "../../actors/menu-boards";
-import type { MenuPriceProposalRequest } from "@purin-labs/area-commerce-contract/server/types";
-import { assertNever, hasExactKeys, isRecord } from "@purin-labs/std";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
-import type { CommerceActionProposalOrigin } from "@purin-labs/agent-tools/catalog/types";
-import { defineToolFamily, jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { STORED_ACCESS_ENDED_NOTE } from "@purin-labs/agent-tools/tool-effect";
-import { uncheckedEffect } from "@purin-labs/agent-tools/tool-effect";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+import type { MenuPriceProposalRequest } from "@kiji-kinetics/area-commerce-contract/server/types";
+import { assertNever, hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
+import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
+import { defineToolFamily, jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
+import { uncheckedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 type MenuDraftReadTool = () => Promise<MenuDraftRead>;
 
@@ -205,7 +205,7 @@ export const menuDraftEdit = defineMenuTool({
 export const menuBoardRead = defineMenuTool({
   name: "menu_board_read",
   description:
-    "Read the shop's menu boards, the Purin Pantry screens on TVs and tablets: each board's draft (title, layout, elements and their frames), its documentRevision, its newest release and its screen count. " +
+    "Read the shop's menu boards, the Kiji Pantry screens on TVs and tablets: each board's draft (title, layout, elements and their frames), its documentRevision, its newest release and its screen count. " +
     "Give boardId null for every board; then archivedBoards lists the archived boards (boardId, title, archivedAt), which menu_board_archive can restore. The result lists the shop's images (mediaId and altText) for menu_board_edit add_image. It also lists the menu items: the items of the menu draft and every item on the published menu, also when the shop has no board, with each item's live price, wasPrice (the earlier price of a deal, or null) and availability, as the screens show them now. Use an item's itemId for menu_board_propose_price. " +
     "A board holds no price. Prices come from the shop's offers. " +
     "The Portal names a board a menu: its page is Menus, with New menu, All menus and Deleted menus. When you write to a person, say menu for a board, and say menu items for the items of the café menu.",

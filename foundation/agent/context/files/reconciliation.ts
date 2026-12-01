@@ -1,17 +1,17 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { fetchWithOrganisationPlacement } from "@purin-labs/tenancy/organisation-execution-scope";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { fetchWithOrganisationPlacement } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   FileContextProvider,
   FileGrantAdmission,
   FileResourceScope,
   ProviderFileCursor,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import { encodeContextVisibility } from "@purin-labs/authority/authorization/access-grants/visibility";
-import { readAccessGrant } from "@purin-labs/authority/data/access-grants";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { visibilityForGrantSubject } from "@purin-labs/authority/policy/index";
+import { encodeContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/visibility";
+import { readAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { visibilityForGrantSubject } from "@kiji-kinetics/authority/policy/index";
 import {
   dropboxDeepLink,
   listDropboxFolder,
@@ -34,11 +34,11 @@ import {
   type FileProviderAccess,
   type FileProviderAccessError,
 } from "../../provider-workflows/file-context-credential";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   FILE_GRANT_MAX_FILES,
   createFileProjectionCommand,
@@ -60,7 +60,7 @@ import {
   upsertFileResourceSource,
   type FileResourceSourceFact,
 } from "./persistence";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const FILE_RECONCILIATION_INTERVAL_MS = 60 * 60 * 1_000;
 const FILE_RECONCILIATION_LEASE_MS = 2 * 60 * 1_000;

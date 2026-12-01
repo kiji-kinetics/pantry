@@ -1,13 +1,13 @@
 ---
-title: Purin Pantry
+title: Kiji Pantry
 titleTemplate: ":title docs"
 subtitle: Bakery operating system
-description: "Purin Pantry: the operating system for modern bakeries & cafés."
+description: "Kiji Pantry: the operating system for modern bakeries & cafés."
 ---
 
-# Purin Pantry
+# Kiji Pantry
 
-People and Sous Chef agents operate Purin Pantry through the Portal and Slack.
+People and Sous Chef agents operate Kiji Pantry through the Portal and Slack.
 The product direction covers the full bakery and café business: demand,
 purchasing, recipes, production, quality checks, packaging, inventory, sales,
 distribution, and customer service.
@@ -19,7 +19,7 @@ with policy checks, approvals, and durable receipts.
 
 The business reference is a pâtisserie selling fresh products and packaged gifts
 through shops and online channels, such as Noix de Beurre or Lenôtre. These are
-product and distribution references. Purin makes no claim about their use of
+product and distribution references. Kiji Kinetics makes no claim about their use of
 robotic production.
 
 People, agents, and future machines use the same authorization, approval,
@@ -66,11 +66,11 @@ corepack enable
 pnpm install
 cargo check --workspace
 pnpm portal:build
-pnpm --filter @purin-labs/docs dev
+pnpm --filter @kiji-kinetics/docs dev
 ```
 
 The docs site runs at `http://docs.localhost:3005`. To start the platform and its
-local resources, use `pnpm --filter @purin-labs/platform dev` in another terminal. The
+local resources, use `pnpm --filter @kiji-kinetics/platform dev` in another terminal. The
 full local surface is described in [Local development](/operate/local-development).
 
 ## Current product boundary
@@ -85,7 +85,7 @@ full local surface is described in [Local development](/operate/local-developmen
 - Plan 24 owns planned physical robot integration. The runtime has no physical
   robot controller or fleet service.
 - Inference has three pinned routes, all on Pi: the organisation's ChatGPT
-  subscription, organisation OpenAI API keys, and Purin-funded OpenRouter. Failure preserves the selected funding authority.
+  subscription, organisation OpenAI API keys, and Kiji-funded OpenRouter. Failure preserves the selected funding authority.
 - Plan 40 product drafting is accepted. Plan 40B, the collaborative menu
   editor, is proposed. General desktop filesystem synchronization remains deferred.
 

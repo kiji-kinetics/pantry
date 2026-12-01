@@ -1,5 +1,5 @@
-import type { WorkcellSelection } from "@purin-labs/production-simulation/simulator/selection";
-import type { WorkcellCursor } from "@purin-labs/production-simulation/simulator/workcell-view";
+import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
+import type { WorkcellCursor } from "@kiji-kinetics/production-simulation/simulator/workcell-view";
 
 const invalidResource: WorkcellSelection = {
   kind: "resource",

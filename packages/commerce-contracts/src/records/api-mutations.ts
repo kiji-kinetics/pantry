@@ -4,7 +4,7 @@
 // drop the rest.
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { boundedTextSchema } from "./fields.ts";
 import {
   wireLocationSchema,
@@ -29,7 +29,7 @@ import {
   type ContractDecodeResult,
   PositiveInteger,
   SafeInteger,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { type CommerceEntityPlaneObservationV1 } from "../commerce-entity-plane.ts";
 import { parseCommerceEntityPlaneObservation } from "../entity-plane-observations.ts";
 import {

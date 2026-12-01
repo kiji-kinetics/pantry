@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   encodeWorkspaceExecutorEnvelope,
   type WorkspaceExecutorInspectionRequest,
-} from "@purin-labs/agent/workspace-executor-container";
+} from "@kiji-kinetics/agent/workspace-executor-container";
 import { WORKSPACE_EXECUTOR_ATTACHMENT_ID } from "./workspace-executor-fixtures";
 
 /**

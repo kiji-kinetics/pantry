@@ -1,16 +1,19 @@
 import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
-import { commerceCommandInput } from "@purin-labs/commerce-client";
+import { commerceCommandInput } from "@kiji-kinetics/commerce-client";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { parseInventory, type Quantity } from "@purin-labs/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import {
+  parseInventory,
+  type Quantity,
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseInventoryReceiptContext,
   parseInventoryProductionContext,
   parseProductionDemand,
   type InventoryReceiptContext,
   type InventoryProductionCreation,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   CommerceAdminClient,
   CommerceEntityPlaneClient,
@@ -19,12 +22,12 @@ import {
   type CommerceStockSnapshot,
   type CommerceMutationResultV1,
   type CommerceClientResult,
-} from "@purin-labs/commerce-client";
-import type { Env } from "@purin-labs/kernel/env";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { runScheduledCommerceOutboxReconciliation } from "@purin-labs/area-commerce/server/outbox-worker";
-import { handleInventoryProduction } from "@purin-labs/area-kitchen/server/control/routes/inventory-production";
-import { handleInventoryReceipt } from "@purin-labs/area-kitchen/server/control/routes/inventory-receipts";
+} from "@kiji-kinetics/commerce-client";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
+import { handleInventoryProduction } from "@kiji-kinetics/area-kitchen/server/control/routes/inventory-production";
+import { handleInventoryReceipt } from "@kiji-kinetics/area-kitchen/server/control/routes/inventory-receipts";
 import {
   commerceClient,
   commerceWorkspace,
@@ -1487,7 +1490,7 @@ async function verifyPurchasePagination(
   }
 }
 function closedPurchaseAttribute(
-  attribute: import("@purin-labs/commerce-contracts").ListEntryAttributeValue,
+  attribute: import("@kiji-kinetics/commerce-contracts").ListEntryAttributeValue,
 ): unknown {
   switch (String(attribute.attributeId)) {
     case "status":

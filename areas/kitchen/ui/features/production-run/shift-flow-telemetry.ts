@@ -1,4 +1,4 @@
-import type { LogisticsView } from "@purin-labs/production-simulation";
+import type { LogisticsView } from "@kiji-kinetics/production-simulation";
 import type {
   MorningShiftAisleTransitEvent,
   MorningShiftBreakHandoffTelemetry,

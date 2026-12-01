@@ -1,12 +1,12 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import type { SquareResult } from "../../payments/square/square-connection.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
 import { readJsonBody } from "../request-body.ts";
 import { receiveKomojuWebhook } from "../../payments/komoju/komoju-webhooks.ts";
 import { jsonResponse } from "../responses.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import type { CommercePaymentMethodV1 } from "@purin-labs/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CommercePaymentMethodV1 } from "@kiji-kinetics/commerce-contracts";
 
 /** A merchant's Square connection and what it reads (Plan 80 step 4). */
 export async function squareConnectionRoute(

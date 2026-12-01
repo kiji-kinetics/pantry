@@ -3,9 +3,9 @@ import {
   type DeviceKind,
   type DeviceView,
   type KitchenDeviceView,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** How a device's facts read on the Devices page. */
 
@@ -207,17 +207,17 @@ export function kitchenAnswer(device: KitchenDeviceView): string {
         case "pending":
           return "The gateway found this device. It takes no work until a person confirms it.";
         case "restricted":
-          return "A person restricted this device. Purin Pantry sends it no new task until an admin lifts this.";
+          return "A person restricted this device. Kiji Pantry sends it no new task until an admin lifts this.";
         case "revoked":
-          return "This device has no access, and Purin Pantry sends it no task.";
+          return "This device has no access, and Kiji Pantry sends it no task.";
         case "fault":
-          return "This device reports a fault, so Purin Pantry sends it no new task. Check the machine in the shop.";
+          return "This device reports a fault, so Kiji Pantry sends it no new task. Check the machine in the shop.";
         case "paused":
-          return "Purin Pantry stopped new work on this device until a person resumes it.";
+          return "Kiji Pantry stopped new work on this device until a person resumes it.";
         case "connection_lost":
-          return "Purin Pantry cannot hear this device, so it sends no new task. The device may still be on.";
+          return "Kiji Pantry cannot hear this device, so it sends no new task. The device may still be on.";
         case "result_unknown":
-          return "Purin Pantry does not know if the last task finished. Check the machine, then mark the result as checked.";
+          return "Kiji Pantry does not know if the last task finished. Check the machine, then mark the result as checked.";
         default:
           return assertNever(readiness.reason, "Unexpected value");
       }
@@ -249,7 +249,7 @@ export function credentialLabel(
     case "revoked":
       return "Square access is removed";
     case "unavailable":
-      return "Purin Pantry cannot read the connection";
+      return "Kiji Pantry cannot read the connection";
     default:
       return assertNever(health, "Unexpected value");
   }

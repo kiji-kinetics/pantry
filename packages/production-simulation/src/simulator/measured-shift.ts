@@ -4,9 +4,9 @@ import {
   type Operation,
   type Settings,
   type SettingsField,
-} from "@purin-labs/bakery-model/bakery";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/bakery-model/bakery";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 
 const phases = [
   "stage",

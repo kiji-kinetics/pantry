@@ -2,8 +2,8 @@
 
 import { describe, expect, test } from "vitest";
 
-import { createSessionSchema, initializeAgentSessionPersistence } from "@purin-labs/agent/actors/agent-session-schema";
-import { CANONICAL_SESSION_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+import { createSessionSchema, initializeAgentSessionPersistence } from "@kiji-kinetics/agent/actors/agent-session-schema";
+import { CANONICAL_SESSION_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 describe("AgentSession persistence mode", function agentSessionPersistenceSuite() {

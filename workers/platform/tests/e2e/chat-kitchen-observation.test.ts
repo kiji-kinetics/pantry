@@ -7,12 +7,12 @@ import {
   newConversationId,
   newProjectId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { kitchenObservation } from "../kitchen-observation-fixture";
-import { captureBakerySurface } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/bakery-surface";
-import { initialSimulatorState } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/simulator-state";
+import { captureBakerySurface } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/bakery-surface";
+import { initialSimulatorState } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/simulator-state";
 import {
   createConversation,
   installMemoryFixture,

@@ -9,8 +9,8 @@
 // simulator decide every receipt.
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
-import { newConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import { newConversationId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   DEVICES,

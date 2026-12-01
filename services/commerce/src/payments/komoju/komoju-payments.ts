@@ -14,13 +14,13 @@ import type {
   CommercePaymentPublicSessionV1,
   CommercePaymentRefundResultV1,
   CommercePaymentSessionResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   missingPayerField,
   type CommerceKonbiniStoreV1,
   type CommercePaymentMethodV1,
-} from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   AWAITING_BUYER_PAYMENT,

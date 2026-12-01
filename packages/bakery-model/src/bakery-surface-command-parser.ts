@@ -14,7 +14,7 @@ import { parseBakeryWorkspaceViewAction } from "./bakery-surface-view.ts";
 import { parseBakeryWorkcellPreparation } from "./bakery-workcell-preparation.ts";
 import { parseBakeryPlaybackAction } from "./bakery-playback.ts";
 import { isRunSnapshotId, isRunSnapshotCursor } from "./bakery-run-snapshot.ts";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type {
   BakeryFileAction,
   BakeryProductionEdit,

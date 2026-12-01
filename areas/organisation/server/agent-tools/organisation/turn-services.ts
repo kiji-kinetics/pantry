@@ -1,5 +1,5 @@
-import { withToolContext } from "@purin-labs/agent/agent-tools/context";
-import type { ToolTurnContext } from "@purin-labs/agent/actors/session/tool-wiring";
+import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import { readBillingAccountForEmbeddedHarness } from "./billing-handlers";
 import { changeLogoForEmbeddedHarness } from "./logo-handlers";
 import type { OrganisationToolServices } from "./services";

@@ -1,18 +1,18 @@
-import { mailboxModelConsentRequest } from "@purin-labs/control-api";
-import type { UserId } from "@purin-labs/control-api/ids";
+import { mailboxModelConsentRequest } from "@kiji-kinetics/control-api";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
-import type { Env } from "@purin-labs/kernel/env";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   consentToGmailModel,
   readGmailModelState,
-} from "@purin-labs/area-inbox/server/mail-inbox/gmail-model-consent";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/area-inbox/server/mail-inbox/gmail-model-consent";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * An owner's acceptance of the data terms of the workspace's model for new
  * mail, as the checkbox beside Turn on gives it. The product's own consent
- * writes the record, so a fixture can accept only a model that Purin
+ * writes the record, so a fixture can accept only a model that Kiji
  * reviewed (`gmail-model-reviews.ts`). The checkbox and its control route
  * have their own journey: tests/e2e/mailbox-setup.test.ts.
  */

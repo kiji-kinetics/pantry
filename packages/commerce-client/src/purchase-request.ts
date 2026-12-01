@@ -3,7 +3,7 @@ import type {
   CommerceListEntry,
   ListEntryAttributeDefinition,
   ListEntryAttributeValue,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { parseCommerceTimestamp } from "./entity-plane/index.ts";
 
 export type PurchaseRequestUpdate = Readonly<{

@@ -15,7 +15,7 @@ import {
   StrictObject,
   recordParser,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 
 type ReadonlyProperties<Properties extends TProperties> = {
   [Key in keyof Properties]: ReturnType<typeof Type.Readonly<Properties[Key]>>;

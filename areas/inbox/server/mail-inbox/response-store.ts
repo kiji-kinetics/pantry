@@ -2,11 +2,11 @@ import {
   mailIdentifier,
   mailRevision,
   type MailMatch,
-} from "@purin-labs/control-api";
-import { assertNever, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import { compareGmailHistoryIds } from "../mail/gmail-adapter";
 import type { MailOrganizationHead } from "./types";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type InboxResponseState =
   | Readonly<{

@@ -1,7 +1,7 @@
-import type { HarnessHistoryContent } from "@purin-labs/contracts";
+import type { HarnessHistoryContent } from "@kiji-kinetics/contracts";
 import type { ImageContent } from "@earendil-works/pi-ai";
-import { assertNever } from "@purin-labs/std";
-import type { Result } from "@purin-labs/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   EmbeddedHarnessUserInput,
   EmbeddedHarnessTurnError,

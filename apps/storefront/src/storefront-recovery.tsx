@@ -1,9 +1,9 @@
 import type {
   CommerceBuyerCatalogV1,
   CommerceBuyerCheckoutPaymentProgressV1,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import { buyerClientError } from "./checkout-errors.ts";
 import type { StorefrontApp } from "./storefront.tsx";
 import {

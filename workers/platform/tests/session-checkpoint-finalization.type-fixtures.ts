@@ -1,8 +1,8 @@
-import type { HarnessTurnLease } from "@purin-labs/contracts";
-import type { CheckpointCommittedSessionCommit } from "@purin-labs/agent/actors/actor-journal";
-import { buildTextTurnCheckpointCommittedCommit } from "@purin-labs/agent/actors/agent-session-text-turn";
-import { uploadHarnessCheckpoint } from "@purin-labs/agent/actors/agent-session-harness-checkpoint";
-import type { HarnessCheckpointPublication } from "@purin-labs/agent/actors/agent-session-harness-authority";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type { CheckpointCommittedSessionCommit } from "@kiji-kinetics/agent/actors/actor-journal";
+import { buildTextTurnCheckpointCommittedCommit } from "@kiji-kinetics/agent/actors/agent-session-text-turn";
+import { uploadHarnessCheckpoint } from "@kiji-kinetics/agent/actors/agent-session-harness-checkpoint";
+import type { HarnessCheckpointPublication } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 
 declare const accepted: CheckpointCommittedSessionCommit;
 declare const lease: HarnessTurnLease;

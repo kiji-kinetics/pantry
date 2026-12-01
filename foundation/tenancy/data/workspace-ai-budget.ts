@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   prepareControlMutationReceiptAfterWrite,
   prepareOnboardingAuditEventAfterWrite,
@@ -7,10 +7,10 @@ import {
 } from "./control-mutation";
 import type { OrganisationEnvironment } from "./control-plane";
 import type { OrganisationExecutionScope } from "../organisation-execution-scope";
-import type { SessionBudget } from "@purin-labs/contracts";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { SessionBudget } from "@kiji-kinetics/contracts";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 export type WorkspaceAiBudgetLimits = Pick<
   SessionBudget,

@@ -1,13 +1,16 @@
-import { parseSettings, type Settings } from "@purin-labs/bakery-model/bakery";
+import {
+  parseSettings,
+  type Settings,
+} from "@kiji-kinetics/bakery-model/bakery";
 import {
   parsePhysicsReplay,
   type PhysicsRackSequence,
   type PhysicsReplay,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import type {
   BakeryRehearsalExample,
   BakeryRehearsalPreset,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   acceptProductionRecording,
   compileRehearsalWorkcells,

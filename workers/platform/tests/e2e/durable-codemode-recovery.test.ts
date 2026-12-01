@@ -1,13 +1,13 @@
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { deriveCodeModeLeaseBinding } from "@purin-labs/agent/actors/code-mode-execution-record";
-import { ActorSqliteDatabase } from "@purin-labs/agent/actors/pi-durable-database";
+import { isRecord } from "@kiji-kinetics/std";
+import { deriveCodeModeLeaseBinding } from "@kiji-kinetics/agent/actors/code-mode-execution-record";
+import { ActorSqliteDatabase } from "@kiji-kinetics/agent/actors/pi-durable-database";
 import {
   newRequestId,
   parseOrganisationId,
   parseSessionId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   DISCOVER_INTEGRATION_LIST,
   READ_DATA,

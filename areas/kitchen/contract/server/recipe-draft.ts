@@ -1,4 +1,4 @@
-import type { RecipeRevision } from "@purin-labs/commerce-contracts";
+import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 
 // The recipe save of the Kitchen recipe library, as the Kitchen tool services
 // name it. A part of the Kitchen contract.

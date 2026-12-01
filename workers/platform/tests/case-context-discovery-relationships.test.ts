@@ -11,8 +11,8 @@ import {
   recordCaseContextCollectionSuggestion,
   type CaseContextCollectionScope,
   type CaseContextCollectionSelection,
-} from "@purin-labs/agent/case-context-discovery/relationships";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/case-context-discovery/relationships";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 const NOW = 1_789_000_000_000;

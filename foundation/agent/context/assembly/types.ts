@@ -9,10 +9,10 @@ import type {
 import type {
   FlowLabel,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import type { FileContextProvider } from "@purin-labs/contracts";
+} from "@kiji-kinetics/authority/policy/index";
+import type { FileContextProvider } from "@kiji-kinetics/contracts";
 
-export type { ContextVisibility } from "@purin-labs/authority/authorization/access-grants/types";
+export type { ContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/types";
 
 export type {
   CanonicalContextSourceRef,
@@ -75,7 +75,7 @@ export type ContextItem = {
     | CanonicalContextSourceRef
     | Readonly<{
         kind: "project_observation";
-        source: import("@purin-labs/authority/policy/information-flow/index").FlowSource;
+        source: import("@kiji-kinetics/authority/policy/information-flow/index").FlowSource;
         snapshotDigest: string;
       }>
     | (ContextMemoryRef & Readonly<{ kind: "memory" }>);

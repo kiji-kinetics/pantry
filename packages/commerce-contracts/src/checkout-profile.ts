@@ -18,7 +18,7 @@ import {
   COMMERCE_PAYMENT_METHODS,
   type CommercePaymentMethodV1,
 } from "./records/payment-bindings.ts";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 
 const IDENTITY_MAX_LENGTH = 255;
 const CURRENCY_PATTERN = /^[A-Z]{3}$/u;

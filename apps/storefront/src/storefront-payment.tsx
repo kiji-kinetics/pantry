@@ -1,9 +1,9 @@
 import type {
   CommerceBuyerCheckoutPaymentV1,
   CommercePaymentClientConfirmationV1,
-} from "@purin-labs/commerce-client";
-import type { CheckoutResult } from "@purin-labs/checkout/client";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { CheckoutResult } from "@kiji-kinetics/checkout/client";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   PAYMENT_UNAVAILABLE,
   buyerClientError,

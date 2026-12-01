@@ -9,7 +9,7 @@ import {
   commercePickupTicketId,
   type CommercePickupQueueEntryV2,
   type CommercePickupQueueV2,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   ORDER_PLACED_AT_SQL,
   orderLineVariant,

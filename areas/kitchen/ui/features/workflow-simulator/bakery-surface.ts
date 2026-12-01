@@ -3,9 +3,9 @@ import {
   type BakerySurfaceAttachmentV1,
   type BakerySurfaceCommandResultV1,
   type RejectedBakerySurfaceCommandResultV1,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { SimulatorState } from "./simulator-state.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { PreparedBakerySurfaceCommand } from "./bakery-surface-command-types.ts";
 import { staleSurface } from "./bakery-surface-prepare.ts";
 import {

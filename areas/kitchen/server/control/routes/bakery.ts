@@ -1,5 +1,5 @@
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import { CommerceEntityPlaneClient } from "@purin-labs/commerce-client";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 import { createFinancierSample } from "../../bakery/sample";
 import {
   parseOperationEdit,
@@ -13,27 +13,27 @@ import {
   readCompletedAgentScenarioSave,
   settleAgentScenarioSave,
 } from "../../bakery/agent-scenario-save";
-import type { AgentScenarioSavePayload } from "@purin-labs/bakery-model/bakery-agent-scenario-save";
+import type { AgentScenarioSavePayload } from "@kiji-kinetics/bakery-model/bakery-agent-scenario-save";
 import {
   parseProductionScenario,
   type ProductionScenario,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import {
   parseScenarioCopy,
   type ScenarioCopy,
-} from "@purin-labs/bakery-model/bakery-scenario";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/bakery-model/bakery-scenario";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   controlMutationScope,
   parseMutationBoundary,
   replayControlMutation,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { resolveMerchantBinding } from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationJsonPost } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { resolveMerchantBinding } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { authorizeOrganisationJsonPost } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type BakeryAction =
   "sample" | "operation" | "scenario" | "production-scenario";

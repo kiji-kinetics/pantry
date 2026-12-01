@@ -4,33 +4,33 @@ import {
   COMMERCE_RELATIONSHIP_RELATION_ROWS,
   type DerivedRelationValue,
   syncDerivedRelationRows,
-} from "@purin-labs/commerce-query-sqlite";
-import { normalizeCommerceUnicodeV1 } from "@purin-labs/commerce-contracts/unicode";
+} from "@kiji-kinetics/commerce-query-sqlite";
+import { normalizeCommerceUnicodeV1 } from "@kiji-kinetics/commerce-contracts/unicode";
 import type {
   SystemCommerceEntityKind,
   SystemRelationshipDefinitionKind,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   runSchemaMigrations,
   type SchemaTransaction,
-} from "@purin-labs/actor-runtime/actors/schema-migrations";
+} from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   COMMERCE_QUERY_SCHEMA_V5,
   execSchemaStatements,
 } from "./commerce-schema-baseline";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
-import { isCommerceSensitivity } from "@purin-labs/area-commerce-contract/server/sensitivity";
+} from "@kiji-kinetics/std";
+import { isCommerceSensitivity } from "@kiji-kinetics/area-commerce-contract/server/sensitivity";
 import type {
   CommerceEntityRelationRow,
   CommerceRelationshipRelationRow,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
-export type { CommerceRelationshipRelationRow } from "@purin-labs/area-commerce-contract/server/commerce-projection";
+export type { CommerceRelationshipRelationRow } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 const COMMERCE_ATTRIBUTE_INDEX_TABLE = COMMERCE_ATTRIBUTE_RELATION_ROWS.table;
 const COMMERCE_ATTRIBUTE_FILTER_INDEX =
   "commerce_entity_attribute_relation_filter_idx";

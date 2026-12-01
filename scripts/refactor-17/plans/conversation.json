@@ -1,5 +1,5 @@
 {
-  "about": "Refactor 17, Stage B, decision D1: the foundation module conversation becomes the workspace package @purin-labs/conversation in foundation/conversation. scripts/refactor-17/move-module.mjs reads this plan. files: each source file that scripts/layers.json gives the module, with its place in the target folder. sourcePrefixes: where --sync-plan puts a file that the module gets later. package: the manifest and the tsconfig of the new package; the versions of devDependencies come from versionsFrom. edits: text edits of the files that name a root folder and cannot read scripts/lib/source-roots.mjs, and of a path that is no import; an edit is done when the file holds its replace text. keepForm: each file where an import stays on its line, because the wrap of Prettier would move a ratchet, with its reason. regenerate: the commands that write a generated file again. package.typeCheck false: the package has no check:types script of its own. Its own files read the Env keys SESSION and CASE, which services/platform/src/actors/agent-session.ts and actors/case.ts (workers/platform) merge with declare module of @purin-labs/kernel/env, and through its dependencies the program lacks ORGANISATION and CONNECTOR. The package alone gives 179 errors, 76 of them in its own files. The Worker program checks its files.",
+  "about": "Refactor 17, Stage B, decision D1: the foundation module conversation becomes the workspace package @kiji-kinetics/conversation in foundation/conversation. scripts/refactor-17/move-module.mjs reads this plan. files: each source file that scripts/layers.json gives the module, with its place in the target folder. sourcePrefixes: where --sync-plan puts a file that the module gets later. package: the manifest and the tsconfig of the new package; the versions of devDependencies come from versionsFrom. edits: text edits of the files that name a root folder and cannot read scripts/lib/source-roots.mjs, and of a path that is no import; an edit is done when the file holds its replace text. keepForm: each file where an import stays on its line, because the wrap of Prettier would move a ratchet, with its reason. regenerate: the commands that write a generated file again. package.typeCheck false: the package has no check:types script of its own. Its own files read the Env keys SESSION and CASE, which services/platform/src/actors/agent-session.ts and actors/case.ts (workers/platform) merge with declare module of @kiji-kinetics/kernel/env, and through its dependencies the program lacks ORGANISATION and CONNECTOR. The package alone gives 179 errors, 76 of them in its own files. The Worker program checks its files.",
   "module": "foundation/conversation",
   "target": "foundation/conversation",
   "workspaceEntry": "foundation/*",
@@ -105,7 +105,7 @@
     "services/platform/src/slack/goal-command.ts": "slack/goal-command.ts"
   },
   "package": {
-    "name": "@purin-labs/conversation",
+    "name": "@kiji-kinetics/conversation",
     "exports": {
       "./*": {
         "types": "./*.ts",
@@ -113,17 +113,17 @@
       }
     },
     "dependencies": {
-      "@purin-labs/actor-runtime": "workspace:*",
-      "@purin-labs/agent": "workspace:*",
-      "@purin-labs/authority": "workspace:*",
-      "@purin-labs/connections": "workspace:*",
-      "@purin-labs/contracts": "workspace:*",
-      "@purin-labs/control": "workspace:*",
-      "@purin-labs/control-api": "workspace:*",
-      "@purin-labs/kernel": "workspace:*",
-      "@purin-labs/std": "workspace:*",
-      "@purin-labs/tenancy": "workspace:*",
-      "@purin-labs/type-utils": "workspace:*"
+      "@kiji-kinetics/actor-runtime": "workspace:*",
+      "@kiji-kinetics/agent": "workspace:*",
+      "@kiji-kinetics/authority": "workspace:*",
+      "@kiji-kinetics/connections": "workspace:*",
+      "@kiji-kinetics/contracts": "workspace:*",
+      "@kiji-kinetics/control": "workspace:*",
+      "@kiji-kinetics/control-api": "workspace:*",
+      "@kiji-kinetics/kernel": "workspace:*",
+      "@kiji-kinetics/std": "workspace:*",
+      "@kiji-kinetics/tenancy": "workspace:*",
+      "@kiji-kinetics/type-utils": "workspace:*"
     },
     "devDependencies": ["@cloudflare/workers-types", "tsrs"],
     "versionsFrom": "services/platform/package.json",
@@ -147,7 +147,7 @@
       "file": "services/platform/src/chat/workspace-canvas-read.ts",
       "why": "a doc comment names the canvas chat records by a relative path",
       "find": "`./workspace-canvas.ts`",
-      "replace": "`@purin-labs/conversation/chat/workspace-canvas.ts`"
+      "replace": "`@kiji-kinetics/conversation/chat/workspace-canvas.ts`"
     }
   ],
   "keepForm": [],

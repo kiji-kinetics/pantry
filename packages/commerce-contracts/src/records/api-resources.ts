@@ -16,7 +16,7 @@ import {
   SafeInteger,
   recordParser,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import {
   wireBuyerSchema,
   wireInventoryLotExpirySchema,

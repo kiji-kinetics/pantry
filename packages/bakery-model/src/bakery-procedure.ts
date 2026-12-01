@@ -18,12 +18,12 @@ import type {
   CustomCommerceEntityRef,
   CustomCommerceRelationship,
   CustomCommerceRelationshipRef,
-} from "@purin-labs/commerce-contracts";
-import type { CommerceGraphQuery } from "@purin-labs/commerce-contracts";
-import { isCustomCommerceEntity } from "@purin-labs/commerce-contracts";
-import { decodeRecord } from "@purin-labs/contract-schema";
-import { parseCommerceGraphQuery as parseGraphQueryContract } from "@purin-labs/commerce-contracts/graph-query";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceGraphQuery } from "@kiji-kinetics/commerce-contracts";
+import { isCustomCommerceEntity } from "@kiji-kinetics/commerce-contracts";
+import { decodeRecord } from "@kiji-kinetics/contract-schema";
+import { parseCommerceGraphQuery as parseGraphQueryContract } from "@kiji-kinetics/commerce-contracts/graph-query";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export async function readBakeryProcedure(
   readGraph: (query: CommerceGraphQuery) => Promise<CommerceGraphQueryResult>,

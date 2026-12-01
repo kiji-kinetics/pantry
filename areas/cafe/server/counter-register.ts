@@ -2,7 +2,7 @@ import {
   terminalAssignmentPaymentBinding,
   terminalTargetDeviceId,
   type TerminalAssignment,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceClientError,
   CommerceCounterSaleV1,
@@ -13,7 +13,7 @@ import type {
   CommercePickupFulfillmentV1,
   CommerceSoldOutMarksV1,
   CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   CounterRegisterMenu,
   CounterRegisterMenuEntry,
@@ -23,10 +23,10 @@ import type {
   CounterRegisterPolicy,
   CounterRegisterSnapshot,
   CounterRegisterTerminal,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 // prettier-ignore
 import {
   readCounterSale as readCounterSaleState,
@@ -36,13 +36,13 @@ import {
   CAFE_MENU_ID,
   cafeProductPhotos,
   cafeVariantPhotos,
-} from "@purin-labs/area-cafe-contract/server/menu-publication";
-import { presentOrderQueueEntry } from "@purin-labs/area-cafe-contract/server/order-queue-commands";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { presentOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import type {
   CounterRegisterDeps,
   CounterRegisterResult,
   CounterSaleView,
-} from "@purin-labs/area-cafe-contract/server/counter-sale";
+} from "@kiji-kinetics/area-cafe-contract/server/counter-sale";
 
 const ALL_JAPAN_METHODS: readonly CounterRegisterPaymentMethod[] = [
   "card",

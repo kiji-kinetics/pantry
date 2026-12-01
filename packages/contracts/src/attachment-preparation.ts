@@ -1,4 +1,4 @@
-import { hasRustControl, rustTrim, utf8ByteLength } from "@purin-labs/std";
+import { hasRustControl, rustTrim, utf8ByteLength } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
 import {
   attachmentIdSchema,

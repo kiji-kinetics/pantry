@@ -14,21 +14,21 @@ import { readOrdersNeedingReviewForEmbeddedHarness } from "./order-review";
 import {
   beginProposalStaging,
   type StageConfigurationDraft,
-} from "@purin-labs/agent/actors/session/proposal-staging";
-import type { ToolTurnContext } from "@purin-labs/agent/actors/session/tool-wiring";
+} from "@kiji-kinetics/agent/actors/session/proposal-staging";
+import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import {
   admittedSessionOperation,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
-} from "@purin-labs/area-commerce-contract/server/client";
-import { readOfferPriceAllowanceView } from "@purin-labs/area-commerce-contract/server/offer-price-allowance";
+} from "@kiji-kinetics/area-commerce-contract/server/client";
+import { readOfferPriceAllowanceView } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import {
   withToolContext,
   type SessionToolContext,
-} from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/agent/agent-tools/context";
 import {
   editProductDescriptionDraftForEmbeddedHarness,
   readProductDescriptionDraftForEmbeddedHarness,
@@ -60,7 +60,7 @@ import type {
   CommerceToolServices,
   HarnessConfigurationProposalRequest,
 } from "./services";
-import type { CommerceToolReads } from "@purin-labs/area-commerce-contract/server/tool-reads";
+import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import { readNamedCommerceQuery } from "../../entity-plane/context-read";
 import { parseCommerceGraphQuery } from "../../entity-plane/routes";
 import {

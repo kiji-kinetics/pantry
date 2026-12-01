@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   commerceClient,
   commerceSyncStatus,
@@ -12,8 +12,8 @@ import { network } from "./network";
 import {
   attachmentCollectionRecordKey,
   runOrganisationDailyPass,
-} from "@purin-labs/conversation/messages/attachment-collection";
-import { newRequestId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/conversation/messages/attachment-collection";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
 import { PlanJourney } from "./production-plan-support";

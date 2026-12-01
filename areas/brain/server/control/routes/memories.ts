@@ -1,21 +1,21 @@
-import { authenticatedConversationScope } from "@purin-labs/tenancy/organisation-access/access";
-import type { Env } from "@purin-labs/kernel/env";
+import { authenticatedConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   commandMemoryAsOperator,
   readMemoryViews,
   type MemoryAccessError,
 } from "../../memory/access";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type MemoryRoute = Readonly<{
   kind: "memories";

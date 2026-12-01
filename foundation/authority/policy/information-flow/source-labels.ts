@@ -1,15 +1,15 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { parseControlRole } from "@purin-labs/tenancy/data/control-plane";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { parseControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   isUserId,
   type ConversationId,
   type ProjectId,
   type UserId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   CapabilityDefinition,
   RequestAuthority,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   CAPABILITY_CATALOGUE,
@@ -28,15 +28,15 @@ import {
   inboxSubjectReads,
   workflowSubjectReads,
 } from "../../access-control/subject-reads";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { readCurrentOrganisationPolicySnapshot } from "../../policy-snapshot";
 import { validateNativeRequestAuthority } from "../../request-authority";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { FlowLabel } from "./labels";
 import { sourceReaderForAuthority } from "./source-readers";
 import type {
@@ -46,8 +46,8 @@ import type {
   FlowWriter,
   IntegrationResourceFlowSource,
 } from "./types";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * The access checks of a native chat source: a Project that the person may

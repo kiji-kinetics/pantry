@@ -11,31 +11,31 @@ import {
   parseMenuScreenPairingState,
   parseMenuScreenSignal,
   type MenuScreenFeed,
-} from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/cafe-control-api";
 import {
   MenuBoardDoc,
   type MenuBoardCrdtResult,
   type MenuBoardSnapshot,
   type MenuBoardUpdate,
-} from "@purin-labs/menu-board-crdt";
+} from "@kiji-kinetics/menu-board-crdt";
 import {
   encodeMenuBoardClientMessage,
   parseMenuBoardServerMessage,
   type MenuBoardServerMessage,
-} from "@purin-labs/menu-board-crdt/protocol";
-import { MenuDraftDoc } from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-board-crdt/protocol";
+import { MenuDraftDoc } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
   parseMenuDraftServerMessage,
-} from "@purin-labs/menu-draft-crdt/protocol";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
+import { isRecord } from "@kiji-kinetics/std";
 import { http, HttpResponse } from "msw";
 import { enableCapability } from "./access-route-support";
 import { commerceClient } from "./commerce-support";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { closeSocket, openSocket } from "./hibernatable-socket-support";
 import {
   MERCHANT,

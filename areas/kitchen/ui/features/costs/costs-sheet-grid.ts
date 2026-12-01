@@ -12,7 +12,7 @@ import {
   type SupplyCostBulkTier,
   type SupplyCostLineWrite,
   type SupplyCostTerms,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import { buildLotWritesForSheet, inspectDirtyLots } from "./costs-lots-drawer";
 import {
   currencyDigits,

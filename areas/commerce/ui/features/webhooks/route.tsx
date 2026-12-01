@@ -1,12 +1,12 @@
 import React from "react";
 import { Plus } from "lucide-react";
 
-import type { CommerceWebhookSubscriptionV1 } from "@purin-labs/commerce-client";
+import type { CommerceWebhookSubscriptionV1 } from "@kiji-kinetics/commerce-client";
 import {
   WEBHOOK_PREVIOUS_SECRET_HOURS,
   isWebhookUrl,
-} from "@purin-labs/control-api/portal/webhook-change";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api/portal/webhook-change";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   Button,
   ConfirmInPlace,
@@ -15,7 +15,7 @@ import {
   SideDrawer,
   useLatestRead,
   useMutation,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import {
   addWebhook,
   changeWebhook,
@@ -26,7 +26,7 @@ import {
   type WebhookChange,
 } from "./requests";
 import { DrawerFailure, DrawerForm } from "../drawer-form";
-import "@purin-labs/area-integrations-contract/ui/features/vault/styles.css";
+import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 import "./styles.css";
 
 /** The events that the form offers. Sous Chef can also name one exact event. */
@@ -236,7 +236,7 @@ function Webhooks(
             <ShownOnceSecret
               secret={drawer.secret}
               label="Webhook secret"
-              note="Copy this secret now, and put it in the system that gets the posts. Purin Pantry cannot show it again."
+              note="Copy this secret now, and put it in the system that gets the posts. Kiji Pantry cannot show it again."
               gone="Somebody read this secret before, or the webhook changed. If nobody has it, make a new secret."
               onLeave={() => open(null)}
             />
@@ -366,7 +366,7 @@ function AddForm(
           type="url"
           value={draft.url}
           maxLength={2_000}
-          placeholder="https://shop.example/hooks/purin"
+          placeholder="https://shop.example/hooks/kiji"
           autoComplete="off"
           spellCheck={false}
           aria-describedby="webhook-url-hint"
@@ -516,7 +516,7 @@ function WebhookDetails(
       ? [
           [
             "Secret",
-            "Nobody has read it yet. Purin Pantry shows it one time.",
+            "Nobody has read it yet. Kiji Pantry shows it one time.",
           ] as const,
         ]
       : []),

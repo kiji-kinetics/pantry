@@ -1,14 +1,14 @@
-import { isNonEmptyString, isRecord } from "@purin-labs/std";
+import { isNonEmptyString, isRecord } from "@kiji-kinetics/std";
 import {
   parseSessionId,
   parseOrganisationId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import type { ActorFenceToken } from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { ActorExportError } from "@purin-labs/actor-runtime/actors/actor-export";
+} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { ActorFenceToken } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 
 export type PortalChatCleanupRequest = Readonly<{
   requestingOrganisationId: OrganisationId;

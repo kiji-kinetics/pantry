@@ -1,13 +1,13 @@
 import React from "react";
 import { credentialRotationSupported, findCredentialAccountRecord } from "../../credential-inventory";
-import type { CredentialAccountRecord, CredentialInventory, CredentialRotationReceipt } from "@purin-labs/control-api/portal/credential-inventory";
-import { StatusChip } from "@purin-labs/ui/page-components";
-import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
+import type { CredentialAccountRecord, CredentialInventory, CredentialRotationReceipt } from "@kiji-kinetics/control-api/portal/credential-inventory";
+import { StatusChip } from "@kiji-kinetics/ui/page-components";
+import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import {
   providerDisconnectedConsequence,
   providerLabel,
-} from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import { assertNever } from "@kiji-kinetics/std";
 import { authorizationServiceName } from "./provider-authorization";
 import {
   awaitingAccountAuthorization,
@@ -18,10 +18,10 @@ import {
   reconnectableProvider,
   renderMutationFeedback,
 } from "./settings-support";
-import type { CredentialActionOutcome, IntegrationsPageActions, PendingProviderAuthorization, SettingsMutationFeedback } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { IntegrationAccount } from "@purin-labs/control-api/portal/settings";
+import type { CredentialActionOutcome, IntegrationsPageActions, PendingProviderAuthorization, SettingsMutationFeedback } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
 import { ConfirmButton } from "./workspace";
-import { Button, ConfirmInPlace } from "@purin-labs/ui/index";
+import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
 
 type IntegrationAccountControls = {
   readonly mutations: MutationLedger;
@@ -258,41 +258,41 @@ function connectionProblem(
 function connectionCause(service: string, reasonCode: string): string {
   switch (reasonCode) {
     case "oauth_scope_revoked":
-      return `${service} removed a permission Purin Pantry was given.`;
+      return `${service} removed a permission Kiji Pantry was given.`;
     case "provider_credential_revoked":
     case "credential_revoked":
-      return `The key Purin Pantry uses for ${service} was revoked.`;
+      return `The key Kiji Pantry uses for ${service} was revoked.`;
     case "provider_credential_rotated":
     case "credential_rotated":
-      return `The key Purin Pantry uses for ${service} was replaced.`;
+      return `The key Kiji Pantry uses for ${service} was replaced.`;
     case "authorization_expired":
       return `The ${service} authorization expired.`;
     case "provider_grant_refused":
-      return `${service} refused the sign-in that Purin Pantry uses. It expired, or someone removed the access.`;
+      return `${service} refused the sign-in that Kiji Pantry uses. It expired, or someone removed the access.`;
     case "authorization_cancelled":
       return `The ${service} authorization was closed before it finished.`;
     case "provider_manifest_unhealthy":
-      return `${service} stopped answering the checks Purin Pantry runs against it.`;
+      return `${service} stopped answering the checks Kiji Pantry runs against it.`;
     case "provider_webhook_unhealthy":
-      return `${service} stopped delivering updates to Purin Pantry.`;
+      return `${service} stopped delivering updates to Kiji Pantry.`;
     case "provider_rejected":
-      return `${service} rejected the last request Purin Pantry made.`;
+      return `${service} rejected the last request Kiji Pantry made.`;
     case "provider_configuration_missing":
-      return `Purin Pantry is missing the settings it needs to reach ${service}.`;
+      return `Kiji Pantry is missing the settings it needs to reach ${service}.`;
     case "provider_account_disabled":
     case "merchant_disabled":
-      return `The ${service} account Purin Pantry connects to is disabled.`;
+      return `The ${service} account Kiji Pantry connects to is disabled.`;
     case "provider_account_removed":
-      return `The ${service} account Purin Pantry connects to was removed.`;
+      return `The ${service} account Kiji Pantry connects to was removed.`;
     case "automatic_inactivity":
-      return `${service} went quiet for long enough that Purin Pantry paused it.`;
+      return `${service} went quiet for long enough that Kiji Pantry paused it.`;
     default:
       return `${service} needs to be reconnected.`;
   }
 }
 
 /**
- * One sentence says what the account lets Purin Pantry do, and a second one
+ * One sentence says what the account lets Kiji Pantry do, and a second one
  * names what it reaches when that is more than the account itself.
  */
 function renderAccountAccess(account: IntegrationAccount): React.ReactNode {
@@ -430,7 +430,7 @@ export function integrationAccountCommands(
       key="remove"
       label={subject === null ? `Remove ${accountNoun(account)}…` : `Remove ${subject}…`}
       question={`Remove ${subject ?? account.displayName}?`}
-      consequence="Purin Pantry stops using it at once and deletes its access. To use it again, connect it again."
+      consequence="Kiji Pantry stops using it at once and deletes its access. To use it again, connect it again."
       confirmLabel={`Remove ${subject ?? account.displayName}`}
       busy={
         rowBusy ||
@@ -518,7 +518,7 @@ function accountNoun(account: IntegrationAccount): string {
 }
 
 /**
- * Replace key, for an account that Purin Pantry reaches with a pasted key. The
+ * Replace key, for an account that Kiji Pantry reaches with a pasted key. The
  * field is password-typed, never echoed back, and cleared before the request
  * leaves the component. An account with a provider sign-in has no key to
  * paste: Reconnect refreshes it.

@@ -1,18 +1,18 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   listIntegrationAccounts,
   resolveActiveProviderAccountContext,
-} from "@purin-labs/connections/data/integration-account";
-import { mailSourcePin } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import { mailInferenceEligible } from "@purin-labs/area-inbox-contract/server/mail-inference-eligibility";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { mailSourcePin } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import { mailInferenceEligible } from "@kiji-kinetics/area-inbox-contract/server/mail-inference-eligibility";
 import {
   typeSafeAuthorityRevision,
   type TypeSafeAuthority,
-} from "@purin-labs/agent/typesafe/authority";
+} from "@kiji-kinetics/agent/typesafe/authority";
 
 /**
  * The Mail classification switch writes `mail_classification_eligibility`, the

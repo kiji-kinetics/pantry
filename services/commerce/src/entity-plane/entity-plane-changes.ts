@@ -4,7 +4,7 @@ import type {
   CustomCommerceRelationshipRef,
   MerchantRevision,
   RelationshipRevision,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceDatabase } from "../database.ts";
 import type {
   EntityPlaneChange,
@@ -22,10 +22,10 @@ import {
   parseSnapshotRevision,
   parsePositiveText,
 } from "./parsers.ts";
-import { parseEntityTypeId } from "@purin-labs/commerce-client";
+import { parseEntityTypeId } from "@kiji-kinetics/commerce-client";
 import { readMerchant } from "./entities.ts";
-import { customRelationshipDefinitionReference } from "@purin-labs/commerce-contracts/commerce-relationship-references";
-import { isRecord } from "@purin-labs/std";
+import { customRelationshipDefinitionReference } from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
+import { isRecord } from "@kiji-kinetics/std";
 
 type StoredChangeRow = Readonly<{
   changeId: string;

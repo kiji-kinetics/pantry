@@ -1,25 +1,25 @@
 import {
   readStringField,
   readOrganisationIdField,
-} from "@purin-labs/contracts/boundary";
-import { codeModeExecutionReceiptId } from "@purin-labs/agent/actors/agent-session-code-mode-settlement";
+} from "@kiji-kinetics/contracts/boundary";
+import { codeModeExecutionReceiptId } from "@kiji-kinetics/agent/actors/agent-session-code-mode-settlement";
 import type {
   CodeModePlatformAdmissionControlInput,
   CodeModePlatformGovernorError,
-} from "@purin-labs/agent/actors/code-mode-platform-governor";
-import { codeModePlatformGovernor } from "@purin-labs/agent/actors/code-mode-platform-governor-stub";
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/agent/actors/code-mode-platform-governor";
+import { codeModePlatformGovernor } from "@kiji-kinetics/agent/actors/code-mode-platform-governor-stub";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
   readJsonObject,
-} from "@purin-labs/kernel/http";
-import { newRequestId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/http";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { actorResolutionErrorResponse } from "../support";
-import { isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@purin-labs/control/worker/gateway/request-helpers";
+import { isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleAdministerCodeModePlatformCutover(
   request: Request,

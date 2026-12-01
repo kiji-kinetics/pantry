@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * A menu board (Plan 40B): a layout of frames, and elements that sit in those

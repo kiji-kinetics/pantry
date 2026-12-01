@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   OnboardingActionCode,
   OnboardingActivation,
@@ -17,26 +17,26 @@ import type {
   OnboardingSupportReference,
   OnboardingWebhookHealth,
   OrganisationOnboardingLifecycle as SharedOrganisationOnboardingLifecycle,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import type {
   ActiveOrganisationMembership,
   OrganisationOnboardingLifecycle,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   listIntegrationAccounts,
   type IntegrationAccount,
   type IntegrationAccountLifecycle,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import { readFirstOperationalTask } from "./first-operational-task";
 import {
   parseConnectionProvider,
   type ConnectionProvider,
-} from "@purin-labs/connections/data/provider-attempt";
+} from "@kiji-kinetics/connections/data/provider-attempt";
 import {
   loadSetupSelection,
   parsePersistedCapabilityProfile,
@@ -45,9 +45,9 @@ import {
   type ReadinessBlocker,
   type SetupSelection,
 } from "./onboarding";
-import type { Variant } from "@purin-labs/type-utils";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import { assertNever } from "@kiji-kinetics/std";
 
 type OnboardingProjectionRow = {
   readonly organisationId: unknown;

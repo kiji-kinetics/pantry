@@ -3,9 +3,9 @@ import type {
   BankPayout,
   BankPayoutSource,
   BankPayoutsWindow,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   nowIn,
   periodWords,
@@ -23,7 +23,7 @@ import {
   type TimeLanesStatus,
   type TimeLanesStep,
   type TimeLanesTone,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { PAYOUT_PROVIDER_NAMES, localDay, readBankPayouts } from "./requests";
 
 // The money from card sales that reaches the shop's bank: a bar from the first
@@ -177,7 +177,7 @@ function SourceNotice(props: {
     case "unavailable":
       return (
         <TimeLanesNote>
-          {name} did not answer. This view shows the payouts that Purin Pantry
+          {name} did not answer. This view shows the payouts that Kiji Pantry
           read last.
         </TimeLanesNote>
       );
@@ -185,7 +185,7 @@ function SourceNotice(props: {
     case "scope_missing":
       return (
         <TimeLanesNote>
-          {name} does not let Purin Pantry read payouts yet.{" "}
+          {name} does not let Kiji Pantry read payouts yet.{" "}
           <a href={props.integrationsPath}>
             Connect {name} again in Integrations
           </a>{" "}
@@ -195,7 +195,7 @@ function SourceNotice(props: {
     case "refresh_failed":
       return (
         <TimeLanesNote>
-          {name} did not renew the Purin Pantry sign-in.{" "}
+          {name} did not renew the Kiji Pantry sign-in.{" "}
           <a href={props.integrationsPath}>
             Connect {name} again in Integrations
           </a>{" "}
@@ -205,7 +205,7 @@ function SourceNotice(props: {
     case "revoked":
       return (
         <TimeLanesNote>
-          Purin Pantry was removed from your {name} account.{" "}
+          Kiji Pantry was removed from your {name} account.{" "}
           <a href={props.integrationsPath}>
             Connect {name} again in Integrations
           </a>{" "}

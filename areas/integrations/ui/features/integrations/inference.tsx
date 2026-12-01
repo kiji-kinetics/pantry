@@ -3,22 +3,22 @@ import {
   type ClaudeConnectionState,
 } from "./claude-connection";
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import {
   ProviderTile,
   StatusChip,
   type ProviderTileName,
   type StatusChipStatus,
-} from "@purin-labs/ui/page-components";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/ui/page-components";
+import { assertNever } from "@kiji-kinetics/std";
 import { renderCodexConnection } from "./codex";
-import { parseInferenceSelection } from "@purin-labs/control-api/portal/inference";
+import { parseInferenceSelection } from "@kiji-kinetics/control-api/portal/inference";
 import {
   mutationFeedbackMessage,
   renderMutationFeedback,
 } from "./settings-support";
-import type { IntegrationsPageActions, SettingsMutationFeedback } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { OrganisationCodexConnection, OrganisationInferenceSelection } from "@purin-labs/control-api/portal/settings";
+import type { IntegrationsPageActions, SettingsMutationFeedback } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { OrganisationCodexConnection, OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
 
 export function InferenceIntegrationPanel(props: {
   readonly claudeState: ClaudeConnectionState;
@@ -196,9 +196,9 @@ const INFERENCE_SOURCES: readonly InferenceSource[] = [
   },
   {
     kind: "pantry_platform",
-    label: "Purin AI",
-    detail: "Purin provides the AI. You need no other account.",
-    use: "Use Purin AI",
+    label: "Kiji AI",
+    detail: "Kiji provides the AI. You need no other account.",
+    use: "Use Kiji AI",
   },
   {
     kind: "organisation_openai_api_key",
@@ -326,7 +326,7 @@ function InferenceSourceChoice(props: {
           A change applies to new conversations only.
           {removedKey === null
             ? null
-            : ` Purin Pantry removes the saved ${removedKey.label} when you save this change.`}
+            : ` Kiji Pantry removes the saved ${removedKey.label} when you save this change.`}
         </p>
         {apiKey === null ? null : (
           <>
@@ -352,7 +352,7 @@ function InferenceSourceChoice(props: {
             </label>
             <p id="inference-api-key-help" className="field-hint">
               {changed
-                ? `Purin Pantry does not show the key again after you save it. ${apiKey.provider} bills usage to your account.`
+                ? `Kiji Pantry does not show the key again after you save it. ${apiKey.provider} bills usage to your account.`
                 : `A key is saved. Enter a new key only to replace it. ${apiKey.provider} bills usage to your account.`}
             </p>
           </>
@@ -438,7 +438,7 @@ function inferenceSelectionSummary(
     case "codex_subscription":
       return "This workspace uses its ChatGPT plan.";
     case "pantry_platform":
-      return "This workspace uses Purin AI.";
+      return "This workspace uses Kiji AI.";
     case "organisation_openai_api_key":
       return "This workspace runs Pi with its OpenAI API key. OpenAI bills usage to the workspace account.";
     case "organisation_anthropic_api_key":

@@ -1,11 +1,11 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { chatUserMessage } from "@purin-labs/conversation/chat/attachments";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { chatUserMessage } from "@kiji-kinetics/conversation/chat/attachments";
 import {
   attachmentParts,
   surfaceObservationField,
   surfaceObservationFromParts,
   type PendingChatInput,
-} from "@purin-labs/conversation/chat/timeline";
+} from "@kiji-kinetics/conversation/chat/timeline";
 import { chatInputParts, pendingInputSurfaceContext } from "../input-parts";
 import {
   browserContextFromParts,
@@ -17,19 +17,19 @@ import {
   type ChatMessage,
   type Conversation,
   type ChatCommand,
-} from "@purin-labs/conversation/chat/conversation";
-import type { Env } from "@purin-labs/kernel/env";
-import type { SessionActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { parseRequestId } from "@purin-labs/kernel/ids";
-import { resolveActiveSessionActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { OrganisationModelRoute } from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { parseRequestId } from "@kiji-kinetics/kernel/ids";
+import { resolveActiveSessionActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { OrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
 import {
   readConversation,
   saveConversation,
   type ConversationScope,
   type StoredConversation,
-} from "@purin-labs/conversation/chat/store";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/conversation/chat/store";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   type Admission,
   messageHasId,

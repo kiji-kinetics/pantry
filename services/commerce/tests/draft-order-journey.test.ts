@@ -9,7 +9,7 @@ import type {
   CommerceDraftInvoiceV1,
   CommerceMutationResultV1,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import {

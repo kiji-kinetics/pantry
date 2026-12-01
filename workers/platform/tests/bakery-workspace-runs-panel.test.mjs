@@ -1,27 +1,27 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import recording from "../../../assets/bakery-mujoco/fr10-workcell/recordings/nominal.json";
-import { parsePhysicsReplay } from "@purin-labs/bakery-model/bakery-physics";
-import { sampleSettings } from "@purin-labs/bakery-model/bakery";
-import { WorkspaceRunsPanel } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/workspace-runs-panel";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+import { parsePhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
+import { sampleSettings } from "@kiji-kinetics/bakery-model/bakery";
+import { WorkspaceRunsPanel } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/workspace-runs-panel";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import { editRehearsalWorkcells } from "../../../packages/production-simulation/src/recipes/bakery/production-workcells.ts";
 import {
   rehearsalFromRecording,
   rehearsalSettings,
-} from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+} from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import {
   initialSimulatorState,
   applyBakeryWorkspaceAction,
-} from "@purin-labs/area-kitchen/ui/features/workflow-simulator/simulator-state";
+} from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/simulator-state";
 
 const transport = vi.hoisted(createTransport);
 function createTransport() {
   return { read: vi.fn() };
 }
-vi.mock("@purin-labs/control/portal/control-client", controlClient);
+vi.mock("@kiji-kinetics/control/portal/control-client", controlClient);
 async function controlClient() {
   const original = await vi.importActual(
-    "@purin-labs/control/portal/control-client",
+    "@kiji-kinetics/control/portal/control-client",
   );
   return { ...original, controlRead: transport.read };
 }

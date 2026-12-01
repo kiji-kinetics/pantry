@@ -1,7 +1,7 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
-import type { RequestId } from "@purin-labs/kernel/ids";
+import type { RequestId } from "@kiji-kinetics/kernel/ids";
 import {
   createSlackCaseCommand,
   slackConversationAuthorityKind,
@@ -10,7 +10,7 @@ import {
 import {
   buildDirectSlackAuthority,
   buildSharedSlackAuthority,
-} from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/request-authority/index";
 import type { SlackMessageEvent } from "./events";
 import type { AuthorizedSlackCaseIngress } from "./ingress-admission";
 

@@ -1,5 +1,5 @@
-import { memoryObservationRecordId } from "@purin-labs/agent/context/assembly/index";
-import { ObservationEvidence } from "@purin-labs/authority/policy/index";
+import { memoryObservationRecordId } from "@kiji-kinetics/agent/context/assembly/index";
+import { ObservationEvidence } from "@kiji-kinetics/authority/policy/index";
 import {
   replySourceReference,
   verifyReplySources,

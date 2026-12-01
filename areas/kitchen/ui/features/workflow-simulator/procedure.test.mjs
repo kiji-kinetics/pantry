@@ -1,16 +1,16 @@
 import {
   compileProcedure,
   parseProcedureAssumptions,
-} from "@purin-labs/bakery-model/bakery-procedure";
+} from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
   bakeryFingerprint,
   sampleSettings,
-} from "@purin-labs/bakery-model/bakery";
-import { parseScenarioCopy } from "@purin-labs/bakery-model/bakery-scenario";
+} from "@kiji-kinetics/bakery-model/bakery";
+import { parseScenarioCopy } from "@kiji-kinetics/bakery-model/bakery-scenario";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { operationForRun, runProcedure } from "@purin-labs/production-simulation/simulator/procedure";
-import { simulate } from "@purin-labs/production-simulation/recipes/bakery/schedule";
+import { operationForRun, runProcedure } from "@kiji-kinetics/production-simulation/simulator/procedure";
+import { simulate } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 
 function entity(typeId, entityId, values) {
   const attributes = [];

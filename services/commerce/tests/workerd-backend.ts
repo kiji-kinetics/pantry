@@ -9,7 +9,7 @@ import { join } from "node:path";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   FIXTURE_SERVICE_TOKEN,

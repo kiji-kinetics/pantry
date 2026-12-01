@@ -1,10 +1,10 @@
-import { assertNever, canonicalJsonByCodePoint } from "@purin-labs/std";
+import { assertNever, canonicalJsonByCodePoint } from "@kiji-kinetics/std";
 import { parseCommandAuthorizationInput } from "./command-authorization-input.ts";
 import { parseCommerceEntityAuthority } from "./command-authority.ts";
 import { parseEntityLifecycleCommand } from "./entity-commands.ts";
 import { commerceSensitivitySchema } from "./entity-record.ts";
 import { cursorRefusal } from "./cursor-values.ts";
-import type { ContractDecodeResult } from "@purin-labs/contract-schema";
+import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
 
 export function validateEntityCommandAuthority(
   input: unknown,

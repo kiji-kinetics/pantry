@@ -1,4 +1,4 @@
-import { exhaustiveList, hasExactKeys, isNonNegativeInteger } from "@purin-labs/std";
+import { exhaustiveList, hasExactKeys, isNonNegativeInteger } from "@kiji-kinetics/std";
 import type { SupplierPayoutStateKind } from "../index.ts";
 
 const PAYOUT_STATES = exhaustiveList<SupplierPayoutStateKind>()([

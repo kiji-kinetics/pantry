@@ -1,17 +1,17 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { createHash } from "node:crypto";
 import type {
   AuthorityPartition,
   RequestAuthority,
-} from "@purin-labs/contracts";
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/contracts";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { createMigratedDatabase } from "./sqlite-d1";
 import { platformEnv } from "./worker-fakes";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";

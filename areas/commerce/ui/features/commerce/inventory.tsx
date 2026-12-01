@@ -1,9 +1,9 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   calculateBakeryCostsAndMargins,
   parseCostsOverview,
   type CalculatedProductMargin,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   parseInventory,
   type ArchivedProduct,
@@ -11,7 +11,7 @@ import {
   type StockStatus,
   type StockRow,
   type StockLot,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import React from "react";
 import { Link } from "react-router";
 import { readCommerceCosts, readInventory } from "./requests";
@@ -23,17 +23,17 @@ import {
   SideDrawer,
   type CrmColumn,
   type CrmRowAction,
-} from "@purin-labs/ui/index";
-import { assertNever } from "@purin-labs/std";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/ui/index";
+import { assertNever } from "@kiji-kinetics/std";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import "./inventory.css";
 import { FilterCount } from "./filter-bar";
-import { needsReorder } from "@purin-labs/area-commerce-contract/ui/features/commerce/stock-status";
+import { needsReorder } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
 import { InventoryProductionDialog } from "./inventory-production";
 import { InventoryReconciliationDialog } from "./inventory-reconciliation";
 import { InventoryReceiptDialog } from "./inventory-receipt";
 import { InventoryPurchases } from "./inventory-purchases";
-import { ViewSwitch } from "@purin-labs/ui/index";
+import { ViewSwitch } from "@kiji-kinetics/ui/index";
 import { StockTimeline } from "./stock-timeline";
 
 import {
@@ -52,7 +52,7 @@ const STOCK_CATEGORIES = [
   { value: "packaging", label: "Packaging" },
   { value: "operating_supply", label: "Operating supplies" },
 ];
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 
 type LoadState =
   | { kind: "loading" }

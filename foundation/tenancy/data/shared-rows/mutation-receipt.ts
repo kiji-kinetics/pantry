@@ -6,7 +6,7 @@
  * and is restored with its Organisation's rows (organisation-row.ts holds the
  * rules of the regional copy). See docs/history/refactor-12.md.
  */
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   configuredOrganisationDatabases,
   type OrganisationExecutionScope,
@@ -23,7 +23,7 @@ import type {
   OrganisationQuerySource,
   QuerySource,
 } from "../query-source";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 type MutationReceiptRow = {
   readonly requestHash: unknown;

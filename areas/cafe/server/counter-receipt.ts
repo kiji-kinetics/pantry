@@ -3,7 +3,7 @@ import {
   type CounterRegisterPaymentMethod,
   type ReceiptLayout,
   type ReceiptLine,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 /**
  * The 80 mm receipt of one counter sale (Plan 90 Phase 5), as lines that the

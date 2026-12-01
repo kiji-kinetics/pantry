@@ -16,14 +16,14 @@ import {
   sameBinding,
   type GlobalDatabase,
   type OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   parseOrganisationPlacement,
   type InitialOrganisationPlacement,
   type OrganisationPlacement,
 } from "../../placement";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   GlobalQuerySource,
   OrganisationQuerySource,
@@ -33,7 +33,7 @@ import type {
   OrganisationBootstrapReservation,
   OrganisationEnvironment,
 } from "../control-plane";
-import { assertNever, isNonNegativeInteger } from "@purin-labs/std";
+import { assertNever, isNonNegativeInteger } from "@kiji-kinetics/std";
 import { placementMoveConditions } from "../placement-move-conditions";
 import {
   abandonedMoveRecoversSql,

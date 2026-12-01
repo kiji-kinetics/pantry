@@ -1,10 +1,10 @@
-import type { Conversation } from "@purin-labs/conversation/chat/conversation";
-import { conversationCaseIdentity } from "@purin-labs/conversation/chat/conversation-access";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
+import type { Conversation } from "@kiji-kinetics/conversation/chat/conversation";
+import { conversationCaseIdentity } from "@kiji-kinetics/conversation/chat/conversation-access";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import { emailReviewQueueWire } from "../control/email-review";
 import { listEmailReviewProjectionsForCase } from "../data/email-review";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 const CONVERSATION_EMAIL_REVIEW_LIMIT = 20;
 

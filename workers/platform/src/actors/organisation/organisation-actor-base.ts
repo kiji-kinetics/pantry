@@ -1,16 +1,16 @@
-import type { OrganisationModuleHost } from "@purin-labs/tenancy/actors/organisation/module-host";
+import type { OrganisationModuleHost } from "@kiji-kinetics/tenancy/actors/organisation/module-host";
 import {
   runScreenRelevanceCheck,
   type ScreenRelevanceCheckInput,
-} from "@purin-labs/area-integrations/server/jev-features/screen-relevance-check";
-import { decideScreenRelevanceRecord } from "@purin-labs/area-integrations/server/jev-features/screen-relevance";
-import type { ScreenRelevanceChoice } from "@purin-labs/control-api";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+} from "@kiji-kinetics/area-integrations/server/jev-features/screen-relevance-check";
+import { decideScreenRelevanceRecord } from "@kiji-kinetics/area-integrations/server/jev-features/screen-relevance";
+import type { ScreenRelevanceChoice } from "@kiji-kinetics/control-api";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   evaluateMail,
   type MailEvaluationInput,
-} from "@purin-labs/area-inbox/server/mail-inbox/evaluation";
-import { reconcileAdmittedOrganisationArchiveCleanup } from "@purin-labs/area-organisation/server/data/onboarding-reconciliation";
+} from "@kiji-kinetics/area-inbox/server/mail-inbox/evaluation";
+import { reconcileAdmittedOrganisationArchiveCleanup } from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation";
 import { ARCHIVE_CLEANUP_PARTS } from "../../archive-cleanup-parts";
 import {
   AdmittedOrganisationArchiveCleanup,
@@ -18,19 +18,19 @@ import {
   ORGANISATION_ARCHIVE_CLEANUP_KEY,
   type OrganisationArchiveCleanupError,
   type OrganisationArchiveCleanupRequest,
-} from "@purin-labs/actor-runtime/actors/organisation-archive-cleanup";
+} from "@kiji-kinetics/actor-runtime/actors/organisation-archive-cleanup";
 import {
   OrganisationExecutionScope,
   selectOrganisationPlacementDatabase,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   settleActorExecution,
   isOrganisationExecutionActive,
-} from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { admitActorRecovery } from "@purin-labs/actor-runtime/actors/actor-activation";
-import { type ActorExportError } from "@purin-labs/actor-runtime/actors/actor-export";
+} from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import { type ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import {
   applyEvalCommand,
   checkEvalReviewLabel,
@@ -41,7 +41,7 @@ import {
   readEvalCommandReceipt,
   serializeEval,
   settleEvalRunResult,
-} from "@purin-labs/area-brain/server/evals/store";
+} from "@kiji-kinetics/area-brain/server/evals/store";
 import {
   applyMemoryCommand,
   checkSharedReviewLabel,
@@ -53,32 +53,32 @@ import {
   readMemoryCommandReceipt,
   serializeMemory,
   type AcceptedMemoryCursor,
-} from "@purin-labs/area-brain/server/memory/store";
-import { cleanupTypeSafeCredentials } from "@purin-labs/agent/typesafe/connection";
-import { resolveTypeSafeCredential } from "@purin-labs/agent/typesafe/authority";
+} from "@kiji-kinetics/area-brain/server/memory/store";
+import { cleanupTypeSafeCredentials } from "@kiji-kinetics/agent/typesafe/connection";
+import { resolveTypeSafeCredential } from "@kiji-kinetics/agent/typesafe/authority";
 import {
   identifier,
   integerIn,
-} from "@purin-labs/agent/case-context-discovery/policy";
-import { errorMessage, isRecord } from "@purin-labs/std";
-import { PlacedActor } from "@purin-labs/actor-runtime/actors/lifecycle/placed-actor";
-import { rearmActorAlarm } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
-import { organisationAlarmReconcilers } from "@purin-labs/agent/actors/organisation-alarm";
-import { jevUsageDueAt } from "@purin-labs/area-integrations/server/jev-features/usage-records";
-import { nextMailSwitchMoveAt } from "@purin-labs/agent/typesafe/authority";
-import { schemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
+} from "@kiji-kinetics/agent/case-context-discovery/policy";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
+import { PlacedActor } from "@kiji-kinetics/actor-runtime/actors/lifecycle/placed-actor";
+import { rearmActorAlarm } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
+import { organisationAlarmReconcilers } from "@kiji-kinetics/agent/actors/organisation-alarm";
+import { jevUsageDueAt } from "@kiji-kinetics/area-integrations/server/jev-features/usage-records";
+import { nextMailSwitchMoveAt } from "@kiji-kinetics/agent/typesafe/authority";
+import { schemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   executeOrganisationCommand,
   resolveOrganisationActorDatabase,
-} from "@purin-labs/actor-runtime/actors/organisation-actor";
+} from "@kiji-kinetics/actor-runtime/actors/organisation-actor";
 import type {
   OrganisationMeta,
   OrganisationMetaInput,
-} from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/tenancy/actors/organisation/types";
 import {
   organisationPlacementConflict,
   validateActionOrganisation,
-} from "@purin-labs/tenancy/actors/organisation/organisation-record";
+} from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 
 /**
  * The Organisation actor's state, its command admission and its shared helpers (Refactor 10, step 2.6). The layers above add policy and credentials, then commerce, Code Mode and activation; `OrganisationDO` keeps the members that use its private rooms and drafts.

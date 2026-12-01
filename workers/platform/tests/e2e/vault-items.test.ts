@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { parseVaultItemList } from "@purin-labs/control-api";
+import { parseVaultItemList } from "@kiji-kinetics/control-api";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { installMemoryFixture, post, type Member } from "./memory-support";
 import { item, loginHandle, resolvedSecret } from "./vault-support";

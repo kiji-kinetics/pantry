@@ -1,18 +1,18 @@
 import { env, exports } from "cloudflare:workers";
 import { HttpResponse, http } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   parseVaultHandle,
   storeVaultSecret,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   createActiveConnectedIntegration,
   upsertSurfaceInstallation,
-} from "@purin-labs/connections/data/integration-account";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceClient, commerceWorkspace } from "./commerce-support";
 import { network } from "./network";

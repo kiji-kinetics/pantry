@@ -1,7 +1,7 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { createOrganisationExecutionFixture } from "./organisation-execution-fixture";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 /// <reference types="@cloudflare/workers-types" />
 
 import { DatabaseSync } from "node:sqlite";
@@ -11,23 +11,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // The receipt writer uses a batched session the SQLite fixture cannot bind.
 // Mocked here for the same reason every other control-route test mocks it: the
 // subject under test is the payout gating, not the receipt ledger.
-vi.mock("@purin-labs/control/worker/mutation-receipt", () => ({
+vi.mock("@kiji-kinetics/control/worker/mutation-receipt", () => ({
   recordCommerceMutationReceipt: vi.fn(async () => ({ ok: true, value: null })),
 }));
 
-import { executeApprovedSupplierPayout } from "@purin-labs/area-commerce/server/control/routes/supplier-payout-execution";
-import { readSupplierPayout } from "@purin-labs/area-commerce/server/data/supplier-payout-store";
+import { executeApprovedSupplierPayout } from "@kiji-kinetics/area-commerce/server/control/routes/supplier-payout-execution";
+import { readSupplierPayout } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
 import {
   PAYOUT_CERTIFICATION_CHECKS,
   SUPPLIER_PAYOUT_ADAPTER_VERSIONS,
-} from "@purin-labs/area-commerce/server/data/supplier-payout-certification";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payout-certification";
 import {
   parseOrganisationId,
   parseControlSessionId,
   parsePersonId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { payoutPlan } from "./supplier-payout-fixtures";
 import { d1Database } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";

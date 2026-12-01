@@ -20,8 +20,8 @@ payment id, the tender, the refund and what the Register showed.
 Square's Sandbox has no Point of Sale API, so the first real check is a live
 sale.
 
-1. The Purin operator, not the shop: in the Square Developer Console, open
-   Purin's production application (`SQUARE_OAUTH_CLIENT_ID` of
+1. The Kiji operator, not the shop: in the Square Developer Console, open
+   Kiji's production application (`SQUARE_OAUTH_CLIENT_ID` of
    `pantry-commerce`). Under Point of Sale API, add the web callback URL
    `<Portal origin>/portal/square-pos-return`. The Portal does not show it.
 2. In Square, apply for e-money and PayPay for the location. Square must

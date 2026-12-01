@@ -1,6 +1,6 @@
 import React from "react";
-import { ProviderTile, formatRelativeTime } from "@purin-labs/ui/page-components";
-import { PROVIDER_PRESENTATION } from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
+import { ProviderTile, formatRelativeTime } from "@kiji-kinetics/ui/page-components";
+import { PROVIDER_PRESENTATION } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import {
   LastAttemptNotice,
   ProviderConnectAction,
@@ -8,19 +8,19 @@ import {
   type ProviderAttemptDiagnostics,
   type ProviderConnectionState,
 } from "../../provider-onboarding";
-import { gmailPauseCopy } from "@purin-labs/area-inbox-contract/ui/pages/agent-mailbox";
-import type { AgentMailboxView } from "@purin-labs/control-api/portal/agent-mailbox";
+import { gmailPauseCopy } from "@kiji-kinetics/area-inbox-contract/ui/pages/agent-mailbox";
+import type { AgentMailboxView } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import { ConsentPoint } from "./connect-consent-dialog";
-import { EmailReviewSurface } from "@purin-labs/area-inbox-contract/ui/features/email-review/review";
-import { mailboxCanTurnOn, turnOnHint } from "@purin-labs/area-inbox-contract/ui/features/mail-setup/model";
+import { EmailReviewSurface } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/review";
+import { mailboxCanTurnOn, turnOnHint } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model";
 import {
   MailboxModelConsent,
   useMailboxModelConsent,
-} from "@purin-labs/area-inbox-contract/ui/features/mail-setup/model-consent";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model-consent";
 import {
   useMailboxSetup,
   type MailboxSetupControl,
-} from "@purin-labs/area-inbox-contract/ui/features/mail-setup/use-mailbox-setup";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/use-mailbox-setup";
 import {
   type IntegrationAccountCommands,
   integrationAccountCommands,
@@ -38,8 +38,8 @@ import {
   mutationBlocked,
   renderMutationFeedback,
 } from "./settings-support";
-import type { IntegrationsPageActions } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import { Button, ConfirmInPlace } from "@purin-labs/ui/index";
+import type { IntegrationsPageActions } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
 
 /**
  * The email onboarding card, built like the consent sheet: three short points
@@ -67,7 +67,7 @@ export function GmailConnectionSetup(props: {
         />
         <ConsentPoint
           title="Use a shop address"
-          detail="Not a personal inbox. Purin Pantry can read all mail in the account."
+          detail="Not a personal inbox. Kiji Pantry can read all mail in the account."
           mark="caution"
         />
         <ConsentPoint
@@ -96,7 +96,7 @@ export function GmailConnectionSetup(props: {
         />
       )}
       <p className="connection-fine-print">
-        Purin keeps no message text, attachments or reply text. Your AI model
+        Kiji keeps no message text, attachments or reply text. Your AI model
         provider reads the mail that the agent answers, under its own data
         terms.
       </p>
@@ -113,7 +113,7 @@ export function GmailConnectionSetup(props: {
             : "Connect send-only Gmail"}
         </Button>
         <p id="gmail-send-only-help" className="notice-text">
-          Only to send the messages you approve. Purin Pantry reads no mail.
+          Only to send the messages you approve. Kiji Pantry reads no mail.
         </p>
       </div>
     </section>
@@ -263,7 +263,7 @@ function proposalBelongsToAccount(
 /**
  * The one control of the mailbox. While it is off, Turn on makes every change
  * that the mailbox needs and turns it on with the default limits, in one
- * press. Purin must have reviewed the workspace's AI model for email, and
+ * press. Kiji must have reviewed the workspace's AI model for email, and
  * the checkbox above Turn on accepts its data terms. While it is on, Turn
  * off stops it. Finish setup shows only when someone removed access that
  * the agent needs, and Continue only when the model changed or its review
@@ -326,7 +326,7 @@ function GmailMailboxSwitch(props: {
           <>
             <p className="notice-text" id={hintId}>
               The agent answers no new mail until you accept the terms of the AI
-              model again. The model changed, or Purin&apos;s review of it
+              model again. The model changed, or Kiji&apos;s review of it
               ended.
             </p>
             {consentField}
@@ -370,10 +370,10 @@ function GmailMailboxSwitch(props: {
         {plan !== null
           ? turnOnHint(plan)
           : setup.kind === "failed"
-            ? "Purin Pantry could not check what this mailbox needs."
+            ? "Kiji Pantry could not check what this mailbox needs."
             : setup.kind === "absent"
-              ? "Reconnect Gmail first. Purin Pantry reads no mail while Gmail refuses it."
-              : "Purin Pantry checks what this mailbox needs."}
+              ? "Reconnect Gmail first. Kiji Pantry reads no mail while Gmail refuses it."
+              : "Kiji Pantry checks what this mailbox needs."}
       </p>
       {setup.kind === "failed" ? (
         <div className="connection-actions">
@@ -504,7 +504,7 @@ function GmailMailboxRepair(props: {
   );
 }
 
-/** Google refuses Purin Pantry, so only a new Google sign-in repairs it. */
+/** Google refuses Kiji Pantry, so only a new Google sign-in repairs it. */
 function gmailRefuses(lifecycle: string): boolean {
   return (
     lifecycle === "degraded" ||
@@ -541,7 +541,7 @@ function GmailRemoveSection(props: {
       <ConfirmInPlace
         label={`Remove ${props.address}…`}
         question={`Remove ${props.address}?`}
-        consequence="Purin Pantry stops reading mail, cancels emails waiting to send, deletes the drafts it made and its Google sign-in. To use this mailbox again, connect it again."
+        consequence="Kiji Pantry stops reading mail, cancels emails waiting to send, deletes the drafts it made and its Google sign-in. To use this mailbox again, connect it again."
         confirmLabel={`Remove ${props.address}`}
         busy={props.busy}
         onConfirm={props.actions.revokeMailbox}

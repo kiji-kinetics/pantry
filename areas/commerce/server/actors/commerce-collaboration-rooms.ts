@@ -5,7 +5,7 @@ import {
 import type {
   CollaborationRoomRoute,
   CollaborationSocketRooms,
-} from "@purin-labs/collaboration/worker/collaboration-room-dispatch";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room-dispatch";
 import type { ProductDescriptionDraftRooms } from "./product-description-draft";
 
 /**

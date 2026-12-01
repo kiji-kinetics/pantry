@@ -1,14 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 
-import type { Env } from "@purin-labs/kernel/env";
-import { readIsolateLocation } from "@purin-labs/kernel/isolate-location";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { readIsolateLocation } from "@kiji-kinetics/kernel/isolate-location";
 import {
   parseRequestId,
   parseSessionId,
   parseOrganisationId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   decideCodeModeLeaseRebind,
   parseCodeModeCancelInput,
@@ -35,7 +35,7 @@ import {
   type WorkspaceExecutorAllocationReserveInput,
   type WorkspaceExecutorAllocationSettleInput,
 } from "./code-mode-budget";
-import { isNonNegativeInteger, isPositiveInteger } from "@purin-labs/std";
+import { isNonNegativeInteger, isPositiveInteger } from "@kiji-kinetics/std";
 
 const MAX_CONCURRENT_EXECUTIONS = 8;
 const DAILY_COST_LIMIT_MICROS = 100_000_000;
@@ -2058,7 +2058,7 @@ function isPlatformOutcome(
   );
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     CODE_MODE_PLATFORM_GOVERNOR_ACTOR: DurableObjectNamespace<CodeModePlatformGovernorActor>;
   }

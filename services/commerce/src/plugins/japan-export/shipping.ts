@@ -8,15 +8,15 @@ import type {
   DutyIncoterm,
   ShippingRouteBinding,
   ShippingQuoteSnapshot,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   COMMERCE_EUROPEAN_UNION_COUNTRIES,
   type CommerceBuyerShippingAddressV1,
   type CommerceInternationalShippingAddressV1,
   type CommerceShippingCountry,
-} from "@purin-labs/commerce-client";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 import {
   carrierRateQuoteInputDigest,

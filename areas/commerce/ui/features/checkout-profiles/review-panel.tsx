@@ -1,8 +1,8 @@
 import React from "react";
 
 import type { ReviewAction } from "./model";
-import { assertNever } from "@purin-labs/std";
-import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+import { assertNever } from "@kiji-kinetics/std";
+import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 import { PaymentRoutesSummary } from "./payment-routes";
 
 export function ReviewPanel(props: {

@@ -1,13 +1,13 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   CommerceEntityPlaneCueEvent,
   CommerceEntityPlaneCueSelector,
 } from "../../cues/engine";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
-import { sameJson } from "@purin-labs/std";
-import type { AgentSkillRef } from "@purin-labs/control-api";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { sameJson } from "@kiji-kinetics/std";
+import type { AgentSkillRef } from "@kiji-kinetics/control-api";
 import type {
   AgentResponsibilityScope,
   CueAutomationResolution,

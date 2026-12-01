@@ -1,33 +1,33 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { CaseContextCollectionMetadataView } from "@purin-labs/control-api";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { CaseContextCollectionMetadataView } from "@kiji-kinetics/control-api";
 import {
   requireActiveOrganisationActorAtPlacement,
   resolveActiveCaseActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   authorizeCapabilityUse,
   compileTurnAuthority,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   readChatControlAuthority,
   evaluateChatFlowLabelSink,
 } from "../chat/information-flow";
 import type { ConversationScope } from "../chat/store";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseCaseId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseCaseId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   createCurrentSourceFlowLabel,
   decideContextAdmission,
   FlowLabel,
   joinFlowLabels,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import type {
   CaseContextCollection,
   CaseContextCollectionSelection,
-} from "@purin-labs/agent/case-context-discovery/relationships";
+} from "@kiji-kinetics/agent/case-context-discovery/relationships";
 
 /**
  * Whether the contact of a selection is still verified for its Case. The
@@ -247,7 +247,7 @@ function relationshipView(
 }
 function mailboxGrant(
   selection: CaseContextCollectionSelection,
-  grant: import("@purin-labs/authority/authorization/access-grants/types").AccessGrant,
+  grant: import("@kiji-kinetics/authority/authorization/access-grants/types").AccessGrant,
 ): boolean {
   return (
     grant.target.kind === "provider_resource" &&
@@ -256,12 +256,12 @@ function mailboxGrant(
   );
 }
 function grantId(
-  grant: import("@purin-labs/authority/authorization/access-grants/types").AccessGrant,
+  grant: import("@kiji-kinetics/authority/authorization/access-grants/types").AccessGrant,
 ): string {
   return grant.grantId;
 }
 function requestedCapability(
-  claim: import("@purin-labs/authority/authorization/access-grants/turn-authority").AuthorizedCapabilityClaim,
+  claim: import("@kiji-kinetics/authority/authorization/access-grants/turn-authority").AuthorizedCapabilityClaim,
 ) {
   return claim.requested;
 }

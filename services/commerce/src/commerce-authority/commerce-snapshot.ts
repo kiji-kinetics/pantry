@@ -5,7 +5,7 @@ import {
   type CommerceFoodServiceSnapshotV1,
   type CommerceMerchantSnapshotV1,
   type CommercePreparationTicketV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 import { requireIdentity } from "./command-guards.ts";
 import type { CommerceSigner } from "./contracts.ts";
@@ -32,21 +32,21 @@ import {
 import type {
   CommerceFailedPaymentsV1,
   CommercePaymentsV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { readOrderTimes, type OrderTimesWindow } from "./order-times.ts";
 import { readSalesTimeline } from "./sales-timeline.ts";
 import type {
   CommerceOrderTimesV1,
   CommerceSalesTimelineV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   readPickupQueue,
   readSoldOutMarks,
   readPreparationTicket,
   readFoodServiceResources,
 } from "../plugins/food-service/index.ts";
-import type { CommerceSoldOutMarksV1 } from "@purin-labs/commerce-client";
-import type { CommercePickupQueueV2 } from "@purin-labs/commerce-client";
+import type { CommerceSoldOutMarksV1 } from "@kiji-kinetics/commerce-client";
+import type { CommercePickupQueueV2 } from "@kiji-kinetics/commerce-client";
 
 type SnapshotMerchantRow = Readonly<{
   merchantId: string;

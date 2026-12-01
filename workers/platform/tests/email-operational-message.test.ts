@@ -4,7 +4,7 @@ import {
   buildOperationalEmailRaw,
   normalizeOperationalBody,
   normalizeOperationalSubject,
-} from "@purin-labs/area-inbox/server/mail-inbox/operational-message";
+} from "@kiji-kinetics/area-inbox/server/mail-inbox/operational-message";
 
 describe("operational email message", () => {
   it("builds a deterministic single-recipient plain-text MIME message", () => {

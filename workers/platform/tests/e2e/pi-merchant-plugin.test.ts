@@ -17,11 +17,11 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
-import { CommerceStorefrontClient } from "@purin-labs/commerce-client";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { isRecord } from "@kiji-kinetics/std";
+import { CommerceStorefrontClient } from "@kiji-kinetics/commerce-client";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
@@ -202,7 +202,7 @@ it("installs an agent-written merchant plugin only after an owner approves each 
   ]);
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 15_000 })
-    .toContain("Purin Pantry made the change.");
+    .toContain("Kiji Pantry made the change.");
 
   // A later turn of the same thread proposes too; its own turn binds it.
   await sendListingMessage(
@@ -238,7 +238,7 @@ it("installs an agent-written merchant plugin only after an owner approves each 
   );
   await expect
     .poll(() => slack.messages[2]?.text, { timeout: 15_000 })
-    .toContain("Purin Pantry made the change.");
+    .toContain("Kiji Pantry made the change.");
 
   // A plugin with an event handler and no checkout rule.
   await sendListingMessage(
@@ -278,7 +278,7 @@ it("installs an agent-written merchant plugin only after an owner approves each 
   expect(third.plugin.contributions.functions).toEqual([]);
   await expect
     .poll(() => slack.messages[4]?.text, { timeout: 15_000 })
-    .toContain("Purin Pantry made the change.");
+    .toContain("Kiji Pantry made the change.");
 });
 
 /** Each approval notice in the thread: the change and the linked action. */

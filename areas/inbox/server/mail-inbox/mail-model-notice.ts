@@ -1,15 +1,15 @@
 import type { SqlStorage } from "@cloudflare/workers-types";
-import type { MailboxSetupModel } from "@purin-labs/control-api";
-import { deliverOperationsCard } from "@purin-labs/actor-runtime/actors/operations-channel";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { sha256Hex } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import type { MailboxSetupModel } from "@kiji-kinetics/control-api";
+import { deliverOperationsCard } from "@kiji-kinetics/actor-runtime/actors/operations-channel";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { sha256Hex } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   readOperationsDestination,
   type OperationsDestination,
-} from "@purin-labs/tenancy/data/operations-destination";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/data/operations-destination";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { readEmailMailboxAccount } from "../data/email-mailbox";
 import {
   mailModelNoticeDeliveryId,
@@ -19,7 +19,7 @@ import { readGmailModelState } from "./gmail-model-consent";
 
 /**
  * New mail goes only to a model whose data terms an owner or admin accepted
- * (Google's Limited Use rules, INB-01). When the model changes or Purin's
+ * (Google's Limited Use rules, INB-01). When the model changes or Kiji's
  * review of it ends, new mail waits. The mailbox's Inbox says so, and one
  * card in the operations channel tells the shop at the first reply turn that
  * waits. Each mailbox gets one card for each wait: a new model, or a new
@@ -145,7 +145,7 @@ function mailModelWaitText(address: string, model: WaitingModel): string {
     "Mail that waits longer than about 7 hours gets no agent reply and stays in Inbox for a person.";
   return model.kind === "consent_needed"
     ? `New mail to ${address} waits. The AI model for mail is now ${model.review.name}, and an owner or admin must accept its data terms before the agent reads new mail. Until then, the agent writes no replies. ${late}`
-    : `New mail to ${address} waits. Purin has not reviewed ${model.name} for email, so the agent reads no new mail with it. An owner or admin can choose another AI model. ${late}`;
+    : `New mail to ${address} waits. Kiji has not reviewed ${model.name} for email, so the agent reads no new mail with it. An owner or admin can choose another AI model. ${late}`;
 }
 
 async function mailboxAddress(

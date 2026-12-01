@@ -3,8 +3,8 @@ import type {
   ArrivalView,
   DrainStatus,
   HostView,
-} from "@purin-labs/production-simulation";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation";
+import { assertNever } from "@kiji-kinetics/std";
 import { seconds } from "./oven-logistics";
 
 type Props = Readonly<{

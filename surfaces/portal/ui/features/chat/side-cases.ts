@@ -3,14 +3,14 @@ import {
   parseChatSideCaseView,
   type ChatSideCaseView,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   ControlApiError,
   controlRefusal,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 
 /** What a person does with a side Case card (Plan 74). */
 export type SideCaseActions = Readonly<{

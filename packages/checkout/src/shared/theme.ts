@@ -1,4 +1,4 @@
-/** One theme for Purin's screens and for the card fields of both providers. */
+/** One theme for Kiji's screens and for the card fields of both providers. */
 export type CheckoutTheme = {
   /** The colour of the pay button and of the chosen method: `#rgb` or `#rrggbb`. */
   readonly accent?: string;

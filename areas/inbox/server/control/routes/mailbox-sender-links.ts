@@ -1,43 +1,43 @@
 import {
   parseMailSenderLinkRequest,
   type MailSenderLink,
-} from "@purin-labs/control-api";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   parseCommerceGraphQuery,
   SUPPLIER_ENTITY_TYPE_ID,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { readEmailMailboxAccount } from "../../data/email-mailbox";
-import { resolveActiveProviderAccountContext } from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
+import { resolveActiveProviderAccountContext } from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   linkSenderToSupplier,
   readSenderSupplierLink,
   senderLinkAddress,
 } from "../../mail-inbox/sender-supplier-link";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { commerceGraphReads } from "@purin-labs/area-commerce-contract/server/graph-reads";
+} from "@kiji-kinetics/control/worker/authorization";
+import { commerceGraphReads } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
+} from "@kiji-kinetics/control/worker/http";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import {
   mailControlAuthority,
-} from "@purin-labs/area-inbox-contract/server/control-authority";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
+} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 
 /**
  * The supplier that one sender of a mailbox is linked to, for the Inbox.

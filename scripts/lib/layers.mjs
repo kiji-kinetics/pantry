@@ -16,7 +16,7 @@ const rules = Object.entries(targets.rules).sort(
 
 /**
  * True for the contract of an area: the module `areas/<area>/contract`, the
- * package `@purin-labs/area-<area>-contract` in `areas/<area>/contract/`.
+ * package `@kiji-kinetics/area-<area>-contract` in `areas/<area>/contract/`.
  * Another area may import each of its files. It imports only the
  * foundation, outside packages and the contract of another area (the rule of
  * the owner, 2026-11-24: "Contracts may use foundation").
@@ -62,7 +62,7 @@ export function moduleOrPackageOf(path) {
 /**
  * The workspace packages of `packages`, by the name in their package.json:
  * name -> { folder, module, name, exports, contract }. The last part of a
- * name can differ from the folder: `@purin-labs/area-devices` is in
+ * name can differ from the folder: `@kiji-kinetics/area-devices` is in
  * areas/devices.
  */
 const workspacePackages = new Map();

@@ -1,5 +1,5 @@
 // What the held output page shows about where a request came from and went.
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
 type Database = Pick<OrganisationDatabase, "prepare">;
 

@@ -2,39 +2,39 @@ import {
   parseCheckoutProfileConfiguration,
   type CheckoutProfile,
   type CheckoutProfileConfiguration,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   type CommerceActiveCheckoutProfileV1,
   type CommerceAdminClient,
   type CommerceClientError,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   ControlMutationReceiptScope,
   UnversionedControlMutationBoundary,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   admitControlMutation,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   resolveMerchantControlContext,
   type MerchantControlContext,
-} from "@purin-labs/area-commerce-contract/server/merchant-control";
+} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import type { Variant } from "@purin-labs/type-utils";
-import { hasExactKeys, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { hasExactKeys, sha256Hex } from "@kiji-kinetics/std";
 import {
   checkoutPaymentRoutingRefusal,
   readCheckoutPaymentBindings,

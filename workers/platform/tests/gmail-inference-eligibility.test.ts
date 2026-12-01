@@ -1,9 +1,9 @@
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
-import { readGmailInferenceEligibility } from "@purin-labs/area-inbox/server/mail-inbox/contract/gmail-inference-eligibility";
-import { GMAIL_MODEL_REVIEWS } from "@purin-labs/area-inbox/server/mail-inbox/contract/gmail-model-reviews";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { readGmailInferenceEligibility } from "@kiji-kinetics/area-inbox/server/mail-inbox/contract/gmail-inference-eligibility";
+import { GMAIL_MODEL_REVIEWS } from "@kiji-kinetics/area-inbox/server/mail-inbox/contract/gmail-model-reviews";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 
 it("sends mail only to a reviewed route whose terms the Organisation accepted, until the review ends", async function checksEligibility() {
@@ -33,7 +33,7 @@ it("sends mail only to a reviewed route whose terms the Organisation accepted, u
              reviewed_at, review_expires_at, consented_at, consented_by_user_id,
              revoked_at)
            VALUES ('organisation_eligibility', 'platform', 'openai-compatible',
-             ?, ?, 'Purin', 'OpenRouter', 'email_processing', 'receipt_1', ?, ?,
+             ?, ?, 'Kiji', 'OpenRouter', 'email_processing', 'receipt_1', ?, ?,
              ?, 'user_owner', NULL)
            ON CONFLICT DO UPDATE SET evidence_reference = excluded.evidence_reference`,
         )
@@ -61,7 +61,7 @@ it("sends mail only to a reviewed route whose terms the Organisation accepted, u
         now: review.reviewExpiresAt,
       }),
     ).toEqual({ kind: "blocked" });
-    // An acceptance of a route that Purin did not review.
+    // An acceptance of a route that Kiji did not review.
     accept("qwen/qwen3.7-flash", review.evidenceReference);
     expect(
       await readGmailInferenceEligibility({

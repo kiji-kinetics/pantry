@@ -1,15 +1,15 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   parseVaultHandle,
   revokeVaultSecret,
   storeVaultSecret,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   onboardFixtureOrganisation,
   organisationDatabase,

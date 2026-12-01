@@ -196,10 +196,10 @@ the run note.
 
 ```sh
 pnpm test:environments
-pnpm --filter @purin-labs/platform test:onboarding-closure
-pnpm --filter @purin-labs/platform check:types
-pnpm --filter @purin-labs/platform check:test-types
-pnpm --filter @purin-labs/platform test:e2e
+pnpm --filter @kiji-kinetics/platform test:onboarding-closure
+pnpm --filter @kiji-kinetics/platform check:types
+pnpm --filter @kiji-kinetics/platform check:test-types
+pnpm --filter @kiji-kinetics/platform test:e2e
 pnpm portal:build
 git diff --check
 ```

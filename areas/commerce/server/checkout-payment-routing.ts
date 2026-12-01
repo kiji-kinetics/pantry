@@ -2,19 +2,19 @@
 // bindings that the routes can name, and the check that a profile passes
 // before it is published or activated. The Checkout page's control route and
 // the agent's approved routing change use the same check.
-import type { CheckoutProfileConfiguration } from "@purin-labs/commerce-contracts";
+import type { CheckoutProfileConfiguration } from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceAdminClient,
   CommerceClientError,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   checkoutPaymentBindings,
   checkoutPaymentRouteProblems,
   checkoutPaymentRouteProblemText,
   checkoutPaymentRoutes,
   type CheckoutPaymentBinding,
-} from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /** The merchant's payment bindings, as the routes name them. No key. */
 export async function readCheckoutPaymentBindings(

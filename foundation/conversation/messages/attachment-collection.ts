@@ -1,26 +1,26 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { readPortalChatAttachmentKeys } from "../chat/attachments";
-import { readChatForkAttachmentKeys } from "@purin-labs/agent/chat/fork-history";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import { readChatForkAttachmentKeys } from "@kiji-kinetics/agent/chat/fork-history";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import {
   listOrganisationActorRegistryEntries,
   type ActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type RequestId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   collectMessageAttachments,
   hasAttachmentsPastGrace,
   type AttachmentCollectionError,
   type AttachmentCollectionReceipt,
   type AttachmentCollectionUncertainReceipt,
-} from "@purin-labs/agent/messages/attachment-reachability";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/agent/messages/attachment-reachability";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { assertNever } from "@kiji-kinetics/std";
 /**
  * The scheduled attachment collection pass.
  *

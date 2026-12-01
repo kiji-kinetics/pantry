@@ -2,13 +2,13 @@ import {
   REGISTER_SURFACE,
   sharedChatMayCarry,
   type SurfaceObservationV2,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   timelineVisibleMessages,
   type ChatCommand,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
-import type { StoredConversation } from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import type { StoredConversation } from "@kiji-kinetics/conversation/chat/store";
 
 /**
  * Who reads the answer of a chat turn, for the page that its message carries

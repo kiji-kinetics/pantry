@@ -2,16 +2,16 @@
 // This file holds its type, its constructor and its parser.
 // `ingress-queue.ts` calls the parser when it reads the event queue.
 
-import type { JsonObject } from "@purin-labs/kernel/http";
-import type { OrganisationId, RequestId } from "@purin-labs/kernel/ids";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
+import type { OrganisationId, RequestId } from "@kiji-kinetics/kernel/ids";
 import {
   readOrganisationId,
   readRequestId,
   readRequiredNumber,
   readRequiredString,
   type IngressQueueMessageError,
-} from "@purin-labs/kernel/queue-fields";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/queue-fields";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 export type AgentScheduleDispatchQueueMessage = {
   readonly type: "agent_schedule.dispatch.v1";

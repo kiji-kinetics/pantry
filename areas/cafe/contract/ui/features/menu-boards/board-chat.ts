@@ -1,6 +1,6 @@
-import type { ConversationId } from "@purin-labs/control-api";
-import type { ChatPageData } from "@purin-labs/control-api/portal/chat";
-import type { PageBrowserContext } from "@purin-labs/contracts";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import type { ChatPageData } from "@kiji-kinetics/control-api/portal/chat";
+import type { PageBrowserContext } from "@kiji-kinetics/contracts";
 
 /** A message that the prompt edit sends to the Portal chat. */
 type BoardChatMessage = Readonly<{

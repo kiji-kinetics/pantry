@@ -1,4 +1,4 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { controlError } from "./http";
 
 /** The parts of one control request that the handler of a route reads. */

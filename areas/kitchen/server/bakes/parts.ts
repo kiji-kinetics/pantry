@@ -1,11 +1,11 @@
-import type { DeviceReadiness } from "@purin-labs/control-api";
-import type { InventoryQuantity } from "@purin-labs/area-commerce-contract/server/commerce-projection";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { BakeRunRecord } from "@purin-labs/kitchen-control-api";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { DeviceReadiness } from "@kiji-kinetics/control-api";
+import type { InventoryQuantity } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { BakeRunRecord } from "@kiji-kinetics/kitchen-control-api";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { BakeProposal } from "./records";
 import type { BakeRunRunRecord } from "./run";
 

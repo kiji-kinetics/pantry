@@ -1,10 +1,10 @@
 # CAFE-01 — Menus, boards and the order queue
 
-Café in Purin Pantry gives a shop one live menu on every screen in the shop and on the
+Café in Kiji Pantry gives a shop one live menu on every screen in the shop and on the
 QR order page. People and Sous Chef agents edit one shared menu draft and its menu
 boards together, in Plan 40C rooms of the Organisation Actor. A person publishes a board
 as an immutable release, and a paired TV or tablet plays the newest release at `/tv`. The
-screen reads live facts from Purin Checkout on top of the release: prices, deals,
+screen reads live facts from Kiji Checkout on top of the release: prices, deals,
 photos, sold-out marks and the pickup codes. A board never holds a price. A price or a
 deal is a governed commerce action that an owner or an admin approves. Staff move QR
 orders through the order queue and mark items "sold out today" on one Portal page.
@@ -42,7 +42,7 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   The **Menu items** sheet says items for the café menu: **Publish items**, "The items
   could not be published". The permission prompts of an agent still say "the shared menu
   draft".
-- A board is a shared Yjs document (`@purin-labs/menu-board-crdt`) in its own room. It
+- A board is a shared Yjs document (`@kiji-kinetics/menu-board-crdt`) in its own room. It
   holds the title, the layout, the style tokens and at most 48 elements. It never holds a
   price, a tax, stock, availability or order state.
 - Layouts: `three_columns`, `two_columns`, `pickup_board` (landscape TV),
@@ -243,10 +243,10 @@ another board on a screen or end the pairing. The Devices page (DEV-01) only rea
 ### Live facts
 
 The feed has the screen, the newest release and the facts. The facts come from a guest
-read of the published café menu in Purin Checkout, as the order page reads it. For each
+read of the published café menu in Kiji Checkout, as the order page reads it. For each
 entry they give the price, the `compareAtPrice` only when it is above the price, the
 availability (`available` or `unavailable`), and the first photo of the listing. They
-also give `orderUrl` for the QR code. If Purin Checkout does not answer, the facts are
+also give `orderUrl` for the QR code. If Kiji Checkout does not answer, the facts are
 null and the TV keeps its saved facts as not verified.
 
 The Actor sends the signal `menu_screen_changed` to the screens at once after each of
@@ -327,7 +327,7 @@ the order page read the new price live, with no new release.
 
 ### The QR order page
 
-The shop Worker `purin-shop` (`apps/storefront`) serves the demo shop at `shop.kiji.sh`
+The shop Worker `kiji-shop` (`apps/storefront`) serves the demo shop at `shop.kiji.sh`
 and the page `/shops/<merchantId>`. It shows the shop's published menu in its own
 sections, with each listing's title, description and first image. On the order page
 host `MENU_HOST` (`menu.kiji.sh`, a custom domain of the shop Worker), the page of a
@@ -378,11 +378,11 @@ who asked.
 
 ## Contracts
 
-- Packages: `@purin-labs/menu-draft-crdt` (`menu_draft_crdt.v2`),
-  `@purin-labs/menu-board-crdt` (`menu_board_crdt.v1`, with `board.ts` and
-  `protocol.ts`), and `@purin-labs/cafe-control-api` (`menu-boards.ts`: releases,
+- Packages: `@kiji-kinetics/menu-draft-crdt` (`menu_draft_crdt.v2`),
+  `@kiji-kinetics/menu-board-crdt` (`menu_board_crdt.v1`, with `board.ts` and
+  `protocol.ts`), and `@kiji-kinetics/cafe-control-api` (`menu-boards.ts`: releases,
   summaries, the feed, facts, pairing shapes and the parsers). The order queue, sold-out,
-  pickup, comment and version shapes are in `@purin-labs/control-api`.
+  pickup, comment and version shapes are in `@kiji-kinetics/control-api`.
 - `OrganisationDO` (`workers/platform/src/actors/organisation.ts`) holds the rooms
   through `cafe-collaboration-rooms.ts`. Its SQLite tables:
 
@@ -398,7 +398,7 @@ who asked.
   `screen_pairing`, written only by `data/screen-pairing.ts`. The regional D1 has no
   table of this subsystem.
 - The Actor's commands are in `actors/menu-board-commands.ts`. The templates, the agent
-  actions and the archive columns are in `templates.ts` of `@purin-labs/menu-board-crdt`,
+  actions and the archive columns are in `templates.ts` of `@kiji-kinetics/menu-board-crdt`,
   `menu-board-agent-action.ts` and `menu-board-archive.ts`.
 - Shared code for routes and tools is in `areas/cafe/contract/server/`:
   `menu-publication.ts` (`planCafeMenu`), `order-queue-commands.ts`, `media.ts` and

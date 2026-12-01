@@ -1,15 +1,15 @@
-import { assertNever } from "@purin-labs/std";
-import type { StrictUnion, VariantBy } from "@purin-labs/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { StrictUnion, VariantBy } from "@kiji-kinetics/type-utils";
 import {
   resolveActiveOrganisationPlacementRecord,
   samePlacement,
   type FrozenOrganisationPlacementMove,
   type OrganisationPlacementFenceToken,
-} from "@purin-labs/tenancy/data/organisation-placement";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { OrganisationPlacement } from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { OrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { ActorRelocationId } from "./actor-relocation";
 import type { ActorRestoreId } from "./actor-restore";
 import type { ActorIdentity } from "./actor-registry";

@@ -1,6 +1,6 @@
-import type { AgentScenarioSaveManifest } from "@purin-labs/bakery-model/bakery-agent-scenario-save";
-import type { RunSnapshotSummary } from "@purin-labs/bakery-model/bakery-run-snapshot";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import type { AgentScenarioSaveManifest } from "@kiji-kinetics/bakery-model/bakery-agent-scenario-save";
+import type { RunSnapshotSummary } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 // The saved Bakery runs and scenarios, as the Kitchen tool services and the
 // Kitchen surface result name them. A part of the Kitchen contract.

@@ -1,14 +1,14 @@
 import {
   MEDIA_MAX_BYTES,
   type CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { mediaObjectKey, storeMediaUpload } from "../../plugins/media/index.ts";
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
-import { errorMessage, isRecord } from "@purin-labs/std";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
 import { hasMerchantId, readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 // The media commands. A new record names bytes the store must hold; the
 // last record of some bytes takes them out of the store after it commits.

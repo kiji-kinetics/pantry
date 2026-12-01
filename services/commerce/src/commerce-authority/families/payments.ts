@@ -8,8 +8,8 @@ import {
   type CommerceCounterSaleV1,
   type CommerceMutationResultV1,
   type ObserveCommercePaymentDisputeV1,
-} from "@purin-labs/commerce-client";
-import type { CommerceCounterSaleHandoffResultV1 } from "@purin-labs/commerce-contracts/records/api-admin";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceCounterSaleHandoffResultV1 } from "@kiji-kinetics/commerce-contracts/records/api-admin";
 import { readPointOfSaleConfigurationForCheckout } from "../../point-of-sale-configuration-persistence.ts";
 import { rejected, sha256, validateMerchant } from "../ledger.ts";
 import { parseStripeDisputeEvent } from "../../payments/stripe/stripe-disputes.ts";
@@ -20,7 +20,7 @@ import {
   readPaymentDisputeByProviderReference,
 } from "../../payments/payment-records.ts";
 import type { KomojuDisputeOfAttempt } from "../../payments/komoju/komoju-webhooks.ts";
-import type { CommercePaymentDisputesV1 } from "@purin-labs/commerce-contracts/records/api-payment-dispute";
+import type { CommercePaymentDisputesV1 } from "@kiji-kinetics/commerce-contracts/records/api-payment-dispute";
 import {
   readCheckout,
   readCheckoutPaymentAttempt,

@@ -7,7 +7,7 @@ import {
   readSquareConfiguration,
   squareOnboardingAdapter,
   type SquareApplication,
-} from "@purin-labs/area-integrations/server/provider-adapters/square";
+} from "@kiji-kinetics/area-integrations/server/provider-adapters/square";
 import {
   releaseAccountProblems,
   releaseTargetProblems,

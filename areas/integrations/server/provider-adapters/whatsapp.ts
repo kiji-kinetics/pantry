@@ -1,22 +1,22 @@
 import {
   resolveWhatsAppApplicationConfiguration,
   resolveWhatsAppEmbeddedSignupCredential,
-} from "@purin-labs/connections/whatsapp/application";
+} from "@kiji-kinetics/connections/whatsapp/application";
 import {
   unsubscribeWhatsAppApp,
   WHATSAPP_GRAPH_API_VERSION,
-} from "@purin-labs/connections/whatsapp/graph";
-import { parseWhatsAppBusinessAccountId } from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/graph";
+import { parseWhatsAppBusinessAccountId } from "@kiji-kinetics/connections/whatsapp/identifiers";
 import {
   exactScopeIsGranted,
   parseProviderOnlyStartContext,
   SHORT_PROVIDER_STATE_TTL_MS,
-} from "@purin-labs/connections/provider-adapters/authorization";
+} from "@kiji-kinetics/connections/provider-adapters/authorization";
 import type {
   ProviderCleanupAdapter,
   ProviderCleanupResult,
   ProviderOnboardingAdapter,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 
 const MANUAL_INSTRUCTION = "remove_whatsapp_access_in_meta" as const;
 const WHATSAPP_SCOPES = [

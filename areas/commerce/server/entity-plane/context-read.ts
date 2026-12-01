@@ -1,4 +1,4 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceAuthorityContext,
   CommerceGraphQuery,
@@ -6,27 +6,27 @@ import type {
   CommerceSensitivity,
   PantryCommerceReadAuthority,
   CommerceContextRequest,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceCommandId,
   parseCommerceMerchantId,
   parseCommercePrincipalId,
   parseCommerceTimestamp,
-} from "@purin-labs/commerce-client";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/commerce-client";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { selectActiveGrants } from "@purin-labs/authority/authorization/access-grants/compiler";
+} from "@kiji-kinetics/kernel/ids";
+import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
 import { compileCommerceReadAuthorities } from "./grant-authorities";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import { enforceCommerceGraphReadAuthority } from "./authority";
-import { sensitivityAtMost } from "@purin-labs/area-commerce-contract/server/sensitivity";
-import type { CommerceContextAssemblyError } from "@purin-labs/area-commerce-contract/server/read-errors";
-import type { CommerceGraphQueryReader } from "@purin-labs/area-commerce-contract/server/graph-reads";
+import { sensitivityAtMost } from "@kiji-kinetics/area-commerce-contract/server/sensitivity";
+import type { CommerceContextAssemblyError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
+import type { CommerceGraphQueryReader } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
-export type { CommerceContextAssemblyError } from "@purin-labs/area-commerce-contract/server/read-errors";
+export type { CommerceContextAssemblyError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
 
 type PreparedCommerceContextRead = Readonly<{
   readonly query: CommerceGraphQuery;

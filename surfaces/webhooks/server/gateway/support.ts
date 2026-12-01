@@ -1,54 +1,54 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Track } from "@purin-labs/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Track } from "@kiji-kinetics/contracts";
 import type {
   CanonicalCommerceDelivery,
   CommerceSource,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   createCueQueueMessage,
   type NormalizedCueEvent,
-} from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/agent/cues/engine";
 import {
   resolvePinnedAgentProfile,
   type PinnedAgentProfile,
-} from "@purin-labs/agent/data/pinned-agent-profile";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/agent/data/pinned-agent-profile";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import type {
   ActorIdentity,
   ActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   requireActiveOrganisationActorAtPlacement,
   resolveActiveConnectorActorAtPlacement,
   type ActorResolutionError,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { errorResponse } from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { errorResponse } from "@kiji-kinetics/kernel/http";
 import type {
   CommerceDeliveryQueueMessage,
   CommerceOutboxReconcileQueueMessage,
-} from "@purin-labs/area-commerce-contract/server/queue-messages";
-import type { EmailChangeQueueMessage } from "@purin-labs/surface-email/server/mail/queue-messages";
-import type { IngressQueueMessageError } from "@purin-labs/kernel/queue-fields";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
+} from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import type { EmailChangeQueueMessage } from "@kiji-kinetics/surface-email/server/mail/queue-messages";
+import type { IngressQueueMessageError } from "@kiji-kinetics/kernel/queue-fields";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import {
   parseConnectorId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   traceLog,
   traceWarn,
-} from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
-import { commerceObservationIdentity } from "@purin-labs/area-commerce-contract/server/observation-identity";
-import type { CommerceSystemStorageAuthority } from "@purin-labs/area-commerce-contract/server/commerce-projection";
-import { commerceDeliveryIntake } from "@purin-labs/area-commerce-contract/server/delivery-intake";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { commerceObservationIdentity } from "@kiji-kinetics/area-commerce-contract/server/observation-identity";
+import type { CommerceSystemStorageAuthority } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+import { commerceDeliveryIntake } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export type QuarantinedCaseActorRegistryEntry = VariantBy<
   ActorRegistryEntry,

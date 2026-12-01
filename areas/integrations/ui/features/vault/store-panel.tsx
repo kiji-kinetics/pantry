@@ -5,12 +5,12 @@ import type {
   VaultEventKind,
   VaultItemView,
   VaultStoreView,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
-import { Button, ConfirmInPlace } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
 
 import type { VaultTransport } from "./api";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The vaults that a token reaches, when the person must choose one. */
 export type OnePasswordVaultChoice = Readonly<{
@@ -30,14 +30,14 @@ export function StoreLine(props: {
     <div className="vault-store-line">
       <p>
         {store.kind === "pantry" ? (
-          <>Stored in Purin Vault</>
+          <>Stored in Kiji Vault</>
         ) : (
           <>
             Stored in 1Password · <strong>{store.vaultTitle}</strong>
             {store.reachable ? null : (
               <span className="vault-store-warning">
                 {" "}
-                1Password did not answer, so only Purin Vault items show.
+                1Password did not answer, so only Kiji Vault items show.
               </span>
             )}
           </>
@@ -78,7 +78,7 @@ export function ConnectForm(props: {
       <ol className="vault-steps">
         <li>
           In 1Password, create a service account with read and write access to
-          one shared vault, for example “Purin”.
+          one shared vault, for example “Kiji”.
         </li>
         <li>Paste its token here.</li>
       </ol>
@@ -136,8 +136,8 @@ export function ConnectForm(props: {
         </fieldset>
       )}
       <p className="vault-secret-note">
-        Purin keeps the token encrypted and never shows it. New items then go to
-        1Password, and you can move your Purin Vault items there.
+        Kiji keeps the token encrypted and never shows it. New items then go to
+        1Password, and you can move your Kiji Vault items there.
       </p>
       {props.failure === null ? null : (
         <p className="vault-failure" role="alert">
@@ -193,7 +193,7 @@ export function StoreDetails(props: {
         <div>
           <dt>Items</dt>
           <dd>
-            {onePasswordCount} in 1Password · {pantryCount} in Purin Vault
+            {onePasswordCount} in 1Password · {pantryCount} in Kiji Vault
           </dd>
         </div>
       </dl>
@@ -220,13 +220,13 @@ export function StoreDetails(props: {
             disabled={props.busy}
             onClick={() => props.move("pantry")}
           >
-            Move items to Purin Vault
+            Move items to Kiji Vault
           </Button>
         ) : null}
         <ConfirmInPlace
           label="Disconnect 1Password…"
           question="Disconnect 1Password?"
-          consequence="Its items stay in 1Password, and agents can no longer use them. New items go to Purin Vault again."
+          consequence="Its items stay in 1Password, and agents can no longer use them. New items go to Kiji Vault again."
           confirmLabel={props.busy ? "Disconnecting…" : "Disconnect"}
           busy={props.busy}
           onConfirm={props.disconnect}
@@ -310,7 +310,7 @@ function eventText(kind: VaultEventKind, store: VaultEvent["store"]): string {
     case "item_moved":
       return store === "onepassword"
         ? "Moved to 1Password"
-        : "Moved to Purin Vault";
+        : "Moved to Kiji Vault";
     case "store_connected":
       return "1Password connected";
     case "store_disconnected":

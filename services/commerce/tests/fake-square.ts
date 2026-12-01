@@ -1,6 +1,6 @@
 // A Square that only records calls and answers them: OAuth, the token's status,
 // the seller, one location, payouts and card payments.
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 export const SQUARE_OAUTH = {
   clientId: "sq0idp-cafe-app",

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { PageHeader } from "@purin-labs/ui/page-components";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { PageHeader } from "@kiji-kinetics/ui/page-components";
 import {
   TodayPreviewPage,
   installTodayPreviewFetch,

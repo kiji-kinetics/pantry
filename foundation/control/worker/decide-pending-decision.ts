@@ -1,5 +1,5 @@
-import { assertNever } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The answer of a person to a decision that waits. */
 export type PendingDecisionAnswer = "allow" | "refuse";

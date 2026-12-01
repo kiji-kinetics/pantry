@@ -4,7 +4,7 @@
 // characters unless a reader names another bound, and a URL rewritten as
 // `new URL(value).toString()`.
 import { Type, type Static } from "typebox";
-import { PositiveInteger } from "@purin-labs/contract-schema";
+import { PositiveInteger } from "@kiji-kinetics/contract-schema";
 import { boundedTextSchema, utcTimestampSchema } from "./fields.ts";
 import {
   commerceMutationErrorV1Schema,

@@ -1,9 +1,9 @@
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
 import type {
   InventoryDeliveries,
   InventoryDelivery,
   InventoryReceiptContext,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   parseReceiveInventoryCommand,
   parseReconcileInventoryCommand,
@@ -13,19 +13,19 @@ import {
   type ReconcileCommerceInventoryV1,
   type ReceiveCommerceInventoryV3,
   type CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
-import { inventoryQuantity } from "@purin-labs/area-kitchen-contract/server/inventory-overview";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/commerce-client";
+import { inventoryQuantity } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   resolveInventoryAccess,
   resolveInventoryMutation,
   finishInventoryOperation,
-} from "@purin-labs/area-kitchen-contract/server/inventory-control";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 
 export async function handleInventoryReceipt(
   request: Request,
@@ -404,7 +404,7 @@ async function readPurchases(
   return { kind: "ready", entries };
 }
 function purchaseAttribute(
-  attribute: import("@purin-labs/commerce-contracts").ListEntryAttributeValue,
+  attribute: import("@kiji-kinetics/commerce-contracts").ListEntryAttributeValue,
 ): [string, string] {
   const value = attribute.value;
   switch (value.kind) {

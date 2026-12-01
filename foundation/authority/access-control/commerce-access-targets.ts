@@ -1,13 +1,13 @@
-import type { AccessTargetRef } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { AccessTargetRef } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   AccessGrantTarget,
   CommerceReadGrantScope,
 } from "../authorization/access-grants/types";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type CommerceCommandTarget = Variant<AccessGrantTarget, "commerce_command">;
 type CommerceProviderTarget = Variant<AccessGrantTarget, "provider_resource">;
@@ -28,7 +28,7 @@ export type PublishedCommerceTarget =
       providerTarget: CommerceProviderTarget;
       targetRef: AccessTargetRef;
       label: string;
-      detail: "Purin Checkout product";
+      detail: "Kiji Checkout product";
     }>;
 
 /** The record type of a commerce read grant. */

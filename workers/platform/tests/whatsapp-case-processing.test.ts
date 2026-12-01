@@ -1,11 +1,11 @@
 import { createMigratedDatabase } from "./sqlite-d1";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
 } from "./fixtures/organisation-placement";
 import { requireOrganisationId } from "./test-ids";
-import { createActorExecutionBarrierSchema } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import { describe, expect, it, vi } from "vitest";
@@ -27,45 +27,45 @@ const orchestratorMocks = vi.hoisted(() => ({
   resolveWhatsAppOrganisationCredential: vi.fn(),
 }));
 
-vi.mock("@purin-labs/actor-runtime/actors/actor-router", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/actor-runtime/actors/actor-router")>()),
+vi.mock("@kiji-kinetics/actor-runtime/actors/actor-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/actor-runtime/actors/actor-router")>()),
   resolveActiveCaseActorAtPlacement: orchestratorMocks.resolveActiveCaseActorAtPlacement,
   resolveActiveSessionActorAtPlacement: orchestratorMocks.resolveActiveSessionActorAtPlacement,
 }));
-vi.mock("@purin-labs/conversation/actors/case-walking-path", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/conversation/actors/case-walking-path")>()),
+vi.mock("@kiji-kinetics/conversation/actors/case-walking-path", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/conversation/actors/case-walking-path")>()),
   prepareTransientEmailAssignment:
     orchestratorMocks.prepareTransientEmailAssignment,
   settleTransientEmailAssignment:
     orchestratorMocks.settleTransientEmailAssignment,
 }));
-vi.mock("@purin-labs/agent/context/turn-context", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/agent/context/turn-context")>()),
+vi.mock("@kiji-kinetics/agent/context/turn-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/agent/context/turn-context")>()),
   prepareTurnContext: orchestratorMocks.prepareTurnContext,
   prepareTurnAuthority: orchestratorMocks.prepareTurnAuthority,
 }));
-vi.mock("@purin-labs/agent/models/route", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/agent/models/route")>()),
+vi.mock("@kiji-kinetics/agent/models/route", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/agent/models/route")>()),
   resolveOrganisationModelRoute: orchestratorMocks.resolveOrganisationModelRoute,
 }));
-vi.mock("@purin-labs/authority/policy-snapshot", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/authority/policy-snapshot")>()),
+vi.mock("@kiji-kinetics/authority/policy-snapshot", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/authority/policy-snapshot")>()),
   loadOrganisationPolicyOrDefaultDeny:
     orchestratorMocks.loadOrganisationPolicyOrDefaultDeny,
 }));
-vi.mock("@purin-labs/agent/data/organisation-workspace", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/agent/data/organisation-workspace")>()),
+vi.mock("@kiji-kinetics/agent/data/organisation-workspace", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/agent/data/organisation-workspace")>()),
   ensureOrganisationDefaultWorkspace: orchestratorMocks.ensureOrganisationDefaultWorkspace,
 }));
-vi.mock("@purin-labs/area-inbox/server/data/whatsapp", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/area-inbox/server/data/whatsapp")>()),
+vi.mock("@kiji-kinetics/area-inbox/server/data/whatsapp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/area-inbox/server/data/whatsapp")>()),
   projectWhatsAppReplyProposal: orchestratorMocks.projectWhatsAppReplyProposal,
   requestWhatsAppCaseHandoff: orchestratorMocks.requestWhatsAppCaseHandoff,
   readWhatsAppSendAuthority: orchestratorMocks.readWhatsAppSendAuthority,
   recordWhatsAppMessageReceipt: orchestratorMocks.recordWhatsAppMessageReceipt,
 }));
-vi.mock("@purin-labs/area-inbox/server/whatsapp/credential", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/area-inbox/server/whatsapp/credential")>()),
+vi.mock("@kiji-kinetics/area-inbox/server/whatsapp/credential", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/area-inbox/server/whatsapp/credential")>()),
   resolveWhatsAppOrganisationCredential:
     orchestratorMocks.resolveWhatsAppOrganisationCredential,
 }));
@@ -84,14 +84,14 @@ import {
   utcDayKey,
   whatsAppTokenWindowTotals,
   type WhatsAppIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
-import { dispatchWhatsAppReply } from "@purin-labs/area-inbox/server/actors/connector-whatsapp-proposal";
-import { readWhatsAppCasePanel } from "@purin-labs/area-inbox/server/actors/connector-whatsapp-rpc";
-import { processWhatsAppCaseTurn } from "@purin-labs/area-inbox/server/actors/whatsapp-case-processing";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
+import { dispatchWhatsAppReply } from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp-proposal";
+import { readWhatsAppCasePanel } from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp-rpc";
+import { processWhatsAppCaseTurn } from "@kiji-kinetics/area-inbox/server/actors/whatsapp-case-processing";
 import {
   createWhatsAppContentCipher,
   type WhatsAppContentCipher,
-} from "@purin-labs/area-inbox/server/actors/whatsapp-active-content";
+} from "@kiji-kinetics/area-inbox/server/actors/whatsapp-active-content";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { testRootSecret } from "./whatsapp/environment";
 import { createFakeGraph } from "./whatsapp/fake-graph";
@@ -160,7 +160,7 @@ type Harness = {
   readonly sql: ReturnType<typeof sqlStorage>;
   readonly cipher: WhatsAppContentCipher;
   readonly env: UnitTestEnv;
-  readonly scope: import("@purin-labs/tenancy/organisation-execution-scope").OrganisationExecutionScope;
+  readonly scope: import("@kiji-kinetics/tenancy/organisation-execution-scope").OrganisationExecutionScope;
   readonly caseActor: {
     inspect: ReturnType<typeof vi.fn>;
     beginAssignment: ReturnType<typeof vi.fn>;

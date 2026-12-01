@@ -16,8 +16,8 @@ import { createHash } from "node:crypto";
 import type {
   CommerceInPersonCollectionResultV1,
   CommercePaymentCaptureResultV1,
-} from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 
 import type { CommerceDatabase } from "../../database.ts";
 import { PAYMENT_CANCELLED } from "../payment-methods.ts";

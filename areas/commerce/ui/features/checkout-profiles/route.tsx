@@ -1,9 +1,12 @@
 import React from "react";
 import { Link } from "react-router";
-import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
+import {
+  PageSkeleton,
+  RecoverableError,
+} from "@kiji-kinetics/ui/page-components";
 
-import type { CheckoutProfileMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/checkout-profiles/transport";
-import type { CheckoutProfileSummary } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
+import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
+import type { CheckoutProfileSummary } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
 import {
   confirmReview,
   handleCreateSubmit,
@@ -31,8 +34,8 @@ import { ProfileState } from "./profile-state";
 import { ReviewPanel } from "./review-panel";
 import { SiteOriginsSection } from "./site-origins";
 import "./styles.css";
-import type { Variant } from "@purin-labs/type-utils";
-import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
 export function CheckoutProfilesRoute(props: {
   readonly organisationId: string;
@@ -80,7 +83,7 @@ export function CheckoutProfilesRoute(props: {
         <h2>Set up how customers buy</h2>
         <p>
           Connect your commerce system to configure customer details, payment,
-          pickup, and shipping. Purin support helps activate your storefront and
+          pickup, and shipping. Kiji support helps activate your storefront and
           installs the starting checkout settings for you to review.
         </p>
         {props.integrationsPath == null ? null : (

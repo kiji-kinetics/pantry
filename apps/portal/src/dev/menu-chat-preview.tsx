@@ -1,19 +1,19 @@
-import { isUserId } from "@purin-labs/control-api";
+import { isUserId } from "@kiji-kinetics/control-api";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
-import { UserPreferencesProvider } from "@purin-labs/ui/preferences/context";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
-import { PageHeader } from "@purin-labs/ui/page-components";
-import { workspacePageDescriptor } from "@purin-labs/ui/route";
-import { ConnectedChatPage as ChatPage } from "@purin-labs/surface-portal/ui/features/chat/route";
-import { MenuDraftRoute } from "@purin-labs/area-cafe/ui/features/content-studio/route";
-import { registerPortalBoardChat } from "@purin-labs/surface-portal/ui/portal-board-chat";
-import PermissionRequestsDrawer from "@purin-labs/area-organisation/ui/features/access/permission-requests-drawer";
-import { UNAVAILABLE_ACCESS } from "@purin-labs/area-organisation-contract/ui/features/access/unavailable-access";
-import { createAccessRouteTransport } from "@purin-labs/area-organisation-contract/ui/features/access/api";
-import { controlMutation, controlRead } from "@purin-labs/control/portal/control-client";
+import { UserPreferencesProvider } from "@kiji-kinetics/ui/preferences/context";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
+import { PageHeader } from "@kiji-kinetics/ui/page-components";
+import { workspacePageDescriptor } from "@kiji-kinetics/ui/route";
+import { ConnectedChatPage as ChatPage } from "@kiji-kinetics/surface-portal/ui/features/chat/route";
+import { MenuDraftRoute } from "@kiji-kinetics/area-cafe/ui/features/content-studio/route";
+import { registerPortalBoardChat } from "@kiji-kinetics/surface-portal/ui/portal-board-chat";
+import PermissionRequestsDrawer from "@kiji-kinetics/area-organisation/ui/features/access/permission-requests-drawer";
+import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
+import { createAccessRouteTransport } from "@kiji-kinetics/area-organisation-contract/ui/features/access/api";
+import { controlMutation, controlRead } from "@kiji-kinetics/control/portal/control-client";
 
 // The Menus page with the chat beside it, as the Portal shows them, for one
 // Organisation of the Worker behind this server (`?organisation=<id>`) under

@@ -26,7 +26,7 @@ import {
   Trash2,
   Underline,
 } from "lucide-react";
-import { encodeBase64 } from "@purin-labs/std";
+import { encodeBase64 } from "@kiji-kinetics/std";
 import {
   MAIL_REPLY_ATTACHMENT_BYTES,
   MAIL_REPLY_ATTACHMENT_COUNT,
@@ -37,10 +37,10 @@ import {
   renderMailReplyText,
   type MailReplyColor,
   type MailReplyDocument,
-} from "@purin-labs/control-api";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
-import { HoverLabel } from "@purin-labs/ui/hover-label";
-import "@purin-labs/ui/action-menu.css";
+} from "@kiji-kinetics/control-api";
+import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
+import { HoverLabel } from "@kiji-kinetics/ui/hover-label";
+import "@kiji-kinetics/ui/action-menu.css";
 import { readReplyDocument } from "./reply-document";
 
 type Props = Readonly<{

@@ -1,11 +1,11 @@
-import type { BakeRunSeen } from "@purin-labs/kitchen-control-api";
-import { machineTransition } from "@purin-labs/std/state-machine";
-import type { Variant } from "@purin-labs/type-utils";
-import { deriveStableCaseId } from "@purin-labs/kernel/case-identity";
+import type { BakeRunSeen } from "@kiji-kinetics/kitchen-control-api";
+import { machineTransition } from "@kiji-kinetics/std/state-machine";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { deriveStableCaseId } from "@kiji-kinetics/kernel/case-identity";
 import { readAppliedWorkflowHead } from "../bakery/workflow-revisions";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { BAKE_PROPOSAL_MACHINE } from "./bake-proposal.machine";
 import { correctHandBake, recordHandBake, undoHandBake } from "./hand-bakes";
 import type { BakeHandRecord } from "./hand-records";

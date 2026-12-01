@@ -1,7 +1,7 @@
-import type { JsonObject } from "@purin-labs/kernel/http";
-import type { Result } from "@purin-labs/kernel/result";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   ShopifyWebhookRegistration,
   ShopifyWebhookRegistrationError,

@@ -1,19 +1,19 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveActiveConnectorActorAtScope } from "@purin-labs/actor-runtime/actors/actor-router";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveActiveConnectorActorAtScope } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   readAgentMailboxBinding,
   readEmailMailboxAccount,
   readMailboxIngressPolicy,
 } from "../data/email-mailbox";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import { resolveIntegrationAccount } from "@purin-labs/connections/data/integration-account";
-import type { MailboxSetupModel } from "@purin-labs/control-api";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { resolveIntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
+import type { MailboxSetupModel } from "@kiji-kinetics/control-api";
 import { readGmailModelState } from "./gmail-model-consent";
 import {
   parseConnectorId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 export async function readAgentMailboxProjection(
   env: Env,
@@ -63,7 +63,7 @@ export async function readAgentMailboxProjection(
 
 /**
  * Whether new mail may go to the workspace's model. New mail waits while an
- * acceptance is needed or Purin has not reviewed the model.
+ * acceptance is needed or Kiji has not reviewed the model.
  */
 function modelProjection(model: MailboxSetupModel): Record<string, unknown> {
   switch (model.kind) {

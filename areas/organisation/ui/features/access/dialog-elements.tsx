@@ -1,9 +1,13 @@
 import React from "react";
 
-import type { AccessControlOption } from "@purin-labs/control-api/portal/access-models";
-import { Select } from "@purin-labs/ui/select";
+import type { AccessControlOption } from "@kiji-kinetics/control-api/portal/access-models";
+import { Select } from "@kiji-kinetics/ui/select";
 
-export { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
+export {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
 
 export function findOption(
   options: readonly AccessControlOption[],

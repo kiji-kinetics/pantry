@@ -16,21 +16,21 @@ import {
   type MenuBoardStateVector,
   type MenuBoardStyleChanges,
   type MenuBoardUpdate,
-} from "@purin-labs/menu-board-crdt";
+} from "@kiji-kinetics/menu-board-crdt";
 import {
   encodeMenuBoardClientMessage,
   parseMenuBoardServerMessage,
   type MenuBoardFailureCode,
   type MenuBoardRoomMetadata,
-} from "@purin-labs/menu-board-crdt/protocol";
-import type { CollaborationAgentActivity } from "@purin-labs/collaboration";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/menu-board-crdt/protocol";
+import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   DocumentClient,
   webSocketUrl,
   type DocumentParticipant,
   type DocumentState,
-} from "@purin-labs/collaboration/portal/document-client";
+} from "@kiji-kinetics/collaboration/portal/document-client";
 
 /**
  * The Portal's side of one board's shared draft (Plan 40B). It is the menu

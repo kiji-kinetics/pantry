@@ -1,4 +1,4 @@
-import type { CommerceActionRecord } from "@purin-labs/commerce-control-api/portal/commerce-actions";
+import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
 /** The governed change of a product description that a draft proposes. */
 type ProductDescriptionAction = Readonly<{

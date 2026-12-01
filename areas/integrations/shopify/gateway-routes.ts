@@ -2,7 +2,7 @@
 // admin routes of the test shop and the webhook of a shop. The Worker
 // registers them (`worker-ports.ts`), and the gateway calls them by the
 // route kind of the gateway routing.
-import type { ProviderGatewayRoutes } from "@purin-labs/area-integrations/server/contract/provider-modules";
+import type { ProviderGatewayRoutes } from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
 import {
   handleConfigureShopifyConnector,
   handleConfigureShopifyCredential,

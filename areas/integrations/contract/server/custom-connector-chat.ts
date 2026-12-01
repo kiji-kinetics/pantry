@@ -1,16 +1,16 @@
-import { textLimit } from "@purin-labs/contract-schema";
-import type { JsonRecord } from "@purin-labs/control/worker/http";
-import type { MessageLinkEgress } from "@purin-labs/agent/messages/link-reader";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
+import type { MessageLinkEgress } from "@kiji-kinetics/agent/messages/link-reader";
 import type {
   CustomConnectorId,
   CustomConnectorRevision,
   CustomConnectorSetupAttemptId,
-} from "@purin-labs/connections/custom-connectors/identity";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
-import type { ConversationDocument } from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { ConversationDocument } from "@kiji-kinetics/conversation/chat/conversation";
 
 /** A refusal of the chat setup of a custom connector, with its reason. */
 export type CustomConnectorAuthoringError = {

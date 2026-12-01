@@ -1,21 +1,21 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { Env } from "@purin-labs/kernel/env";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { createEmailChangeQueueMessage } from "../mail/queue-messages";
 import {
   parseGmailPushEnvelope,
   readGmailPushBody,
   verifyGooglePushToken,
 } from "./google-pubsub";
-import { channelIngress } from "@purin-labs/area-inbox-contract/server/channel-ingress";
+import { channelIngress } from "@kiji-kinetics/area-inbox-contract/server/channel-ingress";
 import {
   newRequestId,
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   traceLog,
   traceWarn,
-} from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/observability";
 
 /**
  * Gmail Pub/Sub push boundary. The push token is verified against Google's

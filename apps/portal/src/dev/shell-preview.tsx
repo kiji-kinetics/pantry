@@ -1,15 +1,15 @@
 import type React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
+import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
 import {
   WORKSPACE_PAGE_ROUTES,
   readPortalRoute,
   workspacePagePath,
   type WorkspaceDetailPage,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 import {
   TodayPreviewPage,
   installTodayPreviewFetch,

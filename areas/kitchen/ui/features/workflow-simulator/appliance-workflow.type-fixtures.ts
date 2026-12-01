@@ -3,11 +3,11 @@ import type {
   ApplianceProgram,
   ApplianceRequest,
   ApplianceResult,
-} from "@purin-labs/bakery-model/bakery-appliance-protocol";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import type {
   ApplianceOperation,
   ApplianceOperationState,
-} from "@purin-labs/bakery-model/bakery-appliance-workflow";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-workflow";
 
 export function applianceStateFixtures(
   operation: ApplianceOperation,

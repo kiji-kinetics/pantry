@@ -1,4 +1,4 @@
-import type { CommerceDemoProfile } from "@purin-labs/commerce-client";
+import type { CommerceDemoProfile } from "@kiji-kinetics/commerce-client";
 import { jsonResponse } from "./responses.ts";
 
 type JsonBodyResult =

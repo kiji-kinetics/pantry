@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import { useNavigate } from "react-router";
 
 export function ConnectorAuthoringAssistant(props: {

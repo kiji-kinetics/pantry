@@ -1,12 +1,12 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import {
   META_SAVED_AT_CELL_KEY,
   isCostsSheetCellEntry,
   isCostsSheetCellKey,
   type CostsSheetCellChange,
-} from "@purin-labs/costs-sheet-crdt";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/costs-sheet-crdt";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   COST_SCENARIO_LIMITS,
   LOT_INVOICE_LIMITS,
@@ -20,11 +20,11 @@ import {
   type ProductCostPlanEntry,
   type SupplyCostBulkTier,
   type WeekUnits,
-} from "@purin-labs/kitchen-control-api";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { STORED_ACCESS_ENDED_NOTE } from "@purin-labs/agent-tools/tool-effect";
-import { defineKitchenTool } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/kitchen-control-api";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
+import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type {
   CostsPlanSaveRequest,
   CostsReadForecastScenario,
@@ -32,7 +32,7 @@ import type {
   CostsSheetEditRequest,
   LotCostSaveRequest,
   SupplyCostSaveRequest,
-} from "@purin-labs/area-kitchen-contract/server/costs-tools";
+} from "@kiji-kinetics/area-kitchen-contract/server/costs-tools";
 
 const COST_UNITS: ReadonlySet<string> = new Set([
   "each",

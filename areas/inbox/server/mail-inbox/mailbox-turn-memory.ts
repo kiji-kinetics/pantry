@@ -1,26 +1,26 @@
-import type { MemoryApplicability } from "@purin-labs/control-api";
+import type { MemoryApplicability } from "@kiji-kinetics/control-api";
 import {
   parseEntityRef,
   SUPPLIER_ENTITY_TYPE_ID,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type {
   TurnMemoryRead,
   TurnMemoryReader,
   TurnMemoryReadRequest,
-} from "@purin-labs/agent/context/assembly/index";
+} from "@kiji-kinetics/agent/context/assembly/index";
 import { readVerifiedMessageSender } from "./verified-sender";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   CaseId,
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   memoryService,
   type TurnMemoryDestination,
-} from "@purin-labs/area-brain-contract/server/memory/memory-service";
+} from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 
 /**
  * The Memory reader for one mailbox turn.

@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 /** A Stripe account that takes the shop's online payments in Commerce. */
 export type StripePaymentAccount = Readonly<{
@@ -27,7 +27,7 @@ export function parseStripeAccount(raw: unknown): StripePaymentAccount {
   };
 }
 
-/** The words for each online payment method of Purin Checkout (Plan 98). */
+/** The words for each online payment method of Kiji Checkout (Plan 98). */
 export const PAYMENT_METHOD_LABELS = {
   card: "Card",
   konbini: "Konbini",

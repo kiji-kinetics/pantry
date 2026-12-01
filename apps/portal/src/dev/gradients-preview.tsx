@@ -4,8 +4,8 @@ import {
   GrainField,
   GrainFieldSelect,
   type GrainFieldName,
-} from "@purin-labs/ui/index";
-import "@purin-labs/surface-portal/ui/styles.css";
+} from "@kiji-kinetics/ui/index";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./gradients-preview.css";
 
 // Development preview of GrainField and GrainFieldSelect: a hero panel on a
@@ -21,7 +21,7 @@ function GradientsPreview(): React.ReactNode {
       >
         <GrainField field={field} pace={0.5} />
         <header className="gradients-preview-bar">
-          <strong>Purin Pantry</strong>
+          <strong>Kiji Pantry</strong>
           <GrainFieldSelect
             name="hero-field"
             value={field}

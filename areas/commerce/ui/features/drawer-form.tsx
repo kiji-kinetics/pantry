@@ -1,5 +1,5 @@
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 
 /**
  * A form in a side drawer: fields that scroll, and a foot with the failure and

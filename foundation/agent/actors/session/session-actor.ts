@@ -1,4 +1,4 @@
-import { PlacedActor } from "@purin-labs/actor-runtime/actors/lifecycle/placed-actor";
+import { PlacedActor } from "@kiji-kinetics/actor-runtime/actors/lifecycle/placed-actor";
 import { SessionShared } from "./session-shared";
 import {
   type TrackedTransientSessionExecution,
@@ -17,15 +17,15 @@ import {
   SessionHarnessTurns,
   type SessionHarnessTurnsRpc,
 } from "./session-harness-turns";
-import type { MachineDefinition } from "@purin-labs/std/state-machine";
+import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 import {
   actorMachineCensus,
   type MachineCensus,
-} from "@purin-labs/actor-runtime/actors/lifecycle/machine-census";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/machine-census";
 import {
   armAlarmAfterFailedSteps,
   runAlarmSteps,
-} from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import {
   MAX_STEERING_TEXT_CHARS,
   admitSteeringInput,
@@ -53,20 +53,20 @@ import type {
 import { reconcileSessionGoalUsage } from "../session-goal-usage";
 import { assertCompletedHistory } from "../../chat/fork-history";
 import { discardHarnessTurnContinuation } from "../agent-session-continuation";
-import type { ChatContextDetails } from "@purin-labs/control-api";
+import type { ChatContextDetails } from "@kiji-kinetics/control-api";
 import {
   canEraseArchivedHarnessHistory,
   type HarnessHistoryErasureRequest,
   type OrganisationArchiveCleanupError,
-} from "@purin-labs/actor-runtime/actors/organisation-archive-cleanup";
+} from "@kiji-kinetics/actor-runtime/actors/organisation-archive-cleanup";
 import { readAcceptedCheckpointFinalization } from "../agent-session-finalization";
 import type {
   AcceptedInputRef,
   HarnessCheckpointRecord,
   HarnessTurnLease,
-} from "@purin-labs/contracts";
-import type { ActorActivationRequest } from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/contracts";
+import type { ActorActivationRequest } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseRequestId,
   parseSessionId,
@@ -74,19 +74,19 @@ import {
   type RequestId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import { verifyWorkspaceRevisionReceipt } from "../../workspace-revision-store";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { initializeAgentSessionPersistence } from "../agent-session-schema";
-import { CANONICAL_SESSION_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+import { CANONICAL_SESSION_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import {
   inspectAgentSessionCutoverQuiescence,
   type SessionCutoverInspectionError,
   type SessionCutoverQuiescence,
 } from "../agent-session-cutover-quiescence";
 import { SessionExecutionAdmission } from "../session-execution-admission";
-import { settleActorExecution } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { settleActorExecution } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   readCanonicalSessionForPersistence,
   readCanonicalSessionProjection,
@@ -141,7 +141,7 @@ import {
   type CanonicalTextTurnTransitionError,
 } from "../agent-session-text-turn";
 import { readSessionBudgetAccount } from "../agent-session-budget";
-import { admitActorRecovery } from "@purin-labs/actor-runtime/actors/actor-activation";
+import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   canAdmitSessionWork,
   closePortalChatCleanupAdmission,
@@ -149,10 +149,10 @@ import {
   type PortalChatCleanupError,
   type PortalChatCleanupRequest,
 } from "../portal-chat-cleanup";
-import type { ActorFenceToken } from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { RelocationSettlementSessionRpc } from "@purin-labs/actor-runtime/actors/actor-relocation";
-import type { SessionQuiescenceRpc } from "@purin-labs/actor-runtime/actors/placement-execution-quiescence";
-import type { ActorExportError } from "@purin-labs/actor-runtime/actors/actor-export";
+import type { ActorFenceToken } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { RelocationSettlementSessionRpc } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import type { SessionQuiescenceRpc } from "@kiji-kinetics/actor-runtime/actors/placement-execution-quiescence";
+import type { ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import {
   failSessionTurnStream,
   readSessionTurnStream,
@@ -163,13 +163,13 @@ import {
   readSessionInformationFlow,
   readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding,
 } from "../agent-session-information-flow";
-import { sameJson, sha256Hex } from "@purin-labs/std";
+import { sameJson, sha256Hex } from "@kiji-kinetics/std";
 import type {
   FlowSource,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { ActorImportSqlMigration } from "@purin-labs/actor-runtime/actors/actor-export";
-import { type PlacedActorExportSource } from "@purin-labs/actor-runtime/actors/lifecycle/placed-actor";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { ActorImportSqlMigration } from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import { type PlacedActorExportSource } from "@kiji-kinetics/actor-runtime/actors/lifecycle/placed-actor";
 import { sessionReachableAttachmentObjectKeys } from "./attachments";
 import { indeterminateEffectCensus } from "./indeterminate-effect-census";
 import {

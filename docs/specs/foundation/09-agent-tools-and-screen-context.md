@@ -1,6 +1,6 @@
 # FND-09 — Agent tools and screen context
 
-Each action of a Sous Chef agent in Purin Pantry is one tool call. One list holds every
+Each action of a Sous Chef agent in Kiji Pantry is one tool call. One list holds every
 tool. Each tool says when a turn offers it and what a successful call proves. One
 executor checks each call: the catalog of the turn, the arguments, the capability and
 the exit check. A Code Mode script calls the same tools through the same checks. In a

@@ -2,9 +2,9 @@ import { runInDurableObject } from "cloudflare:test";
 import { fixtureDatabase } from "./organisation-database";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { SLACK_FOLLOW_UP_TEXT } from "@purin-labs/surface-slack/server/actors/connector-slack-case-work";
+import { SLACK_FOLLOW_UP_TEXT } from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
 import { enableCapability } from "./access-route-support";
 import { network } from "./network";
 import {

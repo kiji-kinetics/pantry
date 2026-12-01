@@ -11,10 +11,10 @@
 import { fixtureDatabase } from "./organisation-database";
 import { exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import type { MenuScreenFeed } from "@purin-labs/cafe-control-api";
-import { isRecord } from "@purin-labs/std";
-import { commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
-import { parseCommerceActionRecordResponse } from "@purin-labs/commerce-control-api/portal/commerce-actions";
+import type { MenuScreenFeed } from "@kiji-kinetics/cafe-control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
+import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import {
   BASE,
   actionState,
@@ -194,7 +194,7 @@ it(
     await click(nonce, card.ts ?? "");
     await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(2);
     expect(answers[1]).toMatchObject({ replaceOriginal: true });
-    expect(answers[1]?.text).toContain("Purin Pantry made the change.");
+    expect(answers[1]?.text).toContain("Kiji Pantry made the change.");
     expect(await actionState(nonce)).toBe("confirmed");
     expect(await offer(script.itemId)).toMatchObject({
       price: { amountMinor: 600, currency: "JPY" },

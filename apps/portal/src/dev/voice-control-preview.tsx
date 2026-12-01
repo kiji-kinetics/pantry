@@ -1,20 +1,20 @@
-import type { VoiceMacView } from "@purin-labs/control-api";
+import type { VoiceMacView } from "@kiji-kinetics/control-api";
 import { ArrowUp } from "lucide-react";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import type {
   AccessControlView,
   AccessRouteTransport,
-} from "@purin-labs/control-api/portal/access-models";
-import { VoiceControl } from "@purin-labs/surface-voice/ui/features/voice/control";
+} from "@kiji-kinetics/control-api/portal/access-models";
+import { VoiceControl } from "@kiji-kinetics/surface-voice/ui/features/voice/control";
 import type {
   VoiceSession,
   VoiceStatus,
-} from "@purin-labs/surface-voice/ui/features/voice/session";
-import { ComposerGlow } from "@purin-labs/surface-portal/ui/features/chat/composer-glow";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import "@purin-labs/surface-portal/ui/styles.css";
-import "@purin-labs/surface-portal/ui/features/chat/styles.css";
+} from "@kiji-kinetics/surface-voice/ui/features/voice/session";
+import { ComposerGlow } from "@kiji-kinetics/surface-portal/ui/features/chat/composer-glow";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/features/chat/styles.css";
 import "./agent-components-preview.css";
 
 /**

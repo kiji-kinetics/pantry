@@ -5,16 +5,16 @@ import type {
   CommerceEntityRef,
   CommerceOrderingValue,
   SystemCommerceEntityRef,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   CURRENCY_MINOR_UNITS,
   parseFoodServiceObservation,
   parsePayment,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   COMMERCE_ATTRIBUTE_RELATION_ROWS,
   syncDerivedRelationRows,
-} from "@purin-labs/commerce-query-sqlite";
+} from "@kiji-kinetics/commerce-query-sqlite";
 import type { CommerceDatabase, CommerceSqlValue } from "../database.ts";
 import { storedValue, type StoredAttributeRow } from "./entities.ts";
 import {
@@ -35,7 +35,7 @@ import {
   readLatestFoodServiceResourceJson,
   readStockPoliciesOfPosition,
 } from "../plugins/food-service/index.ts";
-import { assertNever, isRecord, parseJson } from "@purin-labs/std";
+import { assertNever, isRecord, parseJson } from "@kiji-kinetics/std";
 import { allowedPriceRange } from "../commerce-authority/offer-pricing.ts";
 import { ORDER_PLACED_AT_SQL } from "../commerce-authority/order-times.ts";
 

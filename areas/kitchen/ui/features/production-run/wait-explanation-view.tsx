@@ -2,7 +2,7 @@ import type React from "react";
 import type {
   CompiledScenario,
   LogisticsView,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import {
   carrierNoun,
   financierStation,
@@ -23,7 +23,7 @@ import {
   type SynchronizedApplianceState,
   type SynchronizedCobotTransferState,
 } from "./morning-shift-appliances";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Logistics = Variant<LogisticsView, "available">;
 

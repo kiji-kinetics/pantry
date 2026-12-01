@@ -2,8 +2,8 @@
 import "../src/worker-ports";
 import { expect, it } from "vitest";
 import { handleControlRequest } from "../src/control-router";
-import { newPersonId } from "@purin-labs/kernel/ids";
-import { baseProjectId } from "@purin-labs/conversation/projects/default-project";
+import { newPersonId } from "@kiji-kinetics/kernel/ids";
+import { baseProjectId } from "@kiji-kinetics/conversation/projects/default-project";
 import {
   createSplitTopology,
   onboardSplitOrganisation,

@@ -50,7 +50,7 @@ watch call fails outright.
 
 ## Model review
 
-Mail goes only to a model route that Purin reviewed for Google's Limited Use
+Mail goes only to a model route that Kiji reviewed for Google's Limited Use
 rules: the provider trains on no prompt and keeps no prompt after the answer.
 The reviews are in
 `areas/inbox/server/mail-inbox/contract/gmail-model-reviews.ts`, and
@@ -76,7 +76,7 @@ Organisation, and the mail journeys fail. Before the end:
 2. Check that each request of the model still sets `data_collection: "deny"`
    and `zdr: true` (`PLATFORM_PI_MODEL_TABLE` in
    `foundation/agent/actors/pi-model-transport.ts`).
-3. Check in OpenRouter's privacy settings of the Purin account that Input &
+3. Check in OpenRouter's privacy settings of the Kiji account that Input &
    Output Logging is off, and that "ZDR only" for Google models is off.
    "ZDR only" refuses every Gemini request: Google Vertex AI serves Gemini
    with Safety Retention.

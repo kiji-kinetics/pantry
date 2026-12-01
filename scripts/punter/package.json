@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/punter",
+  "name": "@kiji-kinetics/punter",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,9 +9,9 @@
     "scenario:shipping": "node --experimental-strip-types src/shipping-cli.ts"
   },
   "dependencies": {
-    "@purin-labs/std": "workspace:*",
-    "@purin-labs/type-utils": "workspace:*",
-    "@purin-labs/commerce-client": "workspace:*"
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*",
+    "@kiji-kinetics/commerce-client": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",

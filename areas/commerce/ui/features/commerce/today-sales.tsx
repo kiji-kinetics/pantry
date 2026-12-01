@@ -1,18 +1,18 @@
 import React from "react";
-import type { SalesBucket, SalesTimeline } from "@purin-labs/control-api";
+import type { SalesBucket, SalesTimeline } from "@kiji-kinetics/control-api";
 
-import { startOfDay, useLatestRead } from "@purin-labs/ui/index";
+import { startOfDay, useLatestRead } from "@kiji-kinetics/ui/index";
 import {
   ChartCard,
   ChartLegend,
   HeatGrid,
   PaceChart,
   type PacePoint,
-} from "@purin-labs/ui/charts";
+} from "@kiji-kinetics/ui/charts";
 import {
   formatMoneyMinor,
   formatMoneyMinorCompact,
-} from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/ui/formatting";
 import { readSalesTimeline } from "../orders/requests";
 
 /**

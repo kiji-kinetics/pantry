@@ -6,16 +6,16 @@ import {
   BindingObservation,
   type BindingObservationSnapshot,
 } from "./binding-observation";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   startActorRelocation,
   resumeActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import { CaseDO } from "../../src/actors/case";
-import { parseCaseId } from "@purin-labs/kernel/ids";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
+import { parseCaseId } from "@kiji-kinetics/kernel/ids";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   installDiscoveryActorFixture,
   ORGANISATION_ID,

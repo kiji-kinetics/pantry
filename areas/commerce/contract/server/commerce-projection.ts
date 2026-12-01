@@ -2,7 +2,7 @@
 // a projection, the delivery that the projection applies and what it gives
 // back. The projection code of commerce (`actors/commerce-projection.ts`)
 // implements them; another area names them through the contract.
-import type { CommerceSystemKind } from "@purin-labs/contracts";
+import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
 import type {
   CanonicalCommerceDelivery,
   CommerceAggregationResult,
@@ -14,14 +14,14 @@ import type {
   SystemCommerceEntityKind,
   SystemCommerceEntityRef,
   SystemRelationshipDefinitionKind,
-} from "@purin-labs/commerce-contracts";
-import type { Variant } from "@purin-labs/type-utils";
-import type { CommerceCueEvent } from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CommerceCueEvent } from "@kiji-kinetics/agent/cues/engine";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { CommerceObservationDisposition } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/kernel/ids";
+import type { CommerceObservationDisposition } from "@kiji-kinetics/commerce-control-api";
 
 export type CommerceProjectionKind =
   | "product"

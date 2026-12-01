@@ -1,5 +1,5 @@
 {
-  "total": {"copies":710,"lines":12278},
+  "total": {"copies":708,"lines":12253},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -11,7 +11,6 @@
     "areas/brain/server/memory/store.ts = areas/brain/server/memory/store.ts": {"copies":1,"lines":19},
     "areas/cafe/server/actors/menu-boards.ts = areas/cafe/server/actors/menu-boards.ts": {"copies":5,"lines":88},
     "areas/cafe/server/actors/menu-boards.ts = areas/kitchen/server/actors/costs-sheet-draft.ts": {"copies":1,"lines":14},
-    "areas/cafe/server/actors/menu-boards.ts = areas/kitchen/server/actors/workflow-draft.ts": {"copies":1,"lines":12},
     "areas/cafe/server/actors/menu-draft.ts = areas/commerce/server/actors/product-description-draft.ts": {"copies":1,"lines":10},
     "areas/cafe/server/actors/menu-draft.ts = areas/inbox/server/actors/email-draft.ts": {"copies":1,"lines":20},
     "areas/cafe/server/actors/menu-draft.ts = areas/kitchen/server/actors/costs-sheet-draft.ts": {"copies":1,"lines":21},
@@ -139,7 +138,6 @@
     "areas/integrations/ui/features/integrations/settings-routes.tsx = areas/integrations/ui/features/integrations/settings-routes.tsx": {"copies":1,"lines":17},
     "areas/kitchen/server/actors/bakery-surface-effect.ts = areas/kitchen/server/actors/bakery-surface-effect.ts": {"copies":1,"lines":16},
     "areas/kitchen/server/actors/costs-sheet-draft.ts = areas/kitchen/server/actors/production-plan.ts": {"copies":1,"lines":18},
-    "areas/kitchen/server/actors/costs-sheet-draft.ts = areas/kitchen/server/actors/workflow-draft.ts": {"copies":1,"lines":13},
     "areas/kitchen/server/agent-tools/bakery/surface.ts = areas/kitchen/server/agent-tools/bakery/surface.ts": {"copies":2,"lines":61},
     "areas/kitchen/server/agent-tools/kitchen/pastry-bench.ts = packages/control-api/src/surface-command.ts": {"copies":1,"lines":26},
     "areas/kitchen/server/bakery/production-scenario.ts = areas/kitchen/server/bakery/sample.ts": {"copies":1,"lines":20},

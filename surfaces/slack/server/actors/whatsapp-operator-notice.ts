@@ -1,19 +1,19 @@
 import { SLACK_NO_LINK_PREVIEW } from "../messages";
-import { isRecord } from "@purin-labs/std";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { isRecord } from "@kiji-kinetics/std";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import type { SqlStorage } from "@cloudflare/workers-types";
 
-import { resolveActiveSlackOrganisationCredential } from "@purin-labs/authority/credential-vault/index";
-import type { Env } from "@purin-labs/kernel/env";
-import { readOperationsDestination } from "@purin-labs/tenancy/data/operations-destination";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import { resolveActiveSlackDestinationConnection } from "@purin-labs/authority/slack/installation-store";
+import { resolveActiveSlackOrganisationCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { readOperationsDestination } from "@kiji-kinetics/tenancy/data/operations-destination";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import { resolveActiveSlackDestinationConnection } from "@kiji-kinetics/authority/slack/installation-store";
 import {
   whatsAppOperatorNoticeRecords,
   type WhatsAppPauseReason,
-} from "@purin-labs/area-inbox-contract/server/whatsapp-operator-notices";
+} from "@kiji-kinetics/area-inbox-contract/server/whatsapp-operator-notices";
 
 /**
  * The notify half of `pause_and_notify`. When an account stops taking agent
@@ -169,11 +169,11 @@ function renderOperatorNotice(
     case "unsupported_message_type":
       return `${head} A customer sent a ${reason.messageType} message, which this integration does not handle. Reply in WhatsApp yourself, then skip that message. ${tail}`;
     case "service_window_expired":
-      return `WhatsApp support on ${displayPhoneNumber}: a proposed reply passed WhatsApp's 24-hour service window before it was approved. Purin Pantry deleted the draft and did not contact the customer. Reply in WhatsApp yourself if the customer still needs an answer.`;
+      return `WhatsApp support on ${displayPhoneNumber}: a proposed reply passed WhatsApp's 24-hour service window before it was approved. Kiji Pantry deleted the draft and did not contact the customer. Reply in WhatsApp yourself if the customer still needs an answer.`;
     case "turn_attempts_exhausted":
-      return `WhatsApp support on ${displayPhoneNumber}: the agent could not answer a customer after ${reason.attempts} attempts, and it stopped trying. Purin Pantry sent nothing. Reply in WhatsApp yourself, or wait for the customer's next message, which the agent tries again.`;
+      return `WhatsApp support on ${displayPhoneNumber}: the agent could not answer a customer after ${reason.attempts} attempts, and it stopped trying. Kiji Pantry sent nothing. Reply in WhatsApp yourself, or wait for the customer's next message, which the agent tries again.`;
     case "send_indeterminate":
-      return `${head} WhatsApp did not confirm whether an approved reply was delivered. Purin Pantry will not retry it: check WhatsApp and record what you find. ${tail}`;
+      return `${head} WhatsApp did not confirm whether an approved reply was delivered. Kiji Pantry will not retry it: check WhatsApp and record what you find. ${tail}`;
   }
 }
 

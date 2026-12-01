@@ -2,16 +2,16 @@ import type {
   OrganisationExecutionScope,
   OrganisationExecutionScopeError,
   OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   ProviderAttemptWire,
   ProviderAuthorizationContext,
-} from "@purin-labs/connections/data/provider-attempt";
-import type { Env } from "@purin-labs/kernel/env";
-import type { WorkspaceId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/connections/data/provider-attempt";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { WorkspaceId } from "@kiji-kinetics/kernel/ids";
 import type { ProviderCredentialCutoverError } from "./credential-cutover";
 import type { ProviderStartContext } from "./provider-adapter";
-import type { ActiveIntegrationProvider } from "@purin-labs/connections/data/integration-provider-directory";
+import type { ActiveIntegrationProvider } from "@kiji-kinetics/connections/data/integration-provider-directory";
 
 export type OnboardingProvider = ActiveIntegrationProvider;
 

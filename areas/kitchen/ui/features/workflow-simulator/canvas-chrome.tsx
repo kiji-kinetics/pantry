@@ -1,6 +1,6 @@
 import React from "react";
-import { CanvasConsole, CanvasMenu } from "@purin-labs/ui/canvas-chrome";
-import { useCanvasChrome } from "@purin-labs/ui/console-tools";
+import { CanvasConsole, CanvasMenu } from "@kiji-kinetics/ui/canvas-chrome";
+import { useCanvasChrome } from "@kiji-kinetics/ui/console-tools";
 import "./canvas-chrome.css";
 
 /**

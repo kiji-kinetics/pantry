@@ -1,6 +1,6 @@
 # COM-05 — Merchant operations
 
-Merchant operations are the daily commerce work of a shop in Purin Pantry. A person or a
+Merchant operations are the daily commerce work of a shop in Kiji Pantry. A person or a
 Sous Chef agent proposes a commerce change. An owner or an admin approves it, and the
 selected commerce system runs it and returns a receipt. The outcome goes back to the
 Case that asked. Home shows the approvals and the recent activity. The Agents page
@@ -41,7 +41,7 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 Portal page sends `publish_catalog_listing`, `adjust_offer_price` or a payout kind;
 the Portal only shows them. The route refuses the other kinds with
 `commerce_action_path_invalid`, so only an agent proposes them. No agent tool proposes
-a payout. "Engine" is the commerce engine of Purin Checkout. The lab runs only
+a payout. "Engine" is the commerce engine of Kiji Checkout. The lab runs only
 `publish_catalog_listing`, `attach_tracking` and `cancel_order` (COM-03), and it
 refuses each other kind with `commerce_action_path_invalid`. Shopify runs only
 `cancel_order`. A `stock_operation` is a delivery, a count, a new production request,
@@ -197,7 +197,7 @@ capture as observed at its revision. `commerce_propose_capture_resolution` propo
 KOMOJU's dashboard, for an order that the session read. Each proposal plans the change
 as the Orders page does (`actors/harness-order-review.ts`) and waits for an owner or admin
 approval with a step-up. The `payment_failures` report still counts `payment` records in
-`failed`; a declined Purin Checkout payment is in `payments_read`.
+`failed`; a declined Kiji Checkout payment is in `payments_read`.
 
 **Payment routes (Plan 98).** `commerce_payment_routes_read` gives what the Checkout
 page shows: each storefront's live profile, the payment account of each method, and the
@@ -257,7 +257,7 @@ count and at most 25 records, in no order. `low_stock_exposure`
 at most 25 items that are `low` or `out`. A report with records says when the list is
 cut. `product_sales` (`product-sales-report.ts`) gives a sales report for 7 days, with
 no count and no record list. `low_stock_exposure` and `product_sales` are `unavailable`
-unless the commerce system is Purin Checkout (`builtin_commerce`). If the count and the
+unless the commerce system is Kiji Checkout (`builtin_commerce`). If the count and the
 records come from different merchant revisions, the answer is `unavailable` with
 `consistent_merchant_snapshot`. Then Sous Chef reads again within its budget, or says
 that no consistent answer is available. A source with no freshness gives the freshness
@@ -371,7 +371,7 @@ The checkout takes more than one line (COM-04).
 - **Main files** in `workers/platform/src/`: `action-model.ts`, `actions.ts`,
   `provider-execution.ts`, `case-*.ts`, `operations-workbench.ts` and `purchasing/`
   in `commerce/`; `data/agent-operations/`; `slack/commerce-approval.ts`. The Portal
-  shapes are in `@purin-labs/commerce-control-api` (`portal/commerce-actions.ts`).
+  shapes are in `@kiji-kinetics/commerce-control-api` (`portal/commerce-actions.ts`).
 
 The control routes are under `/v1/control/organisations/:id/`. An "admin" route also
 admits an owner.

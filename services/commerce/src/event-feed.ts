@@ -8,7 +8,7 @@ import {
   type CommerceEventResourceV1,
   type CommerceEventV1,
   type CommerceMutationReceiptV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "./database.ts";
 import { COLLECTIONS_COMMAND_EVENTS } from "./plugins/collections/index.ts";

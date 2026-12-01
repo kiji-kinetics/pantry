@@ -1,12 +1,12 @@
 import React from "react";
-import { useChatAgentRequest } from "@purin-labs/collaboration/portal/agent-request";
+import { useChatAgentRequest } from "@kiji-kinetics/collaboration/portal/agent-request";
 import { History, LayoutGrid, Plus, Redo2, Undo2 } from "lucide-react";
 import {
   parseMenuBoardSummaries,
   parseMenuScreenFacts,
   type MenuBoardSummary,
   type MenuScreenFacts,
-} from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/cafe-control-api";
 import {
   MENU_BOARD_DEFAULT_CONSTRAINTS,
   MENU_BOARD_ITEM_ROWS,
@@ -23,10 +23,10 @@ import {
   type MenuBoardProductLook,
   type MenuBoardRect,
   type MenuBoardStyle,
-} from "@purin-labs/menu-board-crdt/board";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
-import { isPositiveInteger, isRecord } from "@purin-labs/std";
-import { Select } from "@purin-labs/ui/select";
+} from "@kiji-kinetics/menu-board-crdt/board";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
+import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
+import { Select } from "@kiji-kinetics/ui/select";
 import { MenuBoardClient, type MenuBoardView } from "./board-client";
 import { SAMPLE_PICKUP, ScaledBoard, draftBoardContent } from "./board-view";
 import { BoardStylePanel, ITEM_ROW_NAMES } from "./board-style-panel";
@@ -40,14 +40,14 @@ import { useDesignTools } from "./design-tools";
 import { StartBoard } from "./start-board";
 import { BoardGallery, parseArchivedBoards, type ArchivedBoard } from "./board-gallery";
 import { CanvasConsole, CanvasMenu } from "./canvas-chrome";
-import { useCanvasChrome } from "@purin-labs/ui/console-tools";
+import { useCanvasChrome } from "@kiji-kinetics/ui/console-tools";
 import { createPortal } from "react-dom";
 import { PRODUCT_DRAG_TYPE, ProductsPanel, useMenuDraftAdder, type BoardProduct } from "./products-panel";
 import { IMAGE_DRAG_TYPE, ImagesPanel, imageElement, parseShopImage, useShopImages, type ShopImage } from "./images-panel";
 import { StackChildFields, StackFields } from "./stack-fields";
 import { restack, toCanvas, toFrames, toShape } from "./canvas-geometry";
-import { controlAnswer, controlRead, controlWrite } from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { readMenuDraft } from "./menu-board-requests";
 import "./menu-boards.css";
 import "./board-workspace.css";

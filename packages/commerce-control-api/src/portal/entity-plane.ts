@@ -4,16 +4,16 @@ import {
   parseCustomCommerceRelationshipRef,
   parseCommerceEntityPlaneCommand,
   parseEntityPlaneCommandResult,
-} from "@purin-labs/commerce-client";
-import type { ActionState } from "@purin-labs/contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { ActionState } from "@kiji-kinetics/contracts";
 import type {
   CommerceEntityPlaneEffect,
   CommerceEntityRef,
   CommerceMutationReceiptV1,
-} from "@purin-labs/commerce-contracts";
-import { sameRelationshipDefinitionRef } from "@purin-labs/commerce-contracts/commerce-relationship-references";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { sameRelationshipDefinitionRef } from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import type {
   CommerceActivityResource,
   CommerceActivitySourceName,

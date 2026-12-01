@@ -1,26 +1,26 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { createCueQueueMessage } from "@purin-labs/agent/cues/engine";
-import type { Env } from "@purin-labs/kernel/env";
-import type { JsonObject } from "@purin-labs/kernel/http";
-import { revokeAccountRemovedAtProvider } from "@purin-labs/area-integrations-contract/server/provider-revocation";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { createCueQueueMessage } from "@kiji-kinetics/agent/cues/engine";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
+import { revokeAccountRemovedAtProvider } from "@kiji-kinetics/area-integrations-contract/server/provider-revocation";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
   readBoundedText,
-} from "@purin-labs/kernel/http";
-import { createCommerceDeliveryQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+} from "@kiji-kinetics/kernel/http";
+import { createCommerceDeliveryQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { createShopifyCommerceRefreshQueueMessage } from "./queue-messages";
 import {
   newRequestId,
   parseOrganisationId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   traceLog,
   traceWarn,
-} from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/observability";
 import {
   parseShopifyCommerceCatalogEnvelopeBody,
   parseShopifyCommerceInventoryLevelEnvelopeBody,
@@ -36,10 +36,10 @@ import {
   normalizeShopifyCommerceCatalogDelivery,
   normalizeShopifyCommerceInventoryDelivery,
 } from "./delivery-normalizers";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import { commerceObservationIdentity } from "@purin-labs/area-commerce-contract/server/observation-identity";
-import { decodePathSegmentValue } from "@purin-labs/control/worker/gateway/request-helpers";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { commerceObservationIdentity } from "@kiji-kinetics/area-commerce-contract/server/observation-identity";
+import { decodePathSegmentValue } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 /**
  * The largest webhook body that Pantry reads. A product with Shopify's

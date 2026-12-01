@@ -108,7 +108,7 @@ def main() -> None:
         raise SystemExit("services/commerce/.dev.vars.local is missing")
     # The engine serves the script of the payment frame as an asset.
     subprocess.run(
-        ["pnpm", "--filter", "@purin-labs/checkout", "build:frame"],
+        ["pnpm", "--filter", "@kiji-kinetics/checkout", "build:frame"],
         cwd=ROOT,
         check=True,
         stdout=subprocess.DEVNULL,

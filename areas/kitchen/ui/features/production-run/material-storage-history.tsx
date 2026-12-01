@@ -3,7 +3,7 @@ import type {
   MaterialStorageHistoryView,
   MaterialStorageUsage,
   MaterialStorageInterval,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import { seconds, type TaskSelection } from "./oven-logistics";
 
 type Props = TaskSelection & Readonly<{ view: MaterialStorageHistoryView }>;

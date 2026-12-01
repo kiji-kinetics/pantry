@@ -1,23 +1,23 @@
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import { useLocation } from "react-router";
 import {
   EmptyState,
   ProviderTile,
   StatusChip,
   type StatusChipStatus,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   MutationLedger,
   type OrganisationMutation,
-} from "@purin-labs/control/portal/mutation-state";
+} from "@kiji-kinetics/control/portal/mutation-state";
 import type { ProviderAttemptDiagnostics } from "../../provider-onboarding";
-import { emailReplyIsOpenable, gmailMailboxStatus, gmailMailboxSummary, type MailboxInstallationOption } from "@purin-labs/area-inbox-contract/ui/pages/agent-mailbox";
-import type { AgentMailboxView, EmailReplyQueueItem, EmailOperationalQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
-import { PROVIDER_PRESENTATION } from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
-import { ConnectionDialog } from "@purin-labs/area-integrations-contract/ui/features/integrations/connection-dialog";
-import type { EmailReviewMutation } from "@purin-labs/area-inbox-contract/ui/features/email-review/review";
-import { assertNever } from "@purin-labs/std";
+import { emailReplyIsOpenable, gmailMailboxStatus, gmailMailboxSummary, type MailboxInstallationOption } from "@kiji-kinetics/area-inbox-contract/ui/pages/agent-mailbox";
+import type { AgentMailboxView, EmailReplyQueueItem, EmailOperationalQueueItem } from "@kiji-kinetics/control-api/portal/agent-mailbox";
+import { PROVIDER_PRESENTATION } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import { ConnectionDialog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/connection-dialog";
+import type { EmailReviewMutation } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/review";
+import { assertNever } from "@kiji-kinetics/std";
 import { matchesRequestedIntegrationAccountId } from "./integrations-page";
 import {
   GmailConnectionSetup,
@@ -33,8 +33,8 @@ import {
   mutationFeedbackMessage,
   providerConnectionState,
 } from "./settings-support";
-import type { IntegrationAccount } from "@purin-labs/control-api/portal/settings";
-import type { IntegrationsPageActions, PendingProviderAuthorization, SettingsMutationFeedback } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
+import type { IntegrationsPageActions, PendingProviderAuthorization, SettingsMutationFeedback } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 export type GmailIntegrationPanelProps = {
   readonly accounts: readonly IntegrationAccount[];
@@ -285,7 +285,7 @@ export function gmailMailboxEntrySummary(
     );
   }
   return isSendOnlyGmailAccount(entry.account)
-    ? "Send only. Purin Pantry sends email from this address after you approve it. It reads no mail."
+    ? "Send only. Kiji Pantry sends email from this address after you approve it. It reads no mail."
     : "Connected. Mailbox settings are not available for this account yet.";
 }
 

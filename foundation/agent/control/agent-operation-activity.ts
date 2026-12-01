@@ -1,15 +1,15 @@
-import { readActiveCaseOperations } from "@purin-labs/authority/actors/case-operations";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { readActiveCaseOperations } from "@kiji-kinetics/authority/actors/case-operations";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   isCommerceLedgerAction,
   type ActionLedgerActivity,
-} from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import type { AgentOperationsSnapshot } from "../data/agent-operations";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { CommerceExceptionInbox } from "@purin-labs/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { CommerceExceptionInbox } from "@kiji-kinetics/control-api";
 
 /**
  * The commerce exceptions of an Organisation, which the agent operations

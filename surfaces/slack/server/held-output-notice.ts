@@ -1,6 +1,6 @@
 import { workspacePortalUrl } from "./portal-links";
-import type { HeldOutputReason } from "@purin-labs/authority/data/held-output-request";
-import type { Env } from "@purin-labs/kernel/env";
+import type { HeldOutputReason } from "@kiji-kinetics/authority/data/held-output-request";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { noticeCardBlocks } from "./notice-card";
 
 /**

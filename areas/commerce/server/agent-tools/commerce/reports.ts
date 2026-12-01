@@ -1,8 +1,8 @@
 import { isMerchantReportName } from "../../entity-plane/merchant-reports";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type { HarnessMerchantReportRequest } from "./services";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineCommerceTool } from "./services";
 
 export const merchantReport = defineCommerceTool({

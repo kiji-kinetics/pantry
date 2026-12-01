@@ -8,7 +8,7 @@
 // repeated event changes nothing.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import type { KomojuPaymentAccounts } from "./komoju-accounts.ts";
 import {

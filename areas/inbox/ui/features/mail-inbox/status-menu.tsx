@@ -1,11 +1,11 @@
 import React from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, RefreshCw, Settings } from "lucide-react";
-import type { MailInboxAccount } from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
-import type { MailAgentState } from "@purin-labs/control-api/portal/mail-agent";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
-import "@purin-labs/ui/action-menu.css";
+import type { MailInboxAccount } from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import type { MailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
+import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
+import "@kiji-kinetics/ui/action-menu.css";
 
 type Props = Readonly<{
   accounts: readonly MailInboxAccount[];

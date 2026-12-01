@@ -4,7 +4,7 @@ import {
   prepareRecoveryTargetReservation,
   prepareRegionalTargetAbandon,
   prepareSourceAdmissionRestore,
-} from "@purin-labs/tenancy/data/shared-rows/placement-row";
+} from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   abandonedMoveRecoversSql,
   markRelocationCleaning,
@@ -22,7 +22,7 @@ import {
   prepareRelocationSourceQuiesced,
   prepareRelocationStart,
   type PlacementMoveOpenError,
-} from "@purin-labs/tenancy/data/placement-move";
+} from "@kiji-kinetics/tenancy/data/placement-move";
 import {
   isMovedRegistryEntry,
   prepareRelocationExclusions,
@@ -33,8 +33,8 @@ import {
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import type { RelocationReceiptError } from "./actor-relocation-state";
 import {
   regionalCopyTables,
@@ -47,12 +47,12 @@ import {
 import {
   provisionRegionalMoveTarget,
   resumeRegionalPlacement,
-} from "@purin-labs/tenancy/data/shared-rows/regional-move";
+} from "@kiji-kinetics/tenancy/data/shared-rows/regional-move";
 import {
   selectOrganisationPlacementDatabase,
   type OrganisationPlacementBindings,
   type OrganisationExecutionScopeError,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { actorRelocationAdmission } from "./actor-placement-admission";
 import {
   beginActorExport,
@@ -77,13 +77,13 @@ import {
   type OrganisationPlacementError,
   type OrganisationPlacementMoveTarget,
   type ActorRelocationId,
-} from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   freezeOrganisationPlacementMove,
   freezeRegionalOrganisationPlacement,
   publishOrganisationPlacementMove,
   reserveOrganisationPlacementMove,
-} from "@purin-labs/tenancy/data/shared-rows/placement-row";
+} from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   loadActorExport,
   newActorExportId,
@@ -92,14 +92,14 @@ import {
   type ActorExportId,
   type ActorExportRef,
 } from "./actor-export";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { Env } from "@purin-labs/kernel/env";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   definitiveActorImportFailure,
   importActorCopyTarget,
@@ -113,13 +113,13 @@ import { actorStub } from "./actor-stubs";
 import { providerWorkReads } from "../data/provider-work-reads";
 import { currentActorSchemaVersion } from "./current-actor-schema-version";
 import { quiescePlacementExecution } from "./placement-execution-quiescence";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   isNonEmptyString,
   isNonNegativeInteger,
   isPositiveInteger,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export const ACTOR_RELOCATION_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
 

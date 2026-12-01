@@ -6,17 +6,17 @@ import type {
   SavedCommerceView,
   SavedCommerceViewRevision,
   CommerceMutationReceiptV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseSavedCommerceViewRevision,
   type CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { enumeratePublishedResources } from "./published-resources";
-import { type PublishedResourceBoundaryError } from "@purin-labs/area-commerce-contract/server/types";
+import { type PublishedResourceBoundaryError } from "@kiji-kinetics/area-commerce-contract/server/types";
 import type { SavedCommerceViewPresentationPatch } from "./routes";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type SavedViewMutationClient = Pick<
   CommerceEntityPlaneClient,

@@ -1,36 +1,36 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readIntegrationAccountIdField,
   readStringField,
   readOrganisationIdField,
-} from "@purin-labs/contracts/boundary";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/contracts/boundary";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
   readJsonObject,
-} from "@purin-labs/kernel/http";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/http";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   triggerStripeFailedCharge,
   type StripeFailedChargeTriggerError,
 } from "./acceptance";
 import { resolveStripeWriteCredential } from "./action-execution";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   assertNever,
   isRecord,
-} from "@purin-labs/std";
-import { createActiveAdminIntegration } from "@purin-labs/area-integrations-contract/server/admin-integration";
-import { fieldErrorResponse, isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse, readJsonFailure } from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/std";
+import { createActiveAdminIntegration } from "@kiji-kinetics/area-integrations-contract/server/admin-integration";
+import { fieldErrorResponse, isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse, readJsonFailure } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleConfigureStripeTestCredential(
   request: Request,

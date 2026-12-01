@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import { Plus } from "lucide-react";
 import React from "react";
 import { toast } from "sonner";
@@ -7,8 +7,11 @@ import {
   ConfirmInPlace,
   EmptyState,
   SideDrawer,
-} from "@purin-labs/ui/index";
-import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/index";
+import {
+  PageSkeleton,
+  RecoverableError,
+} from "@kiji-kinetics/ui/page-components";
 
 import {
   activateTerminalPairing,
@@ -24,14 +27,14 @@ import type {
   TerminalConfiguration,
   ReadyTerminalConfiguration,
   TerminalOperationsView,
-} from "@purin-labs/control-api/portal/terminals";
+} from "@kiji-kinetics/control-api/portal/terminals";
 import { CounterSaleRoute } from "./counter-sale-route";
 import "./styles.css";
 import type {
   TerminalCounterReadback,
   TerminalPairingReadback,
   TerminalPairingRequest,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 type TerminalState =
   | Readonly<{ kind: "loading" }>
@@ -127,7 +130,7 @@ export function TerminalOperationsPanel(
         <p className="terminal-panel-warning">
           {operations.unreadableAssignments} assignment
           {operations.unreadableAssignments === 1 ? "" : "s"} could not be read.
-          Those counters exist but Purin Pantry cannot describe them.
+          Those counters exist but Kiji Pantry cannot describe them.
         </p>
       ) : null}
       {operations.counters.length === 0 ? null : (
@@ -172,7 +175,7 @@ export function TerminalOperationsPanel(
 /** Why an admin cannot add a counter yet, or null when they can. */
 function addCounterBlock(configuration: TerminalConfiguration): string | null {
   if (configuration.kind === "blocked")
-    return "To add a counter, set up Purin Checkout first.";
+    return "To add a counter, set up Kiji Checkout first.";
   if (configuration.pantryLocations.length === 0)
     return "To add a counter, publish a counter policy first.";
   if (squareLocationOptions(configuration).length === 0)

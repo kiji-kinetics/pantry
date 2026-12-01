@@ -9,8 +9,8 @@
  * transitions cannot shift the computed local date.
  */
 
-import { assertNever, exhaustiveList } from "@purin-labs/std";
-import type { ScheduleSpec, ScheduleWeekday } from "@purin-labs/control-api";
+import { assertNever, exhaustiveList } from "@kiji-kinetics/std";
+import type { ScheduleSpec, ScheduleWeekday } from "@kiji-kinetics/control-api";
 
 const WEEKDAYS = exhaustiveList<ScheduleWeekday>()([
   "mon",

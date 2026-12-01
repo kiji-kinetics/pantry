@@ -1,8 +1,8 @@
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { TypeSafeCredential } from "../typesafe/credential";
 import type { TypeSafeUsageLimits } from "../typesafe/evaluation-ledger";
 import { parseTypeSafeUsageLimits } from "../typesafe/evaluation-ledger";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   sameTypeSafeAuthority,
   type TypeSafeAuthority,

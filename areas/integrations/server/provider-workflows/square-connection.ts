@@ -5,22 +5,22 @@ import {
   resolveCommerceMerchant,
   squareDelegationSecret,
   type SquareDelegation,
-} from "@purin-labs/area-commerce-contract/server/square-link";
-import { storeOrganisationPlacementVaultSecret } from "@purin-labs/authority/credential-vault/service";
+} from "@kiji-kinetics/area-commerce-contract/server/square-link";
+import { storeOrganisationPlacementVaultSecret } from "@kiji-kinetics/authority/credential-vault/service";
 import {
   createConnectedIntegration,
   finalizeConnectedIntegrationAccount,
   requireConnectionCredentialAuthority,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import type {
   ProvisioningProviderConnectionAttempt,
   ProviderManifestEvidence,
-} from "@purin-labs/connections/data/provider-attempt";
-import { persistProviderResourceSnapshot } from "@purin-labs/connections/data/provider-resource";
+} from "@kiji-kinetics/connections/data/provider-attempt";
+import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
 import {
   resolveProviderManifestCredential,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   advanceProviderPhase,
   completeProviderCredentialCutover,
@@ -34,13 +34,13 @@ import type {
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
 import {
   readSquareConfiguration,
   squareOnboardingAdapter,
 } from "../provider-adapters/square";
-import type { ProviderObservationRequest } from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import type { Result } from "@purin-labs/kernel/result";
+import type { ProviderObservationRequest } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * Complete a Square merchant connection.

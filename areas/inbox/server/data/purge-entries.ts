@@ -5,7 +5,7 @@
  * (`organisation-lifecycle-port.ts`). See `purge-catalogue.ts` of tenancy
  * for the actions and the order rule.
  */
-import type { PurgeCatalogueEntry } from "@purin-labs/tenancy/data/purge-catalogue";
+import type { PurgeCatalogueEntry } from "@kiji-kinetics/tenancy/data/purge-catalogue";
 
 export const INBOX_PURGE_ENTRIES = [
   {

@@ -7,8 +7,8 @@ import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-pla
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("cloudflare:workers", cloudflareWorkersMock);
-vi.mock("@purin-labs/area-inbox/server/data/whatsapp", whatsappDataMockFactory);
-vi.mock("@purin-labs/actor-runtime/actors/actor-router", actorRouterMockFactory);
+vi.mock("@kiji-kinetics/area-inbox/server/data/whatsapp", whatsappDataMockFactory);
+vi.mock("@kiji-kinetics/actor-runtime/actors/actor-router", actorRouterMockFactory);
 
 const gatewayMocks = vi.hoisted(createGatewayMocks);
 
@@ -187,7 +187,7 @@ function whatsappDataMockFactory(): Record<string, unknown> {
 
 async function actorRouterMockFactory(): Promise<Record<string, unknown>> {
   const actual = await vi.importActual<Record<string, unknown>>(
-    "@purin-labs/actor-runtime/actors/actor-router",
+    "@kiji-kinetics/actor-runtime/actors/actor-router",
   );
   return {
     ...actual,

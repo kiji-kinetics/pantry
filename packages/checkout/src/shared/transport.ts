@@ -4,7 +4,7 @@
 // exact request, and sends only to the exact origin, never to `*`.
 import { exactly, isText, randomId } from "./checks.ts";
 
-const CHANNEL = "purin-checkout-1";
+const CHANNEL = "kiji-checkout-1";
 /** How often the page says hello until the frame's document answers. */
 const HELLO_MS = 200;
 

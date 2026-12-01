@@ -1,20 +1,20 @@
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import {
   parseInventoryProductionPlanResult,
   PRODUCTION_PLAN_ACCEPT_LIMIT,
   type InventoryProductionPlanOutcome,
   type InventoryProductionRequest,
-} from "@purin-labs/kitchen-control-api";
-import { isPlanQuantity } from "@purin-labs/production-plan-crdt";
-import type { Quantity } from "@purin-labs/commerce-contracts";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/kitchen-control-api";
+import { isPlanQuantity } from "@kiji-kinetics/production-plan-crdt";
+import type { Quantity } from "@kiji-kinetics/commerce-contracts";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/control/portal/control-client";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { formatNeededBy } from "./needed-by";
 import {
   ProductionPlanClient,
@@ -25,7 +25,7 @@ import "./production-plan.css";
 import {
   type PlanSharing,
   parseSharing,
-} from "@purin-labs/control-api/portal/production-plan-sharing";
+} from "@kiji-kinetics/control-api/portal/production-plan-sharing";
 
 /**
  * Plan 40D: the shared plan of one location. Each request that waits for

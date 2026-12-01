@@ -1,12 +1,12 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { FileResourceAccessGrantTarget } from "./types";
 
 type StatementDatabase = Pick<OrganisationDatabase, "prepare">;

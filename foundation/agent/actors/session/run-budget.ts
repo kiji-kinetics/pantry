@@ -1,13 +1,13 @@
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import { readGoalTurnUsage } from "../session-goal-usage";
 import type {
   HarnessTurnLease,
   SessionBudgetAccount,
   SessionBudgetUsage,
-} from "@purin-labs/contracts";
-import { parseRequestId, type RequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import { parseRequestId, type RequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { readHarnessHistoryUsage } from "../agent-session-harness-authority";
 import type { EmbeddedHarnessModelUsage } from "../embedded-harness";
 import {

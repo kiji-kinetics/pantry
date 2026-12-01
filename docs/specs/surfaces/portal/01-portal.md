@@ -1,6 +1,6 @@
 # PRT-01 — The Portal
 
-The Portal is the operator app of Purin Pantry. A person signs in, chooses an
+The Portal is the operator app of Kiji Pantry. A person signs in, chooses an
 Organisation and a workspace, and runs the shop from one persistent shell. The shell
 holds the navigation, the page search, the account menu, the appearance control and the
 chat beside the page. The Portal shows typed views from the control API, and the server
@@ -96,7 +96,7 @@ type check refuses a page without one. Page code loads on demand.
   starts closed. A navigation link, or a page that the search opens, closes it. The
   opening of the search and the Organisation and workspace switcher do not close it. A click with a modifier key stays with the browser. The drawer does not change the
   stored rail choice.
-- **Sidebar head.** It holds the Purin Pantry brand, the Organisation and workspace
+- **Sidebar head.** It holds the Kiji Pantry brand, the Organisation and workspace
   switcher, and the search button ("Search", `⌘ K`). The brand and the workspace switcher
   open the Organisation list ("All organisations").
 - **Workspace menu.** The switcher opens one list, a little wider than the sidebar: a
@@ -145,7 +145,7 @@ type check refuses a page without one. Page code loads on demand.
 - **Focus, title and toasts.** A route change moves focus to the page `h1`, or to the
   main element if the page has no `h1`. While the chat is open, a route change does not
   move focus. Each workspace load moves focus, also on the chat route. A workspace page
-  has the title `<page> · <workspace> · Purin Pantry`. The shell mounts one Sonner stack
+  has the title `<page> · <workspace> · Kiji Pantry`. The shell mounts one Sonner stack
   at the bottom right. A preference failure toast appears at the top center.
 - **Commerce actions.** On each workspace page, a `?commerceAction=<nonce>` link opens
   the action status. An approval can need a step-up sign-in in a popup. If the browser
@@ -222,7 +222,7 @@ kinds come in this order.
    blockers from the lifecycle, the readiness check and the action ledger, then one row
    for payment failures and one for delayed shipments when the count is above zero. The
    payment count is the declined attempts of the browser's day, from the read of the
-   Payments page (`…/commerce/failed-payments`), because a declined Purin Checkout
+   Payments page (`…/commerce/failed-payments`), because a declined Kiji Checkout
    payment makes no `payment` record (Plan 98). A viewer, who may not read payments, gets
    no payment row. When a count could not be read, one row with no action says so: a
    failed read does not look like a day with no problem.
@@ -330,7 +330,7 @@ A dispute row opens its order. For an owner or admin, a payment row has **Resolv
 dialog asks what staff did (refunded in the provider's dashboard, or the order made by
 hand) and sends it for approval. An operator sees the rows with no action.
 
-The page of a Purin Checkout order has a **Payment** section
+The page of a Kiji Checkout order has a **Payment** section
 (`entity-plane/order-payments.tsx`, `GET …/commerce/orders/:orderId/payments`, operator):
 the method, the amount, the state, the money refunded and the KOMOJU refunds that staff
 recorded. For a konbini, bank transfer or Pay-easy payment, an owner or admin has
@@ -341,7 +341,7 @@ approval with a step-up (COM-04).
 
 ### Payment setup
 
-- **KOMOJU on Integrations** (Plan 98). For a Purin Checkout shop, an owner or admin
+- **KOMOJU on Integrations** (Plan 98). For a Kiji Checkout shop, an owner or admin
   opens the KOMOJU card (`payment-accounts/komoju-account.tsx`, given to the
   Integrations page as `komojuSetup`, as Stripe is). A flat form takes the publishable
   key, the secret key, the webhook secret, the methods (a checkbox for each KOMOJU
@@ -390,7 +390,7 @@ shop's own systems access. It is for owners and admins; another person sees one 
 - After an add or a new secret, the page asks for the secret at once
   (`…/secret-display` through `controlSecretMutation`) and shows it one time
   (`ShownOnceSecret` in `foundation/ui`, which API keys also uses): a copy button and
-  "Purin Pantry cannot show it again." The secret is only in the state of the open
+  "Kiji Pantry cannot show it again." The secret is only in the state of the open
   drawer. **Done**, Escape, the close button and a page that is left take it out of the
   page. It is in no store of the browser, no address, no log and no screen observation:
   the page registers no view source.

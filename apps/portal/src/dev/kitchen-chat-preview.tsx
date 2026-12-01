@@ -1,23 +1,23 @@
-import { isUserId } from "@purin-labs/control-api";
+import { isUserId } from "@kiji-kinetics/control-api";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { UserPreferencesProvider } from "@purin-labs/ui/preferences/context";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
-import { PageHeader } from "@purin-labs/ui/page-components";
+import { UserPreferencesProvider } from "@kiji-kinetics/ui/preferences/context";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
+import { PageHeader } from "@kiji-kinetics/ui/page-components";
 import {
   workspacePageDescriptor,
   workspacePageHeader,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 import {
   controlMutation,
   type ControlMutationIntent,
-} from "@purin-labs/control/portal/control-client";
-import { ConnectedChatPage as ChatPage } from "@purin-labs/surface-portal/ui/features/chat/route";
-import { BakerySurfaceEffectBridge } from "@purin-labs/area-kitchen/ui/features/bakery-surface-effect-bridge";
-import WorkflowSimulatorRoute from "@purin-labs/area-kitchen/ui/features/workflow-simulator/route";
-import { UNAVAILABLE_ACCESS } from "@purin-labs/area-organisation-contract/ui/features/access/unavailable-access";
+} from "@kiji-kinetics/control/portal/control-client";
+import { ConnectedChatPage as ChatPage } from "@kiji-kinetics/surface-portal/ui/features/chat/route";
+import { BakerySurfaceEffectBridge } from "@kiji-kinetics/area-kitchen/ui/features/bakery-surface-effect-bridge";
+import WorkflowSimulatorRoute from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/route";
+import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
 
 // Kitchen with the chat beside it, as the Portal shows them, for one
 // Organisation of the Worker behind this server (`?organisation=<id>`) under

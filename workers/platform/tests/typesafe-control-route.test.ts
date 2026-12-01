@@ -7,10 +7,10 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(),
   mutate: vi.fn(),
 }));
-vi.mock("@purin-labs/control/worker/authorization", () => ({
+vi.mock("@kiji-kinetics/control/worker/authorization", () => ({
   authorizeOrganisationRequest: mocks.authorize,
 }));
-vi.mock("@purin-labs/actor-runtime/actors/actor-router", () => ({
+vi.mock("@kiji-kinetics/actor-runtime/actors/actor-router", () => ({
   requireActiveOrganisationActor: mocks.actor,
 }));
 

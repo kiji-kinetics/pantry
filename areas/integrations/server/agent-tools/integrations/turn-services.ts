@@ -1,26 +1,26 @@
-import { sha256Hex } from "@purin-labs/std";
-import { ACTION_PROPOSAL_EXPIRY_MS } from "@purin-labs/authority/actors/action-ledger";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { sessionActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import { readSessionTurnFlowBinding } from "@purin-labs/agent/actors/agent-session-information-flow";
+import { sha256Hex } from "@kiji-kinetics/std";
+import { ACTION_PROPOSAL_EXPIRY_MS } from "@kiji-kinetics/authority/actors/action-ledger";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { sessionActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { readSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import type {
   SessionToolWiring,
   ToolTurnContext,
-} from "@purin-labs/agent/actors/session/tool-wiring";
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/agent/actors/session/tool-wiring";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   buildCustomConnectorWriteAuthority,
   compileCustomConnectorCatalog,
   customConnectorTurnTool,
   type CustomConnectorWriteCatalogEntry,
 } from "../../custom-connectors";
-import { parseCaseId, parseSessionId } from "@purin-labs/kernel/ids";
+import { parseCaseId, parseSessionId } from "@kiji-kinetics/kernel/ids";
 import {
   withToolContext,
   type SessionToolContext,
-} from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/agent/agent-tools/context";
 import {
   listIntegrationsForEmbeddedHarness,
   readAirtableForHarness,

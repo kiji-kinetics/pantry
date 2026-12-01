@@ -3,14 +3,14 @@ import type {
   CommerceCursor,
   CommerceGraphQueryPlanRequest,
   CustomEntityTypeRevision,
-} from "@purin-labs/commerce-contracts";
-import { encodeCommerceCursor } from "@purin-labs/commerce-contracts/query-encoders";
-import { decodeCommerceCursor } from "@purin-labs/commerce-contracts/cursor-payload";
+} from "@kiji-kinetics/commerce-contracts";
+import { encodeCommerceCursor } from "@kiji-kinetics/commerce-contracts/query-encoders";
+import { decodeCommerceCursor } from "@kiji-kinetics/commerce-contracts/cursor-payload";
 import {
   parseCommerceCursorPayload,
   parseCommerceGraphQuery,
   parseCommerceGraphQueryPlanRequest,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { NodeCommerceDatabase } from "../src/node-database.ts";
 import { initializeCommerceSchema } from "../src/schema.ts";

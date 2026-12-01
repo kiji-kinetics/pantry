@@ -3,10 +3,10 @@ import {
   type CommerceBuyerCheckoutPaymentProgressV1,
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
-} from "@purin-labs/commerce-client";
-import type { Checkout, CheckoutPaymentAttempt } from "@purin-labs/commerce-contracts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Checkout, CheckoutPaymentAttempt } from "@kiji-kinetics/commerce-contracts";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 export function toBuyerRecoverableQuote(
   checkout: Checkout,

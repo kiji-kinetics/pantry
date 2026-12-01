@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import {
   readChatControlAuthority,
   resolveNativeChatAudience,
@@ -14,26 +14,26 @@ import {
   FlowLabel,
   ObservationEvidence,
   decideAutomaticContextAdmission,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import {
   digestContextBundle,
   materializeContextBundle,
   type ContextAssemblyResult,
   type ContextItem,
-} from "@purin-labs/agent/context/assembly/index";
+} from "@kiji-kinetics/agent/context/assembly/index";
 import {
   createProjectSnapshot,
   verifyProjectSnapshot,
   type ProjectId,
   type ProjectSnapshot,
   type ProjectReferenceObservation,
-} from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ProjectAccessScope } from "./access";
 import { NATIVE_CHAT_SOURCE_ACCESS } from "../chat/conversation-access";
 import { readProject } from "./records";
 import { observeProjectReference } from "./references";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type ProjectSnapshotPlacement = Readonly<{
   projectId: ProjectId;
@@ -202,7 +202,7 @@ async function projectObservationItem(
   caseId: string,
   snapshotDigest: string,
   text: string,
-  admission: import("@purin-labs/control-api").ProjectContextAdmission,
+  admission: import("@kiji-kinetics/control-api").ProjectContextAdmission,
 ): Promise<Result<ContextItem, ProjectObservationError>> {
   const inputLabel = await FlowLabel.restore(
     JSON.parse(admission.flowLabelJson),

@@ -4,9 +4,9 @@ import { Check, Circle, CircleAlert } from "lucide-react";
 import {
   providerLabel,
   providerTile,
-} from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
-import { ProviderTile } from "@purin-labs/ui/page-components";
-import { AuthorizationScreen } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import { ProviderTile } from "@kiji-kinetics/ui/page-components";
+import { AuthorizationScreen } from "@kiji-kinetics/ui/index";
 
 /**
  * Says what a provider sign-in does before it starts, on an authorization
@@ -31,8 +31,8 @@ export function ConnectConsentDialog(
       onClose={props.close}
       className="connect-consent"
       requester={{
-        name: "Purin Pantry",
-        icon: <ProviderTile provider="builtin_commerce" label="Purin Pantry" />,
+        name: "Kiji Pantry",
+        icon: <ProviderTile provider="builtin_commerce" label="Kiji Pantry" />,
       }}
       target={{
         name: label,
@@ -44,7 +44,7 @@ export function ConnectConsentDialog(
         ),
       }}
       title={`Connect to ${label}`}
-      subtitle="Let Purin Pantry use this account for your workspace."
+      subtitle="Let Kiji Pantry use this account for your workspace."
       asideHeading={`What happens when you continue`}
       aside={
         <ul className="connect-consent-points">

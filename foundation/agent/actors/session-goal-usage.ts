@@ -3,26 +3,26 @@ import type {
   CaseGoalOperationOutcome,
   CaseGoalSnapshot,
   HarnessTurnLease,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   assertNever,
   canonicalJson,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   parseCaseId,
   parseOrganisationId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Env } from "@purin-labs/kernel/env";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import {
   findActiveCaseActorAtScope,
   resolveActiveCaseActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   preflightHarnessTurnLease,
   parsePersistedHarnessTurnLease,
@@ -41,8 +41,8 @@ import type {
   GoalModelCallTicket,
   GoalModelStop,
 } from "./goal-model-calls";
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
-import type { Variant } from "@purin-labs/type-utils";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The Case Actor as the goal of a Session calls it. */
 type GoalCaseActor = PlacedActorRpc & CaseGoalRpc;

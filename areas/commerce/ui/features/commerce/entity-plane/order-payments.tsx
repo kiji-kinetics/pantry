@@ -1,16 +1,16 @@
 import React from "react";
 import { toast } from "sonner";
-import type { OrderPaymentView } from "@purin-labs/control-api";
-import { paymentMethodLabel } from "@purin-labs/control-api/portal/payment-accounts";
-import type { CommerceActionRecord } from "@purin-labs/commerce-control-api/portal/commerce-actions";
+import type { OrderPaymentView } from "@kiji-kinetics/control-api";
+import { paymentMethodLabel } from "@kiji-kinetics/control-api/portal/payment-accounts";
+import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
-import { Button, useLatestRead } from "@purin-labs/ui/index";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+import { Button, useLatestRead } from "@kiji-kinetics/ui/index";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { readOrderPayments } from "../../orders/requests";
 import { ProviderRefundDialog } from "../../orders/order-review-dialogs";
 
 /**
- * The payments of a Purin Checkout order (Plan 98): how the buyer paid, what
+ * The payments of a Kiji Checkout order (Plan 98): how the buyer paid, what
  * went back, and the refunds that staff recorded from KOMOJU's dashboard. An
  * owner or admin can record a KOMOJU refund of a konbini, bank transfer or
  * Pay-easy payment; the record waits for an approval.

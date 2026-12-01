@@ -31,7 +31,7 @@ import {
   type CommercePaymentV1,
   type CommercePreparationTicketV1,
   orderOriginCheckoutId,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { planOrderTicketCancellation } from "../plugins/food-service/index.ts";
 import {
   commerceTransition,
@@ -44,7 +44,7 @@ import {
   type RefundAttempt,
   type RefundAttemptLifecycle,
   type RefundAllocation,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   refundAttemptMoney,
@@ -91,10 +91,10 @@ import {
   sha256,
   timestampAtOrBefore,
 } from "./checkout-shared.ts";
-import { errorMessage, isRecord } from "@purin-labs/std";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import { storedValueRedemption } from "../plugins/stored-value/index.ts";
 import { readManualTender } from "../payments/manual-tender.ts";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import type { MerchantRow } from "./ledger.ts";
 import {
   beginMerchantCommand,

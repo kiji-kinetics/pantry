@@ -1,4 +1,4 @@
-import type { MachineDefinition } from "@purin-labs/std/state-machine";
+import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
 /**
  * After its first ten minutes, a Case that waits for an approval reads the

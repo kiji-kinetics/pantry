@@ -6,8 +6,8 @@ particular to this area.
 
 - **Specs:** [BRN-01](../../docs/specs/areas/brain/01-brain.md) (Brain). A spec says what is
   built; change it in the same commit as the behavior.
-- **Packages:** `@purin-labs/area-brain` (`server/` for the Worker, `ui/` for the Portal) and
-  `@purin-labs/area-brain-contract` (`contract/`).
+- **Packages:** `@kiji-kinetics/area-brain` (`server/` for the Worker, `ui/` for the Portal) and
+  `@kiji-kinetics/area-brain-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): none.
 - **Portal features** (`ui/features/`): `brain`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas brain`, or

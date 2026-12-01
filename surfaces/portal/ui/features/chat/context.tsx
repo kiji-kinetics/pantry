@@ -1,22 +1,22 @@
 import React from "react";
 import { Popover } from "@base-ui/react/popover";
 import { Box, ChevronDown, ShieldCheck, X } from "lucide-react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   navigationGroupTitle,
   type WorkspaceNavigationGroupName,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 import type {
   Project,
   ProjectDirectory,
   ProjectSnapshot,
   ChatContextDetails,
-} from "@purin-labs/control-api";
-import type { Chat } from "@purin-labs/control-api/portal/chat";
-import { bakerySurfaceForOrganisation } from "@purin-labs/area-kitchen-contract/ui/features/bakery-surface-registry";
+} from "@kiji-kinetics/control-api";
+import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
+import { bakerySurfaceForOrganisation } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
 import { useScreenChipDecision } from "./screen-chip";
-import { KITCHEN_SURFACE } from "@purin-labs/control-api";
-import type { Variant } from "@purin-labs/type-utils";
+import { KITCHEN_SURFACE } from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type ChatWorkspaceContext = Readonly<{
   organisation: string;

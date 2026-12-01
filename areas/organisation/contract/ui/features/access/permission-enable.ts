@@ -4,8 +4,8 @@ import type {
   AccessError,
   AccessGrantTargetSelection,
   AccessRouteTransport,
-} from "@purin-labs/control-api/portal/access-models";
-import type { AccessSubjectRef } from "@purin-labs/contracts";
+} from "@kiji-kinetics/control-api/portal/access-models";
+import type { AccessSubjectRef } from "@kiji-kinetics/contracts";
 
 /** A capability that a permission request asks to turn on. */
 export type RequestedCapability = Readonly<{

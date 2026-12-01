@@ -1,5 +1,5 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   downloadDropboxFile,
   dropboxDeepLink,
@@ -22,14 +22,14 @@ import {
   type FileProviderAccessError,
   type FileProviderCredentialStore,
 } from "../../provider-workflows/file-context-credential";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { FILE_SOURCE_MAX_BYTES, type FileProjectionCommand } from "./domain";
 import type {
   FileProjectionMetadata,
   FileProjectionSourceError,
   FileProjectionSourceReader,
 } from "./projection";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export class ProviderFileProjectionSourceReader implements FileProjectionSourceReader {
   readonly #env: Env;

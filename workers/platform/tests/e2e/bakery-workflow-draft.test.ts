@@ -4,27 +4,27 @@ import { fixtureDatabase } from "./organisation-database";
 import {
   importScenario,
   type BakeryWorkflowDocument,
-} from "@purin-labs/bakery-workflow";
+} from "@kiji-kinetics/bakery-workflow";
 import {
   compileDraft,
   draftSeed,
   newStepNode,
-} from "@purin-labs/bakery-workflow/draft";
+} from "@kiji-kinetics/bakery-workflow/draft";
 import { compileLatte } from "../../../../packages/production-simulation/src/recipes/bakery/latte";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   DraftEncoding,
   type DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft";
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import * as Y from "yjs";
-import { bakeryWorkflowPrefix } from "@purin-labs/area-kitchen/server/bakery/workflow-revisions";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
+import { bakeryWorkflowPrefix } from "@kiji-kinetics/area-kitchen/server/bakery/workflow-revisions";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { WorkflowDraftPeer } from "./workflow-draft-peer";
 import {

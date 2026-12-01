@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseCommerceRelationshipRef } from "@purin-labs/commerce-client";
+import { parseCommerceRelationshipRef } from "@kiji-kinetics/commerce-client";
 
 import {
   createPublishedResourceClient,
   enumeratePublishedResources,
   resolvePublishedResponsibilityScope,
-} from "@purin-labs/area-commerce/server/entity-plane/published-resources";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/published-resources";
 
 const ORGANISATION = "organisation_published_resources";
 const MERCHANT = "merchant_published_resources";

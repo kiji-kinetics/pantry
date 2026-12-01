@@ -7,9 +7,9 @@ import {
   parseInboxConversations,
   whatsappConversationTab,
   type WhatsAppConversationState,
-} from "@purin-labs/control-api";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { readWhatsAppIngressPolicy } from "@purin-labs/area-inbox/server/data/whatsapp";
+} from "@kiji-kinetics/control-api";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { readWhatsAppIngressPolicy } from "@kiji-kinetics/area-inbox/server/data/whatsapp";
 import { createGrant, enableCapability } from "./access-route-support";
 import { network } from "./network";
 import {
@@ -18,7 +18,7 @@ import {
   openRouterToolCall,
   openRouterUsage,
 } from "./slack-journey-support";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   CUSTOMER_ID,
   PHONE_NUMBER_ID,
@@ -28,8 +28,8 @@ import {
   type Fixture,
 } from "./whatsapp-connector-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
-import { PI_PLATFORM_EMBEDDED_HARNESS_ADAPTERS } from "@purin-labs/agent/actors/pi-embedded-adapter";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PI_PLATFORM_EMBEDDED_HARNESS_ADAPTERS } from "@kiji-kinetics/agent/actors/pi-embedded-adapter";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 declare module "vitest" {
   interface TaskMeta {

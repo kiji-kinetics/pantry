@@ -1,15 +1,15 @@
 import type {
   PhysicsRecording,
   PhysicsRequest,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import type {
   WaitingAttempt,
   CompletedAttempt,
   ReservationResult,
   SettlementResult,
-} from "@purin-labs/production-simulation/recipes/bakery/workcell-attempt";
-import { reserveWorkcell } from "@purin-labs/production-simulation/recipes/bakery/workcell-attempt";
-import { loadWorkcellReplay, type PlaybackSession } from "@purin-labs/production-simulation/simulator/playback-state";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-attempt";
+import { reserveWorkcell } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-attempt";
+import { loadWorkcellReplay, type PlaybackSession } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 
 declare const pending: WaitingAttempt;
 declare const completed: CompletedAttempt;

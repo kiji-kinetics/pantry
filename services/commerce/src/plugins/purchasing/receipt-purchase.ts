@@ -1,7 +1,7 @@
 import type {
   ReceiveCommerceInventoryV3,
   CommerceMutationErrorV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { checkInventoryRevision } from "../../commerce-authority/inventory.ts";
 import type { CommerceDatabase } from "../../database.ts";
 import { readPurchaseRequest, receivedForRequest } from "./purchase-request.ts";

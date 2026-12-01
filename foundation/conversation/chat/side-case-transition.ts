@@ -16,10 +16,10 @@
 import {
   machineTransition,
   type MachineState,
-} from "@purin-labs/std/state-machine";
+} from "@kiji-kinetics/std/state-machine";
 
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { SIDE_CASE_MACHINE } from "./side-case.machine";
 
 /** A start that did not finish in ten minutes lets go of its proposal. */

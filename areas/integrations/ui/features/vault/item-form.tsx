@@ -5,10 +5,10 @@ import {
   VAULT_ORIGIN_LIMIT,
   type VaultContact,
   type VaultItemView,
-} from "@purin-labs/control-api";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
-import { Button, Select } from "@purin-labs/ui/index";
+import { Button, Select } from "@kiji-kinetics/ui/index";
 
 type LoginView = Variant<VaultItemView, "website_login">;
 type ContactView = Variant<VaultItemView, "contact_profile">;

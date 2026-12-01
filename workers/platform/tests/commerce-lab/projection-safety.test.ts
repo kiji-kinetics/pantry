@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   createCommerceLabScenarioRun,
   parseCommerceLabIdempotencyKey,
-} from "@purin-labs/area-commerce/server/commerce-lab/scenarios";
-import type { CommerceLabRunEvidence } from "@purin-labs/area-commerce/server/commerce-lab/lab-metadata";
-import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@purin-labs/area-commerce/server/commerce-lab/lab-metadata";
-import { createActionLedgerSchema } from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/area-commerce/server/commerce-lab/scenarios";
+import type { CommerceLabRunEvidence } from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
+import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
+import { createActionLedgerSchema } from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   applyCommerceDelivery as applyCommerceDeliveryWithAuthority,
   createCommerceProjectionSchema,
@@ -18,7 +18,7 @@ import {
   readRecoverableCommerceCues,
   verifyCommerceLab,
   type ApplyCommerceDeliveryInput,
-} from "@purin-labs/area-commerce/server/actors/commerce-projection";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
 import { emptySqliteFixture, sqlStorage } from "../sqlite-storage";
 import { requireOrganisationId } from "../test-ids";
 

@@ -1,4 +1,4 @@
-import { canonicalJson, encodeBase64Url } from "@purin-labs/std";
+import { canonicalJson, encodeBase64Url } from "@kiji-kinetics/std";
 
 type CredentialPolicyRuleSource = {
   provider: string;

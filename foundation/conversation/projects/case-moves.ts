@@ -8,20 +8,24 @@ import {
   type ConversationId,
   type ProjectCaseEntry,
   type ProjectId,
-} from "@purin-labs/control-api";
-import { canonicalJson, isPositiveInteger, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import {
+  canonicalJson,
+  isPositiveInteger,
+  sha256Hex,
+} from "@kiji-kinetics/std";
 import { holdsAdmittedWork } from "../chat/conversation";
 import { authorizeConversation } from "../chat/conversation-access";
 import {
   readConversationStatus,
   reconcileRevokedConversationRun,
 } from "../chat/store";
-import type { CaseId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { CaseId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { authorizeProject, type ProjectAccessScope } from "./access";
 import { readDefaultProjectId } from "./case-project";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
   WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?

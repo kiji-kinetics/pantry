@@ -1,16 +1,16 @@
-import { parseCommerceGraphResponse } from "@purin-labs/commerce-client";
+import { parseCommerceGraphResponse } from "@kiji-kinetics/commerce-client";
 import type {
   CommerceEntity,
   CommerceFreshness,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { describe, expect, it } from "vitest";
 
 import {
   deriveMissingTrackingExceptions,
   parseTrackingBatchPreviewRequest,
   previewTrackingBatch,
-} from "@purin-labs/area-commerce/server/operations-workbench";
-import type { CommerceExceptionInbox } from "@purin-labs/control-api";
+} from "@kiji-kinetics/area-commerce/server/operations-workbench";
+import type { CommerceExceptionInbox } from "@kiji-kinetics/control-api";
 
 const OBSERVED_AT = "2026-08-29T00:00:00.000Z";
 const EXPECTED_BY = "2026-08-30T03:00:00.000Z";

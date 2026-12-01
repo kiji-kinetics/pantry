@@ -7,21 +7,21 @@ import {
   type OrdersNeedingReview,
   type OrderTimesWindow,
   type SalesTimeline,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   parseCommerceActionRecordResponse,
   type CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
 import {
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   controlPath,
   periodPath,
-} from "@purin-labs/control/portal/control-paths";
-import type { PeriodWindow } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/control/portal/control-paths";
+import type { PeriodWindow } from "@kiji-kinetics/ui/index";
 
 /** The reads of the orders of a window, for the Orders page and Today. */
 

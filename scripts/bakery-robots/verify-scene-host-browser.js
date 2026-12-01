@@ -131,13 +131,13 @@ async function verifySceneHost(page) {
       )
     );
     const { compileWorkcellInput } =
-      await import("/@id/@purin-labs/production-simulation/recipes/bakery/workcell-input");
+      await import("/@id/@kiji-kinetics/production-simulation/recipes/bakery/workcell-input");
     const { reserveWorkcell, settleWorkcell } =
-      await import("/@id/@purin-labs/production-simulation/recipes/bakery/workcell-attempt");
+      await import("/@id/@kiji-kinetics/production-simulation/recipes/bakery/workcell-attempt");
     const { productionMaterialBinding } =
-      await import("/@id/@purin-labs/production-simulation/recipes/bakery/production-material");
+      await import("/@id/@kiji-kinetics/production-simulation/recipes/bakery/production-material");
     const { parsePhysicsReplay } =
-      await import("/@id/@purin-labs/bakery-model/bakery-physics");
+      await import("/@id/@kiji-kinetics/bakery-model/bakery-physics");
     const originalContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function unavailableContext(
       kind,

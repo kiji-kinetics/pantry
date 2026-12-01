@@ -213,21 +213,21 @@ function actorFixture(): {
 }
 
 vi.mock(
-  "@purin-labs/actor-runtime/actors/actor-activation",
+  "@kiji-kinetics/actor-runtime/actors/actor-activation",
   async function caseRecoveryMock(importOriginal) {
     const original =
       await importOriginal<
-        typeof import("@purin-labs/actor-runtime/actors/actor-activation")
+        typeof import("@kiji-kinetics/actor-runtime/actors/actor-activation")
       >();
     return { ...original, admitActorRecovery: caseFixtureRecovery };
   },
 );
 vi.mock(
-  "@purin-labs/conversation/actors/action-mutation-execution",
+  "@kiji-kinetics/conversation/actors/action-mutation-execution",
   async function caseAuthorityMock(importOriginal) {
     const original =
       await importOriginal<
-        typeof import("@purin-labs/conversation/actors/action-mutation-execution")
+        typeof import("@kiji-kinetics/conversation/actors/action-mutation-execution")
       >();
     return {
       ...original,

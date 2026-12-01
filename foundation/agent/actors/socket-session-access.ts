@@ -1,14 +1,14 @@
-import type { OrganisationAdmissionAction } from "@purin-labs/tenancy/organisation-access/access";
+import type { OrganisationAdmissionAction } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   authorizeOrganisationControl,
   resolveControlSessionById,
   type ActiveOrganisationMembership,
   type ControlRole,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ControlSessionId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * The membership behind a socket's control session, read again now. A check

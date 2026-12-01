@@ -3,8 +3,8 @@ import {
   permissionLabels,
   type RequestableCapability,
   type RequestableEntityTypeRead,
-} from "@purin-labs/authority/authorization/requestable-capabilities";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/authorization/requestable-capabilities";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { decisionCardBlocks } from "./decision-card";
 
 /**

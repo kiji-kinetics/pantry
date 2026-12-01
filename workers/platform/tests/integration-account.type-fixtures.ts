@@ -1,10 +1,10 @@
 import type {
   ConnectedIntegrationSeed,
   IntegrationAccountLifecycle,
-} from "@purin-labs/connections/data/integration-account";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 
 const organisationId = requireParsed(
   parseOrganisationId("organisation_fixture"),

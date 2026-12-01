@@ -1,10 +1,13 @@
-import { readCafeVariantPhotos } from "@purin-labs/area-cafe-contract/server/menu-publication";
-import type { OrderTimesWindow, SalesTimeline } from "@purin-labs/control-api";
+import { readCafeVariantPhotos } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import type {
+  OrderTimesWindow,
+  SalesTimeline,
+} from "@kiji-kinetics/control-api";
 
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveMerchantControlContext } from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveMerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
 /**
  * The orders of a window, in two reads. `order-times` is how long each order

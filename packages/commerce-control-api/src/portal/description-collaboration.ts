@@ -2,15 +2,15 @@ import type {
   ProductDescriptionPresenceSelection,
   ProductDescriptionStateVector,
   ProductDescriptionUpdate,
-} from "@purin-labs/product-description-crdt";
+} from "@kiji-kinetics/product-description-crdt";
 import {
   parseDraftServerMessage,
   type DraftFailureCode,
   type DraftServerMessage,
   type ProductDescriptionRoomMetadata,
-} from "@purin-labs/product-description-crdt/protocol";
-import type { TextCollaborationServerMessage } from "@purin-labs/collaboration";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/product-description-crdt/protocol";
+import type { TextCollaborationServerMessage } from "@kiji-kinetics/collaboration";
+import { assertNever } from "@kiji-kinetics/std";
 
 export function parseDescriptionServerMessage(frame: unknown) {
   const parsed = parseDraftServerMessage(frame);

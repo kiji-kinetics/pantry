@@ -4,7 +4,7 @@ import type {
   GatewayMessage,
   PrinterOutcome,
   PrinterTask,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 /**
  * The receipt printer tasks of one shop location inside DeviceFleetActor

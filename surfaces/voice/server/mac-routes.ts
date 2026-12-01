@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   parseVoiceMacChallenge,
   parseVoiceMacEnrollRequest,
@@ -6,15 +6,15 @@ import {
   type VoiceMacEnrollResponse,
   type VoiceMacHeartbeatAnswer,
   type VoiceVocabulary,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import type { Env } from "@purin-labs/kernel/env";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   isPrivateVoiceAddress,
   putVoiceMacAddress,

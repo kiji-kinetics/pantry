@@ -1,4 +1,4 @@
-import type { RunBudgetReservationState } from "@purin-labs/contracts";
+import type { RunBudgetReservationState } from "@kiji-kinetics/contracts";
 
 // @ts-expect-error Indeterminate reservations must preserve the reason for uncertainty.
 const invalidIndeterminateReservation: RunBudgetReservationState = {

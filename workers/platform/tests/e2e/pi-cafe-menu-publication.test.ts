@@ -10,14 +10,14 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
-import { commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
+import { isRecord } from "@kiji-kinetics/std";
+import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
 import {
   parseCommerceActionRecordResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { enableCapability, mutationHeaders } from "./access-route-support";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { network } from "./network";
@@ -312,7 +312,7 @@ it("asks a person before content of a private channel enters the shared menu", a
   await expect
     .poll(delivered.bind(null, slack), { timeout: 20_000 })
     .toContain("PI_MENU_ASKED");
-  expect(outputs.join("\n")).toContain("Purin Pantry stopped this step");
+  expect(outputs.join("\n")).toContain("Kiji Pantry stopped this step");
   const response = await exports.default.fetch(
     `${BASE}/collaboration/menu-draft`,
     { headers: mutationHeaders(session) },

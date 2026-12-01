@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseSettings, sampleSettings } from "@purin-labs/bakery-model/bakery";
+import {
+  parseSettings,
+  sampleSettings,
+} from "@kiji-kinetics/bakery-model/bakery";
 import {
   simulate,
   stations,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
   equipmentAt,
   equipmentTimeline,
   equipmentSummary,
-} from "@purin-labs/production-simulation/simulator/equipment-timeline";
+} from "@kiji-kinetics/production-simulation/simulator/equipment-timeline";
 
 function simulateSettings(changes = {}, variant = "normal") {
   const parsed = parseSettings({ ...sampleSettings(), ...changes });

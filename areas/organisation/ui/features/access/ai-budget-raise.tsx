@@ -4,11 +4,11 @@ import {
   PantryMark,
   type PermissionRequestDecision,
   type PermissionRequestItem,
-} from "@purin-labs/ui/index";
-import type { AiBudgetLimits, AiBudgetView } from "@purin-labs/control-api/portal/ai-budget";
-import { workspaceParty } from "@purin-labs/area-organisation-contract/ui/features/access/agent-permission-request";
-import { AGENT_NAME } from "@purin-labs/ui/agent-name";
-import type { AccessRouteTransport } from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/ui/index";
+import type { AiBudgetLimits, AiBudgetView } from "@kiji-kinetics/control-api/portal/ai-budget";
+import { workspaceParty } from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
+import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
+import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 
 type Props = Readonly<{
   organisationId: string;
@@ -176,7 +176,7 @@ function raisesFor(view: AiBudgetView): readonly Raise[] {
     raises.push({
       id: "maxWallMs",
       label: `Time for one request: ${duration(view.limits.maxWallMs)} to ${duration(next("maxWallMs"))}`,
-      description: "Each request may run this long before Purin Pantry stops it.",
+      description: "Each request may run this long before Kiji Pantry stops it.",
       value: Math.floor(next("maxWallMs") / 1000) * 1000,
     });
   if (view.limits.maxToolCalls < view.maximum.maxToolCalls)

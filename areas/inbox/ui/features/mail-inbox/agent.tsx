@@ -1,20 +1,20 @@
 import React from "react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   InboxUnansweredThread,
   InboxWhatsAppConversation,
   MailInboxMessage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { Check, MessageCircle } from "lucide-react";
 import { formatListDate, formatMailDate, senderParts } from "./thread";
-import { emailReplyIsOpenable, emailReplyLifecycleLabel } from "@purin-labs/area-inbox-contract/ui/pages/agent-mailbox";
-import type { EmailReplyQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
+import { emailReplyIsOpenable, emailReplyLifecycleLabel } from "@kiji-kinetics/area-inbox-contract/ui/pages/agent-mailbox";
+import type { EmailReplyQueueItem } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import { readMailAgent, resumeMailAgent } from "./api";
 import type {
   MailAgentHold,
   MailAgentPause,
   MailAgentState,
-} from "@purin-labs/control-api/portal/mail-agent";
+} from "@kiji-kinetics/control-api/portal/mail-agent";
 
 type StripProps = Readonly<{
   organisationId: string;
@@ -148,7 +148,7 @@ function mailAgentHoldReason(
         ? `the agent answers no new mail until you accept the data terms of ${reason.model}`
         : `the agent answers no new mail until an owner or admin accepts the data terms of ${reason.model}`;
     case "model_not_reviewed":
-      return `Purin has not reviewed ${reason.model} for email, so the agent answers no new mail`;
+      return `Kiji has not reviewed ${reason.model} for email, so the agent answers no new mail`;
     default:
       return assertNever(reason);
   }
@@ -415,7 +415,7 @@ function WhatsAppRow(
             {conversation.customerWaId}
           </span>
           <span className="mail-case-row-line">
-            {conversation.preview ?? "No text. Purin deleted it."}
+            {conversation.preview ?? "No text. Kiji deleted it."}
           </span>
         </span>
         <span className="mail-case-row-side">

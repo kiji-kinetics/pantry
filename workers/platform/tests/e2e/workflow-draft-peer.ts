@@ -3,12 +3,12 @@ import {
   DraftEncoding,
   WorkflowDraftDoc,
   type DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft";
 import {
   encodeDraftClientMessage,
   parseDraftServerMessage,
   type DraftServerMessage,
-} from "@purin-labs/workflow-canvas-crdt/draft-protocol";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft-protocol";
 import { commerceHeaders } from "./commerce-support";
 import type { OrganisationClient } from "./organisation-fixture";
 

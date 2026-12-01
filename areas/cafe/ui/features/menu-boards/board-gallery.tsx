@@ -1,9 +1,9 @@
 import React from "react";
 import { LayoutGrid, Plus } from "lucide-react";
-import type { MenuBoardSummary, MenuScreenFacts } from "@purin-labs/cafe-control-api";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
-import { isRecord } from "@purin-labs/std";
-import { Button, ConfirmInPlace, EmptyState, useLatestRead, useMutation } from "@purin-labs/ui/index";
+import type { MenuBoardSummary, MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
+import { isRecord } from "@kiji-kinetics/std";
+import { Button, ConfirmInPlace, EmptyState, useLatestRead, useMutation } from "@kiji-kinetics/ui/index";
 import { boardArchiveRefusal, readBoardPicture, setBoardArchived } from "./menu-board-requests";
 import { SAMPLE_PICKUP, ScaledBoard, draftBoardContent } from "./board-view";
 import { useShopImages } from "./images-panel";

@@ -3,14 +3,14 @@ import {
   controlRead,
   forgetControlReads,
   controlMutation,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   AccountInvitationPage,
   readAccountInvitationRoute,
-} from "@purin-labs/area-organisation/ui/pages/account-invitation";
-import { UserPreferencesProvider } from "@purin-labs/ui/preferences/context";
-import { BakeryWorkspaceReveal } from "@purin-labs/area-kitchen-contract/ui/features/bakery-workspace-reveal";
-import { revealBakeryWorkspace } from "@purin-labs/area-kitchen-contract/ui/features/bakery-surface-registry";
+} from "@kiji-kinetics/area-organisation/ui/pages/account-invitation";
+import { UserPreferencesProvider } from "@kiji-kinetics/ui/preferences/context";
+import { BakeryWorkspaceReveal } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-workspace-reveal";
+import { revealBakeryWorkspace } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
 import React from "react";
 import {
   createBrowserRouter,
@@ -40,25 +40,25 @@ import {
   type PortalRoute,
   type WorkspaceDetailPage,
   type WorkspacePageDescriptor,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 import {
   focusPortalPage,
   PortalFrame,
   WorkspaceLayout,
   useRoutePageFocus,
 } from "./shell";
-import { parseChatReturnPath } from "@purin-labs/ui/page-address";
-import { PageSkeleton } from "@purin-labs/ui/page-components";
+import { parseChatReturnPath } from "@kiji-kinetics/ui/page-address";
+import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import {
   MutationLedger,
   type OrganisationMutation,
-} from "@purin-labs/control/portal/mutation-state";
+} from "@kiji-kinetics/control/portal/mutation-state";
 import {
   OrganisationListLoading,
   OrganisationsRoute,
   type WorkspaceRouteTarget,
-} from "@purin-labs/area-organisation/ui/pages/workspaces";
-import type { AccountSetupListing } from "@purin-labs/area-organisation-contract/ui/pages/organisations";
+} from "@kiji-kinetics/area-organisation/ui/pages/workspaces";
+import type { AccountSetupListing } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import {
   startShellReads,
   startWorkspacePageReads,
@@ -69,20 +69,20 @@ import {
   parseMerchantPluginPreviewResponse,
   type MerchantPluginPreview,
   parseCommerceActionExecutionResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { BakerySurfaceEffectBridge } from "@purin-labs/area-kitchen/ui/features/bakery-surface-effect-bridge";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { BakerySurfaceEffectBridge } from "@kiji-kinetics/area-kitchen/ui/features/bakery-surface-effect-bridge";
 import { registerPortalBoardChat } from "./portal-board-chat";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import { CommerceActionStatus } from "@purin-labs/area-commerce/ui/features/governed-actions/commerce-action-status";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { CommerceActionStatus } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/commerce-action-status";
 import { fetchCodexUsagePercent } from "./features/integrations/codex-transport";
-import { signInForApproval } from "@purin-labs/control/portal/approval-sign-in-popup";
+import { signInForApproval } from "@kiji-kinetics/control/portal/approval-sign-in-popup";
 import {
   clearPendingCommerceApproval,
   currentPortalPath,
   readPendingCommerceApproval,
   writePendingCommerceApproval,
-} from "@purin-labs/area-commerce/ui/portal-commerce-approval";
+} from "@kiji-kinetics/area-commerce/ui/portal-commerce-approval";
 import {
   commerceEntityPlaneControlMutation,
 } from "./portal-mutations";
@@ -98,7 +98,7 @@ import {
   selectPreferredWorkspace,
 } from "./portal-projection";
 import { archiveOwnerlessLegacyOrganisation, currentOrganisationLifecycle, emitOnboardingStageViewed, fetchCommerceSystem, fetchControlSession, fetchOperatorOrganisationCase, fetchOrganisationSnapshotIfChanged, fetchReadiness, fetchShellOrganisationSnapshot, loadOrganisationChoices, loadPortalOrganisation, loadPortalOrganisations, organisationProjectionEtag, projectionStage, toWorkspaceChoice } from "./portal-reads";
-import { parseCommerceApprovalResponse } from "@purin-labs/control-api/portal/portal-reads";
+import { parseCommerceApprovalResponse } from "@kiji-kinetics/control-api/portal/portal-reads";
 import {
   type WorkspaceRouteSelection,
   brainMemoryPath,
@@ -121,7 +121,7 @@ import {
   ACCESS_ROUTE_TRANSPORT,
   ORGANISATION_ACTIONS,
 } from "./portal-transports";
-import type { Membership, OrganisationSnapshot, OrganisationWorkspace } from "@purin-labs/control-api/portal/portal-types";
+import type { Membership, OrganisationSnapshot, OrganisationWorkspace } from "@kiji-kinetics/control-api/portal/portal-types";
 import type { PortalState, SessionSnapshot } from "./portal-types";
 import { PAGES, ProductPhotosProvider } from "./pages";
 
@@ -362,7 +362,7 @@ export class ControlPortalApp extends React.Component<
       if (routeRevision !== this.routeRevision) return;
       if (session === null) {
         forgetControlReads();
-        document.title = "Sign in · Purin Pantry";
+        document.title = "Sign in · Kiji Pantry";
         this.setState({ kind: "signed_out" }, focusPortalPage);
         return;
       }
@@ -381,7 +381,7 @@ export class ControlPortalApp extends React.Component<
           findMembershipByOrganisationHandle(route.organisationHandle),
         );
         if (membership === undefined) {
-          document.title = "Organisation unavailable · Purin Pantry";
+          document.title = "Organisation unavailable · Kiji Pantry";
           this.setState(
             {
               kind: "route_not_found",
@@ -421,7 +421,7 @@ export class ControlPortalApp extends React.Component<
               ? null
               : await loadPortalOrganisation(membership);
           if (routeRevision !== this.routeRevision) return;
-          document.title = "Workspace unavailable · Purin Pantry";
+          document.title = "Workspace unavailable · Kiji Pantry";
           this.setState(
             {
               kind: "route_not_found",
@@ -465,7 +465,7 @@ export class ControlPortalApp extends React.Component<
         );
         return;
       }
-      document.title = "Organisations · Purin Pantry";
+      document.title = "Organisations · Kiji Pantry";
       this.setState(
         {
           kind: "organisation_list",
@@ -481,7 +481,7 @@ export class ControlPortalApp extends React.Component<
       );
     } catch (error) {
       if (routeRevision !== this.routeRevision) return;
-      document.title = "Purin Pantry";
+      document.title = "Kiji Pantry";
       this.setState({ kind: "load_failed", message: portalError(error) });
     }
   }
@@ -548,7 +548,7 @@ export class ControlPortalApp extends React.Component<
       workspaceHandle === null ||
       membership?.workspaces.some(findWorkspaceByHandle(workspaceHandle)) ===
         true;
-    document.title = `Page not found · ${organisation?.organisation.name ?? "Purin Pantry"}`;
+    document.title = `Page not found · ${organisation?.organisation.name ?? "Kiji Pantry"}`;
     this.setState(
       {
         kind: "route_not_found",

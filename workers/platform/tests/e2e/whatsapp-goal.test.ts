@@ -3,25 +3,25 @@ import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { readCaseSessionAssignment } from "@purin-labs/agent/actors/actor-journal/transactions";
-import { parsePersistedHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { readCaseSessionAssignment } from "@kiji-kinetics/agent/actors/actor-journal/transactions";
+import { parsePersistedHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import { SessionDO } from "../../src/actors/agent-session";
-import type { TransientWhatsAppTurnRequest } from "@purin-labs/area-inbox/server/actors/inbox-turns/rpc";
-import { SessionExecutionAdmission } from "@purin-labs/agent/actors/session-execution-admission";
+import type { TransientWhatsAppTurnRequest } from "@kiji-kinetics/area-inbox/server/actors/inbox-turns/rpc";
+import { SessionExecutionAdmission } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   startActorRelocation,
   resumeActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   readOrganisationPlacementMove,
   parseOrganisationPlacementMoveTarget,
-} from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   freezeOrganisationPlacementMove,
   freezeRegionalOrganisationPlacement,
-} from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { network } from "./network";
 import {
   ORGANISATION_ID,
@@ -34,7 +34,7 @@ import {
 } from "./slack-journey-support";
 import { storedContent } from "./case-execution-support";
 import { exportedItemCount } from "./placement-move-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 
 it(

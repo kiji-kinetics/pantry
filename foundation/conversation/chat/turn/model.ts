@@ -2,9 +2,9 @@ import {
   selectStoredOrganisationChatModel,
   organisationChatModelOptions,
   type OrganisationModelRoute,
-} from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/agent/models/route";
 import type { Conversation } from "../conversation";
-import type { ChatEffort } from "@purin-labs/control-api";
+import type { ChatEffort } from "@kiji-kinetics/control-api";
 
 // The same default as the Portal composer: medium, "Balanced", when offered.
 export function defaultChatEffort(route: OrganisationModelRoute): ChatEffort {

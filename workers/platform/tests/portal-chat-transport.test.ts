@@ -1,8 +1,8 @@
 import { requireConversationId } from "./test-ids";
 import { afterEach, expect, it, vi } from "vitest";
-import { readChat } from "@purin-labs/surface-portal/ui/features/chat/api";
-import { parseChatStreamRecord } from "@purin-labs/control-api/portal/chat-stream";
-import { readChatStream, type ChatStreamRecord } from "@purin-labs/surface-portal/ui/features/chat/stream";
+import { readChat } from "@kiji-kinetics/surface-portal/ui/features/chat/api";
+import { parseChatStreamRecord } from "@kiji-kinetics/control-api/portal/chat-stream";
+import { readChatStream, type ChatStreamRecord } from "@kiji-kinetics/surface-portal/ui/features/chat/stream";
 
 afterEach(restoreGlobals);
 

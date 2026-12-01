@@ -1,5 +1,5 @@
 import type * as Gmail from "./gmail-adapter";
-import type { GmailAuthorizationProduct } from "@purin-labs/connections/mail/gmail-authorization";
+import type { GmailAuthorizationProduct } from "@kiji-kinetics/connections/mail/gmail-authorization";
 
 type GmailMailProducts = {
   readonly full_mailbox_pilot: {

@@ -4,9 +4,9 @@ import {
   jsonSafeInteger,
   UnsafeJsonIntegerError,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 class LexiconValidationError extends TypeError {
   readonly code: string;

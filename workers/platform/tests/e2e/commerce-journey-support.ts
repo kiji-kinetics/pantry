@@ -2,8 +2,8 @@
 // API, the trust of a shop's signed deliveries, and the headers of a
 // configuration change.
 import { env } from "cloudflare:workers";
-import { isRecord } from "@purin-labs/std";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { isRecord } from "@kiji-kinetics/std";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   fixtureDatabase,
   organisationDatabase as fixtureDatabaseOf,

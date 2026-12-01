@@ -1,30 +1,30 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { controlActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { controlActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   PendingDecisionAnswer,
   PendingDecisionProof,
-} from "@purin-labs/control/worker/decide-pending-decision";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/control/worker/decide-pending-decision";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   ACTION_PROPOSAL_EXPIRY_MS,
   isCommerceLedgerAction,
   type ActionLedgerEntry,
-} from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   resolveActiveCaseActor,
   requireActiveOrganisationActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   approvalActionBindingMatches,
   digestApprovalAction,
   isCommerceActionNonce as isActionNonce,
   type ApprovalEvidence,
   type MerchantActionRejectionEvidence,
-} from "@purin-labs/authority/approval-authentication";
-import type { ProviderCapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
+} from "@kiji-kinetics/authority/approval-authentication";
+import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import {
   buildCommerceActionDraft,
   buildSupplierPayoutActionDraft,
@@ -39,51 +39,51 @@ import {
 import type {
   CommerceActionError,
   CommerceActionRequest,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
-import { commerceProjectionRevision } from "@purin-labs/area-commerce-contract/server/commerce-provider";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import { listPublishedCommerceTargets } from "../../../entity-plane/published-resources";
-import type { PermissionRequired } from "@purin-labs/control-api";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import type { PermissionRequired } from "@kiji-kinetics/control-api";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   permissionRequiredResponse,
   personPermission,
-} from "@purin-labs/control/worker/permission-required";
-import { consumeGoogleApprovalCeremony } from "@purin-labs/control/worker/oidc";
-import { verifyApprovalStepUp } from "@purin-labs/control/worker/approval-step-up";
-import type { ActiveOrganisationMembership } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/control/worker/permission-required";
+import { consumeGoogleApprovalCeremony } from "@kiji-kinetics/control/worker/oidc";
+import { verifyApprovalStepUp } from "@kiji-kinetics/control/worker/approval-step-up";
+import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   type UnversionedControlMutationBoundary,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   resolveOrganisationCommerceMerchantBinding,
   resolveCommerceMerchantBinding,
-} from "@purin-labs/connections/data/commerce-merchant-binding";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { previewMerchantPluginAction } from "../../../provider-execution";
-import type { CommerceProviderExecutionError } from "@purin-labs/area-commerce-contract/server/commerce-provider";
+import type { CommerceProviderExecutionError } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   parseIntegrationAccountId,
   parseSessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { resolveCommerceCancellationAuthority } from "../../../provider";
 import {
   commerceCanonicalResourceId,
   commerceProviderResourceId,
-} from "@purin-labs/area-commerce-contract/server/resource-ids";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   admitUserMutation,
   controlMutationScope,
   parseMutationBoundary,
   replayControlMutation,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import { readSupplierPayout } from "../../../data/supplier-payout-store";
 import { readSealedPayoutPlan } from "../../../data/supplier-payout-plan";
 import { readSupplierPayoutAttempt } from "../../../data/supplier-payout-attempt";
@@ -92,12 +92,12 @@ import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import { executeApprovedSupplierPayout } from "../supplier-payout-execution";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   type CommerceActionFailure,
   acceptAndDeliverCommerceOutcome,

@@ -1,11 +1,11 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import type {
   UnversionedControlMutationBoundary,
   ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import { readSupplierPayout } from "../../data/supplier-payout-store";
 import { payoutIsCertified } from "../../data/supplier-payout-certification";
 import { resolveSupplierPayoutProvider } from "../../payout-providers/unavailable";
@@ -15,13 +15,13 @@ import {
   submitSupplierPayout,
 } from "../../payouts/supplier-payout-service";
 import { validateSupplierPayoutPlanWithLexicon } from "../../commerce-wasm";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   readSealedPayoutPlan,
   payoutSourceReference,
 } from "../../data/supplier-payout-plan";
-import type { CommerceActionPath } from "@purin-labs/area-commerce-contract/server/action-requests";
-import type { Variant } from "@purin-labs/type-utils";
+import type { CommerceActionPath } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * Executing an approved supplier payout through the governed action path.

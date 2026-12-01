@@ -1,6 +1,6 @@
 import type { EmbeddedHarnessAdapter } from "./embedded-harness";
-import type { ModelRoute } from "@purin-labs/contracts";
-import type { Result } from "@purin-labs/kernel/result";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   isOrganisationAnthropicModel,
   isOrganisationCodexModel,

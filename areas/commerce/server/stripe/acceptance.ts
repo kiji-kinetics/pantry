@@ -1,6 +1,6 @@
-import type { Result } from "@purin-labs/kernel/result";
-import type { VaultSecret } from "@purin-labs/authority/credential-vault/index";
-import { isRecord } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { VaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
+import { isRecord } from "@kiji-kinetics/std";
 
 type StripeFailedChargeTrigger = {
   kind: "charge_failed_triggered";

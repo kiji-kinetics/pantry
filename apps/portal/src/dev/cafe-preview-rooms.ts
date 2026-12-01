@@ -1,25 +1,25 @@
 import {
   COLLABORATION_PING,
   COLLABORATION_PONG,
-} from "@purin-labs/collaboration";
-import { MenuBoardDoc } from "@purin-labs/menu-board-crdt";
+} from "@kiji-kinetics/collaboration";
+import { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
 import {
   menuBoardStartStyle,
   type MenuBoardDesign,
-} from "@purin-labs/menu-board-crdt/board";
+} from "@kiji-kinetics/menu-board-crdt/board";
 import {
   encodeMenuBoardServerMessage,
   parseMenuBoardClientMessage,
-} from "@purin-labs/menu-board-crdt/protocol";
+} from "@kiji-kinetics/menu-board-crdt/protocol";
 import {
   MenuDraftDoc,
   type MenuDraftSnapshot,
-} from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftServerMessage,
   parseMenuDraftClientMessage,
-} from "@purin-labs/menu-draft-crdt/protocol";
-import { templateElements } from "@purin-labs/menu-board-crdt/templates";
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
+import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
 import {
   PREVIEW_DESIGN,
   PREVIEW_LAYOUT,

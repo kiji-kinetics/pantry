@@ -1,8 +1,11 @@
 import { exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isConversationId, newConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import {
+  isConversationId,
+  newConversationId,
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   portalBrowser,

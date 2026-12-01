@@ -1,44 +1,44 @@
-import type { CollaborationAgent } from "@purin-labs/collaboration";
-import type { CollaborationMutationOrigin } from "@purin-labs/collaboration/worker/collaboration-room";
+import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
+import type { CollaborationMutationOrigin } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 import {
   parseWorkflowCanvasSource,
   workflowCanvasDocumentId,
   type WorkflowCanvasSource,
-} from "@purin-labs/bakery-model/bakery-canvas-source";
+} from "@kiji-kinetics/bakery-model/bakery-canvas-source";
 import {
   type CanvasEncoding,
   WorkflowCanvasDoc,
-} from "@purin-labs/workflow-canvas-crdt";
+} from "@kiji-kinetics/workflow-canvas-crdt";
 import {
   CanvasMoveRequest,
   CanvasAgentRequest,
   type CanvasMoveOrigin,
-} from "@purin-labs/workflow-canvas-crdt/move";
+} from "@kiji-kinetics/workflow-canvas-crdt/move";
 import {
   encodeCanvasServerMessage,
   type CanvasProtocolFailureCode,
   type CanvasRoomMetadata,
   type CanvasSelection,
-} from "@purin-labs/workflow-canvas-crdt/protocol";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/workflow-canvas-crdt/protocol";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
 import {
   listOrganisationMembers,
   resolveUser,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { admitActorRecovery } from "@purin-labs/actor-runtime/actors/actor-activation";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   CollaborationRoom,
   accessRevoked,
   openRoomSockets,
   type CollaborationRoomSocket,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
 import { readWorkflowCanvasSource } from "./workflow-canvas-source";
 import {
   createWorkflowCanvasSchema,
@@ -198,7 +198,7 @@ export class WorkflowCanvasRooms {
     expectedRevision: number,
     operationId: string,
     userId: UserId,
-    controlSessionId: import("@purin-labs/kernel/ids").ControlSessionId,
+    controlSessionId: import("@kiji-kinetics/kernel/ids").ControlSessionId,
   ) {
     const owned = await this.#resolve(scope, reference);
     if (!owned.ok) return owned;

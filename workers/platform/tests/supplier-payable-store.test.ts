@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -14,8 +14,8 @@ import {
   writeSupplierPayable,
   type SupplierDestinationRow,
   type SupplierPayableRow,
-} from "@purin-labs/area-commerce/server/data/supplier-payable-store";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payable-store";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 const ORGANISATION = "organisation_1" as OrganisationId;
 let db: SingleDatabase;

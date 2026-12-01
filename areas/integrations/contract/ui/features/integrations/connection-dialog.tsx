@@ -9,7 +9,7 @@ import {
   showDialog,
   useDialogPresent,
   useHeldWhileClosed,
-} from "@purin-labs/ui/dialog";
+} from "@kiji-kinetics/ui/dialog";
 
 type ConnectionDialogProps = Readonly<{
   open: boolean;

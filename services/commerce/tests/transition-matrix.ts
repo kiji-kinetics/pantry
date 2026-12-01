@@ -4,11 +4,11 @@
 // event) with the reason. Every cell that the journey does not probe must
 // match one pattern, and every pattern must match a cell that it does not
 // probe.
-import type { CommerceMutationResultV1 } from "@purin-labs/commerce-client";
+import type { CommerceMutationResultV1 } from "@kiji-kinetics/commerce-client";
 import {
   COMMERCE_MACHINES,
   type CommerceMachineName,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { expect } from "vitest";
 
 export type MachineAnswer = Readonly<{

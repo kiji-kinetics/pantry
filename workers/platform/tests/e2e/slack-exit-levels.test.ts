@@ -2,18 +2,18 @@ import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
-import { decideStoredFlowConversationSink } from "@purin-labs/conversation/actors/case-conversation-sink";
+import { decideStoredFlowConversationSink } from "@kiji-kinetics/conversation/actors/case-conversation-sink";
 import {
   advanceInformationFlowContext,
   FlowLabel,
   flowBindingForContext,
   InformationFlowContext,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import type { FlowPolicyInput } from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/index";
+import type { FlowPolicyInput } from "@kiji-kinetics/authority/policy/information-flow/index";
 import { network } from "./network";
 import {
   CHANNEL_ID,

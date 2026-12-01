@@ -1,6 +1,6 @@
-import type { MailOrganizationView } from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import type { MailOrganizationView } from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 export type MailProcessingState = StrictUnion<
   | Readonly<{ kind: "loading" }>

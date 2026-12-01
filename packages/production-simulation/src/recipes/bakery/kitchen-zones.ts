@@ -1,5 +1,5 @@
-import type { StationId } from "@purin-labs/bakery-model/bakery";
-import { assertNever } from "@purin-labs/std";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   HumanId,
   KitchenZoneId,

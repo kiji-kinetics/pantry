@@ -1,9 +1,9 @@
 import type {
   CommerceEntityPlaneClient,
   CommerceEntityPlaneSystemExtensionSidecar,
-} from "@purin-labs/commerce-client";
-import { parseCommerceSnapshotRevision } from "@purin-labs/commerce-client";
-import { isSystemCommerceEntity } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import { parseCommerceSnapshotRevision } from "@kiji-kinetics/commerce-client";
+import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceEntity,
   CommerceEntityRef,
@@ -14,10 +14,10 @@ import type {
   CommerceRelationship,
   CommerceGraphQuery,
   SourceProvenance,
-} from "@purin-labs/commerce-contracts";
-import type { Result } from "@purin-labs/kernel/result";
-import { errorMessage, isNormalizedText } from "@purin-labs/std";
-import type { CommerceGraphSourceError } from "@purin-labs/area-commerce-contract/server/read-errors";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { errorMessage, isNormalizedText } from "@kiji-kinetics/std";
+import type { CommerceGraphSourceError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
 import type {
   CommerceEngineGraphSource,
   CommerceGraphCapabilityMetadata,
@@ -29,12 +29,12 @@ import type {
   CommerceGraphRelationshipStepResult,
   CommerceGraphSourceQueryOptions,
   CommerceSourceOptions,
-} from "@purin-labs/area-commerce-contract/server/graph-reads";
+} from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
 export type {
   CommerceGraphPlannedSourceResult,
   CommerceGraphSourceResult,
-} from "@purin-labs/area-commerce-contract/server/graph-reads";
+} from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
 /**
  * Keeps the Commerce client behind the graph reader's source boundary.

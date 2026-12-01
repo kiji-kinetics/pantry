@@ -1,18 +1,18 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { configurationDraftInserts } from "@purin-labs/surface-portal/ui/features/chat/configuration-draft-cards";
-import type { ConfigurationDraftView } from "@purin-labs/control-api/portal/configuration-drafts";
-import { commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
-import { OrderRefundDetails } from "@purin-labs/area-commerce/ui/features/governed-actions/order-refund-details";
-import { StockOperationCard } from "@purin-labs/area-commerce/ui/features/governed-actions/stock-operation-details";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { configurationDraftInserts } from "@kiji-kinetics/surface-portal/ui/features/chat/configuration-draft-cards";
+import type { ConfigurationDraftView } from "@kiji-kinetics/control-api/portal/configuration-drafts";
+import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
+import { OrderRefundDetails } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/order-refund-details";
+import { StockOperationCard } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/stock-operation-details";
 import {
   SiteOriginsDetails,
   WebhookChangeDetails,
-} from "@purin-labs/area-commerce/ui/features/governed-actions/engine-setting-details";
-import type { SiteOriginsChangeDetails } from "@purin-labs/control-api/portal/site-origins-change";
-import type { WebhookChangeDetails as WebhookChange } from "@purin-labs/control-api/portal/webhook-change";
-import type { StockOperationView } from "@purin-labs/control-api/portal/stock-operation";
+} from "@kiji-kinetics/area-commerce/ui/features/governed-actions/engine-setting-details";
+import type { SiteOriginsChangeDetails } from "@kiji-kinetics/control-api/portal/site-origins-change";
+import type { WebhookChangeDetails as WebhookChange } from "@kiji-kinetics/control-api/portal/webhook-change";
+import type { StockOperationView } from "@kiji-kinetics/control-api/portal/stock-operation";
 
 // The refund and stock approval cards and the chat's setup card, with sample
 // facts. The server's records run in tests/e2e/pi-commerce-actions.test.ts and
@@ -55,7 +55,7 @@ const stockCards: readonly (readonly [string, string, StockOperationView])[] = [
   ],
 ];
 
-const ADDRESS = "https://hooks.shop.example/purin";
+const ADDRESS = "https://hooks.shop.example/kiji";
 
 /** The webhook and site cards (Plan 98), as `pi-webhooks.test.ts` proposes them. */
 const newSecret: WebhookChange = {

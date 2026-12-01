@@ -1,16 +1,16 @@
-import { admitNamedConnector } from "@purin-labs/conversation/actors/connector/module-admission";
-import type { ConnectorModuleHost } from "@purin-labs/conversation/actors/connector/channel-adapter";
-import type { ConnectorEvalWork } from "@purin-labs/area-brain-contract/server/evals/connector-eval-store";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { admitNamedConnector } from "@kiji-kinetics/conversation/actors/connector/module-admission";
+import type { ConnectorModuleHost } from "@kiji-kinetics/conversation/actors/connector/channel-adapter";
+import type { ConnectorEvalWork } from "@kiji-kinetics/area-brain-contract/server/evals/connector-eval-store";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   createContinueSerialQueue,
   createKeyedContinueSerialQueue,
-} from "@purin-labs/async-control/serial-queue";
+} from "@kiji-kinetics/async-control/serial-queue";
 import { runMailOrganization } from "../../mail-inbox/connector-runtime";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { reconcileFrozenMailReceipt } from "./relocation-mail-receipt";
-import type { RelocationMailReceiptRequest } from "@purin-labs/area-inbox-contract/server/relocation-mail-receipt";
+import type { RelocationMailReceiptRequest } from "@kiji-kinetics/area-inbox-contract/server/relocation-mail-receipt";
 import { GMAIL_MAILBOX } from "../../mail/gmail-mail-adapter";
 import {
   fetchSessionConnectorMail,
@@ -26,7 +26,7 @@ import {
   type MailAssistantActorInput,
 } from "../../mail-inbox/assistant";
 import { eraseMailClassificationRecords } from "../../mail-inbox/store";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { readClassifiedPage, readDecision } from "../../mail-inbox/reads";
 import {
   readOrganization,
@@ -41,11 +41,11 @@ import type {
   MailRelationshipLookup,
   MailReplyCorrection,
   MailReplyEdit,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   ConnectorIdentity,
   RequestAuthority,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   EmailChatContext,
   EmailChatSource,
@@ -54,18 +54,18 @@ import {
   parseCaseId,
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { readAgentMailboxBinding } from "../../data/email-mailbox";
 import {
   connectionCredentialAuthority,
   resolveActiveProviderAccountContext,
-} from "@purin-labs/connections/data/integration-account";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   actorExecutionAdmissionOpen,
   isActorExecutionActive,
-} from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { admitActorRecovery } from "@purin-labs/actor-runtime/actors/actor-activation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   activateEmailRuntime,
   claimDueEmailCorrectionLearning,
@@ -101,7 +101,7 @@ import type {
   ClaimedEvalTask,
   EvalTaskEnd,
   EvalTaskServices,
-} from "@purin-labs/area-brain-contract/server/evals/eval-task";
+} from "@kiji-kinetics/area-brain-contract/server/evals/eval-task";
 import { runMailboxEvalTask } from "../eval-task-processing";
 import {
   establishConnectorEmailWatch,
@@ -148,7 +148,7 @@ import {
   type OperationalEmailProposalOutcome,
   type OperationalEmailProposalRecord,
 } from "../connector-email-operational";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   emailMessageExceedsLimit,
   parseEmailActivationRequest,
@@ -192,15 +192,15 @@ import {
 import type {
   ChannelAdapter,
   ChannelAlarmSteps,
-} from "@purin-labs/conversation/actors/connector/channel-adapter";
-import { ensureConnectorIdentity } from "@purin-labs/conversation/actors/connector/ingress-parsers";
-import { invalid } from "@purin-labs/conversation/actors/connector/support";
-import type { ConnectorResult } from "@purin-labs/conversation/actors/connector/types";
+} from "@kiji-kinetics/conversation/actors/connector/channel-adapter";
+import { ensureConnectorIdentity } from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
+import { invalid } from "@kiji-kinetics/conversation/actors/connector/support";
+import type { ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 import {
   type ConnectorEmailIdentityRequest,
   type EmailReplyProvenance,
 } from "./whatsapp-parsers";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * Email processing for the Connector: the mailbox, reply turns, operational proposals, correction learning and Case context discovery.

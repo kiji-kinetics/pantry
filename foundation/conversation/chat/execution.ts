@@ -1,12 +1,12 @@
-import type { ConversationId } from "@purin-labs/control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 import {
   parseControlSessionId,
   parseOrganisationId,
   type ControlSessionId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import type { ConversationScope } from "./store";
-import { isConversationId } from "@purin-labs/control-api";
+import { isConversationId } from "@kiji-kinetics/control-api";
 
 export type ConversationExecution = {
   readonly scope: ConversationScope;

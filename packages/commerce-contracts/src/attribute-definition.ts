@@ -4,12 +4,12 @@ import {
   parseContract,
   type ContractDecodeResult,
   SafeInteger as integer,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { attributeDefinitionWireSchema } from "./entity-wire.ts";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
-import { cleanValue } from "@purin-labs/contract-schema/sorted-unions";
-import { assertNever, codePointCount, isRecord } from "@purin-labs/std";
+import { cleanValue } from "@kiji-kinetics/contract-schema/sorted-unions";
+import { assertNever, codePointCount, isRecord } from "@kiji-kinetics/std";
 import {
   attributeDefinitionScopeSchema,
   commerceSensitivitySchema,

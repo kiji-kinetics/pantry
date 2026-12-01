@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   parseCommerceCommandId,
   CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { publishSavedCommerceViewPresentation } from "@purin-labs/area-commerce/server/entity-plane/saved-view-mutations";
-import { parseSavedCommerceViewPresentationPatchRouteBody } from "@purin-labs/area-commerce/server/entity-plane/routes";
-import { buildSavedViewAdministrationAuthority } from "@purin-labs/area-commerce/server/entity-plane/authority";
+import { publishSavedCommerceViewPresentation } from "@kiji-kinetics/area-commerce/server/entity-plane/saved-view-mutations";
+import { parseSavedCommerceViewPresentationPatchRouteBody } from "@kiji-kinetics/area-commerce/server/entity-plane/routes";
+import { buildSavedViewAdministrationAuthority } from "@kiji-kinetics/area-commerce/server/entity-plane/authority";
 
 describe("saved Commerce view presentation mutations", () => {
   it("publishes the next exact view revision and retains integer filters across JSON", async () => {

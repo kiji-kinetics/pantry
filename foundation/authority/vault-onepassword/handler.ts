@@ -5,8 +5,8 @@ import {
   type VaultContact,
   type VaultItemCreate,
   type VaultItemView,
-} from "@purin-labs/control-api";
-import { assertNever, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 
 import type {
   OnePasswordErrorCode,
@@ -97,9 +97,9 @@ export type OnePasswordItemCreate = Readonly<{
 
 const LOGIN = "Login";
 const IDENTITY = "Identity";
-const CONTACT_SECTION = { id: "pantry_contact", title: "Purin Pantry contact" };
+const CONTACT_SECTION = { id: "pantry_contact", title: "Kiji Pantry contact" };
 /** Items that Pantry writes carry this tag, so people see where they came from. */
-const PANTRY_TAG = "Purin Pantry";
+const PANTRY_TAG = "Kiji Pantry";
 
 export async function handleOnePasswordOperation(
   operation: OnePasswordOperation,

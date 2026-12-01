@@ -449,7 +449,7 @@ does not display invented zeroes.
 Charts are in `foundation/ui/charts.tsx`, drawn with [visx](https://visx.airbnb.tech/):
 `PaceChart`, `Ring`, `LevelBar`, `ShareBar`, `DayBars`, `MixChart` and `HeatGrid`, inside a
 `ChartCard`. Import
-them from `@purin-labs/ui/charts`. A chart takes numbers that the page calculated; it
+them from `@kiji-kinetics/ui/charts`. A chart takes numbers that the page calculated; it
 reads nothing. The accent color is the value that the chart is about, green
 (`--pantry-chart-ok`, a matcha green that is lighter than the green of text) is "ahead" or
 "enough", red is "behind" or "out", and gray is the comparison. Colors come from the

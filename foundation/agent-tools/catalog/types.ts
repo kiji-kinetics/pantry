@@ -3,10 +3,10 @@ import type {
   AuthorizedHarnessToolResult,
   CodeModeExecutionOutcome,
   FileContextProvider,
-} from "@purin-labs/contracts";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/contracts";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { JsonSchema } from "./selection";
 import type { TurnTool } from "./tool-registry";
 

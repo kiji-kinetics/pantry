@@ -1,16 +1,16 @@
-import type { BillingPaymentState } from "@purin-labs/control-api/portal/billing";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { BillingPaymentState } from "@kiji-kinetics/control-api/portal/billing";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   DEFAULT_PLAN_ID,
   organisationPlan,
   parseOrganisationPlan,
   type OrganisationPlan,
-} from "@purin-labs/tenancy/plans";
-import type { TypeSafePaidUse } from "@purin-labs/agent/typesafe/evaluation-ledger";
+} from "@kiji-kinetics/tenancy/plans";
+import type { TypeSafePaidUse } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
 import {
   typeSafeMonth,
   type TypeSafePurpose,
-} from "@purin-labs/agent/typesafe/usage-store";
+} from "@kiji-kinetics/agent/typesafe/usage-store";
 
 /**
  * Plan 88 section 4 and Plan 95 step 6: paid Jev use above the free use of

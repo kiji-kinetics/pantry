@@ -1,6 +1,6 @@
 import React from "react";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import type { Variant } from "@purin-labs/type-utils";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   IntegrationsRouteData,
   IntegrationsRouteProps,
@@ -8,7 +8,7 @@ import type {
   SettingsRouteContent,
   WorkspaceSettingsRouteData,
   WorkspaceSettingsRouteProps,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 export async function loadIntegrationsRoute(
   props: IntegrationsRouteProps,

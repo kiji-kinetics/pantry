@@ -1,12 +1,12 @@
 import {
   financierOperations,
   sampleSettings,
-} from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery";
 import {
   parseCommerceSnapshotRevision,
   parseEntityPlaneCommand,
   type CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 export const FINANCIER_SAMPLE_ID = "financier-finishing-cooling-sample";
 

@@ -1,8 +1,8 @@
-import { providerLabel } from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
+import { providerLabel } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import type {
   AccessControlCapabilityView,
   AccessControlGrantView,
-} from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/control-api/portal/access-models";
 
 export function riskLabel(
   risk: AccessControlGrantView["capability"]["risk"],
@@ -13,7 +13,7 @@ export function riskLabel(
     case "propose":
       return "Prepares changes";
     case "external_effect":
-      return "Acts outside Purin Pantry";
+      return "Acts outside Kiji Pantry";
   }
 }
 
@@ -47,7 +47,7 @@ export function providerDependencyLabel(
 ): string {
   switch (dependency.kind) {
     case "none":
-      return "Purin Pantry";
+      return "Kiji Pantry";
     case "provider":
       return dependency.providers.map(providerLabel).join(" or ");
     case "commerce_system":
@@ -58,7 +58,7 @@ export function providerDependencyLabel(
 function commerceSystemLabel(system: string): string {
   switch (system) {
     case "builtin_commerce":
-      return "Purin Checkout";
+      return "Kiji Checkout";
     case "shopify":
       return "Shopify";
     default:

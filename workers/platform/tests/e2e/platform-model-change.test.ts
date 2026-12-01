@@ -1,10 +1,10 @@
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { controlFetch, preparePortalChatJourney } from "./chat-journey-support";
 import { network } from "./network";
 import { ORGANISATION_ID, openRouterText } from "./slack-journey-support";

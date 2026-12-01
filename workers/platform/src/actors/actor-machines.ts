@@ -1,13 +1,13 @@
-import type { MachineDefinition } from "@purin-labs/std/state-machine";
+import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-import { CASE_APPROVAL_WAIT_MACHINE } from "@purin-labs/conversation/actors/case/approval-wait.machine";
-import { CASE_ASSIGNMENT_MACHINE } from "@purin-labs/conversation/actors/case/assignment.machine";
-import { CASE_OUTPUT_MACHINE } from "@purin-labs/conversation/actors/case/output.machine";
-import { CUE_DELIVERY_MACHINE } from "@purin-labs/agent/actors/cue-delivery.machine";
-import { DEVICE_COMMAND_MACHINE } from "@purin-labs/area-devices/server/actors/device-command.machine";
-import { STEERING_INPUT_MACHINE } from "@purin-labs/agent/actors/steering-input.machine";
-import { WHATSAPP_REPLY_PROPOSAL_MACHINE } from "@purin-labs/area-inbox/server/actors/whatsapp-reply-proposal.machine";
-import { EMAIL_REPLY_PROPOSAL_MACHINE } from "@purin-labs/area-inbox/server/data/email-reply-proposal.machine";
+import { CASE_APPROVAL_WAIT_MACHINE } from "@kiji-kinetics/conversation/actors/case/approval-wait.machine";
+import { CASE_ASSIGNMENT_MACHINE } from "@kiji-kinetics/conversation/actors/case/assignment.machine";
+import { CASE_OUTPUT_MACHINE } from "@kiji-kinetics/conversation/actors/case/output.machine";
+import { CUE_DELIVERY_MACHINE } from "@kiji-kinetics/agent/actors/cue-delivery.machine";
+import { DEVICE_COMMAND_MACHINE } from "@kiji-kinetics/area-devices/server/actors/device-command.machine";
+import { STEERING_INPUT_MACHINE } from "@kiji-kinetics/agent/actors/steering-input.machine";
+import { WHATSAPP_REPLY_PROPOSAL_MACHINE } from "@kiji-kinetics/area-inbox/server/actors/whatsapp-reply-proposal.machine";
+import { EMAIL_REPLY_PROPOSAL_MACHINE } from "@kiji-kinetics/area-inbox/server/data/email-reply-proposal.machine";
 
 /**
  * The machines whose state lives in an Actor's SQLite (Refactor 15, S5).

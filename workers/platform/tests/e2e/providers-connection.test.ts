@@ -7,15 +7,15 @@ import {
   issueControlSession,
   upsertUser,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseIntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { network } from "./network";
 import { commerceWorkspace } from "./commerce-support";
 import { controlReadHeaders } from "./hibernatable-socket-support";
-import { assertNever, bytesToHex, isRecord } from "@purin-labs/std";
+import { assertNever, bytesToHex, isRecord } from "@kiji-kinetics/std";
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
 
 const PUBLIC_ORIGIN = "https://localhost";

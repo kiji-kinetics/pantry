@@ -1,5 +1,5 @@
 import { ChatApprovalTrace, ChatReceiptTrace } from "./operation-events";
-import type { ConversationId } from "@purin-labs/control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 import {
   QuestionCard,
   StreamingText,
@@ -12,7 +12,7 @@ import {
   TraceLine,
   TraceIcon,
   TraceTitle,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import React from "react";
 import { toast } from "sonner";
 import {
@@ -29,9 +29,9 @@ import { forkChatThread, rateChatResponse } from "./api";
 import type {
   Chat,
   ChatTimelineView,
-} from "@purin-labs/control-api/portal/chat";
-import type { ChatTurnUsage } from "@purin-labs/control-api";
-import { errorMessage } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api/portal/chat";
+import type { ChatTurnUsage } from "@kiji-kinetics/control-api";
+import { errorMessage } from "@kiji-kinetics/std";
 import type { ChatPage } from "./route";
 import {
   focusBranchPoint,
@@ -362,7 +362,7 @@ export const chatMessageViews = {
 
   renderDerivedThread(
     this: ChatPage,
-    thread: import("@purin-labs/control-api").ChatDerivedThread,
+    thread: import("@kiji-kinetics/control-api").ChatDerivedThread,
   ): React.ReactNode {
     return (
       <li key={thread.id}>

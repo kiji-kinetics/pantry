@@ -1,9 +1,9 @@
 import { Type, type Static } from "typebox";
-import { recordParser, PositiveInteger } from "@purin-labs/contract-schema";
+import { recordParser, PositiveInteger } from "@kiji-kinetics/contract-schema";
 import {
   recipeRevisionInputSchema,
   recipeRevisionResourceSchema,
-} from "@purin-labs/commerce-contracts/records/api-food-service";
+} from "@kiji-kinetics/commerce-contracts/records/api-food-service";
 
 const text = Type.String({ minLength: 1 });
 const revision = PositiveInteger;

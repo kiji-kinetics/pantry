@@ -1,15 +1,15 @@
-import { isConversationId } from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
-import { isChatId } from "@purin-labs/conversation/chat/conversation";
+import { isConversationId } from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import { isChatId } from "@kiji-kinetics/conversation/chat/conversation";
 import {
   readConversation,
   reconcileRevokedConversationRun,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import { createPortalChatStreamResponse } from "../../../chat/portal-stream";
 import { type PortalChatExecution, authorizeStoredFork } from "../chat";
 

@@ -2,14 +2,14 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import type { CaseTimelineCase } from "@purin-labs/control-api";
+import type { CaseTimelineCase } from "@kiji-kinetics/control-api";
 
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { CASE_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { CASE_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   executionRequest,
   openNodes,

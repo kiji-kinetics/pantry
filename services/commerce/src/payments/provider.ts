@@ -5,15 +5,15 @@ import type {
   CommercePaymentRefundResultV1,
   CommercePaymentSessionResultV1,
   CommercePaymentCaptureResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   CheckoutPaymentProviderBinding,
   CommercePaymentMethodV1,
   InPersonPaymentBinding,
   InPersonPaymentMethod,
   OnlinePaymentBinding,
-} from "@purin-labs/commerce-contracts";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { CommerceDatabase } from "../database.ts";
 import { TEMPLATE_PAYMENT_BINDING_ID } from "../working-payment-bindings.ts";
 

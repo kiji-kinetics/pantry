@@ -1,17 +1,17 @@
 import type {
   StoredMessageAttachment,
   UserMessage,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import { attachmentManifestLine } from "@purin-labs/contracts/message";
-import type { Result } from "@purin-labs/kernel/result";
+import { attachmentManifestLine } from "@kiji-kinetics/contracts/message";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   readMessageLink,
   type MessageLinkEgress,
   type MessageLinkReceipt,
 } from "../messages/link-reader";
 import type { EmbeddedHarnessUserInput } from "./embedded-harness";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 type AttachmentInspectionToolInput = {
   readonly attachments: readonly StoredMessageAttachment[];

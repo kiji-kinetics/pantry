@@ -9,11 +9,11 @@ import {
   type CarrierRateQuoteProviderRequest,
   type CarrierRateQuoteProviderResult,
 } from "../../checkout-carrier-rate-provider.ts";
-import { isNormalizedText } from "@purin-labs/std";
+import { isNormalizedText } from "@kiji-kinetics/std";
 import {
   COMMERCE_EUROPEAN_UNION_COUNTRIES,
   type CommerceShippingCountry,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 type JapanCarrierRate = Readonly<{
   providerAccountReference: string;

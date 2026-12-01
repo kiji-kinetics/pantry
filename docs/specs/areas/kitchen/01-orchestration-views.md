@@ -1,6 +1,6 @@
 # KIT-01 — Orchestration views
 
-The Simulator page of Purin Pantry lets an operator play a bakery shift
+The Simulator page of Kiji Pantry lets an operator play a bakery shift
 before it starts. The page shows one simulated run in three synchronized views: the
 workflow canvas, the resource timeline and the Three.js bakery. The three views share
 one run, one selection and one playback cursor. The run comes from a deterministic

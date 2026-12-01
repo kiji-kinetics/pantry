@@ -4,17 +4,17 @@ import {
   type InboxConversations,
   type InboxUnansweredThread,
   type InboxWhatsAppConversation,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { resolveConnectorGmailAccess } from "../../actors/connector-email-evaluation";
 import {
   readEmailMailboxAccount,
   readMailboxIngressPolicy,
 } from "../../data/email-mailbox";
 import { listEmailReviewProjections } from "../../data/email-review";
-import { listIntegrationAccounts } from "@purin-labs/connections/data/integration-account";
+import { listIntegrationAccounts } from "@kiji-kinetics/connections/data/integration-account";
 import { extractMailbox } from "../../mail/gmail-adapter";
 import { GMAIL_MAILBOX } from "../../mail/gmail-mail-adapter";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   listWhatsAppCaseConversationWindows,
   listWhatsAppPhoneNumberAccounts,
@@ -23,12 +23,12 @@ import {
   type WhatsAppCaseConversationWindow,
   type WhatsAppReplyProposalProjection,
 } from "../../data/whatsapp";
-import type { WhatsAppPhoneNumber } from "@purin-labs/area-inbox-contract/server/connection-parts";
+import type { WhatsAppPhoneNumber } from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
 import { whatsappConnector } from "../../mail-inbox/agent-mailbox-connector";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   authorizeWhatsAppSupportRead,
   whatsappSupportReadPermission,
@@ -36,13 +36,13 @@ import {
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import { readEmailReplyHeadlines } from "../email-review-headlines";
 import { emailReviewQueueItemWire } from "../email-review";
-import { controlError, noStoreJson } from "@purin-labs/control/worker/http";
+import { controlError, noStoreJson } from "@kiji-kinetics/control/worker/http";
 import {
   mailControlAuthority,
-} from "@purin-labs/area-inbox-contract/server/control-authority";
+} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 
 export type InboxConversationsRoute = Readonly<{
   kind: "inboxConversations";

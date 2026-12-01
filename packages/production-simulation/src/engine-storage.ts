@@ -1,4 +1,4 @@
-import { sameJson } from "@purin-labs/std";
+import { sameJson } from "@kiji-kinetics/std";
 import { emit, held, type Draft } from "./engine-draft.ts";
 import type { StorageState } from "./state.ts";
 import type { LogicalTime } from "./time.ts";

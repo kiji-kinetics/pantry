@@ -1,30 +1,30 @@
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import type { Env } from "@purin-labs/kernel/env";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   connectedStockOverview,
   readShopProductPhotos,
-} from "@purin-labs/area-kitchen-contract/server/inventory-overview";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   createPublishedResourceClient,
   enumeratePublishedResources,
 } from "../../../entity-plane/published-resources";
-import type { PublishedResourceBoundaryError } from "@purin-labs/area-commerce-contract/server/types";
-import { ensureCommerceLowStockCueSnapshot } from "@purin-labs/agent/cues/engine";
+import type { PublishedResourceBoundaryError } from "@kiji-kinetics/area-commerce-contract/server/types";
+import { ensureCommerceLowStockCueSnapshot } from "@kiji-kinetics/agent/cues/engine";
 import {
   commerceCanonicalResourceId,
   commerceProviderResourceId,
-} from "@purin-labs/area-commerce-contract/server/resource-ids";
+} from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import {
   applyOfferPriceAllowance,
   parseOfferPriceAllowanceCommand,
   type OfferPriceAllowanceCommand,
   type OfferPriceAllowanceError,
-} from "@purin-labs/area-commerce-contract/server/offer-price-allowance";
+} from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import type {
   CommerceClientResult,
   CommerceOfferPriceResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   parseTrackingBatchPreviewRequest,
   previewTrackingBatch,
@@ -33,20 +33,20 @@ import {
 import {
   admitControlMutation,
   recordSessionMutationReceipt,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   resolveMerchantBinding,
   resolveMerchantControlContext,
-} from "@purin-labs/area-commerce-contract/server/merchant-control";
+} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
   authorizeOrganisationJsonPost,
   authorizeOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 // Stock quantities and thresholds are absent from the entity graph attributes.
 export async function handleCommerceInventory(

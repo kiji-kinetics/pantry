@@ -1,9 +1,9 @@
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   recordOrganisationCommerceMutationReceipt,
   type UnversionedControlMutationBoundary,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import type { AuthorizedOrganisationRequest } from "./authorization";
 import { controlCausationId } from "./mutation";
 

@@ -2,20 +2,20 @@
 // the execution and the reconciliation of a commerce action, the graph read
 // source and the control API shape of the selected shop. Today the one action
 // is the cancellation of an order.
-import type { CommerceProjection } from "@purin-labs/commerce-contracts";
-import type { CommerceActionPath } from "@purin-labs/area-commerce-contract/server/types";
-import { commerceProjectionRevision } from "@purin-labs/area-commerce-contract/server/commerce-provider";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
+import type { CommerceActionPath } from "@kiji-kinetics/area-commerce-contract/server/types";
+import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import type {
   ActionLedgerEntry,
   ExecutingActionLedgerEntry,
   LedgerCanonicalAction,
-} from "@purin-labs/authority/actors/action-ledger";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   buildShopifyOrderCancelDraft,
   parseShopifyOrderCancelArgs,
   SHOPIFY_ORDER_CANCEL_TOOL,
-} from "@purin-labs/authority/generated/action-registry";
+} from "@kiji-kinetics/authority/generated/action-registry";
 import {
   executeShopifyAction,
   reconcileShopifyOrderCancellation,
@@ -23,9 +23,9 @@ import {
   resolveShopifyWriteCredentialForAction,
 } from "./action-execution";
 import type { ShopifyExecutionReceipt } from "./action-execution";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import type { CommerceShopifyProviderReceipt } from "@purin-labs/control-api";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import type { CommerceShopifyProviderReceipt } from "@kiji-kinetics/control-api";
 import {
   commerceProviderUnsupported,
   type CommerceEffectGatePermit,
@@ -33,9 +33,9 @@ import {
   type CommerceProviderExecutionError,
   type CommerceProviderOperation,
   type CommerceProviderReconciliation,
-} from "@purin-labs/area-commerce-contract/server/commerce-provider";
-import { resolveActiveProviderAccountContext } from "@purin-labs/connections/data/integration-account";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
+import { resolveActiveProviderAccountContext } from "@kiji-kinetics/connections/data/integration-account";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 
 async function reconcileShopifyCommerceAction(
   input: Readonly<{

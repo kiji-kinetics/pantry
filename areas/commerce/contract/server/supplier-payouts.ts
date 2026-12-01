@@ -1,9 +1,9 @@
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import type { FlowLabel } from "@purin-labs/authority/policy/index";
-import type { SupplierPayoutStateKind } from "@purin-labs/control-api";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/index";
+import type { SupplierPayoutStateKind } from "@kiji-kinetics/control-api";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
 
 /** One supplier payout as the store keeps it, at its current revision. */
 export type SupplierPayoutRow = Readonly<{

@@ -1,7 +1,7 @@
 import {
   type CommerceBuyerCatalogListingV1,
   type CommerceBuyerCatalogV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { readStorefront } from "../../checkout-persistence.ts";
 import {
   listOffers,

@@ -1,18 +1,18 @@
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import {
   customConnectorRevisionPath,
   customConnectorSetupCollectionPath,
   customConnectorSetupPath,
   readCustomConnectorSetup,
   type CustomConnectorDetail,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/custom-connector-api";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/custom-connector-api";
 import type {
   CustomConnectorAccountView,
   CustomConnectorRevisionView,
   CustomConnectorSetupAttempt,
-} from "@purin-labs/control-api/portal/custom-connectors";
-import { assertNever, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api/portal/custom-connectors";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
   approvalReview,
   matchesRevisionNumber,

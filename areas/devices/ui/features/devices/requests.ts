@@ -9,16 +9,16 @@ import {
   type DeviceGatewayStart,
   type DeviceList,
   type DeviceSnapshotList,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   ControlApiError,
   controlAnswer,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /**
  * The Devices page's calls to the Platform. A read for `useLatestRead` and a

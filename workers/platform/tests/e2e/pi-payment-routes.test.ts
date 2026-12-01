@@ -10,10 +10,10 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { HttpResponse, http, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
-import { commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
-import { parseCommerceActionRecordResponse } from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { CAFE_STOREFRONT_ID } from "@purin-labs/area-cafe-contract/server/menu-publication";
+import { isRecord } from "@kiji-kinetics/std";
+import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
+import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
 import { required } from "./cafe-order-support";
 import { network } from "./network";

@@ -4,14 +4,14 @@ import {
   type CommerceBuyerPaymentRefreshV1,
   requireCheckoutProfile,
   type RefreshCommerceBuyerPaymentV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   paymentPolicyBindingId,
   type Checkout,
   type CheckoutQuoteSnapshot,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import {

@@ -1,16 +1,16 @@
 import { requireOrganisationBootstrap } from "../organisation-execution-fixture";
 import { organisationDatabase } from "./organisation-database";
-import { isRecord } from "@purin-labs/std";
-import { COMMERCE_API_SCOPES } from "@purin-labs/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
+import { COMMERCE_API_SCOPES } from "@kiji-kinetics/commerce-client";
 import { env } from "cloudflare:workers";
 import {
   issueControlSession,
   upsertUser,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseIntegrationAccountId, parseOrganisationId } from "@purin-labs/kernel/ids";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseIntegrationAccountId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import { expect } from "vitest";
 
 export async function connectCommerceFixture(

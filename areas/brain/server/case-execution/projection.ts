@@ -2,7 +2,7 @@ import type {
   CaseExecutionEdgeBasis,
   CaseExecutionLimitation,
   OpenCaseExecutionNode,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   CaseAssignmentRecord,
   CaseExecutionCaseRecords,
@@ -10,7 +10,7 @@ import type {
   CaseExecutionEffectRecord,
   CaseExecutionSessionRecords,
   SessionExecutionContentTarget,
-} from "@purin-labs/agent/case-execution/records";
+} from "@kiji-kinetics/agent/case-execution/records";
 
 type DistributiveOmit<Value, Key extends PropertyKey> = Value extends unknown
   ? Omit<Value, Key>

@@ -1,11 +1,11 @@
 import { env, exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import { newConversationId } from "@purin-labs/control-api";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import { newConversationId } from "@kiji-kinetics/control-api";
 
-import { saveConversation } from "@purin-labs/conversation/chat/store";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { saveConversation } from "@kiji-kinetics/conversation/chat/store";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { platformConversation } from "./chat-journey-support";
 import { commerceClient, commerceHeaders } from "./commerce-support";

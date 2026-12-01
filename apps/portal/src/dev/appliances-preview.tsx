@@ -4,9 +4,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { Select } from "@purin-labs/ui/index";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import "@purin-labs/surface-portal/ui/styles.css";
+import { Select } from "@kiji-kinetics/ui/index";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./appliances-preview.css";
 import {
   APPLIANCE_CATALOG,

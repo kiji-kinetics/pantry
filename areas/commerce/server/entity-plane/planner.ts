@@ -7,16 +7,16 @@ import type {
   CommerceQueryPlanOutcome,
   CommerceReadWatermark,
   SystemCommerceEntityKind,
-} from "@purin-labs/commerce-contracts";
-import { parseCommerceMerchantId } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { parseCommerceMerchantId } from "@kiji-kinetics/commerce-client";
 
 import {
   planCommerceGraphQuery,
   type CommerceWasmError,
 } from "../commerce-wasm";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 type CommerceSafeQueryError = Readonly<{
   code: "commerce_query_surface_unsupported";

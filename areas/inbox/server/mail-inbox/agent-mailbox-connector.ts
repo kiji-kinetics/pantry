@@ -1,24 +1,24 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type { ConnectorEmailRpc } from "../actors/connector/connector-email-actor";
 import type { ConnectorWhatsAppRpc } from "../actors/connector/connector-whatsapp-actor";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveActiveConnectorActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveActiveConnectorActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   listEnabledMailboxAccounts,
   type MailboxIngressPolicy,
 } from "../data/email-mailbox";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import { whatsappConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { whatsappConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import {
   newRequestId,
   parseConnectorId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/ids";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export function emailLimitsFromPolicy(
   policy: Variant<MailboxIngressPolicy, "enabled">,

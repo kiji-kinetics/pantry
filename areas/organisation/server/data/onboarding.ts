@@ -1,14 +1,14 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   prepareOrganisationLifecycleMove,
   type LifecycleFence,
   type OrganisationLifecycleState,
-} from "@purin-labs/tenancy/data/organisation-lifecycle-moves";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { ApprovalAuthenticationReadiness } from "@purin-labs/contracts";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle-moves";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { ApprovalAuthenticationReadiness } from "@kiji-kinetics/contracts";
 import {
   newSetupSnapshotId,
   parseChannelId,
@@ -20,10 +20,10 @@ import {
   type SetupSnapshotId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   prepareControlMutationReceiptAfterWrite,
   prepareOnboardingAuditEventAfterWrite,
@@ -32,18 +32,18 @@ import {
   type ControlMutationBoundary,
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   capabilityPolicyAdmission,
   prepareReadAndProposeAccessDefaults,
   slackConversationBaselineGrantId,
   type CapabilityPolicyAdmission,
-} from "@purin-labs/authority/data/capability-policy";
-import type { Variant } from "@purin-labs/type-utils";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import type { CuePresetId } from "@purin-labs/control-api";
-import { readOnboardingRow } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/authority/data/capability-policy";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import type { CuePresetId } from "@kiji-kinetics/control-api";
+import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export type CapabilityProfile = "read_and_propose" | "approved_provider_writes";
 export type PolicyTemplateId = "commerce_operator";

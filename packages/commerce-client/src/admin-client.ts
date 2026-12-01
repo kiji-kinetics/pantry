@@ -10,10 +10,10 @@ import {
   type CommerceApiCredentialsV1,
   type CommerceIssuedApiKeyV1,
   type CommerceMerchantClosureV1,
-} from "@purin-labs/commerce-contracts/records/api-access";
+} from "@kiji-kinetics/commerce-contracts/records/api-access";
 import {
   parseCommerceInPersonCheckoutPaymentCollectionV1 as parseCommerceInPersonCheckoutPaymentCollectionV1Record,
-} from "@purin-labs/commerce-contracts/records/api-payment-session";
+} from "@kiji-kinetics/commerce-contracts/records/api-payment-session";
 import {
   commerceBearerToken,
   type CommerceApiScope,
@@ -22,9 +22,9 @@ import {
 import {
   type CheckoutProfile,
   type PointOfSaleConfiguration,
-} from "@purin-labs/commerce-contracts";
-import { errorMessage } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import { errorMessage } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   parseTenderRefund,
   type CancelCommerceOrderV1,
@@ -63,27 +63,27 @@ import {
 import {
   parseCommerceFailedPaymentsV1,
   type CommerceFailedPaymentsV1,
-} from "@purin-labs/commerce-contracts/records/api-failed-payments";
+} from "@kiji-kinetics/commerce-contracts/records/api-failed-payments";
 import {
   parseCommercePaymentsV1,
   type CommercePaymentsV1,
-} from "@purin-labs/commerce-contracts/records/api-payments";
+} from "@kiji-kinetics/commerce-contracts/records/api-payments";
 import {
   parseCommerceOrderTimesV1,
   type CommerceOrderTimesV1,
-} from "@purin-labs/commerce-contracts/records/api-order-times";
+} from "@kiji-kinetics/commerce-contracts/records/api-order-times";
 import {
   parseCommerceSalesTimelineV1,
   type CommerceSalesTimelineV1,
-} from "@purin-labs/commerce-contracts/records/api-sales-timeline";
+} from "@kiji-kinetics/commerce-contracts/records/api-sales-timeline";
 import {
   parseCommerceBankPayoutsV1,
   type CommerceBankPayoutsV1,
-} from "@purin-labs/commerce-contracts/records/api-bank-payouts";
+} from "@kiji-kinetics/commerce-contracts/records/api-bank-payouts";
 import {
   parseCommercePickupQueue,
   type CommercePickupQueueV2,
-} from "@purin-labs/commerce-contracts/records/api-pickup-queue";
+} from "@kiji-kinetics/commerce-contracts/records/api-pickup-queue";
 import {
   parseMerchantSnapshot,
   parsePointOfSaleConfiguration,
@@ -315,8 +315,8 @@ import {
   parseCommerceSquareLocationsV1Record,
   parseCommerceSquareDevicesV1Record,
   parseCommerceSquareDeviceCodeV1Record,
-} from "@purin-labs/commerce-contracts/records/api-admin";
-import type * as WireAdmin from "@purin-labs/commerce-contracts/records/api-admin";
+} from "@kiji-kinetics/commerce-contracts/records/api-admin";
+import type * as WireAdmin from "@kiji-kinetics/commerce-contracts/records/api-admin";
 
 /**
  * Lets a location of the merchant's connected Square account take payments

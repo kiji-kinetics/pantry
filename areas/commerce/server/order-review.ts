@@ -4,14 +4,14 @@
 import type {
   CommerceAdminClient,
   CommerceOrderRecordV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   OrderPaymentsView,
   OrdersNeedingReview,
   ProviderRefundView,
   ReviewDispute,
-} from "@purin-labs/control-api";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/control-api";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   paymentRefundableMinor,
   takesProviderRefundRecord,

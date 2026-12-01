@@ -1,18 +1,18 @@
 import React from "react";
 import { Link, useBlocker } from "react-router";
-import { DraftLeaveDialog } from "@purin-labs/collaboration/portal/draft-leave-dialog";
-import type { RecipeRevision } from "@purin-labs/commerce-contracts";
+import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
+import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import {
   parseRecipeCollection,
   type RecipeCollection,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   calculateBakeryCostsAndMargins,
   parseCostsOverview,
   type CalculatedRecipeCost,
-} from "@purin-labs/kitchen-control-api";
-import { controlRead } from "@purin-labs/control/portal/control-client";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/kitchen-control-api";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { costsPath } from "../costs/api";
 import {
   recipesPath,
@@ -20,12 +20,12 @@ import {
   recipeError,
   type RecipeMutation,
 } from "./api";
-import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
-import { SideDrawer } from "@purin-labs/ui/index";
+import { PageSkeleton, RecoverableError } from "@kiji-kinetics/ui/page-components";
+import { SideDrawer } from "@kiji-kinetics/ui/index";
 import { RecipeEditor } from "./editor";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 import "./styles.css";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Props = Readonly<{
   organisationId: string;

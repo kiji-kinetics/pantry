@@ -5,16 +5,16 @@ description: The verification sequence for platform, commerce, onboarding, and d
 
 # Testing and evidence
 
-Purin Pantry uses focused tests to prove the changed boundary and scenario runs to
+Kiji Pantry uses focused tests to prove the changed boundary and scenario runs to
 prove the operating path. Evidence should identify the exact revision,
 receipt, provider observation, and terminal disposition that were checked.
 
 ## Repository checks
 
 ```bash
-pnpm --filter @purin-labs/platform check:types
-pnpm --filter @purin-labs/platform check:test-types
-pnpm --filter @purin-labs/platform test
+pnpm --filter @kiji-kinetics/platform check:types
+pnpm --filter @kiji-kinetics/platform check:test-types
+pnpm --filter @kiji-kinetics/platform test
 pnpm portal:build
 cargo test --workspace
 git diff --check
@@ -28,13 +28,13 @@ belongs at the end of a cross-boundary change.
 Onboarding and lifecycle work must include:
 
 ```bash
-pnpm --filter @purin-labs/platform test:onboarding-closure
+pnpm --filter @kiji-kinetics/platform test:onboarding-closure
 ```
 
 Commerce lifecycle work must include:
 
 ```bash
-pnpm --filter @purin-labs/platform test:commerce-lab
+pnpm --filter @kiji-kinetics/platform test:commerce-lab
 pnpm lab:reset
 pnpm lab:seed
 pnpm lab:scenario

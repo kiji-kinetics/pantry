@@ -1,7 +1,7 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
-import { parseSetCommerceStorefrontShopNameV1 } from "@purin-labs/commerce-contracts/records/api-shop-names";
-import { parseSetCommerceStorefrontSiteOriginsV1 } from "@purin-labs/commerce-contracts/records/api-site-origins";
-import { errorMessage } from "@purin-labs/std";
+import { parseSetCommerceStorefrontShopNameV1 } from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
+import { parseSetCommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
+import { errorMessage } from "@kiji-kinetics/std";
 import { frameAncestors } from "../buyer-origin.ts";
 import type { HttpRouteContext } from "../context.ts";
 import {
@@ -11,7 +11,7 @@ import {
   readJsonBody,
 } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** A storefront's shop name: read it, or take a new one. */
 export async function handleShopName(

@@ -1,10 +1,13 @@
-import type { ProposalChangeSummary } from "@purin-labs/bakery-workflow/changes";
-import type { RunFinding } from "@purin-labs/bakery-workflow/findings";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { ProposalChangeSummary } from "@kiji-kinetics/bakery-workflow/changes";
+import type { RunFinding } from "@kiji-kinetics/bakery-workflow/findings";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * Plan 84: an agent's proposed change to a recipe. It lives as a configuration draft

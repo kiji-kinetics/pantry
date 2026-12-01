@@ -1,10 +1,10 @@
-import type { WorkflowCanvasSource } from "@purin-labs/bakery-model/bakery-canvas-source";
+import type { WorkflowCanvasSource } from "@kiji-kinetics/bakery-model/bakery-canvas-source";
 import type {
   CANVAS_BOUNDS,
   CanvasMove,
-} from "@purin-labs/workflow-canvas-crdt";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+} from "@kiji-kinetics/workflow-canvas-crdt";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 // The read and the move of a workflow canvas, as the Kitchen tool services
 // name them. A part of the Kitchen contract.

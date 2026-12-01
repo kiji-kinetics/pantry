@@ -1,13 +1,13 @@
-import { assertNever } from "@purin-labs/std";
-import type { BakerySurfaceCommandV1 } from "@purin-labs/bakery-model/bakery-surface";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { BakerySurfaceCommandV1 } from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import type { ProductionReady } from "./production-session.ts";
-import type { ProductionWorkcell } from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+import type { ProductionWorkcell } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import {
   stations,
   type Run,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
-import type { Selection } from "@purin-labs/production-simulation/simulator/selection";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 
 export type ProductionNavigation = Readonly<{
   from: ProductionReady;

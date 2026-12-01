@@ -3,13 +3,13 @@ import {
   type ApplianceName,
   type ApplianceRequest,
   type ApplianceResult,
-} from "@purin-labs/bakery-model/bakery-appliance-protocol";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import type {
   CompiledScenario,
   LogisticsView,
   TaskDefinition,
   TaskView,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import {
   applianceTaskRisk,
   atRiskTasksFromApplianceReport,
@@ -20,9 +20,9 @@ import {
   type RecipeApplianceExecutionReport,
   type RecipeApplianceTaskBinding,
   type ScheduledTaskDescriptor,
-} from "@purin-labs/production-simulation/recipes/bakery/appliance-execution";
-import { recipeApplianceTask } from "@purin-labs/production-simulation/recipes/bakery/appliance-task-table";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
+import { recipeApplianceTask } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-task-table";
+import { isRecord } from "@kiji-kinetics/std";
 import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
 
 export type ScenarioTaskLookup = Readonly<{

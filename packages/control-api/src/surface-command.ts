@@ -3,7 +3,7 @@ import {
   recordParser,
   NonNegativeInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { KITCHEN_SURFACE } from "./surface-observation.ts";
 import { PORTAL_OPEN_PAGES } from "./portal-pages.ts";
 

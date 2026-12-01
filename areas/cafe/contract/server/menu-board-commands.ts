@@ -1,22 +1,25 @@
-import type { OrderQueueChange } from "@purin-labs/control-api";
+import type { OrderQueueChange } from "@kiji-kinetics/control-api";
 import type {
   MenuBoardCommentThread,
   MenuBoardVersionSummary,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   MenuBoardPicture,
   MenuBoardRelease,
   MenuBoardSummary,
   MenuScreenSummary,
-} from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/cafe-control-api";
 import type {
   MenuBoardLayout,
   MenuBoardStart,
-} from "@purin-labs/menu-board-crdt";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/menu-board-crdt";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * The board and screen commands that the Organisation Actor runs for its

@@ -1,6 +1,6 @@
 // One request to a payment provider's JSON API (Stripe, KOMOJU). The request
 // holds a secret in its headers, so no error and no log names it.
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type ProviderResponse =
   | Readonly<{ kind: "ok"; body: Record<string, unknown> }>

@@ -9,12 +9,12 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { HttpResponse, http, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
-import { commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
-import { parseCommerceActionRecordResponse } from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { CAFE_STOREFRONT_ID } from "@purin-labs/area-cafe-contract/server/menu-publication";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { isRecord } from "@kiji-kinetics/std";
+import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
+import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
 import { mutationHeaders } from "./access-route-support";
 import { setActorRole } from "./bake-slack-support";
@@ -53,7 +53,7 @@ import {
 } from "./slack-journey-support";
 
 const BASE = `https://localhost/v1/control/organisations/${ORGANISATION_ID}`;
-const ADDRESS = "https://hooks.shop.example/purin";
+const ADDRESS = "https://hooks.shop.example/kiji";
 const SITE = "https://shop.example";
 const SECOND = "https://www.shop.example";
 /** What a model looks for; the default of eight matches must hold the tools. */

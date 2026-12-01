@@ -2,15 +2,15 @@ import { floorPlanWorkspace } from "../workflow-simulator/floor-plan-workspace";
 import {
   isApplianceId,
   type ApplianceId,
-} from "@purin-labs/production-simulation/floor/appliance-catalogue";
+} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import React from "react";
-import { BakeryAppearanceControl } from "@purin-labs/ui/preferences/appearance-controls";
+import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import { SegmentedControl } from "../workflow-simulator/docks/shared";
-import type { LogisticsView } from "@purin-labs/production-simulation";
-import type { PersistentPhysicsScene } from "@purin-labs/bakery-model/bakery-physics";
+import type { LogisticsView } from "@kiji-kinetics/production-simulation";
+import type { PersistentPhysicsScene } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { PhysicsSceneHost } from "../workflow-simulator/spatial/physics-scene-host";
 import type { FactorySceneSource } from "../workflow-simulator/spatial/physics-factory-scene";
-import { ovenFrameMotion, type OvenLiveFrame } from "@purin-labs/production-simulation/runs/oven-live-physics";
+import { ovenFrameMotion, type OvenLiveFrame } from "@kiji-kinetics/production-simulation/runs/oven-live-physics";
 import type { FactoryStationSource } from "../workflow-simulator/spatial/factory-stations";
 import {
   computeFacilityUtilityTelemetry,
@@ -22,7 +22,7 @@ import {
   BAKERY_FLOOR_PLANS,
   BAKERY_FLOOR_PLAN_ORDER,
   type BakeryFloorPlanId,
-} from "@purin-labs/production-simulation/floor/bakery-room";
+} from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { rotateApplianceWithCollisions } from "../workflow-simulator/bakery-appliance-layout";
 import { SimulatorHistoryControls } from "../workflow-simulator/docks/history-controls";
 import { StoreInteriorDesignControl } from "../workflow-simulator/docks/store-interior-control";

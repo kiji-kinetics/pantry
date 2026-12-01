@@ -1,18 +1,18 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   OrganisationActivatePolicyInput,
   OrganisationPolicyActivation,
   OrganisationPolicyActivationError,
-} from "@purin-labs/authority/actors/organisation/policy-types";
+} from "@kiji-kinetics/authority/actors/organisation/policy-types";
 import {
   parseProviderConnectionId,
   type ProviderConnectionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import type { Result } from "@purin-labs/kernel/result";
-import { prepareSupersededGenerationsRevocation } from "@purin-labs/connections/data/provider-credential-generation";
-import { prepareSupersededGenerationSecretsRevocation } from "@purin-labs/authority/credential-vault/secret-revocation";
+} from "@kiji-kinetics/kernel/ids";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { prepareSupersededGenerationsRevocation } from "@kiji-kinetics/connections/data/provider-credential-generation";
+import { prepareSupersededGenerationSecretsRevocation } from "@kiji-kinetics/authority/credential-vault/secret-revocation";
 
 export type ProviderCredentialCutoverError = {
   readonly code: "provider_policy_activation_failed";

@@ -1,7 +1,7 @@
-import type { ControlRole } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { requirePublicOrigin } from "@purin-labs/kernel/public-origin";
+import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,

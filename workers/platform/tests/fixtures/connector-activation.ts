@@ -4,10 +4,10 @@ import {
   activateActorRegistryEntry,
   actorActivationRequest,
   reserveActor,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { CONNECTOR_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
-import type { ConnectorId, OrganisationId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { CONNECTOR_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
+import type { ConnectorId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { requireActorExecutionAdmission } from "../sqlite-d1";
 
 export async function activateConnectorFixture(

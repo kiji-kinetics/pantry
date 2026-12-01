@@ -2,7 +2,7 @@ import React from "react";
 import {
   COLLABORATION_PING,
   COLLABORATION_PING_INTERVAL_MS,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import {
   MENU_SCREEN_SOCKET_PROTOCOL,
   parseMenuScreenFeed,
@@ -11,14 +11,14 @@ import {
   parseMenuScreenSignal,
   type MenuScreenFeed,
   type MenuScreenPairing,
-} from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/cafe-control-api";
 import {
   parseMenuScreenPickup,
   type MenuScreenPickup,
-} from "@purin-labs/control-api";
-import { backoffDelay } from "@purin-labs/std";
-import { webSocketUrl } from "@purin-labs/collaboration/portal/document-client";
-import { ScaledBoard } from "@purin-labs/area-cafe/ui/features/menu-boards/board-view";
+} from "@kiji-kinetics/control-api";
+import { backoffDelay } from "@kiji-kinetics/std";
+import { webSocketUrl } from "@kiji-kinetics/collaboration/portal/document-client";
+import { ScaledBoard } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view";
 
 /**
  * The shop screen's player at /tv (Plan 40B phase 1). A new screen shows a
@@ -82,7 +82,7 @@ export function TvPlayer(): React.ReactNode {
           <div className="tv-message">
             <h1>{state.feed?.screen.name ?? "Paired"}</h1>
             <p>
-              This screen is paired. Publish its menu in Purin Pantry, under
+              This screen is paired. Publish its menu in Kiji Pantry, under
               Menus.
             </p>
           </div>
@@ -117,7 +117,7 @@ function PairingScreen(
 ): React.ReactNode {
   return (
     <div className="tv-message tv-pairing">
-      <p className="tv-eyebrow">Purin screen</p>
+      <p className="tv-eyebrow">Kiji screen</p>
       {props.pairing === null ? (
         <p>
           {props.failure === "limit"
@@ -129,7 +129,7 @@ function PairingScreen(
       ) : (
         <>
           <p>
-            In Purin Pantry, open Menus › Screens, choose “Add a screen”, and
+            In Kiji Pantry, open Menus › Screens, choose “Add a screen”, and
             enter this code:
           </p>
           <p

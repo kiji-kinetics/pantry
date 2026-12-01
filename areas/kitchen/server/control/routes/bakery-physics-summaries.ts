@@ -2,18 +2,18 @@ import {
   MAX_PHYSICS_SUMMARY_BODY_BYTES,
   storePhysicsSummaries,
 } from "../../bakery/physics-summaries";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/kernel/ids";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { hasExactKeys } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { hasExactKeys } from "@kiji-kinetics/std";
 
 type BakeryPhysicsSummariesRoute = Readonly<{
   kind: "bakeryPhysicsSummaries";

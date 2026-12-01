@@ -1,10 +1,10 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { COMMERCE_LAB_CATALOG_VERSION } from "./catalog";
 import {
   COMMERCE_LAB_SCENARIO_IDS,
@@ -14,14 +14,14 @@ import {
   type ExpectedCommerceSlackEffect,
   type CommerceLabScenarioId,
 } from "./scenarios";
-import type { Variant } from "@purin-labs/type-utils";
-import type { CommerceLabMetadataError } from "@purin-labs/area-commerce-contract/server/delivery-intake";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CommerceLabMetadataError } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 import {
   isNonNegativeInteger,
   isRecord,
   isString,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export const COMMERCE_LAB_INTEGRATION_ACCOUNT_ID =
   requireCommerceLabIntegrationAccountId();
@@ -57,7 +57,7 @@ export type CommerceLabRunEvidence = {
   readonly failureSlackEffectId: string | null;
 };
 
-export type { CommerceLabMetadataError } from "@purin-labs/area-commerce-contract/server/delivery-intake";
+export type { CommerceLabMetadataError } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 
 type CommerceLabOrganisationRow = {
   readonly organisationId: unknown;

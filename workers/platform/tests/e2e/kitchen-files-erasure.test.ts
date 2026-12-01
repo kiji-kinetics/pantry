@@ -8,16 +8,16 @@ import { expect, it, type TestContext } from "vitest";
 import {
   importScenario,
   type BakeryWorkflowDocument,
-} from "@purin-labs/bakery-workflow";
-import type { WorkflowChange } from "@purin-labs/bakery-workflow/changes";
-import { parseRunSnapshot } from "@purin-labs/bakery-model/bakery-run-snapshot";
-import { prepareWorkflowProposal } from "@purin-labs/area-kitchen/server/bakery/workflow-proposals";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { isRecord, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/bakery-workflow";
+import type { WorkflowChange } from "@kiji-kinetics/bakery-workflow/changes";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import { prepareWorkflowProposal } from "@kiji-kinetics/area-kitchen/server/bakery/workflow-proposals";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import {
   PURGE_R2_PREFIXES,
   purgeR2Prefix,
-} from "@purin-labs/tenancy/data/purge-catalogue";
+} from "@kiji-kinetics/tenancy/data/purge-catalogue";
 import { compileLatte } from "../../../../packages/production-simulation/src/recipes/bakery/latte";
 import failed from "../fixtures/bakery-persistent-failure.json";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";

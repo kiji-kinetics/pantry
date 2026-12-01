@@ -3,11 +3,11 @@ import { toast } from "sonner";
 import type {
   CommerceEntity,
   CommerceListEntry,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import { Button, EmptyState } from "@purin-labs/ui/index";
-import { Notice } from "@purin-labs/ui/page-components";
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
+import { Button, EmptyState } from "@kiji-kinetics/ui/index";
+import { Notice } from "@kiji-kinetics/ui/page-components";
+import { cancelDialog, DialogHeading, syncDialog } from "@kiji-kinetics/ui/dialog";
 import {
   activatePurchasing,
   createSupplier,
@@ -18,7 +18,7 @@ import {
   type CommerceGraphFetch,
   type CommerceMutationTransport,
   type PurchaseRequestUpdate,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import type {
   CommerceCollectionRow,
   CommercePublishedCollectionModel,
@@ -32,12 +32,12 @@ import "./purchasing-controls.css";
 import {
   supplierIdFromName,
   type PermissionRequired,
-} from "@purin-labs/control-api";
-import { type SupplierCreation } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/control-api";
+import { type SupplierCreation } from "@kiji-kinetics/commerce-control-api";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-required-prompt";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
 
 type PurchasingControlIntent =
   | Readonly<{ kind: "idle" }>

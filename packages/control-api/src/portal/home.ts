@@ -3,7 +3,7 @@ import {
   isNonBlankString,
   isNonNegativeInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type {
   HomeAttentionItem,
   HomeAvailableAction,
@@ -15,7 +15,7 @@ import type {
 import type {
   OnboardingControlRole,
   OrganisationOnboardingLifecycle,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 export type HomeSnapshot = {
   readonly schemaVersion: "pantry.home.v1";

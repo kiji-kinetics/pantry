@@ -15,30 +15,30 @@ import {
   type CueSnapshot,
   type StripeChargeFailedCueEvent,
   type TierOneCueSubscription,
-} from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/agent/cues/engine";
 import {
   addIgnoredCueToBatch,
   type IgnoredCueAggregate,
-} from "@purin-labs/agent/cues/ignore-aggregate";
+} from "@kiji-kinetics/agent/cues/ignore-aggregate";
 import {
   claimCueDelivery,
   completeClaimedCueDelivery,
   createCueDeliverySchema,
   type CueClaimInput,
-} from "@purin-labs/agent/actors/cue-delivery";
+} from "@kiji-kinetics/agent/actors/cue-delivery";
 import {
   parseChannelId,
   parseIntegrationAccountId,
   parseOrganisationId,
   parseThreadKey,
   parseWorkspaceId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   processCueQueueBatch,
   type CueMutationAuthorization,
   type CueMatchedDelivery,
   type CueSettlement,
-} from "@purin-labs/agent/cues/queue-consumer";
+} from "@kiji-kinetics/agent/cues/queue-consumer";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { requireRequestId } from "./test-ids";
 

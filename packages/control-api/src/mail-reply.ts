@@ -1,4 +1,4 @@
-import { hasExactKeys, isPositiveInteger, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 export type MailReplyEdit = Readonly<{
   version: number;

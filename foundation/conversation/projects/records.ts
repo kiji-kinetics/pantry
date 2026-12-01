@@ -1,5 +1,5 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { parseProject, type Project, type ProjectId } from "@purin-labs/control-api";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { parseProject, type Project, type ProjectId } from "@kiji-kinetics/control-api";
 import type { ProjectAccessScope } from "./access";
 
 type ProjectRow = Readonly<{

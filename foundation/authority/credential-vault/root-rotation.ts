@@ -1,12 +1,12 @@
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   decryptVaultPayload,
   encryptVaultPayload,
@@ -22,8 +22,8 @@ import {
   type VaultKeyVersion,
   type VaultRootBinding,
 } from "./keyring";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isNonNegativeInteger } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isNonNegativeInteger } from "@kiji-kinetics/std";
 
 const vaultRootRotationIdBrand: unique symbol = Symbol("VaultRootRotationId");
 const vaultRotationBatchLimitBrand: unique symbol = Symbol(

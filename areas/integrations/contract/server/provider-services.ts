@@ -1,11 +1,11 @@
-import type { OrganisationDatabaseSession } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
+import type { OrganisationDatabaseSession } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { ActiveIntegrationProvider } from "@purin-labs/connections/data/integration-provider-directory";
+} from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { ActiveIntegrationProvider } from "@kiji-kinetics/connections/data/integration-provider-directory";
 
 /** `reconcileProviderManifestObservations` of `provider-lifecycle/observation.ts`. */
 type ReconcileProviderManifestObservations = (input: {

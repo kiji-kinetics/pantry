@@ -1,6 +1,6 @@
 import React from "react";
-import type { CommercePaymentPublicSessionV1 } from "@purin-labs/commerce-client";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+import type { CommercePaymentPublicSessionV1 } from "@kiji-kinetics/commerce-client";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { money } from "./storefront-basket.tsx";
 
 type SquareError = Readonly<{ message?: string }>;

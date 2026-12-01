@@ -2,20 +2,20 @@ import type {
   AuthorityPartition,
   HarnessTurnLease,
   RequestAuthority,
-} from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 import type { ChatForkHistory } from "../../chat/fork-history";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   CaseConversationSinkRefusal,
   FlowBinding,
-} from "@purin-labs/authority/policy/index";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/authority/policy/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 /** What the side Case of a turn needs before inference. */
 type SessionSideCaseAdmission = Readonly<{

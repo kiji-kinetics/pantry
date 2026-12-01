@@ -1,15 +1,15 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   prepareSlackConversationBaselineGrants,
   slackConversationBaselineGrantId,
-} from "@purin-labs/authority/data/capability-policy";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/authority/data/capability-policy";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type {
   SlackChannelDefault,
   SlackOrganisationRoutingProjection,
-} from "@purin-labs/authority/slack/installation-store";
-import { readSlackConnectionIntegrationAccountId } from "@purin-labs/authority/data/slack-installation-records";
+} from "@kiji-kinetics/authority/slack/installation-store";
+import { readSlackConnectionIntegrationAccountId } from "@kiji-kinetics/authority/data/slack-installation-records";
 
 /** False when the channel's connection or its account cannot be read. */
 export async function grantSlackChannelBaseline(

@@ -1,12 +1,12 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { CommerceEntityPlaneCueEvent } from "../cues/engine";
-import type { CommerceTypeParts } from "@purin-labs/kernel/commerce-type-parts";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
-import type { AgentSkillRef, ScheduleSpec } from "@purin-labs/control-api";
-import type { AgentOperationCommandOf as ApiAgentOperationCommand } from "@purin-labs/control-api";
+import type { CommerceTypeParts } from "@kiji-kinetics/kernel/commerce-type-parts";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
+import type { AgentSkillRef, ScheduleSpec } from "@kiji-kinetics/control-api";
+import type { AgentOperationCommandOf as ApiAgentOperationCommand } from "@kiji-kinetics/control-api";
 import {
   createArea,
   publishResponsibilityScope,
@@ -360,7 +360,7 @@ export type AgentOperationsSnapshot = {
 
 /**
  * The agent operation commands that the Portal sends
- * (`@purin-labs/control-api`), with the responsibility scope as Platform reads it:
+ * (`@kiji-kinetics/control-api`), with the responsibility scope as Platform reads it:
  * plain ids and any graph query, where the Portal type carries branded ids.
  */
 export type AgentOperationInput =

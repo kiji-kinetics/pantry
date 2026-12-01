@@ -5,12 +5,12 @@
 import sdkCore from "../../.generated/vault-onepassword/core_bg.wasm";
 
 import type * as sdkTypes from "@1password/sdk";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   handleOnePasswordOperation,
   parseOnePasswordRequest,
   type OnePasswordClient,
-} from "@purin-labs/authority/vault-onepassword/handler";
+} from "@kiji-kinetics/authority/vault-onepassword/handler";
 
 /**
  * The 1Password store Worker (Plan 79). The Platform posts one operation
@@ -76,7 +76,7 @@ async function createClient(token: string): Promise<OnePasswordClient> {
   const sdk = await import("@1password/sdk");
   const client = await sdk.createClient({
     auth: token,
-    integrationName: "Purin Vault",
+    integrationName: "Kiji Vault",
     integrationVersion: "1",
   });
   // The SDK's enums are strings with the same values as the store's.

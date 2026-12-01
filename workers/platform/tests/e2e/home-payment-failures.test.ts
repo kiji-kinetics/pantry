@@ -1,18 +1,18 @@
 // Plan 98 Slice 3, item 6: the Home page counts the payments that failed
-// today. A declined Purin Checkout payment places no order and makes no
+// today. A declined Kiji Checkout payment places no order and makes no
 // payment record, so the count must come from the declined attempts that the
 // Payments page reads. Staff see the count; a viewer, who may not read
 // payments, sees no payment row and no "could not be checked" row.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { CommerceAdminClient } from "@purin-labs/commerce-client";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { runScheduledCommerceOutboxReconciliation } from "@purin-labs/area-commerce/server/outbox-worker";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import {
   readCommerceProblemCounts,
   type CommerceGraphFetch,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   declineCafeOrder,
   placeCafeOrder,
@@ -27,7 +27,7 @@ import {
 import { organisationDatabase } from "./organisation-database";
 
 it(
-  "counts today's declined Purin Checkout payment on Home for staff, and shows a viewer no payment row",
+  "counts today's declined Kiji Checkout payment on Home for staff, and shows a viewer no payment row",
   { timeout: 180_000 },
   async (): Promise<void> => {
     const owner = await commerceClient(`home-owner-${crypto.randomUUID()}`);

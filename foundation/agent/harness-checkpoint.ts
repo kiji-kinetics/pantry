@@ -1,5 +1,5 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { decodeBase64, sha256Hex } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { decodeBase64, sha256Hex } from "@kiji-kinetics/std";
 
 export type HarnessCheckpointError =
   | { code: "checkpoint_invalid" }

@@ -1,8 +1,8 @@
-import type { HeldEffectAction } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import type { HeldEffectAction } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { normalizeUntrustedText } from "./context/untrusted-text";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/index";
 
 /**
  * One tool effect as its handler is about to run it: the operation and the

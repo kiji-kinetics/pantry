@@ -1,9 +1,9 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { GMAIL_MAILBOX } from "../../mail/gmail-mail-adapter";
 import {
   authorizeMailSource,
   mailboxAwaitsReconnect,
-} from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
+} from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import { readMailThreadWork, readMailThreadReply } from "../../mail-inbox/work";
 import {
   parseMailInboxCommand,
@@ -13,23 +13,23 @@ import {
   type MailClassifiedFilter,
   type MailOrganizationView,
   parseMailOrganizationView,
-} from "@purin-labs/control-api";
-import { listIntegrationAccounts } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/control-api";
+import { listIntegrationAccounts } from "@kiji-kinetics/connections/data/integration-account";
 import { resolveConnectorGmailAccess } from "../../actors/connector-email-evaluation";
-import { resolveActiveConnectorActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import type { Env } from "@purin-labs/kernel/env";
+import { resolveActiveConnectorActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { mailControlAuthority } from "@purin-labs/area-inbox-contract/server/control-authority";
+} from "@kiji-kinetics/kernel/ids";
+import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson, readBoundedJsonRecord } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson, readBoundedJsonRecord } from "@kiji-kinetics/control/worker/http";
 import { openMailInboxCursor, sealMailInboxCursor } from "../mail-inbox-cursor";
 
 export type MailInboxRoute = Readonly<{

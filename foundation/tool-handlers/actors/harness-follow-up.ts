@@ -1,63 +1,63 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
-import { assertNever, canonicalJson, sha256Hex } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseConnectorId } from "@purin-labs/kernel/ids";
-import { validateLiveRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import { resolveActiveConnectorActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { ConnectorResult } from "@purin-labs/conversation/actors/connector/types";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseConnectorId } from "@kiji-kinetics/kernel/ids";
+import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 import type {
   HarnessFollowUpRequest,
   HarnessFollowUpResult,
-} from "@purin-labs/agent-tools/catalog/types";
-import { ExitApprovalRequestedError } from "@purin-labs/agent-tools/errors";
+} from "@kiji-kinetics/agent-tools/catalog/types";
+import { ExitApprovalRequestedError } from "@kiji-kinetics/agent-tools/errors";
 import type {
   HarnessPermissionRequest,
   HarnessPermissionRequestResult,
-} from "@purin-labs/agent-tools/catalog/permission";
+} from "@kiji-kinetics/agent-tools/catalog/permission";
 import {
   consumeHeldEffectPass,
   hasHeldEffectPass,
   insertHeldOutputRequest,
   type HeldEffectPassUse,
   type HeldOutputReason,
-} from "@purin-labs/authority/data/held-output-request";
+} from "@kiji-kinetics/authority/data/held-output-request";
 import {
   heldEffectActionRecord,
   type EffectAction,
-} from "@purin-labs/agent-tools/effect-action";
+} from "@kiji-kinetics/agent-tools/effect-action";
 import {
   FlowLabel,
   joinFlowLabels,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import {
   insertAgentPermissionRequest,
   isRequesterRole,
-} from "@purin-labs/authority/data/agent-permission-request";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { isConversationSession } from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/authority/data/agent-permission-request";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { isConversationSession } from "@kiji-kinetics/conversation/chat/turn-access";
 import {
   missingEntityTypeReads,
   type MissingEntityTypeRead,
-} from "@purin-labs/authority/authorization/access-grants/entity-type-reads";
+} from "@kiji-kinetics/authority/authorization/access-grants/entity-type-reads";
 import {
   impliedEntityTypeReads,
   readNeedsPrivateChat,
   type RequestableEntityTypeRead,
-} from "@purin-labs/authority/authorization/requestable-capabilities";
-import { slackSurfaceParts } from "@purin-labs/authority/slack/surface-parts";
+} from "@kiji-kinetics/authority/authorization/requestable-capabilities";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import {
   requireSessionExecution,
   type SessionExecutionAdmission,
-} from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   SLACK_TURN_PREFIX,
   turnMayScheduleFollowUp,
-} from "@purin-labs/agent/actors/session/turn-tool-offers";
+} from "@kiji-kinetics/agent/actors/session/turn-tool-offers";
 
 /**
  * The RPC methods of a Slack Connector Actor that a running Slack turn
@@ -255,7 +255,7 @@ export async function requestPermissionForHarness(
     return {
       kind: "permission_not_requested",
       reason:
-        "Purin Pantry does not open orders, payments, shipments or stock policies to a shared channel. Tell the person to ask in a Portal chat or a direct message. Do not retry this denied read.",
+        "Kiji Pantry does not open orders, payments, shipments or stock policies to a shared channel. Tell the person to ask in a Portal chat or a direct message. Do not retry this denied read.",
     };
   const live = await validateLiveRequestAuthority({
     db: scope.database,
@@ -345,7 +345,7 @@ export async function requestPermissionForHarness(
       : {
           kind: "permission_requested",
           detail:
-            "Purin Pantry shows the person an Allow prompt in this chat. Tell them in one sentence that you asked, and that the request continues here after it is allowed. Do not do the work now.",
+            "Kiji Pantry shows the person an Allow prompt in this chat. Tell them in one sentence that you asked, and that the request continues here after it is allowed. Do not do the work now.",
         };
   }
   const connectorId = parseConnectorId(String(authority.connectorId));
@@ -407,8 +407,8 @@ export async function requestPermissionForHarness(
     kind: "permission_requested",
     detail:
       notice.ok && notice.value.notice === "posted"
-        ? `Purin Pantry posted a card with this request and its buttons in this thread. Do not give a link. Do not do the work now. ${slackSurfaceParts.use().cardOnlyReplyInstruction}`
-        : "Purin Pantry stored the request, but the thread does not hold its link. Tell the person that you asked an owner or admin, who can allow it under Access in the Portal. Do not do the work now.",
+        ? `Kiji Pantry posted a card with this request and its buttons in this thread. Do not give a link. Do not do the work now. ${slackSurfaceParts.use().cardOnlyReplyInstruction}`
+        : "Kiji Pantry stored the request, but the thread does not hold its link. Tell the person that you asked an owner or admin, who can allow it under Access in the Portal. Do not do the work now.",
   };
 }
 
@@ -608,8 +608,8 @@ export async function passOrAskForExitApproval(
     if (!stored.ok) throw new Error("exit approval not stored");
     throw new ExitApprovalRequestedError(
       input.reason === "outside_written"
-        ? "Purin Pantry stopped this step, because this conversation read text that a person outside the Organisation wrote, and this step changes something. It shows the person the exact step in a permission request in this chat; the request also waits under Permission requests in the account menu. Tell the person in one or two sentences what the step is. They can ask you again after they allow it, and the step must then be the same. Do not try this step again in this turn."
-        : "Purin Pantry stopped this step, because it uses content that this destination may not receive. It shows the person a permission request in this chat; the request also waits under Permission requests in the account menu. Tell the person in one or two sentences. They can ask you again after they allow it. Do not try this step again in this turn.",
+        ? "Kiji Pantry stopped this step, because this conversation read text that a person outside the Organisation wrote, and this step changes something. It shows the person the exact step in a permission request in this chat; the request also waits under Permission requests in the account menu. Tell the person in one or two sentences what the step is. They can ask you again after they allow it, and the step must then be the same. Do not try this step again in this turn."
+        : "Kiji Pantry stopped this step, because it uses content that this destination may not receive. It shows the person a permission request in this chat; the request also waits under Permission requests in the account menu. Tell the person in one or two sentences. They can ask you again after they allow it. Do not try this step again in this turn.",
     );
   }
   const connectorId = parseConnectorId(String(authority.connectorId));
@@ -650,8 +650,8 @@ export async function passOrAskForExitApproval(
   });
   throw new ExitApprovalRequestedError(
     input.reason === "outside_written"
-      ? `Purin Pantry stopped this step, because this conversation read text that a person outside the Organisation wrote, and this step changes something. It posted a card with this request in this thread, and the request continues here after it is allowed. The step must then be the same. Do not give a link. Do not try this step again in this turn. ${slackSurfaceParts.use().cardOnlyReplyInstruction}`
-      : `Purin Pantry stopped this step, because it uses content that this destination may not receive. It posted a card with this request in this thread, and the step continues here after it is allowed. Do not give a link. Do not try this step again in this turn. ${slackSurfaceParts.use().cardOnlyReplyInstruction}`,
+      ? `Kiji Pantry stopped this step, because this conversation read text that a person outside the Organisation wrote, and this step changes something. It posted a card with this request in this thread, and the request continues here after it is allowed. The step must then be the same. Do not give a link. Do not try this step again in this turn. ${slackSurfaceParts.use().cardOnlyReplyInstruction}`
+      : `Kiji Pantry stopped this step, because it uses content that this destination may not receive. It posted a card with this request in this thread, and the step continues here after it is allowed. Do not give a link. Do not try this step again in this turn. ${slackSurfaceParts.use().cardOnlyReplyInstruction}`,
   );
 }
 

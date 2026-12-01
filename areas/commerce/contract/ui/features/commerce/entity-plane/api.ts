@@ -1,4 +1,4 @@
-import type { ControlMutationIntent } from "@purin-labs/control/portal/control-client";
+import type { ControlMutationIntent } from "@kiji-kinetics/control/portal/control-client";
 import {
   parseCommerceGraphQuery,
   parseCommerceViewPresentation,
@@ -12,7 +12,7 @@ import {
   type PurchaseRequestUpdate,
   type CommerceEntityPlaneChanges,
   type CommerceEntityPlanePublishedResourceMetadataResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   AttributeDefinitionId,
   AttributeOption,
@@ -36,26 +36,26 @@ import type {
   SavedCommerceViewId,
   SystemCommerceEntityKind,
   CommerceMutationReceiptV1,
-} from "@purin-labs/commerce-contracts";
-import { responseJson } from "@purin-labs/control/portal/control-client";
-import { parseFailedPaymentsDay } from "@purin-labs/control-api";
-import { parseCommerceGraphQueryResult } from "@purin-labs/commerce-control-api/portal/entity-plane-boundary";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { responseJson } from "@kiji-kinetics/control/portal/control-client";
+import { parseFailedPaymentsDay } from "@kiji-kinetics/control-api";
+import { parseCommerceGraphQueryResult } from "@kiji-kinetics/commerce-control-api/portal/entity-plane-boundary";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import type {
   CommerceActivityResource,
   CommerceBoardDragPreview,
   CommerceBoardPresenceEntry,
   CommerceBoardPresenceSelection,
   SupplierCreation,
-} from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/commerce-control-api";
 import {
   type CommerceActivityResult,
   type CommerceListEntryPatchOutcome,
   parseCommerceActivityResponse,
   parseCommerceBoardPresenceEntry,
   parseCommerceListEntryPatchResponse,
-} from "@purin-labs/commerce-control-api/portal/entity-plane";
+} from "@kiji-kinetics/commerce-control-api/portal/entity-plane";
 
 const TABLE_TRAVERSAL: CommerceTraversalLimits = {
   maxDepth: 0,

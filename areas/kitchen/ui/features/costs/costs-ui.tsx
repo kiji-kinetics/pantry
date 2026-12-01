@@ -4,7 +4,7 @@ import {
   COST_SCENARIO_LIMITS,
   type BakeryCostCalculation,
   type CostValuationBasis,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import type { ProjectedCostsSheet } from "./costs-sheet-draft";
 
 type CostAssumptions = ProjectedCostsSheet["assumptions"];
@@ -16,12 +16,12 @@ import {
   SCENARIO_INCLUDED_TAX_CELL_KEY,
   SCENARIO_LOT_COST_BASIS_CELL_KEY,
   SCENARIO_PREP_REJECT_CELL_KEY,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import {
   formatMoneyMinor,
   formatSignedMoneyRounded as formatSignedMoney,
-} from "@purin-labs/ui/formatting";
-import { Popover, Select, Switch } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/formatting";
+import { Popover, Select, Switch } from "@kiji-kinetics/ui/index";
 import {
   CellPeerOutline,
   peerCellStyle,

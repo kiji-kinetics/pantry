@@ -1,10 +1,10 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 
 import type { ContextVisibility } from "../../authorization/access-grants/types";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
- * Who pays a Jev call: Purin, or the Organisation with its own TypeSafe key
+ * Who pays a Jev call: Kiji, or the Organisation with its own TypeSafe key
  * (Plan 88). A Jev processing label names it.
  */
 export type TypeSafeAuthority =
@@ -113,13 +113,13 @@ export type IntegrationResourceFlowSource = Readonly<{
 export type NativeChatFlowSource =
   | Readonly<{
       kind: "project";
-      organisationId: import("@purin-labs/kernel/ids").OrganisationId;
-      projectId: import("@purin-labs/control-api").ProjectId;
+      organisationId: import("@kiji-kinetics/kernel/ids").OrganisationId;
+      projectId: import("@kiji-kinetics/control-api").ProjectId;
     }>
   | Readonly<{
       kind: "chat_conversation";
-      organisationId: import("@purin-labs/kernel/ids").OrganisationId;
-      conversationId: import("@purin-labs/control-api").ConversationId;
+      organisationId: import("@kiji-kinetics/kernel/ids").OrganisationId;
+      conversationId: import("@kiji-kinetics/control-api").ConversationId;
     }>;
 
 export type FlowSource =
@@ -172,7 +172,7 @@ export type SerializedFlowBinding = Readonly<{
 export type ContextAdmissionSubject =
   | Readonly<{
       kind: "native_chat";
-      requestAuthority: import("@purin-labs/type-utils").Variant<
+      requestAuthority: import("@kiji-kinetics/type-utils").Variant<
         RequestAuthority,
         "control"
       >;

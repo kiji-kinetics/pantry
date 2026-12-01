@@ -6,7 +6,7 @@ import {
   PositiveInteger,
   StrictObject,
   recordParser,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { storefrontTaxConfigurationSchema } from "./commerce-records.ts";
 import { identityTextSchema } from "./commerce-fields.ts";
 import { currencyCodeTextSchema, normalizedTextSchema } from "./fields.ts";

@@ -5,7 +5,7 @@ import {
   officeXmlToText,
   OFFICE_EXTRACTION_LIMITS,
   supportsOfficeExtraction,
-} from "@purin-labs/agent/messages/office-document-text";
+} from "@kiji-kinetics/agent/messages/office-document-text";
 
 const DOCX =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";

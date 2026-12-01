@@ -2,18 +2,18 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { HttpResponse, http } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { resolveProviderManifestCredential } from "@purin-labs/authority/credential-vault/index";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { isRecord } from "@kiji-kinetics/std";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { resolveProviderManifestCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { reconcileProviderAccountCleanup } from "@purin-labs/area-integrations/server/provider-lifecycle/cleanup-reconciliation";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { reconcileProviderAccountCleanup } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/cleanup-reconciliation";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   commerceClient,
   commerceWorkspace,

@@ -3,8 +3,8 @@ import type {
   CommerceBuyerCatalogListingV1,
   CommerceBuyerCatalogV1,
   CommerceBuyerShippingServiceV1,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   CartDrawer,
   PatisserieMenu,

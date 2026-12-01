@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { isSystemCommerceEntity } from "@purin-labs/commerce-contracts";
+import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 
 import {
   CommerceEntityPlaneClient,
@@ -7,26 +7,26 @@ import {
   parseCommerceGraphQueryPlanRequest,
   parseCommerceGraphResponse,
   type CommerceEntityPlaneFetch,
-} from "@purin-labs/commerce-client";
-import type { RequestAuthority } from "@purin-labs/contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceEntity,
   CommerceEntityRef,
   CommerceGraphQueryResult,
   CommerceRelationship,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import { assembleCommerceContext } from "@purin-labs/area-commerce/server/entity-plane/context-read";
-import { buildSavedSelectorCommerceReadAuthority } from "@purin-labs/area-commerce/server/entity-plane/authority";
+import { assembleCommerceContext } from "@kiji-kinetics/area-commerce/server/entity-plane/context-read";
+import { buildSavedSelectorCommerceReadAuthority } from "@kiji-kinetics/area-commerce/server/entity-plane/authority";
 import {
   handleCommerceGraphRoute,
   parseCommerceGraphRouteBody,
-} from "@purin-labs/area-commerce/server/entity-plane/routes";
-import { CommerceGraphReader } from "@purin-labs/area-commerce/server/entity-plane/graph-reader";
-import { CommerceEngineSource } from "@purin-labs/area-commerce/server/entity-plane/commerce-source";
-import { parseOrganisationId as parsePlatformOrganisationId } from "@purin-labs/kernel/ids";
-import { planCommerceGraphQuery } from "@purin-labs/area-commerce/server/commerce-wasm";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/routes";
+import { CommerceGraphReader } from "@kiji-kinetics/area-commerce/server/entity-plane/graph-reader";
+import { CommerceEngineSource } from "@kiji-kinetics/area-commerce/server/entity-plane/commerce-source";
+import { parseOrganisationId as parsePlatformOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { planCommerceGraphQuery } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
+import { isRecord } from "@kiji-kinetics/std";
 
 const ORGANISATION_ID = "organisation_phase4_context";
 const MERCHANT_ID = "merchant_phase4_context";

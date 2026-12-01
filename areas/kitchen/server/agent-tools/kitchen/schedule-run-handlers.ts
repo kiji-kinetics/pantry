@@ -1,42 +1,42 @@
-import { lowerWorkflowDocument } from "@purin-labs/bakery-workflow";
-import { runFindings } from "@purin-labs/bakery-workflow/findings";
-import type { CompiledScenario } from "@purin-labs/production-simulation";
-import { PRODUCTION_EXECUTION_MANIFEST } from "@purin-labs/production-simulation/execution-manifest";
+import { lowerWorkflowDocument } from "@kiji-kinetics/bakery-workflow";
+import { runFindings } from "@kiji-kinetics/bakery-workflow/findings";
+import type { CompiledScenario } from "@kiji-kinetics/production-simulation";
+import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
 import {
   compileBakeryShift,
   morningShiftRecipeInput,
-} from "@purin-labs/production-simulation/recipes/bakery/bakery-shift";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/bakery-shift";
 import {
   compileFinancierRecipe,
   financierRecipeInput,
-} from "@purin-labs/production-simulation/recipes/bakery/financier-production";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/financier-production";
 import {
   compileGingerBlackTeaRecipe,
   gingerBlackTeaRecipeInput,
-} from "@purin-labs/production-simulation/recipes/bakery/ginger-black-tea";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-black-tea";
 import {
   compileGingerMilkTeaRecipe,
   gingerMilkTeaRecipeInput,
-} from "@purin-labs/production-simulation/recipes/bakery/ginger-milk-tea";
-import { compileLatte } from "@purin-labs/production-simulation/recipes/bakery/latte";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-milk-tea";
+import { compileLatte } from "@kiji-kinetics/production-simulation/recipes/bakery/latte";
 import {
   compilePieRecipe,
   pieRecipeInput,
-} from "@purin-labs/production-simulation/recipes/bakery/pie";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/pie";
 import {
   runRecordedSchedule,
   type RecordedNativeTaskVerification,
   type RecordedScheduleReport,
-} from "@purin-labs/production-simulation/recorded-execution";
-import { admittedSessionOperation } from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/production-simulation/recorded-execution";
+import { admittedSessionOperation } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   KitchenScheduleRequestError,
   type KitchenSchedulePreset,
   type KitchenScheduleRunRequest,
   type KitchenToolContext,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { readMemberRecord } from "@purin-labs/tool-handlers/agent-tools/member-record-read";
-import { untrustedDeviceText } from "@purin-labs/tool-handlers/agent-tools/session-support";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
+import { untrustedDeviceText } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { r2PhysicsSummaryStore } from "../../bakery/physics-summaries";
 import { readCurrentWorkflow } from "../../bakery/workflow-revisions";
 

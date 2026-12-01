@@ -1,6 +1,6 @@
 import React from "react";
-import { Select } from "@purin-labs/ui/select";
-import { SideDrawer } from "@purin-labs/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
+import { SideDrawer } from "@kiji-kinetics/ui/index";
 import {
   CAFE_BEVERAGE_ROTATION,
   VITRINE_ORDER_CHANNELS,
@@ -17,7 +17,7 @@ import {
   vitrineStockAt,
   type CafeBeverageRecipeId,
   type VitrineOrderChannel,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { downloadBakeryFile } from "../file-download";
 
 const CHANNEL_ITEMS = VITRINE_ORDER_CHANNELS.map((ch) => ({

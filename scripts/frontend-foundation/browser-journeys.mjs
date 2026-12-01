@@ -80,7 +80,7 @@ async function main() {
       "pnpm",
       [
         "--filter",
-        "@purin-labs/platform",
+        "@kiji-kinetics/platform",
         "exec",
         "esbuild",
         join(

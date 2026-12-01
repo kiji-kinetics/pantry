@@ -1,10 +1,10 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
   organisationPlacementPredicate,
   type OrganisationExecutionScopeError,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   newCodexAuthorizationAttemptId,
   newRequestId,
@@ -12,29 +12,29 @@ import {
   parseOrganisationId,
   type CodexAuthorizationAttemptId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
 import {
   modelProviderFetch,
   type ModelExitBinding,
 } from "../model-exit/provider-fetch";
-import { parseVaultHandle, type VaultHandle } from "@purin-labs/authority/credential-vault/domain";
+import { parseVaultHandle, type VaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
 import {
   resolveVaultHandle,
   revokeVaultSecret,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/service";
+} from "@kiji-kinetics/authority/credential-vault/service";
 import {
   assertNever,
   isPositiveInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
-import type { CodexAllowance } from "@purin-labs/control-api";
+} from "@kiji-kinetics/std";
+import type { CodexAllowance } from "@kiji-kinetics/control-api";
 import {
   chatGptAccessTokenExpiry,
   chatGptAllowanceFromHeaders,

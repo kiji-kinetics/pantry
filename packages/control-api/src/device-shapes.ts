@@ -1,4 +1,4 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import { Type } from "typebox";
 
 /** The shapes that the Devices page and the gateway protocols share. */

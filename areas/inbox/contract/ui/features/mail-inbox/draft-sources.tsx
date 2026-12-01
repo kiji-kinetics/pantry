@@ -2,8 +2,8 @@ import React from "react";
 import type {
   MailReplySource,
   MailReplySourceRecord,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 import "./claim-trace.css";
 
 /** The pages that a source's record opens. */

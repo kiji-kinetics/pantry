@@ -1,21 +1,25 @@
-import { resolveActiveCaseActorAtScope } from "@purin-labs/actor-runtime/actors/actor-router";
-import { deliverOperationsCard } from "@purin-labs/actor-runtime/actors/operations-channel";
+import { resolveActiveCaseActorAtScope } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { deliverOperationsCard } from "@kiji-kinetics/actor-runtime/actors/operations-channel";
 import {
   readOperationsDestination,
   type OperationsDestination,
-} from "@purin-labs/tenancy/data/operations-destination";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, parseCaseId, type CaseId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/tenancy/data/operations-destination";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import {
+  newRequestId,
+  parseCaseId,
+  type CaseId,
+} from "@kiji-kinetics/kernel/ids";
 import {
   bakeProposalRecords,
   type BakeProposal,
-} from "@purin-labs/area-kitchen-contract/server/bake-proposals";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { ensureCaseProject } from "@purin-labs/conversation/projects/case-project";
+} from "@kiji-kinetics/area-kitchen-contract/server/bake-proposals";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
 import { BAKE_PROPOSAL_CARD, bakeProposalCardText } from "./bake-proposal-card";
 import { parseSlackUserId } from "./events";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import { resolveOrClaimSlackThreadRoute } from "./organisation-routing";
 
 /**

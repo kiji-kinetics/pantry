@@ -3,8 +3,8 @@ import {
   parseAirtableReadArgs,
   parseAirtableWriteArgs,
   airtableBaseScope,
-} from "@purin-labs/area-integrations/server/actors/airtable-tool-input";
-import { callAirtableApi } from "@purin-labs/area-integrations/server/airtable-api";
+} from "@kiji-kinetics/area-integrations/server/actors/airtable-tool-input";
+import { callAirtableApi } from "@kiji-kinetics/area-integrations/server/airtable-api";
 
 afterEach(restoreFetch);
 it(

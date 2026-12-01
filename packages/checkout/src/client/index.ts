@@ -35,7 +35,7 @@ export type {
 } from "../shared/protocol.ts";
 export type { CheckoutTheme } from "../shared/theme.ts";
 
-/** Where Purin serves the payment frame. */
+/** Where Kiji serves the payment frame. */
 const CHECKOUT_ORIGIN = "https://checkout.kiji.sh";
 
 export type CheckoutConfig = {

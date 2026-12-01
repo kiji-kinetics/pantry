@@ -4,15 +4,15 @@ import {
   DialogHeading,
   isBackdropClick,
   syncDialog,
-} from "@purin-labs/ui/dialog";
-import { formatOfferPrice } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
-import type { OfferPriceAllowanceView, PricedOffer } from "@purin-labs/control-api/portal/price-allowance";
+} from "@kiji-kinetics/ui/dialog";
+import { formatOfferPrice } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
+import type { OfferPriceAllowanceView, PricedOffer } from "@kiji-kinetics/control-api/portal/price-allowance";
 import {
   readOfferPriceAllowance,
   readPricedOffers,
   type Fetcher,
   type OfferPriceAllowanceTransport,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/price-allowance-transport";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/price-allowance-transport";
 
 
 

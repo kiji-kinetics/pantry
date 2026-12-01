@@ -1,4 +1,4 @@
-import type { CheckoutProfileConfiguration } from "@purin-labs/commerce-contracts";
+import type { CheckoutProfileConfiguration } from "@kiji-kinetics/commerce-contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,8 +8,8 @@ import {
   type CheckoutProfileReadTransport,
   type DraftCheckoutProfileSummary,
   type PublishedCheckoutProfileSummary,
-} from "@purin-labs/area-commerce/ui/features/checkout-profiles/api";
-import type { CheckoutProfileMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/checkout-profiles/transport";
+} from "@kiji-kinetics/area-commerce/ui/features/checkout-profiles/api";
+import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
 
 const CONFIGURATION: CheckoutProfileConfiguration = {
   currencyPolicy: { kind: "fixed", currency: "JPY" },

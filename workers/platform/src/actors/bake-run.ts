@@ -1,14 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
-import type { CobotRunSignal } from "@purin-labs/control-api";
-import type { BakeRunRecord } from "@purin-labs/kitchen-control-api";
+import type { CobotRunSignal } from "@kiji-kinetics/control-api";
+import type { BakeRunRecord } from "@kiji-kinetics/kitchen-control-api";
 
-import type { CobotRunRpc } from "@purin-labs/area-devices-contract/server/fleet-stub";
-import type { Env } from "@purin-labs/kernel/env";
+import type { CobotRunRpc } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { BakeRunAction } from "@purin-labs/area-kitchen/server/bakes/commands";
+} from "@kiji-kinetics/kernel/ids";
+import type { BakeRunAction } from "@kiji-kinetics/area-kitchen/server/bakes/commands";
 import {
   pauseBakeRun,
   readBakeRunRecord,
@@ -22,19 +22,19 @@ import {
   type BakeRunError,
   type BakeRunStart,
   type RunActor,
-} from "@purin-labs/area-kitchen/server/bakes/run";
+} from "@kiji-kinetics/area-kitchen/server/bakes/run";
 import {
   loadBakeRun,
   runBakeRunSchemaMigrations,
-} from "@purin-labs/area-kitchen/server/bakes/run-store";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import { requireActiveOrganisationActorAtScope } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/area-kitchen/server/bakes/run-store";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { requireActiveOrganisationActorAtScope } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   bakeRunDevicePorts,
   bakeRunNotices,
   type BakeRunRpc,
-} from "@purin-labs/area-kitchen/server/bakes/run-ports";
+} from "@kiji-kinetics/area-kitchen/server/bakes/run-ports";
 
 /**
  * The Durable Object of one approved bake run (Plan 24 S4). A physical run
@@ -186,7 +186,7 @@ export class BakeRunActor
   }
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     BAKE_RUN?: DurableObjectNamespace<BakeRunActor>;
   }

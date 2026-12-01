@@ -1,4 +1,4 @@
-import type { MachineDefinition } from "@purin-labs/std/state-machine";
+import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
 /**
  * One bake that a person made by hand and recorded (Plan 24). The row holds

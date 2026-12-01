@@ -1,19 +1,19 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
-import { decideCurrentAuthorityFlowSink } from "@purin-labs/conversation/chat/information-flow";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { CommerceSensitivity } from "@purin-labs/commerce-contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { decideCurrentAuthorityFlowSink } from "@kiji-kinetics/conversation/chat/information-flow";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { CommerceSensitivity } from "@kiji-kinetics/commerce-contracts";
 
-import type { EffectiveGrantSet } from "@purin-labs/authority/authorization/access-grants/index";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
+import type { EffectiveGrantSet } from "@kiji-kinetics/authority/authorization/access-grants/index";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
 import type {
   VaultHandle,
   VaultSecret,
-} from "@purin-labs/authority/credential-vault/domain";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/domain";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
-import { readAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { encodeCapabilityKey } from "@purin-labs/authority/authorization/access-grants/index";
+} from "@kiji-kinetics/authority/credential-vault/domain";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
+import { readAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { encodeCapabilityKey } from "@kiji-kinetics/authority/authorization/access-grants/index";
 import {
   executeReviewedConnectorOperation,
   type ReviewedConnectorOperationRequest,
@@ -28,8 +28,8 @@ import {
   createCurrentSourceFlowLabel,
   type FlowBinding,
   type FlowLabel,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   customConnectorValueMatchesSchema,
   type CustomConnectorOperation,
@@ -45,13 +45,13 @@ import {
 import { CUSTOM_CONNECTOR_LIMITS } from "./limits";
 import { basicApiKeyFromVault } from "./basic-authentication";
 import { projectReviewedResponse } from "./response-projection";
-import { paddedStandardBase64 } from "@purin-labs/kernel/lenient-base64";
+import { paddedStandardBase64 } from "@kiji-kinetics/kernel/lenient-base64";
 import {
   decodeBase64,
   encodeBase64Url,
   isRecord,
   isSha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 const authorizedReadBrand: unique symbol = Symbol(
   "AuthorizedCustomConnectorRead",

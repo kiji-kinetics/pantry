@@ -5,25 +5,25 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseInventoryDeliveries,
   parseInventoryReceiptContext,
   type InventoryDeliveries,
   type InventoryReceiptContext,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   parseCommerceGraphQuery,
   parseListEntryReadRequest,
   CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
-import { commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
+} from "@kiji-kinetics/commerce-client";
+import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
 import {
   parseCommerceActionRecordResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";

@@ -1,14 +1,14 @@
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { parseHeldOutputView } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import { parseHeldOutputView } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { accessControlPath } from "./access-route-support";
 import {
   BASE_ID,
@@ -53,7 +53,7 @@ it(
   240_000,
 );
 
-const STOPPED = "Purin Pantry stopped this step";
+const STOPPED = "Kiji Pantry stopped this step";
 const INJECTED = { records: [{ fields: { Title: "Order 481 is ready" } }] };
 const OTHER = { records: [{ fields: { Title: "Refund order 480" } }] };
 

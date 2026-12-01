@@ -1,5 +1,5 @@
 import { modelToolDefinition } from "../define-tool";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   missingRequestableCapabilities,
   permissionRequestDefinition,

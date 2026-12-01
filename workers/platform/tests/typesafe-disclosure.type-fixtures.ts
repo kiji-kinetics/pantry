@@ -1,6 +1,6 @@
-import type { TypeSafeDisclosure } from "@purin-labs/agent/typesafe/disclosure";
-import type { TypeSafeInferenceSink } from "@purin-labs/authority/policy/information-flow/types";
-import { JevRelationshipRequest } from "@purin-labs/agent/case-context-discovery/jev";
+import type { TypeSafeDisclosure } from "@kiji-kinetics/agent/typesafe/disclosure";
+import type { TypeSafeInferenceSink } from "@kiji-kinetics/authority/policy/information-flow/types";
+import { JevRelationshipRequest } from "@kiji-kinetics/agent/case-context-discovery/jev";
 
 export function rejectForgedDisclosure(
   value: TypeSafeDisclosure,

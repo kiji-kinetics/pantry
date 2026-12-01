@@ -7,8 +7,8 @@ import { expect } from "vitest";
 import {
   newConversationId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   ask,

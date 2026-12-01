@@ -3,7 +3,7 @@
 import type {
   CommerceAdminClient,
   CommerceClientError,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 /** The receipt fields of one change, in the shape of a Commerce receipt. */
 type EngineChangeReceipt = Readonly<{

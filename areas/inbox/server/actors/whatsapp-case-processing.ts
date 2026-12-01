@@ -1,19 +1,19 @@
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   turnMemoryReaderWithoutSubjects,
-} from "@purin-labs/area-brain-contract/server/memory/turn-memory";
+} from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
 import type { SqlStorage } from "@cloudflare/workers-types";
-import type { WhatsAppAgentMode } from "@purin-labs/control-api";
+import type { WhatsAppAgentMode } from "@kiji-kinetics/control-api";
 
 import {
   projectWhatsAppReplyProposal,
   requestWhatsAppCaseHandoff,
   type WhatsAppReplyAuthor,
 } from "../data/whatsapp";
-import { ensureOrganisationDefaultWorkspace } from "@purin-labs/agent/data/organisation-workspace";
-import type { Env } from "@purin-labs/kernel/env";
-import type { CaseActorStub, SessionActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { CaseActorStub, SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   newRequestId,
   parseAssignmentId,
@@ -27,32 +27,32 @@ import {
   type RequestId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { resolveOrganisationModelRoute } from "@purin-labs/agent/models/route";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   loadOrganisationPolicyOrDefaultDeny,
   type PinnedSessionPolicy,
-} from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy-snapshot";
 import {
   prepareTurnAuthority,
   prepareTurnContext,
-} from "@purin-labs/agent/context/turn-context";
-import { buildWhatsAppSupportAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/agent/context/turn-context";
+import { buildWhatsAppSupportAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   resolveActiveCaseActorAtPlacement,
   resolveActiveSessionActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   prepareTransientEmailAssignment,
   settleTransientEmailAssignment,
   type TransientEmailAssignmentInput,
-} from "@purin-labs/conversation/actors/case-walking-path";
+} from "@kiji-kinetics/conversation/actors/case-walking-path";
 import {
   recoverAbandonedAssignments,
   sessionQuiescenceProver,
-} from "@purin-labs/conversation/actors/case/abandoned-assignments";
+} from "@kiji-kinetics/conversation/actors/case/abandoned-assignments";
 import {
   deferWhatsAppTurn,
   pauseWhatsAppRuntime,
@@ -70,8 +70,8 @@ import {
 import { invalidateOpenWhatsAppProposal } from "./connector-whatsapp";
 import type { WhatsAppContentCipher } from "./whatsapp-active-content";
 import type { WhatsAppCaseMessage } from "./whatsapp-harness-tools";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 const DEFAULT_TURN_TOKEN_ALLOWANCE = 60_000;
 const TURN_MAX_WALL_MS = 3 * 60 * 1_000;
@@ -874,7 +874,7 @@ async function recordHandoff(
   input: WhatsAppCaseTurnInput,
   caseActor: Parameters<typeof settleTransientEmailAssignment>[0]["caseActor"],
   prepared: {
-    readonly assignment: import("@purin-labs/contracts").CaseAssignment;
+    readonly assignment: import("@kiji-kinetics/contracts").CaseAssignment;
     readonly startId: string;
   },
   reason: string,

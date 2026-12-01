@@ -20,7 +20,10 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { photoByNameWords, usePagePhotos } from "@purin-labs/ui/product-photos";
+import {
+  photoByNameWords,
+  usePagePhotos,
+} from "@kiji-kinetics/ui/product-photos";
 import "./workflow-catalog.css";
 
 /** A view that the Workflow catalog opens in the production workspace. */

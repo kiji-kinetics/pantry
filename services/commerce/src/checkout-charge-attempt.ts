@@ -6,7 +6,7 @@ import type {
   DutyQuoteSnapshot,
   EstimatedDeliverySnapshot,
   TaxQuoteSnapshot,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type {
   CarrierRateQuoteProvider,
@@ -27,8 +27,8 @@ import {
   taxQuoteInputDigest,
 } from "./checkout-charge-provider.ts";
 import type { CommerceDatabase } from "./database.ts";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { hasExactKeys, isNormalizedText, isRecord } from "@purin-labs/std";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { hasExactKeys, isNormalizedText, isRecord } from "@kiji-kinetics/std";
 
 type ChargeQuoteAttemptBase = Readonly<{
   attemptId: string;

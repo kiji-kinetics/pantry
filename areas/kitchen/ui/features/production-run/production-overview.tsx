@@ -1,7 +1,7 @@
 import type React from "react";
-import { assertNever } from "@purin-labs/std";
-import type { HostView } from "@purin-labs/production-simulation/execution-entry";
-import type { ApplianceTaskRisk } from "@purin-labs/production-simulation/recipes/bakery/appliance-execution";
+import { assertNever } from "@kiji-kinetics/std";
+import type { HostView } from "@kiji-kinetics/production-simulation/execution-entry";
+import type { ApplianceTaskRisk } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
 import { ProductionActivityTrace } from "./production-activity-trace";
 
 type Props = Readonly<{

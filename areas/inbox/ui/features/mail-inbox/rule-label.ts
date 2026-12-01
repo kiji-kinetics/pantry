@@ -1,5 +1,5 @@
-import type { MailRule } from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+import type { MailRule } from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 export function mailRuleLabel(rule: MailRule): string {
   switch (rule.kind) {

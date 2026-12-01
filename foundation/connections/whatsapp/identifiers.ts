@@ -1,4 +1,4 @@
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * Branded Meta identifiers. Every value here is parsed once at the provider

@@ -1,11 +1,11 @@
-import { isSideCaseProposalId } from "@purin-labs/control-api";
-import { errorMessage, isRecord, parseJsonOrNull } from "@purin-labs/std";
+import { isSideCaseProposalId } from "@kiji-kinetics/control-api";
+import { errorMessage, isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
-import { resolveActiveConnectorActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { SlackConnectorActor } from "./actors/slack-connector-rpc";
 import type { SlackSideCaseStartRefusal } from "./actors/connector-side-case";
-import type { Env } from "@purin-labs/kernel/env";
-import { errorResponse, methodNotAllowed } from "@purin-labs/kernel/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { errorResponse, methodNotAllowed } from "@kiji-kinetics/kernel/http";
 import {
   newRequestId,
   parseChannelId,
@@ -16,10 +16,10 @@ import {
   type RequestId,
   type SlackAppId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { parseSlackUserId, type SlackUserId } from "./events";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import { resolveOrClaimSlackThreadRoute } from "./organisation-routing";
 import { SLACK_SIDE_CASE_START_ACTION } from "./side-cases";
 import {
@@ -484,7 +484,7 @@ async function startSideCaseFromClick(
 const REFUSALS: Readonly<Record<SlackSideCaseStartRefusal, string>> = {
   side_case_unavailable: "The server cannot find this proposal.",
   side_case_starter_not_permitted:
-    "You cannot start this side Case. Only a member whose Slack account is linked to Purin Pantry, and who may give Sous Chef work here, can start it.",
+    "You cannot start this side Case. Only a member whose Slack account is linked to Kiji Pantry, and who may give Sous Chef work here, can start it.",
   side_case_not_permitted:
     "This side Case cannot start here. It holds information that this conversation may not receive.",
   side_case_expired:

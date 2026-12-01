@@ -1,27 +1,30 @@
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { SessionExecutionAdmission } from "../session-execution-admission";
 import { readCaseSessionAssignment } from "../actor-journal/transactions";
 import { preflightHarnessTurnLease } from "../agent-session-harness-authority";
 import { claimRunCapability } from "../agent-session-budget";
-import type { HarnessCapabilityClaimInput } from "@purin-labs/agent-tools/catalog/types";
+import type { HarnessCapabilityClaimInput } from "@kiji-kinetics/agent-tools/catalog/types";
 import {
   authorizeCapabilityUse,
   type CapabilityAuthorizationError,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   parseCapabilityKey,
   type CapabilityDefinition,
-} from "@purin-labs/authority/authorization/access-grants/capability-key";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CanonicalRunBudgetIdentity } from "./types";
 
 export async function claimCanonicalRunCapability(

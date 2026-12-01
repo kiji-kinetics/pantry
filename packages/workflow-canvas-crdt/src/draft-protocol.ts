@@ -4,8 +4,8 @@ import {
   type SyncClientMessage,
   type SyncFailureCode,
   type SyncServerMessage,
-} from "@purin-labs/collaboration";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   DRAFT_ENCODING_LIMITS,
   workflowDraftEncoding,

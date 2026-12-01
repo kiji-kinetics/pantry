@@ -5,10 +5,10 @@ import {
   type RequestId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@purin-labs/std";
-import type { CodeModeExecutionOutcome } from "@purin-labs/contracts";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
+import type { CodeModeExecutionOutcome } from "@kiji-kinetics/contracts";
 
 const EXECUTION_ID_PATTERN = /^cmx-[a-zA-Z0-9_-]{1,120}$/;
 const OPAQUE_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,191}$/;

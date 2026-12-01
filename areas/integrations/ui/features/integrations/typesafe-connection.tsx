@@ -1,15 +1,15 @@
 import React from "react";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   controlRead,
   controlSecretMutation,
   refusedBody,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   type Configuration,
   parseConfiguration,
-} from "@purin-labs/control-api/portal/typesafe-connection";
-import { Button, ConfirmInPlace } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/control-api/portal/typesafe-connection";
+import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
 
 export type TypeSafeConnectionState =
   | Readonly<{ kind: "loading" }>
@@ -116,7 +116,7 @@ export function TypeSafeConnectionPanel(props: {
                     aria-describedby="typesafe-key-help"
                   />
                   <p id="typesafe-key-help" className="field-hint">
-                    Purin Pantry encrypts your key and never shows it again.
+                    Kiji Pantry encrypts your key and never shows it again.
                     Saving runs a small test that TypeSafe bills to you. After
                     you replace a key, turn on each feature again.
                   </p>
@@ -159,7 +159,7 @@ export function TypeSafeConnectionPanel(props: {
                 <ConfirmInPlace
                   label="Disconnect TypeSafe…"
                   question="Disconnect TypeSafe?"
-                  consequence="Every feature that uses TypeSafe turns off at once, and Purin Pantry deletes the key. To use them again, save a key again."
+                  consequence="Every feature that uses TypeSafe turns off at once, and Kiji Pantry deletes the key. To use them again, save a key again."
                   confirmLabel="Disconnect TypeSafe"
                   busy={busy}
                   onConfirm={runMutation.bind(

@@ -8,8 +8,8 @@
 // move without an approval, no duplicate move, and each uncertain outcome
 // stops the next dispatch with one visible hold that a person settles.
 import { expect, it } from "vitest";
-import type { CobotTask } from "@purin-labs/control-api";
-import type { BakeRunRead } from "@purin-labs/kitchen-control-api";
+import type { CobotTask } from "@kiji-kinetics/control-api";
+import type { BakeRunRead } from "@kiji-kinetics/kitchen-control-api";
 
 import {
   DEVICES,

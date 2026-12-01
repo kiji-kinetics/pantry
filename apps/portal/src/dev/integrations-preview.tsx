@@ -26,7 +26,7 @@
  * mailbox's own view. A mailbox that is off shows Turn on: `&setup=new` for
  * a workspace with no agent, `&setup=model` for a reviewed model whose
  * terms nobody accepted yet (the checkbox above Turn on; a mailbox that is
- * on shows Continue), `&setup=unreviewed` for a model that Purin has not
+ * on shows Continue), `&setup=unreviewed` for a model that Kiji has not
  * reviewed for email (Turn on waits), and `&setup=failed` for a setup that
  * cannot be read.
  *
@@ -39,37 +39,37 @@
  * An approved Slack window adds the Slack workspace and its channels to the
  * reads that follow; `&setup=1` shows the setup steps that start it.
  */
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useSearchParams } from "react-router";
 import { Toaster } from "sonner";
 
-import "@purin-labs/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { installClaudeConnectionPreview } from "./claude-connection-preview";
 import { installVaultIntegrationPreview } from "./vault-integration-preview";
 import { installCustomConnectorPreview } from "./custom-connector-preview";
 import {
   MutationLedger,
   type MutationProvider,
-} from "@purin-labs/control/portal/mutation-state";
+} from "@kiji-kinetics/control/portal/mutation-state";
 import type {
   AgentMailboxView,
   EmailReplyPreviewResult,
   EmailReplyQueueItem,
-} from "@purin-labs/control-api/portal/agent-mailbox";
-import { IntegrationsPage } from "@purin-labs/area-integrations/ui/features/integrations/integrations-page";
-import { PAYMENT_ACCOUNT_SETUP_PARTS } from "@purin-labs/area-commerce/ui/features/payment-accounts/setup-parts";
+} from "@kiji-kinetics/control-api/portal/agent-mailbox";
+import { IntegrationsPage } from "@kiji-kinetics/area-integrations/ui/features/integrations/integrations-page";
+import { PAYMENT_ACCOUNT_SETUP_PARTS } from "@kiji-kinetics/area-commerce/ui/features/payment-accounts/setup-parts";
 import {
   IntegrationsRoute,
   MailboxSettingsRoute,
-} from "@purin-labs/area-integrations/ui/features/integrations/settings-routes";
+} from "@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes";
 import type {
   IntegrationAccount,
   OrganisationInferenceSelection,
   SupportDiagnostics,
-} from "@purin-labs/control-api/portal/settings";
-import { parseInferenceSelection } from "@purin-labs/control-api/portal/inference";
+} from "@kiji-kinetics/control-api/portal/settings";
+import { parseInferenceSelection } from "@kiji-kinetics/control-api/portal/inference";
 import type {
   IntegrationsCommand,
   IntegrationsCommandResult,
@@ -80,15 +80,15 @@ import type {
   IntegrationsRouteTransport,
   SettingsMutationFeedback,
   WhatsAppPanelActions,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type {
   MailboxModelReview,
   MailboxSetupAgent,
   MailboxSetupAgentChoice,
   MailboxSetupPlan,
-} from "@purin-labs/control-api";
-import type { WhatsAppAccountView } from "@purin-labs/control-api/portal/whatsapp";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import type { WhatsAppAccountView } from "@kiji-kinetics/control-api/portal/whatsapp";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Scenario =
   | "empty"
@@ -510,7 +510,7 @@ async function previewMailboxSetup(
   };
 }
 
-/** Purin's review of the paid route's default model, as the setup names it. */
+/** Kiji's review of the paid route's default model, as the setup names it. */
 const PREVIEW_MODEL_REVIEW: MailboxModelReview = {
   keySource: "platform",
   provider: "openai-compatible",
@@ -701,7 +701,7 @@ function scenarioFeedback(
     message:
       provider === "whatsapp"
         ? "Meta sent you back without finishing the connection. Nothing was changed. Try again, and contact support if it keeps happening."
-        : "This integration is unavailable. Ask your Purin Pantry administrator to configure it, then try again.",
+        : "This integration is unavailable. Ask your Kiji Pantry administrator to configure it, then try again.",
   };
 }
 
@@ -1462,7 +1462,7 @@ function ProviderWindow(props: { readonly provider: string }): React.ReactNode {
         Approve
       </button>
       <button type="button" onClick={returnThroughPortalPath}>
-        Back to Purin Pantry
+        Back to Kiji Pantry
       </button>
       <button type="button" onClick={closeProviderWindow}>
         Close this window

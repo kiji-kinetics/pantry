@@ -2,11 +2,11 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { SLACK_PERMISSION_RESUME_TEXT } from "@purin-labs/surface-slack/server/actors/connector-slack-case-work";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { SLACK_PERMISSION_RESUME_TEXT } from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { revokeProductRead } from "./access-route-support";
 import { lastCalledTool } from "./chat-permission-support";
 import { commerceHeaders } from "./commerce-support";
@@ -345,7 +345,7 @@ async function replyToModel(
     case 8: {
       // The denied read asked for the grant; it does not report missing data.
       const output = requireLastToolOutput(body);
-      expect(output).toContain("Purin Pantry posted a card");
+      expect(output).toContain("Kiji Pantry posted a card");
       expect(output).not.toContain("Commerce read denied");
       return openRouterText(ANSWERS.askedRead, "read_permission_asked");
     }

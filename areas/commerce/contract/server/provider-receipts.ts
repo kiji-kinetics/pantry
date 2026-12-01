@@ -3,14 +3,14 @@ import {
   type CommerceProviderReceipt,
   type CommerceProviderResource,
   type CommerceShopifyProviderReceipt,
-} from "@purin-labs/control-api";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/control-api";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   hasExactKeys,
   isRecord,
   isSha256Hex,
   positiveIntegerOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 // The receipt that a commerce provider returns for one governed action. The
 // action ledger keeps it as the provider result, and a relocation admin

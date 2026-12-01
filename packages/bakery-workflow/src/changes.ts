@@ -1,11 +1,11 @@
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   draftNodeId,
   type DraftChangeSet,
   type DraftEdge,
   type DraftNode,
   type DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft-shape";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft-shape";
 import {
   draftSeed,
   edgeKey,

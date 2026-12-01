@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   CHECKOUT_ORIGIN,
-  PURIN_PAGE,
+  KIJI_PAGE,
   SITE,
   STRANGER,
   notifyKomoju,
@@ -129,11 +129,11 @@ export async function openShop(
     const request = route.request();
     const url = new URL(request.url());
     switch (url.origin) {
-      case PURIN_PAGE:
+      case KIJI_PAGE:
       case SITE:
       case STRANGER: {
         if (
-          url.origin === PURIN_PAGE &&
+          url.origin === KIJI_PAGE &&
           /^\/(?:v1|store|assets|products)\//u.test(url.pathname)
         )
           return storefrontAnswer(route, url);
@@ -184,7 +184,7 @@ export async function openShop(
     }
   });
 
-  /** Purin's storefront, whose Worker sends `/v1` to the engine. */
+  /** Kiji's storefront, whose Worker sends `/v1` to the engine. */
   function storefrontAnswer(route: Route, url: URL) {
     if (url.pathname.startsWith("/v1/")) return engineAnswer(route, url);
     const asset = url.pathname.startsWith("/assets/");

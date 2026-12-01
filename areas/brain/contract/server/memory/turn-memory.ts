@@ -9,4 +9,4 @@ export type ShownMemoryRevision = Readonly<{
 export {
   readNoTurnMemory,
   turnMemoryReaderWithoutSubjects,
-} from "@purin-labs/agent/context/assembly/index";
+} from "@kiji-kinetics/agent/context/assembly/index";

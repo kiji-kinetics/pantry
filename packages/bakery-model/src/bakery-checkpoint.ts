@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * The engine writes each checkpoint in one envelope (Refactor 16, step 6D):

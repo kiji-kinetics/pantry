@@ -1,6 +1,6 @@
-// Builds the Purin cat mark from its traced curves.
+// Builds the Kiji cat mark from its traced curves.
 //
-//   node scripts/brand/build-purin-logo.mjs [--mark cat] [--out <folder>] [--no-png]
+//   node scripts/brand/build-kiji-logo.mjs [--mark cat] [--out <folder>] [--no-png]
 //
 // --mark cat     leaves the pudding out (Plan 100, decision N4). The brand files
 //                go to docs/brand/kiji-mark, so the folder of the mark with the
@@ -10,15 +10,15 @@
 // Reads   docs/brand/purin-logo/paths.json   (from scripts/brand/trace-purin-logo.py)
 // Writes  docs/brand/purin-logo/*.svg                  the mark and the app icon, static and animated
 //         docs/brand/purin-logo/icon-pack/*            favicons, app icons and PNG marks
-//         foundation/ui/purin-mark-paths.ts       the curves for the PurinMark component
-//         foundation/ui/purin-mark.css            the motion for the PurinMark component
-//         areas/integrations/server/control/routes/integrations/purin-icon.ts
+//         foundation/ui/kiji-mark-paths.ts       the curves for the KijiMark component
+//         foundation/ui/kiji-mark.css            the motion for the KijiMark component
+//         areas/integrations/server/control/routes/integrations/kiji-icon.ts
 //                                                      the icon for the pages that the Worker serves
 //         apps/portal/public/brand/favicon.*, apple-touch-icon.png
 //                                                      the Portal's browser tab and home screen icons
 //         apps/docs/src/public/brand/*                 the same icons, and the mark and the icon
 //                                                      for the docs site's logo and footer
-//         with --mark cat: foundation/ui/purin-mark-mono-path.ts, the cat in one colour
+//         with --mark cat: foundation/ui/kiji-mark-mono-path.ts, the cat in one colour
 //                                                      (trace-purin-wordmark.py makes the mono
 //                                                      mark with the pudding)
 //
@@ -36,7 +36,7 @@ import { writeIconPack } from "./icon-pack.mjs";
 
 const { values: flags } = parseArgs({
   options: {
-    mark: { type: "string", default: "cat-and-pudding" },
+    mark: { type: "string", default: "cat" },
     out: { type: "string" },
     "no-png": { type: "boolean", default: false },
   },
@@ -96,14 +96,14 @@ const portalBrandDir = path.join(outRoot, "apps/portal/public/brand");
 const docsBrandDir = path.join(outRoot, "apps/docs/src/public/brand");
 const workerIconFile = path.join(
   outRoot,
-  "areas/integrations/server/control/routes/integrations/purin-icon.ts",
+  "areas/integrations/server/control/routes/integrations/kiji-icon.ts",
 );
 if (!withPng && !existsSync(path.join(packDir, "favicon.ico")))
   throw new Error(
     `${packDir} has no PNG and ICO files to keep. Run without --no-png.`,
   );
 
-// The cat alone has empty pudding curves, so the PurinMark component draws no
+// The cat alone has empty pudding curves, so the KijiMark component draws no
 // pudding and cuts no gap.
 const PATHS = {
   cat: traced.cat,
@@ -290,7 +290,7 @@ function artwork(id, animated) {
 }
 
 const svg = (viewBox, inner) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><title>Purin</title>${inner}</svg>\n`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><title>Kiji</title>${inner}</svg>\n`;
 const tileTransform = (scale) =>
   `translate(${BOX / 2} ${BOX / 2}) scale(${round(scale * MARK.grow)}) translate(${-MARK.centre[0]} ${-MARK.centre[1]})`;
 const mark = (id, animated = false) => svg(MARK.viewBox, artwork(id, animated));
@@ -312,21 +312,21 @@ async function save(file, data) {
 
 /* ---------- SVG files ---------- */
 const sources = {
-  mark: mark("purin"),
-  icon: tile("purin", TILE_SCALE.icon),
-  favicon: tile("purin", TILE_SCALE.favicon),
-  touch: tile("purin", TILE_SCALE.touch, { radius: 0 }),
-  maskable: tile("purin", TILE_SCALE.maskable, { radius: 0 }),
+  mark: mark("kiji"),
+  icon: tile("kiji", TILE_SCALE.icon),
+  favicon: tile("kiji", TILE_SCALE.favicon),
+  touch: tile("kiji", TILE_SCALE.touch, { radius: 0 }),
+  maskable: tile("kiji", TILE_SCALE.maskable, { radius: 0 }),
 };
-await save(path.join(logoDir, "purin-mark.svg"), sources.mark);
+await save(path.join(logoDir, "kiji-mark.svg"), sources.mark);
 await save(
-  path.join(logoDir, "purin-mark-animated.svg"),
-  mark("purin-live", true),
+  path.join(logoDir, "kiji-mark-animated.svg"),
+  mark("kiji-live", true),
 );
-await save(path.join(logoDir, "purin-icon.svg"), sources.icon);
+await save(path.join(logoDir, "kiji-icon.svg"), sources.icon);
 await save(
-  path.join(logoDir, "purin-icon-animated.svg"),
-  tile("purin-live", TILE_SCALE.icon, { animated: true }),
+  path.join(logoDir, "kiji-icon-animated.svg"),
+  tile("kiji-live", TILE_SCALE.icon, { animated: true }),
 );
 
 /* ---------- icon pack ---------- */
@@ -334,7 +334,7 @@ await save(
 if (withPng) await rm(packDir, { recursive: true, force: true });
 await writeIconPack({
   packDir,
-  name: "Purin",
+  name: "Kiji",
   sources,
   ground: COLOURS.cream,
   box: BOX,
@@ -356,8 +356,8 @@ const siteCopies = [
     dir: docsBrandDir,
     files: [
       ...tabIcons,
-      path.join(logoDir, "purin-mark.svg"),
-      path.join(logoDir, "purin-icon.svg"),
+      path.join(logoDir, "kiji-mark.svg"),
+      path.join(logoDir, "kiji-icon.svg"),
     ],
   },
 ];
@@ -372,12 +372,12 @@ for (const { dir, files } of siteCopies) {
 
 /* ---------- Portal component data ---------- */
 const generated =
-  "Generated by scripts/brand/build-purin-logo.mjs. Do not edit: change the script, then run it" +
+  "Generated by scripts/brand/build-kiji-logo.mjs. Do not edit: change the script, then run it" +
   (MARK.pudding ? "." : ` with --mark ${flags.mark}.`);
 const data = `// ${generated}
 
-/** The traced curves of the Purin cat mark, in a 1024 box. */
-export const PURIN_MARK = ${JSON.stringify(
+/** The traced curves of the Kiji cat mark, in a 1024 box. */
+export const KIJI_MARK = ${JSON.stringify(
   {
     markViewBox: MARK.viewBox,
     iconViewBox: `0 0 ${BOX} ${BOX}`,
@@ -395,8 +395,8 @@ export const PURIN_MARK = ${JSON.stringify(
   2,
 )} as const;
 `;
-const partClass = (part) => `.purin-mark-${part}`;
-const movingClass = (part) => `.purin-mark[data-animated] ${partClass(part)}`;
+const partClass = (part) => `.kiji-mark-${part}`;
+const movingClass = (part) => `.kiji-mark[data-animated] ${partClass(part)}`;
 const notes = {
   cat: MARK.pudding
     ? "The cat sways. Each time it turns round, the pudding jiggles."
@@ -405,27 +405,27 @@ const notes = {
 };
 const movingRule = (part) =>
   (notes[part] ? `/* ${notes[part]} */\n` : "") +
-  `${movingClass(part)} { animation: ${animation("purin-mark", part)}; }`;
+  `${movingClass(part)} { animation: ${animation("kiji-mark", part)}; }`;
 const css = `/* ${generated} */
 
 ${MOVING.map(partClass).join(", ")} { transform-origin: 0 0; }
 
 ${MOVING.map(movingRule).join("\n\n")}
 
-${keyframes("purin-mark")}
+${keyframes("kiji-mark")}
 
 @media (prefers-reduced-motion: reduce) {
   ${MOVING.map(movingClass).join(", ")} { animation: none; }
 }
 `;
 const options =
-  (await prettier.resolveConfig(path.join(uiDir, "purin-mark.css"))) ?? {};
+  (await prettier.resolveConfig(path.join(uiDir, "kiji-mark.css"))) ?? {};
 await save(
-  path.join(uiDir, "purin-mark-paths.ts"),
+  path.join(uiDir, "kiji-mark-paths.ts"),
   await prettier.format(data, { ...options, parser: "typescript" }),
 );
 await save(
-  path.join(uiDir, "purin-mark.css"),
+  path.join(uiDir, "kiji-mark.css"),
   await prettier.format(css, { ...options, parser: "css" }),
 );
 
@@ -442,14 +442,14 @@ if (!MARK.pudding) {
   ];
   const mono = { viewBox: box.join(" "), path: PATHS.cat + PATHS.face };
   await save(
-    path.join(logoDir, "purin-mark-mono.svg"),
-    `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Purin" width="${box[2]}" height="${box[3]}" viewBox="${mono.viewBox}">` +
+    path.join(logoDir, "kiji-mark-mono.svg"),
+    `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kiji" width="${box[2]}" height="${box[3]}" viewBox="${mono.viewBox}">` +
       `<path fill="currentColor" fill-rule="evenodd" d="${mono.path}"/></svg>\n`,
   );
   await save(
-    path.join(uiDir, "purin-mark-mono-path.ts"),
+    path.join(uiDir, "kiji-mark-mono-path.ts"),
     await prettier.format(
-      `// ${generated}\nexport const PURIN_MARK_MONO = ${JSON.stringify(mono)} as const;\n`,
+      `// ${generated}\nexport const KIJI_MARK_MONO = ${JSON.stringify(mono)} as const;\n`,
       { ...options, parser: "typescript" },
     ),
   );
@@ -461,9 +461,9 @@ if (!MARK.pudding) {
 // on a dark page.
 const workerIcon = `// ${generated}
 
-/** The Purin icon: the cat mark on its cream tile, for a page that the Worker serves. */
-export const PURIN_ICON = ${JSON.stringify(
-  { viewBox: TILE_VIEW_BOX, body: tileBody("purin", TILE_SCALE.icon) },
+/** The Kiji icon: the cat mark on its cream tile, for a page that the Worker serves. */
+export const KIJI_ICON = ${JSON.stringify(
+  { viewBox: TILE_VIEW_BOX, body: tileBody("kiji", TILE_SCALE.icon) },
   null,
   2,
 )} as const;

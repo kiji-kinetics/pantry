@@ -1,10 +1,10 @@
-import { HUMAN_CELL_TRANSFER } from "@purin-labs/production-simulation/recipes/bakery/human-cell-transfer";
+import { HUMAN_CELL_TRANSFER } from "@kiji-kinetics/production-simulation/recipes/bakery/human-cell-transfer";
 import { sameScenarioCopy } from "./workspace-commands.ts";
 import { sameDefinition } from "./production-scenario-api.ts";
 import { acceptedProductionResults } from "./production-draft.ts";
-import { summarizeRun } from "@purin-labs/production-simulation/simulator/run-comparison";
-import type { BakeryRunComparison } from "@purin-labs/bakery-model/bakery-surface";
-import { NO_FAULTS } from "@purin-labs/production-simulation/recipes/bakery/run-faults";
+import { summarizeRun } from "@kiji-kinetics/production-simulation/simulator/run-comparison";
+import type { BakeryRunComparison } from "@kiji-kinetics/bakery-model/bakery-surface";
+import { NO_FAULTS } from "@kiji-kinetics/production-simulation/recipes/bakery/run-faults";
 import { playbackAvailable } from "./playback-actions.ts";
 import { canPrepareWorkcell } from "./workcell-preparation.ts";
 import { rackOffset, type RackLayoutReview } from "./rack-layout.ts";
@@ -13,7 +13,7 @@ import type {
   BakeryScenarioSaveInspection,
   BakerySurfaceRackLayout,
   BakerySurfaceTrayLayout,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   layoutTray,
   pendingOperationContext,
@@ -25,7 +25,7 @@ import type {
   PlannedProductionWorkcell,
   ProductionWorkcell,
   ProductionWorkcells,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type {
   ProductionReady,
   ProductionSession,
@@ -34,11 +34,11 @@ import { productionDraftSource } from "./production-draft.ts";
 import type {
   ProductionAssignment,
   ProductionManualTask,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import {
   type CellId,
   resourceInstance,
-} from "@purin-labs/production-simulation/recipes/bakery/workcell-instances";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import type {
   RejectedBakerySurfaceCommandResultV1,
   BakerySurfaceCommandV1,
@@ -59,26 +59,26 @@ import type {
   BakerySurfaceSummary,
   BakerySurfaceTaskDetail,
   BakeryRecordingAcceptanceReference,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import { currentRecordingAcceptanceReference } from "./recording-acceptance.ts";
 import type {
   PhysicsReplay,
   PhysicsRequest,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   physicsResources,
   physicsTasks,
-} from "@purin-labs/production-simulation/recipes/bakery/physics-playback";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import {
   recordingHasDoor,
   type RecordingDocument,
-} from "@purin-labs/production-simulation/simulator/playback-state";
-import { fields, type Settings } from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
+import { fields, type Settings } from "@kiji-kinetics/bakery-model/bakery";
 import {
   metrics,
   type Run,
   type BakeryTask,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
   activeRun,
   canReplaceProduction,
@@ -89,15 +89,15 @@ import {
 import {
   selectionContext,
   type Selection,
-} from "@purin-labs/production-simulation/simulator/selection";
+} from "@kiji-kinetics/production-simulation/simulator/selection";
 import {
   verifyStoredWorkspaceRun,
   type PreparedWorkspaceRun,
 } from "./workspace-runs-api.ts";
 import { workspaceRunReviewSummary } from "./workspace-run-review.ts";
 import { canOpenWorkspaceRun, shiftProcedure } from "./simulator-state.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, sha256Hex } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import type {
   BakeryWorkspaceRead,
   ProductionDraftView,

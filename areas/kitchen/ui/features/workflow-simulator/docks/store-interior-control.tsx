@@ -21,7 +21,7 @@ import {
   type WallHeightMode,
   type WallMaterialId,
 } from "../store-interior-design";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
+import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
 
 function Swatch(props: Readonly<{ hex: string }>): React.ReactNode {
   return (

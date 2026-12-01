@@ -1,6 +1,6 @@
 import type { CapabilityMode } from "./CapabilityMode";
 import type { CapabilityPolicyProvenance } from "./CapabilityPolicyProvenance";
-import type { OrganisationId } from "@purin-labs/contract-schema";
+import type { OrganisationId } from "@kiji-kinetics/contract-schema";
 
 export type OrganisationCapabilityPolicy = {
   organisationId: OrganisationId;

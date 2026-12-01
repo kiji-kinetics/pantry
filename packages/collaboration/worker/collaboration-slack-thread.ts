@@ -1,17 +1,17 @@
-import type { CaseBinding } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
+import type { CaseBinding } from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   parseIntegrationAccountId,
   type CaseId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * The Slack channels of the Organisation that a draft thread link can name

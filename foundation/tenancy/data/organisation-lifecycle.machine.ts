@@ -1,4 +1,4 @@
-import type { MachineDefinition } from "@purin-labs/std/state-machine";
+import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
 /** How long an archived Organisation waits for its purge. */
 export const ARCHIVE_PURGE_DELAY_MS = 30 * 24 * 60 * 60 * 1_000;

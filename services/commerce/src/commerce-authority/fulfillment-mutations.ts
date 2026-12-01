@@ -37,8 +37,8 @@ import {
   type CommerceFulfillmentV1,
   type CommerceShipmentLabelAttemptV1,
   parseShipment,
-} from "@purin-labs/commerce-client";
-import { type ShipmentLabelRateSnapshot } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import { type ShipmentLabelRateSnapshot } from "@kiji-kinetics/commerce-contracts";
 import {
   commandDigest,
   type CommerceMutation,

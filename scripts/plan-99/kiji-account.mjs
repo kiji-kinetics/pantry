@@ -75,7 +75,7 @@ const PROFILES = [
   ],
   ["services/commerce/wrangler.jsonc", "pantry-commerce"],
   ["apps/docs/wrangler.jsonc", "pantry-docs"],
-  ["apps/storefront/wrangler.jsonc", "purin-shop"],
+  ["apps/storefront/wrangler.jsonc", "kiji-shop"],
 ];
 
 /** The ids of the source account that the profiles name until `write-ids`. */

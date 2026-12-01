@@ -1,7 +1,7 @@
 import type { FrameSamplingOutcome } from "./media-inspect.ts";
 import type { WorkspaceExecutorInspectionOperation } from "./workspace-executor.ts";
-import type { ContractDecodeResult } from "@purin-labs/contract-schema";
-import type { Variant } from "@purin-labs/type-utils";
+import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 declare const decodedFrames: Variant<FrameSamplingOutcome, "sampled">;
 declare const sourceSha256: string;

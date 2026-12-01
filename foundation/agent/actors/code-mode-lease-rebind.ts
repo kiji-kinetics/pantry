@@ -1,7 +1,7 @@
-import type { StrictUnion } from "@purin-labs/type-utils";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type {
   CodeModeLeaseBinding,
   CodeModeLeaseRebindInput,

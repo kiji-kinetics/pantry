@@ -1,4 +1,4 @@
-import type { GatewaySlackRoute } from "@purin-labs/surface-slack/server/gateway-routing/slack";
+import type { GatewaySlackRoute } from "@kiji-kinetics/surface-slack/server/gateway-routing/slack";
 
 type GatewayStaticRoute =
   | Readonly<{ kind: "health" }>

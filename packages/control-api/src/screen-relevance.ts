@@ -1,5 +1,5 @@
 import { Type, type Static } from "typebox";
-import { recordParser, textLimit } from "@purin-labs/contract-schema";
+import { recordParser, textLimit } from "@kiji-kinetics/contract-schema";
 import {
   surfaceObservationSchema,
   type SurfaceObservationV2,

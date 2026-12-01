@@ -2,13 +2,13 @@
 
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 import {
   parseCommerceGraphQuery,
   parseEntityPlaneObservation,
   parseEntityPlanePublishedResourceMetadataResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   applyAgentOperation,
@@ -16,24 +16,24 @@ import {
   readAgentOperations,
   type AgentOperationCommand,
   type SavedSelectorCueResolverInput,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   readCaseAssignmentPin,
   recordCaseAssignmentPin,
-} from "@purin-labs/agent/data/agent-operations/case-assignment-pins";
-import { resolveCueAutomation } from "@purin-labs/agent/data/agent-operations/automation";
-import { submitAgentConfigurationProposal } from "@purin-labs/agent/data/agent-operations/proposals";
-import { createCommerceEntityPlaneCueEvents } from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/agent/data/agent-operations/case-assignment-pins";
+import { resolveCueAutomation } from "@kiji-kinetics/agent/data/agent-operations/automation";
+import { submitAgentConfigurationProposal } from "@kiji-kinetics/agent/data/agent-operations/proposals";
+import { createCommerceEntityPlaneCueEvents } from "@kiji-kinetics/agent/cues/engine";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   createAgentOperationsDatabase,
   proposalFixtureAuthority,
 } from "./agent-operations-database";
 import { requireOrganisationId } from "./test-ids";
-import { parseAgentOperationForm } from "@purin-labs/commerce-control-api/portal/agent-operations";
+import { parseAgentOperationForm } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 
 const ORGANISATION = requireOrganisationId("organisation_plan16_operations");
 

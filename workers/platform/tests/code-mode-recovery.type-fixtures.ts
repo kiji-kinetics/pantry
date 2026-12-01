@@ -1,20 +1,20 @@
-import type { CodeModeLeaseBinding } from "@purin-labs/agent/actors/code-mode-budget";
-import type { CodeModeExecutionAuthority } from "@purin-labs/agent/actors/code-mode-execution-record";
+import type { CodeModeLeaseBinding } from "@kiji-kinetics/agent/actors/code-mode-budget";
+import type { CodeModeExecutionAuthority } from "@kiji-kinetics/agent/actors/code-mode-execution-record";
 import type {
   ConfirmedCodeModeLeaseRebind,
   PreparedCodeModeLeaseRebind,
-} from "@purin-labs/agent/actors/code-mode-lease-rebind";
+} from "@kiji-kinetics/agent/actors/code-mode-lease-rebind";
 import type {
   CodeModeRecovery,
   RecoverableCodeModeExecution,
-} from "@purin-labs/agent/actors/code-mode-recovery";
+} from "@kiji-kinetics/agent/actors/code-mode-recovery";
 import type {
   CodeModeExecutionRelease,
   markCodeModeExecutionReleased,
-} from "@purin-labs/agent/actors/code-mode-execution-release";
-import type { HarnessCodeModeAdmittedExecution } from "@purin-labs/agent-tools/catalog/types";
-import type { CodeModeReceipt } from "@purin-labs/agent/actors/pi-durable-code-receipt";
-import type { PiRecoveryLeaseRebind } from "@purin-labs/agent/actors/pi-durable-recovery";
+} from "@kiji-kinetics/agent/actors/code-mode-execution-release";
+import type { HarnessCodeModeAdmittedExecution } from "@kiji-kinetics/agent-tools/catalog/types";
+import type { CodeModeReceipt } from "@kiji-kinetics/agent/actors/pi-durable-code-receipt";
+import type { PiRecoveryLeaseRebind } from "@kiji-kinetics/agent/actors/pi-durable-recovery";
 
 declare const binding: CodeModeLeaseBinding;
 declare const intended: CodeModeLeaseBinding;

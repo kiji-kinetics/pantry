@@ -1,28 +1,28 @@
-import { parseSlackDrafts } from "@purin-labs/control-api/portal/slack-drafts";
-import { parseConfigurationDrafts } from "@purin-labs/control-api/portal/configuration-drafts";
-import type { ChatPermissionDecision } from "@purin-labs/control-api";
-import type { ChatInputMode, SurfaceObservationV2 } from "@purin-labs/control-api";
+import { parseSlackDrafts } from "@kiji-kinetics/control-api/portal/slack-drafts";
+import { parseConfigurationDrafts } from "@kiji-kinetics/control-api/portal/configuration-drafts";
+import type { ChatPermissionDecision } from "@kiji-kinetics/control-api";
+import type { ChatInputMode, SurfaceObservationV2 } from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
   controlRead,
   controlUpload,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
-import { isConversationId } from "@purin-labs/control-api";
-import type { ConversationId, ProjectId } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control/portal/control-client";
+import { isConversationId } from "@kiji-kinetics/control-api";
+import type { ConversationId, ProjectId } from "@kiji-kinetics/control-api";
 import {
   parseChatSideCaseSource,
   parseChatSideCaseViews,
   type ChatSideCaseSource,
   type ChatSideCaseView,
-} from "@purin-labs/control-api";
-import { parseProjectDirectory, parseProjectContent, type ProjectReference, parseProjectCaseEntries, parseProjectCatalogue, type ChatDirectoryCommand, type ProjectCaseEntry, type ProjectCommand } from "@purin-labs/control-api";
-import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
-import { parseEmailReviewQueue } from "@purin-labs/control-api/portal/email-review";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
-import type { ChatEffort } from "@purin-labs/control-api";
-import { type Chat, type ChatConversationSummary, type ChatPageData, type ChatWork, parseChat, parseChatModelOptions, parseChatSummary, parseChatWork, parseDerivedThreads, parsePendingChatDeletions, parsePinnedConversations } from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/control-api";
+import { parseProjectDirectory, parseProjectContent, type ProjectReference, parseProjectCaseEntries, parseProjectCatalogue, type ChatDirectoryCommand, type ProjectCaseEntry, type ProjectCommand } from "@kiji-kinetics/control-api";
+import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
+import { parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
+import type { ChatEffort } from "@kiji-kinetics/control-api";
+import { type Chat, type ChatConversationSummary, type ChatPageData, type ChatWork, parseChat, parseChatModelOptions, parseChatSummary, parseChatWork, parseDerivedThreads, parsePendingChatDeletions, parsePinnedConversations } from "@kiji-kinetics/control-api/portal/chat";
 
 declare const document: Readonly<{ cookie: string }>;
 

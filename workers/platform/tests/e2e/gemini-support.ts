@@ -1,5 +1,5 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { MODEL_EXIT_EGRESS_HEADER } from "./model-exit-network";
 import { network } from "./network";

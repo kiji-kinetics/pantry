@@ -7,10 +7,10 @@ import {
   SCREEN_RELEVANCE_PAUSE_MS,
   type ScreenRelevanceChoice,
   type ScreenRelevanceView,
-} from "@purin-labs/control-api";
-import { controlMutation } from "@purin-labs/control/portal/control-client";
-import { captureSurfaceObservation } from "@purin-labs/ui/features/surface-observation";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import { controlMutation } from "@kiji-kinetics/control/portal/control-client";
+import { captureSurfaceObservation } from "@kiji-kinetics/ui/features/surface-observation";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 // The chat routes, without an import of `./api`, which imports this module.
 function chatPath(organisationId: string): string {

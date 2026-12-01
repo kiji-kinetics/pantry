@@ -2,13 +2,13 @@ import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
   OrganisationStatement,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, vi, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { network } from "./network";
 import {
   installSlackActorFixture,
@@ -20,59 +20,59 @@ import {
 import {
   parseSessionId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   registerEmailMailboxAccount,
   assignAgentMailbox,
   publishMailboxIngressPolicy,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import {
   registerEmailSenderAccount,
   registerOperationalEmailContact,
-} from "@purin-labs/area-inbox/server/data/email-operational";
+} from "@kiji-kinetics/area-inbox/server/data/email-operational";
 import {
   activateEmailRuntime,
   claimDueEmailEvaluation,
   completeEmailEvaluation,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
 import {
   integrationAccountReference,
   type IntegrationAccountReference,
-} from "@purin-labs/authority/access-control/integration-discovery";
-import { GMAIL_FULL_MAILBOX_SCOPES } from "@purin-labs/connections/mail/gmail-authorization";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/authority/access-control/integration-discovery";
+import { GMAIL_FULL_MAILBOX_SCOPES } from "@kiji-kinetics/connections/mail/gmail-authorization";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 import {
   applyAgentOperation,
   type AgentOperationCommand,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   requireActiveOrganisationActor,
   resolveActiveSessionActor,
   resolveActiveConnectorActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   EMAIL_SELF_TEST_SUBJECT,
   EMAIL_SELF_TEST_BODY,
   resolveEmailProposalRecipient,
-} from "@purin-labs/area-inbox/server/data/email-self-test";
+} from "@kiji-kinetics/area-inbox/server/data/email-self-test";
 import { selfTestCount } from "./gmail-mailbox-support";
 
 const TOKEN = "mail-session-origin-fixture-token";

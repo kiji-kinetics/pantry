@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { CanonicalAction } from "@purin-labs/contracts";
+import type { CanonicalAction } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,14 +9,14 @@ import {
   matchGeneratedActionRoute,
   parseGeneratedActionCall,
   type GeneratedShopifyActionCall,
-} from "@purin-labs/authority/generated/action-registry";
-import { parseSessionId, parseOrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/authority/generated/action-registry";
+import { parseSessionId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   executeShopifyAction,
   materializeShopifyWriteCredential,
   reconcileShopifyOrderCancellation,
   type ShopifyWriteCredential,
-} from "@purin-labs/area-integrations/shopify/action-execution";
+} from "@kiji-kinetics/area-integrations/shopify/action-execution";
 
 describe("Shopify typed action execution", function shopifyExecutionSuite() {
   it("accepts only the generated order-cancel argument shape", function parsesTypedCall() {

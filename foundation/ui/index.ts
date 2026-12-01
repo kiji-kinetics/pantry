@@ -59,7 +59,7 @@ export {
 export { PageTabs, type PageTab } from "./page-tabs";
 export { ViewTabs, type ViewTab } from "./view-tabs";
 export { PantryMark } from "./pantry-mark";
-export { PurinIcon, PurinMark, type PurinMarkProps } from "./purin-mark";
+export { KijiIcon, KijiMark, type KijiMarkProps } from "./kiji-mark";
 export { Popover } from "./popover";
 export { Select } from "./select";
 export { GrainField } from "./grain-field";

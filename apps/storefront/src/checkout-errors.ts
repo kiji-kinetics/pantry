@@ -1,5 +1,5 @@
 // What the buyer reads when the commerce engine refuses a checkout step.
-import type { CommerceClientError } from "@purin-labs/commerce-client";
+import type { CommerceClientError } from "@kiji-kinetics/commerce-client";
 
 export type CafeLanguage = "en" | "ja";
 

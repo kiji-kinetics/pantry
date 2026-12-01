@@ -6,7 +6,7 @@ import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
   PositiveInteger,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import { commercePaymentMethodSchema } from "./payment-bindings.ts";
 import {

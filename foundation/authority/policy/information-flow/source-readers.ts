@@ -1,7 +1,7 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 
 import type { ContextVisibility } from "../../authorization/access-grants/types";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 export function sourceReaderForAuthority(
   authority: RequestAuthority,
 ): ContextVisibility {

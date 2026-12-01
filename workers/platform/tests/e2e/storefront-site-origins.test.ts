@@ -6,7 +6,7 @@
 // from a browser.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { CAFE_STOREFRONT_ID } from "@purin-labs/area-cafe-contract/server/menu-publication";
+import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
 import {
   commerceRequest,

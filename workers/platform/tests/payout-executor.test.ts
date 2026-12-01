@@ -8,7 +8,7 @@ import {
   type SupplierPayoutPlanValidator,
   type PayoutProviderOutcome,
   type SupplierPayoutProvider,
-} from "@purin-labs/area-commerce/server/payouts/executor";
+} from "@kiji-kinetics/area-commerce/server/payouts/executor";
 
 const PLAN = wisePayoutPlan("organisation_1");
 const DIGEST = PLAN.seal.approvalDigest;

@@ -1,25 +1,25 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   parseOrganisationId,
   parseWorkspaceId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   audiencesForDestination,
   policyAllowsAudiences,
   policyLevel,
   type FlowLabel,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { resolveActiveSlackPhysicalInstallationCredential } from "@purin-labs/authority/credential-vault/surface-installation-resolution";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import type { SlackConversationFact } from "@purin-labs/authority/slack/surface-parts";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { resolveActiveSlackPhysicalInstallationCredential } from "@kiji-kinetics/authority/credential-vault/surface-installation-resolution";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import type { SlackConversationFact } from "@kiji-kinetics/authority/slack/surface-parts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
 /** What Slack says about one conversation, read at most once in this time. */
 const FACT_MAX_AGE_MS = 5 * 60 * 1000;

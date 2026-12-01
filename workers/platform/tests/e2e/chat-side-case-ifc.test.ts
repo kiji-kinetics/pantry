@@ -6,14 +6,14 @@ import {
   newConversationId,
   newProjectId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   CaseExecutionCaseRef,
   CaseTimelineCase,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { saveConversation } from "@purin-labs/conversation/chat/store";
+import { saveConversation } from "@kiji-kinetics/conversation/chat/store";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { answers, cardId, currentRequest } from "./chat-permission-support";
 import { finished } from "./chat-journey-support";

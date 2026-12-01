@@ -1,21 +1,21 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   createActiveConnectedIntegration,
   type ActiveIntegrationAccount,
-} from "@purin-labs/connections/data/integration-account";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
-import { storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
+import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   validateAirtableBaseAccess,
   validateExternalProviderToken,
   type ExternalRecordsProvider,
 } from "./records";
-import type { ExternalRecordsError } from "@purin-labs/connections/external-records/records";
-import type { Result } from "@purin-labs/kernel/result";
+import type { ExternalRecordsError } from "@kiji-kinetics/connections/external-records/records";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type ExternalRecordsConnectionInput = Readonly<{
   env: Env;

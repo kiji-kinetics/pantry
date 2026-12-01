@@ -7,10 +7,10 @@ import {
   parseCaseExecutionPage,
   parseCaseExecutionNodeDetail,
   type CaseExecutionNode,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import { parseSessionId } from "@purin-labs/kernel/ids";
-import { resolveActiveSessionActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { resolveActiveSessionActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   createConversation,
   installMemoryFixture,

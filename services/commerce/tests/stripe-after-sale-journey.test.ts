@@ -17,7 +17,7 @@ import type {
   CommerceEventV1,
   CommerceOrderV1,
   CommercePaymentV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import { stripeWebhook } from "../src/worker.ts";

@@ -1,11 +1,11 @@
-import type { ChatContextDetails } from "@purin-labs/control-api";
+import type { ChatContextDetails } from "@kiji-kinetics/control-api";
 import type {
   AcceptedInputRef,
   HarnessHistoryEntry,
   HarnessTurnLease,
   TurnIdentity,
-} from "@purin-labs/contracts";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   preflightHarnessTurnLease,
   type HarnessAuthorityError,
@@ -16,9 +16,9 @@ import type {
   HarnessHistoryContent,
 } from "../harness-history";
 import type { EmbeddedHarnessSource } from "../embedded-harness";
-import { ObservationEvidence } from "@purin-labs/authority/policy/index";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import { ObservationEvidence } from "@kiji-kinetics/authority/policy/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import { materializedHarnessHistory } from "./harness-source";
 import type { FreshLineageHistoryError } from "./types";
 

@@ -1,5 +1,5 @@
 import { Type, type TSchema } from "typebox";
-import { codePointCount, isRecord, utf8ByteLength } from "@purin-labs/std";
+import { codePointCount, isRecord, utf8ByteLength } from "@kiji-kinetics/std";
 
 /**
  * What a text limit counts: Unicode code points (Rust `chars().count()`), or

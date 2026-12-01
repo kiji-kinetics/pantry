@@ -1,20 +1,20 @@
-import type { WhatsAppProviderHealth } from "@purin-labs/control-api";
+import type { WhatsAppProviderHealth } from "@kiji-kinetics/control-api";
 import type {
   E164PhoneNumber,
   MetaBusinessPortfolioId,
   WhatsAppBusinessAccountId,
   WhatsAppPhoneNumberId,
-} from "@purin-labs/connections/whatsapp/identifiers";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
   OrganisationId,
   ProviderConnectionId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 export type EmailEnvironment = "development" | "production";
 

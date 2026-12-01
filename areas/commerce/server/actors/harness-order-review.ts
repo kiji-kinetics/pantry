@@ -5,15 +5,15 @@
 import {
   admittedSessionOperation,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { sessionObservedCommerceEntityId } from "@purin-labs/agent/actors/agent-session-information-flow";
-import type { CommerceActionProposalOrigin } from "@purin-labs/agent-tools/catalog/types";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import type { CommerceAdminClient } from "@purin-labs/commerce-client";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
-import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { sessionObservedCommerceEntityId } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import {
   buildOrderRefundActionDraft,
   buildUnplacedCaptureActionDraft,
@@ -127,7 +127,7 @@ function observed(
   });
 }
 
-/** The Purin Checkout merchant of the session, reached as the session. */
+/** The Kiji Checkout merchant of the session, reached as the session. */
 async function openMerchant(
   input: SessionToolContext,
   label: string,
@@ -138,7 +138,7 @@ async function openMerchant(
     organisationId,
   });
   if (!authority.ok || authority.value.provider !== "commerce")
-    throw new Error(`${label} proposal needs Purin Checkout`);
+    throw new Error(`${label} proposal needs Kiji Checkout`);
   const binding = await resolveCommerceMerchantBinding({
     db: input.execution.scope.database,
     organisationId,

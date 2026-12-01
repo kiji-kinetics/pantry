@@ -1,8 +1,8 @@
-import type { OrganisationModuleHost } from "@purin-labs/tenancy/actors/organisation/module-host";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import { faultInjectionEnabled } from "@purin-labs/kernel/fault-injection-auth";
+import type { OrganisationModuleHost } from "@kiji-kinetics/tenancy/actors/organisation/module-host";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { faultInjectionEnabled } from "@kiji-kinetics/kernel/fault-injection-auth";
 import {
   activatePendingIntegrationAccounts,
   beginOnboardingActivation,
@@ -21,17 +21,17 @@ import {
   type OrganisationId,
   type ThreadKey,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   compileAndStoreCueSnapshot,
   writeTierOneCommerceSubscription,
   writeTierOneShopifySubscription,
   writeTierOneStripeSubscription,
-} from "@purin-labs/agent/cues/engine";
-import type { Result } from "@purin-labs/kernel/result";
-import { errorMessage } from "@purin-labs/std";
+} from "@kiji-kinetics/agent/cues/engine";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { errorMessage } from "@kiji-kinetics/std";
 import {
   armOnboardingActivationAcceptanceFault,
   clearOnboardingActivationAcceptanceFault,

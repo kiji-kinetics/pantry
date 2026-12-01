@@ -1,14 +1,14 @@
-import type { EmbeddedHarnessModelUsage } from "@purin-labs/contracts";
-import { assertNever } from "@purin-labs/std";
+import type { EmbeddedHarnessModelUsage } from "@kiji-kinetics/contracts";
+import { assertNever } from "@kiji-kinetics/std";
 
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   runTransientTurn,
   type TransientTeardownOutcome,
   type TransientTurnInput,
-} from "@purin-labs/agent/actors/transient-turn";
+} from "@kiji-kinetics/agent/actors/transient-turn";
 
-export { createTransientHarnessSinks } from "@purin-labs/agent/actors/transient-turn";
+export { createTransientHarnessSinks } from "@kiji-kinetics/agent/actors/transient-turn";
 
 /**
  * The email flavour of a transient turn: the reply body is the harness's

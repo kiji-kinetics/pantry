@@ -1,8 +1,8 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { memoryService } from "@purin-labs/area-brain-contract/server/memory/memory-service";
-import { type ShownMemoryRevision } from "@purin-labs/area-brain-contract/server/memory/turn-memory";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+import { type ShownMemoryRevision } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * The Memory revisions the model of a reply turn was shown, kept with the

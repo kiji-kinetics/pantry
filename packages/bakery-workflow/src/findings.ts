@@ -1,5 +1,5 @@
-import type { CompiledScenario, HostView } from "@purin-labs/production-simulation";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import type { CompiledScenario, HostView } from "@kiji-kinetics/production-simulation";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 
 /**
  * Plan 84: what went wrong in one accepted run, from the engine's own view. A

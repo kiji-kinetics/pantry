@@ -3,7 +3,7 @@ import type {
   ProductionAssignment,
   ProductionRoute,
 } from "./bakery-production-scenario.ts";
-import { compareCodePoints, isString } from "@purin-labs/std";
+import { compareCodePoints, isString } from "@kiji-kinetics/std";
 
 export type ProductionManualTask = Readonly<{
   bakeryTaskId: string;

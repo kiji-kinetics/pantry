@@ -65,7 +65,7 @@ fi
 
 case "$(uname -s)" in
   Darwin)
-    LABEL=io.purin.pantry.shop-gateway
+    LABEL=sh.kiji.pantry.shop-gateway
     PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
     mkdir -p "$HOME/Library/LaunchAgents"
     cat >"$PLIST" <<PLIST

@@ -1,25 +1,25 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import type { OrganisationCreationRequest } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
-import { OrganisationsRoute } from "@purin-labs/area-organisation/ui/pages/workspaces";
+import type { OrganisationCreationRequest } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
+import { OrganisationsRoute } from "@kiji-kinetics/area-organisation/ui/pages/workspaces";
 import type {
   AccountSetupListing,
   OrganisationActions,
   OrganisationListItem,
-} from "@purin-labs/area-organisation-contract/ui/pages/organisations";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import {
   AccountSetupDialog,
   type AccountSetupActions,
   type OpenAccountSetupView,
-} from "@purin-labs/area-organisation/ui/pages/account-onboarding";
+} from "@kiji-kinetics/area-organisation/ui/pages/account-onboarding";
 import {
   AccountInvitationPage,
   readAccountInvitationRoute,
-} from "@purin-labs/area-organisation/ui/pages/account-invitation";
+} from "@kiji-kinetics/area-organisation/ui/pages/account-invitation";
 
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV) {

@@ -1,17 +1,17 @@
 import type {
   CommerceContextRequest,
   CommerceGraphQueryResult,
-} from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   CommerceContextToolResult,
   commerceContextOutputSchema,
 } from "../../actors/commerce-context-tool-result";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { parseCommerceGraphQuery } from "../../entity-plane/routes";
-import { COMMERCE_SENSITIVITIES } from "@purin-labs/area-commerce-contract/server/sensitivity";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
+import { COMMERCE_SENSITIVITIES } from "@kiji-kinetics/area-commerce-contract/server/sensitivity";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { defineCommerceTool } from "./services";
 
 /** A context request that the model can correct. Its message reaches the model. */

@@ -1,6 +1,6 @@
 # FND-02 — Actor runtime
 
-The Actor runtime is the durable part of Purin Pantry on Cloudflare. An Actor is a
+The Actor runtime is the durable part of Kiji Pantry on Cloudflare. An Actor is a
 Durable Object that owns one set of facts in its own SQLite storage. Four placed Actors
 do the work of an Organisation: `OrganisationActor`, `ConnectorActor`, `CaseActor` and
 `AgentSessionActor`. A registry in D1 gives each placed Actor its name, its placement
@@ -329,8 +329,8 @@ registry row.
   `residency.*` go to `traceWarn`.
 - The capability catalogue and `agent-tools/` have no entry for the registry, the
   census or the residency Actor. Only the operator routes reach them.
-- Packages: `@purin-labs/std/state-machine` (machine definitions),
-  `@purin-labs/contracts` (`CommandEnvelope`, `EventEnvelope`, `HarnessTurnLease`).
+- Packages: `@kiji-kinetics/std/state-machine` (machine definitions),
+  `@kiji-kinetics/contracts` (`CommandEnvelope`, `EventEnvelope`, `HarnessTurnLease`).
 
 | File in `workers/platform/src/actors/`                                                                                           | Content                                                                              |
 | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |

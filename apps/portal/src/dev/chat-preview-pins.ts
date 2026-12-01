@@ -6,7 +6,7 @@
 import type {
   ChatConversationSummary,
   ChatPageData,
-} from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/control-api/portal/chat";
 
 const pins = new Map<string, boolean>();
 

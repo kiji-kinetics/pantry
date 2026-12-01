@@ -14,7 +14,7 @@
 //
 // The operator token stays for the routes that only the operator may call:
 // merchant provisioning and the payment authorities.
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   COMMERCE_API_SCOPES,
   COMMERCE_APP_TOKEN_PREFIX,
@@ -22,8 +22,8 @@ import {
   CommerceEntityPlaneClient,
   commerceAppInstallationToken,
   type CommerceCredential,
-} from "@purin-labs/commerce-client";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/commerce-client";
+import type { Env } from "@kiji-kinetics/kernel/env";
 
 const PANTRY_COMMERCE_APP_ID = "pantry";
 

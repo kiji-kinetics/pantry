@@ -1,7 +1,7 @@
 // Plan 78: generated once from the ts-rs bindings of the Rust contracts.
 // TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
-import { OpenObject } from "@purin-labs/contract-schema";
+import { OpenObject } from "@kiji-kinetics/contract-schema";
 import { integrationAccountIdSchema, resourceIdSchema } from "./identifiers.ts";
 import { moneySchema } from "./money.ts";
 import { commerceTimestampSchema } from "./provenance.ts";

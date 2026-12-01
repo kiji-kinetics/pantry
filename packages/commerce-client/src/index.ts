@@ -367,7 +367,7 @@ export {
 export {
   COMMERCE_PAYER_FIELDS,
   type CommercePaymentMethodV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 export {
   parseMutationResult,
   parseReceipt,
@@ -675,28 +675,28 @@ export {
   commercePickupTicketId,
   type CommercePickupQueueEntryV2,
   type CommercePickupQueueV2,
-} from "@purin-labs/commerce-contracts/records/api-pickup-queue";
+} from "@kiji-kinetics/commerce-contracts/records/api-pickup-queue";
 export {
   type CommerceFailedPaymentStepV1,
   type CommerceFailedPaymentsV1,
-} from "@purin-labs/commerce-contracts/records/api-failed-payments";
+} from "@kiji-kinetics/commerce-contracts/records/api-failed-payments";
 export {
   type CommercePaymentsV1,
   type CommerceWaitingPaymentV1,
-} from "@purin-labs/commerce-contracts/records/api-payments";
+} from "@kiji-kinetics/commerce-contracts/records/api-payments";
 export {
   type CommerceOrderTimeV1,
   type CommerceOrderTimesV1,
-} from "@purin-labs/commerce-contracts/records/api-order-times";
+} from "@kiji-kinetics/commerce-contracts/records/api-order-times";
 export {
   type CommerceSalesBucketV1,
   type CommerceSalesTimelineV1,
-} from "@purin-labs/commerce-contracts/records/api-sales-timeline";
+} from "@kiji-kinetics/commerce-contracts/records/api-sales-timeline";
 export {
   type CommerceBankPayoutSourceV1,
   type CommerceBankPayoutV1,
   type CommerceBankPayoutsV1,
-} from "@purin-labs/commerce-contracts/records/api-bank-payouts";
+} from "@kiji-kinetics/commerce-contracts/records/api-bank-payouts";
 
 export {
   attachFirstProductPhotos,

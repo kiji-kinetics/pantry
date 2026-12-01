@@ -1,6 +1,6 @@
-import { organisationAuthzFromPolicy } from "@purin-labs/authority/policy/information-flow/index";
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import { organisationAuthzFromPolicy } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -16,8 +16,8 @@ import {
   InformationFlowContext,
   joinFlowLabels,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const directAuthority: Variant<RequestAuthority, "direct_conversation"> = {
   kind: "direct_conversation",

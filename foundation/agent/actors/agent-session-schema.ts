@@ -3,7 +3,7 @@ import {
   assertRequiredColumns,
   runSchemaMigrations,
   type SchemaMigrationPlan,
-} from "@purin-labs/actor-runtime/actors/schema-migrations";
+} from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   addHarnessHistoryRuntimeGeneration,
   createSessionHarnessAuthoritySchema,
@@ -14,7 +14,7 @@ import {
   TURN_DELIVERY_SEGMENT_COLUMNS,
 } from "./agent-session-harness-authority";
 import { createSessionTurnContextSchema } from "./actor-journal";
-import { CANONICAL_SESSION_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+import { CANONICAL_SESSION_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import { createSessionInformationFlowSchema } from "./agent-session-information-flow";
 import { createMessagePreparationSchema } from "./message-preparation-store";
 import { runSessionOutboxSchemaMigrations } from "./agent-session-outbox-schema";

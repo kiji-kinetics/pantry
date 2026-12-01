@@ -1,7 +1,7 @@
 import { exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { accessControlPath } from "./access-route-support";
 import {
@@ -47,7 +47,7 @@ declare module "vitest" {
  */
 it("asks a person before internal content reaches Airtable", airtableExit, 240_000);
 
-const STOPPED = "Purin Pantry stopped this step";
+const STOPPED = "Kiji Pantry stopped this step";
 const NEW_ORDER = { records: [{ fields: { Title: "Order 481 is ready" } }] };
 
 type Step = (body: Record<string, unknown>) => Response;

@@ -6,10 +6,10 @@ import type {
   CounterRegisterPaymentMethod,
   CounterRegisterSnapshot,
   RegisterViewCommand,
-} from "@purin-labs/control-api";
-import type { CounterSale } from "@purin-labs/control-api/portal/counter-sale";
-import { Button, EmptyState, useLatestRead } from "@purin-labs/ui/index";
-import { ProductThumb } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/control-api";
+import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
+import { Button, EmptyState, useLatestRead } from "@kiji-kinetics/ui/index";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 import {
   cancelCounterSaleCollection,
   collectCounterSale,
@@ -25,8 +25,8 @@ import {
   recordCounterSaleHandoffResult,
 } from "../terminals/counter-sale-api";
 import { SaleFacts } from "../terminals/sale-facts";
-import { formatMoneyMinorEnglish as formatMoney } from "@purin-labs/ui/formatting";
-import { storefrontPercentageTax } from "@purin-labs/commerce-contracts/percentage-tax";
+import { formatMoneyMinorEnglish as formatMoney } from "@kiji-kinetics/ui/formatting";
+import { storefrontPercentageTax } from "@kiji-kinetics/commerce-contracts/percentage-tax";
 import { RegisterModifierDrawer } from "./modifier-drawer";
 import { QuantityStepper } from "./quantity-stepper";
 import { ReceiptPrintControl } from "./receipt-print";
@@ -35,7 +35,7 @@ import {
   isSquarePosHandoffSession,
   readSquarePosAnswer,
   squarePosHandoffLink,
-} from "@purin-labs/area-cafe-contract/ui/features/register/square-pos-handoff";
+} from "@kiji-kinetics/area-cafe-contract/ui/features/register/square-pos-handoff";
 import "./register.css";
 
 const REGISTER_POLL = { everyMs: 10_000 } as const;
@@ -252,7 +252,7 @@ export function RegisterRoute(
     return (
       <EmptyState
         title="Register is unavailable"
-        description="Purin Pantry could not load the published café menu and counter policy."
+        description="Kiji Pantry could not load the published café menu and counter policy."
       />
     );
   }

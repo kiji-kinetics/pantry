@@ -1,19 +1,19 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { readAdmittedChatInput } from "@purin-labs/conversation/chat/turn-access";
-import { validateLiveRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import { readSessionTurnFlowBinding } from "@purin-labs/agent/actors/agent-session-information-flow";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { readAdmittedChatInput } from "@kiji-kinetics/conversation/chat/turn-access";
+import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import type {
   HarnessMemoryProposalRequest,
   HarnessMemoryProposalResult,
-} from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/agent-tools/catalog/types";
 import {
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import { turnMayProposeMemory } from "@purin-labs/agent/actors/session/turn-tool-offers";
-import type { MemoryProposalPort } from "@purin-labs/agent/actors/session/tool-wiring";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import { turnMayProposeMemory } from "@kiji-kinetics/agent/actors/session/turn-tool-offers";
+import type { MemoryProposalPort } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 
 
 /**

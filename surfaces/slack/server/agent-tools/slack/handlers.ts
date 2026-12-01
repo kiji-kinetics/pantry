@@ -1,28 +1,28 @@
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { resolveAccountCapability } from "@purin-labs/authority/authorization/access-grants/account-capability";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { resolveAccountCapability } from "@kiji-kinetics/authority/authorization/access-grants/account-capability";
 import {
   insertSlackMessageProposal,
   matchSlackChannel,
   readSlackChannelOptions,
   slackMessageBodyDigest,
 } from "../../data/slack-message-proposal";
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   SlackDraftRequestError,
   type HarnessSlackMessagePropose,
   type HarnessSlackMessageProposalReceipt,
 } from "./slack";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   CAPABILITY_KEYS,
   SLACK_MESSAGE_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   proposalFlowEffect,
   type ToolEffect,
   requireCurrentEmailToolLease,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
 /**
  * Saves a Slack message draft for a person to send from the conversation's
@@ -81,7 +81,7 @@ export async function proposeSlackMessageForEmbeddedHarness(
       });
       if (options === null || options.channels.length === 0) {
         throw new SlackDraftRequestError(
-          "No Slack channel is connected to Purin Pantry in this workspace. Ask an owner or admin to connect a channel in Integrations.",
+          "No Slack channel is connected to Kiji Pantry in this workspace. Ask an owner or admin to connect a channel in Integrations.",
         );
       }
       // An unknown channel is refused without naming the connected ones: their
@@ -92,7 +92,7 @@ export async function proposeSlackMessageForEmbeddedHarness(
           : matchSlackChannel(options, request.channel);
       if (request.channel !== null && matched === null) {
         throw new SlackDraftRequestError(
-          "That channel is not connected to Purin Pantry. Set channel to null so the person chooses on the card.",
+          "That channel is not connected to Kiji Pantry. Set channel to null so the person chooses on the card.",
         );
       }
       const bodyDigest = await slackMessageBodyDigest(request.text);

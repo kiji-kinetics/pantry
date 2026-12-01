@@ -12,7 +12,7 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import {
   currencyCodeTextSchema,
   normalizedTextSchema,

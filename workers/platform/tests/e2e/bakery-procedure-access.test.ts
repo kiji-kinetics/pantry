@@ -1,12 +1,12 @@
 import {
   createCurrentObservedSourceFlowLabel,
   integrationResourceScopeForGrant,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseCommerceGraphQuery } from "@purin-labs/commerce-client";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
 import {
   commerceClient,
   commerceWorkspace,
@@ -15,19 +15,19 @@ import {
 } from "./commerce-support";
 import { activateOrganisation } from "./organisation-fixture";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { opaqueSubjectReference } from "@purin-labs/authority/access-control/references";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
+import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
 import {
   readActiveOrganisationMembershipRevision,
   readActiveOrganisationMembership,
-} from "@purin-labs/tenancy/data/control-plane";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { readNamedCommerceQuery } from "@purin-labs/area-commerce/server/entity-plane/context-read";
-import { CommerceGraphReader } from "@purin-labs/area-commerce/server/entity-plane/graph-reader";
-import { CommerceEngineSource } from "@purin-labs/area-commerce/server/entity-plane/commerce-source";
-import { createCommerceEntityPlaneClient } from "@purin-labs/area-commerce-contract/server/client";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { createFinancierSample } from "@purin-labs/area-kitchen/server/bakery/sample";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readNamedCommerceQuery } from "@kiji-kinetics/area-commerce/server/entity-plane/context-read";
+import { CommerceGraphReader } from "@kiji-kinetics/area-commerce/server/entity-plane/graph-reader";
+import { CommerceEngineSource } from "@kiji-kinetics/area-commerce/server/entity-plane/commerce-source";
+import { createCommerceEntityPlaneClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { createFinancierSample } from "@kiji-kinetics/area-kitchen/server/bakery/sample";
 
 it(
   "grants a custom procedure source through Access, preserves replay, and refuses reads after revocation",
@@ -241,7 +241,7 @@ function isProcedureGrant(grant: AccessGrant): boolean {
 
 async function verifyEmptyRoleAudience(
   scope: OrganisationExecutionScope,
-  session: import("@purin-labs/tenancy/data/control-plane").IssuedControlSession,
+  session: import("@kiji-kinetics/tenancy/data/control-plane").IssuedControlSession,
   base: string,
   integrationAccountId: string,
   grant: AccessGrant,

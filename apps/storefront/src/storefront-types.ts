@@ -10,8 +10,8 @@ import type {
   CommerceBuyerSessionV4,
   CommerceBuyerShippingAddressV1,
   CommerceBuyerShippingAddressValidationV1,
-} from "@purin-labs/commerce-client";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { PatisserieProductId } from "./patisserie.tsx";
 import type { SquareConfiguration } from "./square-card.tsx";
 

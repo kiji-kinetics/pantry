@@ -1,19 +1,19 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   InstallModel,
   OnboardingProvider,
   SurfaceKind,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   prepareControlMutationReceipt,
   prepareOnboardingAuditEvent,
@@ -21,7 +21,7 @@ import {
   type ControlMutationBoundary,
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   newIntegrationAccountId,
   newProviderConnectionId,
@@ -36,10 +36,10 @@ import {
   type OrganisationId,
   parseVaultHandle,
   type VaultHandle,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import { connectionFlowParts } from "./connection-flow-parts";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   gmailProductFromScopes,
   parseGmailAuthorizationProduct,
@@ -47,24 +47,24 @@ import {
   type GmailAuthorizationProduct,
   type ProviderAuthorizationProduct,
 } from "../mail/gmail-authorization";
-import type { Variant } from "@purin-labs/type-utils";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import { organisationConnectionReads } from "./organisation-reads";
 import {
   assertNever,
   isPositiveInteger,
   isRecord,
   isString,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   prepareDisabledAccountInstallationDelete,
   prepareSurfaceInstallationUpsert,
-} from "@purin-labs/tenancy/data/surface-installation-writes";
+} from "@kiji-kinetics/tenancy/data/surface-installation-writes";
 import {
   prepareProjectionRevisionBump,
   prepareGuardedProjectionBump,
   prepareUnfencedConfigurationBump,
-} from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export type IntegrationProvider = OnboardingProvider;
 

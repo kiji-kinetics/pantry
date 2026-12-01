@@ -1,8 +1,8 @@
-# Purin Pantry
+# Kiji Pantry
 
-Purin Pantry: the operating system for modern bakeries & cafés.
+Kiji Pantry: the operating system for modern bakeries & cafés.
 
-People and Sous Chef agents operate Purin Pantry through the Portal and Slack.
+People and Sous Chef agents operate Kiji Pantry through the Portal and Slack.
 The product direction covers the full bakery and café business: demand,
 purchasing, recipes, production, quality checks, packaging, inventory, sales,
 distribution, and customer service.
@@ -14,7 +14,7 @@ with policy checks, approvals, and durable receipts.
 
 The business reference is a pâtisserie selling fresh products and packaged gifts
 through shops and online channels, such as Noix de Beurre or Lenôtre. These are
-product and distribution references. Purin makes no claim about their use of
+product and distribution references. Kiji Kinetics makes no claim about their use of
 robotic production.
 
 Commerce paths from Plans 22 and 23 are accepted. The bounded Plan 42 Kitchen
@@ -47,10 +47,10 @@ acceptance does not establish physical production readiness. See the
 
 ## Live addresses
 
-The public addresses of Purin, checked on 27 November 2026. Each page answered
+The public addresses of Kiji, checked on 27 November 2026. Each page answered
 with status 200. The Wrangler file of each Worker holds its route.
 
-### Purin Pantry
+### Kiji Pantry
 
 | Page                  | Address                                                                                                                                                   | Served by                            |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
@@ -62,14 +62,14 @@ The pages behind the sign-in are not in this list.
 
 ### Front-end pages
 
-| Page                             | Address                                                                                                               | Served by                                                               |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Company site, English            | <https://kiji.sh/>, <https://kiji.sh/ecommerce/>, <https://kiji.sh/company/>, <https://kiji.sh/branding/>             | Pages project `purin-app`, source in `kiji-kinetics/kiji-monorepo`      |
-| Company site, Japanese           | <https://kiji.sh/ja/>, <https://kiji.sh/ja/ecommerce/>, <https://kiji.sh/ja/company/>, <https://kiji.sh/ja/branding/> | The same project                                                        |
-| Front page concept, English only | <https://kiji.sh/branding/front-page/>                                                                                | The same project                                                        |
-| Staging of the company site      | <https://staging.kiji.sh/>                                                                                            | Pages project `purin-app-staging`                                       |
-| Online shop                      | <https://shop.kiji.sh/>                                                                                               | Worker `purin-shop` (`apps/storefront`)                                 |
-| QR order page of a shop          | <https://menu.kiji.sh/sleepy-shih-tzu-cafe/>                                                                          | Worker `purin-shop`; each shop has its own path, `menu.kiji.sh/<shop>/` |
+| Page                             | Address                                                                                                               | Served by                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Company site, English            | <https://kiji.sh/>, <https://kiji.sh/ecommerce/>, <https://kiji.sh/company/>, <https://kiji.sh/branding/>             | Pages project `kiji-site`, source in `kiji-kinetics/kiji-monorepo`     |
+| Company site, Japanese           | <https://kiji.sh/ja/>, <https://kiji.sh/ja/ecommerce/>, <https://kiji.sh/ja/company/>, <https://kiji.sh/ja/branding/> | The same project                                                       |
+| Front page concept, English only | <https://kiji.sh/branding/front-page/>                                                                                | The same project                                                       |
+| Staging of the company site      | <https://staging.kiji.sh/>                                                                                            | Pages project `kiji-site-staging`                                      |
+| Online shop                      | <https://shop.kiji.sh/>                                                                                               | Worker `kiji-shop` (`apps/storefront`)                                 |
+| QR order page of a shop          | <https://menu.kiji.sh/sleepy-shih-tzu-cafe/>                                                                          | Worker `kiji-shop`; each shop has its own path, `menu.kiji.sh/<shop>/` |
 
 `https://menu.kiji.sh/` with no shop name answers 404.
 
@@ -102,7 +102,7 @@ OAuth callbacks ──────────────┘        │
                                       ├── provider integrations and organisation OAuth
                                       ├── explicit inference route
                                       │   └── Pi via the organisation ChatGPT subscription,
-                                      │       an organisation OpenAI key or Purin OpenRouter funding
+                                      │       an organisation OpenAI key or Kiji OpenRouter funding
                                       └── on-demand workspace executor
 ```
 
@@ -116,7 +116,7 @@ names of their time; the glossary in AGENTS.md maps them.
   through pi-ai's legacy `openai-codex` provider (Plan 72).
 - `organisation_byo` + `openai`: Pi using the organisation's purpose-bound, Vault-encrypted
   OpenAI API key.
-- `platform` + `openai-compatible`: Pi using the Purin `OPENROUTER_API_KEY`.
+- `platform` + `openai-compatible`: Pi using the Kiji `OPENROUTER_API_KEY`.
 
 Missing or exhausted authority fails the selected route. The Actor owns accepted
 history, tools, checkpoints, budgets, cancellation, and delivery for every route.
@@ -231,7 +231,7 @@ The local HTTP addresses are:
 - `http://store.localhost:3002/store/shipping` → shipping storefront
 - `https://localhost:3003` → Pantry operator Portal and OAuth-compatible loopback origin
 - `http://commerce.localhost:3004` → Commerce API and health boundary
-- `http://docs.localhost:3005` → Purin Pantry documentation
+- `http://docs.localhost:3005` → Kiji Pantry documentation
 
 Platform and Commerce remain separate Worker processes. Caddy only owns local
 host routing. The `example.cafe`, `example.store`, and `example.portal` names
@@ -243,9 +243,9 @@ remain available as aliases. Google sign-in uses the HTTPS loopback origin at
 The checks need no other repository and no outside account service.
 
 ```bash
-pnpm --filter @purin-labs/platform check:types
-pnpm --filter @purin-labs/platform check:test-types
-pnpm --filter @purin-labs/platform test
+pnpm --filter @kiji-kinetics/platform check:types
+pnpm --filter @kiji-kinetics/platform check:test-types
+pnpm --filter @kiji-kinetics/platform test
 pnpm commerce:check
 pnpm commerce:test
 pnpm portal:build
@@ -264,7 +264,7 @@ desktop or file-sync path.
 ## Deployment
 
 ```bash
-pnpm --filter @purin-labs/platform run deploy
+pnpm --filter @kiji-kinetics/platform run deploy
 ```
 
 The deploy command builds the media Wasm and portal assets and validates the
@@ -274,14 +274,14 @@ Slack ingress Worker, in that order. See
 [the sandbox release runbook](docs/runbooks/code-mode-sandbox-release.md) and
 [Plan 73](docs/history/plan-73-model-exit-worker.md).
 
-## Purin Vault
+## Kiji Vault
 
-Purin Vault stores organisation provider credentials and opaque, organisation-scoped
+Kiji Vault stores organisation provider credentials and opaque, organisation-scoped
 ChatGPT sign-in profiles (a Codex `auth.json`). Ciphertext and lifecycle metadata live in D1, while versioned
 encryption roots live in Cloudflare Secrets Store. Runtime consumers authorize
 an exact purpose before resolving a credential for one trusted operation.
 `OPENROUTER_API_KEY` is a platform deployment secret used only by the explicit
-Purin-funded Pi route. That route runs `google/gemini-4-hydrogen` (Plan 96);
+Kiji-funded Pi route. That route runs `google/gemini-4-hydrogen` (Plan 96);
 open Slack threads that started on `moonshotai/kimi-k3` stay on it. Tests that
 call OpenRouter set the Worker variable `PANTRY_PLATFORM_PI_MODEL` to the cheaper
 `qwen/qwen3.7-flash`.

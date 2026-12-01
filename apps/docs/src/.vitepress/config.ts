@@ -89,10 +89,9 @@ export default defineConfig({
   cleanUrls: true,
   appearance: true,
   lastUpdated: true,
-  title: "Purin Pantry",
-  titleTemplate: ":title · Purin Pantry",
-  description:
-    "Purin Pantry: the operating system for modern bakeries & cafés.",
+  title: "Kiji Pantry",
+  titleTemplate: ":title · Kiji Pantry",
+  description: "Kiji Pantry: the operating system for modern bakeries & cafés.",
   sitemap: {
     hostname: docsOrigin,
     transformItems: (items) =>
@@ -105,7 +104,7 @@ export default defineConfig({
       { rel: "icon", href: "/brand/favicon.svg", type: "image/svg+xml" },
     ],
     ["link", { rel: "apple-touch-icon", href: "/brand/apple-touch-icon.png" }],
-    ["meta", { property: "og:site_name", content: "Purin Pantry docs" }],
+    ["meta", { property: "og:site_name", content: "Kiji Pantry docs" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { name: "twitter:card", content: "summary" }],
   ],
@@ -130,11 +129,11 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    siteTitle: "Purin Pantry docs",
+    siteTitle: "Kiji Pantry docs",
     logo: {
-      light: "/brand/purin-mark.svg",
-      dark: "/brand/purin-icon.svg",
-      alt: "Purin Pantry",
+      light: "/brand/kiji-mark.svg",
+      dark: "/brand/kiji-icon.svg",
+      alt: "Kiji Pantry",
     },
     logoLink: siteOrigin,
     lastUpdated: { text: "Last updated" },

@@ -1,6 +1,6 @@
 # FND-06 — Identity, policy and approval
 
-Purin Pantry keeps its own accounts. A person signs in with Google, and a control
+Kiji Pantry keeps its own accounts. A person signs in with Google, and a control
 session proves that person on each Portal request. Each Organisation has members with
 one of four roles, and an admin invites a member with a link. One access check answers
 if a person or an automation may act now. A capability catalogue, a policy snapshot and
@@ -422,10 +422,10 @@ The boundaries:
 - FND-01 owns the placement, the execution scope and `control_mutation_receipt`. FND-02
   owns the Actor runtime. FND-03 owns the Case approval wait and the Case outbox.
 - FND-04 owns the model routes and the run budget of a Session. FND-07 owns information
-  flow and held outputs. FND-08 owns Purin Vault, the credential resolvers and
+  flow and held outputs. FND-08 owns Kiji Vault, the credential resolvers and
   revocation. FND-09 owns the tool catalogue and its effects.
 - ORG-01 owns the setup, the activation, the archive, the restore and the purge of an
-  Organisation, and the support roles. ORG-02 owns Jev from Purin and its paid use.
+  Organisation, and the support roles. ORG-02 owns Jev from Kiji and its paid use.
 - The commerce specs (COM-01, COM-05) own the commerce actions of the ledger. INT-01
   owns the custom connector writes. INB-01 owns the email proposals.
 - [Plan 95](../../plan-95-pantry-own-accounts.md) stays a plan for its step 6.
@@ -435,7 +435,7 @@ The boundaries:
 - **Billing (Plan 95 step 6).** The plan catalogue, `organisation_billing_account`,
   Stripe Checkout, the billing webhook, the capabilities `billing.account.read` and
   `billing.account.manage` and the agent read tool `billing_account_read` are built
-  (ORG-02). Paid use of Jev stays closed on every deployment until the Purin Stripe
+  (ORG-02). Paid use of Jev stays closed on every deployment until the Kiji Stripe
   account exists. The plan is always `beta`.
 - **Other ceremonies.** `webauthn_step_up` and `seams_nep413` parse, but no route makes
   them. `/v1/admin/person-roles` writes the `approve` role, and no approval reads it.

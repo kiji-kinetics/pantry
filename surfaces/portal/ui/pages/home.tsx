@@ -1,44 +1,44 @@
 import React from "react";
 
-import type { HomeSnapshot } from "@purin-labs/control-api/portal/home";
-import { parseHomeResponse } from "@purin-labs/control-api/portal/home";
+import type { HomeSnapshot } from "@kiji-kinetics/control-api/portal/home";
+import { parseHomeResponse } from "@kiji-kinetics/control-api/portal/home";
 import {
   ControlApiError,
   controlRead,
   lastControlRead,
-} from "@purin-labs/control/portal/control-client";
-import { homePath } from "@purin-labs/control/portal/control-paths";
-import type { ControlErrorKind } from "@purin-labs/control-api/portal/errors";
-import type { PageContent } from "@purin-labs/control/portal/page-content";
+} from "@kiji-kinetics/control/portal/control-client";
+import { homePath } from "@kiji-kinetics/control/portal/control-paths";
+import type { ControlErrorKind } from "@kiji-kinetics/control-api/portal/errors";
+import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import {
   EmptyState,
   Notice,
   RecoverableError,
   formatRelativeTime,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   OPERATIONS_SECTION_ID,
   workspacePagePath,
   workspaceResourcePath,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 import {
   readCommerceProblemCounts,
   type CommerceProblemCount,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
   WorkList,
   WorkRows,
   type WorkListAction,
   type WorkListRow,
-} from "@purin-labs/ui/index";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/ui/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   HomeAttentionItem,
   HomeBlocker,
   HomeDestination,
   HomeSourceObservation,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import "./home.css";
 
 /**

@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import type {
   CommerceCursorBoundary,
   CommerceQueryPlan,
-} from "@purin-labs/commerce-contracts";
-import { compileCommerceQuerySql } from "@purin-labs/commerce-query-sqlite";
-import { planCommerceGraphQuery } from "@purin-labs/commerce-contracts/query-planner";
-import { encodeCommerceCursor } from "@purin-labs/commerce-contracts/query-encoders";
-import { parseCommerceCursorPayload } from "@purin-labs/commerce-contracts/cursor-payload";
-import type { ContractDecodeResult } from "@purin-labs/contract-schema";
-import { parseCommerceQueryPlanOutcome } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { compileCommerceQuerySql } from "@kiji-kinetics/commerce-query-sqlite";
+import { planCommerceGraphQuery } from "@kiji-kinetics/commerce-contracts/query-planner";
+import { encodeCommerceCursor } from "@kiji-kinetics/commerce-contracts/query-encoders";
+import { parseCommerceCursorPayload } from "@kiji-kinetics/commerce-contracts/cursor-payload";
+import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
+import { parseCommerceQueryPlanOutcome } from "@kiji-kinetics/commerce-client";
 
 import { NodeCommerceDatabase } from "../src/node-database.ts";
 import { initializeCommerceSchema } from "../src/schema.ts";

@@ -1,8 +1,8 @@
 import {
   isCollaborationOperationId,
   isShortProtocolText,
-} from "@purin-labs/collaboration";
-import { hasExactKeys, isPositiveInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import { CanvasMove } from "./index.ts";
 
 /** A trusted Session turn, parsed once when it crosses the owning Actor boundary. */

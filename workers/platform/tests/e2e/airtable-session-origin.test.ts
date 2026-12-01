@@ -3,7 +3,7 @@ import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { network } from "./network";
 import {
   installSlackActorFixture,
@@ -16,25 +16,25 @@ import {
 import {
   parseSessionId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   requireActiveOrganisationActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 
 const TOKEN = "airtable-session-origin-fixture-token";
 const BASE_ID = "appP55OriginAcceptance";

@@ -1,4 +1,4 @@
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { parseShopifyLocationObservationEnvelope } from "./location-observation";
 import {
   normalizeShopifyCommerceCatalogDelivery,
@@ -6,35 +6,35 @@ import {
   normalizeShopifyCommerceOrderDelivery,
   normalizeShopifyCommerceResourceDelivery,
 } from "./delivery-normalizers";
-import type { VaultHandle } from "@purin-labs/authority/credential-vault/index";
+import type { VaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   createConnectedIntegration,
   requireConnectionCredentialAuthority,
   upsertProviderWebhook,
   type IntegrationAccount,
-} from "@purin-labs/connections/data/integration-account";
-import type { ProvisioningProviderConnectionAttempt } from "@purin-labs/connections/data/provider-attempt";
-import { persistProviderResourceSnapshot } from "@purin-labs/connections/data/provider-resource";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { ProvisioningProviderConnectionAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
+import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { createCommerceDeliveryQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+} from "@kiji-kinetics/kernel/ids";
+import { createCommerceDeliveryQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   discoverShopifyIdentity,
   exchangeShopifyAuthorizationCode,
   shopifyOnboardingAdapter,
   verifyShopifyCallback,
 } from "./provider-adapter";
-import { providerIngressOrigin } from "@purin-labs/area-integrations/server/contract/provider-ingress";
+import { providerIngressOrigin } from "@kiji-kinetics/area-integrations/server/contract/provider-ingress";
 import type {
   CompleteProviderInput,
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
 import {
   advanceProviderPhase,
   failProviderCompletion,
@@ -44,8 +44,8 @@ import {
   storeHeaderCredential,
   verifyExistingAccountIdentity,
   finalizeProviderConnection,
-} from "@purin-labs/area-integrations/server/contract/provisioning";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/area-integrations/server/contract/provisioning";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { fetchShopifyInitialCommerce } from "./connector/initial-sync";
 import { registerShopifyWebhooks } from "./connector/webhook-registration";
 import type {

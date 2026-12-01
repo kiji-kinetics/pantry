@@ -1,11 +1,11 @@
-import { applianceVisual } from "@purin-labs/production-simulation/simulator/appliance-runtime";
+import { applianceVisual } from "@kiji-kinetics/production-simulation/simulator/appliance-runtime";
 import { EspressoScene } from "./espresso-scene";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   controlRead,
   controlMutation,
   type ControlMutationIntent,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   prepareEspressoWorkspaceRun,
   savePreparedWorkspaceRun,
@@ -20,7 +20,7 @@ import {
   prepareEspressoRun,
   type EspressoTelemetry,
   type SavedEspressoRun,
-} from "@purin-labs/bakery-model/espresso-rehearsal-file";
+} from "@kiji-kinetics/bakery-model/espresso-rehearsal-file";
 import {
   freshApplianceRequest,
   type ApplianceAction,
@@ -29,7 +29,7 @@ import {
   type EspressoGroup,
   type EspressoOutlet,
   type EspressoDoseSlot,
-} from "@purin-labs/bakery-model/bakery-appliance-protocol";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import { EngineJobs, type JobProgress } from "../engine-jobs";
 import "./linea-rehearsal.css";
 

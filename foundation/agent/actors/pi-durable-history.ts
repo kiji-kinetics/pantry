@@ -3,8 +3,8 @@ import type {
   HarnessHistoryEntry,
   HarnessHistoryContent,
   AcceptedInputRef,
-} from "@purin-labs/contracts";
-import { isRecord, canonicalJson } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts";
+import { isRecord, canonicalJson } from "@kiji-kinetics/std";
 import { materializeAssistantHistoryContent } from "./pi-history-adapter";
 import { parseHarnessHistoryEntry } from "./harness-history";
 

@@ -3,11 +3,11 @@ import type {
   CounterReceiptSettings,
   CounterSaleReceipt,
   PrinterTask,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { locationHasActiveReceiptPrinter } from "@purin-labs/area-devices-contract/server/receipt-printers";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import { locationHasActiveReceiptPrinter } from "@kiji-kinetics/area-devices-contract/server/receipt-printers";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   renderCounterReceipt,
   type CounterReceiptLine,
@@ -23,7 +23,7 @@ import type {
   CounterRegisterDeps,
   CounterRegisterResult,
   CounterSaleView,
-} from "@purin-labs/area-cafe-contract/server/counter-sale";
+} from "@kiji-kinetics/area-cafe-contract/server/counter-sale";
 
 /**
  * The receipt printer and the cash drawer of a café counter (Plan 90 Phase

@@ -2,10 +2,10 @@ import type {
   ConnectorDelivery,
   ConnectorDeliveryReceipt,
   ConnectorIdentity,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import { resolveActiveSlackThreadCredential } from "@purin-labs/authority/credential-vault/index";
-import type { Env } from "@purin-labs/kernel/env";
+import { resolveActiveSlackThreadCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseChannelId,
   parseConnectorId,
@@ -14,15 +14,15 @@ import {
   parseOrganisationId,
   parseWorkspaceId,
   type ChannelId,
-} from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { screenTextForSurface } from "@purin-labs/authority/redaction";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { screenTextForSurface } from "@kiji-kinetics/authority/redaction";
 import {
   initialIncrementalScreenState,
   screenIncrementalOutput,
   type IncrementalScreenState,
-} from "@purin-labs/authority/incremental-output-screen";
+} from "@kiji-kinetics/authority/incremental-output-screen";
 import {
   SLACK_STREAM_TEXT_LIMIT,
   appendSlackStream,
@@ -30,43 +30,43 @@ import {
   stopSlackStream,
   type SlackStreamError,
 } from "../stream";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   actorExecutionAdmissionOpen,
   isActorExecutionActive,
-} from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import type { Result } from "@purin-labs/kernel/result";
-import type { EmbeddedHarnessTurnError } from "@purin-labs/agent/actors/embedded-harness";
+} from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { EmbeddedHarnessTurnError } from "@kiji-kinetics/agent/actors/embedded-harness";
 import {
   postSlackThreadMessage,
   slackClientMessageId,
   type SlackMessageError,
 } from "../messages";
 import { CARD_ONLY_REPLY } from "../card-only-reply";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import { heldNoticeOfDecision } from "../held-output-notice";
 import { permissionDecisionRequestId } from "../permission-request-notice";
-import { applyAgentMessageAssemblyEvent } from "@purin-labs/agent/actors/agent-message-assembly";
-import type { SessionActor } from "@purin-labs/agent/actors/session/session-actor";
+import { applyAgentMessageAssemblyEvent } from "@kiji-kinetics/agent/actors/agent-message-assembly";
+import type { SessionActor } from "@kiji-kinetics/agent/actors/session/session-actor";
 import {
   parseSessionTurnStreamRecord,
   type SessionTurnStreamRecord,
-} from "@purin-labs/agent/actors/agent-session-turn-stream";
-import { isRegisteredActorName } from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/agent/actors/agent-session-turn-stream";
+import { isRegisteredActorName } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import type {
   ConnectorCaseStreamRelease,
   ConnectorCaseTurnStreamError,
   ConnectorCaseTurnStreamInput,
   ConnectorCaseTurnStreamResult,
-} from "@purin-labs/conversation/actors/case-turn-stream";
-import type { StrictUnion, Variant, VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/conversation/actors/case-turn-stream";
+import type { StrictUnion, Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   isNonBlankString,
   isNonNegativeInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 type ConnectorCaseTurnStreamSession = Pick<
   SessionActor,
@@ -174,7 +174,7 @@ type PreparedDelivery = StrictUnion<
   | { readonly kind: "rejected"; readonly reason: string }
 >;
 
-const OUTPUT_HELD_TEXT = "Message held by the Purin Pantry output guardrail.";
+const OUTPUT_HELD_TEXT = "Message held by the Kiji Pantry output guardrail.";
 const STREAM_FAILED_TEXT =
   "Sous Chef couldn’t complete this request. Please try again.";
 const STREAM_INTERRUPTED_TEXT =

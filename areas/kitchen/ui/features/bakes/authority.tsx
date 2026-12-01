@@ -2,10 +2,10 @@ import React from "react";
 import type {
   BakeAuthorityMode,
   BakeAuthorityView,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
-import { useMutation } from "@purin-labs/ui/index";
-import { Select } from "@purin-labs/ui/select";
+import { useMutation } from "@kiji-kinetics/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
 import { refusalText, saveBakeAuthority } from "./requests";
 
 /**

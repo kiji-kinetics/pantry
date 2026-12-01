@@ -1,8 +1,8 @@
-import type { DeviceReadiness } from "@purin-labs/control-api";
-import type { BakeRunInput } from "@purin-labs/production-simulation/physical";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { DeviceReadiness } from "@kiji-kinetics/control-api";
+import type { BakeRunInput } from "@kiji-kinetics/production-simulation/physical";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { readBakeAuthority } from "./authority";
 import type { BakeProposal } from "./records";
 import type { BakeRunError, BakeRunStart } from "./run";

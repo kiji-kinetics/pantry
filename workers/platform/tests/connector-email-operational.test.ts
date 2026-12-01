@@ -12,9 +12,9 @@ import {
   expireOperationalEmailProposals,
   isDefinitiveGmailSendRejection,
   revokeOperationalEmailProposals,
-} from "@purin-labs/area-inbox/server/actors/connector-email-operational";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email-operational";
 import { createMigratedDatabase } from "./sqlite-d1";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
@@ -25,7 +25,7 @@ import {
   parseOrganisationId,
   parseConnectorId,
   parseIntegrationAccountId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 const NOW = 1_790_000_000_000;

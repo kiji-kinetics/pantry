@@ -1,5 +1,5 @@
-import { newConversationId } from "@purin-labs/control-api";
-import type { ConversationId, ProjectId } from "@purin-labs/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
+import type { ConversationId, ProjectId } from "@kiji-kinetics/control-api";
 import { toQueuedInput } from "./submission";
 import React from "react";
 import {
@@ -11,15 +11,15 @@ import {
 } from "lucide-react";
 import { ChatOrganizer } from "./organizer";
 import { ProjectCases } from "./project-cases";
-import { isBackdropClick } from "@purin-labs/ui/dialog";
+import { isBackdropClick } from "@kiji-kinetics/ui/dialog";
 import { createProjectChat, makeDefaultProject, readChat } from "./api";
 import type {
   ChatConversationSummary,
   ChatPageData,
-} from "@purin-labs/control-api/portal/chat";
-import { notifySurfaceListeners } from "@purin-labs/area-kitchen-contract/ui/features/bakery-surface-registry";
-import type { Project } from "@purin-labs/control-api";
-import { errorMessage } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api/portal/chat";
+import { notifySurfaceListeners } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
+import type { Project } from "@kiji-kinetics/control-api";
+import { errorMessage } from "@kiji-kinetics/std";
 import { selectedEffortFromData, selectedModelFromData } from "./model-choice";
 import type { ChatPage } from "./route";
 import {

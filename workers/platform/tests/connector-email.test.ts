@@ -25,8 +25,8 @@ import {
   utcDayEndsAt,
   utcDayKey,
   type EmailIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
-import { createConnectorEvalSchema } from "@purin-labs/area-brain/server/actors/connector-eval";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
+import { createConnectorEvalSchema } from "@kiji-kinetics/area-brain/server/actors/connector-eval";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 const NOW = 1_784_016_325_277;

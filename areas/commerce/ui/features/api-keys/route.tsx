@@ -7,7 +7,7 @@ import {
   EmptyState,
   ShownOnceSecret,
   SideDrawer,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import {
   apiKeyErrorMessage,
   GRANTABLE_SCOPE_LABELS,
@@ -17,11 +17,11 @@ import {
   revokeCommerceApiKey,
   type GrantableScope,
 } from "./api";
-import type { CommerceApiKey } from "@purin-labs/control-api/portal/api-keys";
+import type { CommerceApiKey } from "@kiji-kinetics/control-api/portal/api-keys";
 import { DrawerFailure, DrawerForm } from "../drawer-form";
-import "@purin-labs/area-integrations-contract/ui/features/vault/styles.css";
+import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 import "./styles.css";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * Commerce API keys (Plan 80 step 3): an owner or admin gives the shop's own
@@ -266,8 +266,8 @@ export function CommerceApiKeysRoute(props: {
                 <ShownOnceSecret
                   secret={drawer.key}
                   label="API key"
-                  note="Copy this key now. Purin Pantry does not show it again."
-                  gone="Purin Pantry created this key earlier and cannot show it again. If you did not copy it, revoke it and create a new key."
+                  note="Copy this key now. Kiji Pantry does not show it again."
+                  gone="Kiji Pantry created this key earlier and cannot show it again. If you did not copy it, revoke it and create a new key."
                   onLeave={() => open(null)}
                 />
                 <KeyDetails apiKey={drawer.apiKey} />

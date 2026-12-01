@@ -4,7 +4,7 @@
 // shows the photo on Products, on Recipes and in Costs & margins. A product
 // that has a photo keeps it: a second run changes nothing.
 //
-//   pnpm --filter @purin-labs/commerce attach:patisserie-photos -- \
+//   pnpm --filter @kiji-kinetics/commerce attach:patisserie-photos -- \
 //     --merchant <merchant_id> [--photos <directory>]
 import {
   CommerceAdminClient,
@@ -12,7 +12,7 @@ import {
   attachFirstProductPhotos,
   patisserieProductId,
   type ProductPhotoFile,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -1,9 +1,9 @@
-import { Select } from "@purin-labs/ui/select";
-import { Button, EmptyState, SideDrawer } from "@purin-labs/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
+import { Button, EmptyState, SideDrawer } from "@kiji-kinetics/ui/index";
 import React from "react";
 import { Link, useLocation } from "react-router";
-import { pageLink } from "@purin-labs/ui/page-address";
-import { brainAddress, brainAddressSearch } from "@purin-labs/area-brain-contract/ui/features/brain/address";
+import { pageLink } from "@kiji-kinetics/ui/page-address";
+import { brainAddress, brainAddressSearch } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import {
   ArrowRight,
   CircleAlert,
@@ -19,15 +19,15 @@ import type {
   CueBinding,
   ScheduleBinding,
   OperationalArea,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import type { Skill } from "@purin-labs/control-api";
-import { readPublishedCommerceResources } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { Skill } from "@kiji-kinetics/control-api";
+import { readPublishedCommerceResources } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
   Notice,
   StatusChip,
   TechnicalDetails,
   type StatusChipStatus,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import { AgentDetail } from "./agent-detail";
 import {
   activateAgentSteps,
@@ -52,7 +52,7 @@ import {
   type AgentOperationRunner,
   type AgentOperationStep,
   type AgentOperationSubmitter,
-} from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
 import { DocumentEditor, type AgentRevisionLoader } from "./agent-documents";
 import { AgentModal } from "./agent-modal";
 import "./agent-rows.css";
@@ -61,8 +61,8 @@ import {
   starterTemplateById,
   type AgentStarterTemplate,
 } from "./agent-templates";
-import { assertNever } from "@purin-labs/std";
-import type { AgentSkillRef } from "@purin-labs/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import type { AgentSkillRef } from "@kiji-kinetics/control-api";
 
 type AgentsPageProps = {
   readonly organisationId: string;

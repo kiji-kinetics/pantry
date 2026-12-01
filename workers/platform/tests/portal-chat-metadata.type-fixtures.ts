@@ -1,4 +1,4 @@
-import type { ConversationMetadata } from "@purin-labs/conversation/chat/store";
+import type { ConversationMetadata } from "@kiji-kinetics/conversation/chat/store";
 
 const active: ConversationMetadata = {
   lifecycle: "active",

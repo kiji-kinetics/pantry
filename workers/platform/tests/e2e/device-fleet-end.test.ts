@@ -2,14 +2,14 @@ import { runInDurableObject } from "cloudflare:test";
 import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   archiveOrganisation,
   deleteArchivedOrganisation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {

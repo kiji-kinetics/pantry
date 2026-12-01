@@ -1,5 +1,5 @@
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseEntityPlanePublishedResourceMetadataRequest,
   parseCommerceGraphQuery,
@@ -8,8 +8,8 @@ import {
   type CommerceCredential,
   type CommerceEntityPlaneFetch,
   type CommerceEntityPlanePublishedResourceMetadataResponse,
-} from "@purin-labs/commerce-client";
-import type { AccessTargetRef } from "@purin-labs/contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { AccessTargetRef } from "@kiji-kinetics/contracts";
 import type {
   CommerceCursor,
   CommerceEntity,
@@ -17,24 +17,24 @@ import type {
   CommerceList,
   CommerceListEntry,
   CommerceRelationshipRef,
-} from "@purin-labs/commerce-contracts";
-import { sameCommerceRelationshipRef } from "@purin-labs/commerce-contracts/commerce-relationship-references";
+} from "@kiji-kinetics/commerce-contracts";
+import { sameCommerceRelationshipRef } from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
 
-import type { AccessGrantTarget } from "@purin-labs/authority/authorization/access-grants/types";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import type { AgentResponsibilityScope } from "@purin-labs/agent/data/agent-operations";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
-import type { Env } from "@purin-labs/kernel/env";
-import type { IntegrationAccountId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { opaqueAccessTargetReference } from "@purin-labs/authority/access-control/references";
-import type { PublishedCommerceTarget } from "@purin-labs/authority/access-control/commerce-access-targets";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import type { PublishedResourceBoundaryError } from "@purin-labs/area-commerce-contract/server/types";
+import type { AccessGrantTarget } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { AgentResponsibilityScope } from "@kiji-kinetics/agent/data/agent-operations";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { IntegrationAccountId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { opaqueAccessTargetReference } from "@kiji-kinetics/authority/access-control/references";
+import type { PublishedCommerceTarget } from "@kiji-kinetics/authority/access-control/commerce-access-targets";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { PublishedResourceBoundaryError } from "@kiji-kinetics/area-commerce-contract/server/types";
 
 export type { PublishedResourceBoundaryError };
 
@@ -106,8 +106,8 @@ export async function listPublishedCommerceTargets(
           targetRefId: await opaqueAccessTargetReference(input.organisationId, providerTarget),
           revision: product.revision,
         },
-        label: `Purin Checkout · ${product.title}`,
-        detail: "Purin Checkout product",
+        label: `Kiji Checkout · ${product.title}`,
+        detail: "Kiji Checkout product",
       });
     }
     const metadata = await enumeratePublishedResources({

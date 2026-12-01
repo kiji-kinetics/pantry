@@ -1,14 +1,14 @@
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
+} from "@kiji-kinetics/kernel/database-handles";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   turnMemoryReaderWithoutSubjects,
   type TurnMemoryReader,
-} from "@purin-labs/agent/context/assembly/index";
-import type { CompiledTurnAuthority } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { ContextAssemblyResult } from "@purin-labs/agent/context/assembly/index";
+} from "@kiji-kinetics/agent/context/assembly/index";
+import type { CompiledTurnAuthority } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ContextAssemblyResult } from "@kiji-kinetics/agent/context/assembly/index";
 import { admitProjectContext } from "../projects/context";
 import { admitChatInput, type ChatDocumentRead } from "../chat/input-admission";
 import {
@@ -17,7 +17,7 @@ import {
   isOwnPrivateChatTurn,
   type OperatorExecutionOrigin,
 } from "../chat/turn-access";
-import type { ProjectSnapshot } from "@purin-labs/control-api";
+import type { ProjectSnapshot } from "@kiji-kinetics/control-api";
 import type {
   AgentRole,
   CaseAssignmentLifecycle,
@@ -29,7 +29,7 @@ import type {
   PageBrowserContext,
   RequestAuthority,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   parseAssignmentId,
@@ -40,23 +40,23 @@ import {
   type RequestId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   digestModelRoute,
   resolveOrganisationModelRouteAtScope,
   selectOrganisationChatModel,
   type OrganisationModelRoute,
-} from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/agent/models/route";
 import {
   loadOrganisationPolicyOrDefaultDeny,
   type PinnedSessionPolicy,
-} from "@purin-labs/authority/policy-snapshot";
-import type { Result } from "@purin-labs/kernel/result";
-import { ensureOrganisationDefaultWorkspace } from "@purin-labs/agent/data/organisation-workspace";
-import { deriveStableCaseId } from "@purin-labs/kernel/case-identity";
+} from "@kiji-kinetics/authority/policy-snapshot";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
+import { deriveStableCaseId } from "@kiji-kinetics/kernel/case-identity";
 import { ensureCaseProject } from "../projects/case-project";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   resolveActiveCaseActorAtPlacement,
   resolveActiveConnectorActor,
@@ -64,7 +64,7 @@ import {
   resolveActiveSessionActorAtScope,
   resolveActiveCaseSessionActorsAtScope,
   publishActorRegistryActivation,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   finalizeAssignedCaseSession,
   runDirectCasePath,
@@ -75,18 +75,18 @@ import {
   type DirectTwoSessionCasePathResult,
   type CaseWalkingPathError,
 } from "./case-walking-path";
-import type { EmbeddedHarnessThinkingLevel } from "@purin-labs/agent/actors/embedded-harness";
+import type { EmbeddedHarnessThinkingLevel } from "@kiji-kinetics/agent/actors/embedded-harness";
 import {
   prepareTurnContextRead,
   prepareTurnAuthority,
   prepareTurnContext,
-} from "@purin-labs/agent/context/turn-context";
-import type { PinnedAgentProfile } from "@purin-labs/agent/data/pinned-agent-profile";
-import type { TurnPageState } from "@purin-labs/agent/actors/session/tool-wiring";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import { traceLog } from "@purin-labs/kernel/observability";
-import type { SessionActor } from "@purin-labs/agent/actors/session/session-actor";
+} from "@kiji-kinetics/agent/context/turn-context";
+import type { PinnedAgentProfile } from "@kiji-kinetics/agent/data/pinned-agent-profile";
+import type { TurnPageState } from "@kiji-kinetics/agent/actors/session/tool-wiring";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import type { SessionActor } from "@kiji-kinetics/agent/actors/session/session-actor";
 import {
   recoverAbandonedAssignments,
   sessionQuiescenceProver,
@@ -1192,7 +1192,7 @@ async function authorizeDirectTurnExecution(
   input: Readonly<{
     globalDatabase: GlobalDatabase;
     db: OrganisationDatabase;
-    accountAccess: import("@purin-labs/tenancy/organisation-access/access").OrganisationAccess;
+    accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess;
     organisationId: OrganisationId;
     requestAuthority: RequestAuthority;
     sessionId: SessionId;

@@ -11,9 +11,9 @@ import type {
   CommerceMutationReceiptV1,
   CommerceMutationResultV1,
   CommerceWebhookSubscriptionV1,
-} from "@purin-labs/commerce-client";
-import type { Result } from "@purin-labs/kernel/result";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 /** Pantry's own subscription id on every merchant (webhooks.ts). */
 export const PANTRY_WEBHOOK_SUBSCRIPTION_ID = "pantry";

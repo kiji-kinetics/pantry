@@ -3,9 +3,9 @@ import {
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
-import { isAgentRole, type AgentRole } from "@purin-labs/contracts";
+import { isAgentRole, type AgentRole } from "@kiji-kinetics/contracts";
 
 import {
   isCaseExecutionAssignmentState,

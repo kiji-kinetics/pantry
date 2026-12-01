@@ -1,6 +1,6 @@
-import type { OrganisationDailyStep } from "@purin-labs/conversation/messages/attachment-collection";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import { deleteEndedBakerySurfaceEffects } from "@purin-labs/area-kitchen/server/data/bakery-surface-retention";
+import type { OrganisationDailyStep } from "@kiji-kinetics/conversation/messages/attachment-collection";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { deleteEndedBakerySurfaceEffects } from "@kiji-kinetics/area-kitchen/server/data/bakery-surface-retention";
 
 /**
  * The daily work of each Organisation that runs in its daily pass, after the

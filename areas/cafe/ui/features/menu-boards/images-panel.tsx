@@ -8,10 +8,10 @@ import {
   type MenuBoardElement,
   type MenuBoardLayout,
   type MenuBoardRect,
-} from "@purin-labs/menu-board-crdt/board";
-import { isRecord } from "@purin-labs/std";
-import { controlAnswer, controlRead, controlUpload, controlWrite } from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/menu-board-crdt/board";
+import { isRecord } from "@kiji-kinetics/std";
+import { controlAnswer, controlRead, controlUpload, controlWrite } from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import "./images-panel.css";
 
 /**

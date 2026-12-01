@@ -11,8 +11,8 @@ import { expect, it, type TestContext } from "vitest";
 import {
   MENU_BOARD_STYLE_PRESETS,
   type MenuBoardSnapshot,
-} from "@purin-labs/menu-board-crdt";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/menu-board-crdt";
+import { isRecord } from "@kiji-kinetics/std";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
   BASE,

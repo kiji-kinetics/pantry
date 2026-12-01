@@ -14,11 +14,11 @@ import {
   type CommerceStoredValueAccountV1,
   type CommerceStoredValueCommandV1,
   type CommerceStoredValueLiabilityV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   commerceTransition,
   type CheckoutStoredValueTender,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "../../database.ts";
 import { customerIsActive } from "../customers/index.ts";

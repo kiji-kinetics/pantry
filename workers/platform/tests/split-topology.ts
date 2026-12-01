@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -7,10 +7,10 @@ import {
   issueControlSession,
   upsertUser,
   type User,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { d1Database } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";

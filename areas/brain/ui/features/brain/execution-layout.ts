@@ -1,10 +1,10 @@
 import type {
   CaseExecutionNode,
   CaseExecutionNodeKind,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
-import type { CaseExecution } from "@purin-labs/area-brain-contract/ui/features/brain/execution-model";
+import type { CaseExecution } from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 
 /**
  * The places of the records of one Case on the Activity canvas.

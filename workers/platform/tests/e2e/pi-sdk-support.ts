@@ -4,37 +4,37 @@ import {
   publishGlobalOrganisation,
   rootPlacement,
 } from "./organisation-database";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
-import { assertNever, sha256Hex } from "@purin-labs/std";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import type {
   AuthorizedHarnessToolResult,
   HarnessTurnLease,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   AcceptHarnessEventInput,
   AppendHarnessHistoryInput,
-} from "@purin-labs/agent/actors/agent-session-harness-authority";
+} from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import type {
   CanonicalHarnessEventSink,
   CanonicalHarnessHistorySink,
   EmbeddedHarnessConstructionInput,
   EmbeddedHarnessTurnResult,
   HarnessToolHost,
-} from "@purin-labs/agent/actors/embedded-harness";
-import type { HarnessCodeModeAdmission, HarnessCodeModeAdmittedExecution, HarnessCodeModeExecutionLease } from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/agent/actors/embedded-harness";
+import type { HarnessCodeModeAdmission, HarnessCodeModeAdmittedExecution, HarnessCodeModeExecutionLease } from "@kiji-kinetics/agent-tools/catalog/types";
 import type { CodemodeRemote } from "@earendil-works/pi-codemode/portable";
-import { createPiDurableAdapter } from "@purin-labs/agent/actors/pi-durable-runtime";
-import { piToolRules } from "@purin-labs/agent/actors/pi-tool-replay";
+import { createPiDurableAdapter } from "@kiji-kinetics/agent/actors/pi-durable-runtime";
+import { piToolRules } from "@kiji-kinetics/agent/actors/pi-tool-replay";
 import { TOOL_REGISTRY } from "../../src/agent-tools/registry";
 import {
   TEST_ACCEPTED_INPUT_CONTEXT,
   TEST_HARNESS_LEASE_AUTHORITY,
 } from "../fixtures/plan25-turn";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 export type PiSdkFixtureMode = "native" | "direct";
 

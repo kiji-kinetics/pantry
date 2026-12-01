@@ -1,6 +1,6 @@
 import { parseFlowReader as parseContextVisibility } from "./readers";
-import { parseCaseId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import { parseCaseId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { digestCanonical } from "./digest";
 import {
   canonicalFlowLabel,
@@ -24,7 +24,7 @@ import {
   isPositiveInteger,
   isRecord,
   isSha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export class ObservationEvidence {
   readonly source: FlowSource;

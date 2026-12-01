@@ -1,30 +1,30 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   OrganisationAccess,
   OrganisationUserAuthority,
   OrganisationAdmissionAction,
-} from "@purin-labs/tenancy/organisation-access/access";
-import type { RequestAuthority } from "@purin-labs/contracts";
+} from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 
 import {
   compileTurnAuthority,
   bindMailboxCaseContextCollectionAuthority,
   CONTEXT_CASE_READ_CAPABILITY,
   type CompiledTurnAuthority,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { audiencesForAdmission } from "@purin-labs/authority/policy/index";
-import type { FlowRecipient } from "@purin-labs/authority/policy/information-flow/types";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { audiencesForAdmission } from "@kiji-kinetics/authority/policy/index";
+import type { FlowRecipient } from "@kiji-kinetics/authority/policy/information-flow/types";
 import {
   newRequestId,
   type CaseId,
   type AssignmentId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
-import type { PinnedSessionPolicy } from "@purin-labs/authority/policy-snapshot";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import type { PinnedSessionPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   CONTEXT_ASSEMBLY_STRATEGY_VERSION,
   normalizeContextQuery,

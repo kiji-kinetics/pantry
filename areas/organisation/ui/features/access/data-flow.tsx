@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { Link } from "react-router";
 
@@ -16,7 +16,7 @@ import type {
   AccessControlSourcePolicyView,
   AccessControlSubjectView,
   AccessControlView,
-} from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/control-api/portal/access-models";
 import "./data-flow.css";
 
 export type DataFlowCheck =

@@ -3,7 +3,7 @@ import { MousePointer2 } from "lucide-react";
 import {
   COLLABORATION_POINTER_IDLE_MS as POINTER_IDLE_MS,
   type CollaborationPointer as DraftPointer,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import "./draft-presence.css";
 
 export type DraftPresenceView = Readonly<{

@@ -2,11 +2,11 @@ import type {
   AuthorizedProviderAction,
   ProviderActionResolution,
   VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
-import type { ActionLedgerEntry } from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { ActionLedgerEntry } from "@kiji-kinetics/authority/actors/action-ledger";
 // @ts-expect-error Generic plaintext resolution is private to the Vault module.
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/index";
-import type { VariantBy } from "@purin-labs/type-utils";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 declare const authorizedAction: AuthorizedProviderAction;
 declare const proposedLedgerAction: VariantBy<
@@ -63,9 +63,9 @@ void directResolution;
 void spreadResolution;
 void resolveVaultHandle;
 
-declare const mutationExecution: import("@purin-labs/conversation/actors/action-mutation-execution").ActionMutationExecution;
+declare const mutationExecution: import("@kiji-kinetics/conversation/actors/action-mutation-execution").ActionMutationExecution;
 declare const actionOrganisation: import("../src/actors/organisation").OrganisationDO;
-declare const actionProposal: import("@purin-labs/authority/actors/action-ledger").ProposeActionInput;
+declare const actionProposal: import("@kiji-kinetics/authority/actors/action-ledger").ProposeActionInput;
 // @ts-expect-error An Organisation proposal RPC requires captured execution authority.
 void actionOrganisation.proposeAction(actionProposal);
 const { fenceToken: actionFence, ...unfencedExecution } = mutationExecution;

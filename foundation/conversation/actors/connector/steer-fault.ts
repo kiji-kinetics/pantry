@@ -1,5 +1,5 @@
-import type { Env } from "@purin-labs/kernel/env";
-import { faultInjectionEnabled } from "@purin-labs/kernel/fault-injection-auth";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { faultInjectionEnabled } from "@kiji-kinetics/kernel/fault-injection-auth";
 
 /**
  * The storage key of a fault journey (Refactor 15, refactor 9): while it is

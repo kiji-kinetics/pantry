@@ -6,10 +6,10 @@ import type {
   CommerceMediaLibraryV1,
   CommerceAdminClient,
   CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/commerce-client";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { cafeMediaBaseFor } from "./media";
-import { productPhotos } from "@purin-labs/area-kitchen-contract/server/inventory-overview";
+import { productPhotos } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 
 export type CafeMenuDefinition = PublishMenuCommand["menu"];
 type MenuEntryInput = CafeMenuDefinition["entries"][number];

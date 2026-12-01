@@ -1,9 +1,9 @@
 import { exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { readConversation } from "@purin-labs/conversation/chat/store";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { readConversation } from "@kiji-kinetics/conversation/chat/store";
 import { preparePortalChatJourney } from "./chat-journey-support";
 import { connectModelApiKey } from "./chatgpt-subscription-support";
 import {

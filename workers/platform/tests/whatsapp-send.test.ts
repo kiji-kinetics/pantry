@@ -1,6 +1,6 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import { createActorExecutionBarrierSchema } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { describe, expect, it } from "vitest";
 
@@ -14,19 +14,19 @@ import {
   recordWhatsAppProposal,
   requestWhatsAppHandoff,
   type WhatsAppIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
 import {
   dispatchWhatsAppReply,
   disposeWhatsAppProposal,
   editWhatsAppProposal,
   previewWhatsAppProposal,
   resolveWhatsAppIndeterminateSend,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp-proposal";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp-proposal";
 import {
   createWhatsAppContentCipher,
   type WhatsAppContentCipher,
-} from "@purin-labs/area-inbox/server/actors/whatsapp-active-content";
-import { publishWhatsAppIngressPolicy } from "@purin-labs/area-inbox/server/data/whatsapp";
+} from "@kiji-kinetics/area-inbox/server/actors/whatsapp-active-content";
+import { publishWhatsAppIngressPolicy } from "@kiji-kinetics/area-inbox/server/data/whatsapp";
 import { createFakeGraph } from "./whatsapp/fake-graph";
 import {
   WHATSAPP_TEST_NOW,
@@ -142,7 +142,7 @@ async function concurrentApprovalTest(): Promise<void> {
 
 type SendFixture = {
   readonly world: WhatsAppTestWorld;
-  readonly scope: import("@purin-labs/tenancy/organisation-execution-scope").OrganisationExecutionScope;
+  readonly scope: import("@kiji-kinetics/tenancy/organisation-execution-scope").OrganisationExecutionScope;
   readonly sql: ReturnType<typeof sqlStorage>;
   readonly cipher: WhatsAppContentCipher;
   readonly env: UnitTestEnv;

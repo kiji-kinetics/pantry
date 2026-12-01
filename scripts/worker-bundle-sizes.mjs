@@ -6,9 +6,9 @@
 // of the modules that an upload sends: no source map and no README.
 //
 // The Workers need these generated files first:
-//   pnpm --filter @purin-labs/async-control build
-//   pnpm --filter @purin-labs/platform contracts:media
-//   pnpm --filter @purin-labs/platform vault-onepassword:prepare
+//   pnpm --filter @kiji-kinetics/async-control build
+//   pnpm --filter @kiji-kinetics/platform contracts:media
+//   pnpm --filter @kiji-kinetics/platform vault-onepassword:prepare
 //
 //   node scripts/worker-bundle-sizes.mjs            every Worker
 //   node scripts/worker-bundle-sizes.mjs platform   one Worker

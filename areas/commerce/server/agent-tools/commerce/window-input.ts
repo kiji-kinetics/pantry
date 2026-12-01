@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { isPaymentWindow } from "../../payments-read";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 
 /** The window of a read of payments or sales: two instants, the start first. */
 export const windowInput = Type.Object(

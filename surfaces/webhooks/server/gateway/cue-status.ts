@@ -1,19 +1,19 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readNumberField,
   readStringField,
   readOrganisationIdField,
-} from "@purin-labs/contracts/boundary";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/contracts/boundary";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
   readJsonObject,
-} from "@purin-labs/kernel/http";
-import type { Result } from "@purin-labs/kernel/result";
-import { fieldErrorResponse, isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/kernel/http";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { fieldErrorResponse, isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 type CueStatusRow = {
   cueId: unknown;

@@ -7,7 +7,7 @@ import {
   type CustomConnectorAccessHandoff,
 } from "./custom-operation-picker";
 
-import { PageSkeleton } from "@purin-labs/ui/page-components";
+import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import { AccessCheckPanel } from "./access-check";
 import { CapabilityListView } from "./capability-policy";
 import {
@@ -44,9 +44,9 @@ import type {
   AccessRouteTransport,
   AccessSubview,
   FileResourceAccount,
-} from "@purin-labs/control-api/portal/access-models";
-import { assertNever } from "@purin-labs/std";
-import { AgentPermissionRequestPrompt } from "@purin-labs/area-organisation-contract/ui/features/access/agent-permission-request";
+} from "@kiji-kinetics/control-api/portal/access-models";
+import { assertNever } from "@kiji-kinetics/std";
+import { AgentPermissionRequestPrompt } from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
 import { HeldOutputPrompt } from "./held-output-prompt";
 import { PermissionRequestQueue } from "./permission-request-queue";
 import { refreshPermissionRequests } from "./permission-requests-summary";

@@ -9,7 +9,7 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import type { RefundAllocation, RefundAttempt } from "../commerce-domain.ts";
 import type { Money } from "./money.ts";
 import {

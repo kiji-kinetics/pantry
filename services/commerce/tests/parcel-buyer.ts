@@ -3,7 +3,7 @@
 import type {
   CommerceBuyerQuotedShippingCheckoutV1,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { merchantId, required } from "./journey-support.ts";
 

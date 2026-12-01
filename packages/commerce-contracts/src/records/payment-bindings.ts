@@ -4,7 +4,7 @@ import {
   PositiveInteger,
   SafeInteger,
   StrictObject,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { identityTextSchema } from "./commerce-fields.ts";
 import { countryCodeTextSchema, currencyCodeTextSchema } from "./fields.ts";
 import { integrationAccountIdSchema } from "./identifiers.ts";

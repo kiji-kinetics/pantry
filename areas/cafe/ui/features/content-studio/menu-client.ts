@@ -7,20 +7,20 @@ import {
   type MenuItemPlacement,
   type MenuPresenceSelection,
   type MenuSection,
-} from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
   parseMenuDraftServerMessage,
   type MenuDraftFailureCode,
   type MenuRoomMetadata,
-} from "@purin-labs/menu-draft-crdt/protocol";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   DocumentClient,
   webSocketUrl,
   type DocumentParticipant,
   type DocumentState,
-} from "@purin-labs/collaboration/portal/document-client";
+} from "@kiji-kinetics/collaboration/portal/document-client";
 
 export type MenuDraftView = Readonly<{
   draft: MenuDraftSnapshot;

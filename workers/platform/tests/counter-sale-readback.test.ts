@@ -1,10 +1,10 @@
 import type {
   Checkout,
   CheckoutPaymentAttempt,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { describe, expect, it } from "vitest";
 
-import { readCounterSale } from "@purin-labs/area-cafe/server/data/counter-sale-readback";
+import { readCounterSale } from "@kiji-kinetics/area-cafe/server/data/counter-sale-readback";
 
 const AT = "2026-09-05T00:00:00.000Z";
 const DIGEST = `quote_${"ab".repeat(32)}`;

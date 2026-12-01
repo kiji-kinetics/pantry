@@ -7,12 +7,12 @@
 import type {
   CommercePluginActionV1,
   CommercePluginHandlerV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   parsePluginRunOutput,
   type PluginRunOutputCommand,
-} from "@purin-labs/commerce-contracts/records/plugin-outputs";
+} from "@kiji-kinetics/commerce-contracts/records/plugin-outputs";
 
 import { sha256 } from "../commerce-authority/checkout-shared.ts";
 import type { CommerceDatabase } from "../database.ts";

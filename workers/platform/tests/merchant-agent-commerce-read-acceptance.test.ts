@@ -1,34 +1,34 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import type { GrantSubject, RequestAuthority } from "@purin-labs/contracts";
+import type { GrantSubject, RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceGraphQueryResult,
   CommerceContextRequest,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceGraphQuery,
   parseCommerceGraphResponse,
   CommerceAdminClient,
   CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { catalogHarnessToolCatalogDigest } from "@purin-labs/agent-tools/catalog/selection";
-import { createCatalogHarnessCodeMode } from "@purin-labs/agent-tools/catalog/code-mode";
+import { catalogHarnessToolCatalogDigest } from "@kiji-kinetics/agent-tools/catalog/selection";
+import { createCatalogHarnessCodeMode } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import { TOOL_REGISTRY } from "../src/agent-tools/registry";
 import type {
   HarnessCodeModeAuthority,
-} from "@purin-labs/agent-tools/catalog/types";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import { CommerceGraphReader } from "@purin-labs/area-commerce/server/entity-plane/graph-reader";
-import { runMerchantReport } from "@purin-labs/area-commerce/server/entity-plane/merchant-report-runner";
-import { CommerceEngineSource } from "@purin-labs/area-commerce/server/entity-plane/commerce-source";
+} from "@kiji-kinetics/agent-tools/catalog/types";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { CommerceGraphReader } from "@kiji-kinetics/area-commerce/server/entity-plane/graph-reader";
+import { runMerchantReport } from "@kiji-kinetics/area-commerce/server/entity-plane/merchant-report-runner";
+import { CommerceEngineSource } from "@kiji-kinetics/area-commerce/server/entity-plane/commerce-source";
 import {
   assembleCommerceContext,
   selectCommerceContextSourceGrant,
-} from "@purin-labs/area-commerce/server/entity-plane/context-read";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/context-read";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   startCommerceWorker,
   type CommerceWorker,
@@ -721,7 +721,7 @@ async function readContext(
 async function readReport(
   fixture: Fixture,
   request: {
-    name: import("@purin-labs/area-commerce/server/entity-plane/merchant-reports").MerchantReportName;
+    name: import("@kiji-kinetics/area-commerce/server/entity-plane/merchant-reports").MerchantReportName;
   },
 ) {
   return required(
@@ -940,7 +940,7 @@ function required<T>(
   return result.value;
 }
 function readToolResult(
-  result: import("@purin-labs/contracts").AuthorizedHarnessToolResult,
+  result: import("@kiji-kinetics/contracts").AuthorizedHarnessToolResult,
 ): unknown {
   if (
     result.output.kind !== "inline" ||

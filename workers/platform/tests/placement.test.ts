@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseInitialOrganisationPlacement,
   parseOrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/tenancy/placement";
 
 describe("organisation placement boundary", () => {
   it("parses an admitted hard-residency placement", () => {

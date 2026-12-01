@@ -6,10 +6,10 @@ import { runInDurableObject } from "cloudflare:test";
 import {
   startActorRelocation,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { listPlacementActorRegistryEntries } from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { listPlacementActorRegistryEntries } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import type { ConnectorDO } from "../../src/actors/connector";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import { fixtureDatabase } from "./organisation-database";
 import { ORGANISATION_ID } from "./slack-journey-support";
 

@@ -9,9 +9,9 @@ import {
   newConversationId,
   type AgentPermissionRequestView,
   type ChatPermissionRequest,
-} from "@purin-labs/control-api";
-import { ChatPermissionPrompt } from "@purin-labs/surface-portal/ui/features/chat/permission-prompt";
-import type { AccessRouteTransport } from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/control-api";
+import { ChatPermissionPrompt } from "@kiji-kinetics/surface-portal/ui/features/chat/permission-prompt";
+import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 
 const ORGANISATION_ID = "organisation_preview";
 const OWNER_REQUEST = "a".repeat(32);

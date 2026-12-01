@@ -5,14 +5,14 @@ import {
   type PortalPageViewV1,
   type RegisterViewCommand,
   type SurfacePageCommandV1,
-} from "@purin-labs/control-api";
-import type { CounterSale } from "@purin-labs/control-api/portal/counter-sale";
+} from "@kiji-kinetics/control-api";
+import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
 import {
   registerSurfaceView,
   type SurfaceCommandOutcome,
   type SurfaceViewSource,
-} from "@purin-labs/ui/features/surface-observation";
-import { formatMoneyMinorEnglish as formatMoney } from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/ui/features/surface-observation";
+import { formatMoneyMinorEnglish as formatMoney } from "@kiji-kinetics/ui/formatting";
 
 export type RegisterSurfaceState = Readonly<{
   snapshot: CounterRegisterSnapshot;

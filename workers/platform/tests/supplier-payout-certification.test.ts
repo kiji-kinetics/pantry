@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -13,8 +13,8 @@ import {
   PAYOUT_CERTIFICATION_CHECKS,
   SUPPLIER_PAYOUT_ADAPTER_VERSIONS,
   type SupplierPayoutCertification,
-} from "@purin-labs/area-commerce/server/data/supplier-payout-certification";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payout-certification";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 const ORGANISATION = "organisation_cert" as OrganisationId;
 const OTHER = "organisation_other" as OrganisationId;

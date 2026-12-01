@@ -1,27 +1,27 @@
 import type {
   CheckoutProfile,
   CheckoutProfileConfiguration,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCheckoutProfileActivations,
   parseStorefrontIds,
   type CommerceCheckoutProfileActivationV1,
-} from "@purin-labs/commerce-client";
-import { controlRead } from "@purin-labs/control/portal/control-client";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   type CheckoutProfileSummary,
   parseProfileMutation,
   parseProfileSummary,
   requireExactKeys,
   requireObject,
-} from "@purin-labs/commerce-control-api/portal/checkout-profiles";
-import type { CheckoutProfileMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/checkout-profiles/transport";
+} from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
+import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
 import {
   editableConfiguration,
   parseCheckoutPaymentBindings,
   type CheckoutPaymentBinding,
-} from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+} from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
 type CheckoutProfileWithLifecycle<
   TState extends CheckoutProfile["lifecycle"]["state"],

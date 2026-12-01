@@ -1,13 +1,16 @@
 import React from "react";
-import type { StockRow } from "@purin-labs/commerce-contracts";
+import type { StockRow } from "@kiji-kinetics/commerce-contracts";
 import {
   parseInventoryDeliveries,
   type InventoryDeliveries,
   type InventoryDelivery,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
 import { readInventoryDeliveries } from "./requests";
-import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
+import {
+  PageSkeleton,
+  RecoverableError,
+} from "@kiji-kinetics/ui/page-components";
 import {
   nowIn,
   periodWords,
@@ -21,8 +24,8 @@ import {
   type PeriodControl,
   type TimeLanesItem,
   type TimeLanesSection,
-} from "@purin-labs/ui/index";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/ui/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 // What expires and what arrives: each lot on its expiry date and each open
 // purchase on its delivery date. The rows are the ones the page's search,

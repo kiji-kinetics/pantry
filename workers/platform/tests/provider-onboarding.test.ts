@@ -5,25 +5,25 @@ import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-pla
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { describe, expect, it } from "vitest";
 
-import { hashOpaqueSecret, upsertUser } from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
-import { createAuthorizingProviderAttempt } from "@purin-labs/connections/data/provider-attempt";
-import { gmailProductFromScopes } from "@purin-labs/connections/mail/gmail-authorization";
-import { parseWorkspaceId, type WorkspaceId } from "@purin-labs/kernel/ids";
-import type { ProviderStartContext } from "@purin-labs/area-integrations-contract/server/provider-adapter";
+import { hashOpaqueSecret, upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { createAuthorizingProviderAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
+import { gmailProductFromScopes } from "@kiji-kinetics/connections/mail/gmail-authorization";
+import { parseWorkspaceId, type WorkspaceId } from "@kiji-kinetics/kernel/ids";
+import type { ProviderStartContext } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import {
   discoverSlackChannels,
   parseSlackChannelPage,
   parseSlackInstallation,
   observeSlackProviderIdentity,
-} from "@purin-labs/area-integrations/server/provider-adapters/slack";
-import { parseShopifyIdentityResponse } from "@purin-labs/area-integrations/shopify/provider-adapter";
+} from "@kiji-kinetics/area-integrations/server/provider-adapters/slack";
+import { parseShopifyIdentityResponse } from "@kiji-kinetics/area-integrations/shopify/provider-adapter";
 import {
   parseStripeAccountSummary,
   stripeCredentialEnvironment,
-} from "@purin-labs/area-integrations/server/provider-adapters/stripe";
-import { providerOAuthStateTtlMs } from "@purin-labs/area-integrations/server/provider-lifecycle/authorization";
-import { completeProviderOAuth } from "@purin-labs/area-integrations/server/provider-lifecycle/completion";
+} from "@kiji-kinetics/area-integrations/server/provider-adapters/stripe";
+import { providerOAuthStateTtlMs } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/authorization";
+import { completeProviderOAuth } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/completion";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import { createFakeGraph } from "./whatsapp/fake-graph";

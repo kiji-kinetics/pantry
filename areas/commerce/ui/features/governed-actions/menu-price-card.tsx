@@ -5,7 +5,7 @@ import {
   menuPriceChangeKind,
   type MenuPriceDetails,
   type MenuPriceSideDetails,
-} from "@purin-labs/control-api/portal/menu-price-details";
+} from "@kiji-kinetics/control-api/portal/menu-price-details";
 
 function PriceSide(input: {
   readonly side: MenuPriceSideDetails;

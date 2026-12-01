@@ -5,7 +5,7 @@ import {
   isPositiveInteger,
   isRecord,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type {
   AdvanceResult,
   ExecutionAdapter,

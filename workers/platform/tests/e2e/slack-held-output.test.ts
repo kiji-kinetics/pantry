@@ -3,11 +3,11 @@ import { fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse } from "msw";
 import { expect, it, type TestContext } from "vitest";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { FlowPolicyInput } from "@purin-labs/authority/policy/information-flow/index";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { reconcileHeldOutputRequests } from "@purin-labs/surface-slack/server/held-output-release";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { FlowPolicyInput } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { reconcileHeldOutputRequests } from "@kiji-kinetics/surface-slack/server/held-output-release";
 import {
   admin,
   decide,

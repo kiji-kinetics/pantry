@@ -2,10 +2,10 @@ import type { EngineJobs } from "../production-run/engine-jobs";
 import type {
   BakeryWorkspaceViewAction,
   BakeryRecordingCameraView,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { WorkspaceCameraView } from "./simulator-state";
 import React from "react";
-import { ActionMenu, Button } from "@purin-labs/ui/index";
+import { ActionMenu, Button } from "@kiji-kinetics/ui/index";
 import {
   ChevronDown,
   Eye,
@@ -29,7 +29,7 @@ import {
   clock,
   metrics,
   type Run,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type { WorkflowSimulatorActionGroups } from "./simulator-actions";
 import {
   type SimulatorConnection,

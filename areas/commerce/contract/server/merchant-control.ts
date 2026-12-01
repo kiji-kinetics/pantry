@@ -1,17 +1,17 @@
-import type { CommerceAdminClient } from "@purin-labs/commerce-client";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { createCommerceClient } from "./client";
 import {
   resolveOrganisationCommerceMerchantBinding,
   type CommerceMerchantBinding,
-} from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { Env } from "@purin-labs/kernel/env";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 
 export type MerchantControlContext = Readonly<{
   merchantId: string;

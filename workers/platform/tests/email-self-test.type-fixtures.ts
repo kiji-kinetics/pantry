@@ -1,8 +1,8 @@
 import type {
   EmailProposalTarget,
   OperationalEmailTarget,
-} from "@purin-labs/area-inbox/server/data/email-operational";
-import type { EmailSelfTestRequest } from "@purin-labs/area-inbox/server/data/email-self-test";
+} from "@kiji-kinetics/area-inbox/server/data/email-operational";
+import type { EmailSelfTestRequest } from "@kiji-kinetics/area-inbox/server/data/email-self-test";
 
 const selfTest: EmailProposalTarget = {
   kind: "self_test",

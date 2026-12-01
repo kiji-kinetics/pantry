@@ -4,20 +4,20 @@ import type {
   ArtifactRef,
   ErrorSource,
   Outcome,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   parseRequestId,
   parseOrganisationId,
   type RequestId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseSessionTurnInputDigest,
   type SessionTurnInputDigest,
 } from "./agent-session-turn-input-digest";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 
 type SessionTurnStreamState =
   | {

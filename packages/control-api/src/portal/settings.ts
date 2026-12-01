@@ -8,8 +8,8 @@ import type {
   OnboardingProvider,
   OnboardingSelectedResource,
   OnboardingWebhookHealth,
-} from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CodexAllowance } from "../index.ts";
 
 export type OrganisationCodexConnection =

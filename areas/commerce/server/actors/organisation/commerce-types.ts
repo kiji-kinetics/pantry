@@ -1,17 +1,17 @@
 // The types of the commerce methods of the Organisation actor.
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationCommandFailure } from "@purin-labs/tenancy/actors/organisation/types";
-import type { CafeCommerceAcceptanceFaultRecord } from "@purin-labs/area-commerce-contract/server/types";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationCommandFailure } from "@kiji-kinetics/tenancy/actors/organisation/types";
+import type { CafeCommerceAcceptanceFaultRecord } from "@kiji-kinetics/area-commerce-contract/server/types";
 import type {
   ApplyCommerceDeliveryInput,
   CommerceSystemStorageAuthority,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 import type {
   CommerceBoardDragPreview,
   CommerceBoardPresenceEntry,
   CommerceBoardPresenceSelection,
-} from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/commerce-control-api";
 
 export type CafeCommerceAcceptanceFaultConsumption =
   | Readonly<{ kind: "inactive" }>

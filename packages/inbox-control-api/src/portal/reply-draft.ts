@@ -2,15 +2,15 @@ import type {
   MailReplyPresenceSelection,
   MailReplyStateVector,
   MailReplyUpdate,
-} from "@purin-labs/mail-reply-crdt";
+} from "@kiji-kinetics/mail-reply-crdt";
 import {
   parseDraftServerMessage,
   type DraftFailureCode,
   type DraftServerMessage,
   type MailReplyRoomMetadata,
-} from "@purin-labs/mail-reply-crdt/protocol";
-import { assertNever } from "@purin-labs/std";
-import type { TextCollaborationServerMessage } from "@purin-labs/collaboration";
+} from "@kiji-kinetics/mail-reply-crdt/protocol";
+import { assertNever } from "@kiji-kinetics/std";
+import type { TextCollaborationServerMessage } from "@kiji-kinetics/collaboration";
 
 export function parseReplyServerMessage(frame: unknown) {
   const parsed = parseDraftServerMessage(frame);

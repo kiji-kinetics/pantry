@@ -1,19 +1,19 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
-import { MenuDraftDoc, type MenuDraftUpdate } from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/commerce-client";
+import { MenuDraftDoc, type MenuDraftUpdate } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
   parseMenuDraftServerMessage,
   type MenuDraftServerMessage,
-} from "@purin-labs/menu-draft-crdt/protocol";
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
 
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   commerceClient,
   commerceWorkspace,

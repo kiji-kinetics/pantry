@@ -1,8 +1,8 @@
 import {
   parseInventory,
   type InventoryData,
-} from "@purin-labs/commerce-contracts";
-import { MEDIA_CONTENT_TYPES, MEDIA_MAX_BYTES } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { MEDIA_CONTENT_TYPES, MEDIA_MAX_BYTES } from "@kiji-kinetics/commerce-client";
 import { ArrowLeft, ArrowRight, ImagePlus, Trash2 } from "lucide-react";
 import React from "react";
 import { toast } from "sonner";
@@ -11,8 +11,8 @@ import {
   controlMutation,
   controlRead,
   controlUpload,
-} from "@purin-labs/control/portal/control-client";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/control/portal/control-client";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 
 type SaleDetails = InventoryData["untrackedProducts"][number] | null;
 type PhotoWork = Readonly<

@@ -1,23 +1,23 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { issueIdentityLink } from "../data/identity-link";
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveActiveConnectorActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { SlackConnectorActor } from "../actors/slack-connector-rpc";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import type { SlackCaseCommand } from "../case-command-message";
 import {
   newRequestId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   traceLog,
   traceWarn,
-} from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseSlackEnvelope,
   slackAuthoredText,
@@ -25,7 +25,7 @@ import {
 } from "../events";
 import { setSlackThreadStatus } from "../messages";
 import { isSlackStopCommand } from "../stop-command";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import {
   parseSupplierPayoutQuery,
   type SupplierPayoutQuery,
@@ -50,18 +50,18 @@ import {
 } from "../ingress-admission";
 import { buildAdmittedSlackCaseCommand } from "../case-command";
 import { verifySlackSignature } from "../signature";
-import { resolveActiveSlackPhysicalInstallationCredential } from "@purin-labs/authority/credential-vault/index";
-import type { Variant } from "@purin-labs/type-utils";
+import { resolveActiveSlackPhysicalInstallationCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   handleSlackInstallationRevoked,
   identityLinkBrowserUrl,
   slackPayloadErrorResponse,
 } from "./support";
-import { readRuntimeSecret } from "@purin-labs/control/worker/gateway/request-helpers";
+import { readRuntimeSecret } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 type SlackDurableAccept =
   | { mode: "case_accepted" }
@@ -760,7 +760,7 @@ async function showSlackRoutingSetupPrompt(
   if (!credential.ok || credential.value.kind !== "bearer") return;
   const directMessage = event.channelId.startsWith("D");
   const text = directMessage
-    ? "Choose an organisation in Purin Pantry before starting a Case in this DM."
+    ? "Choose an organisation in Kiji Pantry before starting a Case in this DM."
     : "This channel is not assigned to an organisation. Ask an organisation admin to add it in Slack settings.";
   const posted = await postSlackThreadMessage({
     token: credential.value.value,
@@ -860,7 +860,7 @@ async function showSlackIdentityLinkPrompt(
     channelId: event.channelId,
     externalUserId: event.author,
     threadTs: null,
-    text: `Link your Slack identity to Purin Pantry: ${browserUrl}`,
+    text: `Link your Slack identity to Kiji Pantry: ${browserUrl}`,
   });
   if (!posted.ok) {
     traceWarn("integration_gateway.slack_identity_link_unavailable", {

@@ -1,5 +1,5 @@
-import { isRecord } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import * as d from "./document-values.ts";
 import type { Segment } from "./physics.ts";
 import type { RunState } from "./state.ts";

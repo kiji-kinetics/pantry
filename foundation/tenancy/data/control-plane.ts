@@ -8,11 +8,11 @@ import { prepareBootstrapReceiptPublication } from "./shared-rows/mutation-recei
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   readOrganisationName,
   type ControlMembershipAvailability,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   OrganisationAccess,
   OrganisationAdmissionAction,
@@ -43,17 +43,17 @@ import {
   type OrganisationId,
   type WorkspaceHandle,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   newUserId,
   parseUserId,
   type UserId,
-} from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/control-api/ids";
 import {
   parseInitialOrganisationPlacement,
   type InitialOrganisationPlacement,
 } from "../placement";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   readControlMutationReplay,
   prepareControlMutationReceipt,
@@ -65,13 +65,17 @@ import {
   type ControlMutationReceiptScope,
 } from "./control-mutation";
 import { organisationLifecycleParts } from "./organisation-lifecycle-port";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import type {
   OrganisationQuerySource,
   GlobalQuerySource,
 } from "./query-source";
-import type { OnboardingControlRole } from "@purin-labs/contracts";
-import { encodeBase64Url, isPositiveInteger, isRecord } from "@purin-labs/std";
+import type { OnboardingControlRole } from "@kiji-kinetics/contracts";
+import {
+  encodeBase64Url,
+  isPositiveInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 import { prepareConfigurationVersionBump } from "./organisation-onboarding-row";
 
 export type ControlRole = OnboardingControlRole;

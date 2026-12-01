@@ -3,19 +3,19 @@ import {
   exactScopeIsGranted,
   parseProviderOnlyStartContext,
   SHORT_PROVIDER_STATE_TTL_MS,
-} from "@purin-labs/connections/provider-adapters/authorization";
+} from "@kiji-kinetics/connections/provider-adapters/authorization";
 import {
   type ProviderCleanupAdapter,
   type ProviderCleanupResult,
   type ProviderOnboardingAdapter,
   type SquareApplication,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import type { DiscoveredProviderResource } from "@purin-labs/connections/data/provider-resource";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import type { DiscoveredProviderResource } from "@kiji-kinetics/connections/data/provider-resource";
 import type {
   SquareDelegation,
   CommerceMerchant,
-} from "@purin-labs/area-commerce-contract/server/square-link";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/area-commerce-contract/server/square-link";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 
 const MANUAL_INSTRUCTION = "revoke_square_access_in_square" as const;
 
@@ -39,12 +39,12 @@ const SQUARE_SCOPES = [
 ] as const;
 
 const squareApplication = Symbol("SquareApplication");
-declare module "@purin-labs/area-integrations-contract/server/provider-adapter" {
+declare module "@kiji-kinetics/area-integrations-contract/server/provider-adapter" {
   interface SquareApplication {
     readonly [squareApplication]: true;
   }
 }
-export type { SquareApplication } from "@purin-labs/area-integrations-contract/server/provider-adapter";
+export type { SquareApplication } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 
 type SquareConfiguration =
   | { readonly kind: "unconfigured" }

@@ -1,6 +1,6 @@
 # COM-04 — Checkout and payments
 
-Checkout and payments is how a buyer pays for an order of Purin Checkout. A merchant
+Checkout and payments is how a buyer pays for an order of Kiji Checkout. A merchant
 publishes a checkout profile without code, and activates one revision on each storefront.
 The profile names one payment binding. The commerce engine collects the payment through
 Stripe, Square or the merchant's own KOMOJU account, records each attempt, and places the
@@ -164,13 +164,13 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 
 The payment frame is one document of the checkout origin (`https://checkout.kiji.sh`,
 the Worker `pantry-commerce`). A shop's own site and `apps/storefront` show it through
-`@purin-labs/checkout` (`packages/checkout`). Card numbers stay in the fields of the
+`@kiji-kinetics/checkout` (`packages/checkout`). Card numbers stay in the fields of the
 provider, and no script of a provider runs on the shop's page.
 
 - **Who may show it.** A storefront lists its sites: exact `https` origins, at most 20.
   An admin edits the list on Settings › Checkout, and Sous Chef proposes a change
-  (COM-05). The document's `frame-ancestors` is that list with Purin's own pages
-  (`PURIN_SITE_ORIGINS`), read for each document. The engine also refuses a buyer
+  (COM-05). The document's `frame-ancestors` is that list with Kiji's own pages
+  (`KIJI_SITE_ORIGINS`), read for each document. The engine also refuses a buyer
   request of any other page (`site_origin_refused`, 403), so a wrong policy opens nothing.
 - **Its policy.** Scripts come only from the checkout origin, Stripe.js and KOMOJU
   Fields. Calls go only to the engine, Stripe and KOMOJU. No analytics, no font file and
@@ -203,7 +203,7 @@ provider, and no script of a provider runs on the shop's page.
   own tab; the receipt; and each error. English and Japanese. Card fields open when the
   buyer selects the card. Every other method starts at the pay button, because a start
   issues a voucher or opens an app payment.
-- **One theme** (`accent`, `radius`, `buttonHeight`, `fontFamily`) colours Purin's
+- **One theme** (`accent`, `radius`, `buttonHeight`, `fontFamily`) colours Kiji's
   screens, Stripe's `appearance` and KOMOJU's stylesheet, which the checkout origin
   serves. A value of another form is dropped, so a page cannot put CSS into the frame.
 - **The SDK.** `/client`: `createCheckout` with `open` (a dialog), `mount` (inline) and
@@ -345,9 +345,9 @@ provider, and no script of a provider runs on the shop's page.
   in `production`, a Square Sandbox test device in `development`. It starts on the
   first counter that takes no payments, asks for the Square location only when there
   are several, and fills in the counter name as the name of a new Terminal. A pairing
-  code stays open while the drawer is closed. When Purin Checkout, a counter policy, a
+  code stays open while the drawer is closed. When Kiji Checkout, a counter policy, a
   Square location or a Sandbox test device is missing, the page says so in place of the
-  button. The Point of Sale callback URL belongs to Purin's Square application, so the
+  button. The Point of Sale callback URL belongs to Kiji's Square application, so the
   page does not show it to the shop.
 
 ### Receipts and payment reads
@@ -513,7 +513,7 @@ Neighbours:
 ## Open work
 
 - [Plan 98](../../../plan-98-seams-checkout-joins-purin-checkout.md) merges the
-  checkout of the Seams wallet into Purin Checkout. Built (Slice 2): KOMOJU with its
+  checkout of the Seams wallet into Kiji Checkout. Built (Slice 2): KOMOJU with its
   methods and payments that the buyer completes days later. Built in the engine
   (Slice 3): a provider for each method, KOMOJU disputes, the record of a refund that
   KOMOJU makes by hand, and a change of method that cancels the old voucher. Built
@@ -521,7 +521,7 @@ Neighbours:
   frame, and an optional Seams identity. No test account of Stripe or KOMOJU proved the
   frame, the cancel or the chargeback fields. Apple Pay shows nothing on a site before
   its domain is registered with Stripe, and nothing registers it. No crypto logic enters
-  Purin.
+  Kiji.
 - The Square Terminal path has no lock for one collection on one physical device
   (`terminal_busy`). Only a `gmo_stera` terminal has one (Plan 90).
 - The engine has no call to cancel a pending Terminal checkout. The Platform cancel of a

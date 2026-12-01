@@ -1,9 +1,9 @@
-import { isConversationId } from "@purin-labs/control-api";
+import { isConversationId } from "@kiji-kinetics/control-api";
 import {
   MESSAGE_ATTACHMENT_POLICY,
   type ConversationId,
   type ProjectId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import React from "react";
 import { FileText, Paperclip } from "lucide-react";
 import type {
@@ -12,14 +12,14 @@ import type {
   ChatPageData,
   ChatTimelineView,
   ChatAttachmentView,
-} from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/control-api/portal/chat";
 import type { ChatStreamState } from "./delivery";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   ChatTurnUsage,
   Project,
   ProjectReference,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type { State } from "./route";
 
 export type ThreadPreview = {

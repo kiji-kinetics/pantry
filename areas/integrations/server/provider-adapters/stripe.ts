@@ -3,17 +3,17 @@ import {
   exactScopeIsGranted,
   parseProviderOnlyStartContext,
   STRIPE_PROVIDER_STATE_TTL_MS,
-} from "@purin-labs/connections/provider-adapters/authorization";
+} from "@kiji-kinetics/connections/provider-adapters/authorization";
 import {
   providerHttpFailure,
   type ProviderCleanupAdapter,
   type ProviderCleanupResult,
   type ProviderOnboardingAdapter,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
-import { isRecord, isString } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isRecord, isString } from "@kiji-kinetics/std";
 
 const MANUAL_INSTRUCTION = "revoke_stripe_access_in_stripe" as const;
 const STRIPE_SCOPES = ["read_write"] as const;

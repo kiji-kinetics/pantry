@@ -3,12 +3,15 @@
 // of a refund that staff made in KOMOJU. A proposal changes nothing before an
 // owner or admin approves it with a step-up sign-in.
 import { Type } from "typebox";
-import { textLimit } from "@purin-labs/contract-schema";
-import type { OrdersNeedingReview } from "@purin-labs/control-api";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { noArguments, stringEnum } from "@purin-labs/agent-tools/define-tool";
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import type { OrdersNeedingReview } from "@kiji-kinetics/control-api";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import {
+  noArguments,
+  stringEnum,
+} from "@kiji-kinetics/agent-tools/define-tool";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { readOrdersNeedingReview } from "../../order-review";
 import { UNPLACED_CAPTURE_ENTITY } from "../../actors/harness-order-review";
 import { COMMERCE_PROPOSAL, defineCommerceTool } from "./services";

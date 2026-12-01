@@ -8,10 +8,10 @@ import {
   PantryMark,
   type PermissionRequestCardProps,
   type PermissionRequestItem,
-} from "@purin-labs/ui/index";
-import { AGENT_NAME } from "@purin-labs/ui/agent-name";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import "@purin-labs/surface-portal/ui/styles.css";
+} from "@kiji-kinetics/ui/index";
+import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./agent-components-preview.css";
 import { ChatAgentPermissionSample } from "./chat-agent-permission-preview";
 
@@ -295,7 +295,7 @@ function PermissionRequestPreview(): React.ReactNode {
       <header>
         <div>
           <p className="agent-preview-eyebrow">
-            Purin Pantry · Component preview
+            Kiji Pantry · Component preview
           </p>
           <h1>Permission requests</h1>
         </div>

@@ -8,7 +8,7 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { toolOutput } from "./chat-journey-support";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";

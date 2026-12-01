@@ -1,5 +1,5 @@
-import { assertRequiredColumns } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import { assertRequiredColumns } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 export type TypeSafePurpose =
   | "case_context_discovery_relationship"

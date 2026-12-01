@@ -1,14 +1,14 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { fetchConnectorMail, type MailConnectorContext } from "./execution";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
-import { assertNever } from "@purin-labs/std";
-import type { MailDecision } from "@purin-labs/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import type { MailDecision } from "@kiji-kinetics/control-api";
 import { resolveConnectorGmailAccess } from "../actors/connector-email-evaluation";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import type {
   MailClassifiedPageInput,
   MailDecisionInput,

@@ -1,18 +1,18 @@
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { StoredMessageAttachment } from "@purin-labs/contracts";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { StoredMessageAttachment } from "@kiji-kinetics/contracts";
 
 import {
   newRequestId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { MESSAGE_ATTACHMENT_POLICY } from "@purin-labs/control-api";
-import { buildStoredMessageAttachment } from "@purin-labs/agent/messages/message-contract";
-import { traceLog } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { MESSAGE_ATTACHMENT_POLICY } from "@kiji-kinetics/control-api";
+import { buildStoredMessageAttachment } from "@kiji-kinetics/agent/messages/message-contract";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { SlackHostedFileMetadata, SlackMessageEvent } from "./events";
-import { assertNever, isRecord, sha256Hex } from "@purin-labs/std";
+import { assertNever, isRecord, sha256Hex } from "@kiji-kinetics/std";
 /**
  * A permanent refusal. Every variant names the rule that was applied and the
  * value that broke it, so the Connector's user-visible notice can say exactly

@@ -1,7 +1,7 @@
 // The fields of the two providers. They hold the card number in the provider's
 // own frames: the frame's code never reads it, and what a provider says in the
 // browser is only a hint.
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 
 import { komojuThemePath } from "../frame-origin.ts";
 import { PROVIDER_SCRIPTS } from "../shared/provider-scripts.ts";

@@ -1,12 +1,12 @@
-import type { EvalView, MemoryView } from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+import type { EvalView, MemoryView } from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 import type {
   AgentDefinition,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import type { Skill } from "@purin-labs/control-api";
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
-import type { KnowledgeState } from "@purin-labs/area-brain-contract/ui/features/brain/address";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { Skill } from "@kiji-kinetics/control-api";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
+import type { KnowledgeState } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import {
   acceptedEval,
   evalStatuses,

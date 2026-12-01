@@ -2,7 +2,7 @@ import React from "react";
 import type {
   EmailReplyPreviewResult,
   EmailOperationalPreviewResult,
-} from "@purin-labs/control-api/portal/agent-mailbox";
+} from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import {
   runIntegrationsCommand,
   runProviderConnection,
@@ -11,7 +11,7 @@ import {
 import type {
   IntegrationsRouteMutationContext,
   MailboxSetupRequest,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 /**
  * The Gmail, Dropbox and Google Drive cards state what the sign-in allows, as
@@ -123,7 +123,7 @@ export async function reconnectAgentMailbox(
     context,
     { kind: "reconnect_mailbox", integrationAccountId },
     { kind: "agent_mailbox", integrationAccountId },
-    "Mail sync restarted. Purin Pantry starts again from now.",
+    "Mail sync restarted. Kiji Pantry starts again from now.",
   );
 }
 
@@ -210,7 +210,7 @@ export async function rejectEmailReply(
     context,
     { kind: "reject_email_reply", proposalId },
     { kind: "email_reply", proposalId, operation: "reject" },
-    "Reply rejected. Purin Pantry is removing its draft from Gmail.",
+    "Reply rejected. Kiji Pantry is removing its draft from Gmail.",
   );
 }
 

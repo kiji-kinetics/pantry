@@ -8,7 +8,7 @@ import {
   parseVoiceConfirmation,
   type VoiceConfirmation,
   type VoiceConfirmationTarget,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { Mic } from "lucide-react";
 import React from "react";
 
@@ -16,7 +16,7 @@ import {
   ControlApiError,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import { voiceIsListening, type VoiceSession } from "./session";
 import { WAKE_PHRASE } from "./wake-phrase";
 

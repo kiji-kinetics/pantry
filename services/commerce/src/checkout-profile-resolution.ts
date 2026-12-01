@@ -1,23 +1,23 @@
-import { checkoutProfileOf } from "@purin-labs/commerce-client";
+import { checkoutProfileOf } from "@kiji-kinetics/commerce-client";
 import {
   commerceTransition,
   type CheckoutProfile,
   type CheckoutProfileConfiguration,
   type CheckoutProfileReference,
   type Storefront,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceBuyerContactAuthorityV1,
   CommerceCheckoutBuyerAuthorityV1,
   CommerceMutationErrorV1,
   CommerceProtectedBuyerContactV1,
-} from "@purin-labs/commerce-client";
-import { checkoutOnlineSource } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
+import { checkoutOnlineSource } from "@kiji-kinetics/commerce-client";
 
 import { readCheckout } from "./checkout-persistence.ts";
 import { readProfile } from "./checkout-profile-persistence.ts";
 import type { CommerceDatabase } from "./database.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 type CheckoutProfileResolutionResult =
   | Readonly<{ kind: "resolved"; profile: CheckoutProfile }>

@@ -1,5 +1,5 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { decodeBase64, encodeBase64 } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { decodeBase64, encodeBase64 } from "@kiji-kinetics/std";
 
 /**
  * Application encryption for the temporary WhatsApp active envelope and

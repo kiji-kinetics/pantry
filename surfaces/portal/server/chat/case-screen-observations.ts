@@ -1,8 +1,8 @@
-import type { CaseScreenObservationView } from "@purin-labs/control-api";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { VISIBLE_CONVERSATIONS_SQL } from "@purin-labs/conversation/chat/conversation-access";
-import { parseConversation } from "@purin-labs/conversation/chat/conversation";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
+import type { CaseScreenObservationView } from "@kiji-kinetics/control-api";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { VISIBLE_CONVERSATIONS_SQL } from "@kiji-kinetics/conversation/chat/conversation-access";
+import { parseConversation } from "@kiji-kinetics/conversation/chat/conversation";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 
 const MAX_OBSERVATIONS = 200;
 

@@ -66,8 +66,8 @@ async function runArtifactStorageStage(stage) {
     sourceUrl("areas/kitchen/ui/features/production-run/execution-client.ts")
   );
   const { exportOvenSave, ovenCheckpointContents } =
-    await import("/@id/@purin-labs/production-simulation/runs/oven-run-file");
-  const { canonicalJson } = await import("/@id/@purin-labs/std");
+    await import("/@id/@kiji-kinetics/production-simulation/runs/oven-run-file");
+  const { canonicalJson } = await import("/@id/@kiji-kinetics/std");
   const base = new URL(location.href).searchParams.get("evidence");
   if (stage === 0) {
     const fixture = await (await fetch(`${base}/fixture.json`)).json();

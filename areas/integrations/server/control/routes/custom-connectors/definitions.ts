@@ -1,4 +1,4 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   approveCustomConnectorRevision,
   CUSTOM_CONNECTOR_REJECTION_REASON_MAX_LENGTH,
@@ -21,15 +21,15 @@ import {
   type CustomConnectorId,
   type CustomConnectorRevision,
 } from "../../../custom-connectors";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, hasExactKeys, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   type CustomConnectorControlRoute,
   parseRevisionSegment,

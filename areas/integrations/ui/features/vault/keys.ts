@@ -1,8 +1,8 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { CredentialAccountRecord } from "@purin-labs/control-api/portal/credential-inventory";
-import { providerLabel } from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
-import type { IntegrationRouteId } from "@purin-labs/area-integrations-contract/ui/features/integrations/route-id";
+import type { CredentialAccountRecord } from "@kiji-kinetics/control-api/portal/credential-inventory";
+import { providerLabel } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import type { IntegrationRouteId } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/route-id";
 
 /**
  * The API keys tab: a read-only list of the credentials that Integrations

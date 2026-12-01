@@ -1,21 +1,21 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import { type OrderRefundLineRequest } from "../../order-refund-action";
-import type { StockProposalRequest } from "@purin-labs/area-kitchen-contract/server/stock-action-plan";
+import type { StockProposalRequest } from "@kiji-kinetics/area-kitchen-contract/server/stock-action-plan";
 import {
   parseCommerceActionRequest,
   type CommerceActionRequest,
 } from "../../action-model";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   parseMerchantPluginDraft,
   type MerchantPluginDraft,
 } from "../../merchant-plugin-action";
 import type { HarnessConfigurationProposalRequest } from "./services";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineCommerceTool } from "./services";
-import type { CommerceActionProposalOrigin } from "@purin-labs/agent-tools/catalog/types";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
+import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 
 export type StockActionProposal = (
   request: StockProposalRequest,

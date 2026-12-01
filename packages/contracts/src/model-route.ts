@@ -1,10 +1,10 @@
 import {
   StrictObject,
   NonNegativeInteger as generation,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
-import { assertNever } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 export const modelRouteSchema = Type.Union([
   StrictObject({

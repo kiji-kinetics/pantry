@@ -1,11 +1,11 @@
 import type {
   CommerceGraphQuery,
   SystemCommerceEntityKind,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   ProductSalesReport,
   CommerceAdminClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { parseCommerceGraphQuery } from "./routes";
 
 export type MerchantProductSalesResult = Readonly<{

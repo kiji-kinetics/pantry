@@ -3,20 +3,20 @@ import {
   parseCommerceSnapshotRevision,
   parseEntityPlaneCommand,
   type CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
-import { bakeryFingerprint, fields } from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/commerce-client";
+import { bakeryFingerprint, fields } from "@kiji-kinetics/bakery-model/bakery";
 import {
   productionAssignmentId,
   productionDefinitionFingerprint,
   productionSettingsMatchProcedure,
   type ProductionAssignment,
   type ProductionScenario,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
-import { readBakeryProcedure } from "@purin-labs/bakery-model/bakery-procedure";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import { readBakeryProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import type {
   CommerceGraphQuery,
   CommerceGraphQueryResult,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { entityType, type CommandStep } from "./sample";
 
 const scenarioType = "bakery_production_scenario";

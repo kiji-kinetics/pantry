@@ -1,6 +1,6 @@
-import type { SurfaceKind } from "@purin-labs/contracts";
+import type { SurfaceKind } from "@kiji-kinetics/contracts";
 
-import type { JsonObject } from "@purin-labs/kernel/http";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import {
   parseChannelId,
   parseSlackAppId,
@@ -12,14 +12,14 @@ import {
   type SessionId,
   type ThreadKey,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   readRequiredObject,
   readRequiredString,
-} from "@purin-labs/kernel/queue-fields";
-import type { Result } from "@purin-labs/kernel/result";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { isNonEmptyString, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/queue-fields";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { isNonEmptyString, isRecord } from "@kiji-kinetics/std";
 
 declare const slackEventIdBrand: unique symbol;
 declare const slackUserIdBrand: unique symbol;

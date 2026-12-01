@@ -43,14 +43,14 @@ Apply production D1 migrations explicitly before deploying a Worker that
 depends on them:
 
 ```bash
-pnpm --filter @purin-labs/platform exec wrangler d1 migrations apply pantry --remote
-pnpm --filter @purin-labs/platform run deploy
+pnpm --filter @kiji-kinetics/platform exec wrangler d1 migrations apply pantry --remote
+pnpm --filter @kiji-kinetics/platform run deploy
 ```
 
 Local development uses the repository command:
 
 ```bash
-pnpm --filter @purin-labs/platform d1:migrate:local
+pnpm --filter @kiji-kinetics/platform d1:migrate:local
 ```
 
 The Vault boundary rejects an unknown active version, a missing active binding,

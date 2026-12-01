@@ -1,5 +1,5 @@
-import { isUserId } from "@purin-labs/control-api";
-import { UserPreferencesProvider } from "@purin-labs/ui/preferences/context";
+import { isUserId } from "@kiji-kinetics/control-api";
+import { UserPreferencesProvider } from "@kiji-kinetics/ui/preferences/context";
 import React from "react";
 import {
   MemoryRouter,
@@ -9,16 +9,16 @@ import {
 } from "react-router";
 import { CircleQuestionMark } from "lucide-react";
 import { PortalFrame } from "./shell";
-import { PageHeader } from "@purin-labs/ui/page-components";
+import { PageHeader } from "@kiji-kinetics/ui/page-components";
 import {
   readPortalRoute,
   workspacePageDescriptor,
   workspacePageHeader,
-} from "@purin-labs/ui/route";
-import WorkflowSimulatorRoute from "@purin-labs/area-kitchen/ui/features/workflow-simulator/route";
+} from "@kiji-kinetics/ui/route";
+import WorkflowSimulatorRoute from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/route";
 import { ConnectedChatPage as ChatPage } from "./features/chat/route";
-import { UNAVAILABLE_ACCESS } from "@purin-labs/area-organisation-contract/ui/features/access/unavailable-access";
-import { showPhysicsEvidence } from "@purin-labs/production-simulation/runs/physics-evidence";
+import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
+import { showPhysicsEvidence } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import "./styles.css";
 import "./workflow-demo.css";
 

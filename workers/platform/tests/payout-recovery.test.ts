@@ -1,32 +1,32 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, afterEach, describe, expect, it } from "vitest";
-import type { SupplierPayable } from "@purin-labs/commerce-contracts";
+import type { SupplierPayable } from "@kiji-kinetics/commerce-contracts";
 import { d1Database } from "./sqlite-d1";
 import { payoutPlan } from "./supplier-payout-fixtures";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { createSupplierPayout } from "@purin-labs/area-commerce/server/data/supplier-payout-store";
-import { createSupplierPayoutAttemptStore } from "@purin-labs/area-commerce/server/data/supplier-payout-attempt";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { createSupplierPayout } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
+import { createSupplierPayoutAttemptStore } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-attempt";
 import {
   admitSupplierPayoutEvent,
   readSupplierPayoutAuditEvents,
   listSupplierPayoutExceptions,
   type SupplierPayoutEvidence,
-} from "@purin-labs/area-commerce/server/data/supplier-payout-event-inbox";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payout-event-inbox";
 import {
   writeSupplierPayable,
   readSupplierPayable,
-} from "@purin-labs/area-commerce/server/data/supplier-payable-store";
-import { proposeSupplierPayout } from "@purin-labs/area-commerce/server/payouts/supplier-payout-service";
-import { applySupplierPayableCommandWithLexicon } from "@purin-labs/area-commerce/server/commerce-wasm";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payable-store";
+import { proposeSupplierPayout } from "@kiji-kinetics/area-commerce/server/payouts/supplier-payout-service";
+import { applySupplierPayableCommandWithLexicon } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
 import {
   recoverUnresolvedPayouts,
   type PayoutRecoveryProvider,
-} from "@purin-labs/area-commerce/server/payouts/recovery";
-import { reconcilePayoutInbox } from "@purin-labs/area-commerce/server/payouts/reconciliation";
-import { readSupplierPayout } from "@purin-labs/area-commerce/server/data/supplier-payout-store";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/area-commerce/server/payouts/recovery";
+import { reconcilePayoutInbox } from "@kiji-kinetics/area-commerce/server/payouts/reconciliation";
+import { readSupplierPayout } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 const parsedOrganisation = parseOrganisationId("organisation_recovery");
 if (!parsedOrganisation.ok) throw new Error("invalid fixture organisation");

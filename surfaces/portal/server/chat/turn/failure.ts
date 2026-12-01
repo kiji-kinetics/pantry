@@ -1,22 +1,22 @@
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { ConversationId } from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveActiveSessionActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveActiveSessionActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   conversationTimeline,
   normalizeConversationTimeline,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/conversation/chat/conversation";
 import {
   readConversation,
   saveConversation,
   type ConversationScope,
   type StoredConversation,
-} from "@purin-labs/conversation/chat/store";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/conversation/chat/store";
+import { assertNever } from "@kiji-kinetics/std";
 import { nextTimelineSequence } from "./timeline";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export async function reconcileFailedConversationTurn(
   env: Env,

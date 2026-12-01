@@ -1,10 +1,10 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { isRecord } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * The client of Pantry's own Stripe account (Plan 95 step 6, decision 3). One
- * Purin Stripe account bills the Pantry Organisations for paid Jev use. It is
+ * Kiji Stripe account bills the Pantry Organisations for paid Jev use. It is
  * not the Stripe account of a shop: those belong to Commerce.
  *
  * Pantry keeps no card data. Stripe Checkout and the Stripe Customer Portal

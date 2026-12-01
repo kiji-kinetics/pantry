@@ -106,7 +106,7 @@ export function TechnicalDetails(props: {
 }
 
 import type { StatusChipStatus } from "./status-chip";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type { StatusChipStatus } from "./status-chip";
 
@@ -538,7 +538,7 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "builtin_commerce":
-      // The Purin cat mark, as in the sidebar.
+      // The Kiji cat mark, as in the sidebar.
       return <PantryMark />;
     case "codex":
       // OpenAI blossom sourced from developers.openai.com.

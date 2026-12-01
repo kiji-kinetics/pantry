@@ -1,4 +1,4 @@
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 /**
  * What the shop sold in one half hour: the orders that buyers placed in it and

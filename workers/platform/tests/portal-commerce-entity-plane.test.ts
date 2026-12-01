@@ -5,11 +5,11 @@ import React from "../../../apps/portal/node_modules/react";
 import { renderToStaticMarkup } from "../../../apps/portal/node_modules/react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { parseCommerceEntityPlaneCommand } from "@purin-labs/commerce-client";
+import { parseCommerceEntityPlaneCommand } from "@kiji-kinetics/commerce-client";
 import type {
   CommerceBoardViewConfiguration,
   CommerceList,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   buildCommerceBoardModel,
@@ -20,15 +20,15 @@ import {
   parseCommerceGraphQueryResult,
   patchCommerceListEntryStatus,
   readPublishedCommerceResources,
-} from "@purin-labs/area-commerce/ui/features/commerce/index";
-import { updateCommerceBoardPresence } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import { parseCommerceListEntryPatchResponse } from "@purin-labs/commerce-control-api/portal/entity-plane";
+} from "@kiji-kinetics/area-commerce/ui/features/commerce/index";
+import { updateCommerceBoardPresence } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { parseCommerceListEntryPatchResponse } from "@kiji-kinetics/commerce-control-api/portal/entity-plane";
 import {
   OrderCancellationControl,
   proposeOrderCancellation,
   // @ts-expect-error The portal build type-checks this JSX module.
-} from "@purin-labs/area-commerce/ui/features/commerce/entity-plane/route";
-import type { CommerceOperationsTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
+} from "@kiji-kinetics/area-commerce/ui/features/commerce/entity-plane/route";
+import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
 
 async function validCommercePresenceTransport(): Promise<unknown> {
   return commercePresenceResponse(false);

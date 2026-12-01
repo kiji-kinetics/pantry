@@ -1,5 +1,5 @@
 import type { ProviderCompletionTerminal } from "./provider-callback";
-import { PURIN_ICON } from "./purin-icon";
+import { KIJI_ICON } from "./kiji-icon";
 
 export function providerCompletionPage(
   provider: string,
@@ -27,7 +27,7 @@ export function providerCompletionPage(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${connected ? "Connected" : failed ? "Connection not finished" : "Authorization received"} · Purin Pantry</title>
+  <title>${connected ? "Connected" : failed ? "Connection not finished" : "Authorization received"} · Kiji Pantry</title>
   <style>${PROVIDER_CALLBACK_PAGE_STYLES}</style>
 </head>
 <body>
@@ -136,7 +136,7 @@ export function providerCallbackFailurePage(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connection not finished · Purin Pantry</title>
+  <title>Connection not finished · Kiji Pantry</title>
   <style>${PROVIDER_CALLBACK_PAGE_STYLES}</style>
 </head>
 <body>
@@ -165,7 +165,7 @@ type CallbackTone = "ok" | "warn" | "neutral";
 
 /**
  * The card of every state, as the Portal's authorization screen shows a
- * result: the Purin Pantry brand, the status mark, the title, the detail, the
+ * result: the Kiji Pantry brand, the status mark, the title, the detail, the
  * way back and a footnote. Every part is HTML that the caller has escaped.
  */
 function callbackCard(
@@ -179,7 +179,7 @@ function callbackCard(
 ): string {
   return `<main class="callback-shell">
     <section class="callback-card" aria-labelledby="callback-title">
-      <p class="callback-brand"><svg class="callback-brand-mark" viewBox="${PURIN_ICON.viewBox}" aria-hidden="true" focusable="false">${PURIN_ICON.body}</svg>Purin Pantry</p>
+      <p class="callback-brand"><svg class="callback-brand-mark" viewBox="${KIJI_ICON.viewBox}" aria-hidden="true" focusable="false">${KIJI_ICON.body}</svg>Kiji Pantry</p>
       <div class="callback-result">
         <span class="callback-mark" data-tone="${card.tone}" aria-hidden="true">${CALLBACK_TONE_ICONS[card.tone]}</span>
         <h1 class="callback-title" id="callback-title">${card.title}</h1>

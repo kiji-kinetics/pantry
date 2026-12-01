@@ -1,4 +1,4 @@
-import type { AgentOperationCommand } from "@purin-labs/commerce-control-api/portal/agent-operations";
+import type { AgentOperationCommand } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 
 type Activation = Extract<
   AgentOperationCommand,

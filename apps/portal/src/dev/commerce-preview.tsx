@@ -26,19 +26,19 @@ import { Toaster } from "sonner";
 import type {
   CheckoutProfileConfiguration,
   CommerceResourceType,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import "@purin-labs/surface-portal/ui/styles.css";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
-import { CheckoutProfilesRoute } from "@purin-labs/area-commerce/ui/features/checkout-profiles/route";
-import { CommerceEntityPlaneRoute } from "@purin-labs/area-commerce/ui/features/commerce/entity-plane/route";
-import { SupplierPayoutsPanel } from "@purin-labs/area-commerce/ui/features/payouts/route";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
+import { CheckoutProfilesRoute } from "@kiji-kinetics/area-commerce/ui/features/checkout-profiles/route";
+import { CommerceEntityPlaneRoute } from "@kiji-kinetics/area-commerce/ui/features/commerce/entity-plane/route";
+import { SupplierPayoutsPanel } from "@kiji-kinetics/area-commerce/ui/features/payouts/route";
 // The Portal's own lazy pages, so the preview mounts what the Portal mounts.
 import {
   BankPayoutsRoute,
   InventoryPage,
   PaymentsRoute,
-} from "@purin-labs/surface-portal/ui/page-code";
+} from "@kiji-kinetics/surface-portal/ui/page-code";
 import { previewSiteOrigins } from "./merchant-settings-preview";
 import {
   previewBankPayouts,
@@ -46,13 +46,13 @@ import {
   previewOrderTimes,
   previewPayments,
 } from "./commerce-preview-reads";
-import { CounterSaleRoute } from "@purin-labs/area-cafe/ui/features/terminals/counter-sale-route";
-import type { CounterSale } from "@purin-labs/control-api/portal/counter-sale";
-import { UNAVAILABLE_ACCESS } from "@purin-labs/area-organisation-contract/ui/features/access/unavailable-access";
-import type { PayoutReadAccess } from "@purin-labs/area-commerce/ui/features/payouts/read-permission";
-import type { SupplierPayout } from "@purin-labs/control-api/portal/payouts";
-import type { OfferPriceAllowanceTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/price-allowance-transport";
-import type { CommerceOperationsTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
+import { CounterSaleRoute } from "@kiji-kinetics/area-cafe/ui/features/terminals/counter-sale-route";
+import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
+import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
+import type { PayoutReadAccess } from "@kiji-kinetics/area-commerce/ui/features/payouts/read-permission";
+import type { SupplierPayout } from "@kiji-kinetics/control-api/portal/payouts";
+import type { OfferPriceAllowanceTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/price-allowance-transport";
+import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
 
 const PREVIEW_COMMERCE_OPERATIONS: CommerceOperationsTransport = {
   previewTrackingBatch: refusePreviewOrderProposal,

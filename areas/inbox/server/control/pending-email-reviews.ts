@@ -1,5 +1,5 @@
-import type { PendingEmailReview } from "@purin-labs/control-api";
-import type { OrganisationReader } from "@purin-labs/control/worker/authorization";
+import type { PendingEmailReview } from "@kiji-kinetics/control-api";
+import type { OrganisationReader } from "@kiji-kinetics/control/worker/authorization";
 import { listEmailReviewProjections } from "../data/email-review";
 
 /** The most email proposals that one read looks at. */

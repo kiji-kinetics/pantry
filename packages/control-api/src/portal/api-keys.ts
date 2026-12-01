@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type CommerceApiKey = Readonly<{
   credentialId: string;

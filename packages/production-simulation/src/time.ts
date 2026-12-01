@@ -1,4 +1,4 @@
-import { isNonNegativeInteger } from "@purin-labs/std";
+import { isNonNegativeInteger } from "@kiji-kinetics/std";
 import { err, ok, type Result } from "./result.ts";
 
 declare const logicalTimeBrand: unique symbol;

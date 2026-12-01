@@ -1,5 +1,10 @@
-import { canonicalJson, isRecord, sameJson, sha256Hex } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import {
+  canonicalJson,
+  isRecord,
+  sameJson,
+  sha256Hex,
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { admitScenario } from "./admission.ts";
 import * as d from "./document-values.ts";
 import { parseExecutionBundle } from "./execution-bundle.ts";

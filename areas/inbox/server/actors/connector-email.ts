@@ -6,8 +6,8 @@ import {
   type MailboxIngressDebounce,
 } from "../data/email-mailbox";
 import { compareGmailHistoryIds } from "../mail/gmail-adapter";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertNever } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
 import { createMailOrganizationSchema } from "../mail-inbox/store";
 import { createEmailCommerceSchema } from "../mail-inbox/supplier-context";
 import { createMailModelNoticeSchema } from "../mail-inbox/mail-model-notice";

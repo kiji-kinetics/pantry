@@ -9,9 +9,9 @@ import {
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
   type CommerceBuyerSessionV4,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
   checkoutStorageKey,
   kioskStorageKey,

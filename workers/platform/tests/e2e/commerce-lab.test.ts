@@ -13,21 +13,21 @@ import {
   compileAndStoreCueSnapshot,
   writeTierOneCommerceSubscription,
   type CommerceCueEventType,
-} from "@purin-labs/agent/cues/engine";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { CaseSnapshot } from "@purin-labs/conversation/actors/case/types";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { issueControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/agent/cues/engine";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { CaseSnapshot } from "@kiji-kinetics/conversation/actors/case/types";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { issueControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseCaseId,
   parseChannelId,
   parseThreadKey,
-} from "@purin-labs/kernel/ids";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/kernel/ids";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { requireUserId } from "../test-ids";
 import { verifyParallelAssignmentExecution } from "./case-execution-support";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { network } from "./network";
 import {
   CHANNEL_ID,

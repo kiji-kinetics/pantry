@@ -167,7 +167,7 @@ async function verifyPieFactoryStations() {
     { MORNING_SHIFT_STATIONS, synchronizeMorningShiftAppliances },
     { FactoryStations },
   ] = await Promise.all([
-    import("/@id/@purin-labs/production-simulation/recipes/bakery/pie"),
+    import("/@id/@kiji-kinetics/production-simulation/recipes/bakery/pie"),
     import(
       sourceUrl("areas/kitchen/ui/features/production-run/factory-places.ts")
     ),

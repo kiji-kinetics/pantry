@@ -1,13 +1,13 @@
 // The commerce graph reader of the selected commerce system. The provider of
 // the system says which sources the reader uses (Refactor 17, step A2.5).
-import type { CommerceSystem } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { CommerceSystem } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { commerceProvider } from "../commerce-providers";
 import {
   BlotterSource,
   type BlotterOrganisationReader,
 } from "./blotter-source";
-import type { CommerceEngineGraphSource } from "@purin-labs/area-commerce-contract/server/graph-reads";
+import type { CommerceEngineGraphSource } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 import { CommerceGraphReader } from "./graph-reader";
 
 export async function createCommerceGraphReader(

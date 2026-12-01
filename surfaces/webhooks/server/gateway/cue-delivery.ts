@@ -1,58 +1,58 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { prepareCueLogEntry } from "@purin-labs/agent/cues/cue-log";
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { prepareCueLogEntry } from "@kiji-kinetics/agent/cues/cue-log";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   CommerceEntityRef,
   CommerceGraphQueryResult,
   CommerceListEntryRef,
-} from "@purin-labs/commerce-contracts";
-import { CommerceEntityPlaneClient } from "@purin-labs/commerce-client";
-import type { CommerceEntityPlaneCapabilityMetadataResponse } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
+import type { CommerceEntityPlaneCapabilityMetadataResponse } from "@kiji-kinetics/commerce-client";
 import {
   renderCueProposal,
   type CueQueueMessage,
   type NormalizedCueEvent,
   type TierOneCueSubscription,
-} from "@purin-labs/agent/cues/engine";
-import type { CueMutationAuthorizationOutcome } from "@purin-labs/agent/cues/queue-consumer";
-import { recordCaseAssignmentPin } from "@purin-labs/agent/data/agent-operations/case-assignment-pins";
-import { resolveCueAutomation } from "@purin-labs/agent/data/agent-operations/automation";
+} from "@kiji-kinetics/agent/cues/engine";
+import type { CueMutationAuthorizationOutcome } from "@kiji-kinetics/agent/cues/queue-consumer";
+import { recordCaseAssignmentPin } from "@kiji-kinetics/agent/data/agent-operations/case-assignment-pins";
+import { resolveCueAutomation } from "@kiji-kinetics/agent/data/agent-operations/automation";
 import type {
   SavedSelectorCueResolverError,
   SavedSelectorCueResolverInput,
-} from "@purin-labs/agent/data/agent-operations";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { CueClaimResult } from "@purin-labs/agent/actors/cue-delivery";
+} from "@kiji-kinetics/agent/data/agent-operations";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { CueClaimResult } from "@kiji-kinetics/agent/actors/cue-delivery";
 import {
   processDirectCaseCommand,
   processTwoSessionDirectCaseCommand,
   type DirectCaseCommandDelivery,
-} from "@purin-labs/conversation/actors/case-direct-processing";
-import type { Env } from "@purin-labs/kernel/env";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   newRequestId,
   parseConnectorId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import { resolveActiveSlackDestinationConnection } from "@purin-labs/authority/slack/installation-store";
-import { buildWorkflowAuthority } from "@purin-labs/authority/request-authority/index";
-import { commerceGraphReads } from "@purin-labs/area-commerce-contract/server/graph-reads";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import { resolveActiveSlackDestinationConnection } from "@kiji-kinetics/authority/slack/installation-store";
+import { buildWorkflowAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { commerceGraphReads } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   EVENT_QUEUE_RETRY_DELAY_SECONDS,
   composeTriggerInstruction,
   inventoryCasePurpose,
   pinnedAgentForAutomation,
 } from "./support";
-import { requireOrganisationEnvironment } from "@purin-labs/area-integrations-contract/server/admin-integration";
+import { requireOrganisationEnvironment } from "@kiji-kinetics/area-integrations-contract/server/admin-integration";
 
 export const CUE_DELIVERY_LEASE_MS = 30_000;
 

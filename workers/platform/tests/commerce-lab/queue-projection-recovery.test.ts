@@ -11,9 +11,9 @@ import {
   vi,
 } from "vitest";
 
-vi.mock("@purin-labs/area-commerce/server/commerce-wasm", commerceWasmMock);
-vi.mock("@purin-labs/area-commerce/server/commerce-lab/lab-metadata", labMetadataMock);
-vi.mock("@purin-labs/actor-runtime/actors/actor-router", actorRouterMock);
+vi.mock("@kiji-kinetics/area-commerce/server/commerce-wasm", commerceWasmMock);
+vi.mock("@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata", labMetadataMock);
+vi.mock("@kiji-kinetics/actor-runtime/actors/actor-router", actorRouterMock);
 
 const queueMocks = vi.hoisted(function createQueueMocks() {
   const organisation = {
@@ -36,16 +36,16 @@ const labMetadataMocks = vi.hoisted(function createLabMetadataMocks() {
 
 // The ports that the Worker registers (worker-ports.ts).
 import "../../src/worker-ports";
-import { cueLogIntegrationAccountId } from "@purin-labs/surface-webhooks/server/gateway/cue-delivery";
-import { handleCommerceDeliveryQueueMessage } from "@purin-labs/surface-webhooks/server/gateway/support";
-import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@purin-labs/area-commerce/server/commerce-lab/lab-metadata";
-import type { NormalizedCueEvent } from "@purin-labs/agent/cues/engine";
-import { createCommerceDeliveryQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+import { cueLogIntegrationAccountId } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-delivery";
+import { handleCommerceDeliveryQueueMessage } from "@kiji-kinetics/surface-webhooks/server/gateway/support";
+import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
+import type { NormalizedCueEvent } from "@kiji-kinetics/agent/cues/engine";
+import { createCommerceDeliveryQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   parseIntegrationAccountId,
   parseRequestId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { platformEnv } from "../worker-fakes";
 
 const ORGANISATION_ID = requiredOrganisationId();

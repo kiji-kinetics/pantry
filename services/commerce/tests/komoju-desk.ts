@@ -8,11 +8,11 @@ import type {
   CommercePaymentV1,
   RecordCommerceProviderRefundV1,
   RefundCommerceOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   CheckoutProfile,
   CommercePaymentMethodV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import { komojuWebhook } from "../src/worker.ts";
 import { FakeKomoju } from "./fake-komoju.ts";

@@ -14,7 +14,7 @@
  * It refuses to run without a key. It prints and stores no part of the key.
  *
  *   GEMINI_LIVE_ENV_FILE=<the env file with GEMINI_API_KEY> \
- *   pnpm --filter @purin-labs/platform gemini:live-key
+ *   pnpm --filter @kiji-kinetics/platform gemini:live-key
  *
  * The key comes from GEMINI_API_KEY in the environment, or from that one name
  * in the file that GEMINI_LIVE_ENV_FILE names. GEMINI_LIVE_MODELS takes a
@@ -33,7 +33,7 @@ import type {
   Tool,
   ToolCall,
 } from "@earendil-works/pi-ai";
-import { ORGANISATION_GOOGLE_MODEL_OPTIONS } from "@purin-labs/agent/models/catalog";
+import { ORGANISATION_GOOGLE_MODEL_OPTIONS } from "@kiji-kinetics/agent/models/catalog";
 
 const MAX_MODEL_REQUESTS = 6;
 

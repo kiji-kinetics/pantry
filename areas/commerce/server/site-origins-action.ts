@@ -5,12 +5,12 @@
 import {
   isCommerceSiteOrigin,
   type CommerceStorefrontSiteOriginsV1,
-} from "@purin-labs/commerce-contracts/records/api-site-origins";
-import type { CommerceAdminClient } from "@purin-labs/commerce-client";
-import { isSiteOriginsChangeDetails } from "@purin-labs/control-api/portal/site-origins-change";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { ChangeSiteOriginsAction } from "@purin-labs/area-commerce-contract/server/action-requests";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import { isSiteOriginsChangeDetails } from "@kiji-kinetics/control-api/portal/site-origins-change";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { ChangeSiteOriginsAction } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   definitionActionPath,
   parseDefinitionActionPath,

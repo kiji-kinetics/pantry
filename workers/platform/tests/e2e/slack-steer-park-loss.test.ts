@@ -2,11 +2,11 @@ import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { listPlacementActorRegistryEntries } from "@purin-labs/actor-runtime/actors/actor-registry";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { STEER_ANSWER_LOST_FAULT_KEY } from "@purin-labs/conversation/actors/connector/steer-fault";
+import { listPlacementActorRegistryEntries } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { STEER_ANSWER_LOST_FAULT_KEY } from "@kiji-kinetics/conversation/actors/connector/steer-fault";
 import { fixtureDatabase } from "./organisation-database";
 import { network } from "./network";
 import { readSteeredReplies } from "./slack-follow-up-support";

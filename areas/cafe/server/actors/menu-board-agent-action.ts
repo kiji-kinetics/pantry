@@ -2,9 +2,9 @@ import {
   COLLABORATION_AGENT_ACTION_ELEMENTS,
   COLLABORATION_AGENT_DRAFT_TEXT_LIMIT,
   type CollaborationAgentAction,
-} from "@purin-labs/collaboration";
-import type { MenuBoardRect } from "@purin-labs/menu-board-crdt/board";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import type { MenuBoardRect } from "@kiji-kinetics/menu-board-crdt/board";
+import { assertNever } from "@kiji-kinetics/std";
 import type { MenuBoardEdit } from "./menu-boards";
 
 /**

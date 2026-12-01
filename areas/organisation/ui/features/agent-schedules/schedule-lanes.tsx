@@ -1,5 +1,5 @@
 import React from "react";
-import type { AgentRole } from "@purin-labs/contracts";
+import type { AgentRole } from "@kiji-kinetics/contracts";
 
 import {
   duration,
@@ -15,7 +15,7 @@ import {
   type TimeLanesStatus,
   type TimeLanesStep,
   type TimeLanesTone,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 
 // The day of each agent's scheduled runs: the runs that already went, the
 // one that runs now, and the ones still planned for the day. A run that

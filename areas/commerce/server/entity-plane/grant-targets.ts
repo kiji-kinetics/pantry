@@ -7,18 +7,18 @@ import type {
   CommerceAuthorityScope,
   CommerceMutationTarget,
   CommerceRelationshipRef,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceEntityPlaneCommand,
   parseCommerceGraphQuery,
   parseCommerceRelationshipRef,
-} from "@purin-labs/commerce-client";
-import { isRecord, positiveIntegerOrNull } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { isRecord, positiveIntegerOrNull } from "@kiji-kinetics/std";
 import type {
   CommerceGrantTargetParse,
   CommerceGrantTargets,
-} from "@purin-labs/authority/authorization/access-grants/commerce-grant-targets";
-import type { CommerceReadGrantScope } from "@purin-labs/authority/authorization/access-grants/types";
+} from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-targets";
+import type { CommerceReadGrantScope } from "@kiji-kinetics/authority/authorization/access-grants/types";
 
 export const COMMERCE_GRANT_TARGETS: CommerceGrantTargets = {
   parseReadScope: (raw) => parseCommerceReadScope(raw),

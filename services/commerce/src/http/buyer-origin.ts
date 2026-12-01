@@ -1,8 +1,8 @@
 // Which site a buyer request comes from (Plan 98). A browser names the site in
 // `Origin`, and the payment frame names the page that embeds it. Both must be
-// Purin's own pages or a site of the storefront; every other site is refused.
+// Kiji's own pages or a site of the storefront; every other site is refused.
 // A request with neither, such as one of a merchant's server, has no site.
-import { CHECKOUT_PARENT_HEADER } from "@purin-labs/checkout/frame-origin";
+import { CHECKOUT_PARENT_HEADER } from "@kiji-kinetics/checkout/frame-origin";
 
 import { matchRoute, isBuyerRoute, type BuyerRoute } from "../http-routes.ts";
 import type { HttpRouteContext } from "./context.ts";

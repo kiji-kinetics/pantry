@@ -8,8 +8,8 @@ import {
   type ConnectorId,
   type IntegrationAccountId,
   type SessionId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { SlackMessageEvent } from "./events";
 
 type SlackCaseRouteError = {

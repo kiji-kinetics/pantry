@@ -1,7 +1,7 @@
 import type { GmailMessageHeaders } from "../mail/gmail-adapter";
 import { extractMailbox } from "../mail/gmail-adapter";
-import type { Result } from "@purin-labs/kernel/result";
-import { encodeBase64, encodeBase64Url, sha256Hex } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { encodeBase64, encodeBase64Url, sha256Hex } from "@kiji-kinetics/std";
 
 /**
  * The trusted, frozen reply target. The mailbox Connector derives it from

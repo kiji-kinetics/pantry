@@ -1,7 +1,7 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseCustomConnectorSetupAttemptId } from "@purin-labs/connections/custom-connectors/identity";
-import { customConnectorChat } from "@purin-labs/area-integrations-contract/server/custom-connector-chat";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseCustomConnectorSetupAttemptId } from "@kiji-kinetics/connections/custom-connectors/identity";
+import { customConnectorChat } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-chat";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 
 export async function readChatConnectorStatus(
   placement: OrganisationExecutionScope,

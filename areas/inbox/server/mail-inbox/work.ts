@@ -1,26 +1,26 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   mailWorkReplyCanPreview,
   type MailInboxResult,
   type MailInboxWork,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   resolveActiveCaseActorAtPlacement,
   resolveActiveConnectorActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   readEmailThreadCase,
   readEmailReplyProposalProjection,
 } from "../data/email-mailbox";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import type { Env } from "@purin-labs/kernel/env";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ThreadWorkInput = Readonly<{
   organisationId: OrganisationId;

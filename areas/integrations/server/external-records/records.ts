@@ -1,10 +1,10 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { Result } from "@purin-labs/kernel/result";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type {
   AirtableBase,
   ExternalRecordsError,
-} from "@purin-labs/connections/external-records/records";
+} from "@kiji-kinetics/connections/external-records/records";
 
 const NOTION_API_VERSION = "2026-03-11";
 const MAX_PROVIDER_RESPONSE_BYTES = 512 * 1024;

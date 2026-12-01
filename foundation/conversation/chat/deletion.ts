@@ -1,27 +1,27 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { VISIBLE_CONVERSATIONS_SQL } from "./conversation-access";
 import { authorizeConversation } from "./conversation-access";
-import { isConversationId, isUserId, type UserId } from "@purin-labs/control-api";
-import type { ConversationId } from "@purin-labs/control-api";
+import { isConversationId, isUserId, type UserId } from "@kiji-kinetics/control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 import {
   assertNever,
   isNonNegativeInteger,
   isRecord,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { deriveDirectCaseIdentities } from "../actors/case-direct-processing";
 import {
   resolveActiveCaseActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   parseSessionId,
   type OrganisationId,
   type SessionId,
-} from "@purin-labs/kernel/ids";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/kernel/ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { readConversation, type ConversationScope } from "./store";
 import { prepareSourceSideCaseErasure } from "./side-cases";
 import { parseConversationActorIdentity } from "./conversation-actor-identity";

@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 
 import {
@@ -14,18 +14,18 @@ import {
   type EvalTaskResult,
   type EvalView,
   type MemoryView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import { refreshBrainSummary } from "../../brain-summary";
-import { isPrimaryNavigationClick } from "@purin-labs/ui/page-address";
-import { formatAbsoluteTime } from "@purin-labs/ui/formatting";
+import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 import {
   EmptyState,
   Notice,
   PageSkeleton,
   RecoverableError,
   StatusChip,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   evalErrorMessage,
   memoryErrorMessage,
@@ -36,7 +36,7 @@ import {
   sendEvalRunCommand,
   sendMemoryCommand,
   type BrainTransport,
-} from "@purin-labs/area-brain-contract/ui/features/brain/api";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 import { ScenarioEditor, type SenderChoices } from "./eval-editor";
 import {
   scenarioDraft,
@@ -66,7 +66,7 @@ import { evalRow, rowsForReview, type KnowledgeRow } from "./knowledge-model";
 import { openCandidate } from "./model";
 import { RecordClose } from "./record-close";
 import type { SeenRecords } from "./seen";
-import { SideDrawer } from "@purin-labs/ui/index";
+import { SideDrawer } from "@kiji-kinetics/ui/index";
 
 type EvalsContent =
   | Readonly<{ kind: "loading" }>
@@ -907,7 +907,7 @@ function RunForm(
       </div>
       <p className="brain-muted">
         A run uses the token budget of the mailbox. A model that is not set up
-        shows as “Could not run”. Purin Pantry never moves a scenario to another
+        shows as “Could not run”. Kiji Pantry never moves a scenario to another
         model.
       </p>
       <div className="proposal-decision">

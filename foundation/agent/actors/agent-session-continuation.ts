@@ -1,19 +1,19 @@
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   assertTableExists,
   runSchemaMigrations,
   type SchemaMigrationPlan,
-} from "@purin-labs/actor-runtime/actors/schema-migrations";
+} from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   parsePageBrowserContext,
   type PageBrowserContext,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   parseRequestId,
   parseOrganisationId,
   type RequestId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 export type HarnessTurnContinuation = Readonly<{
   kind: "harness_turn_continuation.v1";

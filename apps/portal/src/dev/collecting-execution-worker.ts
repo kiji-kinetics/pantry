@@ -1,8 +1,8 @@
 import {
   openExecutionWorker as openWorker,
   type ExecutionWorker,
-} from "@purin-labs/area-kitchen/ui/features/production-run/execution-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-kitchen/ui/features/production-run/execution-client";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type { ExecutionWorker };
 

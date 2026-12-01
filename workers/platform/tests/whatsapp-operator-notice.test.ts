@@ -1,6 +1,6 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import { createActorExecutionBarrierSchema } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { describe, expect, it } from "vitest";
 
@@ -14,8 +14,8 @@ import {
   updateWhatsAppRuntimePolicy,
   type WhatsAppIngressLimits,
   type WhatsAppPauseReason,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
-import { deliverWhatsAppOperatorNotice } from "@purin-labs/surface-slack/server/actors/whatsapp-operator-notice";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
+import { deliverWhatsAppOperatorNotice } from "@kiji-kinetics/surface-slack/server/actors/whatsapp-operator-notice";
 import {
   WHATSAPP_TEST_NOW,
   createWhatsAppWorld,

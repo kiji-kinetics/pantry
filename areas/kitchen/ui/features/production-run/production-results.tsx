@@ -3,14 +3,14 @@ import {
   compareMeasuredSixHourShift,
   compareShiftMetric,
   parseMeasuredSixHourShift,
-} from "@purin-labs/production-simulation/recipes/bakery/shift-report";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/shift-report";
 import React from "react";
 import type {
   ProductionReport,
   OrderResult,
   ReportedQuantity,
   StockBalance,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import type {
   ShiftReport,
   ShiftHour,
@@ -18,13 +18,13 @@ import type {
   Measurement,
   MeasuredSixHourShift,
   MeasuredSixHourMetricComparison,
-} from "@purin-labs/production-simulation/recipes/bakery/shift-report";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/shift-report";
+import { assertNever } from "@kiji-kinetics/std";
 import { downloadBakeryFile } from "../workflow-simulator/file-download";
 import { AppliancePhysicsReportSection } from "./appliance-physics-report";
 import { seconds } from "./oven-logistics";
 import type { ApplianceReportState } from "./recipe-appliance-report";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const MAX_SIX_HOUR_MEASUREMENT_BYTES = 1024 * 1024;
 

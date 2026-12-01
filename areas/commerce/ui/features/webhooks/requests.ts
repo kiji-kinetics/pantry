@@ -1,13 +1,13 @@
-import { isRecord } from "@purin-labs/std";
-import type { CommerceWebhookSubscriptionV1 } from "@purin-labs/commerce-client";
-import { parseCommerceWebhookSubscriptionsV1 } from "@purin-labs/commerce-contracts/records/api-events";
+import { isRecord } from "@kiji-kinetics/std";
+import type { CommerceWebhookSubscriptionV1 } from "@kiji-kinetics/commerce-client";
+import { parseCommerceWebhookSubscriptionsV1 } from "@kiji-kinetics/commerce-contracts/records/api-events";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
   controlSecretMutation,
-} from "@purin-labs/control/portal/control-client";
-import { unexpected } from "@purin-labs/control-api/portal/api-keys";
+} from "@kiji-kinetics/control/portal/control-client";
+import { unexpected } from "@kiji-kinetics/control-api/portal/api-keys";
 
 function webhooksPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/webhooks`;

@@ -4,21 +4,21 @@
 // revoke: the account, its connection and its webhooks are revoked, the
 // Vault secret is revoked, and the revocation's policy is published, so no
 // later call sends the dead token. A repeated event changes nothing.
-import { revokeCredential } from "@purin-labs/authority/credential-vault/index";
-import { activateRevocationPolicy } from "@purin-labs/control/worker/credential-revocation-policy";
+import { revokeCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import { activateRevocationPolicy } from "@kiji-kinetics/control/worker/credential-revocation-policy";
 import {
   resolveIntegrationAccount,
   resolveProviderConnection,
   type IntegrationProvider,
-} from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, type IntegrationAccountId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, type IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   prepareConfigurationVersionBump,
-} from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 type ProviderRevocationReason =
   "shopify_app_uninstalled" | "stripe_application_deauthorized";

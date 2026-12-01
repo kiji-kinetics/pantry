@@ -4,20 +4,20 @@ import { env } from "cloudflare:workers";
 import { evictDurableObject } from "cloudflare:test";
 import { http } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { COLLABORATION_PONG } from "@purin-labs/collaboration";
-import { parseChatSignal } from "@purin-labs/control-api";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import { parseRunSnapshot } from "@purin-labs/bakery-model/bakery-run-snapshot";
-import { parseCanvasServerMessage } from "@purin-labs/workflow-canvas-crdt/protocol";
+import { COLLABORATION_PONG } from "@kiji-kinetics/collaboration";
+import { parseChatSignal } from "@kiji-kinetics/control-api";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import { parseCanvasServerMessage } from "@kiji-kinetics/workflow-canvas-crdt/protocol";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import { bakeryRunSnapshotPrefix } from "@purin-labs/area-kitchen/server/bakery/saved-runs";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { bakeryRunSnapshotPrefix } from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { organisationBootstrapMutation } from "../control-mutation-fixture";
 import { requireOrganisationBootstrap } from "../organisation-execution-fixture";
 import {
@@ -31,7 +31,7 @@ import {
 import { control } from "./chat-journey-support";
 import { network } from "./network";
 import { openRouterText, requiredPlacement } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 // A frame that has not come within this time does not come.
 const QUIET_MS = 750;

@@ -2,15 +2,15 @@ import {
   VOICE_MAC_HEARTBEAT_FRESH_MS,
   type DeviceConnection,
   type DeviceView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import type { ShopMacDevice } from "@purin-labs/area-devices/server/contract/shop-mac-devices";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { ShopMacDevice } from "@kiji-kinetics/area-devices/server/contract/shop-mac-devices";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { voiceMacHostname } from "./dns";
 import { listVoiceMacs, type VoiceMac } from "./store";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ShopMacDeviceView = Variant<DeviceView, "shop_mac">;
 

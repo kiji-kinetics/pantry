@@ -2,7 +2,7 @@ import {
   canonicalJson,
   isPositiveInteger,
   sha256HexSync,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   admitScenario,
   type AdmissionProblem,

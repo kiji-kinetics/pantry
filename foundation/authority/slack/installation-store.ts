@@ -1,13 +1,13 @@
 import type {
   GlobalDatabase,
   GlobalDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { InstallModel } from "@purin-labs/contracts";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { InstallModel } from "@kiji-kinetics/contracts";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import { parseVaultHandle, type VaultHandle } from "../credential-vault/domain";
 import {
   parseChannelId,
@@ -23,17 +23,17 @@ import {
   type SlackOrganisationConnectionId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import { definePort } from "@purin-labs/kernel/port";
-import { isNonNegativeInteger, isPositiveInteger } from "@purin-labs/std";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import { isNonNegativeInteger, isPositiveInteger } from "@kiji-kinetics/std";
 import { prepareVaultSecretRevocation } from "../credential-vault/secret-revocation";
-import { prepareDisconnectedAccountRevocation } from "@purin-labs/connections/data/integration-account-writes";
-import { prepareDisconnectedAccountConnectionRevocation } from "@purin-labs/connections/data/provider-connection-writes";
-import { prepareDisconnectedAccountGenerationsRevocation } from "@purin-labs/connections/data/provider-credential-generation";
+import { prepareDisconnectedAccountRevocation } from "@kiji-kinetics/connections/data/integration-account-writes";
+import { prepareDisconnectedAccountConnectionRevocation } from "@kiji-kinetics/connections/data/provider-connection-writes";
+import { prepareDisconnectedAccountGenerationsRevocation } from "@kiji-kinetics/connections/data/provider-credential-generation";
 
 /**
  * The Slack installation store (Refactor 17): the workspace installations,

@@ -1,10 +1,10 @@
 import React from "react";
 
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import { logoPath } from "@purin-labs/control/portal/control-paths";
-import { IdentityTile } from "@purin-labs/ui/index";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { logoPath } from "@kiji-kinetics/control/portal/control-paths";
+import { IdentityTile } from "@kiji-kinetics/ui/index";
 import { AgentModal } from "./agent-modal";
-import type { LogoActions } from "@purin-labs/area-organisation-contract/ui/pages/organisations";
+import type { LogoActions } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 
 /** The image types and the size that Pantry keeps as a logo. */
 const LOGO_ACCEPT = "image/png,image/jpeg,image/webp";

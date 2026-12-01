@@ -1,4 +1,4 @@
-import type { ProductPhotoIndex } from "@purin-labs/ui/product-photos";
+import type { ProductPhotoIndex } from "@kiji-kinetics/ui/product-photos";
 
 /**
  * The address of one storefront product photo, for a preview page. The files

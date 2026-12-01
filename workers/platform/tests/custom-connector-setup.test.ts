@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -6,10 +6,10 @@ import { fileURLToPath, URL as NodeUrl } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
-import { listIntegrationAccounts } from "@purin-labs/connections/data/integration-account";
-import { compileEffectiveGrantSet } from "@purin-labs/authority/authorization/access-grants/index";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
+import { listIntegrationAccounts } from "@kiji-kinetics/connections/data/integration-account";
+import { compileEffectiveGrantSet } from "@kiji-kinetics/authority/authorization/access-grants/index";
 import {
   buildCustomConnectorWriteAuthority,
   buildCustomConnectorOperationRequest,
@@ -38,10 +38,10 @@ import {
   type ActiveCustomConnectorAccount,
   type JsonObject,
   type CustomConnectorOperation,
-} from "@purin-labs/area-integrations/server/custom-connectors/index";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import type { CustomConnectorWriteCatalogEntry } from "@purin-labs/area-integrations/server/custom-connectors/grants";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import type { CustomConnectorWriteCatalogEntry } from "@kiji-kinetics/area-integrations/server/custom-connectors/grants";
 import { d1Database } from "./sqlite-d1";
 import {
   requireUserId,

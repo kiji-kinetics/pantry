@@ -7,17 +7,17 @@ import type {
   VaultItemResult,
   VaultItemView,
   VaultStoreView,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
-import { cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
+import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import {
   Button,
   ConfirmInPlace,
   EmptyState,
   SideDrawer,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { VAULT_TRANSPORT, vaultErrorMessage, type VaultTransport } from "./api";
 import {
   checkContactDraft,
@@ -43,7 +43,7 @@ import {
   StoreLine,
   type OnePasswordVaultChoice,
 } from "./store-panel";
-import "@purin-labs/area-integrations-contract/ui/features/vault/styles.css";
+import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 
 type Tab = "all" | VaultItemKind | "api_key";
 
@@ -914,8 +914,8 @@ function KeyDetails(props: {
         </div>
       </dl>
       <p className="vault-secret-note">
-        Never shown to agents or people. Purin Pantry uses it only for actions
-        on {item.service}.
+        Never shown to agents or people. Kiji Pantry uses it only for actions on{" "}
+        {item.service}.
       </p>
       {href === null ? null : (
         <div className="vault-actions">

@@ -1,4 +1,8 @@
-import { isNonEmptyString, isPositiveInteger, isRecord } from "@purin-labs/std";
+import {
+  isNonEmptyString,
+  isPositiveInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 
 /**
  * One listed Offer, as the priced-offers route reports it.

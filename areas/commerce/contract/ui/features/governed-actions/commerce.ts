@@ -1,10 +1,10 @@
-import type { ActionLedgerActivity } from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { assertNever } from "@purin-labs/std";
-import { webhookChangeTitle } from "@purin-labs/control-api/portal/webhook-change";
+import type { ActionLedgerActivity } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { assertNever } from "@kiji-kinetics/std";
+import { webhookChangeTitle } from "@kiji-kinetics/control-api/portal/webhook-change";
 import type {
   CommerceActionAmount,
   CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
 /**
  * Renders a minor-unit price for a reader deciding whether to approve it.

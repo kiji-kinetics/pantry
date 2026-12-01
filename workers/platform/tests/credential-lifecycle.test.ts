@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { describe, expect, it } from "vitest";
 
-import { revokeCredential } from "@purin-labs/authority/credential-vault/index";
+import { revokeCredential } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   authorizeCredentialRevocation,
   beginCredentialRotation,
@@ -12,8 +12,8 @@ import {
   markCredentialRotationFailed,
   markCredentialRotationVerified,
   recordCredentialRevocationMutation,
-} from "@purin-labs/area-integrations-contract/server/credential-lifecycle";
-import type { IntegrationProvider } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/area-integrations-contract/server/credential-lifecycle";
+import type { IntegrationProvider } from "@kiji-kinetics/connections/data/integration-account";
 import { d1Database } from "./sqlite-d1";
 import {
   requireUserId,

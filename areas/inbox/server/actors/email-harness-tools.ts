@@ -3,30 +3,30 @@ import type {
   AuthorizedHarnessToolResult,
   HarnessToolOutput,
   RequestAuthority,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   EmailTurnInformationFlow,
   validateCaseContextCollectionEmailMessage,
 } from "./email-case-context-collection-evidence";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { SerializedFlowBinding } from "@purin-labs/authority/policy/information-flow/index";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { SerializedFlowBinding } from "@kiji-kinetics/authority/policy/information-flow/index";
 import type {
   GmailAttachmentRef,
   GmailMessageContent,
 } from "../mail/gmail-adapter";
-import type { Result } from "@purin-labs/kernel/result";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
 import { resolveConnectorGmailAccess } from "./connector-email-evaluation";
-import type { HarnessToolHost } from "@purin-labs/agent/actors/embedded-harness";
+import type { HarnessToolHost } from "@kiji-kinetics/agent/actors/embedded-harness";
 import {
   type CatalogToolAuthority,
   executeCatalogTool,
-} from "@purin-labs/agent-tools/catalog/execute";
-import { createToolRegistry } from "@purin-labs/agent-tools/catalog/tool-registry";
-import type { HarnessCapabilityClaim } from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/agent-tools/catalog/execute";
+import { createToolRegistry } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
+import type { HarnessCapabilityClaim } from "@kiji-kinetics/agent-tools/catalog/types";
 import {
   mailboxAttachmentRead,
   mailboxCaseRead,
@@ -44,9 +44,9 @@ import {
 import {
   modelToolDefinition,
   type AnyRegisteredTool,
-} from "@purin-labs/agent-tools/define-tool";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/agent-tools/define-tool";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
   EmailSupplierContext,
   validateEmailCommerceEvidence,
@@ -555,12 +555,12 @@ async function refuseCapabilityClaim(): ReturnType<HarnessCapabilityClaim> {
 
 function selectionHasMessage(
   messageId: string,
-  selection: import("@purin-labs/agent/case-context-discovery/evidence").CaseContextCollectionEvidenceSelection,
+  selection: import("@kiji-kinetics/agent/case-context-discovery/evidence").CaseContextCollectionEvidenceSelection,
 ): boolean {
   return selection.source.reference === messageId;
 }
 function selectionMessageId(
-  selection: import("@purin-labs/agent/case-context-discovery/evidence").CaseContextCollectionEvidenceSelection,
+  selection: import("@kiji-kinetics/agent/case-context-discovery/evidence").CaseContextCollectionEvidenceSelection,
 ): string {
   return selection.source.reference;
 }
@@ -597,10 +597,10 @@ function replySelectionText(
   policy: EmailResponsePolicy,
 ): string {
   if (kind === "reply_now")
-    return "Immediate reply selected. Purin Pantry will revalidate policy and delivery authority.";
+    return "Immediate reply selected. Kiji Pantry will revalidate policy and delivery authority.";
   if (policy === "draft_only")
-    return "Review draft selected. Purin Pantry will save it without sending mail.";
-  return "Human approval selected. Purin Pantry will acknowledge receipt and queue the draft for review.";
+    return "Review draft selected. Kiji Pantry will save it without sending mail.";
+  return "Human approval selected. Kiji Pantry will acknowledge receipt and queue the draft for review.";
 }
 
 function readMemoryStatement(inputJson: string): string | null {

@@ -5,8 +5,8 @@ import {
   type CommerceBuyerPaymentResultV1,
   checkoutOnlineSource,
   type PlaceCommerceBuyerStoredValueCheckoutV1,
-} from "@purin-labs/commerce-client";
-import { type PaymentDispute } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import { type PaymentDispute } from "@kiji-kinetics/commerce-contracts";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import {
   readCheckout,
@@ -27,7 +27,7 @@ import {
   findResource,
   sameMoney,
 } from "../checkout-shared.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { balanceCheckoutOrder, readPaymentChange } from "../order-changes.ts";
 import { storedValuePaymentId } from "../../plugins/stored-value/index.ts";
 import {

@@ -1,5 +1,5 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import {
   hashPortalSubject,
@@ -7,49 +7,49 @@ import {
   prepareControlMutationReceipt,
   readControlMutationReplay,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 
-import type { Env } from "@purin-labs/kernel/env";
-import { roleMayConfigure, type ControlRole } from "@purin-labs/tenancy/data/control-plane";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import { runAgentOperation } from "@purin-labs/conversation/data/agent-operation-runner";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { roleMayConfigure, type ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { ControlSessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operation-runner";
 import {
   workflowChanges,
   type WorkflowChangeCommand,
-} from "@purin-labs/area-kitchen-contract/server/workflow-changes";
-import { deviceCommands } from "@purin-labs/area-devices-contract/server/device-commands";
+} from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
+import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 import {
   parseBakeStockLevelInput,
   parseHandBakeDraft,
   type BakeStockLevelInput,
   type HandBakeDraft,
-} from "@purin-labs/kitchen-control-api";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { OrganisationPlacementConflict } from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/kitchen-control-api";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { OrganisationPlacementConflict } from "@kiji-kinetics/tenancy/actors/organisation/types";
 import {
   applyJevDraftCommand,
   jevDraftOperation,
   parseJevDraftCommand,
   type JevDraftCommand,
-} from "@purin-labs/area-integrations-contract/server/jev-draft";
+} from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
 import {
   applyOfferPriceAllowance,
   offerPriceAllowanceAlreadyApplied,
   parseOfferPriceAllowanceCommand,
   type OfferPriceAllowanceCommand,
-} from "@purin-labs/area-commerce-contract/server/offer-price-allowance";
-import type { PublishedResourceBoundaryError } from "@purin-labs/area-commerce-contract/server/types";
-import type { Result } from "@purin-labs/kernel/result";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
+import type { PublishedResourceBoundaryError } from "@kiji-kinetics/area-commerce-contract/server/types";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
 import {
   parseAgentOperationInput,
   readAgentOperations,
   type AgentOperationInput,
   type AgentOperationsError,
-} from "@purin-labs/agent/data/agent-operations";
-import { assertNever, isRecord, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/agent/data/agent-operations";
+import { assertNever, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type {
   ConfirmOperatorDraftInput,
   DeviceDraftCommand,
@@ -58,17 +58,17 @@ import type {
   OperatorDraftCommand,
   OperatorDraftError,
   OperatorDraftReceipt,
-} from "@purin-labs/area-organisation-contract/server/operator-drafts";
+} from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 
 import {
   isHandBakeRefusal,
   previewCode,
-} from "@purin-labs/area-organisation-contract/server/operator-drafts";
+} from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 
 export type {
   OperatorConfigurationDraft,
   OperatorDraftCommand,
-} from "@purin-labs/area-organisation-contract/server/operator-drafts";
+} from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 
 type WorkflowApprover = Readonly<{
   userId: UserId;

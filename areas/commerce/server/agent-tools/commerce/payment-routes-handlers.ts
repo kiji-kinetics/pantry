@@ -2,9 +2,9 @@
 // what the Checkout page asks of a viewer; a proposal asks for an admin, the
 // role that edits the routes on the page, and its approval for an owner or an
 // admin with a step-up sign-in.
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import type { CommerceActionProposalOrigin } from "@purin-labs/agent-tools/catalog/types";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
 
 import { buildCheckoutRoutesActionDraft } from "../../action-model";
 import { recordBuiltinCommerceProposal } from "../../actors/harness-commerce-proposal";

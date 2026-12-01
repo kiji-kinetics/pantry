@@ -8,7 +8,7 @@ async (page) => {
   // server side.
   const ORIGIN = "http://127.0.0.1:3199";
   const ARTIFACTS = JOURNEY_ARTIFACTS;
-  const ADDRESS = "https://hooks.shop.example/purin";
+  const ADDRESS = "https://hooks.shop.example/kiji";
   const proved = [];
   const errors = [];
   const consoleLines = [];
@@ -119,7 +119,7 @@ async (page) => {
       await list.waitFor();
       const listText = await list.innerText();
       check(
-        listText.includes("https://stock.shop.example/hooks/purin") &&
+        listText.includes("https://stock.shop.example/hooks/kiji") &&
           listText.includes("Stock, Products · 2 waiting") &&
           listText.includes("Every event · 12 failed") &&
           listText.includes("Failing"),
@@ -133,7 +133,7 @@ async (page) => {
       await drawer.getByLabel("Address").fill("http://hooks.shop.example");
       await button("Add webhook").click();
       await drawer.getByText("Give the full https address").waitFor();
-      await drawer.getByLabel("Address").fill("https://10.0.0.5/purin");
+      await drawer.getByLabel("Address").fill("https://10.0.0.5/kiji");
       await button("Add webhook").click();
       await drawer.getByText("The shop cannot post to this address").waitFor();
       check(
@@ -155,9 +155,7 @@ async (page) => {
       secrets.add(first);
       check(first.length > 30, `${size}: the add shows a secret`);
       check(
-        (await drawer.innerText()).includes(
-          "Purin Pantry cannot show it again",
-        ),
+        (await drawer.innerText()).includes("Kiji Pantry cannot show it again"),
         `${size}: the drawer says that Pantry cannot show it again`,
       );
       await button("Copy").click();

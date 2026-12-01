@@ -1,5 +1,5 @@
-import type { Result } from "@purin-labs/kernel/result";
-import type { ChatModelCapabilities } from "@purin-labs/control-api";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { ChatModelCapabilities } from "@kiji-kinetics/control-api";
 
 const TEXT_TOOLS_CAPABILITIES: ChatModelCapabilities = {
   input: { text: true, images: true, documents: false },

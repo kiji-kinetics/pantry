@@ -1,12 +1,12 @@
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 import {
   McpClient,
   StreamableHttpTransport,
   type Tool,
 } from "@earendil-works/pi-mcp";
-import { assertNever, isRecord } from "@purin-labs/std";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import type { Result } from "@purin-labs/kernel/result";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   executeCustomConnectorTransport,
   type CustomConnectorOperationRequest,
@@ -16,7 +16,7 @@ import {
   type CustomConnectorFetchNamespace,
 } from "./egress";
 import type { JsonObject } from "./definition";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type ReviewedConnectorOperationRequest =
   | (Variant<CustomConnectorOperationRequest, "get" | "post_json"> & {

@@ -1,18 +1,18 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import { commerceOptionItem } from "./select-items";
 import React from "react";
 import { toast } from "sonner";
 import type {
   AttributeDefinitionId,
   CommerceListEntry,
-} from "@purin-labs/commerce-contracts";
-import { REPLENISHMENT_QUEUE_LIST_ID } from "@purin-labs/commerce-client";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { REPLENISHMENT_QUEUE_LIST_ID } from "@kiji-kinetics/commerce-client";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-required-prompt";
-import { Notice, StatusChip } from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
+import { Notice, StatusChip } from "@kiji-kinetics/ui/page-components";
 import type {
   CommerceCollectionRow,
   CommercePublishedCollectionModel,
@@ -21,7 +21,7 @@ import {
   patchCommerceListEntryStatus,
   updateCommerceBoardPresence,
   type CommercePresenceTransport,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
   PurchaseRequestDrawer,
   purchaseRequestRowSummary,
@@ -43,13 +43,13 @@ import {
   renderCommerceBoardLaneOption,
   type CommerceBoardLaneOption,
 } from "./board-rows";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   CommerceBoardDragPreview,
   CommerceBoardPresenceEntry,
   CommerceBoardPresenceSelection,
-} from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/commerce-control-api";
 import type {
   CommerceBoardInteraction,
   CommerceBoardMoveIntent,

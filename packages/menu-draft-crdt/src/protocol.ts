@@ -5,7 +5,7 @@ import {
   type SyncClientMessage,
   type SyncFailureCode,
   type SyncServerMessage,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import {
   MENU_STATE_VECTOR_LIMIT,
   MENU_UPDATE_LIMIT,
@@ -15,7 +15,7 @@ import {
   type MenuDraftUpdate,
   type MenuPresenceSelection,
 } from "./index.ts";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 const MENU_DRAFT_PROTOCOL = "menu_draft_sync.v3";
 export const FRAME_LIMIT = snapshotFrameLimit(MENU_UPDATE_LIMIT, MENU_STATE_VECTOR_LIMIT);

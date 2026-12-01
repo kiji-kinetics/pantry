@@ -1,18 +1,18 @@
-import type { BakeryWorkflowDocument } from "@purin-labs/bakery-workflow";
+import type { BakeryWorkflowDocument } from "@kiji-kinetics/bakery-workflow";
 import {
   draftSeed,
   stepExecutorKind,
   stepSeconds,
   stepWorkers,
-} from "@purin-labs/bakery-workflow/draft";
-import { listOpenWorkflowProposals } from "@purin-labs/area-organisation-contract/server/operator-drafts";
+} from "@kiji-kinetics/bakery-workflow/draft";
+import { listOpenWorkflowProposals } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 import {
   listAppliedWorkflows,
   readCurrentWorkflow,
   readWorkflowFindings,
 } from "../../bakery/workflow-revisions";
-import { supplierIdFromName } from "@purin-labs/control-api";
-import { StaffPageRequestError } from "@purin-labs/agent-tools/errors";
+import { supplierIdFromName } from "@kiji-kinetics/control-api";
+import { StaffPageRequestError } from "@kiji-kinetics/agent-tools/errors";
 import {
   RecipeWorkflowRequestError,
   type RecipeWorkflowReadRequest,
@@ -20,14 +20,14 @@ import {
   type RecipeToolRead,
   type SupplierCreateRequest,
   type SupplierToolRead,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import type { StaffPageToolReceipt } from "@purin-labs/agent-tools/catalog/types";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import {
   requireSessionExecution,
   admittedSessionOperation,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { createCommerceEntityPlaneClient } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { createCommerceEntityPlaneClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   recipeCollectionOf,
   saveRecipeDraft,
@@ -38,16 +38,16 @@ import {
   registerSupplier,
   type SupplierRegistrationError,
 } from "../../purchasing/supplier-creation";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { CommerceReadRequestError } from "@purin-labs/area-commerce-contract/server/read-errors";
-import type { CommerceToolReads } from "@purin-labs/area-commerce-contract/server/tool-reads";
-import { assertNever } from "@purin-labs/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
+import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   untrustedDeviceText,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { KitchenToolContext } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { readMemberRecord } from "@purin-labs/tool-handlers/agent-tools/member-record-read";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { KitchenToolContext } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 
 function stepFacts(document: BakeryWorkflowDocument) {
   const steps = [];

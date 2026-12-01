@@ -2,13 +2,13 @@
 // @ts-expect-error React runtime declarations are scoped to apps/portal.
 import React from "../../../apps/portal/node_modules/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import { parseIntegrationRouteSelection } from "@purin-labs/area-integrations/ui/features/integrations/model";
+import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { parseIntegrationRouteSelection } from "@kiji-kinetics/area-integrations/ui/features/integrations/model";
 import {
   executeIntegrationsRoute,
   // @ts-expect-error The portal build type-checks this JSX module.
-} from "@purin-labs/surface-portal/ui/portal";
+} from "@kiji-kinetics/surface-portal/ui/portal";
 
 import {
   IntegrationsRouteView,
@@ -21,7 +21,7 @@ import {
   navigateProviderAuthorizationSurface,
   openProviderAuthorizationSurface,
   // @ts-expect-error The portal build type-checks this JSX module.
-} from "@purin-labs/area-integrations/ui/features/integrations/settings-routes";
+} from "@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes";
 import {
   INTEGRATIONS_PAGE_PROPS,
   PORTAL_ACTIONS,
@@ -368,7 +368,7 @@ describe("Café settings page ownership", () => {
     // the stale blocker code and the step stays visibly done, with its label.
     expect(markup).toContain("1 of 5 done");
     expect(markup).toContain("Choose your commerce system");
-    expect(markup).toContain("Purin Checkout");
+    expect(markup).toContain("Kiji Checkout");
     // Slack is the first open step and carries the only enabled action.
     expect(markup).toContain(">Connect Slack</button>");
     // Steps behind an unmet dependency wait instead of competing for a click.

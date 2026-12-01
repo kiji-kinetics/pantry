@@ -1,4 +1,4 @@
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationQuerySource } from "./query-source";
 
 /**

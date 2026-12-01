@@ -4,8 +4,8 @@ import type {
   OrganisationCodexConnection,
   OrganisationInferenceSelection,
 } from "./settings.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord, positiveIntegerOrNull } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord, positiveIntegerOrNull } from "@kiji-kinetics/std";
 import { parseInferenceSelection } from "./inference.ts";
 
 export function parseOrganisationInferenceSelectionResponse(

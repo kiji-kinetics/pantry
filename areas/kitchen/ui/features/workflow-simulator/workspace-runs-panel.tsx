@@ -1,13 +1,13 @@
-import type { RunSnapshotPage } from "@purin-labs/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotPage } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import React from "react";
-import { controlRead } from "@purin-labs/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import type {
   BakeryWorkspaceAction,
   SimulatorConnection,
   WorkspaceRunSaveStatus,
   AgentRunSaveProposal,
 } from "./simulator-state";
-import type { RunSnapshotSummary } from "@purin-labs/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotSummary } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
   prepareProductionWorkspaceRun,
   prepareRehearsalRunWorkspace,
@@ -17,12 +17,12 @@ import {
   verifyStoredWorkspaceRun,
   type PreparedWorkspaceRun,
 } from "./workspace-runs-api";
-import type { ProductionWorkcells } from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
-import type { RunSnapshotKind } from "@purin-labs/bakery-model/bakery-run-snapshot";
+import type { ProductionWorkcells } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
+import type { RunSnapshotKind } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import { readProductionScenario } from "./production-scenario-api";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import { Button } from "@purin-labs/ui/index";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { Button } from "@kiji-kinetics/ui/index";
 
 export type PersistentSaveSource = Readonly<{
   identity: string;

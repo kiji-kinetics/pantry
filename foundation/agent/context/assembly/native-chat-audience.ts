@@ -1,10 +1,10 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
-import { definePort } from "@purin-labs/kernel/port";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
-import type { NativeChatAudience } from "@purin-labs/authority/policy/information-flow/native-audience";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { NativeChatAudience } from "@kiji-kinetics/authority/policy/information-flow/native-audience";
 
 /**
  * The readers of a native chat turn now, for a context candidate under

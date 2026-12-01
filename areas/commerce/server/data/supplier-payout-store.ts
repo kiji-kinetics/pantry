@@ -1,7 +1,7 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { SupplierPayoutStateKind } from "@purin-labs/control-api";
-import type { SupplierPayoutRow } from "@purin-labs/area-commerce-contract/server/supplier-payouts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { SupplierPayoutStateKind } from "@kiji-kinetics/control-api";
+import type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 
 /**
  * The canonical supplier payout.
@@ -15,7 +15,7 @@ import type { SupplierPayoutRow } from "@purin-labs/area-commerce-contract/serve
  * update but a lost *transition*: two concurrent writers each reading
  * `submitting` and each advancing it would settle a payout twice.
  */
-export type { SupplierPayoutRow } from "@purin-labs/area-commerce-contract/server/supplier-payouts";
+export type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 
 /** States whose outcome is not yet known, and which therefore need an operator. */
 const UNRESOLVED_STATES: readonly SupplierPayoutStateKind[] = [

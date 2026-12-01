@@ -1,4 +1,4 @@
-import { encodeBase64Url, sha256Hex } from "@purin-labs/std";
+import { encodeBase64Url, sha256Hex } from "@kiji-kinetics/std";
 import {
   parseAssignableControlRole,
   readActiveOrganisationMembership,
@@ -15,11 +15,11 @@ import {
   type ControlMutationReceiptScope,
 } from "../data/control-mutation";
 import type { OrganisationQuerySource } from "../data/query-source";
-import type { UserId } from "@purin-labs/control-api/ids";
-import { newPersonId } from "@purin-labs/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { newPersonId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "../organisation-execution-scope";
 import { organisationLifecycleParts } from "../data/organisation-lifecycle-port";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * Plan 95 step 2: Pantry keeps the invitations of an organisation. An admin

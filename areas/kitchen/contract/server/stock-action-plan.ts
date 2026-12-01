@@ -1,22 +1,22 @@
 // What an agent's stock proposal becomes: the current records, read now, and
 // the exact change for the approval card. Each refusal is in words that the
 // agent can act on. No stock moves here.
-import { parseInventoryQuantityText } from "@purin-labs/kitchen-control-api";
-import type { Quantity } from "@purin-labs/commerce-contracts";
+import { parseInventoryQuantityText } from "@kiji-kinetics/kitchen-control-api";
+import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import {
   parseListEntryReadRequest,
   parseProductionRequestFields,
   purchaseRequestAttributeValues,
   type CommerceEntityPlaneClient,
   type CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
-import type { CommerceListEntry } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceListEntry } from "@kiji-kinetics/commerce-contracts";
 
 import { StockActionRequestError } from "./stock-action";
 import type {
   StockOperation,
   StockOperationAction,
-} from "@purin-labs/area-commerce-contract/server/stock-operations";
+} from "@kiji-kinetics/area-commerce-contract/server/stock-operations";
 
 export type StockProposalRequest = Readonly<{
   kind:

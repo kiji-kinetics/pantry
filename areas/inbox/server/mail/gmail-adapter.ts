@@ -1,14 +1,14 @@
 import {
   paddedStandardBase64,
   standardBase64,
-} from "@purin-labs/kernel/lenient-base64";
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
-import type { Result } from "@purin-labs/kernel/result";
-import { decodeBase64, isRecord, retryAfterMs } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/lenient-base64";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { decodeBase64, isRecord, retryAfterMs } from "@kiji-kinetics/std";
 import type {
   MailInboxMessage,
   MailInboxThreadMessage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 /**
  * Stateless trusted Gmail adapter. Every call takes an already resolved

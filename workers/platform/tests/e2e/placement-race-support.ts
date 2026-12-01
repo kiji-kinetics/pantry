@@ -1,16 +1,16 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import { env } from "cloudflare:workers";
 import { expect, vi } from "vitest";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   startActorRelocation,
   resumeActorRelocation,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 
 export type PlacementRace = {
   readonly organisationId: OrganisationId;

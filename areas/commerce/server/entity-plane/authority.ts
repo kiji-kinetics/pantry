@@ -1,5 +1,5 @@
-import { timestampNanoseconds } from "@purin-labs/commerce-contracts/commerce-timestamp";
-import { isSystemCommerceEntity } from "@purin-labs/commerce-contracts";
+import { timestampNanoseconds } from "@kiji-kinetics/commerce-contracts/commerce-timestamp";
+import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceCommandAuthorityContext,
   CommerceAuthorityScope,
@@ -17,9 +17,9 @@ import type {
   SavedCommerceViewId,
   SavedCommerceViewRevision,
   SystemCommerceEntityKind,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { commerceBlotterSystemAttributeIds } from "../actors/commerce-query-schema";
-import { sameRelationshipDefinitionRef } from "@purin-labs/commerce-contracts/commerce-relationship-references";
+import { sameRelationshipDefinitionRef } from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
 import {
   parseCommerceCommandId,
   parseCommerceMerchantId,
@@ -27,17 +27,17 @@ import {
   parseCommerceTimestamp,
   parsePublishedCommerceSelectorId,
   parsePublishedCommerceSelectorRevision,
-} from "@purin-labs/commerce-client";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   isCommerceSensitivity,
   sensitivityAtMost,
-} from "@purin-labs/area-commerce-contract/server/sensitivity";
-import type { CommerceGraphReadAuthority } from "@purin-labs/area-commerce-contract/server/graph-reads";
+} from "@kiji-kinetics/area-commerce-contract/server/sensitivity";
+import type { CommerceGraphReadAuthority } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
-export type { CommerceGraphReadAuthority } from "@purin-labs/area-commerce-contract/server/graph-reads";
+export type { CommerceGraphReadAuthority } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
 type CommerceGraphAuthorityError = CommerceEntityPlaneError;
 
@@ -300,10 +300,10 @@ function filterUsesDeclaredSystemAttributesOnly(
 }
 
 export function filterCommerceGraphSensitivity(
-  result: import("@purin-labs/commerce-contracts").CommerceGraphQueryResult,
+  result: import("@kiji-kinetics/commerce-contracts").CommerceGraphQueryResult,
   authority: CommerceGraphReadAuthority,
   allowedAttributeIds?: readonly string[],
-): import("@purin-labs/commerce-contracts").CommerceGraphQueryResult {
+): import("@kiji-kinetics/commerce-contracts").CommerceGraphQueryResult {
   const ceiling = authority.context.sensitivityCeiling;
   const allowed =
     allowedAttributeIds === undefined ? null : new Set(allowedAttributeIds);
@@ -374,7 +374,7 @@ function entityKey(reference: CommerceEntityRef): string {
 }
 
 function relationshipSensitivity(
-  relationship: import("@purin-labs/commerce-contracts").CommerceRelationship,
+  relationship: import("@kiji-kinetics/commerce-contracts").CommerceRelationship,
 ): CommerceSensitivity | null {
   if (relationship.origin === "custom") {
     return relationship.definition.origin === "custom"
@@ -447,7 +447,7 @@ function entityFreshnessKeys(entity: CommerceEntity): string[] {
   return [freshnessKey(entity.freshness)];
 }
 function provenanceKey(
-  value: import("@purin-labs/commerce-contracts").SourceProvenance,
+  value: import("@kiji-kinetics/commerce-contracts").SourceProvenance,
 ): string {
   return `${value.organisationId}:${value.source}:${value.resourceType}:${value.resourceId}:${value.revision}`;
 }

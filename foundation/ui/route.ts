@@ -1,10 +1,10 @@
-import type { FileContextProvider } from "@purin-labs/contracts";
-import { assertNever } from "@purin-labs/std";
+import type { FileContextProvider } from "@kiji-kinetics/contracts";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   PORTAL_PAGE_LABELS,
   surfaceAreaTitle,
   type PortalPage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 export type WorkspaceDetailPage = PortalPage;
 
@@ -354,7 +354,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     navigationLabel: PORTAL_PAGE_LABELS.jev,
     title: "Jev",
     description:
-      "Choose which Purin Pantry features may send data to TypeSafe Jev.",
+      "Choose which Kiji Pantry features may send data to TypeSafe Jev.",
     group: "Settings",
     resource: { kind: "none" },
   },
@@ -636,7 +636,7 @@ export function workspacePageDocumentTitle(
   workspaceName: string,
   resourceId: string | null,
 ): string {
-  return `${workspacePageHeader(descriptor, resourceId).title} · ${workspaceName} · Purin Pantry`;
+  return `${workspacePageHeader(descriptor, resourceId).title} · ${workspaceName} · Kiji Pantry`;
 }
 
 export function organisationPath(organisationHandle: string): string {

@@ -3,7 +3,7 @@ import type {
   BakeryWorkspaceViewAction,
   BakeryRecordingCameraView,
   BakeryShiftDock,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { ProductionNavigation } from "./production-navigation.ts";
 import {
   workspaceRunReviewCurrent,
@@ -20,43 +20,43 @@ import type { PreparedRehearsalReview } from "./rehearsal-edits.ts";
 import {
   summarizeRun,
   type RunSummary,
-} from "@purin-labs/production-simulation/simulator/run-comparison";
+} from "@kiji-kinetics/production-simulation/simulator/run-comparison";
 export type SceneLabelMode = "auto" | "all" | "off";
-import { sessionPlaybackSnapshot } from "@purin-labs/production-simulation/simulator/playback-state";
-import type { PlaybackSnapshot } from "@purin-labs/production-simulation/simulator/playback-state";
+import { sessionPlaybackSnapshot } from "@kiji-kinetics/production-simulation/simulator/playback-state";
+import type { PlaybackSnapshot } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import {
   sampleSettings,
   type Settings,
   type SettingsField,
   type SettingsResult,
-} from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery";
 
 import {
   runProcedure,
   type ProcedureRun,
-} from "@purin-labs/production-simulation/simulator/procedure";
+} from "@kiji-kinetics/production-simulation/simulator/procedure";
 import {
   simulate,
   simulateProduction,
   type Run,
   type ScheduleSpatialLayout,
   type ScheduleVariant,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
   selectionExists,
   selectionForRun,
   type Selection,
-} from "@purin-labs/production-simulation/simulator/selection";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/production-simulation/simulator/selection";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import type {
   RunSnapshotKind,
   RunSnapshotSummary,
-} from "@purin-labs/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import type {
   PreparedWorkspaceRun,
   WorkspaceRunSave,
 } from "./workspace-runs-api.ts";
-import type { PhysicsReplay } from "@purin-labs/bakery-model/bakery-physics";
+import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { rehearsalSessionPatch } from "./scheduled-rehearsal.ts";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits.ts";
 import {
@@ -77,12 +77,12 @@ import type {
   ProductionProcedure,
   ProductionWorkcell,
   ProductionWorkcells,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
-import type { BakerySurfaceEditProposalV1 } from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
+import type { BakerySurfaceEditProposalV1 } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type {
   AgentScenarioSaveManifest,
   AgentScenarioSavePayload,
-} from "@purin-labs/bakery-model/bakery-agent-scenario-save";
+} from "@kiji-kinetics/bakery-model/bakery-agent-scenario-save";
 import {
   changePlaybackSpeed,
   closePhysicsReplay,
@@ -100,9 +100,9 @@ import {
   type PlaybackSession,
   type RecordingReplayView,
   type ReplayState,
-} from "@purin-labs/production-simulation/simulator/playback-state";
-import type { Variant, StrictUnion } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
+import type { Variant, StrictUnion } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 type BakeryWorkspaceIdentity = Readonly<{
   surfaceSessionId: string;

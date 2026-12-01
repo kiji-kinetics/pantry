@@ -1,4 +1,4 @@
-import type { PhysicsRequest } from "@purin-labs/bakery-model/bakery-physics";
+import type { PhysicsRequest } from "@kiji-kinetics/bakery-model/bakery-physics";
 import type {
   BrowserPhysicsOutcome,
   EngineJobs,
@@ -8,7 +8,7 @@ import {
   canRerunProductionInBrowser,
   nextProductionExecution,
   type ExecutableProductionOperation,
-} from "@purin-labs/production-simulation/simulator/production-execution";
+} from "@kiji-kinetics/production-simulation/simulator/production-execution";
 import {
   acceptProductionRecording,
   bindProductionSuccessor,
@@ -16,15 +16,15 @@ import {
   resetProductionWorkcells,
   type ProductionWorkcells,
   type ProductionWorkcellsResult,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import {
   simulateProduction,
   type ScheduleSpatialLayout,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
   compileNativeCycleInput,
   compileWorkcellInput,
-} from "@purin-labs/production-simulation/recipes/bakery/workcell-input";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
 
 type Physics = Pick<EngineJobs, "execute" | "stop" | "running">;
 type Handlers = Readonly<{

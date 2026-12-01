@@ -1,15 +1,15 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { PageEffectSettlement } from "@purin-labs/agent/actors/session/tool-wiring";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { PageEffectSettlement } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import {
   isRehearsalChange,
   quarterTurnDegrees,
-} from "@purin-labs/bakery-model/bakery-surface";
-import { canonicalJson, assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import { canonicalJson, assertNever } from "@kiji-kinetics/std";
 import {
   PORTAL_SURFACE,
   type SurfacePageCommandV1,
-} from "@purin-labs/control-api";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+} from "@kiji-kinetics/control-api";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import {
   createBakerySurfaceEffect,
   bakeryEffectDeliveryTarget,
@@ -30,14 +30,14 @@ import {
   type BakeryRehearsalEdit,
   type BakeryStoreInteriorAction,
   type BakerySurfaceStoreInterior,
-} from "@purin-labs/bakery-model/bakery-surface";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   parsePersistedHarnessTurnLease,
   preflightHarnessTurnLease,
   preflightHarnessTurnLeaseInTransaction,
-} from "@purin-labs/agent/actors/agent-session-harness-authority";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import {
   hasExactKeys,
   isNonEmptyString,
@@ -45,13 +45,13 @@ import {
   parseJsonOrNull,
   sameJson,
   sha256Hex,
-} from "@purin-labs/std";
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/std";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type {
   BakerySurfaceTimelineEvent,
   PendingBakerySurfaceEffect,
-} from "@purin-labs/area-kitchen-contract/server/bakery-surface-reads";
+} from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
 
 export const SURFACE_EFFECT_TTL_MS = 20_000;
 const SURFACE_SIMULATION_TTL_MS = 150_000;
@@ -567,7 +567,7 @@ export async function listPendingBakerySurfaceEffects(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
   readonly userId: string;
-  readonly browserBinding: import("@purin-labs/bakery-model/bakery-context").BakeryBrowserBinding;
+  readonly browserBinding: import("@kiji-kinetics/bakery-model/bakery-context").BakeryBrowserBinding;
   readonly now?: number;
 }): Promise<readonly PendingBakerySurfaceEffect[]> {
   const now = input.now ?? Date.now();

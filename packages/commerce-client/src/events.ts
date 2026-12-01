@@ -11,8 +11,8 @@ import {
 import {
   parseCommerceWebhookSecretShownV1,
   type CommerceWebhookSecretShownV1,
-} from "@purin-labs/commerce-contracts/records/api-events";
-import { parseCreateCommerceWebhookSubscriptionV1 as parseCreateCommerceWebhookSubscriptionV1Record, parseCommerceFeedConsumerV1 as parseCommerceFeedConsumerV1Record, parseCommerceReceivedEventPageV1 as parseCommerceReceivedEventPageV1Record, parseCommerceWebhookEventV1 as parseCommerceWebhookEventV1Record, parseCommerceWebhookSecretRotatedV1 as parseCommerceWebhookSecretRotatedV1Record, parseCommerceWebhookSubscriptionCommandV1 as parseCommerceWebhookSubscriptionCommandV1Record, parseCommerceWebhookSubscriptionCreatedV1 as parseCommerceWebhookSubscriptionCreatedV1Record, parseCommerceWebhookSubscriptionsV1 as parseCommerceWebhookSubscriptionsV1Record } from "@purin-labs/commerce-contracts/records/api-events";
+} from "@kiji-kinetics/commerce-contracts/records/api-events";
+import { parseCreateCommerceWebhookSubscriptionV1 as parseCreateCommerceWebhookSubscriptionV1Record, parseCommerceFeedConsumerV1 as parseCommerceFeedConsumerV1Record, parseCommerceReceivedEventPageV1 as parseCommerceReceivedEventPageV1Record, parseCommerceWebhookEventV1 as parseCommerceWebhookEventV1Record, parseCommerceWebhookSecretRotatedV1 as parseCommerceWebhookSecretRotatedV1Record, parseCommerceWebhookSubscriptionCommandV1 as parseCommerceWebhookSubscriptionCommandV1Record, parseCommerceWebhookSubscriptionCreatedV1 as parseCommerceWebhookSubscriptionCreatedV1Record, parseCommerceWebhookSubscriptionsV1 as parseCommerceWebhookSubscriptionsV1Record } from "@kiji-kinetics/commerce-contracts/records/api-events";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 export type CommerceEventResourceV1 = Readonly<{

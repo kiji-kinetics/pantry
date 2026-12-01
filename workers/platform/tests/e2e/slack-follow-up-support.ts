@@ -2,13 +2,13 @@ import { runInDurableObject } from "cloudflare:test";
 import { expect } from "vitest";
 import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   listPlacementActorRegistryEntries,
   type ActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { ORGANISATION_ID } from "./slack-journey-support";
 
 /** Each follow-up of the Connector: when it is due, or how it settled. */

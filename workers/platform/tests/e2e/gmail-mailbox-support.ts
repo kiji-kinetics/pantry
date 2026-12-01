@@ -2,40 +2,40 @@ import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
-import { decodeBase64, encodeBase64Url, isRecord } from "@purin-labs/std";
+import { decodeBase64, encodeBase64Url, isRecord } from "@kiji-kinetics/std";
 import {
   parseMailboxSetupPlan,
   type MailboxModelReview,
   type MailboxSetupPlan,
-} from "@purin-labs/control-api";
-import { resolveActiveConnectorActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/control-api";
+import { resolveActiveConnectorActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { ConnectorDO } from "../../src/actors/connector";
 import {
   readEmailRuntime,
   type EmailProcessingState,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
-import { runConnectorEmailEvaluation } from "@purin-labs/area-inbox/server/actors/connector-email-evaluation";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
+import { runConnectorEmailEvaluation } from "@kiji-kinetics/area-inbox/server/actors/connector-email-evaluation";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/domain";
-import { registerEmailMailboxAccount } from "@purin-labs/area-inbox/server/data/email-mailbox";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
-import { persistProviderResourceSnapshot } from "@purin-labs/connections/data/provider-resource";
-import { GMAIL_FULL_MAILBOX_SCOPES } from "@purin-labs/connections/mail/gmail-authorization";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
+import { registerEmailMailboxAccount } from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
+import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
+import { GMAIL_FULL_MAILBOX_SCOPES } from "@kiji-kinetics/connections/mail/gmail-authorization";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   runMailboxSetup,
   type MailboxSetupTransport,
-} from "@purin-labs/area-inbox/ui/features/mail-setup/run";
+} from "@kiji-kinetics/area-inbox/ui/features/mail-setup/run";
 import { acceptMailboxModelTerms } from "../mailbox-model-consent-fixture";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceHeaders } from "./commerce-support";

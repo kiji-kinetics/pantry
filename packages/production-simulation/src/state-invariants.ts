@@ -1,4 +1,4 @@
-import { assertNever, sameJson } from "@purin-labs/std";
+import { assertNever, sameJson } from "@kiji-kinetics/std";
 import { requireValue } from "./document-values.ts";
 import {
   instanceLotId,

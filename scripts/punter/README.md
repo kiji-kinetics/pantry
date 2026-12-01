@@ -37,7 +37,7 @@ PUNTER_COMMERCE_BASE_URL=https://commerce.example \
 PUNTER_MERCHANT_ID=merchant_cafe \
 PUNTER_STOREFRONT_ID=storefront_cafe \
 PUNTER_RUN_ID=acceptance_001 \
-pnpm --filter @purin-labs/punter scenario:pickup
+pnpm --filter @kiji-kinetics/punter scenario:pickup
 ```
 
 The command uses only signed buyer sessions and public catalog, checkout, quote
@@ -57,7 +57,7 @@ PUNTER_COMMERCE_BASE_URL=https://commerce.example \
 PUNTER_MERCHANT_ID=merchant_plan22_demo \
 PUNTER_STOREFRONT_ID=storefront_cookie_online \
 PUNTER_RUN_ID=shipping_acceptance_001 \
-pnpm --filter @purin-labs/punter scenario:shipping
+pnpm --filter @kiji-kinetics/punter scenario:shipping
 ```
 
 This runner uses only the public session, catalog, shipping-checkout, quote
@@ -82,7 +82,7 @@ that backend and its run IDs. The other scenarios describe controlled API
 responses and do not match a real backend.
 
 ```bash
-PUNTER_ACCEPTANCE_ARTIFACT_DIR="$PWD/output/acceptance/refactor-7/punter-real-backend" pnpm --filter @purin-labs/commerce-worker exec vitest run tests/punter-acceptance.test.ts
+PUNTER_ACCEPTANCE_ARTIFACT_DIR="$PWD/output/acceptance/refactor-7/punter-real-backend" pnpm --filter @kiji-kinetics/commerce-worker exec vitest run tests/punter-acceptance.test.ts
 ```
 
 Each run writes Punter's evidence, the staff actions with their mutation

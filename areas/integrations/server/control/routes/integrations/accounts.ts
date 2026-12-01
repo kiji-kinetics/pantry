@@ -1,22 +1,22 @@
-import type { Env } from "@purin-labs/kernel/env";
-import { organisationServices } from "@purin-labs/area-organisation-contract/server/organisation-services";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
 import {
   disableIntegrationAccount,
   listIntegrationAccounts,
   switchDefaultIntegrationAccount,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   admitUserMutation,
   controlMutationIdentity,
   projectionReplay,
   projectionResponse,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import { connectionParts } from "../../../contract/connection-parts";
 import {
   authorizeAccountRequest,

@@ -1,21 +1,21 @@
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { runOrganisationDailyPass } from "@purin-labs/conversation/messages/attachment-collection";
-import { newRequestId } from "@purin-labs/kernel/ids";
+import { runOrganisationDailyPass } from "@kiji-kinetics/conversation/messages/attachment-collection";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
 import { fixtureDatabase } from "./organisation-database";
 import { requireConversationId } from "../test-ids";
 import {
   initialSimulatorState,
   applyBakeryWorkspaceAction,
-} from "@purin-labs/area-kitchen/ui/features/workflow-simulator/simulator-state";
+} from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/simulator-state";
 import {
   prepareBakerySurfaceCommand,
   validatePreparedBakerySurfaceRead,
   bakerySurfaceCommandSucceeded,
-} from "@purin-labs/area-kitchen/ui/features/workflow-simulator/bakery-surface";
-import { readScenario } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/scenario-api";
-import { readProductionScenario } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/production-scenario-api";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/bakery-surface";
+import { readScenario } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/scenario-api";
+import { readProductionScenario } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/production-scenario-api";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   editRehearsalWorkcells,
   type ProductionWorkcells,
@@ -23,9 +23,9 @@ import {
 import {
   rehearsalFromRecording,
   rehearsalSettings,
-} from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+} from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import ovenCycle from "../../../../assets/bakery-mujoco/fr10-workcell/recordings/oven-cycle.json";
-import { parsePhysicsReplay } from "@purin-labs/bakery-model/bakery-physics";
+import { parsePhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   savePreparedAgentWorkspaceRun,
   savePreparedWorkspaceRun,
@@ -34,21 +34,21 @@ import {
   preparePersistentWorkspaceRun,
   readExactWorkspaceRun,
   verifyStoredWorkspaceRun,
-} from "@purin-labs/area-kitchen/ui/features/workflow-simulator/workspace-runs-api";
+} from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/workspace-runs-api";
 import {
   compileFinancierRecipe,
   financierRecipeInput,
 } from "../../../../packages/production-simulation/src/recipes/bakery/financier";
 import { createExecutionHost } from "../../../../packages/production-simulation/src/execution-host";
-import { readOvenSave } from "@purin-labs/production-simulation/runs/oven-run-file";
-import { PRODUCTION_EXECUTION_MANIFEST } from "@purin-labs/production-simulation/execution-manifest";
+import { readOvenSave } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
 import {
   parseBakerySurfaceReceipt,
   createBakerySurfaceAttachment,
   createBakerySurfaceEffect,
   createBakerySurfaceReceipt,
   type BakerySurfaceContextV1,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import { env, exports } from "cloudflare:workers";
 import {
   connectCommerceFixture,
@@ -57,49 +57,49 @@ import {
   commerceHeaders as headers,
 } from "./commerce-support";
 import { expect, it, vi } from "vitest";
-import { responseJson } from "@purin-labs/control/portal/control-client";
-import { savePreparedScenarioCopy } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/workspace-commands";
-import { savePreparedProductionScenario } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/production-scenario-api";
-import { type IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { readLatestAgentRunSave } from "@purin-labs/area-kitchen/server/bakery/agent-run-save";
-import { listBakerySurfaceTimelineEvents } from "@purin-labs/area-kitchen/server/actors/bakery-surface-effect";
-import { admitTurn } from "@purin-labs/surface-portal/server/chat/turn/admission";
-import { reconcileStoredBakerySurfaceTimeline } from "@purin-labs/surface-portal/server/chat/turn/timeline";
-import { readConversation, saveConversation } from "@purin-labs/conversation/chat/store";
-import { resolvePantryPlatformModelRoute } from "@purin-labs/agent/models/route";
-import { readLatestAgentScenarioSave } from "@purin-labs/area-kitchen/server/bakery/agent-scenario-save";
+import { responseJson } from "@kiji-kinetics/control/portal/control-client";
+import { savePreparedScenarioCopy } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/workspace-commands";
+import { savePreparedProductionScenario } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/production-scenario-api";
+import { type IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { readLatestAgentRunSave } from "@kiji-kinetics/area-kitchen/server/bakery/agent-run-save";
+import { listBakerySurfaceTimelineEvents } from "@kiji-kinetics/area-kitchen/server/actors/bakery-surface-effect";
+import { admitTurn } from "@kiji-kinetics/surface-portal/server/chat/turn/admission";
+import { reconcileStoredBakerySurfaceTimeline } from "@kiji-kinetics/surface-portal/server/chat/turn/timeline";
+import { readConversation, saveConversation } from "@kiji-kinetics/conversation/chat/store";
+import { resolvePantryPlatformModelRoute } from "@kiji-kinetics/agent/models/route";
+import { readLatestAgentScenarioSave } from "@kiji-kinetics/area-kitchen/server/bakery/agent-scenario-save";
 import {
   agentScenarioSaveManifest,
   type AgentScenarioSavePayload,
-} from "@purin-labs/bakery-model/bakery-agent-scenario-save";
+} from "@kiji-kinetics/bakery-model/bakery-agent-scenario-save";
 import {
   bakeryFingerprint,
   sampleSettings,
-} from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery";
 import {
   readBakeryProcedure,
   type ProcedureOperation,
-} from "@purin-labs/bakery-model/bakery-procedure";
+} from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
   parseCommerceGraphQuery,
   parseEntityPlaneCommand,
   CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
-import type { CommerceGraphQuery } from "@purin-labs/commerce-contracts";
-import { FINANCIER_SAMPLE_ID } from "@purin-labs/area-kitchen/server/bakery/sample";
-import { customEntityRef } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import { parseScenarioCopy } from "@purin-labs/bakery-model/bakery-scenario";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceGraphQuery } from "@kiji-kinetics/commerce-contracts";
+import { FINANCIER_SAMPLE_ID } from "@kiji-kinetics/area-kitchen/server/bakery/sample";
+import { customEntityRef } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { parseScenarioCopy } from "@kiji-kinetics/bakery-model/bakery-scenario";
 import {
   parseProductionScenario,
   productionAssignmentId,
   productionDefinitionFingerprint,
   type ProductionAssignment,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import {
   parseRunSnapshot,
   parseRunSnapshotSummary,
   MAX_RUN_SNAPSHOT_BYTES,
-} from "@purin-labs/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 
 it(
   "saves immutable private snapshots with real organisation authorization, CSRF, pagination and retry safety",

@@ -24,7 +24,7 @@ import {
   type CommerceOrderV1,
   type CommercePickupFulfillmentV1,
   type CommerceReturnV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   commerceTransition,
   type Cart,
@@ -32,8 +32,8 @@ import {
   type InventoryAllocation,
   type InventoryAllocationOrderCommitPoint,
   type InventoryRequirement,
-} from "@purin-labs/commerce-contracts";
-import { storefrontPercentageTax } from "@purin-labs/commerce-contracts/percentage-tax";
+} from "@kiji-kinetics/commerce-contracts";
+import { storefrontPercentageTax } from "@kiji-kinetics/commerce-contracts/percentage-tax";
 
 import { buyerSessionDigest } from "../buyer-session.ts";
 import type { BuyerCheckoutProfileClaims } from "./buyer-checkout/types.ts";

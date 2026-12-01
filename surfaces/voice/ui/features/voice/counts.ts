@@ -10,8 +10,8 @@ import {
   type ChatTranscriptionPath,
   type VoiceEngineId,
   type VoiceHeard,
-} from "@purin-labs/control-api";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
 import { readStored, writeStored } from "./setting";
 

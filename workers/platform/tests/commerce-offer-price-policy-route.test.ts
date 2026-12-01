@@ -18,21 +18,21 @@ const clientMocks = vi.hoisted(() => ({
   createCommerceClient: vi.fn(),
 }));
 
-vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-plane")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
   authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
   resolveControlSession: controlMocks.resolveControlSession,
   validateControlCsrf: controlMocks.validateControlCsrf,
 }));
-vi.mock("@purin-labs/connections/data/commerce-merchant-binding", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/connections/data/commerce-merchant-binding", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/connections/data/commerce-merchant-binding")
+    typeof import("@kiji-kinetics/connections/data/commerce-merchant-binding")
   >()),
   resolveOrganisationCommerceMerchantBinding:
     bindingMocks.resolveOrganisationCommerceMerchantBinding,
 }));
-vi.mock("@purin-labs/area-commerce-contract/server/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/area-commerce-contract/server/client")>()),
+vi.mock("@kiji-kinetics/area-commerce-contract/server/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/area-commerce-contract/server/client")>()),
   createCommerceClient: clientMocks.createCommerceClient,
 }));
 

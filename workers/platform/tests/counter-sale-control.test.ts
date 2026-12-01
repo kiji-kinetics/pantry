@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { createOrganisationExecutionFixture } from "./organisation-execution-fixture";
 /// <reference types="@cloudflare/workers-types" />
@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   parseTerminalAssignment,
   type TerminalAssignment,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const counterSaleMocks = vi.hoisted(() => ({
@@ -26,36 +26,36 @@ const counterSaleMocks = vi.hoisted(() => ({
   reconcileCounterSaleRefund: vi.fn(),
 }));
 
-vi.mock("@purin-labs/control/worker/authorization", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/control/worker/authorization")>()),
+vi.mock("@kiji-kinetics/control/worker/authorization", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/control/worker/authorization")>()),
   authorizeOrganisationRequest: counterSaleMocks.authorizeOrganisationRequest,
 }));
-vi.mock("@purin-labs/agent/control/organisation-runtime", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/agent/control/organisation-runtime", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/agent/control/organisation-runtime")
+    typeof import("@kiji-kinetics/agent/control/organisation-runtime")
   >()),
   readOrganisationEnvironment: counterSaleMocks.readOrganisationEnvironment,
 }));
-vi.mock("@purin-labs/connections/data/commerce-merchant-binding", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/connections/data/commerce-merchant-binding", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/connections/data/commerce-merchant-binding")
+    typeof import("@kiji-kinetics/connections/data/commerce-merchant-binding")
   >()),
   resolveOrganisationCommerceMerchantBinding:
     counterSaleMocks.resolveOrganisationCommerceMerchantBinding,
 }));
-vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-plane")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
   resolveUser: counterSaleMocks.resolveUser,
 }));
-vi.mock("@purin-labs/tenancy/data/control-mutation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-mutation")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-mutation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-mutation")>()),
   readControlMutationReplay: counterSaleMocks.readControlMutationReplay,
 }));
-vi.mock("@purin-labs/control/worker/mutation-receipt", () => ({
+vi.mock("@kiji-kinetics/control/worker/mutation-receipt", () => ({
   recordCommerceMutationReceipt: counterSaleMocks.recordCommerceMutationReceipt,
 }));
-vi.mock("@purin-labs/area-commerce-contract/server/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/area-commerce-contract/server/client")>()),
+vi.mock("@kiji-kinetics/area-commerce-contract/server/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/area-commerce-contract/server/client")>()),
   createCommerceClient: vi.fn(() => ({
     readSnapshot: counterSaleMocks.readSnapshot,
     readCounterSale: counterSaleMocks.readCounterSale,
@@ -68,8 +68,8 @@ vi.mock("@purin-labs/area-commerce-contract/server/client", async (importOrigina
 }));
 
 import { handleControlRequest } from "../src/control-router";
-import { activateTerminalAssignment } from "@purin-labs/area-cafe/server/data/terminal-assignment-store";
-import { parseOrganisationId, type OrganisationId } from "@purin-labs/kernel/ids";
+import { activateTerminalAssignment } from "@kiji-kinetics/area-cafe/server/data/terminal-assignment-store";
+import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 

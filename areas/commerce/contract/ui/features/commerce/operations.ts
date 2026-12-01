@@ -1,4 +1,4 @@
-import type { TrackingBatchAction } from "@purin-labs/commerce-control-api";
+import type { TrackingBatchAction } from "@kiji-kinetics/commerce-control-api";
 
 export type OrderCancellationAction = Readonly<{
   kind: "cancel_order";

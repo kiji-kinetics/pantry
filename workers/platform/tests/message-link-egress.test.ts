@@ -5,17 +5,17 @@ import {
   parseMessageLinkFetchResponse,
   type MessageLinkFetchNamespace,
   type MessageLinkFetchTransport,
-} from "@purin-labs/agent/messages/link-egress";
+} from "@kiji-kinetics/agent/messages/link-egress";
 import {
   MESSAGE_LINK_POLICY,
   readMessageLink,
   type MessageLinkEgress,
-} from "@purin-labs/agent/messages/link-reader";
+} from "@kiji-kinetics/agent/messages/link-reader";
 import {
   parseOrganisationPlacement,
   type OrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/tenancy/placement";
+import { isRecord } from "@kiji-kinetics/std";
 
 describe("worker message link egress", function egressSuite() {
   it("resolves A and AAAA records over DNS-over-HTTPS without starting the container", async function resolvesBoth() {

@@ -1,7 +1,7 @@
-import { resolveSlackHealthCheckCredential } from "@purin-labs/authority/credential-vault/index";
-import type { ProviderManifestEvidence } from "@purin-labs/connections/data/provider-attempt";
-import { newRequestId, parseWorkspaceId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import { resolveSlackHealthCheckCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import type { ProviderManifestEvidence } from "@kiji-kinetics/connections/data/provider-attempt";
+import { newRequestId, parseWorkspaceId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   observeSlackProviderIdentity,
   type SlackProviderIdentityObservation,
@@ -11,13 +11,13 @@ import {
   stripeCredentialEnvironment,
   verifyStripeConnectWebhook,
 } from "../provider-adapters/stripe";
-import type { ProviderObservationRequest } from "@purin-labs/area-integrations-contract/server/provider-adapter";
+import type { ProviderObservationRequest } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import { blockedEvidence } from "../contract/observation-evidence";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import { linkStripePaymentAccount } from "@purin-labs/area-commerce-contract/server/stripe-link";
-import { resolveCommerceMerchant } from "@purin-labs/area-commerce-contract/server/square-link";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import { linkStripePaymentAccount } from "@kiji-kinetics/area-commerce-contract/server/stripe-link";
+import { resolveCommerceMerchant } from "@kiji-kinetics/area-commerce-contract/server/square-link";
 
-export type { ProviderObservationRequest } from "@purin-labs/area-integrations-contract/server/provider-adapter";
+export type { ProviderObservationRequest } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 
 export async function observeSlackConnection(
   input: ProviderObservationRequest,

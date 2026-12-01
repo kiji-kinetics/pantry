@@ -6,8 +6,8 @@ import {
   type DeviceActivity,
   type DeviceView,
   type KitchenDeviceView,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 import {
   Button,
@@ -16,8 +16,8 @@ import {
   useLatestRead,
   useMutation,
   type ConfirmInPlaceProps,
-} from "@purin-labs/ui/index";
-import { Select } from "@purin-labs/ui/select";
+} from "@kiji-kinetics/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   readDeviceActivity,
   readDeviceSnapshots,
@@ -289,7 +289,7 @@ function MainAction(
         variant="primary"
         label="Mark as checked…"
         question={`Did a person check ${device.name} in the shop?`}
-        consequence="Purin Pantry then treats its last task as closed. Pantry repeats nothing."
+        consequence="Kiji Pantry then treats its last task as closed. Pantry repeats nothing."
         confirmLabel="Mark as checked"
         busy={tools.busy}
         onConfirm={() => {
@@ -307,7 +307,7 @@ function MainAction(
         variant={unknown ? "secondary" : "primary"}
         label="Resume…"
         question={`Resume ${device.name}?`}
-        consequence="Check that the area around it is clear. Purin Pantry can send it new tasks after this."
+        consequence="Check that the area around it is clear. Kiji Pantry can send it new tasks after this."
         confirmLabel="Resume"
         busy={tools.busy}
         onConfirm={() => {
@@ -503,8 +503,8 @@ function AccessSection(
       question={`Revoke ${device.name}?`}
       consequence={
         kitchen === null
-          ? "Its connection closes and Purin Pantry refuses its credential within 5 seconds. Its devices lose access too."
-          : "Purin Pantry sends it no more work. A task that runs now becomes result unknown."
+          ? "Its connection closes and Kiji Pantry refuses its credential within 5 seconds. Its devices lose access too."
+          : "Kiji Pantry sends it no more work. A task that runs now becomes result unknown."
       }
       confirmLabel="Revoke access"
       busy={tools.busy}
@@ -525,15 +525,15 @@ function AccessSection(
               tools,
               "restrict",
               { reason: reason.trim() },
-              `${device.name} is restricted. Purin Pantry sends it no new task.`,
+              `${device.name} is restricted. Kiji Pantry sends it no new task.`,
             ).then((saved) => {
               if (saved) setReason(null);
             });
           }}
         >
           <p>
-            <strong>Restrict {device.name}?</strong> Purin Pantry sends it no
-            new task. A task that runs now continues.
+            <strong>Restrict {device.name}?</strong> Kiji Pantry sends it no new
+            task. A task that runs now continues.
           </p>
           <label className="devices-field">
             Reason
@@ -654,7 +654,7 @@ function CameraSnapshots(
     return (
       <section className="devices-section">
         <h3>Snapshots</h3>
-        <p>Snapshots are off. This camera sends no image to Purin.</p>
+        <p>Snapshots are off. This camera sends no image to Kiji.</p>
         <GatedConfirm
           tools={tools}
           action="turn on snapshots"
@@ -662,7 +662,7 @@ function CameraSnapshots(
           variant="secondary"
           label="Turn on snapshots…"
           question="Turn on snapshots for this workspace?"
-          consequence="An image of staff is personal data. Check your privacy duties and tell your staff first. A camera sends one still image on a fault or when a person asks. Purin deletes each image after seven days and keeps no video."
+          consequence="An image of staff is personal data. Check your privacy duties and tell your staff first. A camera sends one still image on a fault or when a person asks. Kiji deletes each image after seven days and keeps no video."
           confirmLabel="Turn on snapshots"
           busy={busy}
           onConfirm={() => setEnabled(true)}
@@ -686,7 +686,7 @@ function CameraSnapshots(
   return (
     <section className="devices-section">
       <h3>Snapshots</h3>
-      <p>Purin deletes each image after seven days and keeps no video.</p>
+      <p>Kiji deletes each image after seven days and keeps no video.</p>
       <div className="devices-actions">
         <Button
           variant="secondary"

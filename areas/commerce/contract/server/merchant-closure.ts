@@ -5,9 +5,9 @@
 // D1 batch, which erases the merchant bindings. A purge that stops between
 // the two finds the same merchants again, and a repeated close changes
 // nothing.
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { createCommerceClient } from "./client";
 
 export async function closeOrganisationCommerceMerchants(

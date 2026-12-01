@@ -1,4 +1,4 @@
-import { CURRENCY_MINOR_UNITS } from "@purin-labs/commerce-client";
+import { CURRENCY_MINOR_UNITS } from "@kiji-kinetics/commerce-client";
 
 import type { CheckoutLocale, OpenMessage } from "../shared/protocol.ts";
 import type { CheckoutTheme } from "../shared/theme.ts";

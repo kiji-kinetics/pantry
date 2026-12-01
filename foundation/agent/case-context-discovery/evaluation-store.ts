@@ -1,10 +1,10 @@
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { queueAllCaseContextCollectionInvalidations } from "./relationships";
-import type { Result } from "@purin-labs/kernel/result";
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import { assertRequiredColumns } from "@purin-labs/actor-runtime/actors/schema-migrations";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import { assertRequiredColumns } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import { createTypeSafeUsageSchema } from "../typesafe/usage-store";
 import type { TypeSafeAuthority } from "../typesafe/authority";
 import {
@@ -30,8 +30,8 @@ import {
   type TypeSafeUsageError,
   type TypeSafeUsageMeasurement,
 } from "../typesafe/evaluation-ledger";
-import { assertNever } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type CaseContextDiscoveryEvaluationDispatch =
   Readonly<{ kind: "unissued" }> | Readonly<{ kind: "issued" }>;

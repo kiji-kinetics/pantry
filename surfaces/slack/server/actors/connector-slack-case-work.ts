@@ -1,16 +1,16 @@
-import { isSideCaseProposalId } from "@purin-labs/control-api";
-import type { ConnectorIdentity } from "@purin-labs/contracts";
+import { isSideCaseProposalId } from "@kiji-kinetics/control-api";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
 
 import {
   parseConnectorId,
   parseOrganisationId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseSlackCaseCommand,
   type SlackCaseCommand,
 } from "../case-command-message";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import type { SlackEventId } from "../events";
 import {
   acceptConnectorCaseWork,
@@ -22,15 +22,15 @@ import {
   type ConnectorCaseWorkAcceptance,
   type ConnectorCaseWorkError,
   type ConnectorCaseWorkRequest,
-} from "@purin-labs/conversation/actors/connector-case-work";
-import { ensureConnectorIdentity } from "@purin-labs/conversation/actors/connector/ingress-parsers";
-import type { ConnectorResult } from "@purin-labs/conversation/actors/connector/types";
+} from "@kiji-kinetics/conversation/actors/connector-case-work";
+import { ensureConnectorIdentity } from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
+import type { ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 import {
   isNonBlankString,
   isPositiveInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 /**
  * Slack messages are the Case work of a Connector. The queue holds each one

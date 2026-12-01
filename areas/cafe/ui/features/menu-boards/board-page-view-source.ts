@@ -1,5 +1,5 @@
-import type { PortalPageViewV1 } from "@purin-labs/control-api";
-import { registerSurfaceView, type SurfaceViewSource } from "@purin-labs/ui/features/surface-observation";
+import type { PortalPageViewV1 } from "@kiji-kinetics/control-api";
+import { registerSurfaceView, type SurfaceViewSource } from "@kiji-kinetics/ui/features/surface-observation";
 import { boardPageView, type BoardPageSnapshot } from "./board-page-view";
 
 /** Registers the Menus page with the chat while the board editor is open. */

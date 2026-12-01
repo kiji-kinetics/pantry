@@ -3,7 +3,7 @@ import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { network } from "./network";
 import {
   installSlackActorFixture,
@@ -13,24 +13,24 @@ import {
   ORGANISATION_ID,
   SLACK_ACTOR_USER_ID,
 } from "./slack-journey-support";
-import { parseRequestId, parseSessionId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+import { parseRequestId, parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   issueControlSession,
   readActiveOrganisationMembershipRevision,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { processDirectCaseCommand } from "@purin-labs/conversation/actors/case-direct-processing";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import { deriveUserMessageViews } from "@purin-labs/agent/messages/message-contract";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { processDirectCaseCommand } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { deriveUserMessageViews } from "@kiji-kinetics/agent/messages/message-contract";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   requireActiveOrganisationActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 
 const LINK = "https://supplier.example.net/schedule?private=fixture";
 const FINAL_LINK = "https://docs.example.net/delivery";

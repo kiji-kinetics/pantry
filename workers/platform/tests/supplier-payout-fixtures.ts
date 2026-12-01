@@ -1,8 +1,8 @@
-import type { SupplierPayoutExecutionPlan } from "@purin-labs/commerce-contracts";
+import type { SupplierPayoutExecutionPlan } from "@kiji-kinetics/commerce-contracts";
 import {
   assertSupplierPayoutPlanWithLexicon,
   validateSupplierPayoutPlanWithLexicon,
-} from "@purin-labs/area-commerce/server/commerce-wasm";
+} from "@kiji-kinetics/area-commerce/server/commerce-wasm";
 
 export function payoutPlan(
   organisationId: string,

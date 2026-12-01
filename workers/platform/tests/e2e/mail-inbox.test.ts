@@ -1,10 +1,10 @@
 import {
   readEmailRuntime,
   EMAIL_RESOLVE_GRACE_MS,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
 import { fixtureDatabase } from "./organisation-database";
-import { projectMailClassifications } from "@purin-labs/area-inbox/server/mail-inbox/store";
-import { opaqueCaseReference } from "@purin-labs/authority/access-control/references";
+import { projectMailClassifications } from "@kiji-kinetics/area-inbox/server/mail-inbox/store";
+import { opaqueCaseReference } from "@kiji-kinetics/authority/access-control/references";
 import {
   compareEvalRun,
   evalConfigurationVerdict,
@@ -24,32 +24,32 @@ import {
   type MemoryCommand,
   type MemoryContent,
   parseMailReplySources,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   parseEntityRef,
   SUPPLIER_ENTITY_TYPE_ID,
-} from "@purin-labs/commerce-client";
-import { readSessionTurnMemoryRecords } from "@purin-labs/agent/actors/actor-journal/transactions";
-import { createMailboxTurnMemoryReader } from "@purin-labs/area-inbox/server/mail-inbox/mailbox-turn-memory";
+} from "@kiji-kinetics/commerce-client";
+import { readSessionTurnMemoryRecords } from "@kiji-kinetics/agent/actors/actor-journal/transactions";
+import { createMailboxTurnMemoryReader } from "@kiji-kinetics/area-inbox/server/mail-inbox/mailbox-turn-memory";
 import {
   canonicalFlowLabel,
   joinFlowLabels,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { createCurrentSourceFlowLabel } from "@purin-labs/authority/policy/information-flow/index";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { createCurrentSourceFlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   prepareWorkspaceRevisionMutation,
   commitWorkspaceRevision,
-} from "@purin-labs/agent/workspace-revision-store";
+} from "@kiji-kinetics/agent/workspace-revision-store";
 import {
   startActorRelocation,
   resumeActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import type { MailEvaluationInput } from "@purin-labs/area-inbox/server/mail-inbox/evaluation";
-import { createTransientGoalExecution } from "@purin-labs/agent/actors/session-goal-usage";
-import { parsePersistedHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
+import type { MailEvaluationInput } from "@kiji-kinetics/area-inbox/server/mail-inbox/evaluation";
+import { createTransientGoalExecution } from "@kiji-kinetics/agent/actors/session-goal-usage";
+import { parsePersistedHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import {
   openRouterText,
   openRouterToolCall,
@@ -72,49 +72,49 @@ import {
   type ChatGptAnswer,
   type ChatGptModelRequest,
 } from "./chatgpt-subscription-support";
-import { registerOperationalEmailContact } from "@purin-labs/area-inbox/server/data/email-operational";
-import { publishContactVerification } from "@purin-labs/area-inbox/server/data/contact-verification";
+import { registerOperationalEmailContact } from "@kiji-kinetics/area-inbox/server/data/email-operational";
+import { publishContactVerification } from "@kiji-kinetics/area-inbox/server/data/contact-verification";
 import {
   recordEmailMessageReceipt,
   bindEmailMessageReceiptContact,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
 import {
   recordCaseContextCollectionSuggestion,
   decideCaseContextCollectionRelationship,
   type CaseContextCollectionScope,
-} from "@purin-labs/agent/case-context-discovery/relationships";
-import { parseCaseContextDiscoveryPolicy } from "@purin-labs/agent/case-context-discovery/policy";
-import { readEmailProposalFlow } from "@purin-labs/area-inbox/server/actors/email-case-context-collection-evidence";
+} from "@kiji-kinetics/agent/case-context-discovery/relationships";
+import { parseCaseContextDiscoveryPolicy } from "@kiji-kinetics/agent/case-context-discovery/policy";
+import { readEmailProposalFlow } from "@kiji-kinetics/area-inbox/server/actors/email-case-context-collection-evidence";
 import {
   MEMORY_HEADING,
   MEMORY_LIMITATION_NOTICE,
-} from "@purin-labs/agent/actors/model-context-prompt";
+} from "@kiji-kinetics/agent/actors/model-context-prompt";
 import {
   recordEmailProposalFlow,
   authorizeEmailProposalFlow,
   claimEmailCaseContextCollectionDraft,
   emailTurnDestinationMayReceive,
   readPlainReplyRecipient,
-} from "@purin-labs/area-inbox/server/actors/email-case-context-collection-evidence";
+} from "@kiji-kinetics/area-inbox/server/actors/email-case-context-collection-evidence";
 import {
   FlowBinding,
   FlowLabel,
   InformationFlowContext,
   digestFlowBinding,
   type FlowPolicyInput,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { CaseContextCollectionEffectAttempt } from "@purin-labs/agent/case-context-discovery/evidence";
-import { sourceReaderForAuthority } from "@purin-labs/authority/policy/information-flow/source-readers";
-import type { RequestAuthority } from "@purin-labs/contracts";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { CaseContextCollectionEffectAttempt } from "@kiji-kinetics/agent/case-context-discovery/evidence";
+import { sourceReaderForAuthority } from "@kiji-kinetics/authority/policy/information-flow/source-readers";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import {
   previewEmailProposal,
   dispatchEmailReply,
-} from "@purin-labs/area-inbox/server/actors/connector-email-proposal";
-import { admitEmailThreadCase } from "@purin-labs/area-inbox/server/actors/email-case-admission";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email-proposal";
+import { admitEmailThreadCase } from "@kiji-kinetics/area-inbox/server/actors/email-case-admission";
 import {
   readOrganisationInferenceSelection,
   selectOrganisationInferenceSelection,
-} from "@purin-labs/agent/data/organisation-inference-selection";
+} from "@kiji-kinetics/agent/data/organisation-inference-selection";
 import {
   grantOwnerOrderRead,
   MAIL_OWNER_ORDER_GRANT,
@@ -126,31 +126,31 @@ import {
 import {
   readEmailProposalSourceOutcome,
   readEmailProposalSources,
-} from "@purin-labs/area-inbox/server/actors/email-proposal-sources";
+} from "@kiji-kinetics/area-inbox/server/actors/email-proposal-sources";
 import {
   EmailSupplierContext,
   readEmailCommerceEvidence,
-} from "@purin-labs/area-inbox/server/mail-inbox/supplier-context";
-import { buildAgentMailboxAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/area-inbox/server/mail-inbox/supplier-context";
+import { buildAgentMailboxAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { acceptMailboxModelTerms } from "../mailbox-model-consent-fixture";
 import { admitControlTurnFixture } from "../organisation-execution-fixture";
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
-import { gmailGetMessageContent } from "@purin-labs/area-inbox/server/mail/gmail-adapter";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import { gmailGetMessageContent } from "@kiji-kinetics/area-inbox/server/mail/gmail-adapter";
 import {
   emailTurnSessionId,
   processEmailThreadTurn,
   type EmailThreadTurnInput,
-} from "@purin-labs/area-inbox/server/actors/email-case-processing";
-import { resolveCaseTurnAgentProfile } from "@purin-labs/agent/data/pinned-agent-profile";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/area-inbox/server/actors/email-case-processing";
+import { resolveCaseTurnAgentProfile } from "@kiji-kinetics/agent/data/pinned-agent-profile";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   digestModelRoute,
   resolveOrganisationModelRoute,
   resolveOrganisationModelRouteForSelection,
-} from "@purin-labs/agent/models/route";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/agent/models/route";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject, evictDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
@@ -163,14 +163,14 @@ import {
   type MailRule,
   type MailInboxCommand,
   type MailInboxResult,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   assertNever,
   isRecord,
   encodeBase64,
   encodeBase64Url,
   decodeBase64,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { network } from "./network";
 import {
   bootstrapOrganisation,
@@ -178,72 +178,72 @@ import {
   revokeControlSession,
   upsertUser,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   createAccessGrant,
   revokeAccessGrant,
-} from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/authority/data/access-grants";
 import { requireVaultHandle } from "../test-ids";
-import { storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
+import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import {
   defaultDenyPolicy,
   readCurrentOrganisationPolicySnapshot,
-} from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy-snapshot";
 import {
   GMAIL_FULL_MAILBOX_SCOPES,
   GMAIL_SEND_ONLY_SCOPES,
-} from "@purin-labs/connections/mail/gmail-authorization";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/connections/mail/gmail-authorization";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   parseIntegrationAccountId,
   type ConnectorId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   requireActiveOrganisationActor,
   resolveActiveConnectorActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { registerEmailMailboxAccount } from "@purin-labs/area-inbox/server/data/email-mailbox";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import { resolveActiveProviderAccountContext } from "@purin-labs/connections/data/integration-account";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { registerEmailMailboxAccount } from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { resolveActiveProviderAccountContext } from "@kiji-kinetics/connections/data/integration-account";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
 import {
   readMailHead,
   claimMailWork,
   writeMailHead,
-} from "@purin-labs/area-inbox/server/mail-inbox/store";
-import { mailEvaluationInput } from "@purin-labs/area-inbox/server/mail-inbox/connector-runtime";
-import { runMailOrganization } from "@purin-labs/area-inbox/server/mail-inbox/connector-runtime";
-import { runConnectorEmailEvaluation } from "@purin-labs/area-inbox/server/actors/connector-email-evaluation";
+} from "@kiji-kinetics/area-inbox/server/mail-inbox/store";
+import { mailEvaluationInput } from "@kiji-kinetics/area-inbox/server/mail-inbox/connector-runtime";
+import { runMailOrganization } from "@kiji-kinetics/area-inbox/server/mail-inbox/connector-runtime";
+import { runConnectorEmailEvaluation } from "@kiji-kinetics/area-inbox/server/actors/connector-email-evaluation";
 import {
   readMailResponseOwner,
   claimMailResponseOwner,
-} from "@purin-labs/area-inbox/server/mail-inbox/response-store";
-import type { InboxResponseOwner } from "@purin-labs/area-inbox/server/mail-inbox/response-store";
+} from "@kiji-kinetics/area-inbox/server/mail-inbox/response-store";
+import type { InboxResponseOwner } from "@kiji-kinetics/area-inbox/server/mail-inbox/response-store";
 import {
   resolveActiveCaseActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   parseCaseId,
   parseOrganisationId,
   parseSessionId,
   type IntegrationAccountId,
   type CaseId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   recordEmailThreadCase,
   projectEmailReplyProposal,
   assignAgentMailbox,
   publishMailboxIngressPolicy,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
 import {
   applyAgentOperation,
   type AgentOperationCommand,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   activateEmailRuntime,
   acceptEmailHint,
@@ -254,21 +254,21 @@ import {
   emailTokenWindowTotals,
   reserveEmailTokens,
   utcDayKey,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
-import { readEmailProposalMemory } from "@purin-labs/area-inbox/server/actors/email-proposal-memory";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
+import { readEmailProposalMemory } from "@kiji-kinetics/area-inbox/server/actors/email-proposal-memory";
 import {
   dispatchRfcMessageId,
   deriveGmailReplyTarget,
   digestGmailReplyTarget,
   digestEmailBody,
   digestEmailSnapshot,
-} from "@purin-labs/area-inbox/server/mail-inbox/reply-target";
-import type { CaseAssignment } from "@purin-labs/contracts";
-import type { CaseGmailReplyProposal } from "@purin-labs/area-inbox/server/actors/case-inbox/email-proposals";
+} from "@kiji-kinetics/area-inbox/server/mail-inbox/reply-target";
+import type { CaseAssignment } from "@kiji-kinetics/contracts";
+import type { CaseGmailReplyProposal } from "@kiji-kinetics/area-inbox/server/actors/case-inbox/email-proposals";
 import { decodeRaw } from "./gmail-mailbox-support";
 import { controlFetch, modelToolResults } from "./chat-journey-support";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
 
 async function prepareMailBudgetJourney() {
@@ -1289,7 +1289,7 @@ function runMailboxPlacementCommand(
   boundary: MailboxPlacementBoundary,
   connector: ProposalPlacementFixture["connector"],
   input: ProposalPlacementFixture,
-  runtime: import("@purin-labs/area-inbox/server/actors/connector-email").EmailRuntimeSnapshot,
+  runtime: import("@kiji-kinetics/area-inbox/server/actors/connector-email").EmailRuntimeSnapshot,
 ) {
   const request = { identity: input.identity, now: Date.now() };
   switch (boundary) {
@@ -1323,7 +1323,7 @@ function runMailboxPlacementCommand(
 
 async function verifyRetiredMailbox(
   input: ProposalPlacementFixture,
-  runtime: import("@purin-labs/area-inbox/server/actors/connector-email").EmailRuntimeSnapshot,
+  runtime: import("@kiji-kinetics/area-inbox/server/actors/connector-email").EmailRuntimeSnapshot,
 ): Promise<void> {
   const request = { identity: input.identity, now: Date.now() };
   const activation = {
@@ -1521,19 +1521,19 @@ type ProposalPlacementFixture = Readonly<{
 type ProposalPlacementCommand =
   | Readonly<{
       kind: Exclude<ProposalPlacementBoundary, "correction">;
-      snapshot: import("@purin-labs/area-inbox/server/actors/connector-email-proposal").EmailProposalPreview;
+      snapshot: import("@kiji-kinetics/area-inbox/server/actors/connector-email-proposal").EmailProposalPreview;
       correction?: never;
     }>
   | Readonly<{
       kind: "correction";
-      correction: import("@purin-labs/control-api").MailReplyCorrection;
+      correction: import("@kiji-kinetics/control-api").MailReplyCorrection;
       snapshot?: never;
     }>;
 
 async function prepareProposalPlacementCommand(
   boundary: ProposalPlacementBoundary,
   input: ProposalPlacementFixture,
-  snapshot: import("@purin-labs/area-inbox/server/actors/connector-email-proposal").EmailProposalPreview,
+  snapshot: import("@kiji-kinetics/area-inbox/server/actors/connector-email-proposal").EmailProposalPreview,
 ): Promise<ProposalPlacementCommand> {
   if (boundary !== "correction") return { kind: boundary, snapshot };
   const selected = await input.connector.previewEmailRelationship({
@@ -2166,7 +2166,7 @@ async function verifyDraftAssignmentPlacement(
       import("../../src/actors/connector").ConnectorDO
     >;
     organisationId: OrganisationId;
-    connectorId: import("@purin-labs/kernel/ids").ConnectorId;
+    connectorId: import("@kiji-kinetics/kernel/ids").ConnectorId;
     caseId: CaseId;
     model: DraftModelFixture;
     context: TestContext;
@@ -2391,7 +2391,7 @@ async function verifyDraftExecutionPlacement(
       import("../../src/actors/connector").ConnectorDO
     >;
     organisationId: OrganisationId;
-    connectorId: import("@purin-labs/kernel/ids").ConnectorId;
+    connectorId: import("@kiji-kinetics/kernel/ids").ConnectorId;
     caseId: CaseId;
     integrationAccountId: IntegrationAccountId;
     model: DraftModelFixture;
@@ -2696,7 +2696,7 @@ async function verifyDraftReplyPlacement(
       import("../../src/actors/connector").ConnectorDO
     >;
     organisationId: OrganisationId;
-    connectorId: import("@purin-labs/kernel/ids").ConnectorId;
+    connectorId: import("@kiji-kinetics/kernel/ids").ConnectorId;
     model: DraftModelFixture;
     context: TestContext;
   }>,
@@ -7134,7 +7134,7 @@ async function verifyMailReadPlacement(
   connector: DurableObjectStub<
     import("../../src/actors/connector").ConnectorDO
   >,
-  input: import("@purin-labs/area-inbox/server/mail-inbox/commands").MailOrganizationActorInput,
+  input: import("@kiji-kinetics/area-inbox/server/mail-inbox/commands").MailOrganizationActorInput,
   active: boolean,
 ): Promise<void> {
   const organization = await connector.readMailOrganization({
@@ -8813,9 +8813,9 @@ function assistantSend(
 function seedAssistantDecision(
   input: Readonly<{
     organisationId: OrganisationId;
-    accountId: import("@purin-labs/kernel/ids").IntegrationAccountId;
+    accountId: import("@kiji-kinetics/kernel/ids").IntegrationAccountId;
     authority: Extract<
-      import("@purin-labs/contracts").RequestAuthority,
+      import("@kiji-kinetics/contracts").RequestAuthority,
       { kind: "control" }
     >;
     sourcePin: string;
@@ -10125,7 +10125,7 @@ function caseContextCollectionReplySelection(
   accountId: string,
   part: string,
   now: number,
-): import("@purin-labs/agent/case-context-discovery/relationships").CaseContextCollectionSelection {
+): import("@kiji-kinetics/agent/case-context-discovery/relationships").CaseContextCollectionSelection {
   return {
     caseId: `case_gmail_${accountId}_case_context_collection_${part}`,
     source: "gmail",
@@ -11549,7 +11549,7 @@ async function verifySupplierEvalRuns(
   ).toMatchObject({ ok: true });
 
   // The organisation also holds a ChatGPT subscription. Its selected
-  // authority stays the platform route. Purin has not reviewed the
+  // authority stays the platform route. Kiji has not reviewed the
   // subscription for mailbox content (a ChatGPT plan can train on it), so
   // no Eval turn may run on it: Pi never asks the ChatGPT backend.
   const chatgpt = new FakeChatGpt();
@@ -11970,7 +11970,7 @@ async function verifySupplierEvalRuns(
   }
 
   // The comparison: both configurations, on the platform route, on the
-  // organisation's ChatGPT subscription that Purin has not reviewed, and on
+  // organisation's ChatGPT subscription that Kiji has not reviewed, and on
   // a route the organisation holds no credential for.
   const before = {
     sends: state.sends,
@@ -12026,7 +12026,7 @@ async function verifySupplierEvalRuns(
       "passed",
     );
   }
-  // The route with no credential, and the subscription that Purin has not
+  // The route with no credential, and the subscription that Kiji has not
   // reviewed for mailbox content, tried nothing. Their tasks are
   // unavailable: they carry no verdict, ran on no other authority, and
   // leave the configuration's answer across all routes incomplete.
@@ -12474,7 +12474,7 @@ async function verifySupplierEvalRuns(
   const supplierEvalRuns = {
     journey: "Plan 42J B1b: Evals acceptance journey",
     rerun:
-      'pnpm --filter @purin-labs/platform test:e2e tests/e2e/mail-inbox.test.ts -t "compares the accepted and a candidate Memory"',
+      'pnpm --filter @kiji-kinetics/platform test:e2e tests/e2e/mail-inbox.test.ts -t "compares the accepted and a candidate Memory"',
     substituted: [
       "model provider on the platform route (deterministic OpenRouter transport)",
       "Gmail",
@@ -13424,7 +13424,7 @@ async function verifyReplySources(
   Object.assign(input.context.task.meta, {
     inboxReplySources: {
       repeat:
-        "pnpm --filter @purin-labs/platform exec vitest run --config vitest.e2e.config.ts tests/e2e/mail-inbox.test.ts -t 'shows the order and the Memory that a reply draft cites' --reporter=json --outputFile=<file>",
+        "pnpm --filter @kiji-kinetics/platform exec vitest run --config vitest.e2e.config.ts tests/e2e/mail-inbox.test.ts -t 'shows the order and the Memory that a reply draft cites' --reporter=json --outputFile=<file>",
       proposalId,
       citationsMade: 7,
       kept: kept.outcome,
@@ -16038,7 +16038,7 @@ function readObservationHead(_actor: unknown, state: DurableObjectState) {
 
 function attemptFrozenMailProjection(
   scope: OrganisationExecutionScope,
-  head: import("@purin-labs/area-inbox/server/mail-inbox/types").MailOrganizationHead,
+  head: import("@kiji-kinetics/area-inbox/server/mail-inbox/types").MailOrganizationHead,
 ): Promise<void> {
   return projectMailClassifications({
     scope,

@@ -3,10 +3,10 @@ import { expect, it } from "vitest";
 import {
   parseDeviceActivity,
   type KitchenDeviceView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   commerceClient,
   commerceWorkspace,

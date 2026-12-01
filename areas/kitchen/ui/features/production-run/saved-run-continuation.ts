@@ -1,18 +1,18 @@
 import {
   readReplayReport,
   type ReplayReport,
-} from "@purin-labs/production-simulation";
-import { PRODUCTION_EXECUTION_MANIFEST } from "@purin-labs/production-simulation/execution-manifest";
+} from "@kiji-kinetics/production-simulation";
+import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
 import {
   parsePersistentCell,
   type PersistentCell,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   ovenCheckpointContents,
   type OvenRunSource,
   type OvenSave,
-} from "@purin-labs/production-simulation/runs/oven-run-file";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * How the Portal continues a saved run (Refactor 16, step 8). The Portal

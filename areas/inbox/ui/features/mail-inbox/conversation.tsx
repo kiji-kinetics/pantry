@@ -1,8 +1,8 @@
-import { DecisionButtons } from "@purin-labs/ui/index";
-import { EMAIL_REPLY_DECISION } from "@purin-labs/area-inbox-contract/ui/features/email-review/decision-labels";
+import { DecisionButtons } from "@kiji-kinetics/ui/index";
+import { EMAIL_REPLY_DECISION } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/decision-labels";
 import React from "react";
-import { assertNever } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   takesNoReplies,
   type MailInboxThreadMessage,
@@ -13,17 +13,17 @@ import {
   type MailWorkCaseState,
   type MailWorkReply,
   type MailWorkReplyState,
-} from "@purin-labs/control-api";
-import { formatAbsoluteTime } from "@purin-labs/ui/formatting";
-import { emailReplyIsOpenable, emailReplyLifecycleLabel } from "@purin-labs/area-inbox-contract/ui/pages/agent-mailbox";
-import type { EmailReplyPreviewResult } from "@purin-labs/control-api/portal/agent-mailbox";
+} from "@kiji-kinetics/control-api";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
+import { emailReplyIsOpenable, emailReplyLifecycleLabel } from "@kiji-kinetics/area-inbox-contract/ui/pages/agent-mailbox";
+import type { EmailReplyPreviewResult } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import {
   createEmailReviewActions,
   EmailReplyDraftStaleError,
   readEmailReplyPreview,
-} from "@purin-labs/area-inbox-contract/ui/features/email-review/api";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/api";
 import { ReplyDraftEditor } from "./reply-draft-editor";
-import { MailDraftBody, MailDraftSources } from "@purin-labs/area-inbox-contract/ui/features/mail-inbox/draft-sources";
+import { MailDraftBody, MailDraftSources } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-inbox/draft-sources";
 import {
   ClaimSummary,
   ClaimTrace,
@@ -32,7 +32,7 @@ import {
   relocateSources,
   type ClaimFocus,
   type DraftClaim,
-} from "@purin-labs/area-inbox-contract/ui/features/mail-inbox/claim-trace";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/mail-inbox/claim-trace";
 import { readMailInbox, sendMailPersonReply } from "./api";
 import { MailRelationshipCorrection } from "./relationship";
 import { MailSenderSupplier } from "./sender-supplier";
@@ -589,7 +589,7 @@ export class MailConversation extends React.Component<Props, State> {
           Send not confirmed
         </h3>
         <p>
-          Gmail did not confirm this send. Purin Pantry does not retry it.
+          Gmail did not confirm this send. Kiji Pantry does not retry it.
           Check the exact message in Gmail first.
         </p>
         {settled?.proposalId === reply.proposalId &&
@@ -746,7 +746,7 @@ export class MailConversation extends React.Component<Props, State> {
     const problem =
       personSend === "unconfirmed" ? (
         <p role="alert" className="mail-reply-problem">
-          Gmail did not confirm this send. Purin Pantry does not retry it.
+          Gmail did not confirm this send. Kiji Pantry does not retry it.
           Check the thread in Gmail.
         </p>
       ) : personSend === "failed" ? (

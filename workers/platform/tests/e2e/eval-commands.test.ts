@@ -8,8 +8,8 @@ import {
   type EvalContent,
   type EvalScenario,
   type EvalView,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   brainSummary,
   controlPaths,

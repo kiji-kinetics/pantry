@@ -1,22 +1,22 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { type SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { type SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   parseVaultHandle,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/domain";
+} from "@kiji-kinetics/authority/credential-vault/domain";
 import {
   resolveVaultHandle,
   revokeVaultSecret,
   storeOrganisationExecutionVaultSecret,
-} from "@purin-labs/authority/credential-vault/service";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/credential-vault/service";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { validJevApiKey, type JevError } from "./system-one-client";
 import { probeTypeSafeConnection } from "./connection-probe";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 type Connection =
   | Readonly<{

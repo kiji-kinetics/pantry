@@ -4,7 +4,7 @@ import {
   pageAddress,
   pageLink,
   parseChatReturnPath,
-} from "@purin-labs/ui/page-address";
+} from "@kiji-kinetics/ui/page-address";
 
 export type BrainView =
   | "overview"

@@ -25,17 +25,17 @@ import {
   type DraftCompilation,
   type DraftProblem,
   type WorkflowDiff,
-} from "@purin-labs/bakery-workflow/draft";
-import { proposalChangeSummary } from "@purin-labs/bakery-workflow/changes";
-import type { RunFinding } from "@purin-labs/bakery-workflow/findings";
-import { NODE_COLUMN, NODE_ROW } from "@purin-labs/bakery-workflow/layout";
+} from "@kiji-kinetics/bakery-workflow/draft";
+import { proposalChangeSummary } from "@kiji-kinetics/bakery-workflow/changes";
+import type { RunFinding } from "@kiji-kinetics/bakery-workflow/findings";
+import { NODE_COLUMN, NODE_ROW } from "@kiji-kinetics/bakery-workflow/layout";
 import {
   DRAFT_LABEL_LIMIT,
   WorkflowDraftDoc,
   draftNodeId,
   type DraftNode,
   type DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft";
 import {
   GitBranch,
   Hand,
@@ -87,7 +87,7 @@ import {
   type DraftConnectionView,
 } from "./workflow-draft-client";
 import "./recipe-workflow-graph.css";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   buildPlan,
   changeItem,

@@ -1,11 +1,11 @@
-import type { BakeRunRecord } from "@purin-labs/kitchen-control-api";
-import { deliverOperationsCard } from "@purin-labs/actor-runtime/actors/operations-channel";
-import { readOperationsDestination } from "@purin-labs/tenancy/data/operations-destination";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { bakeProposalRecords } from "@purin-labs/area-kitchen-contract/server/bake-proposals";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { BakeRunRecord } from "@kiji-kinetics/kitchen-control-api";
+import { deliverOperationsCard } from "@kiji-kinetics/actor-runtime/actors/operations-channel";
+import { readOperationsDestination } from "@kiji-kinetics/tenancy/data/operations-destination";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { bakeProposalRecords } from "@kiji-kinetics/area-kitchen-contract/server/bake-proposals";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   bakeRunCardNotice,
   bakeRunCardText,

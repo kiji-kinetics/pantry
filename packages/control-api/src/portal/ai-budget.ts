@@ -1,4 +1,4 @@
-import { isPositiveInteger, isRecord } from "@purin-labs/std";
+import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 export type AiBudgetLimits = Readonly<{
   maxTokens: number;

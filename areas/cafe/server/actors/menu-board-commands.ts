@@ -1,11 +1,11 @@
 import type {
   MenuBoardCommentThread,
   MenuBoardVersionSummary,
-} from "@purin-labs/control-api";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/control-api";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { MenuBoardRooms } from "./menu-boards";
 import type { MenuDraftRooms } from "./menu-draft";
 import type { MenuScreens } from "./menu-screens";
@@ -16,12 +16,12 @@ import type {
   MenuBoardCommentsResult,
   MenuBoardEditError,
   MenuBoardVersionsResult,
-} from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 
 export type {
   MenuBoardCommand,
   MenuBoardCommandReply,
-} from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 
 type Parts = Readonly<{
   boards: MenuBoardRooms;

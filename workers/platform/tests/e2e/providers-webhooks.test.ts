@@ -3,24 +3,27 @@ import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 
-import { upsertUser, type User } from "@purin-labs/tenancy/data/control-plane";
+import {
+  upsertUser,
+  type User,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   createActiveConnectedIntegration,
   requireConnectionCredentialAuthority,
   upsertProviderWebhook,
   type ActiveIntegrationAccount,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   newControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   storeVaultSecret,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever, bytesToHex, encodeBase64 } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever, bytesToHex, encodeBase64 } from "@kiji-kinetics/std";
 import { requireVaultHandle } from "../test-ids";
 import { requiredPlacement } from "./slack-journey-support";
 

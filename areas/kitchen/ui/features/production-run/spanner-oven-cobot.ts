@@ -1,24 +1,24 @@
 import {
   bakeryFingerprint,
   type Settings,
-} from "@purin-labs/bakery-model/bakery";
-import { parsePersistentCell } from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery";
+import { parsePersistentCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   parseProductionScenario,
   productionDefinitionFingerprint,
   type ProductionManualTask,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import {
   ROBOTS,
   type RobotModel,
-} from "@purin-labs/bakery-model/bakery-robots";
-import { err, ok, type Result } from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/bakery-model/bakery-robots";
+import { err, ok, type Result } from "@kiji-kinetics/production-simulation";
 import {
   prepareOvenDefinition,
   type OvenRunSource,
-} from "@purin-labs/production-simulation/runs/oven-run-file";
-import { isRecord } from "@purin-labs/std";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+import { isRecord } from "@kiji-kinetics/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
 
 export type SpannerRobotModel =

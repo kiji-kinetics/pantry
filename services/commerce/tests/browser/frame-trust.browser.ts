@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 
 import {
   CHECKOUT_ORIGIN,
-  PURIN_PAGE,
+  KIJI_PAGE,
   SITE,
   STRANGER,
   buyerCheckout,
@@ -41,7 +41,7 @@ const status = (value: object) => ({ type: "status", status: value });
 
 /** A message as the SDK and the frame send it. */
 function envelope(request: string, body: object) {
-  return { channel: "purin-checkout-1", request, body };
+  return { channel: "kiji-checkout-1", request, body };
 }
 
 /** The journey knows each request of the page, which no attacker does. */
@@ -103,7 +103,7 @@ inEachBrowser("the trust of the payment frame", (browser) => {
     const { cafe, page } = shop;
     try {
       const yui = await buyerCheckout(cafe, "yui");
-      for (const site of [SITE, PURIN_PAGE]) {
+      for (const site of [SITE, KIJI_PAGE]) {
         await openPage(page, site);
         await pay(page, yui);
         await frameOf(page).getByLabel("Card", { exact: true }).waitFor();

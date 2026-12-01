@@ -6,9 +6,9 @@
 import type {
   CommerceBuyerCheckoutPaymentV1,
   CommerceBuyerPaymentRefreshV1,
-} from "@purin-labs/commerce-client";
-import type { CommercePaymentMethodV1 } from "@purin-labs/commerce-contracts";
-import type { CommerceStorefrontSiteOriginsChangeV1 } from "@purin-labs/commerce-contracts/records/api-site-origins";
+} from "@kiji-kinetics/commerce-client";
+import type { CommercePaymentMethodV1 } from "@kiji-kinetics/commerce-contracts";
+import type { CommerceStorefrontSiteOriginsChangeV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import { createHmac } from "node:crypto";
 
 import worker, { stripeWebhook, type Env } from "../src/worker.ts";
@@ -43,8 +43,8 @@ import {
 export const CHECKOUT_ORIGIN = "https://checkout.test";
 /** A site of the café: the merchant's own web page. */
 export const SITE = "https://bakery.test";
-/** A page of Purin, which every storefront may be on. */
-export const PURIN_PAGE = "https://shop.purin.test";
+/** A page of Kiji, which every storefront may be on. */
+export const KIJI_PAGE = "https://shop.kiji.test";
 /** A page that no storefront lists. */
 export const STRANGER = "https://stranger.test";
 
@@ -96,7 +96,7 @@ export async function startCheckoutCafe(
     },
     komoju: { fetch: komoju.fetch },
     square: { fetch: square.fetch, oauth: SQUARE_OAUTH },
-    firstPartyOrigins: [PURIN_PAGE],
+    firstPartyOrigins: [KIJI_PAGE],
   });
   await new StaffDesk(backend.admin, "checkout").createTea();
   const env = {

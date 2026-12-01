@@ -1,7 +1,7 @@
-import { parseGmailAuthorizationProduct } from "@purin-labs/connections/mail/gmail-authorization";
-import type { OnboardingProvider } from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
-import type { ProviderStartContext } from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import { parseActiveIntegrationProvider } from "@purin-labs/connections/data/integration-provider-directory";
+import { parseGmailAuthorizationProduct } from "@kiji-kinetics/connections/mail/gmail-authorization";
+import type { OnboardingProvider } from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
+import type { ProviderStartContext } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import { parseActiveIntegrationProvider } from "@kiji-kinetics/connections/data/integration-provider-directory";
 
 export function providerContextForExistingAccount(
   provider: string,

@@ -6,8 +6,8 @@ import type {
   TextInputRange,
   TextSelectionDirection,
   TextSelectionRange,
-} from "@purin-labs/collaboration";
-import type { TextCollaborationServerMessage } from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
+import type { TextCollaborationServerMessage } from "@kiji-kinetics/collaboration";
 import {
   DocumentClient,
   type DocumentConnection,

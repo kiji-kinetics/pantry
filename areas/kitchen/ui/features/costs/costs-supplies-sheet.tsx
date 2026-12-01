@@ -3,10 +3,15 @@ import type {
   CalculatedSupplyUsage,
   CostUnit,
   SupplyCostItem,
-} from "@purin-labs/kitchen-control-api";
-import { supplyFieldCellKey } from "@purin-labs/costs-sheet-crdt";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
-import { CrmTable, CrmTag, Select, type CrmColumn } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/kitchen-control-api";
+import { supplyFieldCellKey } from "@kiji-kinetics/costs-sheet-crdt";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import {
+  CrmTable,
+  CrmTag,
+  Select,
+  type CrmColumn,
+} from "@kiji-kinetics/ui/index";
 import { compatibleUnitsForBase, formatCostQuantity } from "./api";
 import { renderSupplyLotCostCell } from "./costs-lots-drawer";
 import {

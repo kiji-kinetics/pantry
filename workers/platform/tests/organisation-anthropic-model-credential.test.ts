@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 
@@ -7,8 +7,8 @@ import {
   resolveCurrentOrganisationModelCredential,
   resolveOrganisationModelCredentialForRoute,
   storeOrganisationModelCredential,
-} from "@purin-labs/authority/credential-vault/index";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
 import { d1Database } from "./sqlite-d1";
 import { requireOrganisationId } from "./test-ids";
 import { readMigration } from "./sqlite-d1";

@@ -11,16 +11,16 @@ import type {
   CueBinding,
   OperationalArea,
   ScheduleBinding,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import type { Skill } from "@purin-labs/control-api";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { Skill } from "@kiji-kinetics/control-api";
 import {
   Notice,
   RecoverableError,
   type StatusChipStatus,
-} from "@purin-labs/ui/page-components";
-import { humanizeIdentifier } from "@purin-labs/ui/formatting";
-import { assertNever } from "@purin-labs/std";
-import type { AgentSkillRef } from "@purin-labs/control-api";
+} from "@kiji-kinetics/ui/page-components";
+import { humanizeIdentifier } from "@kiji-kinetics/ui/formatting";
+import { assertNever } from "@kiji-kinetics/std";
+import type { AgentSkillRef } from "@kiji-kinetics/control-api";
 
 export type AgentOperationMutationState =
   | { readonly kind: "idle" }
@@ -376,7 +376,7 @@ export function readFormList(
     .filter((value) => value.length > 0);
 }
 
-export { humanizeIdentifier } from "@purin-labs/ui/formatting";
+export { humanizeIdentifier } from "@kiji-kinetics/ui/formatting";
 
 export function runAsync(operation: () => Promise<void>): void {
   void operation();

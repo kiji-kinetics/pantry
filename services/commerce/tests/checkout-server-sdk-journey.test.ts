@@ -1,4 +1,4 @@
-// Plan 98: the server of a bakery's own site, with @purin-labs/checkout/server
+// Plan 98: the server of a bakery's own site, with @kiji-kinetics/checkout/server
 // alone. It makes the buyer's session, cart and checkout, learns the order from
 // a signed webhook of the engine, and reads it with the bakery's API key. A post
 // that the engine did not sign, an old post, and a post with a secret that ended
@@ -7,7 +7,7 @@ import {
   createCommerceServer,
   verifyWebhook,
   type WebhookEvent,
-} from "@purin-labs/checkout/server";
+} from "@kiji-kinetics/checkout/server";
 import { createHmac } from "node:crypto";
 import { expect, it } from "vitest";
 
@@ -23,7 +23,7 @@ import {
   startBackend,
 } from "./journey-support.ts";
 
-const HOOK = "https://bakery.example/hooks/purin";
+const HOOK = "https://bakery.example/hooks/kiji";
 const MINUTE = 60_000;
 const TEA = catalogLine("variant_tea_small_sencha");
 

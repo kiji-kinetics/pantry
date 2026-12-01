@@ -1,9 +1,9 @@
-import type { MenuBoardCommentThread } from "@purin-labs/control-api";
-import { normalizePlainText } from "@purin-labs/collaboration";
+import type { MenuBoardCommentThread } from "@kiji-kinetics/control-api";
+import { normalizePlainText } from "@kiji-kinetics/collaboration";
 
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { MenuBoardCommentError } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { MenuBoardCommentError } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 
 /**
  * Comments pinned to a board's elements (Plan 40B phase 5, slice 6). A

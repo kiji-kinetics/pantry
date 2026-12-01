@@ -1,13 +1,13 @@
 import type {
   HarnessTurnLease,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   createCurrentSourceFlowLabel,
   ObservationEvidence,
   outsideWrittenFlowLabel,
   type FlowLabel,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import { admitSessionInformationFlowObservation } from "../agent-session-information-flow";
 import {
   SessionExecutionAdmission,

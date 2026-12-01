@@ -1,21 +1,21 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   mailIdentifier,
   mailRevision,
   type MailClassification,
   type MailMatch,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type { MailOrganizationHead, MailWork } from "./types";
 import { parseMailOrganizationHead } from "./types";
-import { isRecord } from "@purin-labs/std";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
+import { isRecord } from "@kiji-kinetics/std";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import {
   createMailResponseSchema,
   closeSupersededInboxResponses,
   failedInboxResponseCount,
 } from "./response-store";
-import { prepareMailClassificationEligibilityErase } from "@purin-labs/area-integrations-contract/server/mail-classification-eligibility";
+import { prepareMailClassificationEligibilityErase } from "@kiji-kinetics/area-integrations-contract/server/mail-classification-eligibility";
 
 export function createMailOrganizationSchema(sql: SqlStorage): void {
   createMailResponseSchema(sql);

@@ -1,17 +1,17 @@
-import type { CommerceSystem } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { ActionAuthority } from "@purin-labs/authority/actors/action-ledger";
+import type { CommerceSystem } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { ActionAuthority } from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   parseCommerceSystemRevision,
   parseShopifyShopDomain,
-} from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   parseCommerceBindingId,
   parseCommerceEngineMerchantId,
-} from "@purin-labs/connections/data/commerce-merchant-binding";
+} from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 const organisationId = requireParsed(
   parseOrganisationId("organisation_commerce_type_fixture"),

@@ -2,7 +2,7 @@ import React from "react";
 import type {
   MailboxModelReview,
   MailboxSetupPlan,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import { mailboxModelConsent, sameModelReview } from "./model";
 

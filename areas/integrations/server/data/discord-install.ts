@@ -1,10 +1,10 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseVaultHandle,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/domain";
+} from "@kiji-kinetics/authority/credential-vault/domain";
 
 declare const discordApplicationIdBrand: unique symbol;
 declare const discordGuildIdBrand: unique symbol;

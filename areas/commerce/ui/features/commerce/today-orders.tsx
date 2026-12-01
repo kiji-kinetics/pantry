@@ -2,17 +2,17 @@ import React from "react";
 import type {
   CommerceEntity,
   CommerceGraphQueryResult,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   openOrdersPageQuery,
   readCommerceGraph,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 
 import {
   WorkRows,
   useLatestRead,
   type WorkListContent,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import {
   commerceEntityAttributeValue,
   findEntityAttribute,

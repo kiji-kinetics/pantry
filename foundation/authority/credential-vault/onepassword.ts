@@ -1,10 +1,10 @@
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   ExternalVaultAdapter,
   ExternalVaultRead,
   ExternalVaultReadError,
 } from "./external-import";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type OnePasswordItemLocator = {
   readonly vaultId: string;

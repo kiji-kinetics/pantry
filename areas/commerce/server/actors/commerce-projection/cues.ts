@@ -1,21 +1,21 @@
 import {
   parseCommerceCueEvent,
   type CommerceCueEvent,
-} from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/agent/cues/engine";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { materializeCommerceRelationText } from "../commerce-query-schema";
 import {
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
-import type { CommerceObservationDisposition } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/std";
+import type { CommerceObservationDisposition } from "@kiji-kinetics/commerce-control-api";
 import type {
   CommerceCueFactForProjection,
   CommerceLowStockCueFact,
@@ -44,7 +44,7 @@ import type {
   CommerceSystemStorageAuthority,
   InventoryQuantity,
   PendingCommerceCue,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
 export function upsertProjection(
   sql: SqlStorage,

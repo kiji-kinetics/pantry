@@ -1,5 +1,5 @@
-import type { CommerceSystemKind } from "@purin-labs/contracts";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
+import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import React from "react";
 import { CommerceActionTrace } from "./commerce-trace";
 import { CafeMenuPublicationDetails } from "./cafe-menu-details";
@@ -19,25 +19,25 @@ import type {
   MerchantPluginSettingDetails,
   CommerceActionRecord,
   MerchantPluginPreview,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import {
   formatCommerceActionAmount,
   formatOfferPrice,
   commerceActionStateLabel,
   commerceActionTitle,
-} from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
-import { runAsync } from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
-import { DecisionButtons } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
+import { runAsync } from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
+import { DecisionButtons } from "@kiji-kinetics/ui/index";
 import {
   GOVERNED_ACTION_ALLOW,
   governedActionRefusal,
-} from "@purin-labs/area-commerce-contract/ui/features/governed-actions/decision-labels";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/decision-labels";
 import {
   commerceSourceLabel,
   formatCommerceTimestamp,
 } from "../commerce/entity-plane/presentation";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 export function CommerceActionStatus(input: {
   readonly action: CommerceActionRecord;
@@ -166,7 +166,7 @@ function ActionDecisionControls(props: {
 function commerceSystemName(system: CommerceSystemKind): string {
   switch (system) {
     case "builtin_commerce":
-      return "Purin Checkout";
+      return "Kiji Checkout";
     case "shopify":
       return "Shopify";
     default:

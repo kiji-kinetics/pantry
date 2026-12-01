@@ -8,7 +8,7 @@ import {
   type VoiceEngineId,
   type VoiceMacEnrollmentStart,
   type VoiceMacView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   ArrowLeft,
   AudioLines,
@@ -25,26 +25,30 @@ import {
 import React from "react";
 import { createPortal } from "react-dom";
 
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
 import {
   ActionMenu,
   PermissionRequestDialog,
   PantryMark,
   Select,
   type PermissionRequestDecision,
-} from "@purin-labs/ui/index";
-import type { AccessRouteTransport } from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/ui/index";
+import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import {
   enableCapabilities,
   mayEnableEvery,
   type RequestedCapability,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-enable";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-enable";
 import {
   ControlApiError,
   controlRead,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import { voiceCountsToday, voiceHeardLastDays } from "./counts";
 import { WAKE_PHRASE } from "./wake-phrase";
 import { VoiceWave, voiceWaveState } from "./wave";
@@ -532,7 +536,7 @@ function VoiceTerms(): React.ReactNode {
       <li>
         <Trash2 aria-hidden="true" size={16} />
         <span>
-          Purin keeps no audio. The chat shows the text that the agent received.
+          Kiji keeps no audio. The chat shows the text that the agent received.
         </span>
       </li>
       <li>

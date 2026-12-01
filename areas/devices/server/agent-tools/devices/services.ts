@@ -1,6 +1,6 @@
-import { defineToolFamily } from "@purin-labs/agent-tools/define-tool";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 type DeviceReadTool = () => Promise<DeviceToolRead>;
 

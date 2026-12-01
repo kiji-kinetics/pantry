@@ -1,4 +1,4 @@
-import { exhaustiveList } from "@purin-labs/std";
+import { exhaustiveList } from "@kiji-kinetics/std";
 import * as Y from "yjs";
 
 export type YjsEncodingKind = "state" | "update" | "state_vector";

@@ -3,8 +3,8 @@ import {
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
   checkoutOnlineSource,
-} from "@purin-labs/commerce-client";
-import type { Checkout } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { Checkout } from "@kiji-kinetics/commerce-contracts";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import {
   readCart,

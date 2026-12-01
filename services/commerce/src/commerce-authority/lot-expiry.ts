@@ -12,7 +12,7 @@ import type {
   ReconcileCommerceInventoryV1,
   CommerceMutationResultV1,
   CommerceQuantityV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../database.ts";
 import {

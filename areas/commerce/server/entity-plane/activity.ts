@@ -4,26 +4,26 @@ import type {
   MerchantRevision,
   CommerceEntityPlaneDeliveryId,
   CommerceMutationReceiptOutcome,
-} from "@purin-labs/commerce-contracts";
-import { sameRelationshipDefinitionRef } from "@purin-labs/commerce-contracts/commerce-relationship-references";
-import { parseCommerceProviderReceipt } from "@purin-labs/area-commerce-contract/server/provider-receipts";
+} from "@kiji-kinetics/commerce-contracts";
+import { sameRelationshipDefinitionRef } from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
+import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
 import { assertCommerceGraphQueryWithLexicon } from "../commerce-wasm";
 import type {
   CaseCommerceApprovalRecord,
   CaseSnapshot,
-} from "@purin-labs/conversation/actors/case/types";
-import type { ActionLedgerActivity as OrganisationActionLedgerActivity } from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/conversation/actors/case/types";
+import type { ActionLedgerActivity as OrganisationActionLedgerActivity } from "@kiji-kinetics/authority/actors/action-ledger";
 import type { OrganisationCommerce } from "../actors/organisation/organisation-commerce";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CommerceProjectionHistoryEntry } from "../actors/commerce-projection";
 import { projectionKindForEntityType } from "./blotter-source";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   CommerceActivityResource,
   CommerceActivitySourceName,
-} from "@purin-labs/commerce-control-api";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
+} from "@kiji-kinetics/commerce-control-api";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 
 export type CommerceActivityEvent =
   | Readonly<{

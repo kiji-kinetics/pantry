@@ -1,34 +1,34 @@
-import { isRecord } from "@purin-labs/std";
-import { createCancellableTask } from "@purin-labs/async-control/cancellable-task";
-import { runTaskBeforeDeadline } from "@purin-labs/async-control/deadline";
+import { isRecord } from "@kiji-kinetics/std";
+import { createCancellableTask } from "@kiji-kinetics/async-control/cancellable-task";
+import { runTaskBeforeDeadline } from "@kiji-kinetics/async-control/deadline";
 import { seedMerchantFixture } from "./merchant-fixture";
-import { restoreSessionTurnContext } from "@purin-labs/agent/actors/actor-journal";
+import { restoreSessionTurnContext } from "@kiji-kinetics/agent/actors/actor-journal";
 import { DurableObject } from "cloudflare:workers";
-import { newConversationId } from "@purin-labs/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import gateway from "../../src/integration-gateway";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { CaseDO } from "../../src/actors/case";
 import { SessionDO } from "../../src/actors/agent-session";
 import { OrganisationDO } from "../../src/actors/organisation";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import {
   bootstrapOrganisation,
   upsertUser,
   issueControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { readConversation } from "@purin-labs/conversation/chat/store";
-import { conversationTimeline } from "@purin-labs/conversation/chat/conversation";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { readConversation } from "@kiji-kinetics/conversation/chat/store";
+import { conversationTimeline } from "@kiji-kinetics/conversation/chat/conversation";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
-export { CodeModePlatformGovernorActor } from "@purin-labs/agent/actors/code-mode-platform-governor";
+export { CodeModePlatformGovernorActor } from "@kiji-kinetics/agent/actors/code-mode-platform-governor";
 
 type Region = "wnam" | "apac";
 type FixtureIdentity = {

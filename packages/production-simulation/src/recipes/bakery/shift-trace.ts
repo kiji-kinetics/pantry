@@ -1,5 +1,5 @@
-import { compareCodePoints } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import { compareCodePoints } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { logisticsView, type LogisticsView } from "../../logistics-view.ts";
 import type { RunState } from "../../state.ts";
 

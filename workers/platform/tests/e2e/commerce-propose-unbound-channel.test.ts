@@ -1,8 +1,8 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
+import { isRecord } from "@kiji-kinetics/std";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { commerceHeaders } from "./commerce-support";
 import { propose } from "./commerce-propose-support";
 import {

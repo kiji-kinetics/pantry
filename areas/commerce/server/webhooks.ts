@@ -5,33 +5,33 @@
 // call. The feed stays the truth: a post carries no change, so a lost post
 // waits for the five-minute read and a forged one is refused before it costs
 // a read.
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { MenuBoardOrganisationActor } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
-import type { CommerceAdminClient } from "@purin-labs/commerce-client";
-import { decodeBase64, encodeBase64, isRecord } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import { decodeBase64, encodeBase64, isRecord } from "@kiji-kinetics/std";
 
-import type { CommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { Env } from "@purin-labs/kernel/env";
-import { faultInjectionEnabled } from "@purin-labs/kernel/fault-injection-auth";
+import type { CommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { faultInjectionEnabled } from "@kiji-kinetics/kernel/fault-injection-auth";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   readBoundedText,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   newRequestId,
   parseIntegrationAccountId,
   parseOrganisationId,
   type OrganisationId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { PANTRY_WEBHOOK_SUBSCRIPTION_ID } from "./merchant-webhooks";
 import { touchesOrderQueue } from "./order-queue-events";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /** A post signed longer ago than this is refused, so a copy cannot replay. */
 const SIGNATURE_TOLERANCE_MS = 5 * 60 * 1_000;

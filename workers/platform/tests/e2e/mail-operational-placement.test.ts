@@ -1,55 +1,55 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, vi, type TestContext } from "vitest";
-import { isRecord, assertNever } from "@purin-labs/std";
+import { isRecord, assertNever } from "@kiji-kinetics/std";
 import {
   requireActiveOrganisationActor,
   resolveActiveConnectorActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { ConnectorDO } from "../../src/actors/connector";
 import {
   latestOperationalEmailProposal,
   readOperationalEmailDispatchId,
-} from "@purin-labs/area-inbox/server/actors/connector-email-operational";
-import { resumeActorRelocation } from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { reconcileActorRelocationMailReceipt } from "@purin-labs/surface-email/server/actors/actor-relocation-mail";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email-operational";
+import { resumeActorRelocation } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { reconcileActorRelocationMailReceipt } from "@kiji-kinetics/surface-email/server/actors/actor-relocation-mail";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   registerEmailSenderAccount,
   registerOperationalEmailContact,
   readEmailOperationalProposalProjection,
   type EmailProposalTarget,
-} from "@purin-labs/area-inbox/server/data/email-operational";
+} from "@kiji-kinetics/area-inbox/server/data/email-operational";
 import {
   EMAIL_SELF_TEST_SUBJECT,
   EMAIL_SELF_TEST_BODY,
   registerEmailSelfTest,
-} from "@purin-labs/area-inbox/server/data/email-self-test";
-import { GMAIL_SEND_ONLY_SCOPES } from "@purin-labs/connections/mail/gmail-authorization";
+} from "@kiji-kinetics/area-inbox/server/data/email-self-test";
+import { GMAIL_SEND_ONLY_SCOPES } from "@kiji-kinetics/connections/mail/gmail-authorization";
 import {
   CAPABILITY_KEYS,
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
   capabilityDefinitionById,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   parseConnectorId,
   type ConnectorId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   installSlackActorFixture,
   ORGANISATION_ID,
@@ -62,11 +62,11 @@ import {
 import {
   issueControlSession,
   readActiveOrganisationMembershipRevision,
-} from "@purin-labs/tenancy/data/control-plane";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import { selfTestCount } from "./gmail-mailbox-support";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import { commerceClient } from "./commerce-support";
 import {
   addOrganisationMember,

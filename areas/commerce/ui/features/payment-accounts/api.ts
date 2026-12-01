@@ -1,17 +1,17 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
   controlSecretMutation,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   type KomojuPaymentAccount,
   type StripePaymentAccount,
   parseKomojuAccount,
   parseStripeAccount,
   unexpected,
-} from "@purin-labs/control-api/portal/payment-accounts";
+} from "@kiji-kinetics/control-api/portal/payment-accounts";
 
 function accountsPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/payment-accounts`;

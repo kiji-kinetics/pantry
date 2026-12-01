@@ -1,8 +1,8 @@
 import React from "react";
 import { useNavigate } from "react-router";
-import type { OrderTime } from "@purin-labs/control-api";
+import type { OrderTime } from "@kiji-kinetics/control-api";
 
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   duration,
   nowIn,
@@ -22,7 +22,7 @@ import {
   type TimeLanesStatus,
   type TimeLanesStep,
   type TimeLanesTone,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { readOrderTimes } from "./requests";
 import { NeedsReview } from "./needs-review";
 

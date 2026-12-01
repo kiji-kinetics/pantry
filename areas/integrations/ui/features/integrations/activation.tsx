@@ -2,22 +2,22 @@ import type { ClaudeConnectionState } from "./claude-connection";
 import type {
   FirstOperationalTask,
   OnboardingActivation,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { workspacePagePath } from "@purin-labs/ui/route";
-import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
-import type { Variant } from "@purin-labs/type-utils";
+import { workspacePagePath } from "@kiji-kinetics/ui/route";
+import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   BLOCKER_COPY,
   isActiveIntegrationAccount,
   isSlackAccount,
   mutationBlocked,
 } from "./settings-support";
-import type { CommerceSystem, SetupFormDefaults } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { IntegrationAccount, OrganisationCodexConnection, OrganisationInferenceSelection, ReadinessAssessment } from "@purin-labs/control-api/portal/settings";
+import type { CommerceSystem, SetupFormDefaults } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { IntegrationAccount, OrganisationCodexConnection, OrganisationInferenceSelection, ReadinessAssessment } from "@kiji-kinetics/control-api/portal/settings";
 import {
   accountMatchesWorkspace,
   renderActivationProjection,
@@ -171,7 +171,7 @@ const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "inference",
     title: "Choose your AI account",
-    detail: "Your Claude or ChatGPT plan, an API key, or Purin AI.",
+    detail: "Your Claude or ChatGPT plan, an API key, or Kiji AI.",
     codes: ["runtime_admission_unavailable"],
     live: "inferenceChosen",
     /* A selection is not proof the credential resolves server-side, so the
@@ -195,7 +195,7 @@ const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "slack",
     title: "Connect Slack",
-    detail: "Purin Pantry sends approval requests and team updates through Slack.",
+    detail: "Kiji Pantry sends approval requests and team updates through Slack.",
     codes: ["communication_connection_missing"],
     live: "slackConnected",
     liveSufficient: true,
@@ -217,7 +217,7 @@ const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "updates",
     title: "Save your Slack update settings",
-    detail: "Confirms what Purin Pantry posts, and where.",
+    detail: "Confirms what Kiji Pantry posts, and where.",
     codes: ["policy_snapshot_missing", "cue_snapshot_missing"],
     live: null,
     liveSufficient: false,
@@ -268,7 +268,7 @@ function SetupChecklist(props: {
         <div>
           <h2 id="activation-title">Set up your workspace</h2>
           <p>
-            Purin Pantry checks that an owner is assigned, connected services
+            Kiji Pantry checks that an owner is assigned, connected services
             work, and a Slack channel is ready for team updates.
           </p>
         </div>
@@ -445,7 +445,7 @@ function renderSetupVerifyRow(checking: boolean): React.ReactNode {
         ·
       </span>
       <div className="setup-step-main">
-        <span className="setup-step-title">Purin Pantry checks everything</span>
+        <span className="setup-step-title">Kiji Pantry checks everything</span>
         <span className="setup-step-detail">
           {checking
             ? "Checking now…"
@@ -492,7 +492,7 @@ function announceUnknownBlockers(codes: string): void {
   if (codes.length === 0) return;
   console.warn(`[readiness] Unmapped blocker code(s): ${codes}`);
   toast.warning(
-    "A readiness check reported a problem Purin Pantry cannot name. It usually clears on the next recheck — contact support if it persists.",
+    "A readiness check reported a problem Kiji Pantry cannot name. It usually clears on the next recheck — contact support if it persists.",
   );
 }
 
@@ -557,14 +557,14 @@ export function setupLiveState(
               ? "Gemini API key"
               : inferenceSelection.kind === "claude_oauth"
               ? "Claude"
-              : "Purin AI",
+              : "Kiji AI",
     commerceChosen: commerceSystem !== null,
     commerceLabel:
       commerceSystem === null
         ? null
         : commerceSystem.kind === "shopify"
           ? "Shopify"
-          : "Purin Checkout",
+          : "Kiji Checkout",
     slackConnected: slack.length > 0,
     slackLabel: selectedSlack?.displayName ?? slack[0]?.displayName ?? null,
     channelChosen:

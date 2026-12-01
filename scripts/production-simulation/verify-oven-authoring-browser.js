@@ -204,7 +204,7 @@ async function openAuthorProduction(page) {
 }
 async function inspectAuthorResult({ finalPath, storage, id }) {
   const { parseProductionScenario } =
-    await import("/@id/@purin-labs/bakery-model/bakery-production-scenario");
+    await import("/@id/@kiji-kinetics/bakery-model/bakery-production-scenario");
   if (storage.writes.length !== 1)
     throw new Error("The UI must create exactly one immutable scenario.");
   const definition = parseProductionScenario(storage.writes[0]);

@@ -1,8 +1,8 @@
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { EmailReplyProposalLifecycle } from "../data/email-mailbox";
 import type { EmailOperationalProposalProjection } from "../data/email-operational";
-import { parseCaseId, type OrganisationId } from "@purin-labs/kernel/ids";
+import { parseCaseId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 export async function syncOperationalCaseLifecycle(
   input: Readonly<{

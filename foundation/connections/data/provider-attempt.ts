@@ -1,6 +1,6 @@
-import type { GlobalDatabase, OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { GlobalDatabase, OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { connectionFlowParts } from "./connection-flow-parts";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   newProviderConnectionAttemptId,
   newProviderProvisioningAttemptId,
@@ -17,9 +17,9 @@ import {
   type ProviderProvisioningAttemptId,
   type ProviderStateId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   prepareControlMutationReceipt,
   prepareOnboardingAuditEvent,
@@ -28,14 +28,14 @@ import {
   type ControlMutationBoundary,
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import type { Variant } from "@purin-labs/type-utils";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import { organisationConnectionReads } from "./organisation-reads";
 import {
   prepareProjectionRevisionBump,
-} from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export type ConnectionProvider =
   | "airtable"

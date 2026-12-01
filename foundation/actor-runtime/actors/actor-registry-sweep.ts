@@ -9,14 +9,14 @@
  * quarantines its entry when the activation conflicts. A quarantined entry no
  * longer holds a move; the relocation leaves it out with a receipt.
  */
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, parseOrganisationId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { reconcileOrganisationActorRegistry } from "./actor-registry-reconciliation";
 
 /** A reservation is stale after one scheduled period with no activation. */

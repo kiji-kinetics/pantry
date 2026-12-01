@@ -2,21 +2,21 @@ import type {
   Money,
   PaymentDispute,
   PaymentDisputeLifecycle,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import {
   parseCommercePaymentDisputesV1,
   parseObserveCommercePaymentDisputeV1 as parseObserveCommercePaymentDisputeV1Record,
   parseWirePaymentDispute as parsePaymentDisputeRecord,
   type CommercePaymentDisputesV1,
-} from "@purin-labs/commerce-contracts/records/api-payment-dispute";
+} from "@kiji-kinetics/commerce-contracts/records/api-payment-dispute";
 import {
   parseCommerceUnplacedCaptureV1,
   parseCommerceUnplacedCapturesV1,
   type CommerceUnplacedCaptureV1,
   type CommerceUnplacedCapturesV1,
   type ResolveCommerceUnplacedCaptureV1,
-} from "@purin-labs/commerce-contracts/records/api-unplaced-captures";
+} from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
 
 // The payments that need staff (Plan 98): disputes, and captures that placed
 // no order.

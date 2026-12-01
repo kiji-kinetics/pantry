@@ -1,16 +1,16 @@
 import type {
   CaseContextCollectionRelationshipDecision,
   CaseContextCollectionReviewCommand,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   ContactEndpoint,
   ContactVerificationCommand,
-} from "@purin-labs/area-inbox/server/data/contact-verification";
+} from "@kiji-kinetics/area-inbox/server/data/contact-verification";
 import type {
   CaseContextCollectionRelationship,
   CaseContextCollectionScope,
-} from "@purin-labs/agent/case-context-discovery/relationships";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/agent/case-context-discovery/relationships";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 declare const scope: CaseContextCollectionScope;
 declare const attached: Variant<CaseContextCollectionRelationship, "attached">;

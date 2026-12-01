@@ -17,13 +17,13 @@ Build the portal and start the docs app:
 
 ```bash
 pnpm portal:build
-pnpm --filter @purin-labs/docs dev
+pnpm --filter @kiji-kinetics/docs dev
 ```
 
 Start the platform Worker in another terminal:
 
 ```bash
-pnpm --filter @purin-labs/platform dev
+pnpm --filter @kiji-kinetics/platform dev
 ```
 
 The docs app runs at `http://docs.localhost:3005`. The portal is available through
@@ -34,7 +34,7 @@ the local site setup described in the repository README.
 When a commerce change needs a durable local authority and lab:
 
 ```bash
-pnpm --filter @purin-labs/platform d1:migrate:local
+pnpm --filter @kiji-kinetics/platform d1:migrate:local
 pnpm lab:reset
 pnpm lab:seed
 pnpm lab:scenario
@@ -63,8 +63,8 @@ access. Ctrl+C stops Caddy and releases those ports.
 For content or theme changes, use the shorter loop:
 
 ```bash
-pnpm --filter @purin-labs/docs type-check
-pnpm --filter @purin-labs/docs check:links
-pnpm --filter @purin-labs/docs check:fences
-pnpm --filter @purin-labs/docs build
+pnpm --filter @kiji-kinetics/docs type-check
+pnpm --filter @kiji-kinetics/docs check:links
+pnpm --filter @kiji-kinetics/docs check:fences
+pnpm --filter @kiji-kinetics/docs build
 ```

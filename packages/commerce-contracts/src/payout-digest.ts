@@ -1,4 +1,4 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type { Money } from "./records/money.ts";
 import type { SupplierPayoutExecutionPlan } from "./records/supplier-payout-plan.ts";
 

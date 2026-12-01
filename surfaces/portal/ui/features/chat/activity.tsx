@@ -3,11 +3,11 @@ import {
   ReasoningSteps,
   ResponseIndicator,
   type ReasoningStep,
-} from "@purin-labs/ui/index";
-import type { ChatTimelineView, ChatWork } from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/ui/index";
+import type { ChatTimelineView, ChatWork } from "@kiji-kinetics/control-api/portal/chat";
 import type { ChatStreamState } from "./delivery";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 type ToolEvent = Variant<ChatTimelineView, "tool_started" | "tool_settled">;
 

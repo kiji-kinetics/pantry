@@ -1,7 +1,7 @@
 import { applyPlaybackAction } from "./playback-actions.ts";
 import { applyWorkcellPreparation } from "./workcell-preparation.ts";
 import { layoutTray, selectedTray } from "./scheduled-rehearsal.ts";
-import { exportRehearsalWorkcells } from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+import { exportRehearsalWorkcells } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import { editProductionDraft } from "./production-draft.ts";
 import {
   activeRun,
@@ -13,7 +13,7 @@ import {
   type SimulatorState,
 } from "./simulator-state.ts";
 import { canOpenWorkspaceRun } from "./simulator-state.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   BakerySurfaceCommandOrigin,
   BakerySurfaceCommandTransition,

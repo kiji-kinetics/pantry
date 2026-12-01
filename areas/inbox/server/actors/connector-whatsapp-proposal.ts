@@ -5,18 +5,18 @@ import {
   recordWhatsAppMessageReceipt,
   type WhatsAppSendRefusal,
 } from "../data/whatsapp";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { resolveWhatsAppOrganisationCredential } from "../whatsapp/credential";
-import { sendWhatsAppText } from "@purin-labs/connections/whatsapp/graph";
+import { sendWhatsAppText } from "@kiji-kinetics/connections/whatsapp/graph";
 import {
   appendWhatsAppEnvelopeEntry,
   claimWhatsAppProposalForSend,

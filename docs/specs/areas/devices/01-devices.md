@@ -1,6 +1,6 @@
 # DEV-01 — Devices
 
-The Devices page of Purin Pantry shows each device in the shop in one list. It is the
+The Devices page of Kiji Pantry shows each device in the shop in one list. It is the
 Devices entry of the sidebar, under the heading "Gantry". For each device, it answers
 one question: can this device take the next task, and if not, why not? A shop gateway is
 a small computer in the shop. It

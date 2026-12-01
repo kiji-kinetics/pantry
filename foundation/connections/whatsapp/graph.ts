@@ -1,5 +1,5 @@
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
-import type { Result } from "@purin-labs/kernel/result";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseE164PhoneNumber,
   parseMetaBusinessPortfolioId,
@@ -13,7 +13,7 @@ import {
   type WhatsAppMessageId,
   type WhatsAppPhoneNumberId,
 } from "./identifiers";
-import { isNonEmptyString, isRecord } from "@purin-labs/std";
+import { isNonEmptyString, isRecord } from "@kiji-kinetics/std";
 
 /**
  * The only place Pantry talks to Meta. Every call takes an explicit `fetcher`

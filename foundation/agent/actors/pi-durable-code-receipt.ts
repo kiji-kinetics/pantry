@@ -1,7 +1,7 @@
-import { assertNever, isRecord } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { defineDoc, type TaskId, type Tx } from "@earendil-works/pi-durable";
-import type { CodeModeExecutionOutcome } from "@purin-labs/contracts";
+import type { CodeModeExecutionOutcome } from "@kiji-kinetics/contracts";
 
 export type AuthorizedResult = {
   content: (

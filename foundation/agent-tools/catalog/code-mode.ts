@@ -1,13 +1,13 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { CONTEXT_CASE_READ_SCOPE } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { CONTEXT_CASE_READ_SCOPE } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
   SLACK_MESSAGE_RESOURCE_SCOPE,
   WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { parseCapabilityKey } from "@purin-labs/authority/authorization/access-grants/capability-key";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { parseCapabilityKey } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import {
   type CatalogToolAuthority,
   executeCatalogTool,

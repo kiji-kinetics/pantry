@@ -4,9 +4,9 @@ import { expect, it } from "vitest";
 import {
   parseDeviceActivity,
   type DeviceAlertSetting,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   connectGateway,

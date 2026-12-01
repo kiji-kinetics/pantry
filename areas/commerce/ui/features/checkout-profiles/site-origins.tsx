@@ -3,8 +3,8 @@ import { X } from "lucide-react";
 import {
   COMMERCE_SITE_ORIGIN_LIMIT,
   isCommerceSiteOrigin,
-} from "@purin-labs/commerce-contracts/records/api-site-origins";
-import { Button, useLatestRead, useMutation } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
+import { Button, useLatestRead, useMutation } from "@kiji-kinetics/ui/index";
 import {
   isStaleSiteOrigins,
   readSiteOrigins,
@@ -30,7 +30,7 @@ export function SiteOriginsSection(
       <header>
         <h2>Sites</h2>
         <p>
-          Your own sites that may show this checkout. Purin's own pages always
+          Your own sites that may show this checkout. Kiji's own pages always
           can.
         </p>
       </header>

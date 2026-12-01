@@ -2,25 +2,25 @@ import {
   parseApplianceResult,
   type ApplianceRequest,
   type ApplianceResult,
-} from "@purin-labs/bakery-model/bakery-appliance-protocol";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import {
   MAX_RECORDING_BYTES,
   MAX_REQUEST_BYTES,
   parsePhysicsRequest,
   type PhysicsReplay,
   type PhysicsRequest,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   parseNativeContinuation,
   type NativeContinuation,
-} from "@purin-labs/production-simulation/recipes/bakery/native-continuation";
-import { applianceRuntime } from "@purin-labs/production-simulation/simulator/appliance-runtime";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/native-continuation";
+import { applianceRuntime } from "@kiji-kinetics/production-simulation/simulator/appliance-runtime";
 import type {
   BrowserPhysicsMode,
   BrowserPhysicsOutcome,
   BrowserPhysicsTask,
-} from "@purin-labs/production-simulation/simulator/browser-physics-task";
-import { errorMessage, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation/simulator/browser-physics-task";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
 import type { JobProgress } from "./job-progress";
 
@@ -30,7 +30,7 @@ export type {
   BrowserPhysicsMode,
   BrowserPhysicsOutcome,
   BrowserPhysicsTask,
-} from "@purin-labs/production-simulation/simulator/browser-physics-task";
+} from "@kiji-kinetics/production-simulation/simulator/browser-physics-task";
 
 /**
  * The one-shot physics jobs of a page (Refactor 16, step 5): "Run in

@@ -8,7 +8,7 @@ import {
   OpenObject,
   PositiveInteger,
   SafeInteger,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import {
   boundedTextSchema,
   normalizedTextSchema,

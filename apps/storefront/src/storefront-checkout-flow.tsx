@@ -3,9 +3,9 @@ import type {
   CommerceBuyerOrderV1,
   CommerceBuyerQuotedShippingCheckoutV1,
   CommerceBuyerShippingAddressAcceptanceV1,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   buyerClientError,
   isQuoteExpiredError,

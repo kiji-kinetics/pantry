@@ -1,10 +1,10 @@
-import { canonicalJson, sha256HexSync } from "@purin-labs/std";
+import { canonicalJson, sha256HexSync } from "@kiji-kinetics/std";
 import type {
   CobotClock,
   CobotReport,
   CobotTask,
   CobotTaskMessage,
-} from "@purin-labs/control-api/device-cobot";
+} from "@kiji-kinetics/control-api/device-cobot";
 
 /**
  * The Plan 24 cobot protocol as this engine reads it. The shapes and their
@@ -22,7 +22,7 @@ export type {
   CobotTask,
   CobotTaskMessage,
   DeviceRunState,
-} from "@purin-labs/control-api/device-cobot";
+} from "@kiji-kinetics/control-api/device-cobot";
 
 /**
  * The evidence a physical run reads: the dispatch records that the caller

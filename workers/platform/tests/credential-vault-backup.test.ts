@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -14,12 +14,12 @@ import {
   type VaultBackupEnvelope,
   type VaultHandle,
   type VaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import type {
   CredentialVaultBindings,
   VaultKeyVersion,
-} from "@purin-labs/authority/credential-vault/keyring";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/authority/credential-vault/keyring";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 import { schemaDatabase } from "./split-topology";
 import { requireOrganisationId, requireVaultHandle } from "./test-ids";

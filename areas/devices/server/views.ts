@@ -4,14 +4,14 @@ import {
   type DeviceStationId,
   type GatewayDeviceView,
   type KitchenDeviceView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   deviceFleetStub,
   type GatewayPresence,
-} from "@purin-labs/area-devices-contract/server/fleet-stub";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   deviceConnection,
   deviceReadiness,
@@ -231,7 +231,7 @@ export function describeDeviceEvent(event: DeviceEventRecord): string {
         ? "an agent"
         : event.actorKind === "gateway"
           ? "the gateway"
-          : "Purin Pantry";
+          : "Kiji Pantry";
   const detail = (key: string): string =>
     typeof event.detail[key] === "string" ? event.detail[key] : "";
   switch (event.kind) {

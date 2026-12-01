@@ -1,6 +1,6 @@
-import type { CollaborationMutationAuthority } from "@purin-labs/collaboration/worker/collaboration-room";
-import type { ProductDescriptionDraftRooms } from "@purin-labs/area-commerce/server/actors/product-description-draft";
-import type { EmailDraftRooms } from "@purin-labs/area-inbox/server/actors/email-draft";
+import type { CollaborationMutationAuthority } from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import type { ProductDescriptionDraftRooms } from "@kiji-kinetics/area-commerce/server/actors/product-description-draft";
+import type { EmailDraftRooms } from "@kiji-kinetics/area-inbox/server/actors/email-draft";
 
 declare const authority: CollaborationMutationAuthority;
 const { scope, ...unscopedAuthority } = authority;
@@ -32,7 +32,7 @@ void emailExecution;
 // @ts-expect-error Email edits require their captured Session execution.
 void email.edit(originlessEmailEdit, scope);
 
-declare const controlSessionId: import("@purin-labs/kernel/ids").ControlSessionId;
+declare const controlSessionId: import("@kiji-kinetics/kernel/ids").ControlSessionId;
 const invalidHumanOrigin: CollaborationMutationAuthority = {
   ...authority,
   // @ts-expect-error Human origin cannot carry an agent execution identity.

@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/commerce-query-sqlite",
+  "name": "@kiji-kinetics/commerce-query-sqlite",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -20,13 +20,13 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@purin-labs/std": "workspace:*",
-    "@purin-labs/type-utils": "workspace:*",
-    "@purin-labs/commerce-contracts": "workspace:*",
-    "@purin-labs/contract-schema": "workspace:*"
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*",
+    "@kiji-kinetics/commerce-contracts": "workspace:*",
+    "@kiji-kinetics/contract-schema": "workspace:*"
   },
   "devDependencies": {
-    "@purin-labs/commerce-client": "workspace:*",
+    "@kiji-kinetics/commerce-client": "workspace:*",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "vitest": "4.1.9"
   }

@@ -1,19 +1,19 @@
-import { controlActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
+import { controlActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import { fixtureDatabase } from "./organisation-database";
 import { env } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import type { ActionLedgerEntry } from "@purin-labs/authority/actors/action-ledger";
+import type { ActionLedgerEntry } from "@kiji-kinetics/authority/actors/action-ledger";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
-import { type IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
+import { type IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   ORGANISATION_ID,
   ROOT_TS,
@@ -335,7 +335,7 @@ it("restores a Pi listing proposal and one approved effect after response loss a
   // The outcome updates the one card; the thread gets no new message.
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 15_000 })
-    .toContain("Purin Pantry made the change.");
+    .toContain("Kiji Pantry made the change.");
   expect(slack.visibleMessageCount()).toBe(2);
   const sessionRow = await fixtureDatabase()
     .prepare(

@@ -6,7 +6,7 @@ import type {
   CommerceExceptionInbox,
   MissingTrackingException,
   TrackingActionTarget,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 export function parseCommerceExceptionInbox(
   value: unknown,

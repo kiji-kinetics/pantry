@@ -1,19 +1,19 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   CHAT_SIGNAL,
   SURFACE_EFFECT_SIGNAL,
   type ChatSignal,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 import { visibleConversationsSql } from "../chat/conversation-access";
 import type { ChatSignalTarget } from "../chat/signals";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   SessionSignalSockets,
   sendSignal,
-} from "@purin-labs/agent/actors/session-signal-sockets";
+} from "@kiji-kinetics/agent/actors/session-signal-sockets";
 
 /** An open canvas page: a socket of a canvas room, with its canvas and user. */
 type CanvasPage = Readonly<{

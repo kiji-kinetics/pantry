@@ -71,7 +71,7 @@ refusal to `invalid_date`.
    (`src/commerce-authority/ledger.ts`). A refund reservation commits a
    delivery with no receipt; its resolution records the receipt.
 4. **Money.** Amounts are integers in minor units with an ISO 4217 code
-   (`CURRENCY_MINOR_UNITS` in `@purin-labs/commerce-client`). A cart, a checkout and
+   (`CURRENCY_MINOR_UNITS` in `@kiji-kinetics/commerce-client`). A cart, a checkout and
    an order have one currency. A conversion uses a stored rate with its time
    and source.
 5. **Accepted records do not change in place.** A placed order keeps its
@@ -87,10 +87,10 @@ refusal to `invalid_date`.
    blocks a new path is refused with a clear error.
 8. **Contracts first.** Record and command types live in
    `packages/commerce-contracts` (TypeBox schemas and their parsers)
-   and `packages/commerce-client` (`@purin-labs/commerce-client`, the
+   and `packages/commerce-client` (`@kiji-kinetics/commerce-client`, the
    parsers). There is no second hand-made copy.
 9. **Boundary.** Commerce imports no Pantry package. Pantry reaches
-   Commerce only through `@purin-labs/commerce-contracts`, `@purin-labs/commerce-client` or
+   Commerce only through `@kiji-kinetics/commerce-contracts`, `@kiji-kinetics/commerce-client` or
    the built Worker. Commerce's source names Cloudflare runtime APIs only
    in its adapter files (`worker.ts`, `durable-object-database.ts`,
    `catalog-snapshots.ts`), so that another host stays possible. Both rules
@@ -286,7 +286,7 @@ configuration of a counter.
   `set_storefront_site_origins` replaces the list at the revision that was
   read, and `read_storefront_site_origins` reads it. The list is beside the
   storefront record (table `storefront_site_origin`), so a change ends no
-  buyer session. Purin's own pages (`PURIN_SITE_ORIGINS`) may embed the frame
+  buyer session. Kiji's own pages (`KIJI_SITE_ORIGINS`) may embed the frame
   of every storefront.
 - The checkout origin (`CHECKOUT_ORIGIN`, `https://checkout.kiji.sh`) serves
   the payment frame and nothing else of the engine but the buyer routes:
@@ -323,8 +323,8 @@ Rules:
    `site_origins_invalid`. A list that was read at an older revision is an
    answer (`outcome: "stale"`), and the same list again changes nothing.
 7. A buyer request that names a page is answered only for the engine's own
-   host, a page of Purin or a site of the storefront: the page in `Origin`,
-   and the page that embeds the frame in `x-purin-checkout-parent`. Any other
+   host, a page of Kiji or a site of the storefront: the page in `Origin`,
+   and the page that embeds the frame in `x-kiji-checkout-parent`. Any other
    page gets 403 `site_origin_refused`. Only an allowed site can read the
    answer in a browser (CORS), and the preflight allows the buyer routes only.
    A request with neither header, such as one of a merchant's server, has no
@@ -1340,7 +1340,7 @@ Gaps (Planned): delivery through Queues; Pantry as a webhook subscriber.
 
 Proof: `webhook-journey.test.ts`, `webhook-lifecycle-journey.test.ts`,
 `checkout-server-sdk-journey.test.ts` (a shop's server that verifies the posts
-with `@purin-labs/checkout/server`),
+with `@kiji-kinetics/checkout/server`),
 `archive-journey.test.ts` (a `gone` delivery), and
 Platform's `tests/e2e/commerce-feed-catch-up.test.ts`.
 
@@ -1461,7 +1461,7 @@ Plugins ([Plan 77](../../../docs/history/plan-77-underclerk-modular-core.md) ste
   contributions (routes, checkout pipeline steps, entity types, settings,
   functions) and limits. `src/commerce-plugins.ts` lists the built-in
   plugins. A route that two plugins own, an unknown dependency or a circular
-  one fails `pnpm --filter @purin-labs/commerce-contracts commerce-data:check`;
+  one fails `pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check`;
   a plugin route that the route table does not have stops Commerce at
   start.
 - Built-in plugins: collections, media, markets, discounts, customers,

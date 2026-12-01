@@ -20,7 +20,7 @@ import type {
   CommerceInventoryPositionV1,
   CommercePickupQueueEntryV2,
   CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import {

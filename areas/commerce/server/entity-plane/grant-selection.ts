@@ -2,18 +2,18 @@
 // and the Project references of the foundation (Refactor 17). The port is
 // authorization/access-grants/commerce-grant-selection.ts, and the Worker
 // registers this implementation.
-import { parseSystemEntityRef } from "@purin-labs/commerce-client";
+import { parseSystemEntityRef } from "@kiji-kinetics/commerce-client";
 import type {
   CommerceGrantSelection,
   CommerceGrantSelectionError,
-} from "@purin-labs/authority/authorization/access-grants/commerce-grant-selection";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
+} from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-selection";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import {
   requestableReadScope,
   type RequestableEntityTypeRead,
-} from "@purin-labs/authority/authorization/requestable-capabilities";
-import type { Result } from "@purin-labs/kernel/result";
-import type { CommerceContextAssemblyError } from "@purin-labs/area-commerce-contract/server/read-errors";
+} from "@kiji-kinetics/authority/authorization/requestable-capabilities";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { CommerceContextAssemblyError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
 import { selectNamedCommerceQuerySourceGrant } from "./context-read";
 import { parseCommerceGraphQuery } from "./routes";
 

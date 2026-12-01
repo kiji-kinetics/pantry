@@ -4,7 +4,7 @@ import {
   type SyncClientMessage,
   type SyncFailureCode,
   type SyncServerMessage,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import { STATE_VECTOR_LIMIT, UPDATE_LIMIT } from "./limits.ts";
 import {
   mailReplyDocument,
@@ -13,7 +13,7 @@ import {
   type MailReplyCrdtError,
   type MailReplyPresenceSelection,
 } from "./index.ts";
-import { exhaustiveList, isPositiveInteger } from "@purin-labs/std";
+import { exhaustiveList, isPositiveInteger } from "@kiji-kinetics/std";
 
 const MAIL_REPLY_PROTOCOL = "mail_reply_sync.v1";
 /** A sync response carries the whole state and a state vector in base64. */

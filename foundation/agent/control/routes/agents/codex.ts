@@ -1,4 +1,4 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   cancelOrganisationCodexAuthorization,
   completeOrganisationChatGptSignIn,
@@ -8,14 +8,14 @@ import {
   type CodexConnectionError,
   type OrganisationCodexConnection,
 } from "../../../models/codex-connection";
-import { parseCodexAuthorizationAttemptId } from "@purin-labs/kernel/ids";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { parseCodexAuthorizationAttemptId } from "@kiji-kinetics/kernel/ids";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { assertNever, hasExactKeys } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { assertNever, hasExactKeys } from "@kiji-kinetics/std";
 
 export async function handleOrganisationCodex(
   request: Request,

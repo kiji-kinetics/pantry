@@ -1,23 +1,23 @@
-import type { PermissionRequired } from "@purin-labs/control-api";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { selectActiveGrants } from "@purin-labs/authority/authorization/access-grants/compiler";
+import type { PermissionRequired } from "@kiji-kinetics/control-api";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
 import {
   CAPABILITY_KEYS,
   WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE,
   capabilityDefinitionById,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { personPermission } from "@purin-labs/control/worker/permission-required";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { resolveActiveProviderAccountContext } from "@purin-labs/connections/data/integration-account";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { personPermission } from "@kiji-kinetics/control/worker/permission-required";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { resolveActiveProviderAccountContext } from "@kiji-kinetics/connections/data/integration-account";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   createCurrentSourceFlowLabel,
   evaluateFlowLabelSink,
-} from "@purin-labs/authority/policy/index";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
-import { validateNativeRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/index";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
+import { validateNativeRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * Whether one person may read the customer text of one WhatsApp number in the

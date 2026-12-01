@@ -11,8 +11,8 @@ import {
   isRecord,
   parseJsonOrNull,
   sha256Hex,
-} from "@purin-labs/std";
-import type { PersistentPhysicsScene } from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/std";
+import type { PersistentPhysicsScene } from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   ovenOperation,
   readOvenLiveFrame,
@@ -20,7 +20,7 @@ import {
 } from "./oven-live-physics.ts";
 import { readOvenPlayback, type OvenPlayback } from "./oven-playback.ts";
 import type { OvenSave } from "./oven-run-file.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** Bounds resident record metadata, independently of the total archive size. */
 const MAX_OVEN_RECORDING_INDEX_ENTRIES = 65_536;

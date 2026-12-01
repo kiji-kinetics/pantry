@@ -1,15 +1,15 @@
 import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { commerceAppInstallationToken } from "@purin-labs/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
+import { commerceAppInstallationToken } from "@kiji-kinetics/commerce-client";
 
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
-import type { UserId } from "@purin-labs/control-api/ids";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   archiveOrganisation,
   deleteArchivedOrganisation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {

@@ -12,19 +12,19 @@ import {
   parseAgentOperationsResponse,
   type AgentOperationsSnapshot,
   type AgentOperationsTransport,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import {
   parseCommerceActionRecordResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import type { CommerceOperationsTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
 import {
   AgentOperationsRouteView,
   type AgentOperationsPageContent,
   // @ts-expect-error The portal build type-checks this JSX module.
-} from "@purin-labs/area-organisation/ui/pages/automation";
+} from "@kiji-kinetics/area-organisation/ui/pages/automation";
 // @ts-expect-error Platform's test tsconfig intentionally excludes JSX; the portal build type-checks this module separately.
-import { diffLines } from "@purin-labs/area-organisation/ui/pages/agent-documents";
-import type { Variant } from "@purin-labs/type-utils";
+import { diffLines } from "@kiji-kinetics/area-organisation/ui/pages/agent-documents";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const ORGANISATION_ID = "organisation_cafe";
 const TRANSPORT: AgentOperationsTransport = {

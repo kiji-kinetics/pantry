@@ -1,4 +1,4 @@
-import { isNormalizedText } from "@purin-labs/std";
+import { isNormalizedText } from "@kiji-kinetics/std";
 import {
   MEDIA_CONTENT_TYPES,
   MEDIA_MAX_BYTES,
@@ -8,17 +8,17 @@ import {
   type CommerceMediaLibraryV1,
   type CommerceMutationResultV1,
   type CommerceProductMediaV1,
-} from "@purin-labs/commerce-client";
-import { controlMediaBase, deleteCafeImage } from "@purin-labs/area-cafe-contract/server/media";
-import type { Env } from "@purin-labs/kernel/env";
-import { controlError, controlJson, readJsonRecord } from "@purin-labs/control/worker/http";
-import { readImageForm } from "@purin-labs/control/worker/image-form";
+} from "@kiji-kinetics/commerce-client";
+import { controlMediaBase, deleteCafeImage } from "@kiji-kinetics/area-cafe-contract/server/media";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { controlError, controlJson, readJsonRecord } from "@kiji-kinetics/control/worker/http";
+import { readImageForm } from "@kiji-kinetics/control/worker/image-form";
 import {
   finishInventoryOperation,
   resolveInventoryAccess,
   resolveInventoryMutation,
   type InventoryControlAccess,
-} from "@purin-labs/area-kitchen-contract/server/inventory-control";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 
 /**
  * `add` and `arrange` change one product's photos; `library` lists the

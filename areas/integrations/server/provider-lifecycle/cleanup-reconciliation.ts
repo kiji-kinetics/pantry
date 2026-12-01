@@ -1,51 +1,51 @@
-import type { OrganisationDatabaseSession } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabaseSession } from "@kiji-kinetics/kernel/database-handles";
 import {
   readSquareDelegation,
   type SquareDelegation,
-} from "@purin-labs/area-commerce-contract/server/square-link";
+} from "@kiji-kinetics/area-commerce-contract/server/square-link";
 import {
   OrganisationExecutionScope,
   dispatchWithOrganisationPlacement,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseVaultHandle,
   type VaultHandle,
   type VaultSecret,
   type VaultOAuthTokens,
-} from "@purin-labs/authority/credential-vault/domain";
-import { resolveAccountRemovalCredential } from "@purin-labs/authority/credential-vault/account-removal-resolution";
+} from "@kiji-kinetics/authority/credential-vault/domain";
+import { resolveAccountRemovalCredential } from "@kiji-kinetics/authority/credential-vault/account-removal-resolution";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
 import {
   manualInstructionForProvider,
   parseProviderCleanup,
   removeProviderConnection,
 } from "../provider-adapters/catalogue";
-import { parseActiveIntegrationProvider } from "@purin-labs/connections/data/integration-provider-directory";
+import { parseActiveIntegrationProvider } from "@kiji-kinetics/connections/data/integration-provider-directory";
 import type {
   ProviderCleanupBindings,
   ProviderCleanup,
   ProviderCleanupCredentials,
   ProviderCleanupReason,
   ProviderManualActionInstruction,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import type { Variant } from "@purin-labs/type-utils";
-import { backoffDelay, isString } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { backoffDelay, isString } from "@kiji-kinetics/std";
 import {
   prepareCredentialRefRevocation,
   prepareVaultSecretRevocation,
-} from "@purin-labs/authority/credential-vault/secret-revocation";
-import { prepareCleanedConnectionGenerationsRevocation } from "@purin-labs/connections/data/provider-credential-generation";
-import { prepareCleanedConnectionRevocation } from "@purin-labs/connections/data/provider-connection-writes";
+} from "@kiji-kinetics/authority/credential-vault/secret-revocation";
+import { prepareCleanedConnectionGenerationsRevocation } from "@kiji-kinetics/connections/data/provider-credential-generation";
+import { prepareCleanedConnectionRevocation } from "@kiji-kinetics/connections/data/provider-connection-writes";
 
 type ProviderCleanupEnvironment = ProviderCleanupBindings &
   CredentialVaultBindings &

@@ -12,8 +12,8 @@ import type {
   CommerceAdminClient,
   CommerceMutationResultV1,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
-import type { CommerceMachineName } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceMachineName } from "@kiji-kinetics/commerce-contracts";
 import { expect, it } from "vitest";
 
 import {

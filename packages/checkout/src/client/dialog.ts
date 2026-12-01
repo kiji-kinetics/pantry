@@ -1,6 +1,6 @@
 import { FRAME_WIDTH } from "../shared/protocol.ts";
 
-const CLASS = "purin-checkout-dialog";
+const CLASS = "kiji-checkout-dialog";
 const MARGIN = 16;
 
 const STYLES = `

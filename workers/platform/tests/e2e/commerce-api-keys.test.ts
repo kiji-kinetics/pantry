@@ -1,17 +1,17 @@
 import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   COMMERCE_API_SCOPES,
   CommerceAdminClient,
   type CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   parseInventoryReceiptContext,
   type InventoryReceiptContext,
-} from "@purin-labs/kitchen-control-api";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/kitchen-control-api";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   commerceClient,
   commerceHeaders,

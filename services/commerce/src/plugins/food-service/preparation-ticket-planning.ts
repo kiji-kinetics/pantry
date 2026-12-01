@@ -12,14 +12,14 @@ import {
   type CommerceMutationErrorV1,
   type CommerceOrderOriginV1,
   type CommercePreparationTicketV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { merchantOwner } from "./merchant-owner.ts";
 import {
   commerceTransition,
   type Checkout,
   type InventoryAllocation,
   type InventoryRequirement,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceDatabase } from "../../database.ts";
 import {
   readCheckout,

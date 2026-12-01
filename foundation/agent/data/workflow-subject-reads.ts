@@ -1,5 +1,5 @@
-import type { WorkflowSubjectReads } from "@purin-labs/authority/access-control/subject-reads";
-import type { WorkflowAutomationRecords } from "@purin-labs/tenancy/organisation-access/automation-records";
+import type { WorkflowSubjectReads } from "@kiji-kinetics/authority/access-control/subject-reads";
+import type { WorkflowAutomationRecords } from "@kiji-kinetics/tenancy/organisation-access/automation-records";
 
 // The reads of the cue subscriptions and the schedule bindings that an
 // access decision of the authority module makes (Refactor 17). The Worker

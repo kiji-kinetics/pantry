@@ -4,15 +4,15 @@ import type {
   BakerySurfaceEffectV1,
   ExecutableBakerySurfaceEffectV1,
   BakerySurfaceReceiptV1,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   createBakerySurfaceReceipt,
   isExecutableBakerySurfaceEffect,
   parseBakerySurfaceReceipt,
   verifyBakerySurfaceEffect,
   verifyBakerySurfaceReceipt,
-} from "@purin-labs/bakery-model/bakery-surface";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
 export type MountedBakerySurface = Readonly<{
   organisationId: string;

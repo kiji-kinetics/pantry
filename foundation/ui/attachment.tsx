@@ -8,7 +8,7 @@ import {
   CircleAlert,
 } from "lucide-react";
 import "./agent-components.css";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type AttachmentState =
   | {

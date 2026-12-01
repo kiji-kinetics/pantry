@@ -5,7 +5,7 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import {

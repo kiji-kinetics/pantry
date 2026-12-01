@@ -1,19 +1,19 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
-import { assertNever } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
-import { parseSettings } from "@purin-labs/bakery-model/bakery";
-import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
+import { assertNever } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import { parseSettings } from "@kiji-kinetics/bakery-model/bakery";
+import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
   parseProductionManualTasks,
   productionTaskChoices,
   validProductionWorkflow,
   type ProductionManualTask,
   type ProductionTaskChoice,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import type { SimulatorConnection } from "../workflow-simulator/simulator-state";
 import { saveProductionScenario } from "../workflow-simulator/production-scenario-api";
-import type { OvenRunSource } from "@purin-labs/production-simulation/runs/oven-run-file";
+import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import {
   OVEN_FIXTURE_ITEMS,
   SPANNER_ROBOT_ITEMS,

@@ -2,9 +2,9 @@ import React from "react";
 import {
   CommerceStorefrontClient,
   type CommerceBuyerSessionV4,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
   CatalogSkeleton,
   CheckoutSkeleton,
@@ -190,12 +190,12 @@ export class StorefrontApp extends React.Component<
     this.cafeLanguage = languageFromLocale(presentation.locale);
     if (typeof document !== "undefined") {
       document.documentElement.lang = presentation.locale;
-      document.title = `${presentation.merchantDisplayName} · Purin Checkout`;
+      document.title = `${presentation.merchantDisplayName} · Kiji Checkout`;
     }
   };
 
   componentDidMount(): void {
-    document.title = `${this.props.config.name} · Purin Checkout`;
+    document.title = `${this.props.config.name} · Kiji Checkout`;
     document.documentElement.lang =
       this.props.config.kind === "cafe"
         ? cafeInterfaceCopy(this.cafeLanguage).htmlLanguage

@@ -6,7 +6,7 @@ import {
   type SharedDocEncoding,
   type SharedDocError,
   type SharedDocResult,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import * as Y from "yjs";
 import {
   PLAN_LINE_LIMIT,

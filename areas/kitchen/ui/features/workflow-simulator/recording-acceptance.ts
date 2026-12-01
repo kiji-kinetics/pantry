@@ -1,9 +1,9 @@
-import type { BakeryRecordingAcceptanceReference } from "@purin-labs/bakery-model/bakery-surface";
+import type { BakeryRecordingAcceptanceReference } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type {
   RecordingAcceptanceTarget,
   SimulatorState,
 } from "./simulator-state.ts";
-import { assertNever, sha256Hex } from "@purin-labs/std";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 
 export type RecordingAcceptanceReference = BakeryRecordingAcceptanceReference;
 

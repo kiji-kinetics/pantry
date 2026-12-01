@@ -3,17 +3,17 @@ import {
   parseCommerceSnapshotRevision,
   parseEntityPlaneCommand,
   type CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
-import { bakeryFingerprint, fields } from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/commerce-client";
+import { bakeryFingerprint, fields } from "@kiji-kinetics/bakery-model/bakery";
 import {
   readBakeryProcedure,
   type ProcedureResult,
-} from "@purin-labs/bakery-model/bakery-procedure";
+} from "@kiji-kinetics/bakery-model/bakery-procedure";
 import type {
   CommerceGraphQuery,
   CommerceGraphQueryResult,
-} from "@purin-labs/commerce-contracts";
-import type { ScenarioCopy } from "@purin-labs/bakery-model/bakery-scenario";
+} from "@kiji-kinetics/commerce-contracts";
+import type { ScenarioCopy } from "@kiji-kinetics/bakery-model/bakery-scenario";
 import { entityType, type CommandStep } from "./sample";
 
 export async function saveScenarioCopy(

@@ -15,7 +15,7 @@ import {
   menuBoardBandCells,
   menuBoardBandItemsWidth,
 } from "./index.ts";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 
 /**
  * The elements of a new board (Plan 40B): a heading, one section list for

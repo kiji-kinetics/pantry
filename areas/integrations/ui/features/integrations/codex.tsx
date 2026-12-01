@@ -1,17 +1,17 @@
 import React from "react";
-import { formatRelativeTime } from "@purin-labs/ui/page-components";
-import { formatAbsoluteTime } from "@purin-labs/ui/formatting";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import { Button, ConfirmInPlace } from "@purin-labs/ui/index";
-import type { CodexAllowance } from "@purin-labs/control-api";
+import { formatRelativeTime } from "@kiji-kinetics/ui/page-components";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
+import type { CodexAllowance } from "@kiji-kinetics/control-api";
 import {
   InferenceIntegrationPanel,
   codexPanelHeading,
 } from "./inference";
 import { emptySettingsCleanup } from "./provider-authorization";
-import type { IntegrationsPageActions } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { OrganisationCodexConnection, OrganisationInferenceSelection } from "@purin-labs/control-api/portal/settings";
+import type { IntegrationsPageActions } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { OrganisationCodexConnection, OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
 
 export function renderCodexConnection(
   props: Parameters<typeof InferenceIntegrationPanel>[0],
@@ -31,7 +31,7 @@ export function renderCodexConnection(
             { provider: "codex", label: "ChatGPT" },
           )}
           <p>
-            Sign in with the ChatGPT account that pays for Purin Pantry.
+            Sign in with the ChatGPT account that pays for Kiji Pantry.
             {inUse
               ? " Agents can start after OpenAI confirms the sign-in."
               : ""}
@@ -91,7 +91,7 @@ export function renderCodexConnection(
           {props.connection.signIn === "codex_device" ? (
             <p className="field-hint">
               This connection uses the old ChatGPT sign-in, which OpenAI now
-              refuses for Purin Pantry. Select Reconnect to sign in with
+              refuses for Kiji Pantry. Select Reconnect to sign in with
               ChatGPT again.
             </p>
           ) : null}
@@ -191,7 +191,7 @@ function CodexSignIn(props: {
             {code === null ? "Open OpenAI" : "Open OpenAI and enter the code"}
           </span>
           <small>
-            Sign in with the ChatGPT account that pays for Purin Pantry
+            Sign in with the ChatGPT account that pays for Kiji Pantry
             {code === null ? ", then approve the access." : "."}
           </small>
         </li>
@@ -260,10 +260,10 @@ function ChatGptPastedSignIn(props: {
       <ol className="codex-sign-in-steps">
         <li>
           <span className="codex-sign-in-step-title">
-            Allow Purin Pantry in ChatGPT
+            Allow Kiji Pantry in ChatGPT
           </span>
           <small>
-            Sign in with the ChatGPT account that pays for Purin Pantry, then
+            Sign in with the ChatGPT account that pays for Kiji Pantry, then
             allow the access.
           </small>
         </li>

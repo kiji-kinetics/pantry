@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { Link } from "react-router";
 
@@ -6,7 +6,7 @@ import { findOption, optionItem, renderOption } from "./dialog-elements";
 import type {
   AccessControlOption,
   AccessControlSourcePolicyView,
-} from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/control-api/portal/access-models";
 
 /**
  * Answers the common data-flow question in place: may this shared data, used

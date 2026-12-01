@@ -1,21 +1,21 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import {
   ObservationEvidence,
   outsideWrittenFlowLabel,
   type FlowLabel,
   type FlowSource,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import {
   digestContextBundle,
   materializeContextBundle,
   type ContextAssemblyResult,
   type ContextItem,
   type AuthorizedContextRead,
-} from "@purin-labs/agent/context/assembly/index";
-import type { Result } from "@purin-labs/kernel/result";
-import type { PrepareTurnContextError } from "@purin-labs/agent/context/turn-context";
+} from "@kiji-kinetics/agent/context/assembly/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { PrepareTurnContextError } from "@kiji-kinetics/agent/context/turn-context";
 import type { ConversationDocument } from "./conversation";
 import { readAdmittedChatInput } from "./turn-access";
 

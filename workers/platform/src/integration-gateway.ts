@@ -1,114 +1,114 @@
-import { runScheduledPayoutReconciliation } from "@purin-labs/area-commerce/server/payouts/recovery";
-import type { Track } from "@purin-labs/contracts";
+import { runScheduledPayoutReconciliation } from "@kiji-kinetics/area-commerce/server/payouts/recovery";
+import type { Track } from "@kiji-kinetics/contracts";
 import { handleControlRequest } from "./control-router";
-import type { GatewayRoute } from "@purin-labs/surface-webhooks/server/gateway-routing/domain";
-import { matchGatewayRoute } from "@purin-labs/surface-webhooks/server/gateway-routing/match";
-import { handleSlackInteractions } from "@purin-labs/surface-slack/server/interactions";
+import type { GatewayRoute } from "@kiji-kinetics/surface-webhooks/server/gateway-routing/domain";
+import { matchGatewayRoute } from "@kiji-kinetics/surface-webhooks/server/gateway-routing/match";
+import { handleSlackInteractions } from "@kiji-kinetics/surface-slack/server/interactions";
 import { runScheduledOnboardingReconciliation } from "./onboarding-reconciliation-runner";
-import { retryRevokedVoiceMacNames } from "@purin-labs/surface-voice/server/dns";
+import { retryRevokedVoiceMacNames } from "@kiji-kinetics/surface-voice/server/dns";
 import {
   handleCommerceLabRoute,
   matchCommerceLabRoute,
-} from "@purin-labs/area-commerce/server/commerce-lab/router";
-import { processCueQueueBatch } from "@purin-labs/agent/cues/queue-consumer";
-import { runScheduleDispatch } from "@purin-labs/agent/schedules/dispatch";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/area-commerce/server/commerce-lab/router";
+import { processCueQueueBatch } from "@kiji-kinetics/agent/cues/queue-consumer";
+import { runScheduleDispatch } from "@kiji-kinetics/agent/schedules/dispatch";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
-} from "@purin-labs/kernel/http";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { startIsolateLocationRead } from "@purin-labs/kernel/isolate-location";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { runScheduledCommerceOutboxReconciliation } from "@purin-labs/area-commerce/server/outbox-worker";
-import { runScheduledPaidReceiptDelivery } from "@purin-labs/area-commerce/server/paid-receipt";
-import { runFileContextReconciliation } from "@purin-labs/agent/context/files/index";
-import { runAttachmentCollection } from "@purin-labs/conversation/messages/attachment-collection";
+} from "@kiji-kinetics/kernel/http";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { startIsolateLocationRead } from "@kiji-kinetics/kernel/isolate-location";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
+import { runScheduledPaidReceiptDelivery } from "@kiji-kinetics/area-commerce/server/paid-receipt";
+import { runFileContextReconciliation } from "@kiji-kinetics/agent/context/files/index";
+import { runAttachmentCollection } from "@kiji-kinetics/conversation/messages/attachment-collection";
 import { ORGANISATION_DAILY_STEPS } from "./organisation-daily-steps";
-import { runWeeklyChatGptLoginRefresh } from "@purin-labs/agent/models/codex-connection";
-import { runScheduledActorRegistryReconciliation } from "@purin-labs/actor-runtime/actors/actor-registry-sweep";
-import { handleCommerceWebhook } from "@purin-labs/area-commerce/server/webhooks";
-import { handleMenuScreenRequest } from "@purin-labs/area-cafe/server/control/routes/menu-screens";
-import { handleVoiceMacRequest } from "@purin-labs/surface-voice/server/mac-routes";
-import { handleDeviceGatewayRequest } from "@purin-labs/area-devices/server/gateway-routes";
-import { assertNever } from "@purin-labs/std";
+import { runWeeklyChatGptLoginRefresh } from "@kiji-kinetics/agent/models/codex-connection";
+import { runScheduledActorRegistryReconciliation } from "@kiji-kinetics/actor-runtime/actors/actor-registry-sweep";
+import { handleCommerceWebhook } from "@kiji-kinetics/area-commerce/server/webhooks";
+import { handleMenuScreenRequest } from "@kiji-kinetics/area-cafe/server/control/routes/menu-screens";
+import { handleVoiceMacRequest } from "@kiji-kinetics/surface-voice/server/mac-routes";
+import { handleDeviceGatewayRequest } from "@kiji-kinetics/area-devices/server/gateway-routes";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   handleAdministerActorRegistry,
   handleInspectRetainedVaultRootClosure,
-} from "@purin-labs/surface-webhooks/server/gateway/admin/actor-registry";
+} from "@kiji-kinetics/surface-webhooks/server/gateway/admin/actor-registry";
 import {
   handleAdministerActorRelocation,
   handleAdministerActorRestore,
-} from "@purin-labs/surface-webhooks/server/gateway/admin/actor-relocation";
-import { handleAdministerCodeModePlatformCutover } from "@purin-labs/surface-webhooks/server/gateway/admin/code-mode-cutover";
-import { handleMachineCensus } from "@purin-labs/surface-webhooks/server/gateway/admin/machine-census";
+} from "@kiji-kinetics/surface-webhooks/server/gateway/admin/actor-relocation";
+import { handleAdministerCodeModePlatformCutover } from "@kiji-kinetics/surface-webhooks/server/gateway/admin/code-mode-cutover";
+import { handleMachineCensus } from "@kiji-kinetics/surface-webhooks/server/gateway/admin/machine-census";
 import {
   handleCafeCommerceAcceptance,
   handleCreateOrganisationInstall,
   handleOnboardingActivationAcceptance,
   handleOrganisationPing,
   handleResolveInstall,
-} from "@purin-labs/surface-webhooks/server/gateway/admin/organisation-install";
-import { handleAdministerPersonRoles } from "@purin-labs/surface-webhooks/server/gateway/admin/person-roles";
+} from "@kiji-kinetics/surface-webhooks/server/gateway/admin/organisation-install";
+import { handleAdministerPersonRoles } from "@kiji-kinetics/surface-webhooks/server/gateway/admin/person-roles";
 import {
   authorizeQueuedCueDelivery,
   deliverMatchedCueSubscriptions,
   settleQueuedCue,
-} from "@purin-labs/surface-webhooks/server/gateway/cue-delivery";
-import { handleCueStatus } from "@purin-labs/surface-webhooks/server/gateway/cue-status";
+} from "@kiji-kinetics/surface-webhooks/server/gateway/cue-delivery";
+import { handleCueStatus } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-status";
 import {
   handleConfigureDiscordInteraction,
   handleDiscordInteraction,
-} from "@purin-labs/area-integrations/server/gateway/discord";
-import { handleDropboxWebhook } from "@purin-labs/area-integrations/server/gateway/dropbox-webhook";
-import { handleStripeBillingWebhook } from "@purin-labs/area-organisation/server/gateway/stripe-billing-webhook";
-import { handleEventQueueMessage } from "@purin-labs/surface-webhooks/server/gateway/event-queue";
+} from "@kiji-kinetics/area-integrations/server/gateway/discord";
+import { handleDropboxWebhook } from "@kiji-kinetics/area-integrations/server/gateway/dropbox-webhook";
+import { handleStripeBillingWebhook } from "@kiji-kinetics/area-organisation/server/gateway/stripe-billing-webhook";
+import { handleEventQueueMessage } from "@kiji-kinetics/surface-webhooks/server/gateway/event-queue";
 import {
   handleConfigureExternalRecordsCredential,
   handleReadExternalRecords,
-} from "@purin-labs/area-integrations/server/gateway/external-records";
+} from "@kiji-kinetics/area-integrations/server/gateway/external-records";
 import {
   handleCompleteIdentityLink,
   handleIdentityLinkChallenge,
   handleIssueIdentityLink,
-} from "@purin-labs/surface-webhooks/server/gateway/identity-link";
-import { handleListIntegrationAccounts } from "@purin-labs/area-integrations/server/gateway/integration-accounts";
-import { handleEmailGoogleWebhook } from "@purin-labs/surface-email/server/gateway/mail-webhooks";
+} from "@kiji-kinetics/surface-webhooks/server/gateway/identity-link";
+import { handleListIntegrationAccounts } from "@kiji-kinetics/area-integrations/server/gateway/integration-accounts";
+import { handleEmailGoogleWebhook } from "@kiji-kinetics/surface-email/server/gateway/mail-webhooks";
 import {
   EVENT_QUEUE_RETRY_DELAY_SECONDS,
   type HealthBody,
-} from "@purin-labs/surface-webhooks/server/gateway/support";
-import { SHOPIFY_GATEWAY_ROUTES } from "@purin-labs/area-integrations/shopify/gateway-routes";
-import { handleSlackEvents } from "@purin-labs/surface-slack/server/slack-ingress/events";
+} from "@kiji-kinetics/surface-webhooks/server/gateway/support";
+import { SHOPIFY_GATEWAY_ROUTES } from "@kiji-kinetics/area-integrations/shopify/gateway-routes";
+import { handleSlackEvents } from "@kiji-kinetics/surface-slack/server/slack-ingress/events";
 import {
   handleSlackInstall,
   handleSlackInstallLiveness,
   handleSlackInstallStart,
-} from "@purin-labs/surface-slack/server/slack-ingress/install";
+} from "@kiji-kinetics/surface-slack/server/slack-ingress/install";
 import {
   handleConfigureStripeConnector,
   handleConfigureStripeFailureCues,
-} from "@purin-labs/area-commerce/server/stripe/admin";
+} from "@kiji-kinetics/area-commerce/server/stripe/admin";
 import {
   handleConfigureStripeTestCredential,
   handleTriggerStripeTestFailure,
-} from "@purin-labs/area-commerce/server/stripe/test-admin";
+} from "@kiji-kinetics/area-commerce/server/stripe/test-admin";
 import {
   handleStripeConnectWebhook,
   handleStripeWebhook,
-} from "@purin-labs/area-commerce/server/stripe/webhooks";
-import { handleWhatsAppWebhook } from "@purin-labs/surface-whatsapp/server/webhook-route";
+} from "@kiji-kinetics/area-commerce/server/stripe/webhooks";
+import { handleWhatsAppWebhook } from "@kiji-kinetics/surface-whatsapp/server/webhook-route";
 // The Worker registers the ports of the lower modules (`worker-ports.ts`)
 // before it serves a request or starts an Actor.
 import "./worker-ports";
 
-export { CodeModePlatformGovernorActor } from "@purin-labs/agent/actors/code-mode-platform-governor";
+export { CodeModePlatformGovernorActor } from "@kiji-kinetics/agent/actors/code-mode-platform-governor";
 
-export { ConversationResidencyActor } from "@purin-labs/actor-runtime/actors/conversation-residency";
+export { ConversationResidencyActor } from "@kiji-kinetics/actor-runtime/actors/conversation-residency";
 
-export { DeviceFleetActor } from "@purin-labs/area-devices/server/actors/device-fleet";
+export { DeviceFleetActor } from "@kiji-kinetics/area-devices/server/actors/device-fleet";
 export { BakeRunActor } from "./actors/bake-run";
 
 export { SessionDO } from "./actors/agent-session";
@@ -119,11 +119,11 @@ export { CaseDO } from "./actors/case";
 
 export { ConnectorDO } from "./actors/connector";
 
-export { WorkspaceExecutorContainer } from "@purin-labs/agent/workspace-executor-container";
+export { WorkspaceExecutorContainer } from "@kiji-kinetics/agent/workspace-executor-container";
 
-export { MessageLinkFetchContainer } from "@purin-labs/agent/messages/link-fetch-container";
+export { MessageLinkFetchContainer } from "@kiji-kinetics/agent/messages/link-fetch-container";
 
-export { CustomConnectorFetchContainer } from "@purin-labs/area-integrations/server/custom-connectors/fetch-container";
+export { CustomConnectorFetchContainer } from "@kiji-kinetics/area-integrations/server/custom-connectors/fetch-container";
 
 const SUPPORTED_TRACKS = [
   "managed-agents",

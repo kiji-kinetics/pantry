@@ -1,23 +1,23 @@
 import { History } from "lucide-react";
-import { reportBakeryShift } from "@purin-labs/production-simulation/recipes/bakery/shift-report";
-import { Select } from "@purin-labs/ui/select";
+import { reportBakeryShift } from "@kiji-kinetics/production-simulation/recipes/bakery/shift-report";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   EspressoPhysicsView,
   readEspressoObservation,
   readEspressoSamples,
 } from "./linea/espresso-physics-view";
 import { initialEspressoSample } from "./linea/espresso-scene";
-import type { ApplianceSample } from "@purin-labs/bakery-model/bakery-appliance-protocol";
+import type { ApplianceSample } from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import type {
   PersistentEspressoCell,
   PersistentPourOverCell,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import { PourOverPhysicsView } from "./pour-over/pour-over-physics-view";
 import {
   readPourOverObservation,
   readPourOverSamples,
   type PourOverSample,
-} from "@purin-labs/production-simulation/recipes/pour-over/sample";
+} from "@kiji-kinetics/production-simulation/recipes/pour-over/sample";
 import {
   INITIAL_POUR_OVER_SETUP,
   initialPourOverSample,
@@ -29,8 +29,8 @@ import {
   PersistentProductionSurface,
   productionControlDescription,
 } from "./persistent-production-surface";
-import type { BakeryProductionControl } from "@purin-labs/bakery-model/bakery-surface";
-import type { HostIdentity } from "@purin-labs/production-simulation";
+import type { BakeryProductionControl } from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { HostIdentity } from "@kiji-kinetics/production-simulation";
 import { ProductionResults } from "./production-results";
 import { ProductionControls } from "./production-controls";
 import {
@@ -42,7 +42,7 @@ import {
   type ReviewedScenarioControl,
 } from "./production-scenario-controls";
 import React from "react";
-import { teaStrainTiming } from "@purin-labs/production-simulation/recipes/bakery/tea-process";
+import { teaStrainTiming } from "@kiji-kinetics/production-simulation/recipes/bakery/tea-process";
 import {
   parseHostView,
   parseObservationView,
@@ -52,9 +52,9 @@ import {
   type HostView,
   type InspectionView,
   type ReplayReport,
-} from "@purin-labs/production-simulation";
-import { assertNever, isRecord } from "@purin-labs/std";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/production-simulation";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
 import {
   continuationOrigin,
@@ -69,7 +69,7 @@ import {
   exportOvenSave,
   type ArtifactContent,
   type OvenRunSource,
-} from "@purin-labs/production-simulation/runs/oven-run-file";
+} from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { downloadBakeryFile } from "../workflow-simulator/file-download";
 import { FactoryOverview } from "./factory-overview";
 import {
@@ -82,7 +82,7 @@ import { OvenStorageHistory } from "./oven-storage-history";
 import { MaterialStorageHistory } from "./material-storage-history";
 import { OvenResourceHistory } from "./oven-resource-history";
 import { OvenSchedulingHistory } from "./oven-scheduling-history";
-import { physicsEvidenceVisible } from "@purin-labs/production-simulation/runs/physics-evidence";
+import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import { OvenTaskViews } from "./oven-task-views";
 import type { RecipeGraphSource } from "./recipe-graph";
 import { RecipeWorkflowGraph } from "./recipe-workflow-graph";
@@ -91,18 +91,18 @@ import { OvenPhysicsView } from "./oven-physics-view";
 import {
   OvenRecordings,
   ovenRecordingArchive,
-} from "@purin-labs/production-simulation/runs/oven-recordings";
+} from "@kiji-kinetics/production-simulation/runs/oven-recordings";
 import {
   readOvenScene,
   readOvenLiveFrame,
   type OvenLiveFrame,
   withOvenCommittedAt,
   ovenOperation,
-} from "@purin-labs/production-simulation/runs/oven-live-physics";
+} from "@kiji-kinetics/production-simulation/runs/oven-live-physics";
 import type {
   PersistentPhysicsScene,
   PersistentCell,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   RecipeBackButton,
   RecipeSplitDivider,
@@ -137,8 +137,8 @@ import type {
   SimulatorConnection,
   WorkspaceRunSaveStatus,
 } from "../workflow-simulator/simulator-state";
-import { notifySurfaceListeners } from "@purin-labs/area-kitchen-contract/ui/features/bakery-surface-registry";
-import type { ApplianceTaskRisk } from "@purin-labs/production-simulation/recipes/bakery/appliance-execution";
+import { notifySurfaceListeners } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
+import type { ApplianceTaskRisk } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
 import { FloorPlanTravelSync } from "./floor-plan-travel-sync";
 import {
   applianceBindingsFromLogistics,

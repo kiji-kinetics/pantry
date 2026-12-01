@@ -7,29 +7,29 @@ import {
   ProductDescriptionDoc,
   type ProductDescriptionUpdate,
   type ProductDescriptionStateVector,
-} from "@purin-labs/product-description-crdt";
+} from "@kiji-kinetics/product-description-crdt";
 import {
   encodeDraftClientMessage,
   parseDraftServerMessage,
   type DraftServerMessage,
-} from "@purin-labs/product-description-crdt/protocol";
+} from "@kiji-kinetics/product-description-crdt/protocol";
 import {
   bootstrapOrganisation,
   issueControlSession,
   upsertUser,
   type User,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   newControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Variant } from "@purin-labs/type-utils";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { requiredPlacement } from "./slack-journey-support";
 import { admitOperatorControlTurnFixture } from "../organisation-execution-fixture";
 

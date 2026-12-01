@@ -6,18 +6,18 @@ import type {
   SessionTransition,
   Timestamp,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { validateCanonicalSessionAdvance } from "../actor-wasm";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CheckpointCommittedSessionCommit,
   CheckpointingStartedSessionCommit,
   CancellationResolvedSessionCommit,
   ActiveLeaseCancellationStartedSessionCommit,
 } from "./actor-journal";
-import type { Variant } from "@purin-labs/type-utils";
-import { sha256Hex } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 export type CanonicalTextTurnTransitionError = {
   readonly code: "canonical_text_turn_transition_invalid";

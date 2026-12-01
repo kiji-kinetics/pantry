@@ -1,5 +1,5 @@
-import type { CaseContent, UserMessage } from "@purin-labs/contracts";
-import type { SourceProvenance } from "@purin-labs/commerce-contracts";
+import type { CaseContent, UserMessage } from "@kiji-kinetics/contracts";
+import type { SourceProvenance } from "@kiji-kinetics/commerce-contracts";
 
 export function recordMessageTypeChecks(
   message: UserMessage,

@@ -1,6 +1,6 @@
 # INT-01 — Integrations and connectors
 
-An Organisation in Purin Pantry connects outside services in two ways. A built-in
+An Organisation in Kiji Pantry connects outside services in two ways. A built-in
 provider, such as Gmail, Slack or Stripe, connects through OAuth (or Meta Embedded
 Signup) to the shared Pantry application of that provider. A custom connector connects
 the Organisation's own HTTPS JSON API or MCP server with an API key and a reviewed

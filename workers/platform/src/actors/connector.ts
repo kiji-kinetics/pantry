@@ -1,40 +1,40 @@
 import {
   actorMachineCensus,
   type MachineCensus,
-} from "@purin-labs/actor-runtime/actors/lifecycle/machine-census";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/machine-census";
 import { ACTOR_MACHINES } from "./actor-machines";
-import { readWarmActorSlots } from "@purin-labs/actor-runtime/actors/warm-actor-slots";
-import { invalidateEmailCaseContextCollectionProposals } from "@purin-labs/area-inbox/server/actors/email-case-context-collection-evidence";
-import type { Env } from "@purin-labs/kernel/env";
+import { readWarmActorSlots } from "@kiji-kinetics/actor-runtime/actors/warm-actor-slots";
+import { invalidateEmailCaseContextCollectionProposals } from "@kiji-kinetics/area-inbox/server/actors/email-case-context-collection-evidence";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   actorExecutionAdmissionOpen,
   closeActorExecutionAdmission,
-} from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   permissionDecisionDeliveryId,
   permissionNoticeDeliveryId,
-} from "@purin-labs/surface-slack/server/permission-request-notice";
+} from "@kiji-kinetics/surface-slack/server/permission-request-notice";
 import {
   advanceActorActivationSchema,
   pinnedActorDatabase,
   type ActorActivationSchemaAdvance,
   type ActorActivationSchemaAdvanceError,
-} from "@purin-labs/actor-runtime/actors/actor-activation";
-import { type ActorExportError } from "@purin-labs/actor-runtime/actors/actor-export";
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import { type ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import type {
   ActorActivationRequest,
   ActorFenceToken,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { ConnectorQuiescenceRpc } from "@purin-labs/actor-runtime/actors/placement-execution-quiescence";
-import type { SlackTurnConnectorRpc } from "@purin-labs/tool-handlers/actors/harness-follow-up";
-import type { ConnectorCaseWorkRecoveryRpc } from "@purin-labs/surface-webhooks/server/gateway/admin/actor-registry";
-import type { SlackConnectorRpc } from "@purin-labs/surface-slack/server/actors/slack-connector-rpc";
-import { CONNECTOR_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
-import { readEmailRuntime } from "@purin-labs/area-inbox/server/actors/connector-email";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { ConnectorQuiescenceRpc } from "@kiji-kinetics/actor-runtime/actors/placement-execution-quiescence";
+import type { SlackTurnConnectorRpc } from "@kiji-kinetics/tool-handlers/actors/harness-follow-up";
+import type { ConnectorCaseWorkRecoveryRpc } from "@kiji-kinetics/surface-webhooks/server/gateway/admin/actor-registry";
+import type { SlackConnectorRpc } from "@kiji-kinetics/surface-slack/server/actors/slack-connector-rpc";
+import { CONNECTOR_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
+import { readEmailRuntime } from "@kiji-kinetics/area-inbox/server/actors/connector-email";
 import {
   parseConnectorCaseWorkRecoveryRequest,
   parseConnectorCaseWorkRequest,
-} from "@purin-labs/conversation/actors/connector-case-work";
+} from "@kiji-kinetics/conversation/actors/connector-case-work";
 import {
   acceptCaseWorkTransaction,
   acceptSlackFollowUpTransaction,
@@ -51,57 +51,57 @@ import {
   type SlackFollowUpAcceptance,
   type SlackPermissionParked,
   type SlackSideCaseParked,
-} from "@purin-labs/surface-slack/server/actors/connector-slack-case-work";
+} from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
 import {
   parseConnectorSlackIngressRequest,
   type ConnectorSlackIngressOutcome,
-} from "@purin-labs/surface-slack/server/actors/connector-slack-ingress";
+} from "@kiji-kinetics/surface-slack/server/actors/connector-slack-ingress";
 import {
   parseSlackSideCaseProposalPost,
   parseSlackSideCaseStartRequest,
   postSlackSideCaseProposal,
   type SlackSideCaseStartOutcome,
-} from "@purin-labs/surface-slack/server/actors/connector-side-case";
-import { buildAdmittedSlackCaseCommand } from "@purin-labs/surface-slack/server/case-command";
+} from "@kiji-kinetics/surface-slack/server/actors/connector-side-case";
+import { buildAdmittedSlackCaseCommand } from "@kiji-kinetics/surface-slack/server/case-command";
 import {
   authorizeSlackCaseIngressAtScope,
   startSlackCaseIngressRead,
-} from "@purin-labs/surface-slack/server/ingress-admission";
-import { reopenWithheldConnectorSlackDelivery } from "@purin-labs/surface-slack/server/actors/connector-slack-stream";
-import { deliverSlackPermissionNotice } from "@purin-labs/surface-slack/server/case-processing";
-import type { Result } from "@purin-labs/kernel/result";
-import { type PlacedActorExportSource } from "@purin-labs/actor-runtime/actors/lifecycle/placed-actor";
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
-import { inspectConnector } from "@purin-labs/conversation/actors/connector/delivery";
-import type { ConnectorChannels } from "@purin-labs/conversation/actors/connector/channel-adapter";
-import { SlackConnectorChannel } from "@purin-labs/surface-slack/server/actors/connector/slack-channel";
+} from "@kiji-kinetics/surface-slack/server/ingress-admission";
+import { reopenWithheldConnectorSlackDelivery } from "@kiji-kinetics/surface-slack/server/actors/connector-slack-stream";
+import { deliverSlackPermissionNotice } from "@kiji-kinetics/surface-slack/server/case-processing";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { type PlacedActorExportSource } from "@kiji-kinetics/actor-runtime/actors/lifecycle/placed-actor";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
+import { inspectConnector } from "@kiji-kinetics/conversation/actors/connector/delivery";
+import type { ConnectorChannels } from "@kiji-kinetics/conversation/actors/connector/channel-adapter";
+import { SlackConnectorChannel } from "@kiji-kinetics/surface-slack/server/actors/connector/slack-channel";
 import {
   ensureConnectorIdentity,
   parseDeliveryRequest,
-} from "@purin-labs/conversation/actors/connector/ingress-parsers";
+} from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
 import {
   invalid,
   scheduleAcceptedCaseWorkAlarm,
-} from "@purin-labs/conversation/actors/connector/support";
+} from "@kiji-kinetics/conversation/actors/connector/support";
 import {
   type ConnectorDeliveryResult,
   type ConnectorResult,
   type ConnectorSnapshot,
-} from "@purin-labs/conversation/actors/connector/types";
+} from "@kiji-kinetics/conversation/actors/connector/types";
 import {
   ConnectorEmail,
   type ConnectorEmailRpc,
-} from "@purin-labs/area-inbox/server/actors/connector/connector-email-actor";
-import type { CaseContextCollectionConnectorRpc } from "@purin-labs/area-inbox/server/actors/organisation/case-context-collection";
-import { ConnectorActorBase } from "@purin-labs/conversation/actors/connector/connector-actor-base";
+} from "@kiji-kinetics/area-inbox/server/actors/connector/connector-email-actor";
+import type { CaseContextCollectionConnectorRpc } from "@kiji-kinetics/area-inbox/server/actors/organisation/case-context-collection";
+import { ConnectorActorBase } from "@kiji-kinetics/conversation/actors/connector/connector-actor-base";
 import {
   ConnectorWhatsApp,
   type ConnectorWhatsAppRpc,
-} from "@purin-labs/area-inbox/server/actors/connector/connector-whatsapp-actor";
+} from "@kiji-kinetics/area-inbox/server/actors/connector/connector-whatsapp-actor";
 import {
   ConnectorEvals,
   type ConnectorEvalsRpc,
-} from "@purin-labs/area-brain/server/actors/connector/connector-evals";
+} from "@kiji-kinetics/area-brain/server/actors/connector/connector-evals";
 
 export class ConnectorDO
   extends ConnectorActorBase
@@ -486,7 +486,7 @@ export class ConnectorDO
   async advanceActivationSchema(
     input: ActorActivationSchemaAdvance,
   ): Promise<
-    import("@purin-labs/kernel/result").Result<
+    import("@kiji-kinetics/kernel/result").Result<
       { readonly kind: "advanced"; readonly stateVersion: number },
       ActorActivationSchemaAdvanceError
     >
@@ -939,7 +939,7 @@ export class ConnectorDO
   }
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     CONNECTOR: DurableObjectNamespace<ConnectorDO>;
   }

@@ -1,13 +1,13 @@
 import {
   parseDeviceGatewayEnrollRequest,
   type DeviceGatewayEnrollResponse,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   SNAPSHOT_BYTE_LIMIT,
   readPendingSnapshot,

@@ -2,7 +2,7 @@
 // plugin, a menu, a refund, a checkout profile, a webhook and the like. Such
 // an action has no commerce projection: the commerce system is its authority,
 // and the engine checks the revision that the approval signed.
-import type { CommerceActionRequest } from "@purin-labs/area-commerce-contract/server/action-requests";
+import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 
 const ENGINE_ACTION_KINDS = [
   "install_merchant_plugin",

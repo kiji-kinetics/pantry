@@ -2,7 +2,7 @@ import type {
   StorageHistoryView,
   StorageInterval,
   StorageUsage,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import type React from "react";
 import { seconds, type TaskSelection } from "./oven-logistics";
 

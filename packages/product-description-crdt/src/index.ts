@@ -5,7 +5,7 @@ import {
   type SharedDocResult,
   type TextInputRange,
   type TextPresenceSelection,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import {
   DESCRIPTION_LIMIT,
   UPDATE_LIMIT,
@@ -18,7 +18,7 @@ export {
   STATE_LIMIT,
   STATE_VECTOR_LIMIT,
 } from "./limits.ts";
-export { RelativeTextSelection as ProductDescriptionSelection } from "@purin-labs/collaboration";
+export { RelativeTextSelection as ProductDescriptionSelection } from "@kiji-kinetics/collaboration";
 
 export const PRODUCT_DESCRIPTION_SCHEMA = "product_description_crdt.v1";
 

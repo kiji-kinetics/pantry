@@ -11,7 +11,7 @@ import {
   type DraftCheckoutProfileSummary,
   type PublishedCheckoutProfileSummary,
 } from "./api";
-import type { CheckoutProfileMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/checkout-profiles/transport";
+import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
 import {
   initialCheckoutProfilesState,
   profileReadiness,
@@ -22,8 +22,8 @@ import {
   type ProfileDraft,
   type ReviewAction,
 } from "./model";
-import { assertNever, errorMessage } from "@purin-labs/std";
-import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
 type CheckoutProfilesDispatch = React.Dispatch<CheckoutProfilesAction>;
 

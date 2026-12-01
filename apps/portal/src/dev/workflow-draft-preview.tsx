@@ -2,10 +2,10 @@ import { createRoot } from "react-dom/client";
 import {
   controlMutation,
   type ControlMutationIntent,
-} from "@purin-labs/control/portal/control-client";
-import { LatteWorkspace } from "@purin-labs/area-kitchen/ui/features/production-run/latte/latte-physics-view";
-import { RecipeWorkspaceContext } from "@purin-labs/area-kitchen/ui/features/production-run/recipe-workspace";
-import "@purin-labs/surface-portal/ui/styles.css";
+} from "@kiji-kinetics/control/portal/control-client";
+import { LatteWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/production-run/latte/latte-physics-view";
+import { RecipeWorkspaceContext } from "@kiji-kinetics/area-kitchen/ui/features/production-run/recipe-workspace";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 
 // One recipe view against a Worker's control routes, for the Plan 84 browser
 // journey. `?organisation=<id>` picks the Organisation, and the browser's own

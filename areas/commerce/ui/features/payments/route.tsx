@@ -2,10 +2,10 @@ import React from "react";
 import type {
   PaymentStep as Payment,
   WaitingPayment,
-} from "@purin-labs/control-api";
-import { paymentMethodLabel } from "@purin-labs/control-api/portal/payment-accounts";
+} from "@kiji-kinetics/control-api";
+import { paymentMethodLabel } from "@kiji-kinetics/control-api/portal/payment-accounts";
 
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   nowIn,
   periodWords,
@@ -16,7 +16,7 @@ import {
   WorkRows,
   type PeriodWindow,
   type WorkListRow,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { PaymentLanes, type PaymentStep } from "./payment-lanes";
 import { readPayments } from "./requests";
 

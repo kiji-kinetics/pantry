@@ -2,8 +2,8 @@ import {
   parseVaultItemCommand,
   parseVaultItemCreate,
   parseVaultStoreCommand,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 import {
   commandVaultStoreItem,
@@ -15,15 +15,15 @@ import {
   moveVaultItems,
   readVaultStoreSummary,
   type VaultItemStoreError,
-} from "@purin-labs/authority/credential-vault/index";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { authorizeOrganisationRequest } from "../authorization";
 import { controlError, controlJson, readBoundedJsonRecord } from "../http";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * Settings → Vault (Plan 79): website logins and contact profiles, kept in

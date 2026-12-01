@@ -1,23 +1,23 @@
 import {
   resolveActiveCaseActorAtPlacement,
   resolveActiveConnectorActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { SlackConnectorActor } from "./actors/slack-connector-rpc";
-import type { CaseConnectorRpc } from "@purin-labs/conversation/actors/case/connector-rpc";
-import { restoreFlowBinding } from "@purin-labs/conversation/actors/case-walking-path";
+import type { CaseConnectorRpc } from "@kiji-kinetics/conversation/actors/case/connector-rpc";
+import { restoreFlowBinding } from "@kiji-kinetics/conversation/actors/case-walking-path";
 import {
   decideHeldOutputRequest,
   HELD_OUTPUT_REQUEST_LIFETIME_MS,
   listHeldOutputReconciliation,
   markHeldOutputRequestReleased,
   type HeldOutputRequest,
-} from "@purin-labs/authority/data/held-output-request";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, parseCaseId, parseConnectorId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { approvedOutputDecision } from "@purin-labs/authority/policy/information-flow/index";
-import { refreshSlackRequestAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/data/held-output-request";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, parseCaseId, parseConnectorId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { approvedOutputDecision } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { refreshSlackRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   heldEffectDecisionNoticeText,
   heldOutputEndNoticeText,

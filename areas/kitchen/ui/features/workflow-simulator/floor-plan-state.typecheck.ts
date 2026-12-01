@@ -1,8 +1,8 @@
-import type { ApplianceId, AppliancePose } from "@purin-labs/production-simulation/floor/appliance-catalogue";
-import type { ResolvedApplianceMove } from "@purin-labs/production-simulation/floor/collisions";
-import type { FloorPlanOpening } from "@purin-labs/production-simulation/floor/openings";
+import type { ApplianceId, AppliancePose } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
+import type { ResolvedApplianceMove } from "@kiji-kinetics/production-simulation/floor/collisions";
+import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import type { SceneGesture } from "./scene";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** Compile-only checks for invalid identities and mixed domain branches. */
 export function floorPlanTypeChecks(

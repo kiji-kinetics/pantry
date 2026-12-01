@@ -9,9 +9,9 @@ import {
   PASTRY_BENCH_VIEW_COMMANDS,
   newConversationId,
   type SurfaceObservationV2,
-} from "@purin-labs/control-api";
-import { createBakerySurfaceReceipt } from "@purin-labs/bakery-model/bakery-surface";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { createBakerySurfaceReceipt } from "@kiji-kinetics/bakery-model/bakery-surface";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   createConversation,

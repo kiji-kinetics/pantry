@@ -1,14 +1,14 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { installPantryCommerceApp } from "@purin-labs/area-commerce-contract/server/client";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { installPantryCommerceApp } from "@kiji-kinetics/area-commerce-contract/server/client";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CommerceClientError,
   CommerceDemoProfile,
   CommerceMerchantSnapshotV1,
-} from "@purin-labs/commerce-client";
-import type { CommerceSystemSyncStatus } from "@purin-labs/area-commerce-contract/server/system-readiness";
-import { readCommerceSystemSyncStatus } from "@purin-labs/area-commerce-contract/server/system-readiness";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
+import { readCommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 import {
   activateCommerceCapability,
   configureCommerceCapability,
@@ -25,13 +25,13 @@ import {
   type CommerceCapability,
   type CommerceCapabilityActivation,
 } from "../../../data/commerce-capability-activation";
-import { type OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+import { type OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   bindCommerceMerchant,
   ensureEntityPlaneCommerceMerchantBinding,
   parseCommerceBindingId,
   resolveOrganisationCommerceMerchantBinding,
-} from "@purin-labs/connections/data/commerce-merchant-binding";
+} from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   parseExpectedCommerceSystemRevision,
   resolveOrganisationCommerceSystem,
@@ -39,40 +39,40 @@ import {
   selectOrganisationCommerceSystem,
   type CommerceSystem,
   type CommerceSystemSelection,
-} from "@purin-labs/connections/data/organisation-commerce-system";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { commerceProvider } from "../../../commerce-providers";
 import {
   newRequestId,
   parseIntegrationAccountId,
   type OrganisationId,
   organisationIdUniquePart,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   admitUserMutation,
   controlMutationScope,
   parseMutationBoundary,
   replayControlMutation,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationJsonPost,
   authorizeOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import {
   ensureCreatedOrganisationActor,
   readOrganisationEnvironment,
-} from "@purin-labs/agent/control/organisation-runtime";
-import { assertNever, decodeBase64Url } from "@purin-labs/std";
+} from "@kiji-kinetics/agent/control/organisation-runtime";
+import { assertNever, decodeBase64Url } from "@kiji-kinetics/std";
 
 export async function handleCommerceSystem(
   request: Request,

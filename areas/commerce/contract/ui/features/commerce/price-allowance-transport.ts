@@ -1,10 +1,10 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   type OfferPriceAllowanceView,
   type PricedOffer,
   parseOfferPriceAllowanceView,
   parsePricedOffers,
-} from "@purin-labs/control-api/portal/price-allowance";
+} from "@kiji-kinetics/control-api/portal/price-allowance";
 
 export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 

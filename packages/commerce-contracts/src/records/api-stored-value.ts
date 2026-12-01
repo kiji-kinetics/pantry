@@ -8,7 +8,7 @@ import {
   PositiveInteger,
   contractRefusal,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import {
   boundedTextSchema,
   normalizedTextSchema,

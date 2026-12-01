@@ -1,7 +1,7 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { ActionLedgerEntry } from "@purin-labs/authority/actors/action-ledger";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { ActionLedgerEntry } from "@kiji-kinetics/authority/actors/action-ledger";
 import { resolveCustomConnectorWritePreview } from ".";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 
 export function customActionMatchesConnector(
   entry: ActionLedgerEntry,

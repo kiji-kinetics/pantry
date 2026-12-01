@@ -3,10 +3,10 @@ import {
   OpenObject,
   parseContract,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type StaticDecode } from "typebox";
 import { Value } from "typebox/value";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 import { invalidShape, queryRefusal } from "./query-parts.ts";
 import {

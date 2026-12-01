@@ -1,13 +1,13 @@
 import {
   parseProcedureAssumptions,
   scenarioAssumptionFields,
-} from "@purin-labs/bakery-model/bakery-procedure";
+} from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
   parseSettings,
   type SettingsField,
   type SettingsResult,
-} from "@purin-labs/bakery-model/bakery";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/bakery-model/bakery";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   normalRun,
   procedureShift,

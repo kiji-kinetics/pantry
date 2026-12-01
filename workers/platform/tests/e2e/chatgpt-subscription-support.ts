@@ -3,25 +3,25 @@ import { zstdDecompressSync } from "node:zlib";
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
-import { encodeBase64Url, isRecord } from "@purin-labs/std";
+import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
 
 import {
   completeOrganisationChatGptSignIn,
   readOrganisationCodexConnection,
   startOrganisationCodexAuthorization,
-} from "@purin-labs/agent/models/codex-connection";
+} from "@kiji-kinetics/agent/models/codex-connection";
 import {
   parseModelApiKey,
   storeOrganisationModelCredential,
   type ModelKeyProvider,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   readOrganisationInferenceSelection,
   selectOrganisationInferenceSelection,
   type OrganisationInferenceSelection,
-} from "@purin-labs/agent/data/organisation-inference-selection";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/agent/data/organisation-inference-selection";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   ORGANISATION_ID,
   SLACK_ACTOR_USER_ID,

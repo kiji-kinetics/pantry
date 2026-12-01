@@ -2,22 +2,22 @@
 // freezes the payment, the amount and how it spreads over the order, so that
 // an approval signs exact money. Commerce refuses the refund if the order
 // changed after the proposal, or if the amount is more than it can return.
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   CommerceAdminClient,
   CommerceCommandInput,
   CommerceOrderV1,
   CommercePaymentV1,
   RefundCommerceOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import type { Result } from "@purin-labs/kernel/result";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   OrderRefundAction,
   OrderRefundLine,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 
 const ORDER_REFUND_VERB = "commerce.order.refund";
 /** The record of a refund that the provider made: it moves no money. */
@@ -320,7 +320,7 @@ export async function orderRefundPolicyId(
     return configuration.value.afterSalePolicy.refundPolicyId;
   }
   throw new OrderRefundRequestError(
-    "This order has no refund policy that Purin Pantry can read. A person must refund it from the order in the Portal.",
+    "This order has no refund policy that Kiji Pantry can read. A person must refund it from the order in the Portal.",
   );
 }
 

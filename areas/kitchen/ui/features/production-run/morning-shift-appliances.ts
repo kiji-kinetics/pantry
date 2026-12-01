@@ -2,14 +2,14 @@ import type {
   CompiledScenario,
   LogisticsView,
   TaskView,
-} from "@purin-labs/production-simulation";
-import { recipeApplianceTask } from "@purin-labs/production-simulation/recipes/bakery/appliance-task-table";
-import type { RecipeApplianceTaskBinding } from "@purin-labs/production-simulation/recipes/bakery/appliance-execution";
+} from "@kiji-kinetics/production-simulation";
+import { recipeApplianceTask } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-task-table";
+import type { RecipeApplianceTaskBinding } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
 import {
   buildScenarioTaskLookup,
   taskDescriptorFromView,
 } from "./recipe-appliance-report";
-import type { OvenLiveFrame } from "@purin-labs/production-simulation/runs/oven-live-physics";
+import type { OvenLiveFrame } from "@kiji-kinetics/production-simulation/runs/oven-live-physics";
 import {
   appendBeverageCobotCells,
   computeCobotKinematicsAndDynamics,

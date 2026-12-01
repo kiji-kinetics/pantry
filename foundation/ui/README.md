@@ -76,7 +76,12 @@ wait in a view.
   label="Bakes views"
   tabs={[
     { id: "bake", label: "Bake", selected: true, select: openBake },
-    { id: "levels", label: "Stock levels", selected: false, select: openLevels },
+    {
+      id: "levels",
+      label: "Stock levels",
+      selected: false,
+      select: openLevels,
+    },
   ]}
 />
 ```
@@ -110,7 +115,7 @@ const LOCATIONS = [
       ))}
     </Select.Popup>
   </Select.Root>
-</label>
+</label>;
 ```
 
 - Pass `items` to `Select.Root`. Without it, `Select.Value` shows the raw
@@ -205,9 +210,9 @@ action that reads its record from the button.
 ```tsx
 <ConfirmInPlace
   label="Remove this Stripe account…"
-  question="Remove Purin Café?"
-  consequence="Purin Pantry stops using it at once and deletes its access."
-  confirmLabel="Remove Purin Café"
+  question="Remove Kiji Café?"
+  consequence="Kiji Pantry stops using it at once and deletes its access."
+  confirmLabel="Remove Kiji Café"
   busy={busy}
   onConfirm={removeAccount}
   data={{ "account-id": account.integrationAccountId }}
@@ -268,12 +273,14 @@ null and the shell draws its own bar.
 
 ```tsx
 const chrome = useCanvasChrome();
-{chrome === null ? null : (
-  <>
-    <CanvasMenu className="my-page-menu" chrome={chrome} label="Simulator" />
-    <CanvasConsole className="my-page-console" chrome={chrome} />
-  </>
-)}
+{
+  chrome === null ? null : (
+    <>
+      <CanvasMenu className="my-page-menu" chrome={chrome} label="Simulator" />
+      <CanvasConsole className="my-page-console" chrome={chrome} />
+    </>
+  );
+}
 ```
 
 ### Side drawer
@@ -303,7 +310,7 @@ second action in a row: open the page of the work instead.
 
 ### Charts
 
-`@purin-labs/ui/charts` holds the charts of the Portal, drawn with
+`@kiji-kinetics/ui/charts` holds the charts of the Portal, drawn with
 [visx](https://visx.airbnb.tech/). Import them from that entry, not from the
 index, so that a page with no chart loads no chart code. A chart takes numbers
 that the page calculated and reads nothing.
@@ -695,32 +702,31 @@ changed, so a save cannot replace the newer body.
 each one in the timeline at the time of its draft. The chat preview shows both
 at `/chat-preview.html?scenario=drafts&conversation=conv_00000000-0000-0000-0000-000000000001`.
 
-### Purin mark
+### Kiji mark
 
-`PurinMark` and `PurinIcon` draw the Purin cat mark as inline SVG: a cat that
-looks at a custard pudding. `PurinMark` has a transparent ground and a dark
-cat, so it belongs on a light surface. `PurinIcon` puts the mark on its cream
+`KijiMark` and `KijiIcon` draw the Kiji cat mark as inline SVG: a cat that
+looks at you, with no pudding since Plan 100 (N4). `KijiMark` has a transparent ground and a dark
+cat, so it belongs on a light surface. `KijiIcon` puts the mark on its cream
 tile, so it reads on a light surface and on a dark surface.
 
 ```tsx
-<PurinIcon size={32} label="Purin" />
-<PurinMark animated className="welcome-mark" />
+<KijiIcon size={32} label="Kiji" />
+<KijiMark animated className="welcome-mark" />
 ```
 
-- `animated` makes the cat sway, the pudding jiggle and the ears flick, one
-  then the other. The less-motion setting of the device stops the motion.
+- `animated` makes the cat sway and the ears flick, one then the other. The less-motion setting of the device stops the motion.
 - `label` gives the accessible name. Without it, the mark is decoration.
 - `size` sets the width and the height in pixels. Without it, CSS sets them.
 
-`purin-mark-paths.ts` and `purin-mark.css` are generated. To change the
-curves, the colours or the motion, edit `scripts/brand/build-purin-logo.mjs`
-and run it. [The Purin logo folder](../../docs/brand/purin-logo/README.md)
-holds the SVG files and the icon pack.
+`kiji-mark-paths.ts` and `kiji-mark.css` are generated. To change the
+curves, the colours or the motion, edit `scripts/brand/build-kiji-logo.mjs`
+and run it. `docs/brand/kiji-mark` holds the SVG files and the icon pack of the cat alone;
+[the older folder](../../docs/brand/purin-logo/README.md) holds the cat with the pudding.
 
 `PantryMark` is the Portal brand: the sidebar, the sign-in page, the policy
-pages and the avatar of the agent. It shows `PurinMark` on the light theme and
-`PurinIcon` on the dark theme. `tone="mono"` draws the one-colour cat of
-`docs/brand/purin-logo/purin-mark-mono.svg` in the text colour; the sidebar
+pages and the avatar of the agent. It shows `KijiMark` on the light theme and
+`KijiIcon` on the dark theme. `tone="mono"` draws the one-colour cat of
+`docs/brand/kiji-mark/kiji-mark-mono.svg` in the text colour; the sidebar
 uses it. A caller's class sets its size; without one, it fills its box.
 
 ### Identity tiles
@@ -992,8 +998,12 @@ const advance = useMutation(
   reload,
 );
 const state = advance.state(entry.fulfillmentId);
-<Button disabled={state.kind === "running"}
-  onClick={() => void advance.run(entry.fulfillmentId, "ready")}>Ready</Button>;
+<Button
+  disabled={state.kind === "running"}
+  onClick={() => void advance.run(entry.fulfillmentId, "ready")}
+>
+  Ready
+</Button>;
 ```
 
 The Organisation settings keep their writes in the `MutationLedger` of the

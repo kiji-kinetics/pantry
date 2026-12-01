@@ -3,11 +3,11 @@ import { fixtureDatabase } from "./organisation-database";
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { listPlacementActorRegistryEntries } from "@purin-labs/actor-runtime/actors/actor-registry";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { SLACK_PERMISSION_RESUME_TEXT } from "@purin-labs/surface-slack/server/actors/connector-slack-case-work";
+import { listPlacementActorRegistryEntries } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { SLACK_PERMISSION_RESUME_TEXT } from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
 import {
   createGrant,
   enableCapability,

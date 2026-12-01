@@ -1,30 +1,30 @@
-import { readCafeVariantPhotos } from "@purin-labs/area-cafe-contract/server/menu-publication";
-import { isOrderQueueAction } from "@purin-labs/control-api";
+import { readCafeVariantPhotos } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { isOrderQueueAction } from "@kiji-kinetics/control-api";
 
 import { signalShopScreens } from "../../menu-screen-signal";
 import {
   advanceOrderQueueEntry,
   presentOrderQueueEntry,
-} from "@purin-labs/area-cafe-contract/server/order-queue-commands";
+} from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import {
   authorizeOrderQueueSocketRequest,
   type OrderQueueSocketRoute,
 } from "../admission/order-queue";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Env } from "@purin-labs/kernel/env";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeMerchantRead,
   resolveMerchantControlContext,
-} from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The staff order queue on the page (Plan 40B phase 3). */
 export type OrderQueueControlRoute =

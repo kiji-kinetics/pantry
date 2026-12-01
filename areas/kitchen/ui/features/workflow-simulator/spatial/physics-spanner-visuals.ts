@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { PhysicsGeometry } from "@purin-labs/bakery-model/bakery-physics";
+import type { PhysicsGeometry } from "@kiji-kinetics/bakery-model/bakery-physics";
 
 type PoseSetter = (
   object: THREE.Object3D,

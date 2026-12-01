@@ -4,16 +4,16 @@ import {
   type MenuScreenFeed,
   type MenuScreenPairing,
   type MenuScreenPairingState,
-} from "@purin-labs/cafe-control-api";
-import { type MenuScreenPickup } from "@purin-labs/control-api";
-import { encodeBase64Url, sha256Hex } from "@purin-labs/std";
-import { CommerceStorefrontClient } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/cafe-control-api";
+import { type MenuScreenPickup } from "@kiji-kinetics/control-api";
+import { encodeBase64Url, sha256Hex } from "@kiji-kinetics/std";
+import { CommerceStorefrontClient } from "@kiji-kinetics/commerce-client";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type {
   MenuBoardCommandReply,
   MenuBoardOrganisationActor,
-} from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import {
   menuScreenSocketToken,
   parseMenuScreenToken,
@@ -23,18 +23,18 @@ import {
   CAFE_STOREFRONT_ID,
   orderPageUrl,
 } from "./commerce-menu-publication";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
-import { resolveOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { readCafeImageContent } from "@purin-labs/area-cafe-contract/server/media";
-import type { CafeShop } from "@purin-labs/area-cafe-contract/server/cafe-services";
-import type { Env } from "@purin-labs/kernel/env";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { readCafeImageContent } from "@kiji-kinetics/area-cafe-contract/server/media";
+import type { CafeShop } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   countOpenScreenPairings,
   deleteCollectedScreenPairing,

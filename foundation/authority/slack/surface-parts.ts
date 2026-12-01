@@ -1,4 +1,4 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   RequestableCapability,
   RequestableEntityTypeRead,
@@ -8,12 +8,12 @@ import type {
   HeldOutputReason,
   HeldOutputRequest,
 } from "../data/held-output-request";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { FlowLabel } from "../policy/information-flow";
-import { definePort } from "@purin-labs/kernel/port";
+import { definePort } from "@kiji-kinetics/kernel/port";
 
 /**
  * Slack's answer about one conversation. `memberIds` is null for a public

@@ -1,11 +1,11 @@
-import { runFileContextReconciliation } from "@purin-labs/agent/context/files/reconciliation";
+import { runFileContextReconciliation } from "@kiji-kinetics/agent/context/files/reconciliation";
 import { fixtureDatabase } from "./organisation-database";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { env, exports } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { network } from "./network";
 import {
   installSlackActorFixture,
@@ -18,29 +18,29 @@ import {
 import {
   parseSessionId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   requireActiveOrganisationActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   applyFileProjectionCommand,
   createFileProjectionCommand,
   replaceFileGrantAdmissions,
-} from "@purin-labs/agent/context/files/index";
+} from "@kiji-kinetics/agent/context/files/index";
 import {
   initializeFileGrantSync,
   claimFileGrantReconciliation,
@@ -52,13 +52,13 @@ import {
   reserveFileExtractionBudget,
   scheduleFileReconciliationHint,
   upsertFileResourceSource,
-} from "@purin-labs/agent/context/files/persistence";
+} from "@kiji-kinetics/agent/context/files/persistence";
 import type {
   FileProjectionSourceReader,
   FileProjectionMetadata,
-} from "@purin-labs/agent/context/files/projection";
-import type { CanonicalFileReference } from "@purin-labs/agent/context/files/tools";
-import { encodeContextVisibility } from "@purin-labs/authority/authorization/access-grants/visibility";
+} from "@kiji-kinetics/agent/context/files/projection";
+import type { CanonicalFileReference } from "@kiji-kinetics/agent/context/files/tools";
+import { encodeContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/visibility";
 
 const TOKEN = "file-session-origin-fixture-token";
 const REFRESHED_TOKEN = "file-session-origin-refreshed-token";

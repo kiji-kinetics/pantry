@@ -4,21 +4,21 @@ import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect } from "vitest";
 import type { HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
-import { CommerceAdminClient } from "@purin-labs/commerce-client";
-import type { CommerceProjection } from "@purin-labs/commerce-contracts";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { isRecord } from "@kiji-kinetics/std";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import { APPROVAL_GRANT_COOKIE } from "@purin-labs/control/worker/authorization";
+import { APPROVAL_GRANT_COOKIE } from "@kiji-kinetics/control/worker/authorization";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { requireUserId } from "../test-ids";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import {
   ORGANISATION_ID,

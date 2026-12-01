@@ -2,8 +2,8 @@ import React from "react";
 import {
   createCheckout,
   type CheckoutResult,
-} from "@purin-labs/checkout/client";
-import { CheckoutHost } from "@purin-labs/checkout/react";
+} from "@kiji-kinetics/checkout/client";
+import { CheckoutHost } from "@kiji-kinetics/checkout/react";
 import type { CafeLanguage } from "./checkout-errors.ts";
 import { SquareCardPayment } from "./square-card.tsx";
 import type {
@@ -58,7 +58,7 @@ type PaymentViewProps = Readonly<{
   onEdit: () => void;
 }>;
 
-/** The payment step: the payment frame of Purin, or Square's card. */
+/** The payment step: the payment frame of Kiji, or Square's card. */
 export class PaymentView extends React.Component<
   PaymentViewProps,
   Readonly<{ pending: boolean }>

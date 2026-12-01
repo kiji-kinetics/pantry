@@ -81,7 +81,7 @@ import type { CommerceMutationReceiptSignature as GeneratedCommerceMutationRecei
 import type { CommerceMutationReceiptSigner as GeneratedCommerceMutationReceiptSigner } from "./entity-plane-receipts.ts";
 import type { CommerceMutationReceiptV1 as GeneratedCommerceMutationReceiptV1 } from "./entity-plane-receipts.ts";
 import type { CommerceEntityPlaneError as GeneratedCommerceEntityPlaneError } from "./entity-plane-results.ts";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 
 export type { CommerceEntityRef } from "./entity-reference.ts";
 export type { SystemCommerceEntityRef } from "./entity-reference.ts";

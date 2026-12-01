@@ -8,48 +8,48 @@ import {
   parseConversationId,
   type ConversationId,
   type UserId,
-} from "@purin-labs/control-api";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId } from "@purin-labs/kernel/ids";
-import { resolveOrganisationModelRoute } from "@purin-labs/agent/models/route";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { prepareProjectSnapshot } from "@purin-labs/conversation/projects/context";
+} from "@kiji-kinetics/control-api";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ControlSessionId } from "@kiji-kinetics/kernel/ids";
+import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { prepareProjectSnapshot } from "@kiji-kinetics/conversation/projects/context";
 import { admitTurn } from "./turn/admission";
 import { scheduleConversationExecution } from "./application";
-import { selectStoredConversationModel } from "@purin-labs/conversation/chat/turn/model";
+import { selectStoredConversationModel } from "@kiji-kinetics/conversation/chat/turn/model";
 import type {
   ChatCommand,
   Conversation,
-} from "@purin-labs/conversation/chat/conversation";
-import { initialConversationCaseIdentity } from "@purin-labs/conversation/chat/conversation-actor-identity";
-import { ForkHistoryAccessError } from "@purin-labs/conversation/chat/forks";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import { initialConversationCaseIdentity } from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
+import { ForkHistoryAccessError } from "@kiji-kinetics/conversation/chat/forks";
 import {
   bindAdmittedProjectContext,
   bindConversationProjectSnapshot,
   projectSnapshotFromParts,
   storedProjectPlacement,
-} from "@purin-labs/conversation/chat/project-context-binding";
+} from "@kiji-kinetics/conversation/chat/project-context-binding";
 import {
   continuesOwnClaim,
   sideCasePhase,
   writeSideCaseTransition,
-} from "@purin-labs/conversation/chat/side-case-transition";
+} from "@kiji-kinetics/conversation/chat/side-case-transition";
 import {
   authorizeSideCaseAccess,
   readSideCaseProposal,
   type SideCaseProposal,
-} from "@purin-labs/conversation/chat/side-cases";
-import { signalChat } from "@purin-labs/conversation/chat/signals";
+} from "@kiji-kinetics/conversation/chat/side-cases";
+import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
 import {
   readConversation,
   saveConversation,
   type ConversationScope,
   type StoredConversation,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 
 type SideCaseStartResult =
   | Readonly<{

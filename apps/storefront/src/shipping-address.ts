@@ -7,8 +7,8 @@ import {
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
   type CommerceBuyerShippingAddressV1,
-} from "@purin-labs/commerce-client";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   BuyerContactDraft,
   BuyerContactPolicy,

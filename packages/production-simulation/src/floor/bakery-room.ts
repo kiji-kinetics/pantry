@@ -1,7 +1,7 @@
 import {
   BAKERY_FLOOR_PLAN_ORDER,
   type BakeryFloorPlanId,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 
 export { BAKERY_FLOOR_PLAN_ORDER, type BakeryFloorPlanId };
 

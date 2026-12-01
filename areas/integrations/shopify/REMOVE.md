@@ -1,6 +1,6 @@
 # How to remove Shopify
 
-Shopify is a connection of Purin Pantry. All its Platform code is in this folder
+Shopify is a connection of Kiji Pantry. All its Platform code is in this folder
 (Refactor 17, step A2.5). This file lists what to delete with the folder, so that a
 removal is one piece of work with a known end.
 
@@ -107,7 +107,7 @@ type check then shows the pages that still handle it.
 
 ## 8. The package, the map and the lints
 
-This folder is a part of the package `@purin-labs/area-integrations` (Refactor 17,
+This folder is a part of the package `@kiji-kinetics/area-integrations` (Refactor 17,
 Stage B). Remove its lines outside the folder:
 
 - the export entry `./shopify/*` in `areas/integrations/package.json`;

@@ -15,12 +15,12 @@ import { http } from "msw";
 import {
   encodeMailboxSetupAgentChoice,
   mailboxModelConsentRequest,
-} from "@purin-labs/control-api";
-import { parseMailAgentState } from "@purin-labs/control-api/portal/mail-agent";
-import { isRecord } from "@purin-labs/std";
-import { PI_PLATFORM_EMBEDDED_HARNESS_ADAPTERS } from "@purin-labs/agent/actors/pi-embedded-adapter";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
-import { setUpMailbox } from "@purin-labs/area-inbox/ui/features/mail-setup/turn-on";
+} from "@kiji-kinetics/control-api";
+import { parseMailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
+import { isRecord } from "@kiji-kinetics/std";
+import { PI_PLATFORM_EMBEDDED_HARNESS_ADAPTERS } from "@kiji-kinetics/agent/actors/pi-embedded-adapter";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 import { installMemoryFixture, type Member } from "./memory-support";
 import { network } from "./network";

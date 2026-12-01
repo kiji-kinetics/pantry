@@ -4,7 +4,7 @@
  * pairing and "Stop taking payments" work without a Worker. Choices:
  *   &scenario=empty     no counter yet
  *   &scenario=sandbox   development: Square Sandbox test devices
- *   &scenario=blocked   no Purin Checkout
+ *   &scenario=blocked   no Kiji Checkout
  *   &scenario=locations two Square locations, so the drawer asks for one
  *   &pairing=expired    a pairing code runs out at its first check
  */
@@ -53,7 +53,7 @@ const counters: PreviewCounter[] =
 const SQUARE_LOCATIONS = [
   {
     providerLocationId: "square_location_tokyo",
-    displayName: "Kissa Purin Tokyo",
+    displayName: "Kissa Kiji Tokyo",
     country: "JP",
     currency: "JPY",
   },
@@ -61,7 +61,7 @@ const SQUARE_LOCATIONS = [
     ? [
         {
           providerLocationId: "square_location_kyoto",
-          displayName: "Kissa Purin Kyoto",
+          displayName: "Kissa Kiji Kyoto",
           country: "JP",
           currency: "JPY",
         },
@@ -214,7 +214,7 @@ function configuration(): unknown {
       {
         integrationAccountId: "integration_square",
         providerAccountId: "square_merchant",
-        displayName: "Kissa Purin",
+        displayName: "Kissa Kiji",
         locations: SQUARE_LOCATIONS,
       },
     ],

@@ -9,7 +9,7 @@ import {
   Minus,
   X,
 } from "lucide-react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   cancelDialog,
   closeDialog,
@@ -36,7 +36,7 @@ import {
   type PromptToastView,
 } from "./prompt-toast";
 import "./permission-request.css";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type PermissionRequestParty = {
   readonly name: string;

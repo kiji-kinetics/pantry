@@ -14,7 +14,7 @@ import {
   type CostFormulaRowContext,
   type CostScenarioAssumptions,
   type CostsOverview,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   productCogsCellKey,
   productDailyCellKey,
@@ -25,7 +25,7 @@ import {
   productUnitNetSelectionKey,
   productWasteCellKey,
   type CostsSheetCellChange,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import {
   changesForDailyUnits,
   changesForProductCogsMinor,

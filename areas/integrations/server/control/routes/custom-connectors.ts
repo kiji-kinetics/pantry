@@ -1,9 +1,9 @@
-import type { DecidePendingDecision } from "@purin-labs/control/worker/decide-pending-decision";
-import type { Env } from "@purin-labs/kernel/env";
+import type { DecidePendingDecision } from "@kiji-kinetics/control/worker/decide-pending-decision";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { parseCustomConnectorRevision } from "../../custom-connectors";
-import { controlError } from "@purin-labs/control/worker/http";
-import { decodeSegment as decode, matchPath as match } from "@purin-labs/control/worker/path-match";
-import { assertNever } from "@purin-labs/std";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import { decodeSegment as decode, matchPath as match } from "@kiji-kinetics/control/worker/path-match";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   handleConnectorLifecycle,
   handleCreate,

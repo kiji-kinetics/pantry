@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
@@ -10,39 +10,39 @@ import {
   completeOnboardingActivation,
   failOnboardingActivation,
   type ActivationContext,
-} from "@purin-labs/area-organisation/server/data/activation";
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/area-organisation/server/data/activation";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   newControlMutationIdentity,
   readControlMutationReplay,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   armOnboardingActivationAcceptanceFault,
   consumeOnboardingActivationAcceptanceFault,
   inspectOnboardingActivationAcceptanceFault,
   type OnboardingActivationAcceptanceFaultStorage,
-} from "@purin-labs/area-organisation/server/contract/onboarding-activation-acceptance-fault";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/area-organisation/server/contract/onboarding-activation-acceptance-fault";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   evaluateAndStoreReadiness,
   ensureCurrentReadiness,
   loadSetupSelection,
   readCurrentReadiness,
   selectSetupTemplates,
-} from "@purin-labs/area-organisation/server/data/onboarding";
-import { buildOnboardingProjection } from "@purin-labs/area-organisation/server/data/onboarding-projection";
-import { readMerchantSupportDiagnostics } from "@purin-labs/area-organisation/server/data/onboarding-support";
+} from "@kiji-kinetics/area-organisation/server/data/onboarding";
+import { buildOnboardingProjection } from "@kiji-kinetics/area-organisation/server/data/onboarding-projection";
+import { readMerchantSupportDiagnostics } from "@kiji-kinetics/area-organisation/server/data/onboarding-support";
 import {
   recordProviderStartFailure,
-} from "@purin-labs/area-organisation-contract/server/provider-support-references";
+} from "@kiji-kinetics/area-organisation-contract/server/provider-support-references";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { createMigratedDatabase } from "./sqlite-d1";
 import { requireWorkspaceId, requireChannelId } from "./test-ids";
-import { resolveActiveOrganisationPlacementRecord } from "@purin-labs/tenancy/data/organisation-placement";
-import type { LifecycleFence } from "@purin-labs/tenancy/data/organisation-lifecycle-moves";
+import { resolveActiveOrganisationPlacementRecord } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import type { LifecycleFence } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-moves";
 
 /** The placement that the Organisation Actor admits an activation under. */
 async function activationFence(
@@ -587,7 +587,7 @@ describe("onboarding activation", () => {
     });
   });
 
-  it("activates a fresh Purin Checkout organisation with Slack and no external commerce account", async () => {
+  it("activates a fresh Kiji Checkout organisation with Slack and no external commerce account", async () => {
     const db = createMigratedDatabase();
     const owner = await upsertUser({
       db,
@@ -595,7 +595,7 @@ describe("onboarding activation", () => {
         issuer: "https://accounts.google.com",
         subject: "builtin-commerce-owner",
         email: "builtin-commerce@example.com",
-        displayName: "Purin Checkout Owner",
+        displayName: "Kiji Checkout Owner",
         emailVerified: true,
       },
       now: NOW,
@@ -607,7 +607,7 @@ describe("onboarding activation", () => {
           TEST_ORGANISATION_PLACEMENT_PROFILE,
       },
       owner,
-      organisationName: "Purin Checkout Cafe",
+      organisationName: "Kiji Checkout Cafe",
       environment: "development",
       mutation: organisationBootstrapMutation(owner, NOW),
       placement: TEST_INITIAL_ORGANISATION_PLACEMENT,
@@ -631,7 +631,7 @@ describe("onboarding activation", () => {
       ),
     });
     if (!started.ok || started.value.kind !== "run") {
-      throw new Error("Purin Checkout activation did not start");
+      throw new Error("Kiji Checkout activation did not start");
     }
     await checkpointActivationStep({
       db,
@@ -1736,7 +1736,7 @@ async function readPantryCommerceActivationEvidence(
       slackAccounts: number;
     }>();
   if (row === null)
-    throw new Error("Purin Checkout activation evidence is missing");
+    throw new Error("Kiji Checkout activation evidence is missing");
   return row;
 }
 

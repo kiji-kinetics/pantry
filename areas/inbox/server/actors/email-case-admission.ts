@@ -1,16 +1,16 @@
-import { ensureCaseProject } from "@purin-labs/conversation/projects/case-project";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import type { Env } from "@purin-labs/kernel/env";
+import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { buildAgentMailboxAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Result } from "@purin-labs/kernel/result";
-import { ensureOrganisationDefaultWorkspace } from "@purin-labs/agent/data/organisation-workspace";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { buildAgentMailboxAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * System-origin email Case admission. One Gmail thread maps to one stable

@@ -2,22 +2,22 @@ import interrupted from "../../../../assets/bakery-mujoco/combined-bakery/rust-e
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { http } from "msw";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import { parseRunSnapshot } from "@purin-labs/bakery-model/bakery-run-snapshot";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import { network } from "./network";
 import { openRouterText } from "./slack-journey-support";
 import { commerceHeaders } from "./commerce-support";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { bakeryRunSnapshotPrefix } from "@purin-labs/area-kitchen/server/bakery/saved-runs";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { bakeryRunSnapshotPrefix } from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 export type RegionalCanvas = Readonly<{
   url: string;

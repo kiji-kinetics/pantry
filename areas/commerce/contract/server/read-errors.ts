@@ -1,11 +1,11 @@
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { RequestableEntityTypeRead } from "@purin-labs/authority/authorization/requestable-capabilities";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { RequestableEntityTypeRead } from "@kiji-kinetics/authority/authorization/requestable-capabilities";
 import type {
   CommerceCursorMismatchReason,
   CommerceEntityPlaneError,
   CommerceQueryPlanErrorCapability,
   CommerceReadWatermark,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 /** Why a source of the commerce graph (the engine or the blotter) failed. */
 export type CommerceGraphSourceError = Readonly<{

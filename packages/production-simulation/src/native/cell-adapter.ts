@@ -3,9 +3,9 @@ import {
   isNonNegativeInteger,
   isRecord,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { normalizeQuantity } from "../quantity.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   AdvanceResult,
   ExecutionAdapter,

@@ -3,24 +3,24 @@ import { fixtureDatabase } from "./organisation-database";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   listPlacementActorRegistryEntries,
   type ActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import {
   resumeActorRelocation,
   startActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import { SessionDO } from "../../src/actors/agent-session";
-import { listHarnessCheckpointObjectKeys } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import { freezeOrganisationPlacementMove } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { listHarnessCheckpointObjectKeys } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import { freezeOrganisationPlacementMove } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   parseOrganisationPlacementMoveTarget,
   readOrganisationPlacementMove,
-} from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
 import { network } from "./network";
 import {
   ORGANISATION_ID,

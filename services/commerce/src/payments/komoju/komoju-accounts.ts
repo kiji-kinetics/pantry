@@ -4,14 +4,14 @@
 // webhook secret sealed with the merchant key of the customer vault, opens
 // them only for a KOMOJU call or a webhook check, and never puts them in an
 // answer, a log or an error.
-import type { CommerceKomojuPaymentAccountV1 } from "@purin-labs/commerce-contracts/records/api-admin";
+import type { CommerceKomojuPaymentAccountV1 } from "@kiji-kinetics/commerce-contracts/records/api-admin";
 import {
   readPaymentMethods,
   type CommercePaymentMethodV1,
   type OnlinePaymentBinding,
-} from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 import { merchantExists, type CommerceDatabase } from "../../database.ts";
 import type { CustomerVault } from "../../plugins/customers/index.ts";

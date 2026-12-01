@@ -4,8 +4,8 @@ import {
   parsePhysicsRequest,
   parsePhysicsCyclePlan,
   parsePhysicsRackPlan,
-} from "@purin-labs/bakery-model/bakery-physics";
-import { MAX_RUN_FILE_BYTES } from "@purin-labs/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import { MAX_RUN_FILE_BYTES } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
   compileWorkcellInput,
   compileCycleInput,
@@ -23,8 +23,8 @@ import {
   type WorkcellEvidence,
   type LoadingEvidence,
 } from "./workcell-attempt.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 const validated: unique symbol = Symbol("validated workcell experiment");
 export const MAX_EXPERIMENT_BYTES = MAX_RUN_FILE_BYTES;

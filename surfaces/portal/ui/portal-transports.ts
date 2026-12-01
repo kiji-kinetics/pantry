@@ -1,25 +1,25 @@
-import type { MailboxSetupPlan } from "@purin-labs/control-api";
+import type { MailboxSetupPlan } from "@kiji-kinetics/control-api";
 import {
   controlRead,
   controlSignal,
   controlMutation,
-} from "@purin-labs/control/portal/control-client";
-import type { BrainTransport } from "@purin-labs/area-brain-contract/ui/features/brain/api";
-import { readMailboxSetup } from "@purin-labs/area-inbox/ui/features/mail-setup/run";
-import type { OrganisationActions } from "@purin-labs/area-organisation-contract/ui/pages/organisations";
-import type { ProductDescriptionActionTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/description-draft/action";
+} from "@kiji-kinetics/control/portal/control-client";
+import type { BrainTransport } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
+import { readMailboxSetup } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/run";
+import type { OrganisationActions } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
+import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
 import type {
   IntegrationsRouteTransport,
   WhatsAppRouteTransport,
   WorkspaceSettingsRouteTransport,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import {
   type CommerceActionRecord,
   parseCommerceActionRecordResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import type { CommerceOperationsTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
-import type { AgentOperationsTransport } from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { createAccessRouteTransport } from "@purin-labs/area-organisation-contract/ui/features/access/api";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
+import type { AgentOperationsTransport } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { createAccessRouteTransport } from "@kiji-kinetics/area-organisation-contract/ui/features/access/api";
 import { pickGoogleDriveFile } from "./google-drive/google-drive-picker";
 import {
   readEmailOperationalPreview,
@@ -42,7 +42,7 @@ import {
   restoreControlOrganisation,
 } from "./portal-reads";
 import { MAILBOX_SETUP_TRANSPORT } from "./portal-support";
-import { PAYMENT_ACCOUNT_SETUP_PARTS } from "@purin-labs/area-commerce/ui/features/payment-accounts/setup-parts";
+import { PAYMENT_ACCOUNT_SETUP_PARTS } from "@kiji-kinetics/area-commerce/ui/features/payment-accounts/setup-parts";
 
 export const AGENT_OPERATIONS_TRANSPORT: AgentOperationsTransport = {
   read: readAgentOperationsTransport,

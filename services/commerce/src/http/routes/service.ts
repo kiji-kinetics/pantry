@@ -4,9 +4,9 @@ import {
   type BuyerRoute,
   type CommerceRoute,
 } from "../../http-routes.ts";
-import { errorMessage } from "@purin-labs/std";
+import { errorMessage } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
-import { parseCommerceCounterSaleHandoffResultV1Record } from "@purin-labs/commerce-contracts/records/api-admin";
+import { parseCommerceCounterSaleHandoffResultV1Record } from "@kiji-kinetics/commerce-contracts/records/api-admin";
 import { readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
 import {

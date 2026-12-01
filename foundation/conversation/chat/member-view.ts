@@ -1,20 +1,20 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { authorizeConversation } from "./conversation-access";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { AuthorizedConversationScope } from "@purin-labs/tenancy/organisation-access/access";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
-import { slackChannelIsPublic } from "@purin-labs/authority/policy/information-flow/source-labels";
-import { slackSurfaceParts } from "@purin-labs/authority/slack/surface-parts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { AuthorizedConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { slackChannelIsPublic } from "@kiji-kinetics/authority/policy/information-flow/source-labels";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import { slackIdentityLinks } from "../actors/action-mutation-execution";
 import type {
   FlowAudience,
   FlowPolicyOwner,
-} from "@purin-labs/authority/policy/information-flow/types";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The member that a view is for, with what is needed to judge a reader. */
 export type MemberViewer = Readonly<{

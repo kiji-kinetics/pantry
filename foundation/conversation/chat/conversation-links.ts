@@ -1,8 +1,8 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { listDerivedChats } from "./forks";
-import type { Env } from "@purin-labs/kernel/env";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   listConversationDirectory,
   type StoredConversation,

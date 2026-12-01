@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   CommerceCommandResult,
   CommerceSnapshotRevision,
   CommerceMutationReceiptV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseEntityPlaneCommand,
   parseCommerceSnapshotRevision,
@@ -12,17 +12,17 @@ import {
   SUPPLIER_INVENTORY_ITEM_DEFINITION_ID,
   CommerceEntityPlaneClient,
   type CommercePurchasingReconcileResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { inboxServices } from "@purin-labs/area-inbox-contract/server/inbox-services";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+import { inboxServices } from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   newRequestId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { SupplierCreation } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { SupplierCreation } from "@kiji-kinetics/commerce-control-api";
 
 export type SupplierCreationError = Readonly<{
   code: "invalid" | "purchasing_inactive" | "command_rejected" | "unavailable";

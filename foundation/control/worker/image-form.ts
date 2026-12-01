@@ -1,4 +1,4 @@
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 /** Room for the form's other fields and boundaries around one image. */
 const FORM_OVERHEAD_BYTES = 64 * 1024;

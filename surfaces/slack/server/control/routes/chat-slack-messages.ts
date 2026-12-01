@@ -5,19 +5,19 @@
  * conversation that holds its Case, so a person who cannot open the chat
  * cannot see or act on its drafts.
  */
-import { SLACK_APP_NAME, SLACK_BOT_NAME } from "@purin-labs/control-api";
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
-import { signalChat } from "@purin-labs/conversation/chat/signals";
-import { isConversationId } from "@purin-labs/control-api";
-import { assertNever, hasExactKeys } from "@purin-labs/std";
+import { SLACK_APP_NAME, SLACK_BOT_NAME } from "@kiji-kinetics/control-api";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
+import { isConversationId } from "@kiji-kinetics/control-api";
+import { assertNever, hasExactKeys } from "@kiji-kinetics/std";
 import {
   resolveActiveConnectorActorAtPlacement,
   type ActorResolutionError,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Result } from "@purin-labs/kernel/result";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import { conversationCaseIdentity } from "@purin-labs/conversation/chat/conversation-access";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { conversationCaseIdentity } from "@kiji-kinetics/conversation/chat/conversation-access";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 import {
   claimSlackMessageSend,
   editSlackMessageProposal,
@@ -32,16 +32,16 @@ import {
   type SlackChannelOptions,
   type SlackMessageProposal,
 } from "../../data/slack-message-proposal";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ConnectorActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { parseConnectorId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ConnectorActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { parseConnectorId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 export type SlackMessageAction = "send" | "discard" | "edit";
 

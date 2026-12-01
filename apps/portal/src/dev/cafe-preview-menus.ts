@@ -2,10 +2,10 @@ import {
   MENU_BOARD_DESIGNS,
   type MenuBoardDesign,
   type MenuBoardLayout,
-} from "@purin-labs/menu-board-crdt/board";
+} from "@kiji-kinetics/menu-board-crdt/board";
 
 /*
- * The menus of the café preview. "cafe" is the Purin shop's own menu, with
+ * The menus of the café preview. "cafe" is the Kiji shop's own menu, with
  * the public photos of its storefront; the café pages use it. The other
  * menus are demo menus for the designed menus (?menu=…), so that each
  * design shows other products: toast, madeleines, little tarts, a coffee
@@ -76,7 +76,7 @@ function sectionId(title: string): string {
   return title.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "_");
 }
 
-/** The Purin shop's own menu, with its storefront's public photos. */
+/** The Kiji shop's own menu, with its storefront's public photos. */
 export const CAFE_MENU: PreviewMenu = {
   title: "Café menu",
   sections: [

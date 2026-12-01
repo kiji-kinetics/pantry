@@ -9,8 +9,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { CommerceAdminClient } from "@purin-labs/commerce-client";
-import type { PluginDefinition } from "@purin-labs/commerce-contracts";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import type { PluginDefinition } from "@kiji-kinetics/commerce-contracts";
 import { expect, it } from "vitest";
 
 import {

@@ -3,8 +3,8 @@ import type {
   NormalizedCueEvent,
   NormalizedCueEventType,
 } from "./engine";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@purin-labs/std";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 type IgnoredCueSample = {
   nativeId: string;

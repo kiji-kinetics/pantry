@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,7 +9,7 @@ import {
   parseCapabilityActivationId,
   parseCapabilityContractRevision,
   requireActiveCommerceCapability,
-} from "@purin-labs/area-commerce/server/data/commerce-capability-activation";
+} from "@kiji-kinetics/area-commerce/server/data/commerce-capability-activation";
 import { requireUserId, requireOrganisationId } from "./test-ids";
 import { createMigratedDatabase } from "./sqlite-d1";
 

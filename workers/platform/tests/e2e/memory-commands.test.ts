@@ -2,26 +2,26 @@ import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
-import type { MemoryCommand, MemoryContent } from "@purin-labs/control-api";
+import type { MemoryCommand, MemoryContent } from "@kiji-kinetics/control-api";
 import {
   parseEntityRef,
   SUPPLIER_ENTITY_TYPE_ID,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   installSlackActorFixture,
   ORGANISATION_ID,
   OTHER_ORGANISATION_ID,
 } from "./slack-journey-support";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { readChatControlAuthority } from "@purin-labs/conversation/chat/information-flow";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { restoreSerializedMemory } from "@purin-labs/area-brain/server/memory/store";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { readChatControlAuthority } from "@kiji-kinetics/conversation/chat/information-flow";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { restoreSerializedMemory } from "@kiji-kinetics/area-brain/server/memory/store";
 import {
   canonicalFlowLabel,
   createCurrentSourceFlowLabel,
   FlowLabel,
   joinFlowLabels,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 
 const OPERATOR = { kind: "operator", personId: "person_e2e-slack-actor" };
 const AGENT = {

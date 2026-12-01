@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   CausationRef,
   CorrelationId,
@@ -8,16 +8,16 @@ import type {
   WorkspaceId,
   WorkspaceRevision,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord, sha256Hex } from "@purin-labs/std";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord, sha256Hex } from "@kiji-kinetics/std";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const WORKSPACE_PATH_PATTERN =

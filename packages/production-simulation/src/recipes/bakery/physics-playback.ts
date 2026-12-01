@@ -4,8 +4,8 @@ import type {
   PhysicsReplay,
   PhysicsOutcome,
   PersistentPhysicsMotion,
-} from "@purin-labs/bakery-model/bakery-physics";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import { assertNever } from "@kiji-kinetics/std";
 import type { WorkcellTaskId } from "./workcell-input.ts";
 import {
   COLD_CELL,

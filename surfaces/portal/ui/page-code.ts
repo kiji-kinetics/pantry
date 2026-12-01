@@ -1,6 +1,6 @@
 // The code of each Portal page, loaded when the page first renders.
 import React from "react";
-import type { WorkspaceDetailPage } from "@purin-labs/ui/route";
+import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
 
 export const WorkflowSimulatorRoute = React.lazy(loadWorkflowSimulator);
 export const ChatPage = React.lazy(loadChatPage);
@@ -122,12 +122,12 @@ export function startWorkspacePageCode(page: WorkspaceDetailPage): void {
 function ignoreFailedPageCode(): void {}
 
 function loadWorkflowSimulator() {
-  return import("@purin-labs/area-kitchen/ui/features/workflow-simulator/route");
+  return import("@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/route");
 }
 
 async function loadMailInboxRoute() {
   const module =
-    await import("@purin-labs/area-inbox/ui/features/mail-inbox/route");
+    await import("@kiji-kinetics/area-inbox/ui/features/mail-inbox/route");
   return { default: module.MailInboxRoute };
 }
 
@@ -138,25 +138,25 @@ async function loadChatPage() {
 
 async function loadInventoryPage() {
   const module =
-    await import("@purin-labs/area-commerce/ui/features/commerce/inventory");
+    await import("@kiji-kinetics/area-commerce/ui/features/commerce/inventory");
   return { default: module.InventoryPage };
 }
 
 async function loadRecipesPage() {
   const module =
-    await import("@purin-labs/area-kitchen/ui/features/recipes/route");
+    await import("@kiji-kinetics/area-kitchen/ui/features/recipes/route");
   return { default: module.RecipesPage };
 }
 
 async function loadCostsPage() {
   const module =
-    await import("@purin-labs/area-kitchen/ui/features/costs/route");
+    await import("@kiji-kinetics/area-kitchen/ui/features/costs/route");
   return { default: module.CostsPage };
 }
 
 async function loadInventoryProductionRequestsPage() {
   const module =
-    await import("@purin-labs/area-commerce/ui/features/commerce/inventory-production");
+    await import("@kiji-kinetics/area-commerce/ui/features/commerce/inventory-production");
   return { default: module.InventoryProductionRequestsPage };
 }
 
@@ -166,168 +166,169 @@ async function loadHomePage() {
 }
 
 function loadTodayBakes() {
-  return import("@purin-labs/area-kitchen/ui/features/bakes/today-bakes");
+  return import("@kiji-kinetics/area-kitchen/ui/features/bakes/today-bakes");
 }
 
 function loadTodayStock() {
-  return import("@purin-labs/area-commerce/ui/features/commerce/today-stock");
+  return import("@kiji-kinetics/area-commerce/ui/features/commerce/today-stock");
 }
 
 async function loadTodayOrders() {
   const { TodayOrders } =
-    await import("@purin-labs/area-commerce/ui/features/commerce/today-orders");
+    await import("@kiji-kinetics/area-commerce/ui/features/commerce/today-orders");
   return { default: TodayOrders };
 }
 
 function loadTodaySales() {
-  return import("@purin-labs/area-commerce/ui/features/commerce/today-sales");
+  return import("@kiji-kinetics/area-commerce/ui/features/commerce/today-sales");
 }
 
 async function loadTodayProductMix() {
   const { TodayProductMix } =
-    await import("@purin-labs/area-commerce/ui/features/commerce/today-mix");
+    await import("@kiji-kinetics/area-commerce/ui/features/commerce/today-mix");
   return { default: TodayProductMix };
 }
 
 async function loadTodayMoney() {
   const { TodayMoney } =
-    await import("@purin-labs/area-commerce/ui/features/commerce/today-money");
+    await import("@kiji-kinetics/area-commerce/ui/features/commerce/today-money");
   return { default: TodayMoney };
 }
 
 async function loadCommerceEntityPlaneRoute() {
   const module =
-    await import("@purin-labs/area-commerce/ui/features/commerce/entity-plane/route");
+    await import("@kiji-kinetics/area-commerce/ui/features/commerce/entity-plane/route");
   return { default: module.CommerceEntityPlaneRoute };
 }
 
 async function loadCheckoutProfilesRoute() {
   const module =
-    await import("@purin-labs/area-commerce/ui/features/checkout-profiles/route");
+    await import("@kiji-kinetics/area-commerce/ui/features/checkout-profiles/route");
   return { default: module.CheckoutProfilesRoute };
 }
 
 async function loadBankPayoutsRoute() {
   const { BankPayoutsRoute } =
-    await import("@purin-labs/area-commerce/ui/features/bank-payouts/route");
+    await import("@kiji-kinetics/area-commerce/ui/features/bank-payouts/route");
   return { default: BankPayoutsRoute };
 }
 
 async function loadPaymentsRoute() {
   const { PaymentsRoute } =
-    await import("@purin-labs/area-commerce/ui/features/payments/route");
+    await import("@kiji-kinetics/area-commerce/ui/features/payments/route");
   return { default: PaymentsRoute };
 }
 
 async function loadDevicesRoute() {
   const { DevicesRoute } =
-    await import("@purin-labs/area-devices/ui/features/devices/route");
+    await import("@kiji-kinetics/area-devices/ui/features/devices/route");
   return { default: DevicesRoute };
 }
 
 async function loadBakesRoute() {
   const { BakesRoute } =
-    await import("@purin-labs/area-kitchen/ui/features/bakes/route");
+    await import("@kiji-kinetics/area-kitchen/ui/features/bakes/route");
   return { default: BakesRoute };
 }
 
 async function loadOrderQueueRoute() {
   const { OrderQueueRoute } =
-    await import("@purin-labs/area-cafe/ui/features/order-queue/route");
+    await import("@kiji-kinetics/area-cafe/ui/features/order-queue/route");
   return { default: OrderQueueRoute };
 }
 
 async function loadRegisterRoute() {
   const { RegisterRoute } =
-    await import("@purin-labs/area-cafe/ui/features/register/route");
+    await import("@kiji-kinetics/area-cafe/ui/features/register/route");
   return { default: RegisterRoute };
 }
 
 async function loadMenuDraftRoute() {
   const module =
-    await import("@purin-labs/area-cafe/ui/features/content-studio/route");
+    await import("@kiji-kinetics/area-cafe/ui/features/content-studio/route");
   return { default: module.MenuDraftRoute };
 }
 
 async function loadTerminalOperationsPanel() {
   const module =
-    await import("@purin-labs/area-cafe/ui/features/terminals/route");
+    await import("@kiji-kinetics/area-cafe/ui/features/terminals/route");
   return { default: module.TerminalOperationsPanel };
 }
 
 async function loadSupplierPayoutsPanel() {
   const module =
-    await import("@purin-labs/area-commerce/ui/features/payouts/route");
+    await import("@kiji-kinetics/area-commerce/ui/features/payouts/route");
   return { default: module.SupplierPayoutsPanel };
 }
 
 async function loadCommerceApiKeysRoute() {
   const module =
-    await import("@purin-labs/area-commerce/ui/features/api-keys/route");
+    await import("@kiji-kinetics/area-commerce/ui/features/api-keys/route");
   return { default: module.CommerceApiKeysRoute };
 }
 
 async function loadWebhooksRoute() {
   const module =
-    await import("@purin-labs/area-commerce/ui/features/webhooks/route");
+    await import("@kiji-kinetics/area-commerce/ui/features/webhooks/route");
   return { default: module.WebhooksRoute };
 }
 
 async function loadJevFeaturesRoute() {
   const module =
-    await import("@purin-labs/area-integrations/ui/features/jev-features/route");
+    await import("@kiji-kinetics/area-integrations/ui/features/jev-features/route");
   return { default: module.JevFeaturesRoute };
 }
 
 async function loadBillingRoute() {
   const module =
-    await import("@purin-labs/area-organisation/ui/features/billing/route");
+    await import("@kiji-kinetics/area-organisation/ui/features/billing/route");
   return { default: module.BillingRoute };
 }
 
 async function loadVaultRoute() {
   const module =
-    await import("@purin-labs/area-integrations/ui/features/vault/route");
+    await import("@kiji-kinetics/area-integrations/ui/features/vault/route");
   return { default: module.VaultRoute };
 }
 
 async function loadBrainRoute() {
-  const module = await import("@purin-labs/area-brain/ui/features/brain/route");
+  const module =
+    await import("@kiji-kinetics/area-brain/ui/features/brain/route");
   return { default: module.BrainRoute };
 }
 
 async function loadIntegrationsRoute() {
   const module =
-    await import("@purin-labs/area-integrations/ui/features/integrations/settings-routes");
+    await import("@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes");
   return { default: module.IntegrationsRoute };
 }
 
 async function loadMailboxSettingsRoute() {
   const module =
-    await import("@purin-labs/area-integrations/ui/features/integrations/settings-routes");
+    await import("@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes");
   return { default: module.MailboxSettingsRoute };
 }
 
 async function loadWorkspaceSettingsRoute() {
   const module =
-    await import("@purin-labs/area-integrations/ui/features/integrations/settings-routes");
+    await import("@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes");
   return { default: module.WorkspaceSettingsRoute };
 }
 
 async function loadAgentsRoute() {
   const module =
-    await import("@purin-labs/area-organisation/ui/pages/automation");
+    await import("@kiji-kinetics/area-organisation/ui/pages/automation");
   return { default: module.AgentsRoute };
 }
 
 async function loadAgentOperationsRoute() {
   const module =
-    await import("@purin-labs/area-organisation/ui/pages/automation");
+    await import("@kiji-kinetics/area-organisation/ui/pages/automation");
   return { default: module.AgentOperationsRoute };
 }
 
 async function loadAccessRoute() {
   const module =
-    await import("@purin-labs/area-organisation/ui/features/access/route");
+    await import("@kiji-kinetics/area-organisation/ui/features/access/route");
   return { default: module.AccessRoute };
 }

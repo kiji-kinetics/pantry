@@ -5,10 +5,10 @@ import {
   parseContract,
   type ContractDecodeResult,
   type ContractRejection,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
-import { assertNever, isRecord } from "@purin-labs/std";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 
 import { trimmedIdentityTextSchema } from "./identity-text.ts";
 import { systemCommerceEntityRefSchema } from "./entity-reference.ts";

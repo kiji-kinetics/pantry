@@ -1,13 +1,13 @@
-import type { JsonRecord } from "@purin-labs/control/worker/http";
+import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   readMessageLink,
   type MessageLinkEgress,
-} from "@purin-labs/agent/messages/link-reader";
+} from "@kiji-kinetics/agent/messages/link-reader";
 import { parseCustomConnectorDefinition } from "./definition";
-import type { Result } from "@purin-labs/kernel/result";
-import { isRecord } from "@purin-labs/std";
-import type { ConversationDocument } from "@purin-labs/conversation/chat/conversation";
-import type { CustomConnectorAuthoringError } from "@purin-labs/area-integrations-contract/server/custom-connector-chat";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isRecord } from "@kiji-kinetics/std";
+import type { ConversationDocument } from "@kiji-kinetics/conversation/chat/conversation";
+import type { CustomConnectorAuthoringError } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-chat";
 
 /** The chat record stores the pages that it read. */
 export type ConnectorDocumentation = ConversationDocument;

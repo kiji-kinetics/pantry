@@ -23,7 +23,7 @@ import {
   productSpoilCellKey,
   productWasteCellKey,
   supplyFieldCellKey,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import {
   backSolveDailyUnitsForNetDay,
   backSolveGrossPriceMinorForMargin,
@@ -39,9 +39,9 @@ import {
   type CostsOverview,
   type CostsSheetWrite,
   type ProductCostPlanEntry,
-} from "@purin-labs/kitchen-control-api";
-import { newConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kitchen-control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   PATISSERIE_ITEMS,
   PATISSERIE_SUPPLIES,
@@ -50,7 +50,7 @@ import {
   configurePatisserieMenu,
   includeStorefrontTax,
   patisserieRecipeId,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { publishCafeMenu } from "./cafe-order-support";
 import {
@@ -99,7 +99,7 @@ declare module "vitest" {
 }
 
 const MERCHANT_ID = "merchant_costs_margins";
-const STOPPED = "Purin Pantry stopped this step";
+const STOPPED = "Kiji Pantry stopped this step";
 
 type SupplyCostArgs = Readonly<{
   inventoryItemId: string;

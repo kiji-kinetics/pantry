@@ -1,6 +1,6 @@
 import React from "react";
-import type { AccessControlOption } from "@purin-labs/control-api/portal/access-models";
-import { Select } from "@purin-labs/ui/select";
+import type { AccessControlOption } from "@kiji-kinetics/control-api/portal/access-models";
+import { Select } from "@kiji-kinetics/ui/select";
 
 const NO_CASE = { value: "", label: "Select a current Case" } as const;
 

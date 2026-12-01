@@ -3,11 +3,11 @@ import {
   isPositiveInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type {
   CaseExecutionToolAuthority,
   CaseExecutionTurnMemory,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   ExecutionLabelTable,
   MAX_EXECUTION_STORED_TEXT,

@@ -1,7 +1,7 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
-import { createActorExecutionBarrierSchema } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { DatabaseSync } from "node:sqlite";
 
@@ -19,19 +19,19 @@ import {
   readWhatsAppEnvelope,
   recordWhatsAppProposal,
   type WhatsAppIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
-import { dispatchWhatsAppReply } from "@purin-labs/area-inbox/server/actors/connector-whatsapp-proposal";
-import { createWhatsAppContentCipher } from "@purin-labs/area-inbox/server/actors/whatsapp-active-content";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
+import { dispatchWhatsAppReply } from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp-proposal";
+import { createWhatsAppContentCipher } from "@kiji-kinetics/area-inbox/server/actors/whatsapp-active-content";
 
 import {
   closeWhatsAppCaseConversationWindow,
   recordWhatsAppDeliveryStatus,
   recordWhatsAppMessageReceipt,
   requestWhatsAppCaseHandoff,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import { newRequestId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { createFakeGraph } from "./whatsapp/fake-graph";
 import {
   WHATSAPP_TEST_NOW,

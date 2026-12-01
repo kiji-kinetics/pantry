@@ -1,14 +1,14 @@
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import {
   createCancellableTask,
   type CancellableTask,
   type TaskCancellationReason,
-} from "@purin-labs/async-control/cancellable-task";
+} from "@kiji-kinetics/async-control/cancellable-task";
 import {
   runTaskBeforeDeadline,
   type DeadlineOutcome,
-} from "@purin-labs/async-control/deadline";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/async-control/deadline";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { SessionExecutionAdmission } from "../session-execution-admission";
 import { commitPreparedSessionCheckpoint } from "../actor-journal/transactions";
 import type { CheckpointingStartedSessionCommit } from "../actor-journal";
@@ -151,11 +151,11 @@ export function settleTransientHarnessTurn(
 
 /** Each recipient a label binds its content to, once. */
 export function boundRecipients(
-  label: import("@purin-labs/authority/policy/information-flow/index").FlowLabel,
-): readonly import("@purin-labs/authority/policy/information-flow/types").FlowRecipient[] {
+  label: import("@kiji-kinetics/authority/policy/information-flow/index").FlowLabel,
+): readonly import("@kiji-kinetics/authority/policy/information-flow/types").FlowRecipient[] {
   const recipients = new Map<
     string,
-    import("@purin-labs/authority/policy/information-flow/types").FlowRecipient
+    import("@kiji-kinetics/authority/policy/information-flow/types").FlowRecipient
   >();
   for (const policy of label.policies) {
     if (policy.owner.kind === "recipient_constraint")

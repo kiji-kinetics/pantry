@@ -1,9 +1,9 @@
-import { resolveCaseReference } from "@purin-labs/authority/access-control/references";
+import { resolveCaseReference } from "@kiji-kinetics/authority/access-control/references";
 import { readCaseScreenObservations } from "../../chat/case-screen-observations";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
-import type { Env } from "@purin-labs/kernel/env";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
 /**
  * Knowledge › Context › On screen for one Case (Plan 87 phase 5): the pages

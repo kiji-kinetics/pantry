@@ -7,7 +7,7 @@ import type {
   CaseExecutionNode,
   CaseExecutionNodeDetail,
   CaseExecutionPage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 const AT = 1_791_620_000_000;
 const MINUTE = 60_000;

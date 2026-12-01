@@ -3,24 +3,24 @@ import { listStoredSnapshots, snapshotsAreEnabled } from "../../snapshots";
 import { listDevices } from "../../store";
 import { readKitchenDeviceViews } from "../../views";
 import { shopMacDevices } from "../../contract/shop-mac-devices";
-import { normalizeUntrustedText } from "@purin-labs/agent-tools/context/untrusted-text";
+import { normalizeUntrustedText } from "@kiji-kinetics/agent-tools/context/untrusted-text";
 import {
   DeviceRequestError,
   type DevicePauseRequest,
   type DeviceToolRead,
 } from "./services";
-import type { StaffPageToolReceipt } from "@purin-labs/agent-tools/catalog/types";
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import { roleMayOperate } from "@purin-labs/tenancy/data/control-plane";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   liveDeviceMember,
   type ToolEffect,
   untrustedDeviceText,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import { readMemberRecord } from "@purin-labs/tool-handlers/agent-tools/member-record-read";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 
 /**
  * The Devices page's list for the agent. A device's own words stay in fields

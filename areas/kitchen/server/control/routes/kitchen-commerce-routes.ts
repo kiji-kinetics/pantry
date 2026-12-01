@@ -1,6 +1,6 @@
-import { organisationPath } from "@purin-labs/control/worker/path-match";
-import type { Env } from "@purin-labs/kernel/env";
-import { assertNever } from "@purin-labs/std";
+import { organisationPath } from "@kiji-kinetics/control/worker/path-match";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { assertNever } from "@kiji-kinetics/std";
 import { handleBakeryControl, type BakeryAction } from "./bakery";
 import { handleCosts } from "./costs";
 import { handleInventoryProduction } from "./inventory-production";

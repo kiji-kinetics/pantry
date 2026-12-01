@@ -1,17 +1,20 @@
-import type { CommerceObservationEntity } from "@purin-labs/agent/actors/agent-session-information-flow";
-import type { SessionExecutionAdmission } from "@purin-labs/agent/actors/session-execution-admission";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import type { FlowLabel } from "@purin-labs/authority/policy/index";
-import type { CommerceAdminClient } from "@purin-labs/commerce-client";
+import type { CommerceObservationEntity } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import type { SessionExecutionAdmission } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/index";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import type {
   CommerceEntityPlaneError,
   CommerceGraphQuery,
   SystemCommerceEntityKind,
-} from "@purin-labs/commerce-contracts";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationMember } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/commerce-contracts";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationMember } from "@kiji-kinetics/tenancy/data/control-plane";
 import type {
   CommerceGraphQueryReader,
   ReadNamedCommerceQuery,

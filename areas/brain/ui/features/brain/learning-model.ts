@@ -4,10 +4,10 @@ import type {
   MemoryEvidence,
   MemoryRevisionState,
   MemoryView,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
-import { evalConfigurationVerdict } from "@purin-labs/control-api";
+import { evalConfigurationVerdict } from "@kiji-kinetics/control-api";
 
 import { acceptedEval, isRunInProgress } from "./evals-model";
 import { acceptedRevision, evidenceLabel } from "./model";

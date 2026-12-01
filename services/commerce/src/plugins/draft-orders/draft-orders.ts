@@ -16,9 +16,9 @@ import {
   type CommerceMerchantSnapshotV1,
   type CommerceMutationErrorV1,
   type CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { commerceTransition } from "@purin-labs/commerce-contracts";
+import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
 
 import { readCheckout, readStorefront } from "../../checkout-persistence.ts";
 import { readOfferRevision } from "../../commerce-persistence.ts";

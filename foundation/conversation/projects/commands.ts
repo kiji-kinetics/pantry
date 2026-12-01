@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isProjectId,
   type Project,
@@ -6,18 +6,18 @@ import {
   type ProjectCommand,
   type ProjectCommandResult,
   type ProjectId,
-} from "@purin-labs/control-api";
-import type { OnboardingControlRole } from "@purin-labs/contracts";
+} from "@kiji-kinetics/control-api";
+import type { OnboardingControlRole } from "@kiji-kinetics/contracts";
 import {
   assertNever,
   canonicalJson,
   isPositiveInteger,
   sha256Hex,
-} from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   authorizeProject,
   listProjectMembers,
@@ -26,7 +26,7 @@ import {
 import { prepareReturnPrivateChatsToDefault } from "./case-project";
 import { VISIBLE_PROJECTS, parseProjectRecord, readProject } from "./records";
 import { observeProjectReference } from "./references";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
   WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?

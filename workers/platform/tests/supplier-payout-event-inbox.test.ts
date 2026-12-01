@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, afterEach, describe, expect, it } from "vitest";
@@ -6,10 +6,10 @@ import {
   admitSupplierPayoutEvent,
   listUnappliedEvents,
   type SupplierPayoutEvidence,
-} from "@purin-labs/area-commerce/server/data/supplier-payout-event-inbox";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payout-event-inbox";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 const parsed = parseOrganisationId("organisation_inbox");
 if (!parsed.ok) throw new Error("invalid organisation");

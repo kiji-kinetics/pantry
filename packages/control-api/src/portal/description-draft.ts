@@ -1,4 +1,4 @@
-import { isNonEmptyString, isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import { isNonEmptyString, isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 type ProductDescriptionResponseProduct = Readonly<{
   productId: string;

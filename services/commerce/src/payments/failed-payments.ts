@@ -14,8 +14,8 @@ import {
   type CommerceFailedPaymentStepV1,
   type CommercePaymentsV1,
   type CommerceWaitingPaymentV1,
-} from "@purin-labs/commerce-client";
-import { isOnlinePaymentBinding } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import { isOnlinePaymentBinding } from "@kiji-kinetics/commerce-contracts";
 import { readCheckout } from "../checkout-persistence.ts";
 import type { CommerceDatabase } from "../database.ts";
 import {

@@ -1,17 +1,17 @@
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
-import type { Result } from "@purin-labs/kernel/result";
-import type { ScreenRelevanceState } from "@purin-labs/area-integrations-contract/server/screen-relevance";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/labels";
-import type { TypeSafeInferenceSink } from "@purin-labs/authority/policy/information-flow/types";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { ScreenRelevanceState } from "@kiji-kinetics/area-integrations-contract/server/screen-relevance";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/labels";
+import type { TypeSafeInferenceSink } from "@kiji-kinetics/authority/policy/information-flow/types";
 import {
   TypeSafeDisclosure,
   type TypeSafeDisclosureDenied,
-} from "@purin-labs/agent/typesafe/disclosure";
-import type { TypeSafeCredential } from "@purin-labs/agent/typesafe/credential";
+} from "@kiji-kinetics/agent/typesafe/disclosure";
+import type { TypeSafeCredential } from "@kiji-kinetics/agent/typesafe/credential";
 import {
   jevInputCostMicrousd,
   type JevError,
-} from "@purin-labs/agent/typesafe/system-one-client";
+} from "@kiji-kinetics/agent/typesafe/system-one-client";
 
 export const SCREEN_RELEVANCE_JEV_MODEL = "jev-1.13.0";
 /** The most that one check sends: the draft, the last answer and the titles. */

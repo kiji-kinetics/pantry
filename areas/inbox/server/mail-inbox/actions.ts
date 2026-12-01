@@ -1,8 +1,8 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { fetchConnectorMail, type MailConnectorContext } from "./execution";
-import type { MailRule } from "@purin-labs/control-api";
+import type { MailRule } from "@kiji-kinetics/control-api";
 import { readAgentMailboxBinding } from "../data/email-mailbox";
 import { admitEmailThreadCase } from "../actors/email-case-admission";
 import { processEmailThreadTurn } from "../actors/email-case-processing";
@@ -20,8 +20,8 @@ import {
   resolveConnectorGmailAccess,
 } from "../actors/connector-email-evaluation";
 import type { GmailMessageMetadata } from "../mail/gmail-adapter";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
 import { mailClassificationEvidence } from "./evidence";
 import {
   listMailClassifications,

@@ -3,26 +3,26 @@ import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { newConversationId, type ConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import { newConversationId, type ConversationId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   requireActiveOrganisationActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   deriveDirectCaseIdentities,
   processDirectCaseCommand,
-} from "@purin-labs/conversation/actors/case-direct-processing";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 import {
   readActiveOrganisationMembership,
   readActiveOrganisationMembershipRevision,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseRequestId } from "@purin-labs/kernel/ids";
-import { deriveUserMessageViews } from "@purin-labs/agent/messages/message-contract";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseRequestId } from "@kiji-kinetics/kernel/ids";
+import { deriveUserMessageViews } from "@kiji-kinetics/agent/messages/message-contract";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   createConversation,

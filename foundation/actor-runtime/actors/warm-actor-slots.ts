@@ -1,11 +1,11 @@
-import type { Env } from "@purin-labs/kernel/env";
-import { samePlacement } from "@purin-labs/tenancy/data/organisation-placement";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { samePlacement } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   parseOrganisationPlacement,
   type OrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/tenancy/placement";
 import { newWarmActorSlotName, type WarmActorKind } from "./actor-registry";
 import { CASE_ACTOR_SCHEMA_VERSION } from "./actor-schema-versions";
 import { actorStub } from "./actor-stubs";

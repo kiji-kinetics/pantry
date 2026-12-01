@@ -1,18 +1,22 @@
-import { Button, ConfirmInPlace, DecisionButtons } from "@purin-labs/ui/index";
+import {
+  Button,
+  ConfirmInPlace,
+  DecisionButtons,
+} from "@kiji-kinetics/ui/index";
 import {
   GOVERNED_ACTION_ALLOW,
   governedActionRefusal,
-} from "@purin-labs/area-commerce-contract/ui/features/governed-actions/decision-labels";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/decision-labels";
 import {
   PENDING_APPROVAL_MAX_AGE_MS,
   signInForApproval,
-} from "@purin-labs/control/portal/approval-sign-in-popup";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import { Select } from "@purin-labs/ui/select";
+} from "@kiji-kinetics/control/portal/approval-sign-in-popup";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { MessageCircle, FileCode2 } from "lucide-react";
 import { useNavigate } from "react-router";
-import { ConnectionDialog } from "@purin-labs/area-integrations-contract/ui/features/integrations/connection-dialog";
+import { ConnectionDialog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/connection-dialog";
 import { ConnectorAuthoringAssistant } from "./connector-authoring";
 import { CustomConnectorSetup } from "./custom-connector-connect";
 import {
@@ -47,7 +51,7 @@ import {
   readCustomConnectorDetail,
   readCustomConnectorSetup,
   type CustomConnectorDetail,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/custom-connector-api";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/custom-connector-api";
 import type {
   CustomConnectorAccountView,
   CustomConnectorAction,
@@ -56,9 +60,9 @@ import type {
   CustomConnectorRevisionView,
   CustomConnectorSetupAttempt,
   CustomConnectorSummary,
-} from "@purin-labs/control-api/portal/custom-connectors";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, errorMessage, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api/portal/custom-connectors";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
 
 const RECONCILIATION_OUTCOMES = [
   { value: "indeterminate", label: "I can’t confirm yet" },

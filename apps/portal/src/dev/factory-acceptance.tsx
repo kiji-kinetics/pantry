@@ -1,8 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { canonicalJson } from "@purin-labs/std";
-import WorkflowSimulatorRoute from "@purin-labs/area-kitchen/ui/features/workflow-simulator/route";
-import "@purin-labs/surface-portal/ui/styles.css";
+import { canonicalJson } from "@kiji-kinetics/std";
+import WorkflowSimulatorRoute from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/route";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 
 declare global {
   interface Window {

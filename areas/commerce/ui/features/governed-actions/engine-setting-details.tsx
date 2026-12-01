@@ -5,11 +5,11 @@ import {
   webhookSecretNotice,
   webhookTopicsText,
   type WebhookChangeDetails as Webhook,
-} from "@purin-labs/control-api/portal/webhook-change";
+} from "@kiji-kinetics/control-api/portal/webhook-change";
 import {
   siteOriginsDifference,
   type SiteOriginsChangeDetails as Sites,
-} from "@purin-labs/control-api/portal/site-origins-change";
+} from "@kiji-kinetics/control-api/portal/site-origins-change";
 import "./engine-setting-details.css";
 
 /** A webhook change, as the approval signs it (Plan 98). It holds no secret. */
@@ -80,7 +80,7 @@ export function SiteOriginsDetails(input: {
           <dd>
             <bdi>
               {details.after.length === 0
-                ? "Only Purin's own pages"
+                ? "Only Kiji's own pages"
                 : details.after.join(", ")}
             </bdi>
           </dd>

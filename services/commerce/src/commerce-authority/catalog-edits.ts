@@ -10,8 +10,8 @@ import {
   type UpdateCommerceProductV1,
   type UpdateCommerceStorefrontTaxV1,
   type UpdateCommerceVariantV1,
-} from "@purin-labs/commerce-client";
-import type { Storefront } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { Storefront } from "@kiji-kinetics/commerce-contracts";
 
 import { findResource } from "./checkout-shared.ts";
 

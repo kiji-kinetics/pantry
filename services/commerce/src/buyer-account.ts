@@ -4,7 +4,7 @@ import {
   type CommerceBuyerContactV1,
   type CommerceBuyerShippingAddressV1,
   type CommerceCustomerAddressV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 export type BuyerAccountIdentity = Readonly<{
   protectedCustomerReference: string;

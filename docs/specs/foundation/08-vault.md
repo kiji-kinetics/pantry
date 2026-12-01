@@ -1,13 +1,13 @@
 # FND-08 — Vault
 
-The Vault keeps the secrets of an Organisation in Purin Pantry: provider tokens, webhook
+The Vault keeps the secrets of an Organisation in Kiji Pantry: provider tokens, webhook
 secrets, model keys, model sign-ins and website sign-ins. Each secret is one AES-256-GCM
 row in the regional D1 database, and the root keys are in Cloudflare Secrets Store.
 Trusted Platform code gets a secret for one operation, only when the purpose and the
 current state of the credential agree. A Vault view, a receipt, a trace and an error
 carry no secret. Other records name a secret by its handle (`vault:…`). The Vault page
 of the Portal holds website logins and contact profiles for Sous Chef agents. An
-Organisation keeps these items in Purin Vault or in one 1Password vault. Agents cannot
+Organisation keeps these items in Kiji Vault or in one 1Password vault. Agents cannot
 read or use an item yet.
 
 ## What it does
@@ -184,7 +184,7 @@ no trace for this count.
   address, a local name and a URL with credentials.
 - A contact profile has a full name, a company, an email, a phone, an address and a tax
   or invoice registration number. It is not a secret. Its fields are in `vault_item`.
-- In Purin Vault, the username and the password are one `website_login` secret with the
+- In Kiji Vault, the username and the password are one `website_login` secret with the
   handle `vault:website_login:<itemId>:generation_<n>`. **Replace sign-in** stores a new
   generation. One batch points the item to it and revokes the old secret.
 - **Remove** revokes the secret and deletes the item row in one batch.
@@ -200,15 +200,15 @@ no trace for this count.
   nothing before the choice.
 - Pantry stores the token as a `bearer` secret
   (`vault:onepassword_service_account:<id>`) and one `vault_store` row. This token is
-  the only 1Password secret in Purin Vault. A new connection revokes the old token in
+  the only 1Password secret in Kiji Vault. A new connection revokes the old token in
   the batch that writes the row, and only when the row now names the new token. If a
   placement change refuses the row, Pantry revokes the new token and keeps the old one.
 - While 1Password is connected, each new item goes to 1Password. The list shows the
-  1Password items first, then the Purin Vault items. A command goes to the store that
-  holds the item: a Purin Vault id has 32 hex digits, a 1Password id has 26 characters.
+  1Password items first, then the Kiji Vault items. A command goes to the store that
+  holds the item: a Kiji Vault id has 32 hex digits, a 1Password id has 26 characters.
 - A login is a 1Password Login with the `username` and `password` fields and one
   `ExactDomain` website for each origin. A contact profile is an Identity with the
-  section "Purin Pantry contact". Items that Pantry writes carry the tag "Purin Pantry".
+  section "Kiji Pantry contact". Items that Pantry writes carry the tag "Kiji Pantry".
 - The list shows a Login that has a username, and an Identity that has a full name in
   that section.
 - **Remove** archives the item in 1Password, where a person can restore it.
@@ -218,7 +218,7 @@ no trace for this count.
   accepts the copy: Pantry revokes its sign-in, or archives the 1Password item. The
   answer gives the moved count and the remaining count, and the person moves again.
 - An item that cannot move stays where it is, and the move goes on with the next item.
-  A move to Purin Vault leaves a 1Password login that has no `https` website, and the
+  A move to Kiji Vault leaves a 1Password login that has no `https` website, and the
   remaining count leaves it out. It also leaves a login whose secret 1Password does not
   give. A move to 1Password leaves a Pantry item whose sign-in Pantry cannot read, and
   that item does not count against the 10.
@@ -227,7 +227,7 @@ no trace for this count.
 - The Platform Worker keeps the 1Password list for 30 s in memory. Each write clears it.
   `GET …/vault/store` never calls 1Password.
 - If 1Password does not answer, the store view has `reachable: false`, and the list
-  shows the Purin Vault items only.
+  shows the Kiji Vault items only.
 - The Worker `pantry-vault-onepassword` runs the 1Password SDK (`@1password/sdk`
   0.5.0). It has no route, no storage and no credential. It keeps a signed-in client in
   memory for 10 minutes under the SHA-256 hash of the token. Its invocation logs are
@@ -271,7 +271,7 @@ no trace for this count.
 | `credential_revocation_operation` | Regional | The receipt of a revocation: `committed` or `policy_activated`, with counts                                                         |
 | `credential_access_denial`        | Regional | A refused read: purpose, reason code, handle, time                                                                                  |
 | `external_vault_import`           | Regional | The receipt of an import from an external source: `active` or `revoked`                                                             |
-| `vault_item`                      | Regional | One Purin Vault item: kind, label, origins, username, contact, handle, generation, revision                                         |
+| `vault_item`                      | Regional | One Kiji Vault item: kind, label, origins, username, contact, handle, generation, revision                                          |
 | `vault_store`                     | Regional | The connected 1Password vault and the handle of its token                                                                           |
 | `vault_item_event`                | Regional | The history: `item_added`, `item_edited`, `sign_in_replaced`, `item_removed`, `item_moved`, `store_connected`, `store_disconnected` |
 | `vault_root_rotation_job`         | Global   | One root rotation job: versions, state, cursor, counts, failure code                                                                |
@@ -325,7 +325,7 @@ Operator routes (`control/routes/operators.ts`, `gateway/admin/actor-registry.ts
   `workers/platform/wrangler.vault-onepassword.jsonc`.
   `scripts/vault-onepassword-worker.mjs` prepares the SDK loader, checks and deploys it
   before the Platform Worker.
-- `packages/control-api/src/vault.ts` (`@purin-labs/control-api`) holds the TypeBox
+- `packages/control-api/src/vault.ts` (`@kiji-kinetics/control-api`) holds the TypeBox
   schemas, the parsers and `normalizeVaultOrigin`.
 - `areas/integrations/ui/features/vault/` holds the page. The preview is
   `apps/portal/vault-preview.html`.
@@ -353,7 +353,7 @@ A refused role on an Organisation route gets 404. A root rotation needs the
 
 | Limit                                               | Value                                     | Constant                                               |
 | --------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------ |
-| Items in Purin Vault for one Organisation           | 200                                       | `VAULT_ITEM_LIMIT`                                     |
+| Items in Kiji Vault for one Organisation            | 200                                       | `VAULT_ITEM_LIMIT`                                     |
 | Websites of a login                                 | 1 to 5. A 1Password view shows 20 at most | `VAULT_ORIGIN_LIMIT`                                   |
 | Label, username, password                           | 80, 254 and 1,024 characters              | In `vault.ts`                                          |
 | 1Password token                                     | 8,192 characters                          | In `vault.ts`                                          |
@@ -385,9 +385,9 @@ A refused role on an Organisation route gets 404. A root rotation needs the
 - **1Password.** Pantry sends the stored token with each operation to the 1Password
   store Worker. With it, the Worker lists, creates, updates and archives the items of
   the connected vault, and `read_secret` returns the username and the password of a
-  login. Pantry does not use Purin Vault in its place when 1Password does not answer.
+  login. Pantry does not use Kiji Vault in its place when 1Password does not answer.
 - **Out of scope:** a personal vault for each member, a live browser view for a person,
-  passkeys and customer-managed keys for Purin Vault. The model key that Purin funds
+  passkeys and customer-managed keys for Kiji Vault. The model key that Kiji funds
   (`OPENROUTER_API_KEY`) stays a Worker secret. `DATA_ENCRYPTION_ROOT` (FND-02) is a
   different root.
 - **Neighbours.** FND-01 owns the two databases and the placement fence. FND-04 owns the

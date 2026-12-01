@@ -7,12 +7,12 @@ import {
   readOrganisationCreationRequest,
   type CreatedOrganisation,
   type OrganisationCreationRequest,
-} from "@purin-labs/control-api";
-import { assertNever, errorMessage, isRecord } from "@purin-labs/std";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import { signInPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control-api";
+import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { signInPath } from "@kiji-kinetics/control/portal/control-paths";
 import { createOrganisation } from "../features/access/organisation-requests";
-import { organisationPath } from "@purin-labs/ui/route";
+import { organisationPath } from "@kiji-kinetics/ui/route";
 import { AgentModal } from "./agent-modal";
 import {
   JevSetupBody,
@@ -21,7 +21,7 @@ import {
   type JevSetupState,
 } from "./account-onboarding-jev";
 import "./account-onboarding.css";
-import type { AccountSetupListing } from "@purin-labs/area-organisation-contract/ui/pages/organisations";
+import type { AccountSetupListing } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 
 /** What the Organisations page found after Pantry made the organisation. */
 type AccountSetupStep = "organisation" | "prepare" | "jev" | "done";
@@ -673,7 +673,7 @@ export function AccountSetupDialog(props: {
   return (
     <AgentModal
       className="account-setup-modal"
-      title="Set up Purin Pantry"
+      title="Set up Kiji Pantry"
       description={null}
       close={props.actions.close}
       footer={setupFooter(props.view, props.actions)}
@@ -743,7 +743,7 @@ function setupBody(
         <div className="account-setup-result">
           <SetupIntro
             heading={heading}
-            title="Purin Pantry is ready"
+            title="Kiji Pantry is ready"
             lead={`${view.name} is in your organisation list.`}
           />
         </div>

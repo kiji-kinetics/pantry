@@ -1,13 +1,13 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   ChannelId,
   ConnectorId,
   IntegrationAccountId,
   OrganisationId,
   WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * The Organisation's operations channel in Slack: the setup's communication

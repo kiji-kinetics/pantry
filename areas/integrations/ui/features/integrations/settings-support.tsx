@@ -1,22 +1,22 @@
-import type { OnboardingSelectedResource } from "@purin-labs/contracts";
+import type { OnboardingSelectedResource } from "@kiji-kinetics/contracts";
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
-import { type StatusChipStatus } from "@purin-labs/ui/page-components";
+import { Button } from "@kiji-kinetics/ui/index";
+import { type StatusChipStatus } from "@kiji-kinetics/ui/page-components";
 import type { WhatsAppConnectionActionState } from "../../pages/whatsapp";
 import {
   MutationLedger,
   sameOrganisationMutation,
   type MutationProvider,
   type OrganisationMutation,
-} from "@purin-labs/control/portal/mutation-state";
+} from "@kiji-kinetics/control/portal/mutation-state";
 import type { ProviderConnectionState } from "../../provider-onboarding";
-import { formatLifecycle } from "@purin-labs/ui/formatting";
-import type { Provider } from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
+import type { Provider } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import { loadOnePasswordIntegrationPanel } from "./integrations-page";
-import type { CapabilityProfile, ControlRole, IntegrationAccount, IntegrationLifecycle, OrganisationInvitation, OrganisationMember, SetupSelection } from "@purin-labs/control-api/portal/settings";
-import type { PendingProviderAuthorization, SettingsMouseHandler, SettingsMutationFeedback, SetupFeedback, SetupFormDefaults } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import type { CapabilityProfile, ControlRole, IntegrationAccount, IntegrationLifecycle, OrganisationInvitation, OrganisationMember, SetupSelection } from "@kiji-kinetics/control-api/portal/settings";
+import type { PendingProviderAuthorization, SettingsMouseHandler, SettingsMutationFeedback, SetupFeedback, SetupFormDefaults } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 export const OnePasswordIntegrationPanel = React.lazy(loadOnePasswordIntegrationPanel);
 
@@ -135,17 +135,17 @@ export const BLOCKER_COPY: Readonly<Record<string, string>> = {
   owner_missing: "Assign an active workspace owner.",
   communication_connection_missing: "Connect Slack.",
   communication_destination_missing: "Choose a Slack channel.",
-  commerce_system_missing: "Choose Purin Checkout or Shopify.",
+  commerce_system_missing: "Choose Kiji Checkout or Shopify.",
   credential_unresolved: "Reconnect the affected service.",
   webhook_unhealthy: "Reconnect the affected service so updates can resume.",
   policy_snapshot_missing: "Save your Slack update settings.",
   cue_snapshot_missing: "Save your Slack update settings.",
   readiness_not_evaluated:
-    "Purin Pantry has not finished checking this workspace yet.",
+    "Kiji Pantry has not finished checking this workspace yet.",
   environment_conflict:
     "A connected service is a test account while this workspace runs live, or the reverse. Disconnect it, then reconnect with the matching account.",
   placement_missing:
-    "Purin Pantry needs to repair this workspace before it can start. Contact support if this persists.",
+    "Kiji Pantry needs to repair this workspace before it can start. Contact support if this persists.",
 };
 
 /**

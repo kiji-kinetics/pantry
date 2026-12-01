@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(
-  "@purin-labs/authority/credential-vault/service",
+  "@kiji-kinetics/authority/credential-vault/service",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/authority/credential-vault/service")
+      typeof import("@kiji-kinetics/authority/credential-vault/service")
     >()),
     resolveVaultHandle: vi.fn().mockResolvedValue({
       ok: true,
@@ -14,20 +14,20 @@ vi.mock(
 );
 
 import { OrganisationDO } from "../src/actors/organisation";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { platformEnv } from "./worker-fakes";
 import { createMigratedDatabase } from "./sqlite-d1";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
 } from "./fixtures/organisation-placement";
 import { activateOrganisationFixture } from "./fixtures/organisation-activation";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   recordCaseContextCollectionSuggestion,
   type CaseContextCollectionScope,
-} from "@purin-labs/agent/case-context-discovery/relationships";
+} from "@kiji-kinetics/agent/case-context-discovery/relationships";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 describe("Cue CaseContextCollection Actor boundary", suite);

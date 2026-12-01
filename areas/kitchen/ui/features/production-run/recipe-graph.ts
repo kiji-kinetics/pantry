@@ -2,31 +2,31 @@ import {
   importScenario,
   type BakeryWorkflowDocument,
   type WorkflowEdge,
-} from "@purin-labs/bakery-workflow";
-import { stepExecutorKind } from "@purin-labs/bakery-workflow/draft";
-import { placeGraph } from "@purin-labs/bakery-workflow/layout";
-import type { CompiledScenario } from "@purin-labs/production-simulation";
-import type { PersistentCell } from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-workflow";
+import { stepExecutorKind } from "@kiji-kinetics/bakery-workflow/draft";
+import { placeGraph } from "@kiji-kinetics/bakery-workflow/layout";
+import type { CompiledScenario } from "@kiji-kinetics/production-simulation";
+import type { PersistentCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   draftNodeId,
   type DraftNode,
   type DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft";
-import { err, ok, type Result } from "@purin-labs/production-simulation";
-import { blackSesameRecipeInput } from "@purin-labs/production-simulation/recipes/bakery/black-sesame";
-import { financierRecipeInput } from "@purin-labs/production-simulation/recipes/bakery/financier";
-import { gingerBlackTeaRecipeInput } from "@purin-labs/production-simulation/recipes/bakery/ginger-black-tea";
-import { gingerMilkTeaRecipeInput } from "@purin-labs/production-simulation/recipes/bakery/ginger-milk-tea";
-import { compileLatte } from "@purin-labs/production-simulation/recipes/bakery/latte";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft";
+import { err, ok, type Result } from "@kiji-kinetics/production-simulation";
+import { blackSesameRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/black-sesame";
+import { financierRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/financier";
+import { gingerBlackTeaRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-black-tea";
+import { gingerMilkTeaRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-milk-tea";
+import { compileLatte } from "@kiji-kinetics/production-simulation/recipes/bakery/latte";
 import {
   compilePieRecipe,
   PIE_PRODUCTS,
   pieRecipeInput,
   type PieType,
-} from "@purin-labs/production-simulation/recipes/bakery/pie";
-import { compileSiphon } from "@purin-labs/production-simulation/recipes/bakery/siphon";
-import { assertNever } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/pie";
+import { compileSiphon } from "@kiji-kinetics/production-simulation/recipes/bakery/siphon";
+import { assertNever } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { prepareNativeRecipe } from "./oven-recipe-file";
 
 /** Which recipe a recipe simulation shows. */

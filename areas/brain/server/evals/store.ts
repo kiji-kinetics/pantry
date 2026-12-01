@@ -6,7 +6,7 @@ import {
   parseEvalRevisionView,
   parseEvalRunResult,
   parseMemoryRevisionState,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   EvalAuthor,
   EvalCommandErrorCode,
@@ -16,7 +16,7 @@ import type {
   EvalRevisionView,
   EvalRunResult,
   MemoryDecision,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   assertNever,
   hasExactKeys,
@@ -24,19 +24,19 @@ import {
   isRecord,
   parseJsonOrNull,
   sameJson,
-} from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import type { CountRow } from "@purin-labs/actor-runtime/actors/sql-rows";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import type { CountRow } from "@kiji-kinetics/actor-runtime/actors/sql-rows";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   canonicalFlowLabel,
   digestCanonical,
   FlowLabel,
   joinFlowLabels,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 declare const evalRevisionBrand: unique symbol;
 

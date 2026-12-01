@@ -1,4 +1,4 @@
-import { type SingleDatabase } from "@purin-labs/kernel/database-handles";
+import { type SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -9,15 +9,15 @@ import {
   createFileProjectionCommand,
   searchGrantedFiles,
   type FileProjectionSourceReader,
-} from "@purin-labs/agent/context/files/index";
-import { parseCaseId } from "@purin-labs/kernel/ids";
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
-import { searchContextProjections } from "@purin-labs/agent/context/projection/index";
+} from "@kiji-kinetics/agent/context/files/index";
+import { parseCaseId } from "@kiji-kinetics/kernel/ids";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { searchContextProjections } from "@kiji-kinetics/agent/context/projection/index";
 import { d1Database } from "./sqlite-d1";
 import { requireIntegrationAccountId, requireOrganisationId } from "./test-ids";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 
 const migration = singleDatabaseSchema();

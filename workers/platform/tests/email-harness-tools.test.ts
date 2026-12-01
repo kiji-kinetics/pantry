@@ -6,22 +6,22 @@ const accessMocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "@purin-labs/area-inbox/server/actors/connector-email-evaluation",
+  "@kiji-kinetics/area-inbox/server/actors/connector-email-evaluation",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-inbox/server/actors/connector-email-evaluation")
+      typeof import("@kiji-kinetics/area-inbox/server/actors/connector-email-evaluation")
     >()),
     resolveConnectorGmailAccess: accessMocks.resolveConnectorGmailAccess,
   }),
 );
 
-import type { AuthorizedHarnessToolResult } from "@purin-labs/contracts";
+import type { AuthorizedHarnessToolResult } from "@kiji-kinetics/contracts";
 
 import {
   createEmailHarnessToolHost,
   type EmailCaseManifest,
-} from "@purin-labs/area-inbox/server/actors/email-harness-tools";
-import { EmailTurnInformationFlow } from "@purin-labs/area-inbox/server/actors/email-case-context-collection-evidence";
+} from "@kiji-kinetics/area-inbox/server/actors/email-harness-tools";
+import { EmailTurnInformationFlow } from "@kiji-kinetics/area-inbox/server/actors/email-case-context-collection-evidence";
 
 const NOW = 1_784_016_325_277;
 

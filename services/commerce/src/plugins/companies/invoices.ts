@@ -12,7 +12,7 @@ import {
   type RecordCommerceInvoicePaymentV1,
   type CommerceCompanyInvoiceV1,
   type CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../../database.ts";
 import type { MerchantRow } from "../../commerce-authority/ledger.ts";

@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
@@ -9,22 +9,22 @@ import { describe, expect, it } from "vitest";
 import {
   CAPABILITY_CATALOGUE,
   CAPABILITY_KEYS,
-} from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   prepareReadAndProposeAccessDefaults,
   prepareCapabilityPolicyWrite,
   prepareReadAndProposeCapabilityPolicies,
   readOrganisationCapabilityPolicies,
   writeOrganisationCapabilityPolicy,
-} from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/authority/data/capability-policy";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   compilePublishAndActivateOrganisationPolicy,
   type OrganisationPolicySnapshot,
-} from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy-snapshot";
 import { d1Database } from "./sqlite-d1";
 import { requireChannelId, requireIntegrationAccountId } from "./test-ids";
 

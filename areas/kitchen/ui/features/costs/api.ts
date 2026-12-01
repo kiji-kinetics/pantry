@@ -1,9 +1,9 @@
 import type {
   CostUnit,
   CostsSheetSaved,
-} from "@purin-labs/kitchen-control-api";
-import type { ControlMutationIntent } from "@purin-labs/control/portal/control-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kitchen-control-api";
+import type { ControlMutationIntent } from "@kiji-kinetics/control/portal/control-client";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type CostsMutation = (
   path: string,

@@ -2,10 +2,10 @@ import {
   parseCheckoutProfileConfiguration,
   type CheckoutProfile,
   type CheckoutProfileLifecycle,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "./database.ts";
-import { hasExactKeys, isPositiveInteger, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 export type CheckoutProfileActivation = Readonly<{
   merchantId: string;

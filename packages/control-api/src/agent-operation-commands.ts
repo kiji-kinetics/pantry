@@ -3,7 +3,7 @@ import type { ScheduleSpec } from "./schedule.ts";
 
 // The agent operation commands. The scope of `publish_responsibility_scope`
 // names commerce entity types, so the commerce control API gives its type
-// (`AgentOperationCommand` of `@purin-labs/commerce-control-api/portal/agent-operations`).
+// (`AgentOperationCommand` of `@kiji-kinetics/commerce-control-api/portal/agent-operations`).
 
 export type Skill = {
   readonly skillId: string;

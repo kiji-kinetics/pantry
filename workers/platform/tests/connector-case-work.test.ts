@@ -10,15 +10,15 @@ import {
   inspectConnectorCaseWorkEfficiency,
   nextConnectorCaseWorkAlarm,
   renewRunningConnectorCaseWorkLeases,
-} from "@purin-labs/conversation/actors/connector-case-work";
+} from "@kiji-kinetics/conversation/actors/connector-case-work";
 import {
   SLACK_CASE_WORK,
   type SlackCaseWorkRequest,
-} from "@purin-labs/surface-slack/server/actors/connector-slack-case-work";
+} from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
 import {
   createSlackCaseCommand,
   parseSlackCaseCommand,
-} from "@purin-labs/surface-slack/server/case-command-message";
+} from "@kiji-kinetics/surface-slack/server/case-command-message";
 import {
   parseAssignmentId,
   parseCaseId,
@@ -27,10 +27,10 @@ import {
   parseRequestId,
   parseOrganisationId,
   parseStrictPersonId as parsePersonId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import { parseSlackEnvelope } from "@purin-labs/surface-slack/server/events";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import { parseSlackEnvelope } from "@kiji-kinetics/surface-slack/server/events";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 describe("Connector-owned interactive Case work", connectorCaseWorkSuite);

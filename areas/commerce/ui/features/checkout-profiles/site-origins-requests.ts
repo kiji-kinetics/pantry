@@ -1,13 +1,13 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseCommerceStorefrontSiteOriginsV1,
   type CommerceStorefrontSiteOriginsV1,
-} from "@purin-labs/commerce-contracts/records/api-site-origins";
+} from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 
 function siteOriginsPath(organisationId: string, storefrontId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/storefronts/${encodeURIComponent(storefrontId)}/site-origins`;

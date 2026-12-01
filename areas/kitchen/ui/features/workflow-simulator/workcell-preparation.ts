@@ -1,22 +1,22 @@
 import { readExample } from "./rehearsal-examples.ts";
-import type { PhysicsReplay } from "@purin-labs/bakery-model/bakery-physics";
-import type { BakeryWorkcellPreparation } from "@purin-labs/bakery-model/bakery-surface";
+import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { BakeryWorkcellPreparation } from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   activeRun,
   applyBakeryWorkspaceAction,
   applySimulatorReplayAction,
   type SimulatorState,
 } from "./simulator-state.ts";
-import { recordingReplayView } from "@purin-labs/production-simulation/simulator/playback-state";
-import { parseRehearsalFile } from "@purin-labs/production-simulation/simulator/rehearsal-file";
+import { recordingReplayView } from "@kiji-kinetics/production-simulation/simulator/playback-state";
+import { parseRehearsalFile } from "@kiji-kinetics/production-simulation/simulator/rehearsal-file";
 import {
   editRehearsalWorkcells,
   type ProductionWorkcells,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import {
   rehearsalFromRecording,
   rehearsalSettings,
-} from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+} from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 
 // Chat preparation opens a one-tray rehearsal on the production scheduler.
 // The tray keeps its request but starts without results, so simulate_workcell

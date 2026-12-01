@@ -2,12 +2,12 @@
 // account takes each method of the shop's checkout, and proposes a change of
 // the routes. A change waits for an owner's or an admin's approval, as the
 // Checkout page's publish and activate do.
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { isRecord } from "@purin-labs/std";
-import { textLimit } from "@purin-labs/contract-schema";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { isRecord } from "@kiji-kinetics/std";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 
-import { PAYMENT_METHODS } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+import { PAYMENT_METHODS } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 import {
   parseCheckoutRoutes,
   type CheckoutRoutesChangeRequest,

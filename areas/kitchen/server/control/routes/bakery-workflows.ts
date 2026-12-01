@@ -1,7 +1,7 @@
-import { parseRunFindings } from "@purin-labs/bakery-workflow/findings";
-import { isRecord } from "@purin-labs/std";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { listOpenWorkflowProposals } from "@purin-labs/area-organisation-contract/server/operator-drafts";
+import { parseRunFindings } from "@kiji-kinetics/bakery-workflow/findings";
+import { isRecord } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { listOpenWorkflowProposals } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 import {
   MAX_WORKFLOW_DOCUMENT_BYTES,
   applyWorkflowRevision,
@@ -11,14 +11,14 @@ import {
   signalBakeryWorkflowApplied,
   writeWorkflowFindings,
 } from "../../bakery/workflow-revisions";
-import { organisationServices } from "@purin-labs/area-organisation-contract/server/organisation-services";
-import type { Env } from "@purin-labs/kernel/env";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   type BakeryWorkflowRoute,
   authorizeBakeryWorkflowSocket,

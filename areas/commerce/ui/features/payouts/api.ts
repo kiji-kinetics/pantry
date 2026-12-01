@@ -1,5 +1,5 @@
-import { controlRead } from "@purin-labs/control/portal/control-client";
-import { isNonNegativeInteger } from "@purin-labs/std";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { isNonNegativeInteger } from "@kiji-kinetics/std";
 import {
   type DatedSupplierPayout,
   type PayoutAuditEvent,
@@ -9,7 +9,7 @@ import {
   parsePayouts,
   requireExactKeys,
   requireObject,
-} from "@purin-labs/control-api/portal/payouts";
+} from "@kiji-kinetics/control-api/portal/payouts";
 
 export type PayoutReadTransport = (path: string) => Promise<unknown>;
 
@@ -129,7 +129,7 @@ export function payoutGuidance(payout: SupplierPayout): string {
       return "The provider refused it. The held money has been freed.";
     case "indeterminate":
       return (
-        "Purin Pantry does not know whether this was sent. It is being reconciled — " +
+        "Kiji Pantry does not know whether this was sent. It is being reconciled — " +
         "do not send it again."
       );
     case "cancelled":

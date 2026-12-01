@@ -1,5 +1,5 @@
-import type { InstallModel, SurfaceKind } from "@purin-labs/contracts";
-import type { JsonObject } from "@purin-labs/kernel/http";
+import type { InstallModel, SurfaceKind } from "@kiji-kinetics/contracts";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import {
   parseChannelId,
   parseIntegrationAccountId,
@@ -9,9 +9,9 @@ import {
   type IntegrationAccountId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { exhaustiveList } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { exhaustiveList } from "@kiji-kinetics/std";
 
 export type FieldError =
   | { code: "missing_field"; field: string }

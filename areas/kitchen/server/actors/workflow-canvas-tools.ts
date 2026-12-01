@@ -1,10 +1,10 @@
-import { parseWorkflowCanvasSource } from "@purin-labs/bakery-model/bakery-canvas-source";
-import { CanvasMove } from "@purin-labs/workflow-canvas-crdt";
-import { hasExactKeys, isPositiveInteger, isRecord } from "@purin-labs/std";
+import { parseWorkflowCanvasSource } from "@kiji-kinetics/bakery-model/bakery-canvas-source";
+import { CanvasMove } from "@kiji-kinetics/workflow-canvas-crdt";
+import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import type {
   WorkflowCanvasMoveRequest,
   WorkflowCanvasReadRequest,
-} from "@purin-labs/area-kitchen-contract/server/workflow-canvas";
+} from "@kiji-kinetics/area-kitchen-contract/server/workflow-canvas";
 
 export function parseWorkflowCanvasReadArgs(
   args: readonly unknown[],

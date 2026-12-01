@@ -2,24 +2,24 @@
 import "./operation-events";
 import { ChatGoalControl } from "./goal";
 import { ChatExecutionTrace } from "./execution-trace";
-import { effortLabel } from "@purin-labs/ui/features/chat/effort-labels";
-import { useUserPreferences } from "@purin-labs/ui/preferences/context";
-import type { UserPreferenceOwner } from "@purin-labs/ui/preferences/owner";
-import type { ConversationId, VoiceHeard } from "@purin-labs/control-api";
+import { effortLabel } from "@kiji-kinetics/ui/features/chat/effort-labels";
+import { useUserPreferences } from "@kiji-kinetics/ui/preferences/context";
+import type { UserPreferenceOwner } from "@kiji-kinetics/ui/preferences/owner";
+import type { ConversationId, VoiceHeard } from "@kiji-kinetics/control-api";
 import { publishChatAgentRequest } from "./agent-request";
 import {
   ComposerSubmissions,
   isOlderSnapshot,
   toQueuedInput,
 } from "./submission";
-import { captureBakeryBrowserContext } from "@purin-labs/area-kitchen-contract/ui/features/bakery-browser-context";
-import { type BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
+import { captureBakeryBrowserContext } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-browser-context";
+import { type BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import {
   StreamingText,
   EmptyState,
   MessageScroller,
   ResponseActions,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import React from "react";
 import {
   Archive,
@@ -44,33 +44,33 @@ import type { ChatWorkspaceContext } from "./context";
 import { ChatResponseIndicator, renderChatTimeline } from "./activity";
 import { ComposerGlow } from "./composer-glow";
 import { ChatPermissionPrompt } from "./permission-prompt";
-import { ChatHeldStepPrompt } from "@purin-labs/area-organisation/ui/features/access/chat-held-step-prompt";
-import type { AccessRouteTransport } from "@purin-labs/control-api/portal/access-models";
-import { DialogHeading, syncDialog, cancelDialog } from "@purin-labs/ui/dialog";
-import { soundsLikeStop, type VoiceCommand } from "@purin-labs/surface-voice/ui/features/voice/command";
+import { ChatHeldStepPrompt } from "@kiji-kinetics/area-organisation/ui/features/access/chat-held-step-prompt";
+import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
+import { DialogHeading, syncDialog, cancelDialog } from "@kiji-kinetics/ui/dialog";
+import { soundsLikeStop, type VoiceCommand } from "@kiji-kinetics/surface-voice/ui/features/voice/command";
 import {
   lastAssistantEvent,
   speakVoiceAnswer,
   type VoiceAnswerWait,
-} from "@purin-labs/surface-voice/ui/features/voice/answer";
-import { VoiceControl, VoiceHeaderMark } from "@purin-labs/surface-voice/ui/features/voice/control";
+} from "@kiji-kinetics/surface-voice/ui/features/voice/answer";
+import { VoiceControl, VoiceHeaderMark } from "@kiji-kinetics/surface-voice/ui/features/voice/control";
 import { UserMessageMarks } from "./message-marks";
 import { ScreenChip } from "./screen-chip";
 import { ContextEstimateMenu, WorkspaceAccessMenu } from "./composer-menus";
 import { mergeDirectoryResult, type PageState } from "./page-state";
-import { VoiceApprovalContext } from "@purin-labs/surface-voice/ui/features/voice/approvals";
+import { VoiceApprovalContext } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import {
   attachVoiceChat,
   noteVoiceConversation,
   voiceSessionFor,
-} from "@purin-labs/surface-voice/ui/features/voice/host";
-import { CustomConnectorsWorkspace } from "@purin-labs/area-integrations/ui/features/integrations/custom-connectors";
+} from "@kiji-kinetics/surface-voice/ui/features/voice/host";
+import { CustomConnectorsWorkspace } from "@kiji-kinetics/area-integrations/ui/features/integrations/custom-connectors";
 import {
   customConnectorCollectionPath,
   customConnectorPath,
   customConnectorRevisionPath,
   mutateCustomConnector,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/custom-connector-api";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/custom-connector-api";
 import {
   ChatAccessError,
   markChatRead,
@@ -82,7 +82,7 @@ import type {
   Chat,
   ChatConversationSummary,
   ChatMessage,
-} from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/control-api/portal/chat";
 import {
   ChatDelivery,
   type ChatStreamState,
@@ -92,19 +92,19 @@ import { ChatSignalSocket } from "./signals";
 import {
   notifySurfaceListeners,
   subscribeBakerySurface,
-} from "@purin-labs/area-kitchen-contract/ui/features/bakery-surface-registry";
-import { createEmailReviewActions } from "@purin-labs/area-inbox-contract/ui/features/email-review/api";
+} from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
+import { createEmailReviewActions } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/api";
 import { emailDraftInserts, slackDraftInserts } from "./draft-cards";
-import type { MailSourceLinks } from "@purin-labs/area-inbox-contract/ui/features/mail-inbox/draft-sources";
+import type { MailSourceLinks } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-inbox/draft-sources";
 import { createSlackDraftActions } from "./slack-drafts";
 import { createConfigurationDraftActions } from "./configuration-drafts";
 import { configurationDraftInserts } from "./configuration-draft-cards";
 import { createSideCaseActions } from "./side-cases";
-import { sideCaseInserts } from "./side-case-cards"; import { chatCommerceActionCards, withoutCommerceActionLinks } from "@purin-labs/area-commerce/ui/features/governed-actions/chat-commerce-action-card";
+import { sideCaseInserts } from "./side-case-cards"; import { chatCommerceActionCards, withoutCommerceActionLinks } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/chat-commerce-action-card";
 import "./styles.css";
-import type { Variant } from "@purin-labs/type-utils";
-import type { ChatEffort, Project } from "@purin-labs/control-api";
-import { errorMessage } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { ChatEffort, Project } from "@kiji-kinetics/control-api";
+import { errorMessage } from "@kiji-kinetics/std";
 import {
   modelName,
   modelOptionHasId,

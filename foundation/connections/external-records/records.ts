@@ -1,5 +1,5 @@
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * The external records port (Refactor 17). The Airtable and Notion client is a

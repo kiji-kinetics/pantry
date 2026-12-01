@@ -1,11 +1,11 @@
-import type { CaseExecutionCaseRef } from "@purin-labs/control-api";
-import { parseJsonOrNull } from "@purin-labs/std";
+import type { CaseExecutionCaseRef } from "@kiji-kinetics/control-api";
+import { parseJsonOrNull } from "@kiji-kinetics/std";
 
-import { FlowBinding } from "@purin-labs/authority/policy/information-flow/index";
-import { listVisibleChatTitles } from "@purin-labs/conversation/chat/store";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import type { AuthorizedConversationScope as ConversationScope } from "@purin-labs/tenancy/organisation-access/access";
+import { FlowBinding } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { listVisibleChatTitles } from "@kiji-kinetics/conversation/chat/store";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { AuthorizedConversationScope as ConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   resolveMemoryViewer,
   viewerMayRead,

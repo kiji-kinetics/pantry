@@ -3,7 +3,7 @@ import {
   SOCKET_PING,
   SOCKET_PONG,
   SOCKET_PRESENCE_EXPIRY_MS,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 /**
  * Sockets that an Actor accepts through the hibernation API.

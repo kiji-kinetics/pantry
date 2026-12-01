@@ -3,7 +3,7 @@ import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject } from "cloudflare:test";
 import { http } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   choosePantryPlatform,
   preparePortalChatJourney,
@@ -13,7 +13,7 @@ import {
 } from "./chat-journey-support";
 import { ORGANISATION_ID, openRouterStream } from "./slack-journey-support";
 import { network } from "./network";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 it(
   "retains the request goal across Portal steps and Case eviction, then enrolls a new message in the replacement goal",

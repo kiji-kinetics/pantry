@@ -8,8 +8,8 @@ import {
   Unlink,
   Upload,
 } from "lucide-react";
-import type { CostsGoogleSheetStatus } from "@purin-labs/kitchen-control-api";
-import { Button, ButtonLink, Popover, Switch } from "@purin-labs/ui/index";
+import type { CostsGoogleSheetStatus } from "@kiji-kinetics/kitchen-control-api";
+import { Button, ButtonLink, Popover, Switch } from "@kiji-kinetics/ui/index";
 import {
   costsError,
   runCostsGoogleSheetsAction,

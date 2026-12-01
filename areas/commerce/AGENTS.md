@@ -11,8 +11,8 @@ particular to this area.
   (Checkout and payments), [COM-05](../../docs/specs/areas/commerce/05-merchant-operations.md)
   (Merchant operations). A spec says what is built; change it in the same commit as the
   behavior.
-- **Packages:** `@purin-labs/area-commerce` (`server/` for the Worker, `ui/` for the Portal) and
-  `@purin-labs/area-commerce-contract` (`contract/`).
+- **Packages:** `@kiji-kinetics/area-commerce` (`server/` for the Worker, `ui/` for the Portal) and
+  `@kiji-kinetics/area-commerce-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `commerce`.
 - **Portal features** (`ui/features/`): `api-keys`, `bank-payouts`, `checkout-profiles`,
   `commerce`, `governed-actions`, `orders`, `payment-accounts`, `payments`, `payouts`,
@@ -40,5 +40,5 @@ particular to this area.
 - A file outside the two implementations does not branch on the commerce system kind: it calls
   the `CommerceProvider` port. Shopify is one implementation, in
   `areas/integrations/shopify/`.
-- After a change to a commerce lifecycle, run `pnpm --filter @purin-labs/platform
+- After a change to a commerce lifecycle, run `pnpm --filter @kiji-kinetics/platform
 test:commerce-lab`.

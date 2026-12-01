@@ -1,24 +1,24 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@purin-labs/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import {
   ScheduleLanes,
   type ScheduledAgent,
   type ScheduleRun,
-} from "@purin-labs/area-organisation/ui/features/agent-schedules/schedule-lanes";
+} from "@kiji-kinetics/area-organisation/ui/features/agent-schedules/schedule-lanes";
 import {
   PaymentLanes,
   type PaymentStep,
-} from "@purin-labs/area-commerce/ui/features/payments/payment-lanes";
-import { nowIn, startOfDay, usePeriod, useWiderWhenEmpty } from "@purin-labs/ui/index";
-import type { CaseTimelineCase, ScheduleRunsDay } from "@purin-labs/control-api";
+} from "@kiji-kinetics/area-commerce/ui/features/payments/payment-lanes";
+import { nowIn, startOfDay, usePeriod, useWiderWhenEmpty } from "@kiji-kinetics/ui/index";
+import type { CaseTimelineCase, ScheduleRunsDay } from "@kiji-kinetics/control-api";
 import {
   EMPTY_AGENT_OPERATIONS_SNAPSHOT,
   type AgentOperationsSnapshot,
   type AgentOperationsTransport,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { AgentSchedulesPanel } from "@purin-labs/area-organisation/ui/features/agent-schedules/route";
-import type { BrainTransport } from "@purin-labs/area-brain-contract/ui/features/brain/api";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { AgentSchedulesPanel } from "@kiji-kinetics/area-organisation/ui/features/agent-schedules/route";
+import type { BrainTransport } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 
 // Two timelines that reuse TimeLanes, with the sample café's Friday:
 // `?view=schedules` (Agents › Schedules) and `?view=payments` (Payments).

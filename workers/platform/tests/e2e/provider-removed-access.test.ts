@@ -9,24 +9,27 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 
-import { bytesToHex, encodeBase64 } from "@purin-labs/std";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { bytesToHex, encodeBase64 } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   storeVaultSecret,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
-import { upsertUser, type User } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import {
+  upsertUser,
+  type User,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   newControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   createActiveConnectedIntegration,
   requireConnectionCredentialAuthority,
   upsertProviderWebhook,
-} from "@purin-labs/connections/data/integration-account";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { requireOrganisationBootstrap } from "../organisation-execution-fixture";
 import { requireVaultHandle } from "../test-ids";
 import { fixtureDatabase } from "./organisation-database";

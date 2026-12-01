@@ -1,30 +1,30 @@
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import { isSystemCommerceEntity } from "@purin-labs/commerce-contracts";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import type {
   BankPayoutsReadRequest,
   PaymentsReadRequest,
 } from "./services";
 import type {
   StaffPageToolReceipt,
-} from "@purin-labs/agent-tools/catalog/types";
-import { CommerceEntityPlaneClient } from "@purin-labs/commerce-client";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { MenuBoardOrganisationActor } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+} from "@kiji-kinetics/agent-tools/catalog/types";
+import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
+import type { CaseAssignment, HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
   admittedSessionOperation,
-} from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
 import { commerceGraphResponseBody } from "../../entity-plane/routes";
 import { merchantReportDefinition } from "../../entity-plane/merchant-reports";
-import type { CommerceObservationEntity } from "@purin-labs/agent/actors/agent-session-information-flow";
+import type { CommerceObservationEntity } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import { runMerchantReport } from "../../entity-plane/merchant-report-runner";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveCurrentOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   advanceOrderQueueEntry,
   presentOrderQueueEntry,
@@ -38,7 +38,7 @@ import {
   type SoldOutMarkRequest,
   type SoldOutMarkResult,
   type SoldOutToolRead,
-} from "@purin-labs/area-cafe-contract/server/order-queue-commands";
+} from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import {
   presentPayments,
   type PaymentsToolRead,
@@ -48,8 +48,8 @@ import {
   presentBankPayouts,
   type BankPayoutsToolRead,
 } from "../../bank-payouts-read";
-import type { OrderQueueChange } from "@purin-labs/control-api";
-import { cafeServices } from "@purin-labs/area-cafe-contract/server/cafe-services";
+import type { OrderQueueChange } from "@kiji-kinetics/control-api";
+import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 import {
   PRODUCT_SALES_SOURCE_TYPES,
   readBoundProductSales,
@@ -62,39 +62,39 @@ import {
   isRequestableEntityTypeRead,
   readNeedsPrivateChat,
   type RequestableEntityTypeRead,
-} from "@purin-labs/authority/authorization/requestable-capabilities";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
+} from "@kiji-kinetics/authority/authorization/requestable-capabilities";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import {
   createCurrentSourceFlowLabel,
   decideContextAdmission,
   integrationResourceScopeForGrant,
-} from "@purin-labs/authority/policy/index";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/policy/index";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { CommerceEngineSource } from "../../entity-plane/commerce-source";
 import type { BlotterOrganisationReader } from "../../entity-plane/blotter-source";
 import { createCommerceGraphReader } from "../../entity-plane/selected-graph-reader";
 import {
   CommerceReadRequestError,
   type CommerceContextAssemblyError,
-} from "@purin-labs/area-commerce-contract/server/read-errors";
+} from "@kiji-kinetics/area-commerce-contract/server/read-errors";
 import {
   assembleCommerceContext,
   selectCommerceContextSourceGrant,
 } from "../../entity-plane/context-read";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import {
   admitCommerceReadObservation,
   prepareStaffPageWork,
   requestableReportRead,
   selectMerchantReportSourceGrant,
 } from "./read-support";
-import type { PreparedCommerceRead } from "@purin-labs/area-commerce-contract/server/tool-reads";
+import type { PreparedCommerceRead } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 
 export async function prepareCommerceReadForEmbeddedHarness(
   env: Env,
@@ -105,11 +105,11 @@ export async function prepareCommerceReadForEmbeddedHarness(
     input: Readonly<{
       organisationId: string;
       merchantId: string;
-      grants: readonly import("@purin-labs/authority/authorization/access-grants/types").AccessGrant[];
+      grants: readonly import("@kiji-kinetics/authority/authorization/access-grants/types").AccessGrant[];
       now: string;
     }>,
   ) => Result<
-    import("@purin-labs/authority/authorization/access-grants/types").AccessGrant,
+    import("@kiji-kinetics/authority/authorization/access-grants/types").AccessGrant,
     CommerceContextAssemblyError
   >,
   label: string,
@@ -245,7 +245,7 @@ export async function prepareCommerceReadForEmbeddedHarness(
 
 /** The commerce records one graph read returned, at the revisions it saw. */
 function observedCommerceEntities(
-  result: import("@purin-labs/commerce-contracts").CommerceGraphQueryResult,
+  result: import("@kiji-kinetics/commerce-contracts").CommerceGraphQueryResult,
   merchantId: string,
 ): readonly CommerceObservationEntity[] {
   const observed: CommerceObservationEntity[] = [];
@@ -275,8 +275,8 @@ function observedCommerceEntities(
 
 export async function readEntityContextForEmbeddedHarness(
   context: SessionToolContext,
-  request: import("@purin-labs/commerce-contracts").CommerceContextRequest,
-): Promise<import("@purin-labs/commerce-contracts").CommerceGraphQueryResult> {
+  request: import("@kiji-kinetics/commerce-contracts").CommerceContextRequest,
+): Promise<import("@kiji-kinetics/commerce-contracts").CommerceGraphQueryResult> {
   const { env, storage, execution, lease, assignment } = context;
   const prepared = await prepareCommerceReadForEmbeddedHarness(
     env,
@@ -314,7 +314,7 @@ export async function readEntityContextForEmbeddedHarness(
 
 function selectEntityContextSourceGrant(
   lease: HarnessTurnLease,
-  request: import("@purin-labs/commerce-contracts").CommerceContextRequest,
+  request: import("@kiji-kinetics/commerce-contracts").CommerceContextRequest,
   input: Readonly<{
     organisationId: string;
     merchantId: string;
@@ -339,7 +339,7 @@ function selectEntityContextSourceGrant(
  * request may ask for that grant.
  */
 function requestableRecordRead(
-  request: import("@purin-labs/commerce-contracts").CommerceContextRequest,
+  request: import("@kiji-kinetics/commerce-contracts").CommerceContextRequest,
   error: unknown,
 ): never {
   const read = recordReadOfRequest(request);
@@ -354,7 +354,7 @@ function requestableRecordRead(
 }
 
 function recordReadOfRequest(
-  request: import("@purin-labs/commerce-contracts").CommerceContextRequest,
+  request: import("@kiji-kinetics/commerce-contracts").CommerceContextRequest,
 ): RequestableEntityTypeRead | null {
   if (request.selection.kind === "entity_seeds") {
     const typeId = request.selection.seeds[0]?.typeId;
@@ -900,7 +900,7 @@ async function readProductSalesForEmbeddedHarness(
     name: "product_sales" as const,
     metric: "Seven-day booked merchandise before refunds by product.",
     reason:
-      "This report requires a Purin Checkout merchant and restricted reads of orders, variants, and products in an authorized operator conversation.",
+      "This report requires a Kiji Checkout merchant and restricted reads of orders, variants, and products in an authorized operator conversation.",
     dependency: "authorized_product_sales_read",
   };
   const authority = await resolveOrganisationCommerceSystemAuthority({
@@ -997,7 +997,7 @@ async function readStockShortagesForEmbeddedHarness(
     name: "low_stock_exposure" as const,
     metric: merchantReportDefinition("low_stock_exposure").metric,
     reason:
-      "Stock shortages need a Purin Checkout shop and a read of its stock positions.",
+      "Stock shortages need a Kiji Checkout shop and a read of its stock positions.",
     dependency: "authorized_stock_snapshot_read",
   };
   const authority = await resolveOrganisationCommerceSystemAuthority({

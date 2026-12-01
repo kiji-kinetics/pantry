@@ -1,18 +1,18 @@
 import React from "react";
 import { toast } from "sonner";
-import type { ReviewCapture, ReviewDispute } from "@purin-labs/control-api";
+import type { ReviewCapture, ReviewDispute } from "@kiji-kinetics/control-api";
 
 import {
   formatMoneyMinor,
   humanizeIdentifier,
-} from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/ui/formatting";
 import {
   useLatestRead,
   WorkList,
   WorkRows,
   type WorkListContent,
   type WorkListRow,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { readOrdersNeedingReview } from "./requests";
 import { CaptureResolutionDialog } from "./order-review-dialogs";
 

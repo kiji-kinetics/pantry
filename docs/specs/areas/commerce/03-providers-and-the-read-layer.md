@@ -1,11 +1,11 @@
 # COM-03 — Providers and the read layer
 
-This spec covers how commerce facts come into Purin Pantry and how people and Sous Chef
+This spec covers how commerce facts come into Kiji Pantry and how people and Sous Chef
 agents read them. A provider adapter turns the facts of one source into canonical
-deliveries. The sources are the commerce engine of Purin Checkout, Shopify and the
+deliveries. The sources are the commerce engine of Kiji Checkout, Shopify and the
 commerce lab. `OrganisationActor` keeps the read copy (the projections) in its SQLite,
 with receipts, tombstones and commerce cues. The graph reader answers queries: from the
-engine for Purin Checkout, and from the read copy and the engine for Shopify. The
+engine for Kiji Checkout, and from the read copy and the engine for Shopify. The
 Products and Ingredients & supplies pages show one stock snapshot of the engine in two
 views. The Shopify module has its own folder, so that a removal is one piece of work.
 The commerce lab runs six deterministic scenarios with no provider credential.
@@ -14,12 +14,12 @@ The commerce lab runs six deterministic scenarios with no provider credential.
 
 ### The sources
 
-| Source                               | `source` value | Path into the read copy                                                                                        |
-| ------------------------------------ | -------------- | -------------------------------------------------------------------------------------------------------------- |
-| The commerce engine (Purin Checkout) | `commerce`     | The Platform reads the signed feed of the engine (COM-01) and applies each delivery                            |
-| Shopify                              | `shopify`      | OAuth, signed webhooks, an initial snapshot and an order refresh, through `EVENT_Q`                            |
-| The commerce lab                     | `lab`          | Signed scenario events through `EVENT_Q`, and governed lab actions                                             |
-| Stripe                               | `stripe`       | None. The gateway refuses it (`commerce_delivery_provider_unsupported`). Stripe makes cue events only (COM-04) |
+| Source                              | `source` value | Path into the read copy                                                                                        |
+| ----------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
+| The commerce engine (Kiji Checkout) | `commerce`     | The Platform reads the signed feed of the engine (COM-01) and applies each delivery                            |
+| Shopify                             | `shopify`      | OAuth, signed webhooks, an initial snapshot and an order refresh, through `EVENT_Q`                            |
+| The commerce lab                    | `lab`          | Signed scenario events through `EVENT_Q`, and governed lab actions                                             |
+| Stripe                              | `stripe`       | None. The gateway refuses it (`commerce_delivery_provider_unsupported`). Stripe makes cue events only (COM-04) |
 
 ### The read copy
 
@@ -54,22 +54,22 @@ The commerce lab runs six deterministic scenarios with no provider credential.
   of the Organisation that are `pending`, or `enqueued` for more than 20 minutes
   (`COMMERCE_CUE_RESEND_AFTER_MS`). It sends again only the cues of the integration
   account of its feed message. A cue in `commerce_cue_settlement` does not go again.
-- An engine feed delivery carries no cue facts. For Purin Checkout, only the low-stock
+- An engine feed delivery carries no cue facts. For Kiji Checkout, only the low-stock
   rule of the actor makes cues. Only the lab deliveries carry cue facts. Each Shopify
   delivery carries none: the webhook sends its Shopify cue event (`orders/create`,
   `inventory_levels/update`) to `CUE_Q` directly, not through `commerce_cue_outbox`.
 
 ### Graph reads and queries
 
-- The provider port gives a graph source. Purin Checkout is `commerce_engine`: the
+- The provider port gives a graph source. Kiji Checkout is `commerce_engine`: the
   graph reader reads the engine only. Shopify is `provider_backed`: the reader reads the
   read copy (`BlotterSource`) and the engine. The engine gives the entity-plane records,
   for example lists and saved views.
 - The reader plans each query with the TypeScript planner
-  (`@purin-labs/commerce-contracts/query-planner`). The actor plans it again and refuses
+  (`@kiji-kinetics/commerce-contracts/query-planner`). The actor plans it again and refuses
   a plan that is different (`commerce_query_plan_invalid`). A plan with an old sequence
   is `commerce_query_plan_stale`.
-- `@purin-labs/commerce-query-sqlite` compiles a plan to SQLite with bound values, over
+- `@kiji-kinetics/commerce-query-sqlite` compiles a plan to SQLite with bound values, over
   the views `commerce_entity`, `commerce_relationship_relation` and
   `commerce_entity_attribute_relation`.
 - The compiler supports these predicates: all, entity, search, any, not, attribute
@@ -306,9 +306,9 @@ and the description draft).
   `reconcileAction`; `commerceDeliveryIntake` (`commerce/contract/delivery-intake.ts`);
   `providerModules` (`integrations/contract/provider-modules.ts`). `worker-ports.ts`
   registers `shopifyCommerceProvider` and `SHOPIFY_PROVIDER_MODULE`.
-- Packages: `@purin-labs/commerce-contracts` (`shopify-normalizer.ts`,
+- Packages: `@kiji-kinetics/commerce-contracts` (`shopify-normalizer.ts`,
   `lab-normalizer.ts`, `inventory-overview.ts`, the query plan, cursor and result
-  schemas), `@purin-labs/commerce-query-sqlite` and `@purin-labs/commerce-client`.
+  schemas), `@kiji-kinetics/commerce-query-sqlite` and `@kiji-kinetics/commerce-client`.
 - Main files: `actors/commerce-projection.ts` and its folder,
   `actors/organisation/commerce-query.ts` and `organisation-commerce.ts`,
   `commerce/entity-plane/graph-reader.ts` and `blotter-source.ts`,
@@ -432,5 +432,5 @@ Neighbours:
   `providers-webhooks.test.ts` and `provider-removed-access.test.ts`.
 - Journeys in `services/commerce/tests/`: `expired-lot-journey.test.ts`,
   `purchasing-replenishment.test.ts` and `food-service-entity-plane-journey.test.ts`.
-- Scripts: `pnpm --filter @purin-labs/platform test:commerce-lab`, and `pnpm lab:reset`,
+- Scripts: `pnpm --filter @kiji-kinetics/platform test:commerce-lab`, and `pnpm lab:reset`,
   `lab:seed`, `lab:scenario` and `lab:verify` (`scripts/lab/run-commerce-lab.mjs`).

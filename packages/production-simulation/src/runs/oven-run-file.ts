@@ -11,11 +11,15 @@ import {
   compileSavedOvenFinancier,
   compileFinancierRecipe,
 } from "../recipes/bakery/financier.ts";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 import { RunArtifactFile } from "./run-artifact-file.ts";
 import { compileBlackSesameRecipe } from "../recipes/bakery/black-sesame.ts";
 import { compileGingerBlackTeaRecipe } from "../recipes/bakery/ginger-black-tea.ts";
-import type { StrictUnion, Variant, VariantBy } from "@purin-labs/type-utils";
+import type {
+  StrictUnion,
+  Variant,
+  VariantBy,
+} from "@kiji-kinetics/type-utils";
 import {
   parsePersistentCell,
   type PersistentCell,
@@ -23,9 +27,9 @@ import {
   type PersistentEspressoCell,
   type PersistentPourOverCell,
   type PersistentRackCell,
-} from "@purin-labs/bakery-model/bakery-physics";
-import { type ProductionScenario } from "@purin-labs/bakery-model/bakery-production-scenario";
-import { checkpointBody } from "@purin-labs/bakery-model/bakery-checkpoint";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import { type ProductionScenario } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import { checkpointBody } from "@kiji-kinetics/bakery-model/bakery-checkpoint";
 
 export type OvenDefinition = VariantBy<
   ProductionScenario,

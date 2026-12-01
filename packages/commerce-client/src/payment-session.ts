@@ -2,7 +2,7 @@ import type {
   CommerceKonbiniStoreV1,
   CommercePaymentMethodV1,
   PaymentEnvironment,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCancelCommerceBuyerPaymentV1,
   parseCommerceBuyerCheckoutPaymentV1,
@@ -17,7 +17,7 @@ import {
   parseCreateCommerceBuyerPaymentSessionV1 as parseCreateCommerceBuyerPaymentSessionV1Record,
   parseReconcileCommerceBuyerPaymentV1 as parseReconcileCommerceBuyerPaymentV1Record,
   parseCommerceBuyerPaymentSessionV1 as parseCommerceBuyerPaymentSessionV1Record,
-} from "@purin-labs/commerce-contracts/records/api-payment-session";
+} from "@kiji-kinetics/commerce-contracts/records/api-payment-session";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 export type CommercePaymentMoneyV1 = Readonly<{

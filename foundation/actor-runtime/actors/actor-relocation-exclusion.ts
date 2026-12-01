@@ -8,15 +8,15 @@
  * shows the receipts. A new request for the same identity at the target gets
  * a new Actor, as after the operator's discard of a quarantined Actor.
  */
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   parseActorRegistryId,
   type ActorRegistryEntry,
 } from "./actor-registry";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { isNonEmptyString, isNonNegativeInteger } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { isNonEmptyString, isNonNegativeInteger } from "@kiji-kinetics/std";
 
 type QuarantinedRegistryEntry = VariantBy<
   ActorRegistryEntry,

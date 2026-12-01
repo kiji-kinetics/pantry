@@ -1,9 +1,9 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { CircleAlert } from "lucide-react";
 import { Link } from "react-router";
 
-import type { AccessControlCapabilityView, AccessControlView } from "@purin-labs/control-api/portal/access-models";
+import type { AccessControlCapabilityView, AccessControlView } from "@kiji-kinetics/control-api/portal/access-models";
 import {
   availabilityLabel,
   categoryLabel,

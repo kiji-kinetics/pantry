@@ -1,13 +1,13 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import { parseStoredRequestAuthority } from "../request-authority";
-import type { Variant } from "@purin-labs/type-utils";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   isRequestableCapability,
   isRequestableEntityTypeRead,

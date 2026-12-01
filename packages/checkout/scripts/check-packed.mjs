@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Packs @purin-labs/checkout as a publish would, and checks the packed files:
+// Packs @kiji-kinetics/checkout as a publish would, and checks the packed files:
 //
 // - only the built files are in it, and nothing of the workspace is left to
 //   install; React is the one peer, and it is optional;
@@ -23,7 +23,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const scratch = mkdtempSync(join(tmpdir(), "purin-checkout-packed-"));
+const scratch = mkdtempSync(join(tmpdir(), "kiji-checkout-packed-"));
 const problems = [];
 
 /** What a file of an entry may not hold, and why. */
@@ -99,7 +99,7 @@ try {
       problems.push(`${file} names a Seams package`);
     if (
       file !== "README.md" &&
-      /@purin-labs\/|\.\.\/\.\.\/(?:commerce|std|type-utils)/u.test(text)
+      /@kiji-kinetics\/|\.\.\/\.\.\/(?:commerce|std|type-utils)/u.test(text)
     )
       problems.push(`${file} names a package of the workspace`);
     for (const [, specifier] of text.matchAll(
@@ -139,9 +139,9 @@ try {
 
   // A shop that installed the package and React's types.
   const shop = join(scratch, "shop");
-  mkdirSync(join(shop, "node_modules/@purin-labs"), { recursive: true });
+  mkdirSync(join(shop, "node_modules/@kiji-kinetics"), { recursive: true });
   mkdirSync(join(shop, "node_modules/@types"), { recursive: true });
-  cpSync(packed, join(shop, "node_modules/@purin-labs/checkout"), {
+  cpSync(packed, join(shop, "node_modules/@kiji-kinetics/checkout"), {
     recursive: true,
   });
   for (const name of ["react", "@types/react"])
@@ -152,9 +152,9 @@ try {
   writeFileSync(join(shop, "package.json"), '{"type":"module"}\n');
   writeFileSync(
     join(shop, "shop.ts"),
-    `import { createCheckout, type CheckoutResult } from "@purin-labs/checkout/client";
-import { CheckoutHost } from "@purin-labs/checkout/react";
-import { createCommerceServer, verifyWebhook } from "@purin-labs/checkout/server";
+    `import { createCheckout, type CheckoutResult } from "@kiji-kinetics/checkout/client";
+import { CheckoutHost } from "@kiji-kinetics/checkout/react";
+import { createCommerceServer, verifyWebhook } from "@kiji-kinetics/checkout/server";
 
 export const checkout = createCheckout({ merchantId: "m", storefrontId: "s" });
 export const result: Promise<CheckoutResult> = checkout.open({ checkoutId: "c", token: "t", layout: "tabs", theme: { accent: "#b4532a" } });
@@ -198,9 +198,9 @@ checkout.headless({ checkoutId: "c", token: "t" }).mountCardFrame();
     [
       "--input-type=module",
       "-e",
-      `const client = await import("@purin-labs/checkout/client");
-const server = await import("@purin-labs/checkout/server");
-const react = await import("@purin-labs/checkout/react");
+      `const client = await import("@kiji-kinetics/checkout/client");
+const server = await import("@kiji-kinetics/checkout/server");
+const react = await import("@kiji-kinetics/checkout/react");
 if (typeof client.createCheckout !== "function" || typeof server.verifyWebhook !== "function" || typeof react.CheckoutHost !== "function") process.exit(1);`,
     ],
     { cwd: shop, encoding: "utf8" },

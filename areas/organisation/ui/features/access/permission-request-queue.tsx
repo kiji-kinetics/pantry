@@ -10,7 +10,7 @@ import type {
   AgentPermissionRequestList,
   AgentPermissionRequestSummary,
   HeldOutputSummary,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { usePermissionRequests } from "./permission-requests-summary";
 
 type Props = Readonly<{

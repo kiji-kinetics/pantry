@@ -1,14 +1,14 @@
 import qrcode from "qrcode-generator";
 import React from "react";
-import { formatMoneyMinorEnglish } from "@purin-labs/ui/formatting";
+import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 import type {
   MenuBoardReleaseItem,
   MenuBoardReleaseSection,
   MenuScreenEntry,
   MenuScreenFacts,
   MenuScreenPhoto,
-} from "@purin-labs/cafe-control-api";
-import type { MenuScreenPickup } from "@purin-labs/control-api";
+} from "@kiji-kinetics/cafe-control-api";
+import type { MenuScreenPickup } from "@kiji-kinetics/control-api";
 import {
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
@@ -25,8 +25,8 @@ import {
   type MenuBoardItemRow,
   type MenuBoardScreenShape,
   type MenuBoardStyle,
-} from "@purin-labs/menu-board-crdt/board";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-board-crdt/board";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import "./board-view.css";
 
 /**

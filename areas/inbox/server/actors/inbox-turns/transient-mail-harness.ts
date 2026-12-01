@@ -1,50 +1,50 @@
 import {
   createTransientGoalExecution,
   type GoalUsageContext,
-} from "@purin-labs/agent/actors/session-goal-usage";
+} from "@kiji-kinetics/agent/actors/session-goal-usage";
 import type {
   EmbeddedHarnessConstructionInput,
   HarnessToolHost,
-} from "@purin-labs/agent/actors/embedded-harness";
+} from "@kiji-kinetics/agent/actors/embedded-harness";
 import type {
   AcceptedInputRef,
   SessionIdentity,
   SessionContract,
   HarnessTurnLease,
-} from "@purin-labs/contracts";
-import { parseSessionId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   SessionExecutionAdmission,
   admittedSessionModelRoute,
   admittedSessionToolHost,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { digestModelRoute } from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { digestModelRoute } from "@kiji-kinetics/agent/models/route";
 import {
   runTransientEmailTurn as runTransientEmailTurnWithSinks,
   type TransientEmailTurnSuccess,
 } from "./transient-email-turn";
-import { selectEmbeddedHarnessAdapterForModelRoute } from "@purin-labs/agent/actors/embedded-harness-adapter";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
+import { selectEmbeddedHarnessAdapterForModelRoute } from "@kiji-kinetics/agent/actors/embedded-harness-adapter";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
 import {
   authorizedTransientModelLease,
   createEmbeddedHarnessModelRouteLease,
-} from "@purin-labs/agent/actors/session/model-route";
-import type { TransientSessionExecution } from "@purin-labs/agent/actors/session/support";
+} from "@kiji-kinetics/agent/actors/session/model-route";
+import type { TransientSessionExecution } from "@kiji-kinetics/agent/actors/session/support";
 import {
   KNOWN_ZERO_MODEL_USAGE,
   transientModelAdmissionError,
-} from "@purin-labs/agent/actors/session/transient-turns";
+} from "@kiji-kinetics/agent/actors/session/transient-turns";
 import {
   admitTransientHarnessTurn,
   isTransientHarnessOpen,
   settleTransientHarnessTurn,
   startNoTransientTeardown,
-} from "@purin-labs/agent/actors/session/turn-completion";
+} from "@kiji-kinetics/agent/actors/session/turn-completion";
 import type {
   TransientHarnessTurnInput,
   TransientModelTurnError,
-} from "@purin-labs/agent/actors/session/types";
+} from "@kiji-kinetics/agent/actors/session/types";
 
 /**
  * The mail turn of a session: one transient harness turn whose final message

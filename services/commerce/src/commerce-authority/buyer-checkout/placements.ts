@@ -7,12 +7,12 @@ import type {
   CommerceMutationErrorV1,
   CommerceOrderV1,
   CommercePaymentV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   Checkout,
   CheckoutPaymentAttempt,
   CheckoutProfileReference,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { refundAttemptMoney } from "../../payments/position.ts";
 import type { StoredRefundAttempt } from "../../payments/payment-records.ts";
 import {
@@ -22,7 +22,7 @@ import {
 } from "../checkout-shared.ts";
 import { refundAdjustmentId } from "../after-sale-cancellation.ts";
 import { storedValuePaymentId } from "../../plugins/stored-value/index.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type { BuyerCheckoutProfileClaims } from "./types.ts";
 
 export function onlyBuyerOrder(

@@ -1,6 +1,6 @@
-import type { CheckoutProfileConfiguration } from "@purin-labs/commerce-contracts";
+import type { CheckoutProfileConfiguration } from "@kiji-kinetics/commerce-contracts";
 import React from "react";
-import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 import { REFUND_GOVERNANCE_DESCRIPTION } from "./model";
 import { paymentMethodsText } from "./payment-routes";
 

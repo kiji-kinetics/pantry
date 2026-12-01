@@ -1,19 +1,19 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { sha256Hex } from "@purin-labs/std";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 import {
   insertHeldOutputRequest,
   type HeldOutputReason,
-} from "@purin-labs/authority/data/held-output-request";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, parseOrganisationId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { slackSurfaceParts } from "@purin-labs/authority/slack/surface-parts";
+} from "@kiji-kinetics/authority/data/held-output-request";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import type { CaseOutput } from "./case/types";
-import type { ConnectorIdentity } from "@purin-labs/contracts";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
 import type { CaseConnectorRpc } from "./case/connector-rpc";
 import type { CaseActor } from "./case/case-actor";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 
 /**
  * Hold an output that the exit check stopped, and ask for approval (Plan 27C).

@@ -1,7 +1,7 @@
-import { resolveActiveCustomConnectorAccount } from "@purin-labs/area-integrations/server/custom-connectors/accounts";
-import { resolveCustomConnectorRevision } from "@purin-labs/area-integrations/server/custom-connectors/revisions";
-import { resolveAirtableAccountToken } from "@purin-labs/area-integrations/server/external-records/oauth";
-import type { AccessControlParts } from "@purin-labs/control/worker/routes/access-control-explain";
+import { resolveActiveCustomConnectorAccount } from "@kiji-kinetics/area-integrations/server/custom-connectors/accounts";
+import { resolveCustomConnectorRevision } from "@kiji-kinetics/area-integrations/server/custom-connectors/revisions";
+import { resolveAirtableAccountToken } from "@kiji-kinetics/area-integrations/server/external-records/oauth";
+import type { AccessControlParts } from "@kiji-kinetics/control/worker/routes/access-control-explain";
 
 /**
  * The parts of the integrations area that the access control routes read.

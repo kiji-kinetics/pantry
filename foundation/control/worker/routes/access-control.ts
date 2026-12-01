@@ -1,32 +1,32 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { OrganisationPlacementBindings } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { listProviderResourcePage } from "@purin-labs/connections/data/provider-resource";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { listProviderResourcePage } from "@kiji-kinetics/connections/data/provider-resource";
 import {
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
   SLACK_MESSAGE_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { discoverAirtableBases } from "@purin-labs/connections/external-records/records";
-import { readActiveCaseOperations } from "@purin-labs/authority/actors/case-operations";
-import { resolveIntegrationAccount } from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { discoverAirtableBases } from "@kiji-kinetics/connections/external-records/records";
+import { readActiveCaseOperations } from "@kiji-kinetics/authority/actors/case-operations";
+import { resolveIntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import type { Result } from "@purin-labs/kernel/result";
-import { commerceAccessTargets } from "@purin-labs/authority/access-control/commerce-access-targets";
+} from "@kiji-kinetics/kernel/ids";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { commerceAccessTargets } from "@kiji-kinetics/authority/access-control/commerce-access-targets";
 import {
   readAccessControlOrganisationProjection,
   readAccessControlView,
-} from "@purin-labs/authority/access-control/read-model";
+} from "@kiji-kinetics/authority/access-control/read-model";
 import {
   opaqueCaseReference,
   opaqueSubjectReference,
-} from "@purin-labs/authority/access-control/references";
+} from "@kiji-kinetics/authority/access-control/references";
 import { authorizeOrganisationRequest } from "../authorization";
 import { controlError, controlJson } from "../http";
 import {
@@ -38,15 +38,15 @@ import {
   type AccessControlExplainRoute,
   type AccessControlParts,
 } from "./access-control-explain";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isPositiveInteger } from "@purin-labs/std";
-import type { OnboardingControlRole } from "@purin-labs/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
+import type { OnboardingControlRole } from "@kiji-kinetics/contracts";
 import {
   readIntegrationOptionRows,
   readSubjectOptionRows,
   type IntegrationOptionRow,
   type SubjectOptionRow,
-} from "@purin-labs/authority/data/access-control-options";
+} from "@kiji-kinetics/authority/data/access-control-options";
 
 const OPTIONS_PAGE_LIMIT = 50;
 const OPTIONS_QUERY_LIMIT = 100;

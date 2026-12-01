@@ -5,8 +5,8 @@
 import type {
   CommerceAdminClient,
   CommerceCounterSaleV1,
-} from "@purin-labs/commerce-client";
-import type { InPersonPaymentBinding } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { InPersonPaymentBinding } from "@kiji-kinetics/commerce-contracts";
 
 import {
   CHANNEL,

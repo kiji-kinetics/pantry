@@ -1,16 +1,16 @@
 import { seedNativeProviderAccount } from "./real-provider-execution-fixture";
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   registerEmailMailboxAccount,
   assignAgentMailbox,
   publishMailboxIngressPolicy,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
 import { requireIntegrationAccountId } from "./test-ids";
-import { createActorExecutionBarrierSchema } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import { createMigratedDatabase } from "./sqlite-d1";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
@@ -40,7 +40,7 @@ const orchestratorMocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "@purin-labs/area-inbox/server/mail-inbox/contract/gmail-inference-eligibility",
+  "@kiji-kinetics/area-inbox/server/mail-inbox/contract/gmail-inference-eligibility",
   () => ({
     readGmailInferenceEligibility:
       orchestratorMocks.readGmailInferenceEligibility,
@@ -48,10 +48,10 @@ vi.mock(
 );
 
 vi.mock(
-  "@purin-labs/actor-runtime/actors/actor-router",
+  "@kiji-kinetics/actor-runtime/actors/actor-router",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/actor-runtime/actors/actor-router")
+      typeof import("@kiji-kinetics/actor-runtime/actors/actor-router")
     >()),
     resolveActiveCaseActor: orchestratorMocks.resolveActiveCaseActor,
     resolveActiveSessionActor: orchestratorMocks.resolveActiveSessionActor,
@@ -60,10 +60,10 @@ vi.mock(
   }),
 );
 vi.mock(
-  "@purin-labs/conversation/actors/case-walking-path",
+  "@kiji-kinetics/conversation/actors/case-walking-path",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/conversation/actors/case-walking-path")
+      typeof import("@kiji-kinetics/conversation/actors/case-walking-path")
     >()),
     prepareTransientEmailAssignment:
       orchestratorMocks.prepareTransientEmailAssignment,
@@ -71,68 +71,73 @@ vi.mock(
       orchestratorMocks.settleTransientEmailAssignment,
   }),
 );
-vi.mock("@purin-labs/agent/context/turn-context", async (importOriginal) => ({
+vi.mock(
+  "@kiji-kinetics/agent/context/turn-context",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/agent/context/turn-context")
+    >()),
+    prepareTurnContext: orchestratorMocks.prepareTurnContext,
+    prepareTurnAuthority: orchestratorMocks.prepareTurnAuthority,
+  }),
+);
+vi.mock("@kiji-kinetics/agent/models/route", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/agent/context/turn-context")
+    typeof import("@kiji-kinetics/agent/models/route")
   >()),
-  prepareTurnContext: orchestratorMocks.prepareTurnContext,
-  prepareTurnAuthority: orchestratorMocks.prepareTurnAuthority,
-}));
-vi.mock("@purin-labs/agent/models/route", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/agent/models/route")>()),
   resolveOrganisationModelRoute:
     orchestratorMocks.resolveOrganisationModelRoute,
 }));
-vi.mock("@purin-labs/authority/policy-snapshot", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/authority/policy-snapshot", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/authority/policy-snapshot")
+    typeof import("@kiji-kinetics/authority/policy-snapshot")
   >()),
   loadOrganisationPolicyOrDefaultDeny:
     orchestratorMocks.loadOrganisationPolicyOrDefaultDeny,
 }));
 vi.mock(
-  "@purin-labs/agent/data/organisation-workspace",
+  "@kiji-kinetics/agent/data/organisation-workspace",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/agent/data/organisation-workspace")
+      typeof import("@kiji-kinetics/agent/data/organisation-workspace")
     >()),
     ensureOrganisationDefaultWorkspace:
       orchestratorMocks.ensureOrganisationDefaultWorkspace,
   }),
 );
 vi.mock(
-  "@purin-labs/area-inbox/server/actors/connector-email-evaluation",
+  "@kiji-kinetics/area-inbox/server/actors/connector-email-evaluation",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-inbox/server/actors/connector-email-evaluation")
+      typeof import("@kiji-kinetics/area-inbox/server/actors/connector-email-evaluation")
     >()),
     resolveConnectorGmailAccess: orchestratorMocks.resolveConnectorGmailAccess,
   }),
 );
 vi.mock(
-  "@purin-labs/agent/data/pinned-agent-profile",
+  "@kiji-kinetics/agent/data/pinned-agent-profile",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/agent/data/pinned-agent-profile")
+      typeof import("@kiji-kinetics/agent/data/pinned-agent-profile")
     >()),
     resolveCaseTurnAgentProfile: orchestratorMocks.resolveCaseTurnAgentProfile,
   }),
 );
 vi.mock(
-  "@purin-labs/area-inbox/server/mail/gmail-adapter",
+  "@kiji-kinetics/area-inbox/server/mail/gmail-adapter",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-inbox/server/mail/gmail-adapter")
+      typeof import("@kiji-kinetics/area-inbox/server/mail/gmail-adapter")
     >()),
     gmailGetMessageContent: orchestratorMocks.gmailGetMessageContent,
     gmailCreateDraft: orchestratorMocks.gmailCreateDraft,
   }),
 );
 vi.mock(
-  "@purin-labs/area-inbox/server/actors/connector-email-proposal",
+  "@kiji-kinetics/area-inbox/server/actors/connector-email-proposal",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-inbox/server/actors/connector-email-proposal")
+      typeof import("@kiji-kinetics/area-inbox/server/actors/connector-email-proposal")
     >()),
     previewEmailProposal: orchestratorMocks.previewEmailProposal,
     dispatchEmailReply: orchestratorMocks.dispatchEmailReply,
@@ -146,17 +151,17 @@ import {
   activateEmailRuntime,
   utcDayKey,
   type EmailIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
-import { createConnectorEvalSchema } from "@purin-labs/area-brain/server/actors/connector-eval";
-import { processEmailThreadTurn } from "@purin-labs/area-inbox/server/actors/email-case-processing";
-import { claimMailResponseOwner } from "@purin-labs/area-inbox/server/mail-inbox/response-store";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
+import { createConnectorEvalSchema } from "@kiji-kinetics/area-brain/server/actors/connector-eval";
+import { processEmailThreadTurn } from "@kiji-kinetics/area-inbox/server/actors/email-case-processing";
+import { claimMailResponseOwner } from "@kiji-kinetics/area-inbox/server/mail-inbox/response-store";
 import { platformEnv } from "./worker-fakes";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import {
   FlowBinding,
   InformationFlowContext,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { isRecord } from "@kiji-kinetics/std";
 
 const NOW = 1_784_016_325_277;
 const ORGANISATION = "organisation_email_turn";

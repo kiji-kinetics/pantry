@@ -6,8 +6,8 @@ import {
   type CommerceBuyerCartV1,
   type CommerceMutationErrorV1,
   parseCart,
-} from "@purin-labs/commerce-client";
-import { type Cart } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import { type Cart } from "@kiji-kinetics/commerce-contracts";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import {
   readBuyerCartCommandReceipt,

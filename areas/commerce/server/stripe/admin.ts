@@ -1,30 +1,30 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readIntegrationAccountIdField,
   readOrganisationIdField,
-} from "@purin-labs/contracts/boundary";
+} from "@kiji-kinetics/contracts/boundary";
 import {
   compileAndStoreCueSnapshot,
   writeTierOneStripeSubscription,
-} from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/agent/cues/engine";
 import {
   requireConnectionCredentialAuthority,
   resolveActiveProviderAccountContext,
   upsertProviderWebhook,
-} from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
   readJsonObject,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   newRequestId,
-} from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   registerStripeWebhook,
   resolveStripeWebhookSecrets,
@@ -33,14 +33,14 @@ import { resolveStripeWriteCredential } from "./action-execution";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   fieldErrorResponse,
   isAuthorizedOrganisationAdminRequest,
   jsonBodyErrorResponse,
   parsePublicServiceUrl,
   readCueChannelRequest,
-} from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleConfigureStripeConnector(
   request: Request,

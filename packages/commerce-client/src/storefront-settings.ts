@@ -5,14 +5,14 @@ import {
   parseCommerceStorefrontShopNameV1,
   type CommerceStorefrontShopNameChangeV1,
   type CommerceStorefrontShopNameV1,
-} from "@purin-labs/commerce-contracts/records/api-shop-names";
+} from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
 import {
   parseCommerceStorefrontSiteOriginsChangeV1,
   parseCommerceStorefrontSiteOriginsV1,
   type CommerceStorefrontSiteOriginsChangeV1,
   type CommerceStorefrontSiteOriginsV1,
   type SetCommerceStorefrontSiteOriginsV1,
-} from "@purin-labs/commerce-contracts/records/api-site-origins";
+} from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import { requireText } from "./wire-readers.ts";

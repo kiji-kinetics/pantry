@@ -1,14 +1,14 @@
-import type { CaseContent, CaseLifecycle } from "@purin-labs/contracts";
-import { assertNever } from "@purin-labs/std";
-import { machineTransition } from "@purin-labs/std/state-machine";
-import type { MerchantActionDecision } from "@purin-labs/authority/approval-authentication";
-import type { ActionLedgerEntry } from "@purin-labs/authority/actors/action-ledger";
-import { writeActorTransition } from "@purin-labs/actor-runtime/actors/lifecycle/state-transition";
+import type { CaseContent, CaseLifecycle } from "@kiji-kinetics/contracts";
+import { assertNever } from "@kiji-kinetics/std";
+import { machineTransition } from "@kiji-kinetics/std/state-machine";
+import type { MerchantActionDecision } from "@kiji-kinetics/authority/approval-authentication";
+import type { ActionLedgerEntry } from "@kiji-kinetics/authority/actors/action-ledger";
+import { writeActorTransition } from "@kiji-kinetics/actor-runtime/actors/lifecycle/state-transition";
 import { CASE_APPROVAL_WAIT_MACHINE } from "./approval-wait.machine";
-import { authorityPartitionKeyMatchesRequest } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { FlowBinding } from "@purin-labs/authority/policy/index";
-import { sourceReaderForAuthority } from "@purin-labs/authority/policy/information-flow/source-readers";
-import type { Variant } from "@purin-labs/type-utils";
+import { authorityPartitionKeyMatchesRequest } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { FlowBinding } from "@kiji-kinetics/authority/policy/index";
+import { sourceReaderForAuthority } from "@kiji-kinetics/authority/policy/information-flow/source-readers";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   commerceApprovalNoticeDeliveryId,
   commerceOutcomeDeliveryId,

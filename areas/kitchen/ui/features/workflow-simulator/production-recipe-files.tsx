@@ -1,52 +1,52 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   buildFinancierHandoffRecovery,
   type FinancierBakeOutcome,
   type FinancierBakeRecipeConfig,
   type FinancierHandoffRecoveryPreset,
-} from "@purin-labs/production-simulation/recipes/financier-bake/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import type {
   FinancierBatterOutcome,
   FinancierBatterRecipeConfig,
-} from "@purin-labs/production-simulation/recipes/financier-batter/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import type {
   FinancierPackOutcome,
   FinancierPackRecipeConfig,
-} from "@purin-labs/production-simulation/recipes/financier-pack/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
 import type {
   CafeShiftOutcome,
   CafeShiftRecipeConfig,
-} from "@purin-labs/production-simulation/recipes/cafe-shift/model";
-import type { BlackSesameCobotRecipeConfig } from "@purin-labs/production-simulation/recipes/black-sesame/model";
-import type { GingerTeaCobotRecipeConfig } from "@purin-labs/production-simulation/recipes/ginger-tea/model";
-import type { LatteRecipeConfig } from "@purin-labs/production-simulation/recipes/latte/model";
+} from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
+import type { BlackSesameCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
+import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
+import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
 import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
 import { calibratedHandoffAssignments } from "./production-workspace-helpers";
-import type { SiphonRecipeConfig } from "@purin-labs/production-simulation/recipes/siphon/model";
+import type { SiphonRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
 import { readOvenRunFile } from "../production-run/oven-recipe-file";
 import {
   prepareOvenDefinition,
   type OvenRunSource,
-} from "@purin-labs/production-simulation/runs/oven-run-file";
+} from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { defaultAssignments } from "./production-draft";
 import React from "react";
 import {
   bakeryFingerprint,
   parseSettings,
-} from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery";
 import {
   parseProductionScenario,
   productionDefinitionFingerprint,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
-import { attachProductionScenario } from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import { attachProductionScenario } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import { compileProductionDraft } from "./production-draft";
 import { saveProductionScenario } from "./production-scenario-api";
 import { readProductionScenario } from "./production-scenario-api";
 import { openPersistentWorkspaceRun } from "./shared-production-run";
-import { controlRead } from "@purin-labs/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { readyProduction } from "./scheduled-rehearsal";
 import { AUTHOR_ROUTES, renderItem } from "./production-workspace-choices";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ProductionWorkspace } from "./production-workspace";
 import {
   currentDraft,

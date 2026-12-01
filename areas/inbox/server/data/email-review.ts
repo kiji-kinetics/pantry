@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   listEmailReplyProposalProjectionsForCase,
   listEmailReplyProposalProjections,
@@ -11,10 +11,10 @@ import {
   readLatestEmailOperationalProposalProjectionForCase,
   type EmailOperationalProposalProjection,
 } from "./email-operational";
-import type { EmailReviewProjection } from "@purin-labs/area-inbox-contract/server/email-review";
-import type { CaseId, OrganisationId } from "@purin-labs/kernel/ids";
+import type { EmailReviewProjection } from "@kiji-kinetics/area-inbox-contract/server/email-review";
+import type { CaseId, OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-export type { EmailReviewProjection } from "@purin-labs/area-inbox-contract/server/email-review";
+export type { EmailReviewProjection } from "@kiji-kinetics/area-inbox-contract/server/email-review";
 
 export async function listEmailReviewProjections(
   input: Readonly<{

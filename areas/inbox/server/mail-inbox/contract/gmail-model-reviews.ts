@@ -1,14 +1,14 @@
-import type { ModelRoute } from "@purin-labs/contracts";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
 import {
   platformPiModelName,
   type ZeroRetentionPlatformPiModel,
-} from "@purin-labs/agent/actors/pi-model-transport";
+} from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 /**
- * Purin's review of one model route for Gmail content.
+ * Kiji's review of one model route for Gmail content.
  *
  * Gmail's restricted scopes fall under Google's Limited Use rules: the mail
- * goes to a model only to answer it, and nobody trains a model on it. Purin
+ * goes to a model only to answer it, and nobody trains a model on it. Kiji
  * reviews each route one time here, before an owner can accept it: the
  * provider trains on no prompt and keeps no prompt after the answer. A
  * route enters this list only when its requests enforce that in code, and
@@ -53,7 +53,7 @@ type ReviewedRoute = Readonly<{
 
 const OPENROUTER_ZERO_RETENTION_TERMS =
   "https://openrouter.ai/docs/guides/features/zdr";
-const REVIEWER = "Purin";
+const REVIEWER = "Kiji";
 const REVIEWED_AT = Date.UTC(2026, 10, 22);
 /** Ninety days after the review. */
 const REVIEW_EXPIRES_AT = Date.UTC(2027, 1, 20);

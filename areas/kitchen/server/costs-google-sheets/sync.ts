@@ -1,4 +1,4 @@
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   batchClearGoogleSheetRanges,
   batchReadGoogleSheetValues,
@@ -9,23 +9,23 @@ import {
   readGoogleSpreadsheetMetadata,
   type GoogleSheetsProtocolError,
   type GoogleSpreadsheetMetadata,
-} from "@purin-labs/agent/provider-adapters/google-sheets";
+} from "@kiji-kinetics/agent/provider-adapters/google-sheets";
 import {
   readActiveGoogleDriveAccount,
   resolveOrganisationGoogleDriveAccess,
-} from "@purin-labs/agent/provider-workflows/file-context-credential";
+} from "@kiji-kinetics/agent/provider-workflows/file-context-credential";
 import type {
   CostsGoogleSheetLink,
   CostsOverview,
-} from "@purin-labs/kitchen-control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kitchen-control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   CostsGoogleSheetLinkRecord,
   CostsSheetChangeOrigin,

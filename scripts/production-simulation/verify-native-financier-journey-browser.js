@@ -8,16 +8,16 @@ function nativeFinancierReady() {
 
 async function nativeFinancierBrowser() {
   const { compileProductionFinancier } =
-    await import("/@id/@purin-labs/production-simulation/recipes/bakery/financier");
+    await import("/@id/@kiji-kinetics/production-simulation/recipes/bakery/financier");
   const { compileProductionWorkcells } =
-    await import("/@id/@purin-labs/production-simulation/recipes/bakery/production-workcells");
+    await import("/@id/@kiji-kinetics/production-simulation/recipes/bakery/production-workcells");
   const { compileWorkcellInput } =
-    await import("/@id/@purin-labs/production-simulation/recipes/bakery/workcell-input");
+    await import("/@id/@kiji-kinetics/production-simulation/recipes/bakery/workcell-input");
   const { parsePhysicsRequest } =
-    await import("/@id/@purin-labs/bakery-model/bakery-physics");
+    await import("/@id/@kiji-kinetics/bakery-model/bakery-physics");
   const { parseSettings, sampleSettings } =
-    await import("/@id/@purin-labs/bakery-model/bakery");
-  const { canonicalJson } = await import("/@id/@purin-labs/std");
+    await import("/@id/@kiji-kinetics/bakery-model/bakery");
+  const { canonicalJson } = await import("/@id/@kiji-kinetics/std");
   const api = window.productionRunPreview;
   const prepared = await api.openExecutionWorker(null);
   if (!prepared.ok) throw new Error(JSON.stringify(prepared.error));

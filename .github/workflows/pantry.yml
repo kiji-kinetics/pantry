@@ -176,17 +176,17 @@ jobs:
         run: pnpm async-control:check
 
       - name: Commerce machines and plugins check
-        run: pnpm --filter @purin-labs/commerce-contracts commerce-data:check
+        run: pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check
 
       - name: Package TypeScript checks
         # Every shared package, Punter and the storefront, with the contracts.
         run: pnpm check:packages
 
       - name: Edge TypeScript check
-        run: pnpm --filter @purin-labs/platform check:types
+        run: pnpm --filter @kiji-kinetics/platform check:types
 
       - name: Edge test TypeScript check
-        run: pnpm --filter @purin-labs/platform check:test-types
+        run: pnpm --filter @kiji-kinetics/platform check:test-types
 
   units:
     name: Unit suites (${{ matrix.part }})
@@ -213,8 +213,8 @@ jobs:
 
       - name: Build what the suites load
         run: |
-          pnpm --filter @purin-labs/async-control build
-          pnpm --filter @purin-labs/platform contracts:media
+          pnpm --filter @kiji-kinetics/async-control build
+          pnpm --filter @kiji-kinetics/platform contracts:media
 
       - name: Unit suites
         # The Platform unit suite in two halves (204 s as one), and the Portal,
@@ -225,7 +225,7 @@ jobs:
         run: |
           case "$PART" in
             packages) pnpm test:units:packages ;;
-            *) pnpm --filter @purin-labs/platform exec vitest run --shard="${PART#platform-}/2" ;;
+            *) pnpm --filter @kiji-kinetics/platform exec vitest run --shard="${PART#platform-}/2" ;;
           esac
 
   edge-journeys:
@@ -269,8 +269,8 @@ jobs:
           MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
           CONTROLLER_SOURCES: ${{ hashFiles('crates/bakery-native/**', 'crates/cobot-protocol/**', '!crates/bakery-native/target/**') }}
         run: |
-          pnpm --filter @purin-labs/async-control build
-          pnpm --filter @purin-labs/platform contracts:media
+          pnpm --filter @kiji-kinetics/async-control build
+          pnpm --filter @kiji-kinetics/platform contracts:media
           # The cache of the cargo builds can hold the SDK.
           [ -d "$MUJOCO_DIR" ] || node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
           cargo build -p shop-gateway
@@ -302,7 +302,7 @@ jobs:
           attempt() {
             # shellcheck disable=SC2086
             bash scripts/ci-stall-guard.sh 240 \
-              pnpm --filter @purin-labs/platform exec \
+              pnpm --filter @kiji-kinetics/platform exec \
               vitest run --config vitest.e2e.config.ts --shard="$SHARD" $JOURNEY_FILES
           }
           attempt && exit 0
@@ -396,8 +396,8 @@ jobs:
           # The cache of the cargo builds can hold the SDK.
           [ -d "$MUJOCO_DIR" ] || node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
           cargo build --locked --release --manifest-path crates/bakery-native/Cargo.toml
-          pnpm --filter @purin-labs/contracts media:build
-          pnpm --filter @purin-labs/production-simulation check:types
+          pnpm --filter @kiji-kinetics/contracts media:build
+          pnpm --filter @kiji-kinetics/production-simulation check:types
           node --input-type=module <<'JS'
           import { execFileSync } from "node:child_process";
           import { BAKERY_BROWSER_BUNDLE } from "./packages/production-simulation/src/simulator/browser-physics-asset.ts";
@@ -408,8 +408,8 @@ jobs:
           ], { stdio: "inherit" });
           JS
           pnpm portal:build
-          pnpm --filter @purin-labs/commerce-client check:types
-          pnpm --filter @purin-labs/bakery-model check:types
+          pnpm --filter @kiji-kinetics/commerce-client check:types
+          pnpm --filter @kiji-kinetics/bakery-model check:types
 
       # scripts/production-simulation/journeys.json lists every journey with its
       # command and its time limit. The runner gives each one a fresh directory
@@ -419,7 +419,7 @@ jobs:
         env:
           SET: ${{ matrix.set }}
         run: |
-          pnpm --filter @purin-labs/portal dev --host 127.0.0.1 --port 5194 --strictPort > output/bakery-ci/vite.log 2>&1 &
+          pnpm --filter @kiji-kinetics/portal dev --host 127.0.0.1 --port 5194 --strictPort > output/bakery-ci/vite.log 2>&1 &
           bakery_vite_pid=$!
           # The journey oven-authoring-browser starts its own storage fixture on
           # port 5197 (its "server" in journeys.json), so this step starts none.

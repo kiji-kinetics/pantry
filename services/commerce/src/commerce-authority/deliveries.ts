@@ -3,7 +3,7 @@ import {
   type AcknowledgeCommerceDeliveryV1,
   type CommerceDeliveryV1,
   type CommerceDeliveryAcknowledgementV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 export type StoredDeliveryRow = Readonly<{ deliveryJson: string }>;
 

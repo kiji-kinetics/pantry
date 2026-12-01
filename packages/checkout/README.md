@@ -1,12 +1,12 @@
-# @purin-labs/checkout
+# @kiji-kinetics/checkout
 
-Purin Checkout on your own site. Card numbers stay in the fields of the payment
-provider, inside a frame of Purin: no script of a provider runs on your page.
+Kiji Checkout on your own site. Card numbers stay in the fields of the payment
+provider, inside a frame of Kiji Kinetics: no script of a provider runs on your page.
 
 ## Before you start
 
 1. In the Portal, open the storefront and add the origin of your site
-   (`https://shop.example`). Purin refuses every other site.
+   (`https://shop.example`). Kiji refuses every other site.
 2. Note the merchant id and the storefront id.
 3. For your server, make an API key in Settings, API keys. Never put it on a page.
 
@@ -16,7 +16,7 @@ Your page makes a buyer session, a cart and a quoted checkout with the buyer
 routes of the engine. Then it gives the checkout to the frame.
 
 ```ts
-import { createCheckout } from "@purin-labs/checkout/client";
+import { createCheckout } from "@kiji-kinetics/checkout/client";
 
 const checkout = createCheckout({ merchantId, storefrontId });
 
@@ -51,7 +51,7 @@ the other methods of KOMOJU. It takes no card of Square. A browser needs Safari
 ## React
 
 ```tsx
-import { CheckoutHost } from "@purin-labs/checkout/react";
+import { CheckoutHost } from "@kiji-kinetics/checkout/react";
 
 <CheckoutHost
   checkout={checkout}
@@ -67,7 +67,7 @@ import { CheckoutHost } from "@purin-labs/checkout/react";
 import {
   createCommerceServer,
   verifyWebhook,
-} from "@purin-labs/checkout/server";
+} from "@kiji-kinetics/checkout/server";
 
 const commerce = createCommerceServer({ merchantId, apiKey });
 const order = await commerce.readOrder(orderId);

@@ -3,8 +3,8 @@ import {
   Attachment,
   InlineCitations,
   type CitationSource,
-} from "@purin-labs/ui/index";
-import type { ChatSource } from "@purin-labs/control-api";
+} from "@kiji-kinetics/ui/index";
+import type { ChatSource } from "@kiji-kinetics/control-api";
 import { Globe, ArrowUpRight } from "lucide-react";
 import {
   Trace,
@@ -15,7 +15,7 @@ import {
   TraceIcon,
   TraceTitle,
   TraceDescription,
-} from "@purin-labs/ui/trace";
+} from "@kiji-kinetics/ui/trace";
 /** The citation chip goes inline with the text; file cards go under it. */
 export function chatSourceParts(sources: readonly ChatSource[]): {
   readonly citations: React.ReactNode;

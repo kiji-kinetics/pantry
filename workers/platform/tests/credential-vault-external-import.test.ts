@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -11,11 +11,11 @@ import {
   type ExternalVaultAdapter,
   type VaultHandle,
   type VaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { d1Database } from "./sqlite-d1";
 import { requireOrganisationId, requireVaultHandle } from "./test-ids";
 
@@ -33,7 +33,7 @@ function externalVaultImportSuite(): void {
   );
   it("revokes only an authenticated tombstone", importsAuthenticatedTombstone);
   it(
-    "resolves from Purin Vault while the adapter is unavailable",
+    "resolves from Kiji Vault while the adapter is unavailable",
     resolvesDuringOutage,
   );
 }

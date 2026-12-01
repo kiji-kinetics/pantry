@@ -1,12 +1,12 @@
-import { isRecord, isSha256Hex, parseJsonOrNull } from "@purin-labs/std";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import { parseFlowRecipient } from "@purin-labs/authority/policy/information-flow/labels";
-import type { FlowRecipient } from "@purin-labs/authority/policy/information-flow/types";
-import type { Result } from "@purin-labs/kernel/result";
+import { isRecord, isSha256Hex, parseJsonOrNull } from "@kiji-kinetics/std";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import { parseFlowRecipient } from "@kiji-kinetics/authority/policy/information-flow/labels";
+import type { FlowRecipient } from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { identifier, integerIn } from "./policy";
 import { readCaseContextDiscoveryPolicy } from "./evaluation-store";
 import {
@@ -16,7 +16,7 @@ import {
   type CaseContextCollectionSelection,
   type CaseContextCollection,
 } from "./relationships";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type CaseContextCollectionEvidenceSelection = Readonly<{
   relationshipId: string | null;
@@ -54,7 +54,7 @@ export type CaseContextCollectionProposalEvidence =
   | Readonly<{
       kind: "case_context_collection_evidence";
       dependency: Variant<
-        import("@purin-labs/contracts").CaseEvidenceDependency,
+        import("@kiji-kinetics/contracts").CaseEvidenceDependency,
         "case_context_collection_evidence"
       >;
       flowBindingDigest: string;
@@ -634,7 +634,7 @@ function stale(): Result<never, CaseContextCollectionEvidenceError> {
 
 export async function caseContextCollectionEvidenceDependency(
   dependency: CaseContextCollectionEvidenceDependency,
-): Promise<import("@purin-labs/contracts").CaseEvidenceDependency> {
+): Promise<import("@kiji-kinetics/contracts").CaseEvidenceDependency> {
   if (dependency.kind === "source_only") return { kind: "source_only" };
   return {
     kind: "case_context_collection_evidence",
@@ -648,7 +648,7 @@ export async function caseContextCollectionEvidenceDependency(
 }
 function caseEvidenceSelection(
   selection: CaseContextCollectionEvidenceSelection,
-): import("@purin-labs/contracts").CaseContextCollectionEvidenceRef {
+): import("@kiji-kinetics/contracts").CaseContextCollectionEvidenceRef {
   return {
     caseId: selection.source.caseId,
     integrationAccountId: selection.source.integrationAccountId,
@@ -663,7 +663,7 @@ function caseEvidenceSelection(
 
 export function parseCaseEvidenceDependency(
   raw: unknown,
-): import("@purin-labs/contracts").CaseEvidenceDependency | null {
+): import("@kiji-kinetics/contracts").CaseEvidenceDependency | null {
   if (raw === undefined) return { kind: "source_only" };
   if (!isRecord(raw)) return null;
   if (raw.kind === "source_only" && Object.keys(raw).length === 1)
@@ -681,7 +681,7 @@ export function parseCaseEvidenceDependency(
     raw.selections.length > 21
   )
     return null;
-  const selections: import("@purin-labs/contracts").CaseContextCollectionEvidenceRef[] =
+  const selections: import("@kiji-kinetics/contracts").CaseContextCollectionEvidenceRef[] =
     [];
   const seen = new Set<string>();
   let anchors = 0;

@@ -16,8 +16,8 @@ import type {
   CommerceBuyerCatalogV1,
   CommerceCustomerAddressInputV1,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
-import type { ShippingRouteBinding } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { ShippingRouteBinding } from "@kiji-kinetics/commerce-contracts";
 
 import { createJapanShippingGateway } from "../src/plugins/japan-export/index.ts";
 import { expect, it } from "vitest";

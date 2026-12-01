@@ -10,8 +10,8 @@ import {
   parsePayment,
   parseSalesChannel,
   parseShipment,
-} from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 import { createPrivateKey, createPublicKey, sign as signPayload } from "node:crypto";
 
 import {

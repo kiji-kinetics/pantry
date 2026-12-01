@@ -1,5 +1,5 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { CommerceStockSnapshot } from "@purin-labs/commerce-client";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 import {
   areCostUnitsCompatible,
   isCostFormulaColumn,
@@ -11,7 +11,7 @@ import {
   type OrganisationCostPlan,
   type ProductCostPlanEntry,
   type SupplyLotInvoiceCost,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
 type PlanHeaderRow = Readonly<{
   revision: number;

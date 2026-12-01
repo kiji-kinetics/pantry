@@ -2,35 +2,35 @@
 // person's authority, the propose capability, the merchant Case with its
 // Slack destination, the Case proposal, the ledger entry and the wait for the
 // approval. Each kind first checks its own target and builds its draft.
-import { ensureCaseProject } from "@purin-labs/conversation/projects/case-project";
-import { controlActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
+import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
+import { controlActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   CaseActorStub,
   OrganisationActorStub,
-} from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { Result } from "@purin-labs/kernel/result";
-import type { CanonicalActionDraft } from "@purin-labs/authority/actors/action-ledger";
-import type { CaseBinding, CommerceSystemKind } from "@purin-labs/contracts";
-import type { CommerceSystemRevision } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { SourceProvenance } from "@purin-labs/commerce-contracts";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { ProviderCapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
-import type { ActiveOrganisationMembership } from "@purin-labs/tenancy/data/control-plane";
-import { mailControlAuthority } from "@purin-labs/area-inbox-contract/server/control-authority";
+} from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { CanonicalActionDraft } from "@kiji-kinetics/authority/actors/action-ledger";
+import type { CaseBinding, CommerceSystemKind } from "@kiji-kinetics/contracts";
+import type { CommerceSystemRevision } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { SourceProvenance } from "@kiji-kinetics/commerce-contracts";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
+import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import type {
   UnversionedControlMutationBoundary,
   ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import {
   bindUnboundSetupChannel,
   prepareSlackRoutingAuditEvent,
   resolveActiveSlackDestinationConnection,
-} from "@purin-labs/authority/slack/installation-store";
-import { prepareTurnAuthority } from "@purin-labs/agent/context/turn-context";
+} from "@kiji-kinetics/authority/slack/installation-store";
+import { prepareTurnAuthority } from "@kiji-kinetics/agent/context/turn-context";
 import {
   parseCaseId,
   parseChannelId,
@@ -39,17 +39,17 @@ import {
   parseWorkspaceId,
   type CaseId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { loadOrganisationPolicyOrDefaultDeny } from "@purin-labs/authority/policy-snapshot";
-import { resolveOrganisationModelRoute } from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/kernel/ids";
+import { loadOrganisationPolicyOrDefaultDeny } from "@kiji-kinetics/authority/policy-snapshot";
+import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
 import {
   onboardingProjection,
   controlMutationIdentity,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import type { CommerceActionRequest } from "@purin-labs/area-commerce-contract/server/action-requests";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { commerceActionMutationDigest } from "../../../action-model";
 import { commerceActionRecord } from "../../../actions";
 import { commerceActionLedgerError } from "./support";

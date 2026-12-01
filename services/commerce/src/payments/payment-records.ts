@@ -2,14 +2,14 @@ import type {
   PaymentDispute,
   PaymentDisputeLifecycle,
   RefundAttempt,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parsePaymentDispute,
   parseRefundAttempt,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../database.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 type RefundAttemptRow = Readonly<{
   commandDigest: string;

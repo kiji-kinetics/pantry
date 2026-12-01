@@ -1,12 +1,12 @@
 import React from "react";
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 
 import {
   paymentAccountErrorMessage,
   readStripePaymentAccounts,
   startStripeOnboarding,
 } from "./api";
-import type { StripePaymentAccount } from "@purin-labs/control-api/portal/payment-accounts";
+import type { StripePaymentAccount } from "@kiji-kinetics/control-api/portal/payment-accounts";
 
 /** Countries where Stripe accepts a new business, nearest market first. */
 const ONBOARDING_COUNTRIES: readonly Readonly<{

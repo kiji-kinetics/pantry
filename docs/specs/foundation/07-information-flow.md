@@ -1,6 +1,6 @@
 # FND-07 — Information flow
 
-Information-flow control decides where the work of a Sous Chef agent may go in Purin
+Information-flow control decides where the work of a Sous Chef agent may go in Kiji
 Pantry. Each source that a Session reads has a flow label. The label says who may read
 the content, and if a person outside the Organisation wrote it. The Session keeps the
 join of all its labels. Pantry checks that label when an answer, a message or a tool

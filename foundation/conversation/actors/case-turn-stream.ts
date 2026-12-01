@@ -1,15 +1,15 @@
-import type { ConnectorIdentity } from "@purin-labs/contracts";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type {
   ChannelId,
   OrganisationId,
   RequestId,
   SessionId,
   WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import type { SerializedFlowBinding } from "@purin-labs/authority/policy/information-flow/index";
-import type { SessionActorRoute } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { EmbeddedHarnessTurnError } from "@purin-labs/agent/actors/embedded-harness";
+} from "@kiji-kinetics/kernel/ids";
+import type { SerializedFlowBinding } from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { SessionActorRoute } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { EmbeddedHarnessTurnError } from "@kiji-kinetics/agent/actors/embedded-harness";
 
 // The stream of an ongoing Case turn into its thread: what the Case walk
 // gives the Connector, and the ids of the turn. The Slack channel of the

@@ -1,12 +1,12 @@
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   authorizeSessionTurnExecution,
   type SessionTurnExecution,
-} from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/conversation/chat/turn-access";
 
 export type MailConnectorContext = Readonly<{
   env: Env;

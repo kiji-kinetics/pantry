@@ -2,15 +2,15 @@
 // (Plan 98 Slice 3): the record of a refund that staff made in KOMOJU, and
 // the resolution of a payment that placed no order. The route reads Commerce
 // now and freezes the exact change, so that the approval signs it.
-import { ACTION_PROPOSAL_EXPIRY_MS } from "@purin-labs/authority/actors/action-ledger";
-import type { ProviderCapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
-import type { CommerceActionError } from "@purin-labs/area-commerce-contract/server/action-requests";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { Result } from "@purin-labs/kernel/result";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import { ACTION_PROPOSAL_EXPIRY_MS } from "@kiji-kinetics/authority/actors/action-ledger";
+import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import type { CommerceActionError } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import {
   buildOrderRefundActionDraft,
   buildUnplacedCaptureActionDraft,

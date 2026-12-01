@@ -15,15 +15,18 @@
  * serves a request or starts an Actor. A read before that is a programmer
  * error.
  */
-import type { OnboardingControlRole, SurfaceKind } from "@purin-labs/contracts";
+import type {
+  OnboardingControlRole,
+  SurfaceKind,
+} from "@kiji-kinetics/contracts";
 import type {
   GlobalDatabase,
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { ProjectId } from "@purin-labs/control-api";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { ProjectId } from "@kiji-kinetics/control-api";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { InitialOrganisationPlacement } from "../placement";
 import type { PurgeCatalogueEntry } from "./purge-catalogue";
 import type { RowGuard } from "./shared-rows/organisation-row";

@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { parseMessageCaseContent } from "../case-content";
 import type { ConnectorIngressContent } from "./ingress-parsers";
 import type { ConnectorResult } from "./types";

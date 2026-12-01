@@ -4,17 +4,17 @@ import {
   parseMailRuleSet,
   type MailRuleSet,
   type MailRule,
-} from "@purin-labs/control-api";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { isRecord } from "@purin-labs/std";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/control-api";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/ids";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type MailObservation =
   | Readonly<{

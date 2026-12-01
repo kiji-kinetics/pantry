@@ -1,4 +1,4 @@
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 /**
  * The Orders items that need a person (Plan 98): payments that the provider

@@ -9,14 +9,14 @@ import {
   type OpenCaseExecutionNode,
   type ScheduleRun,
   type ScheduleRunsDay,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
-import type { AuthorizedConversationScope as ConversationScope } from "@purin-labs/tenancy/organisation-access/access";
-import type { Env } from "@purin-labs/kernel/env";
+import type { AuthorizedConversationScope as ConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { resolveMemoryViewer, type MemoryViewer } from "../memory/access";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   listCaseExecutionCases,
   readCaseExecutionPage,
@@ -24,7 +24,7 @@ import {
   type ListedCase,
 } from "./access";
 import { readCaseNames, type CaseName } from "./case-names";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The Cases one timeline read summarises. Each costs a projection read. */
 const MAX_TIMELINE_CASES = 30;

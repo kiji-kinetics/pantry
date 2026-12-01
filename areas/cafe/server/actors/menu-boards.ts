@@ -1,14 +1,14 @@
 import type {
   MenuBoardCommentThread,
   MenuBoardVersionSummary,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   MenuBoardPicture,
   MenuBoardRelease,
   MenuBoardReleaseItem,
   MenuBoardReleaseSection,
   MenuBoardSummary,
-} from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/cafe-control-api";
 import {
   MENU_BOARD_DEFAULT_CONSTRAINTS,
   MENU_BOARD_LAYOUTS,
@@ -46,7 +46,7 @@ import {
   type MenuBoardStyleToken,
   type MenuBoardStateVector,
   type MenuBoardUpdate,
-} from "@purin-labs/menu-board-crdt";
+} from "@kiji-kinetics/menu-board-crdt";
 import {
   encodeMenuBoardServerMessage,
   FRAME_LIMIT,
@@ -54,29 +54,29 @@ import {
   type MenuBoardClientMessage,
   type MenuBoardFailureCode,
   type MenuBoardRoomMetadata,
-} from "@purin-labs/menu-board-crdt/protocol";
+} from "@kiji-kinetics/menu-board-crdt/protocol";
 import {
   isCollaborationAgentAction,
   type CollaborationAgent,
   type CollaborationAgentAction,
   type CollaborationAgentActivity,
-} from "@purin-labs/collaboration";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
-import { assertNever, canonicalJson, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
-import { resolveUser } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { templateElements } from "@purin-labs/menu-board-crdt/templates";
-import type { OrganisationCommandFailure } from "@purin-labs/tenancy/actors/organisation/types";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ControlSessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
+import type { OrganisationCommandFailure } from "@kiji-kinetics/tenancy/actors/organisation/types";
 import {
   boardDraftAction,
   boardEditAction,
@@ -110,14 +110,14 @@ import {
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   ArchivedMenuBoard,
   MenuBoardArchiveResult,
   MenuBoardEditError,
   MenuBoardPublication,
-} from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 
 /**
  * The menu boards of an Organisation (Plan 40B phase 1). Each board is a

@@ -5,12 +5,12 @@ import {
   newProjectId,
   type ConversationId,
   type MemoryView,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   conversationCaseId,
   initialConversationCaseIdentity,
-} from "@purin-labs/conversation/chat/conversation-actor-identity";
+} from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
 import { openNodes, readCaseExecution } from "./case-execution-support";
 import {
   brainSummary,

@@ -1,4 +1,4 @@
-import type { BankPayout, BankPayoutsWindow } from "@purin-labs/control-api";
+import type { BankPayout, BankPayoutsWindow } from "@kiji-kinetics/control-api";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The longest local month, in calendar days and with one day to spare. */

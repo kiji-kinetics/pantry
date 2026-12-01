@@ -1,4 +1,8 @@
-import { hasExactKeys, isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import {
+  hasExactKeys,
+  isNonNegativeInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 
 /**
  * The failed payments of a day, with the retries that followed them. A decline

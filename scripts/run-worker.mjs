@@ -63,7 +63,7 @@ if (
 if (service === "commerce" && (operation === "dev" || operation === "deploy")) {
   const built = spawnSync(
     "pnpm",
-    ["--filter", "@purin-labs/checkout", "build:frame"],
+    ["--filter", "@kiji-kinetics/checkout", "build:frame"],
     { cwd: root, stdio: "inherit" },
   );
   if (built.error) throw built.error;

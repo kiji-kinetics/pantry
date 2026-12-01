@@ -1,6 +1,6 @@
 # KIT-04 — Costs and margins
 
-The Costs & margins page of Purin Pantry is one shared workbook of an Organisation. It is
+The Costs & margins page of Kiji Pantry is one shared workbook of an Organisation. It is
 a tab of the Products sidebar entry. It prices the supplier packs of each stock item and plans the
 units of each product for each weekday. It enters the fixed daily labor and rent, and it
 shows the net margin of each product after waste, channel fees and included consumption
@@ -10,7 +10,7 @@ with the page open sees the same draft cells and the cursors of the others. **Sa
 changes** writes the draft to the commerce engine and to the regional D1 database. Sous
 Chef agents read the same model, edit the same draft and save through the same stores,
 with the person's role checks and receipts. One deterministic engine in
-`@purin-labs/kitchen-control-api` computes every number for the page and for the agent.
+`@kiji-kinetics/kitchen-control-api` computes every number for the page and for the agent.
 
 ## What it does
 
@@ -273,9 +273,9 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   most 262,144 bytes. `CostsSheetRooms` holds the `CollaborationRoom` of route kind
   `costs_sheet` (FND-10). The RPC methods are `readCostsSheetDraft`,
   `editCostsSheetDraft` and `settleCostsSheetDraft`.
-- `@purin-labs/costs-sheet-crdt` (`packages/costs-sheet-crdt`) defines the cell keys,
+- `@kiji-kinetics/costs-sheet-crdt` (`packages/costs-sheet-crdt`) defines the cell keys,
   the value checks and the sync protocol `costs_sheet_sync.v1`.
-- `@purin-labs/kitchen-control-api` holds the TypeBox contracts and the engines:
+- `@kiji-kinetics/kitchen-control-api` holds the TypeBox contracts and the engines:
   `costs.ts`, `costs-formulas.ts`, `costs-actuals.ts` and `costs-forecast.ts`.
 - `areas/kitchen/server/cost-commands.ts` reads the overview and saves the
   pack prices. `cost-plan-store.ts` reads and writes the three D1 tables and the offer

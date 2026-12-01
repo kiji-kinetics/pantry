@@ -1,8 +1,8 @@
 import React, { useEffect } from "react";
 import { ArrowUpRight, BookOpen, LogOut } from "lucide-react";
-import { workspaceNavigationIcon } from "@purin-labs/ui/page-icons";
-import { assertNever } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import { workspaceNavigationIcon } from "@kiji-kinetics/ui/page-icons";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import "./account-menu.css";
 
 const DOCS_ORIGIN = (

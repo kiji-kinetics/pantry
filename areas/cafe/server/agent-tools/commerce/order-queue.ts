@@ -1,6 +1,6 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import { Type } from "typebox";
-import { isIanaTimezone } from "@purin-labs/control-api";
+import { isIanaTimezone } from "@kiji-kinetics/control-api";
 import type {
   CounterSaleReadRequest,
   CounterSaleToolRead,
@@ -8,16 +8,16 @@ import type {
   OrderQueueToolRead,
   SoldOutMarkRequest,
   SoldOutToolRead,
-} from "@purin-labs/area-cafe-contract/server/order-queue-commands";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   defineToolFamily,
   noArguments,
   stringEnum,
-} from "@purin-labs/agent-tools/define-tool";
-import type { PageViewExecute } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+} from "@kiji-kinetics/agent-tools/define-tool";
+import type { PageViewExecute } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 type OrderQueueReadTool = () => Promise<OrderQueueToolRead>;
 

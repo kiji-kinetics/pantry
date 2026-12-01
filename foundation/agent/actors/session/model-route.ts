@@ -1,12 +1,12 @@
 import { resolveClaudeAccessToken } from "../../models/claude-connection";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, type SessionId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, type SessionId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { MODEL_EXIT_COLO_HEADER } from "../../model-exit/protocol";
 import { modelProviderFetch } from "../../model-exit/provider-fetch";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   SessionExecutionAdmission,
   admittedSessionOperation,
@@ -14,16 +14,16 @@ import {
 import { createWorkerMessageLinkEgress } from "../../messages/link-egress";
 import type { MessageLinkFetchEnv } from "../../messages/link-fetch-container";
 import type { EmbeddedHarnessModelRouteLease } from "../embedded-harness";
-import type { ModelRoute } from "@purin-labs/contracts";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
 import {
   readOrganisationChatGptSignIn,
   recordOrganisationChatGptResponse,
   resolveOrganisationChatGptAccessToken,
 } from "../../models/codex-connection";
 import type { ChatGptSubscriptionApi } from "../embedded-harness";
-import { resolveOrganisationModelCredentialForRoute } from "@purin-labs/authority/credential-vault/index";
-import { assertNever, errorMessage } from "@purin-labs/std";
-import type { VariantBy } from "@purin-labs/type-utils";
+import { resolveOrganisationModelCredentialForRoute } from "@kiji-kinetics/authority/credential-vault/index";
+import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 /**
  * The lease reads the placement fence once, here. Its key resolver reads the

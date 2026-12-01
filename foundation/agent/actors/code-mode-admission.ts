@@ -8,17 +8,17 @@ import type {
   SessionTransition,
   WorkspaceExecutorUsage,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { validateCanonicalSessionAdvance } from "../actor-wasm";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   parseSessionId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   CODE_MODE_PILOT_BUDGET,
   CODE_MODE_ENGINE_RESERVED_COST_MICROS,
@@ -40,8 +40,8 @@ import {
   type ExecutionRequestedSessionCommit,
 } from "./actor-journal";
 import { readCanonicalSessionProjection } from "./agent-session-canonical";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import { CodeModeAdmissionFrozenError, type HarnessCodeModeAdmission, type HarnessCodeModeAdmittedExecution, type HarnessCodeModeExecutionLease, type HarnessCodeModeExecutionOutcome } from "@purin-labs/agent-tools/catalog/types";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { CodeModeAdmissionFrozenError, type HarnessCodeModeAdmission, type HarnessCodeModeAdmittedExecution, type HarnessCodeModeExecutionLease, type HarnessCodeModeExecutionOutcome } from "@kiji-kinetics/agent-tools/catalog/types";
 import {
   parseCodeModeExecutionProjection,
   writeCodeModeExecutionCounter,
@@ -53,8 +53,8 @@ import {
   readCodeModeExecution,
   type CodeModeExecutionRecord,
 } from "./code-mode-execution-record";
-import type { Variant } from "@purin-labs/type-utils";
-import { sha256Hex } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 const CLEANUP_MARGIN_MS = 5_000;
 const EMPTY_REQUIREMENTS_DIGEST =

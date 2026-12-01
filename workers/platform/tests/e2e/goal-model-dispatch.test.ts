@@ -3,11 +3,11 @@ import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, vi, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { reconcileSessionGoalUsage } from "@purin-labs/agent/actors/session-goal-usage";
-import { readSessionBudgetAccount } from "@purin-labs/agent/actors/agent-session-budget";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { isRecord } from "@kiji-kinetics/std";
+import { reconcileSessionGoalUsage } from "@kiji-kinetics/agent/actors/session-goal-usage";
+import { readSessionBudgetAccount } from "@kiji-kinetics/agent/actors/agent-session-budget";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { network } from "./network";
 import { requireRequestId, requireSessionId } from "../test-ids";
 import {
@@ -20,7 +20,7 @@ import {
   openRouterText,
   openRouterStream,
 } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 
 it(

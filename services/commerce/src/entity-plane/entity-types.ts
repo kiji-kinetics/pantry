@@ -1,4 +1,4 @@
-import type { CommerceSnapshotRevision } from "@purin-labs/commerce-contracts";
+import type { CommerceSnapshotRevision } from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceEntityPlaneChange,
   CommerceEntityPlaneChangeResource,
@@ -7,7 +7,7 @@ import type {
   CommerceEntityPlaneQueryRequest,
   CommerceEntityPlaneSystemExtensionRequest,
   CommerceEntityPlaneSystemExtensionResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 /** The route owns merchant binding; request wire shapes remain client-owned. */
 export type EntityPlaneQueryRequest = CommerceEntityPlaneQueryRequest;

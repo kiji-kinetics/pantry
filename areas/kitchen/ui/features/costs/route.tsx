@@ -27,7 +27,7 @@ import {
   type PlanVsActualVarianceDriver,
   type SupplyCostItem,
   type SupplyLotCost,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   FORECAST_CAPEX_MINOR_CELL_KEY,
   FORECAST_EXTRA_SHIFT_THRESHOLD_PCT_CELL_KEY,
@@ -44,20 +44,23 @@ import {
   productFormulaCellKey,
   type CostsSheetCellChange,
   type CostsSheetTab,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import {
   controlRead,
   controlRefusal,
   forgetControlReads,
-} from "@purin-labs/control/portal/control-client";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
-import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/control/portal/control-client";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import {
+  PageSkeleton,
+  RecoverableError,
+} from "@kiji-kinetics/ui/page-components";
 import {
   CrmTable,
   Select,
   type CrmColumn,
   type CrmRowAction,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import {
   costsError,
   costsPath,
@@ -101,8 +104,8 @@ import {
 } from "./costs-sheet-grid";
 import { CostsPageViewSource } from "./costs-page-view";
 import { costsViewCommandState } from "./costs-view-commands";
-import type { CostsViewCommand } from "@purin-labs/control-api";
-import type { SurfaceCommandOutcome } from "@purin-labs/ui/features/surface-observation";
+import type { CostsViewCommand } from "@kiji-kinetics/control-api";
+import type { SurfaceCommandOutcome } from "@kiji-kinetics/ui/features/surface-observation";
 import {
   CostsSheetClient,
   INITIAL_COSTS_SHEET_VIEW,
@@ -141,10 +144,10 @@ import {
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { CostsAssumptionsPopover, CostsKpiStrip } from "./costs-ui";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 import { CostsGoogleSheetsPopover } from "./costs-google-sheets-popover";
 import "./styles.css";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Props = Readonly<{
   organisationId: string;

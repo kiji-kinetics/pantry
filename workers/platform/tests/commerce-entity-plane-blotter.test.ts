@@ -8,27 +8,27 @@ import type {
   CommerceQueryPlan,
   SystemCommerceEntityKind,
   SystemCommerceEntityRef,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceGraphQueryPlanRequest,
   parseCommerceSnapshotRevision,
   parseSystemSchemaRevision,
-} from "@purin-labs/commerce-client";
-import { BlotterSource } from "@purin-labs/area-commerce/server/entity-plane/blotter-source";
+} from "@kiji-kinetics/commerce-client";
+import { BlotterSource } from "@kiji-kinetics/area-commerce/server/entity-plane/blotter-source";
 import {
   buildCommerceGraphQueryPlanRequest,
   commerceGraphQueryProjection,
   planSafeCommerceQuery,
-} from "@purin-labs/area-commerce/server/entity-plane/planner";
-import { decodeCommerceCursor } from "@purin-labs/area-commerce/server/commerce-wasm";
-import { parseCommerceGraphQuery } from "@purin-labs/area-commerce/server/entity-plane/routes";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/planner";
+import { decodeCommerceCursor } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/area-commerce/server/entity-plane/routes";
 import type {
   CommerceProjectionKind,
   CommerceProjectionRecord,
-} from "@purin-labs/area-commerce/server/actors/commerce-projection";
-import { planCommerceGraphQuery } from "@purin-labs/area-commerce/server/commerce-wasm";
-import type { CommerceRelationshipRelationRow } from "@purin-labs/area-commerce/server/actors/commerce-query-schema";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
+import { planCommerceGraphQuery } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
+import type { CommerceRelationshipRelationRow } from "@kiji-kinetics/area-commerce/server/actors/commerce-query-schema";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { requireIntegrationAccountId, requireOrganisationId } from "./test-ids";
 
 describe("commerce entity-plane Blotter source", () => {
@@ -530,7 +530,7 @@ function requiredRelationshipFrontier(
 function requiredPlannedPage(
   organisationId: ReturnType<typeof requireOrganisationId>,
   merchantId: string,
-  typeId: import("@purin-labs/commerce-contracts").SystemCommerceEntityKind,
+  typeId: import("@kiji-kinetics/commerce-contracts").SystemCommerceEntityKind,
 ): { plan: CommerceQueryPlan; planRequest: CommerceGraphQueryPlanRequest } {
   const query = parseCommerceGraphQuery({
     kind: "entity_type_page",

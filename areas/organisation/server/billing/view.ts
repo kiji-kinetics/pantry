@@ -1,13 +1,13 @@
-import type { BillingView } from "@purin-labs/control-api/portal/billing";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { stripeBillingConfig } from "@purin-labs/area-organisation-contract/server/billing/stripe-client";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
+import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { stripeBillingConfig } from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   readBillingAccount,
   readOrganisationBillingProfile,
 } from "./billing-account";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * Settings › Billing (Plan 95 step 6): the plan, the payment state and the

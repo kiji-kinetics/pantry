@@ -5,7 +5,7 @@
 import type {
   CommerceSalesBucketV1,
   CommerceSalesTimelineV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 import { ORDER_PLACED_AT_SQL, type OrderTimesWindow } from "./order-times.ts";
 

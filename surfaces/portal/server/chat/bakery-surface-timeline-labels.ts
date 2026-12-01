@@ -2,15 +2,15 @@
 import {
   isRehearsalChange,
   type BakeryStoreInteriorAction,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import type {
   BakeryProductionEdit,
   BakeryRehearsalEdit,
   BakerySurfaceEditOperation,
-} from "@purin-labs/bakery-model/bakery-surface";
-import type { BakerySurfaceTimelineEvent } from "@purin-labs/area-kitchen-contract/server/bakery-surface-reads";
-import { assertNever } from "@purin-labs/std";
-import type { ChatReceiptReference, ChatToolView } from "@purin-labs/control-api";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { BakerySurfaceTimelineEvent } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
+import { assertNever } from "@kiji-kinetics/std";
+import type { ChatReceiptReference, ChatToolView } from "@kiji-kinetics/control-api";
 import {
   pageCommandAction,
   pageCommandDestination,

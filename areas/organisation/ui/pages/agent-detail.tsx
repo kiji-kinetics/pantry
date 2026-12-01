@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import { ArrowLeft } from "lucide-react";
 import React from "react";
 
@@ -9,10 +9,10 @@ import type {
   AgentOperationsSnapshot,
   CueBinding,
   ScheduleBinding,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import type { Skill } from "@purin-labs/control-api";
-import { StatusChip, TechnicalDetails } from "@purin-labs/ui/page-components";
-import { Button, SideDrawer } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { Skill } from "@kiji-kinetics/control-api";
+import { StatusChip, TechnicalDetails } from "@kiji-kinetics/ui/page-components";
+import { Button, SideDrawer } from "@kiji-kinetics/ui/index";
 import {
   DiffView,
   DocumentEditor,
@@ -43,8 +43,8 @@ import {
   type AgentOperationRunner,
   type AgentOperationStep,
   type AgentOperationSubmitter,
-} from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
-import type { AgentSkillRef, ScheduleWeekday } from "@purin-labs/control-api";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
+import type { AgentSkillRef, ScheduleWeekday } from "@kiji-kinetics/control-api";
 import "./agent-detail.css";
 import "./agent-rows.css";
 

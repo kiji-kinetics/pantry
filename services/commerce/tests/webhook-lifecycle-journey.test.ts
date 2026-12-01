@@ -17,7 +17,7 @@ import {
   type CommerceEventV1,
   type CommerceMutationResultV1,
   type CommerceWebhookSubscriptionV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import type {

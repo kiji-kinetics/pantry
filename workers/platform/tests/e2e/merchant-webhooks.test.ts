@@ -7,7 +7,7 @@
 // viewer are refused everything.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { runScheduledCommerceOutboxReconciliation } from "@purin-labs/area-commerce/server/outbox-worker";
+import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 
 import { commerceEngine, rowsHolding } from "./commerce-journey-support";
 import {
@@ -24,7 +24,7 @@ import {
 import { network } from "./network";
 import { organisationDatabase } from "./organisation-database";
 
-const ADDRESS = "https://hooks.shop.example/purin";
+const ADDRESS = "https://hooks.shop.example/kiji";
 
 it(
   "adds, rotates and deletes a webhook, shows each secret in exactly one answer, and refuses an operator and a viewer",
@@ -118,7 +118,7 @@ it(
     const refusals: unknown[] = [];
     for (const [url, topics, error] of [
       [
-        "http://hooks.shop.example/purin",
+        "http://hooks.shop.example/kiji",
         ["order.*"],
         "webhook_request_invalid",
       ],
@@ -129,7 +129,7 @@ it(
       ],
       [ADDRESS, [], "webhook_request_invalid"],
       [ADDRESS, ["orders"], "webhook_request_invalid"],
-      ["https://10.0.0.5/purin", ["order.*"], "webhook_url_refused"],
+      ["https://10.0.0.5/kiji", ["order.*"], "webhook_url_refused"],
     ] as const) {
       const refused = await ask(shop.admin, "POST", "webhooks", {
         url,

@@ -1,12 +1,12 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { resolveActiveProviderConnectionCredential } from "@purin-labs/authority/credential-vault/index";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { resolveActiveProviderConnectionCredential } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   connectionCredentialAuthority,
   resolveActiveProviderAccountContext,
-} from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type WhatsAppOrganisationCredential = {
   readonly accessToken: string;

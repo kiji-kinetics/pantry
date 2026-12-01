@@ -5,9 +5,9 @@
 import type {
   CommerceAdminClient,
   CommerceClientError,
-} from "@purin-labs/commerce-client";
-import type { CommerceStorefrontSiteOriginsV1 } from "@purin-labs/commerce-contracts/records/api-site-origins";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type SiteOriginsFailure =
   | Readonly<{ code: "site_origins_stale"; actualRevision: number }>

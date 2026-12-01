@@ -7,7 +7,7 @@ import type {
   CommerceList,
   ListEntryAttributeDefinition,
   ListEntryAttributeValue,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 export function validateEntityAttributes(
   definitions: readonly AttributeDefinition[],

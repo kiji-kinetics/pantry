@@ -1,4 +1,4 @@
-import type { IntegrationDiscoveryDataClass } from "@purin-labs/contracts";
+import type { IntegrationDiscoveryDataClass } from "@kiji-kinetics/contracts";
 import type { IntegrationProvider } from "./integration-account";
 
 /**

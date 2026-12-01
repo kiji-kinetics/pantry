@@ -1,30 +1,30 @@
 import {
   commerceSystemSource,
   type CommerceSystemKind,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   commerceSystemAuthoritySchema,
   integrationAccountAuthoritySchema,
-} from "@purin-labs/contracts/case-rpc";
-import { checked } from "@purin-labs/contracts/connector-rpc";
-import type { SourceProvenance } from "@purin-labs/commerce-contracts";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
-import type { CaseCommercePart } from "@purin-labs/conversation/actors/case/parts";
-import { parseSourceProvenance } from "@purin-labs/conversation/actors/case/source-provenance";
-import type { CaseCommerceProposal } from "@purin-labs/conversation/actors/case/types";
+} from "@kiji-kinetics/contracts/case-rpc";
+import { checked } from "@kiji-kinetics/contracts/connector-rpc";
+import type { SourceProvenance } from "@kiji-kinetics/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
+import type { CaseCommercePart } from "@kiji-kinetics/conversation/actors/case/parts";
+import { parseSourceProvenance } from "@kiji-kinetics/conversation/actors/case/source-provenance";
+import type { CaseCommerceProposal } from "@kiji-kinetics/conversation/actors/case/types";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseCommerceSystemRevision,
   type CommerceSystemRevision,
-} from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { parseCommerceActionRequest } from "./action-model";
 import { isEngineAction, type EngineActionKind } from "./engine-action";
-import { parseCommerceProviderReceipt } from "@purin-labs/area-commerce-contract/server/provider-receipts";
-import type { CommerceActionRequest } from "@purin-labs/area-commerce-contract/server/action-requests";
+import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
+import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { parseCommerceEntityPlaneProposal } from "./entity-plane/proposals";
 
 /**

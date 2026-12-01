@@ -1,4 +1,4 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOperationalEmailTarget,
   recordOperationalEmailAttestation,
@@ -8,24 +8,24 @@ import {
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/kernel/ids";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationJsonPost,
   authorizeOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   noStoreJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import { hasExactKeys, isPositiveInteger } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { hasExactKeys, isPositiveInteger } from "@kiji-kinetics/std";
 import { agentMailboxConnector } from "../../../mail-inbox/agent-mailbox-connector";
-import { mailControlAuthority } from "@purin-labs/area-inbox-contract/server/control-authority";
-import { mayReadOperationalEmailDraft } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
+import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
+import { mayReadOperationalEmailDraft } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import {
   emailApprovalChallenge,
   emailApprovalSecret,

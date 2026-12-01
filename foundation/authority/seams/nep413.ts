@@ -1,5 +1,5 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { decodeCanonicalBase64 } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { decodeCanonicalBase64 } from "@kiji-kinetics/std";
 
 declare const nearAccountIdBrand: unique symbol;
 declare const nearEd25519PublicKeyBrand: unique symbol;

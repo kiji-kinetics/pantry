@@ -1,16 +1,16 @@
 import {
   commercePickupCode,
   type CommerceCounterCashTenderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   Checkout,
   CheckoutPaymentAttempt,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CounterRegisterPaymentMethod,
   CounterSaleState,
-} from "@purin-labs/control-api";
-import type { CounterSaleReadback } from "@purin-labs/area-cafe-contract/server/counter-sale";
+} from "@kiji-kinetics/control-api";
+import type { CounterSaleReadback } from "@kiji-kinetics/area-cafe-contract/server/counter-sale";
 
 /**
  * Classify one counter sale.

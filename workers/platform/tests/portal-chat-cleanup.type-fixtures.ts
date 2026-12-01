@@ -1,7 +1,7 @@
 import type {
   PortalChatCleanupRequest,
   PortalChatErasure,
-} from "@purin-labs/agent/actors/portal-chat-cleanup";
+} from "@kiji-kinetics/agent/actors/portal-chat-cleanup";
 import type { SessionDO } from "../src/actors/agent-session";
 
 declare const actor: SessionDO;

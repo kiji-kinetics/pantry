@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   controlApiProblemMessage,
   parseControlApiProblem,
-} from "@purin-labs/control-api/portal/errors";
-import { parseAgentOperationsResponse } from "@purin-labs/commerce-control-api/portal/agent-operations";
+} from "@kiji-kinetics/control-api/portal/errors";
+import { parseAgentOperationsResponse } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 
 describe("portal control error boundary", () => {
   it("recognizes the exact saved-run missing response", () => {
@@ -22,7 +22,7 @@ describe("portal control error boundary", () => {
     expect(problem).toEqual({
       kind: "provider_configuration_missing",
       message:
-        "This integration is unavailable. Ask your Purin Pantry administrator to configure it, then try again.",
+        "This integration is unavailable. Ask your Kiji Pantry administrator to configure it, then try again.",
       supportReference: "support_123",
     });
   });

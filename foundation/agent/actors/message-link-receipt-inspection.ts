@@ -2,8 +2,8 @@ import {
   parseHarnessHistoryEntry,
   type HarnessHistoryEntry,
 } from "./harness-history";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type MessageLinkReceiptInspection =
   | { readonly kind: "none" }

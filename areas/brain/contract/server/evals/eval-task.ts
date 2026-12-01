@@ -6,11 +6,11 @@ import type {
   EvalTaskKey,
   EvalTaskOutcome,
   EvalTaskResult,
-} from "@purin-labs/control-api";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/control-api";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { CreateEvalTurnMemoryReader } from "../memory/memory-service";
 
 export type ConnectorEvalRun = Readonly<{

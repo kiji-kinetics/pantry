@@ -3,12 +3,12 @@ import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 
-import { createEmbeddedHarnessModelRouteLease } from "@purin-labs/agent/actors/session/model-route";
-import { resolveOrganisationModelRouteAtScope } from "@purin-labs/agent/models/route";
-import { resolveCurrentOrganisationModelCredential } from "@purin-labs/authority/credential-vault/index";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/domain";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
-import { parseSessionId } from "@purin-labs/kernel/ids";
+import { createEmbeddedHarnessModelRouteLease } from "@kiji-kinetics/agent/actors/session/model-route";
+import { resolveOrganisationModelRouteAtScope } from "@kiji-kinetics/agent/models/route";
+import { resolveCurrentOrganisationModelCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { changeAiAccount } from "./ai-account-support";
 import { preparePortalChatJourney } from "./chat-journey-support";
@@ -32,10 +32,10 @@ import {
  *
  * The admin saves a Gemini key, and a Slack thread and a Portal chat answer
  * on it. An operator cannot change the AI account, so the key stays. The
- * admin then changes the AI account to Purin AI. Pantry holds the key no
+ * admin then changes the AI account to Kiji AI. Pantry holds the key no
  * more: the key read of a turn on the old key route fails, the Vault gives
  * the secret to nobody, the open Slack thread gets its next answer from
- * Purin AI, and the Portal chat tells the person to start a new chat. No
+ * Kiji AI, and the Portal chat tells the person to start a new chat. No
  * request reaches Gemini after the change. When the admin saves a new Gemini
  * key, the chat and the thread answer on the new key.
  */
@@ -51,7 +51,7 @@ const CHAT = "conv_9d4a6f5b-2e7a-4b0d-9f8c-4a5b6c7d8e04";
 const GEMINI_SOURCE = { kind: "organisation_google_api_key" };
 const CHAT_MODEL_CHANGED =
   "This conversation's AI connection has changed. Restore its connection or start a new chat.";
-const PURIN_AI_ANSWER = "Purin AI: the oven is at 190 degrees.";
+const KIJI_AI_ANSWER = "Kiji AI: the oven is at 190 degrees.";
 
 async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   const { session: admin, fixture } = await preparePortalChatJourney();
@@ -59,12 +59,12 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   gemini.issue(SECOND_KEY);
   gemini.install();
   const slack = slackSimulator();
-  const purinAi: unknown[] = [];
+  const kijiAi: unknown[] = [];
   network.use(
     slack.handler,
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
-      answerOnPurinAi.bind(null, purinAi),
+      answerOnKijiAi.bind(null, kijiAi),
     ),
   );
   const connectorId = fixture.connectorId;
@@ -157,9 +157,9 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   ]);
   expect(gemini.requestKeys).toEqual([FIRST_KEY, FIRST_KEY, FIRST_KEY]);
 
-  // The admin changes the AI account to Purin AI. Pantry removes the key.
+  // The admin changes the AI account to Kiji AI. Pantry removes the key.
   expect(
-    await changeAiAccount(admin, ORGANISATION_ID, "key-removal-to-purin-ai", {
+    await changeAiAccount(admin, ORGANISATION_ID, "key-removal-to-kiji-ai", {
       selection: { kind: "pantry_platform" },
     }),
   ).toMatchObject({
@@ -204,13 +204,13 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
     ok: false,
     error: { code: "organisation_google_credential_unavailable" },
   });
-  // The open thread gets its next answer from Purin AI.
+  // The open thread gets its next answer from Kiji AI.
   expect(await askInThread(3, "how hot is the oven?", null)).toEqual([
     "Twelve croissants.",
     "Six baguettes.",
-    PURIN_AI_ANSWER,
+    KIJI_AI_ANSWER,
   ]);
-  expect(purinAi).toHaveLength(1);
+  expect(kijiAi).toHaveLength(1);
   // The chat that started on the key tells the person what to do.
   const menu = (await readChat(admin, CHAT)).model;
   const afterRemoval = await sendMessage(admin, {
@@ -243,11 +243,11 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   ).toEqual([
     "Twelve croissants.",
     "Six baguettes.",
-    PURIN_AI_ANSWER,
+    KIJI_AI_ANSWER,
     "Yes, one more tray.",
   ]);
   expect(gemini.requestKeys.slice(3)).toEqual([SECOND_KEY, SECOND_KEY]);
-  expect(purinAi).toHaveLength(1);
+  expect(kijiAi).toHaveLength(1);
 
   Object.assign(test.task.meta, {
     modelKeyRemoval: {
@@ -257,7 +257,7 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
       chatAfterRemoval: afterRemoval,
       slackThread: slack.messages.map(textOf),
       geminiRequestsByKey: gemini.requestKeys.map(keyName),
-      purinAiRequests: purinAi.length,
+      kijiAiRequests: kijiAi.length,
     },
   });
 }
@@ -278,13 +278,13 @@ function keyName(apiKey: string): string {
   return apiKey === FIRST_KEY ? "first key" : "second key";
 }
 
-async function answerOnPurinAi(
+async function answerOnKijiAi(
   requests: unknown[],
   { request }: Parameters<HttpResponseResolver>[0],
 ): Promise<Response> {
   requests.push(await request.json());
   return openRouterText(
-    PURIN_AI_ANSWER,
+    KIJI_AI_ANSWER,
     `model_key_removal_${String(requests.length)}`,
   );
 }

@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
-import { SideDrawer } from "@purin-labs/ui/index";
+import { SideDrawer } from "@kiji-kinetics/ui/index";
 import { FilterCount } from "../filter-bar";
 import { COMMERCE_VALUE_ABSENT } from "./presentation";
 import "./board-list.css";

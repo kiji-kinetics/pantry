@@ -16,12 +16,12 @@
  *   SLACK_LIVE_USER_TOKEN=xoxp-... \
  *   SLACK_LIVE_CHANNEL=C0123456789 \
  *   SLACK_APP_USER_ID=U0PANTRYBOT \
- *   pnpm --filter @purin-labs/platform slack:live-reply
+ *   pnpm --filter @kiji-kinetics/platform slack:live-reply
  */
 
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
-import { isRecord, sleep } from "@purin-labs/std";
+import { isRecord, sleep } from "@kiji-kinetics/std";
 
 const SLACK_API = "https://slack.com/api";
 const REPLY_TIMEOUT_MS = 180_000;

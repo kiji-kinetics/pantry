@@ -1,19 +1,19 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { sessionActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { sessionActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import {
   requireSessionExecution,
   admittedSessionOperation,
-} from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type {
   CommerceProjection,
   SourceProvenance,
-} from "@purin-labs/commerce-contracts";
-import { sha256Hex } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/commerce-contracts";
+import { sha256Hex } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   newRequestId,
   parseCaseId,
@@ -21,22 +21,22 @@ import {
   parseSessionId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   ACTION_PROPOSAL_EXPIRY_MS,
   type CanonicalActionDraft,
-} from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import type { CommerceActionProposalOrigin } from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
 import {
   readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding,
   sessionObservedCommerceEntity,
   sessionObservedCommerceEntityId,
   type CommerceObservationEntity,
-} from "@purin-labs/agent/actors/agent-session-information-flow";
+} from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   merchantPluginInstallation,
   type MerchantPluginDraft,
@@ -63,25 +63,25 @@ import type {
   InstallMerchantPluginAction,
   OrderRefundAction,
   PublishCafeMenuAction,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
-import { commerceProjectionRevision } from "@purin-labs/area-commerce-contract/server/commerce-provider";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   resolveOrganisationCommerceSystemAuthority,
   type CommerceSystemProviderAuthority,
-} from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
-} from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/area-commerce-contract/server/client";
 import { deliverCommerceCaseOutput } from "../case-commerce-delivery";
 import {
   CAFE_MENU_ID,
   CAFE_STOREFRONT_ID,
   planCafeMenu,
-} from "@purin-labs/area-cafe-contract/server/menu-publication";
-import { MenuDraftRequestError } from "@purin-labs/area-cafe-contract/server/request-errors";
-import { MenuBoardRequestError } from "@purin-labs/area-cafe-contract/server/request-errors";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
+import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
   OrderRefundRequestError,
   orderRefundPolicyId,
@@ -91,22 +91,22 @@ import {
 import {
   planStockOperation,
   type StockProposalRequest,
-} from "@purin-labs/area-kitchen-contract/server/stock-action-plan";
-import { stockOperationResourceId } from "@purin-labs/area-kitchen-contract/server/stock-action";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/area-kitchen-contract/server/stock-action-plan";
+import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { resolveCommerceCancellationAuthority } from "../provider";
-import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { ProviderCapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
-import { readOrganisationDefaultWorkspacePortalAddress } from "@purin-labs/agent/data/organisation-workspace";
-import { readOfferPriceAllowanceView } from "@purin-labs/area-commerce-contract/server/offer-price-allowance";
+import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import { readOrganisationDefaultWorkspacePortalAddress } from "@kiji-kinetics/agent/data/organisation-workspace";
+import { readOfferPriceAllowanceView } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import {
   commerceApprovalCardTexts,
   type CommerceChangeFacts,
 } from "../contract/approval-card-texts";
-import { slackSurfaceParts } from "@purin-labs/authority/slack/surface-parts";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import type { MenuPriceProposalRequest } from "@purin-labs/area-commerce-contract/server/types";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import type { MenuPriceProposalRequest } from "@kiji-kinetics/area-commerce-contract/server/types";
 
 type CommerceCancellationDraftError =
   | { readonly code: "commerce_projection_mismatch" }
@@ -469,7 +469,7 @@ async function agentTrackingRequest(
     organisationId,
   });
   if (!authority.ok || authority.value.provider !== "commerce")
-    throw new Error("tracking proposal needs Purin Checkout");
+    throw new Error("tracking proposal needs Kiji Checkout");
   const binding = await resolveCommerceMerchantBinding({
     db: input.execution.scope.database,
     organisationId,
@@ -510,7 +510,7 @@ async function agentTrackingRequest(
 
 /**
  * The start of an agent proposal: the session still runs, and the active
- * Organisation sells through Purin Checkout.
+ * Organisation sells through Kiji Checkout.
  */
 async function openCommerceProposal(
   input: AgentProposalInput,
@@ -528,7 +528,7 @@ async function openCommerceProposal(
     organisationId,
   });
   if (!commerceAuthority.ok || commerceAuthority.value.provider !== "commerce")
-    throw new Error(`${purpose} needs Purin Checkout`);
+    throw new Error(`${purpose} needs Kiji Checkout`);
   return {
     organisationId,
     organisation,
@@ -844,7 +844,7 @@ export async function proposeOrderRefundForHarness(
     organisationId,
   });
   if (!commerceAuthority.ok || commerceAuthority.value.provider !== "commerce")
-    throw new Error("order refund proposal needs Purin Checkout");
+    throw new Error("order refund proposal needs Kiji Checkout");
   const merchantBinding = await resolveCommerceMerchantBinding({
     db: input.execution.scope.database,
     organisationId,
@@ -1057,7 +1057,7 @@ async function proposalProductTitle(
 type AgentProposalInput = SessionToolContext;
 
 /**
- * Records a proposal of a Purin Checkout change that names no projection,
+ * Records a proposal of a Kiji Checkout change that names no projection,
  * such as a checkout's payment routes (Plan 98). The caller has frozen the
  * change from current Commerce reads.
  */

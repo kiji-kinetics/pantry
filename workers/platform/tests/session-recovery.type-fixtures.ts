@@ -3,8 +3,8 @@ import type {
   RecoveringSession,
   SessionRecoveryAction,
   SessionRecoveryEvidence,
-} from "@purin-labs/contracts";
-import { buildSessionExecutionResume } from "@purin-labs/agent/actors/agent-session-recovery";
+} from "@kiji-kinetics/contracts";
+import { buildSessionExecutionResume } from "@kiji-kinetics/agent/actors/agent-session-recovery";
 
 declare const recovering: RecoveringSession;
 declare const lease: HarnessTurnLease;

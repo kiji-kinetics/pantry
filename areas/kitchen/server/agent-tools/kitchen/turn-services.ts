@@ -1,23 +1,23 @@
-import { collaborationAgentLabel } from "@purin-labs/collaboration/worker/collaboration-agent";
+import { collaborationAgentLabel } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
 import {
   beginProposalStaging,
   type StageConfigurationDraft,
-} from "@purin-labs/agent/actors/session/proposal-staging";
-import type { ToolTurnContext } from "@purin-labs/agent/actors/session/tool-wiring";
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session/proposal-staging";
+import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import { prepareWorkflowProposal } from "../../bakery/workflow-proposals";
 import { signalBakeryWorkflowApplied } from "../../bakery/workflow-revisions";
-import { roleMayConfigure } from "@purin-labs/tenancy/data/control-plane";
+import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   announceSurfaceEffect,
   executeBakerySurfaceForHarness,
   readSavedBakeryRunForHarness,
 } from "../bakery/handlers";
-import { withToolContext } from "@purin-labs/agent/agent-tools/context";
+import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { executePageViewForHarness } from "../bakery/page-view-handler";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import { liveDeviceMember } from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { BakeStockLevelInput } from "@purin-labs/kitchen-control-api";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import { liveDeviceMember } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
 import {
   pauseBakeRunForEmbeddedHarness,
   proposeBakeForEmbeddedHarness,
@@ -42,7 +42,7 @@ import {
 import type {
   HandBakeProposeRequest,
   KitchenToolServices,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { readBakeStockLevel } from "../../bakes/records";
 import { mayDecideBakes, type BakeMemberRole } from "../../bakes/rules";
 import {

@@ -1,6 +1,6 @@
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   failSessionTurnStream,
   readSessionTurnReplay,
@@ -8,7 +8,7 @@ import {
   type SessionTurnStreamError,
   type SessionTurnStreamRecord,
 } from "../agent-session-turn-stream";
-import { errorMessage } from "@purin-labs/std";
+import { errorMessage } from "@kiji-kinetics/std";
 import type { SessionActor } from "./session-actor";
 import { SESSION_REPLAY_MAX_POLL_MS, SESSION_REPLAY_POLL_MS } from "./support";
 import type {

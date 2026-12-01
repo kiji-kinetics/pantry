@@ -1,11 +1,11 @@
-import type { ConversationId } from "@purin-labs/control-api";
-import type { PortalChatStreamRecord as ChatStreamRecord } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
-import { parseChatStreamRecord } from "@purin-labs/control-api/portal/chat-stream";
-import { controlStream } from "@purin-labs/control/portal/control-client";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import type { PortalChatStreamRecord as ChatStreamRecord } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
+import { parseChatStreamRecord } from "@kiji-kinetics/control-api/portal/chat-stream";
+import { controlStream } from "@kiji-kinetics/control/portal/control-client";
 
-export type { PortalChatStreamRecord as ChatStreamRecord } from "@purin-labs/contracts";
+export type { PortalChatStreamRecord as ChatStreamRecord } from "@kiji-kinetics/contracts";
 
 export async function readChatStream(input: {
   readonly organisationId: string;

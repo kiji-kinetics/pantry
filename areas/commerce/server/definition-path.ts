@@ -1,6 +1,6 @@
 // The path of an action whose whole signed definition is one JSON parameter.
-import { isRecord } from "@purin-labs/std";
-import type { Result } from "@purin-labs/kernel/result";
+import { isRecord } from "@kiji-kinetics/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type PathError = Readonly<{ code: "commerce_action_invalid"; field: string }>;
 

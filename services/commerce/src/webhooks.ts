@@ -18,10 +18,10 @@ import {
   type CommerceWebhookEventV1,
   type CommerceWebhookSubscriptionCommandV1,
   type CommerceWebhookSubscriptionV1,
-} from "@purin-labs/commerce-client";
-import { commerceTransition } from "@purin-labs/commerce-contracts";
-import type { CommerceWebhookSecretShownV1 } from "@purin-labs/commerce-contracts/records/api-events";
-import { canonicalJson } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
+import type { CommerceWebhookSecretShownV1 } from "@kiji-kinetics/commerce-contracts/records/api-events";
+import { canonicalJson } from "@kiji-kinetics/std";
 
 import type { MerchantRow } from "./commerce-authority/ledger.ts";
 import {

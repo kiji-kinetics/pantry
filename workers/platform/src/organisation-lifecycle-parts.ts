@@ -1,46 +1,46 @@
-import { prepareReplacedSurfaceTokenRevocation } from "@purin-labs/authority/credential-vault/index";
-import { prepareReadAndProposeAccessDefaults } from "@purin-labs/authority/data/capability-policy";
+import { prepareReplacedSurfaceTokenRevocation } from "@kiji-kinetics/authority/credential-vault/index";
+import { prepareReadAndProposeAccessDefaults } from "@kiji-kinetics/authority/data/capability-policy";
 import {
   prepareSurfaceInstallConnectionRows,
   prepareSurfaceReinstallConnectionRows,
-} from "@purin-labs/connections/data/integration-account";
-import { COMMERCE_LINK_COUNTS_SQL } from "@purin-labs/connections/data/archive-guard-counts";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { COMMERCE_LINK_COUNTS_SQL } from "@kiji-kinetics/connections/data/archive-guard-counts";
 import {
   prepareArchivedOrganisationAccountsDisable,
   prepareArchivedOrganisationWebhooksDisable,
   prepareOrganisationPurgeAccounts,
-} from "@purin-labs/connections/data/integration-account-writes";
+} from "@kiji-kinetics/connections/data/integration-account-writes";
 import type {
   OrganisationLifecycleParts,
   PurgeRewrite,
-} from "@purin-labs/tenancy/data/organisation-lifecycle-port";
-import type { TenancyPseudonymizedTable } from "@purin-labs/tenancy/data/organisation-purge";
-import type { PseudonymizedTable } from "@purin-labs/tenancy/data/purge-catalogue";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
+import type { TenancyPseudonymizedTable } from "@kiji-kinetics/tenancy/data/organisation-purge";
+import type { PseudonymizedTable } from "@kiji-kinetics/tenancy/data/purge-catalogue";
 import {
   prepareOrganisationPurgeMailboxAccounts,
   prepareOrganisationPurgeSenderAccounts,
-} from "@purin-labs/area-inbox-contract/server/account-erasure";
-import { prepareInitialOrganisationWorkspace } from "@purin-labs/agent/data/organisation-workspace";
-import { prepareReadinessAssessmentDeletion } from "@purin-labs/area-organisation/server/data/onboarding";
+} from "@kiji-kinetics/area-inbox-contract/server/account-erasure";
+import { prepareInitialOrganisationWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
+import { prepareReadinessAssessmentDeletion } from "@kiji-kinetics/area-organisation/server/data/onboarding";
 import {
   organisationHarnessErasureExistsSql,
   organisationHarnessErasureStarted,
-} from "@purin-labs/area-organisation/server/data/onboarding-reconciliation";
+} from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation";
 import {
   prepareArchivedOrganisationConnectionsDisable,
   prepareOrganisationPurgeConnections,
-} from "@purin-labs/connections/data/provider-connection-writes";
-import { prepareOrganisationPurgeCredentialGenerations } from "@purin-labs/connections/data/provider-credential-generation";
-import { readOrganisationPurgeSubjects } from "@purin-labs/connections/data/organisation-purge-subjects";
+} from "@kiji-kinetics/connections/data/provider-connection-writes";
+import { prepareOrganisationPurgeCredentialGenerations } from "@kiji-kinetics/connections/data/provider-credential-generation";
+import { readOrganisationPurgeSubjects } from "@kiji-kinetics/connections/data/organisation-purge-subjects";
 import {
   prepareSlackInstallationCredentialMove,
   prepareSlackInstallationRevocation,
-} from "@purin-labs/authority/data/slack-installation-records";
-import { directorySlackRecordDeletions } from "@purin-labs/surface-slack/server/organisation-routing";
+} from "@kiji-kinetics/authority/data/slack-installation-records";
+import { directorySlackRecordDeletions } from "@kiji-kinetics/surface-slack/server/organisation-routing";
 import {
   prepareChatDirectoryRevisionBump,
   prepareReturnPrivateChatsToDefault,
-} from "@purin-labs/conversation/projects/case-project";
+} from "@kiji-kinetics/conversation/projects/case-project";
 import {
   baseProjectId,
   prepareBaseProject,
@@ -48,7 +48,7 @@ import {
   prepareBaseProjectRoleChange,
   prepareOrganisationProjectMembersDeletion,
   prepareProjectMembershipRevocation,
-} from "@purin-labs/conversation/projects/default-project";
+} from "@kiji-kinetics/conversation/projects/default-project";
 import { PURGE_CATALOGUE } from "./purge-catalogue";
 
 /**

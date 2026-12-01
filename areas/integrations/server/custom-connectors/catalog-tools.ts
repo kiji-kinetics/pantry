@@ -1,8 +1,8 @@
-import { assertNever } from "@purin-labs/std";
-import type { TurnTool } from "@purin-labs/agent-tools/catalog/tool-registry";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
+import { assertNever } from "@kiji-kinetics/std";
+import type { TurnTool } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineIntegrationTool } from "../agent-tools/integrations/services";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type {
   CustomConnectorScalarConstraint,
   CustomConnectorSchema,

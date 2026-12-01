@@ -2,15 +2,15 @@ import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseOrganisationId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   QuerySource,
   OrganisationQuerySource,
   GlobalQuerySource,
-} from "@purin-labs/tenancy/data/query-source";
+} from "@kiji-kinetics/tenancy/data/query-source";
 
 type ControlSupportRole =
   | {

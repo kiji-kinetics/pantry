@@ -1,7 +1,7 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { holdCaseOutput } from "./case-output-hold";
-import type { Outcome } from "@purin-labs/contracts";
-import type { ProjectSnapshot } from "@purin-labs/control-api";
+import type { Outcome } from "@kiji-kinetics/contracts";
+import type { ProjectSnapshot } from "@kiji-kinetics/control-api";
 import type {
   AgentRole,
   CaseAssignment,
@@ -19,28 +19,28 @@ import type {
   SessionProposal,
   StoredMessageAttachment,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { caseContentAttachments, caseContentInstruction } from "./case-content";
-import { userMessageLinks } from "@purin-labs/agent/actors/message-tools";
+import { userMessageLinks } from "@kiji-kinetics/agent/actors/message-tools";
 import {
   parseChannelId,
   parseWorkspaceId,
   type RequestId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { PinnedSessionPolicy } from "@purin-labs/authority/policy-snapshot";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/kernel/ids";
+import type { PinnedSessionPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   decideCaseConversationSink,
   type AllowFlowDecision,
 } from "./case-conversation-sink";
-import { traceLog } from "@purin-labs/kernel/observability";
-import { FlowBinding, sinkRefusalAsksPerson } from "@purin-labs/authority/policy/index";
-import type { SerializedFlowBinding } from "@purin-labs/authority/policy/index";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import { FlowBinding, sinkRefusalAsksPerson } from "@kiji-kinetics/authority/policy/index";
+import type { SerializedFlowBinding } from "@kiji-kinetics/authority/policy/index";
 import {
   slackCaseOutputIdempotencyKey,
   slackCaseStreamId,
@@ -50,39 +50,39 @@ import {
   type ConnectorCaseTurnStreamError,
   type ConnectorCaseTurnStreamResult,
 } from "./case-turn-stream";
-import { parseSessionTurnInputDigest } from "@purin-labs/agent/actors/agent-session-turn-input-digest";
-import { serializeContextBundle } from "@purin-labs/agent/actors/actor-journal/parsers";
+import { parseSessionTurnInputDigest } from "@kiji-kinetics/agent/actors/agent-session-turn-input-digest";
+import { serializeContextBundle } from "@kiji-kinetics/agent/actors/actor-journal/parsers";
 import type {
   InitializedCaseSessionCommit,
   InitializedSessionCommit,
-} from "@purin-labs/agent/actors/actor-journal";
-import type { CanonicalEmbeddedHarnessTextTurnError } from "@purin-labs/agent/actors/session/types";
-import type { SessionActor } from "@purin-labs/agent/actors/session/session-actor";
+} from "@kiji-kinetics/agent/actors/actor-journal";
+import type { CanonicalEmbeddedHarnessTextTurnError } from "@kiji-kinetics/agent/actors/session/types";
+import type { SessionActor } from "@kiji-kinetics/agent/actors/session/session-actor";
 import type { CaseActor } from "./case/case-actor";
 import type { CaseOutput, CaseSnapshot } from "./case/types";
 import type { CaseConnectorRpc } from "./case/connector-rpc";
-import type { SessionActorRoute } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { ConnectorWarmActorSlots } from "@purin-labs/actor-runtime/actors/warm-actor-slots";
-import { selectEmbeddedHarnessAdapterForModelRoute } from "@purin-labs/agent/actors/embedded-harness-adapter";
+import type { SessionActorRoute } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { ConnectorWarmActorSlots } from "@kiji-kinetics/actor-runtime/actors/warm-actor-slots";
+import { selectEmbeddedHarnessAdapterForModelRoute } from "@kiji-kinetics/agent/actors/embedded-harness-adapter";
 import type {
   EmbeddedHarnessModelUsage,
   EmbeddedHarnessThinkingLevel,
-} from "@purin-labs/agent/actors/embedded-harness";
-import { EMBEDDED_HARNESS_INSTRUCTIONS } from "@purin-labs/agent/actors/embedded-harness-instructions";
+} from "@kiji-kinetics/agent/actors/embedded-harness";
+import { EMBEDDED_HARNESS_INSTRUCTIONS } from "@kiji-kinetics/agent/actors/embedded-harness-instructions";
 import {
   composeAgentInstructions,
   type PinnedAgentProfile,
-} from "@purin-labs/agent/data/pinned-agent-profile";
-import type { CompiledTurnAuthority } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { ContextAssemblyResult } from "@purin-labs/agent/context/assembly/index";
-import type { TurnPageState } from "@purin-labs/agent/actors/session/tool-wiring";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/agent/data/pinned-agent-profile";
+import type { CompiledTurnAuthority } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ContextAssemblyResult } from "@kiji-kinetics/agent/context/assembly/index";
+import type { TurnPageState } from "@kiji-kinetics/agent/actors/session/tool-wiring";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   isPositiveInteger,
   sameJson,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 type CaseWalkingConnector = CaseConnectorRpc;
 export type OngoingCaseWalkingConnector = CaseWalkingConnector & {
@@ -492,7 +492,7 @@ export type TransientEmailAssignmentInput = {
   readonly env: Env;
   readonly scope: OrganisationExecutionScope;
   readonly connectorSql: SqlStorage;
-  readonly evidenceDependency: import("@purin-labs/contracts").CaseEvidenceDependency;
+  readonly evidenceDependency: import("@kiji-kinetics/contracts").CaseEvidenceDependency;
   readonly pinnedAgent: PinnedAgentProfile | null;
   readonly caseActor: CaseWalkingCase;
   readonly session: CaseWalkingSession &

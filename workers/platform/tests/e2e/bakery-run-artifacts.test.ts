@@ -1,12 +1,12 @@
 import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it } from "vitest";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import { parseRunSnapshot } from "@purin-labs/bakery-model/bakery-run-snapshot";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import { commerceClient, commerceWorkspace } from "./commerce-support";
 import { controlRequest } from "./organisation-fixture";
 import failed from "../fixtures/bakery-persistent-failure.json";
-import { bakeryRunSnapshotPrefix } from "@purin-labs/area-kitchen/server/bakery/saved-runs";
+import { bakeryRunSnapshotPrefix } from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
 
 it(
   "publishes a failed native factory only after complete private staging, then fences artifact access and survives lost replies",

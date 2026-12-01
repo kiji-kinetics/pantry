@@ -1,28 +1,28 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { CodemodeRemote } from "@earendil-works/pi-codemode/portable";
 import type { HarnessCodeModeSandbox } from "./embedded-harness";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { RequestableCapability } from "@purin-labs/authority/authorization/requestable-capabilities";
-import { createCatalogHarnessCodeMode, harnessCapabilitiesFromCapabilityKeys } from "@purin-labs/agent-tools/catalog/code-mode";
-import { catalogHarnessToolCatalogDigest, harnessBaseCapabilities } from "@purin-labs/agent-tools/catalog/selection";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { RequestableCapability } from "@kiji-kinetics/authority/authorization/requestable-capabilities";
+import { createCatalogHarnessCodeMode, harnessCapabilitiesFromCapabilityKeys } from "@kiji-kinetics/agent-tools/catalog/code-mode";
+import { catalogHarnessToolCatalogDigest, harnessBaseCapabilities } from "@kiji-kinetics/agent-tools/catalog/selection";
 import type {
   HarnessCapabilityClaim,
   HarnessCapabilityName,
   HarnessSourceAuthorization,
-} from "@purin-labs/agent-tools/catalog/types";
-import { type HarnessPermissionRequest, type HarnessPermissionRequestResult, type HarnessPermissionRequestTool, missingRequestableCapabilities } from "@purin-labs/agent-tools/catalog/permission";
+} from "@kiji-kinetics/agent-tools/catalog/types";
+import { type HarnessPermissionRequest, type HarnessPermissionRequestResult, type HarnessPermissionRequestTool, missingRequestableCapabilities } from "@kiji-kinetics/agent-tools/catalog/permission";
 import type {
   ToolRegistry,
   ToolServiceSet,
   TurnTool,
-} from "@purin-labs/agent-tools/catalog/tool-registry";
-import type { EffectSettle } from "@purin-labs/agent-tools/tool-effect";
+} from "@kiji-kinetics/agent-tools/catalog/tool-registry";
+import type { EffectSettle } from "@kiji-kinetics/agent-tools/tool-effect";
 import { createHarnessCodeModeAdmission } from "./code-mode-admission";
 import type {
   HarnessToolArgumentObserver,
   HarnessToolHost,
 } from "./embedded-harness";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 
 export type HarnessToolHostConstructionError =
   | {

@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import type { CommandRejection, ControlCommand } from "./commands.ts";
 import * as d from "./document-values.ts";
 import type { AcceptedEvent } from "./events.ts";

@@ -1,5 +1,5 @@
 import React from "react";
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 
 // Select choices and parts for the commerce entity plane (route.tsx).
 

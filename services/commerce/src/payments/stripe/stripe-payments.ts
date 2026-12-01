@@ -9,11 +9,11 @@ import type {
   CommercePaymentCaptureResultV1,
   CommercePaymentRefundResultV1,
   CommercePaymentSessionResultV1,
-} from "@purin-labs/commerce-client";
-import { CURRENCY_MINOR_UNITS } from "@purin-labs/commerce-client";
-import type { OnlinePaymentBinding } from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import { CURRENCY_MINOR_UNITS } from "@kiji-kinetics/commerce-client";
+import type { OnlinePaymentBinding } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 import { merchantExists, type CommerceDatabase } from "../../database.ts";
 import {

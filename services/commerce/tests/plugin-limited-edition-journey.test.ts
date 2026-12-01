@@ -12,8 +12,8 @@ import {
   CommerceAdminClient,
   type CommercePluginFieldV1,
   type CommercePluginHandlerV1,
-} from "@purin-labs/commerce-client";
-import type { PluginDefinition } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { PluginDefinition } from "@kiji-kinetics/commerce-contracts";
 import { expect, it } from "vitest";
 
 import {

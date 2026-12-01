@@ -1,18 +1,18 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
   parseMailRelationshipLookup,
   type MailRelationshipLookup,
   type MailRelationshipPreview,
   type MailSupplierCandidate,
-} from "@purin-labs/control-api";
-import { isRecord, assertNever } from "@purin-labs/std";
-import { controlWrite } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control-api";
+import { isRecord, assertNever } from "@kiji-kinetics/std";
+import { controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { mailAnswer } from "./api";
 import {
   parseRelationshipPreview,
   parseSuppliers,
-} from "@purin-labs/control-api/portal/mail-relationship";
+} from "@kiji-kinetics/control-api/portal/mail-relationship";
 
 // Purchasing facts and unsaved text live only in this mounted conversation.
 type State =

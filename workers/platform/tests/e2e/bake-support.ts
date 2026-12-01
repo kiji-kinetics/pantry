@@ -2,24 +2,24 @@ import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import type { HttpResponseResolver } from "msw";
 import { expect } from "vitest";
-import { importScenario } from "@purin-labs/bakery-workflow";
-import { CommerceAdminClient } from "@purin-labs/commerce-client";
+import { importScenario } from "@kiji-kinetics/bakery-workflow";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import {
   parseBakeBoard,
   type BakeBoard,
   type BakeProposalView,
   type BakeStockLevelInput,
-} from "@purin-labs/kitchen-control-api";
-import type { ConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kitchen-control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   compileFinancierRecipe,
   financierRecipeInput,
 } from "../../../../packages/production-simulation/src/recipes/bakery/financier-production";
 import counterDay from "../../../../scripts/plan-24/counter-day.json";
-import { runScheduledCommerceOutboxReconciliation } from "@purin-labs/area-commerce/server/outbox-worker";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { placePickupOrder, required } from "./cafe-order-support";
 import { finished, messageWord, startChat } from "./chat-journey-support";
 import {

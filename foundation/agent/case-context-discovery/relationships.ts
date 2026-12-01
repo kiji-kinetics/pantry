@@ -1,13 +1,13 @@
 import type {
   CaseContextCollectionRelationshipDecision,
   CaseContextCollectionReviewCommand,
-} from "@purin-labs/control-api";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/control-api";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CaseContextCollectionRelationshipOutcome } from "./jev";
 import { identifier, integerIn } from "./policy";
-import { assertNever, isRecord, parseJsonOrNull } from "@purin-labs/std";
+import { assertNever, isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
 export type CaseContextCollectionScope = Readonly<{
   organisationId: OrganisationId;

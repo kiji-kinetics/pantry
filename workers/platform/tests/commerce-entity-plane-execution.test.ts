@@ -3,17 +3,17 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { describe, expect, it, vi } from "vitest";
-import { parseEntityPlaneCommandResult } from "@purin-labs/commerce-client";
-import type { CommerceMutationReceiptV1 } from "@purin-labs/commerce-contracts";
-import type { CommerceEntityPlaneCaseProposal } from "@purin-labs/conversation/actors/case/types";
-import type { ActionLedgerEntry } from "@purin-labs/authority/actors/action-ledger";
-import { parseApprovalEvidence } from "@purin-labs/authority/approval-authentication";
+import { parseEntityPlaneCommandResult } from "@kiji-kinetics/commerce-client";
+import type { CommerceMutationReceiptV1 } from "@kiji-kinetics/commerce-contracts";
+import type { CommerceEntityPlaneCaseProposal } from "@kiji-kinetics/conversation/actors/case/types";
+import type { ActionLedgerEntry } from "@kiji-kinetics/authority/actors/action-ledger";
+import { parseApprovalEvidence } from "@kiji-kinetics/authority/approval-authentication";
 import {
   executeCommerceEntityPlaneAction,
   type CommerceEntityPlaneExecutionEnv,
-} from "@purin-labs/area-commerce/server/entity-plane/execution";
-import { parseCommerceEntityPlaneProposal } from "@purin-labs/area-commerce/server/entity-plane/proposals";
-import { parseCommerceSystemRevision } from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/execution";
+import { parseCommerceEntityPlaneProposal } from "@kiji-kinetics/area-commerce/server/entity-plane/proposals";
+import { parseCommerceSystemRevision } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   realProviderActionAuthority,
   realProviderExecutionFixture,
@@ -21,16 +21,16 @@ import {
 import {
   compileTurnAuthority,
   type CompiledTurnAuthority,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   FlowBinding,
   InformationFlowContext,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   requireCaseId,
   requireIntegrationAccountId,
@@ -38,7 +38,7 @@ import {
   requireOrganisationId,
 } from "./test-ids";
 
-vi.mock("@purin-labs/connections/data/commerce-merchant-binding", () => ({
+vi.mock("@kiji-kinetics/connections/data/commerce-merchant-binding", () => ({
   resolveCommerceMerchantBinding: async () => ({
     ok: true,
     value: { merchantId: "merchant_execution" },

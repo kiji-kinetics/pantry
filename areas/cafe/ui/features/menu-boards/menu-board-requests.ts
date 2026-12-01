@@ -2,18 +2,18 @@ import type {
   MenuDraftSnapshot,
   MenuItem,
   MenuSection,
-} from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-draft-crdt";
 import {
   parseMenuBoardPicture,
   type MenuBoardPicture,
-} from "@purin-labs/cafe-control-api";
-import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/cafe-control-api";
+import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import {
   controlMutation,
   controlRead,
   controlRefusal,
-} from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /**
  * The calls of the board gallery. A read for `useLatestRead` and a write for

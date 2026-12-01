@@ -1,6 +1,6 @@
 # ENG-04 — Testing
 
-This spec describes how Purin Pantry proves that its product works. A journey is an
+This spec describes how Kiji Pantry proves that its product works. A journey is an
 E2E test: it enters the product from outside and asserts an outcome that an operator or
 a customer sees. Journeys are the main proof, and new work does not add unit tests.
 Platform journeys run in workerd (the Cloudflare Workers runtime). Commerce journeys run
@@ -52,19 +52,19 @@ one file with one case deleted, and deletes no file.
 
 ### The suites
 
-| Suite                  | Where                                                      | Size                            | Runner                                        | Command                                                  |
-| ---------------------- | ---------------------------------------------------------- | ------------------------------- | --------------------------------------------- | -------------------------------------------------------- |
-| Platform journeys      | `workers/platform/tests/e2e/`                              | 251 files                       | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @purin-labs/platform test:e2e`            |
-| Platform unit          | `workers/platform/tests/`                                  | 300 files                       | Vitest in Node                                | `pnpm --filter @purin-labs/platform test`                |
-| Platform type fixtures | `workers/platform/tests/`                                  | 90 files                        | The type check                                | `pnpm --filter @purin-labs/platform check:test-types`    |
-| Commerce               | `services/commerce/tests/`                                 | 100 files, 83 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                     |
-| Payment frame          | `services/commerce/tests/browser/`                         | 6 files                         | Vitest with Playwright                        | `pnpm --filter @purin-labs/commerce-worker test:browser` |
-| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 129 rows, 123 files             | `run-journeys.mjs`                            | See "The Kitchen journey index"                          |
-| Portal                 | `areas/kitchen/ui/features/workflow-simulator/`            | 5 files                         | `node --test`                                 | `pnpm --filter @purin-labs/portal test`                  |
-| Storefront             | `apps/storefront/`                                         | 1 file                          | Vitest                                        | `pnpm --filter @purin-labs/storefront test`              |
-| Shared packages        | 7 packages in `packages/`                                  | 12 files                        | Vitest                                        | `pnpm test:units`                                        |
-| Worker environment     | `scripts/worker-environment.test.mjs`                      | 1 file                          | `node --test`                                 | `pnpm test:units`                                        |
-| Rust                   | 6 crates of the Cargo workspace                            | —                               | Cargo                                         | `cargo test --workspace`                                 |
+| Suite                  | Where                                                      | Size                            | Runner                                        | Command                                                     |
+| ---------------------- | ---------------------------------------------------------- | ------------------------------- | --------------------------------------------- | ----------------------------------------------------------- |
+| Platform journeys      | `workers/platform/tests/e2e/`                              | 251 files                       | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @kiji-kinetics/platform test:e2e`            |
+| Platform unit          | `workers/platform/tests/`                                  | 300 files                       | Vitest in Node                                | `pnpm --filter @kiji-kinetics/platform test`                |
+| Platform type fixtures | `workers/platform/tests/`                                  | 90 files                        | The type check                                | `pnpm --filter @kiji-kinetics/platform check:test-types`    |
+| Commerce               | `services/commerce/tests/`                                 | 100 files, 83 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                        |
+| Payment frame          | `services/commerce/tests/browser/`                         | 6 files                         | Vitest with Playwright                        | `pnpm --filter @kiji-kinetics/commerce-worker test:browser` |
+| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 129 rows, 123 files             | `run-journeys.mjs`                            | See "The Kitchen journey index"                             |
+| Portal                 | `areas/kitchen/ui/features/workflow-simulator/`            | 5 files                         | `node --test`                                 | `pnpm --filter @kiji-kinetics/portal test`                  |
+| Storefront             | `apps/storefront/`                                         | 1 file                          | Vitest                                        | `pnpm --filter @kiji-kinetics/storefront test`              |
+| Shared packages        | 7 packages in `packages/`                                  | 12 files                        | Vitest                                        | `pnpm test:units`                                           |
+| Worker environment     | `scripts/worker-environment.test.mjs`                      | 1 file                          | `node --test`                                 | `pnpm test:units`                                           |
+| Rust                   | 6 crates of the Cargo workspace                            | —                               | Cargo                                         | `cargo test --workspace`                                    |
 
 The payment frame journeys run in Chromium and in WebKit. They build the frame, the SDK
 and the storefront first. The engine and the Worker's code are real. Stripe.js, KOMOJU
@@ -78,7 +78,7 @@ storefront's payment step.
 If one of these suites fails, the others still run, but the Worker environment test does
 not run. `pnpm test:units` does not run the commerce suite. In a new worktree, it needs
 the R2 files, `pnpm async-control:build` and
-`pnpm --filter @purin-labs/platform contracts:media`.
+`pnpm --filter @kiji-kinetics/platform contracts:media`.
 
 The Portal `test` script runs each `*.test.mjs` file of the Portal: under
 `apps/portal/src/`, `foundation/ui/` and the `ui/` folder of each area and surface. A
@@ -90,9 +90,9 @@ the Cargo workspace, so `cargo test --workspace` does not run it.
 Run the narrowest relevant check first:
 
 ```bash
-pnpm --filter @purin-labs/platform check:types
-pnpm --filter @purin-labs/platform check:test-types
-pnpm --filter @purin-labs/platform test
+pnpm --filter @kiji-kinetics/platform check:types
+pnpm --filter @kiji-kinetics/platform check:test-types
+pnpm --filter @kiji-kinetics/platform test
 pnpm check:packages
 pnpm test:units
 pnpm portal:build
@@ -103,17 +103,17 @@ git diff --check
 To run one journey, add its path after `test:e2e`, for example
 `tests/e2e/idle-tenant-cost.test.ts`.
 
-| Change                                                                             | Required check                                                                                                             |
-| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Onboarding or lifecycle                                                            | `pnpm --filter @purin-labs/platform test:onboarding-closure` (9 files)                                                     |
-| The payment frame, the checkout SDK or the storefront's payment step               | `pnpm --filter @purin-labs/commerce-worker test:browser`, and `pnpm check:packages`                                        |
-| Commerce lifecycle                                                                 | `pnpm --filter @purin-labs/platform test:commerce-lab`, then `pnpm lab:reset`, `lab:seed`, `lab:scenario` and `lab:verify` |
-| D1 baseline                                                                        | A patch script, and `pnpm lint:d1-patch`                                                                                   |
-| Cron, alarm, poll or Durable Object constructor                                    | `tests/e2e/idle-tenant-cost.test.ts`                                                                                       |
-| New information-flow source or output                                              | `pnpm lint:ifc-boundaries` and an allowed/denied journey                                                                   |
-| New Portal or Slack ability                                                        | A chat journey: the agent does the action, and a person without the right stays refused                                    |
-| Slack ingress, model routes or Slack delivery                                      | `pnpm --filter @purin-labs/platform slack:live-reply`, before the release                                                  |
-| Shared domain types, parsers, schemas, migrations, control routes or configuration | The full Platform unit suite and `check:types`                                                                             |
+| Change                                                                             | Required check                                                                                                                |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Onboarding or lifecycle                                                            | `pnpm --filter @kiji-kinetics/platform test:onboarding-closure` (9 files)                                                     |
+| The payment frame, the checkout SDK or the storefront's payment step               | `pnpm --filter @kiji-kinetics/commerce-worker test:browser`, and `pnpm check:packages`                                        |
+| Commerce lifecycle                                                                 | `pnpm --filter @kiji-kinetics/platform test:commerce-lab`, then `pnpm lab:reset`, `lab:seed`, `lab:scenario` and `lab:verify` |
+| D1 baseline                                                                        | A patch script, and `pnpm lint:d1-patch`                                                                                      |
+| Cron, alarm, poll or Durable Object constructor                                    | `tests/e2e/idle-tenant-cost.test.ts`                                                                                          |
+| New information-flow source or output                                              | `pnpm lint:ifc-boundaries` and an allowed/denied journey                                                                      |
+| New Portal or Slack ability                                                        | A chat journey: the agent does the action, and a person without the right stays refused                                       |
+| Slack ingress, model routes or Slack delivery                                      | `pnpm --filter @kiji-kinetics/platform slack:live-reply`, before the release                                                  |
+| Shared domain types, parsers, schemas, migrations, control routes or configuration | The full Platform unit suite and `check:types`                                                                                |
 
 The commerce lab commands need a running Worker. `scripts/lab/run-commerce-lab.mjs` reads
 `PANTRY_WORKER_URL`, `PANTRY_LAB_ORGANISATION_ID`, `PANTRY_COMMERCE_LAB_NAMESPACE`,

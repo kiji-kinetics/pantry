@@ -1,9 +1,9 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   authorizeSessionTurnExecution,
   type SessionTurnExecution,
-} from "@purin-labs/conversation/chat/turn-access";
-import { createContinueSerialQueue } from "@purin-labs/async-control/serial-queue";
+} from "@kiji-kinetics/conversation/chat/turn-access";
+import { createContinueSerialQueue } from "@kiji-kinetics/async-control/serial-queue";
 import {
   COLLABORATION_SOCKET_LIMIT,
   type CollaborationAgentActivity,
@@ -14,27 +14,27 @@ import {
   type CollaborationPointerPosition,
   type CollaborationPresenceState,
   type EncodedValue,
-} from "@purin-labs/collaboration";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/collaboration";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   listOrganisationMembers,
   type ActiveOrganisationMembership,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseControlSessionId,
   type ControlSessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { admitActorRecovery } from "@purin-labs/actor-runtime/actors/actor-activation";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   SOCKET_MOVED,
   SOCKET_SILENCE_LIMIT_MS,
@@ -43,11 +43,11 @@ import {
   openSockets,
   socketLastSeenAt,
   socketRouteTag,
-} from "@purin-labs/actor-runtime/actors/hibernatable-sockets";
+} from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
 import {
   socketSessionAccess,
   socketSessionMembership,
-} from "@purin-labs/agent/actors/socket-session-access";
+} from "@kiji-kinetics/agent/actors/socket-session-access";
 
 type CollaborationRoomClientMessage<Update, StateVector, Selection> =
   | Readonly<{

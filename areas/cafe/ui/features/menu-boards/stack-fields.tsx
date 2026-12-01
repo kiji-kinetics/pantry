@@ -4,12 +4,12 @@ import {
   menuBoardCanvasRects,
   type MenuBoardElement,
   type MenuBoardStackPlacement,
-} from "@purin-labs/menu-board-crdt/board";
-import { Select } from "@purin-labs/ui/select";
+} from "@kiji-kinetics/menu-board-crdt/board";
+import { Select } from "@kiji-kinetics/ui/select";
 import type { MenuBoardClient } from "./board-client";
 import { unstackPlacements } from "./canvas-editor";
 import { normalizeRect } from "./canvas-geometry";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The drawer fields of an auto-layout stack and of an element in one

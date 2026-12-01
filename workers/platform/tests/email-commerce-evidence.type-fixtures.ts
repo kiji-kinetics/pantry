@@ -1,7 +1,7 @@
 import type { UnitTestEnv } from "./worker-fakes";
-import type { EmailCommerceEvidence } from "@purin-labs/area-inbox/server/mail-inbox/supplier-context";
-import { EmailSupplierContext } from "@purin-labs/area-inbox/server/mail-inbox/supplier-context";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { EmailCommerceEvidence } from "@kiji-kinetics/area-inbox/server/mail-inbox/supplier-context";
+import { EmailSupplierContext } from "@kiji-kinetics/area-inbox/server/mail-inbox/supplier-context";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 
 const receipt = {
   integrationAccountId: "integration_purchasing",

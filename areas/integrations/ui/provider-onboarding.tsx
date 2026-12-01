@@ -1,7 +1,7 @@
 import React from "react";
 
-import { formatRelativeTime } from "@purin-labs/ui/formatting";
-import { assertNever } from "@purin-labs/std";
+import { formatRelativeTime } from "@kiji-kinetics/ui/formatting";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * The pieces every provider onboarding card shares: the one primary action
@@ -193,24 +193,24 @@ export function providerAttemptFailureCopy(
       };
     case "provider_scope_missing":
       return {
-        summary: `${service} didn't grant every permission that Purin Pantry asked for.`,
+        summary: `${service} didn't grant every permission that Kiji Pantry asked for.`,
         nextStep:
           "Try again. On the consent screen, tick every box before you continue.",
       };
     case "provider_account_already_claimed":
       return {
-        summary: `This ${service} account is already connected to another Purin Pantry organisation.`,
+        summary: `This ${service} account is already connected to another Kiji Pantry organisation.`,
         nextStep:
           "Use a different account, or delete the other organisation first.",
       };
     case "provider_account_ineligible":
       return {
-        summary: `${service} finished the sign-in without an account that Purin Pantry can use.`,
+        summary: `${service} finished the sign-in without an account that Kiji Pantry can use.`,
         nextStep: "Try again with a different account.",
       };
     case "provider_asset_missing":
       return {
-        summary: `${service} finished the sign-in without sharing the business account that Purin Pantry needs.`,
+        summary: `${service} finished the sign-in without sharing the business account that Kiji Pantry needs.`,
         nextStep: "Try again and choose the account before finishing.",
       };
     case "provider_environment_mismatch":
@@ -220,7 +220,7 @@ export function providerAttemptFailureCopy(
       };
     case "provider_distribution_disabled":
       return {
-        summary: `This Purin Pantry deployment isn't set up for ${service} connections yet.`,
+        summary: `This Kiji Pantry deployment isn't set up for ${service} connections yet.`,
         nextStep:
           "Nothing for you to fix. Contact support and quote the reference below.",
       };

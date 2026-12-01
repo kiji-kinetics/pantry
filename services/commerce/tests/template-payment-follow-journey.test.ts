@@ -11,7 +11,7 @@ import { expect, it } from "vitest";
 import {
   paymentPolicyBindingId,
   type CheckoutProfileConfiguration,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   BASE_URL,

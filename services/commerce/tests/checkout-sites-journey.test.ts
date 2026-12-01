@@ -1,7 +1,7 @@
 // Plan 98, the sites of a storefront and the origin of the payment frame, on
 // the Worker's own code. The café's admin lists its site; a stale list and a
 // list that is not origins are refused. A buyer request from the site, from a
-// page of Purin and from no page at all is answered; one from any other page
+// page of Kiji and from no page at all is answered; one from any other page
 // is refused, also when the frame names the page. The checkout origin serves
 // the frame's document with its policy, the frame's script, the theme of
 // KOMOJU's fields and the buyer routes, and nothing else. A site that the
@@ -13,7 +13,7 @@ import { expect, it } from "vitest";
 
 import {
   CHECKOUT_ORIGIN,
-  PURIN_PAGE,
+  KIJI_PAGE,
   SITE,
   STRANGER,
   buyerCheckout,
@@ -47,7 +47,7 @@ it(
           .get("content-security-policy")
           ?.split("; ")
           .at(-1);
-      expect(await ancestors()).toBe(`frame-ancestors ${PURIN_PAGE}`);
+      expect(await ancestors()).toBe(`frame-ancestors ${KIJI_PAGE}`);
 
       // The admin lists the café's site.
       for (const wrong of [
@@ -92,7 +92,7 @@ it(
         ).body,
       ).toMatchObject({ revision: 1, siteOrigins: [SITE] });
       evidence.ancestors = await ancestors();
-      expect(evidence.ancestors).toBe(`frame-ancestors ${PURIN_PAGE} ${SITE}`);
+      expect(evidence.ancestors).toBe(`frame-ancestors ${KIJI_PAGE} ${SITE}`);
 
       // Buyer requests. The session of the buyer goes on after the change.
       const checkout = await buyerCheckout(cafe, "hana");
@@ -109,12 +109,12 @@ it(
             },
           }),
         );
-      const parent = "x-purin-checkout-parent";
+      const parent = "x-kiji-checkout-parent";
       const asked = [
         ["no page", BASE_URL, {}, 200],
         ["the API's own page", BASE_URL, { origin: BASE_URL }, 200],
         ["the site", BASE_URL, { origin: SITE }, 200],
-        ["a page of Purin", BASE_URL, { origin: PURIN_PAGE }, 200],
+        ["a page of Kiji", BASE_URL, { origin: KIJI_PAGE }, 200],
         ["another page", BASE_URL, { origin: STRANGER }, 403],
         ["a sandboxed page", BASE_URL, { origin: "null" }, 403],
         ["the site on http", BASE_URL, { origin: "http://bakery.test" }, 403],
@@ -131,9 +131,9 @@ it(
           200,
         ],
         [
-          "the frame in a page of Purin",
+          "the frame in a page of Kiji",
           CHECKOUT_ORIGIN,
-          { [parent]: PURIN_PAGE },
+          { [parent]: KIJI_PAGE },
           200,
         ],
         [
@@ -157,7 +157,7 @@ it(
         // Only the site itself may read the answer in a browser.
         expect(response.headers.get("access-control-allow-origin")).toBe(
           "origin" in headers &&
-            (headers.origin === SITE || headers.origin === PURIN_PAGE)
+            (headers.origin === SITE || headers.origin === KIJI_PAGE)
             ? headers.origin
             : null,
         );
@@ -213,7 +213,7 @@ it(
         "font-src 'self'",
         "form-action 'none'",
         "base-uri 'none'",
-        `frame-ancestors ${PURIN_PAGE} ${SITE}`,
+        `frame-ancestors ${KIJI_PAGE} ${SITE}`,
       ]);
       evidence.policy = policy;
       expect(
@@ -257,7 +257,7 @@ it(
 
       // The admin removes the site: the frame and the routes refuse it now.
       await setSites(cafe, 1, []);
-      expect(await ancestors()).toBe(`frame-ancestors ${PURIN_PAGE}`);
+      expect(await ancestors()).toBe(`frame-ancestors ${KIJI_PAGE}`);
       expect((await ask(BASE_URL, { origin: SITE })).status).toBe(403);
       expect((await ask(CHECKOUT_ORIGIN, { [parent]: SITE })).status).toBe(403);
       expect((await readPayment(cafe, checkout)).state).toBe("open");
@@ -265,7 +265,7 @@ it(
       // A closed shop takes no site.
       await setSites(cafe, 2, [SITE]);
       expect((await admin(cafe.backend, "POST", "closure")).status).toBe(200);
-      expect(await ancestors()).toBe(`frame-ancestors ${PURIN_PAGE}`);
+      expect(await ancestors()).toBe(`frame-ancestors ${KIJI_PAGE}`);
       expect((await setSites(cafe, 0, [SITE])).status).toBe(409);
       writeEvidence("CHECKOUT_SITES_ARTIFACT_DIR", "checkout-sites", evidence);
     } finally {

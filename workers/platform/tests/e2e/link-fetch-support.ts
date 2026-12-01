@@ -2,7 +2,7 @@
 // custom connectors): the public address that the fake resolver gives, the
 // link-fetch binding of an Actor, and the operator's erase of a fetch Actor.
 import { HttpResponse, type HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { stateObjectRegistryCommand } from "./state-object-registry-support";
 
 /** The resolver's answer: one public address for an A query, none for others. */

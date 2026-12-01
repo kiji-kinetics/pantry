@@ -7,10 +7,10 @@ import {
   newProjectId,
   sideCaseHereRequestId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { saveConversation } from "@purin-labs/conversation/chat/store";
+import { saveConversation } from "@kiji-kinetics/conversation/chat/store";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   answers,

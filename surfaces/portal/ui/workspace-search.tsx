@@ -6,8 +6,8 @@ import {
   workspacePagePath,
   type WorkspaceDetailPage,
   type WorkspaceNavigationEntry,
-} from "@purin-labs/ui/route";
-import { workspaceNavigationIcon } from "@purin-labs/ui/page-icons";
+} from "@kiji-kinetics/ui/route";
+import { workspaceNavigationIcon } from "@kiji-kinetics/ui/page-icons";
 import "./workspace-search.css";
 
 /**

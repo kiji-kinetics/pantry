@@ -1,4 +1,4 @@
-import { verifyProjectSnapshot } from "@purin-labs/control-api";
+import { verifyProjectSnapshot } from "@kiji-kinetics/control-api";
 import { digestStoredContextBundle } from "../actor-journal";
 import type {
   FrameSamplingOutcome,
@@ -7,11 +7,11 @@ import type {
   CaseAssignment,
   HarnessTurnLease,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
@@ -39,7 +39,7 @@ import {
   type AttachmentPreparationLimit,
 } from "../message-attachment-preparation";
 import { persistDerivedStills } from "../../messages/derived-stills";
-import { attachmentManifestLine } from "@purin-labs/contracts/message";
+import { attachmentManifestLine } from "@kiji-kinetics/contracts/message";
 import {
   prepareAcceptedMessageAttachment,
   readAcceptedMessageAttachment,
@@ -57,10 +57,10 @@ import {
   readSessionBudgetAccount,
   canonicalRunBudgetIdentity,
 } from "../agent-session-budget";
-import { authorityPartitionKey } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Variant } from "@purin-labs/type-utils";
-import { encodeBase64 } from "@purin-labs/std";
+import { authorityPartitionKey } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { encodeBase64 } from "@kiji-kinetics/std";
 import { claimCanonicalRunCapability } from "./capability-claims";
 import {
   modelContextWithoutProject,

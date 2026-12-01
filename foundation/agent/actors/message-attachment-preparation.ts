@@ -4,11 +4,11 @@ import type {
   MessageAttachmentPreparationIdentity,
   MessageAttachmentPreparationLimits,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   WorkspaceExecutorInspectionInvocation,
   WorkspaceExecutorInspectionOperation,
@@ -25,8 +25,8 @@ import {
   settleAttachmentPreparationAllocation,
   type AttachmentPreparationWorkspaceExecutorAllocation,
 } from "./workspace-execution-allocation";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, sha256Hex } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 
 /**
  * The executor branch is a pre-model operation. Its lease and allocation are

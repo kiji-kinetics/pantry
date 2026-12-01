@@ -6,8 +6,8 @@ import {
 import {
   parseSurfaceObservation,
   type SurfaceObservationV2,
-} from "@purin-labs/control-api";
-import type { ChatOrigin } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
+import type { ChatOrigin } from "@kiji-kinetics/control-api";
 import { chatOrigin, chatOriginField } from "./origin";
 import {
   admitSurfaceState,
@@ -17,28 +17,28 @@ import {
 import {
   isConversationId,
   parseChatPermissionRequest,
-} from "@purin-labs/control-api";
-import type { ChatPermissionRequest, ConversationId } from "@purin-labs/control-api";
-import { parseChatInputMode, type ChatInputMode } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
+import type { ChatPermissionRequest, ConversationId } from "@kiji-kinetics/control-api";
+import { parseChatInputMode, type ChatInputMode } from "@kiji-kinetics/control-api";
 import {
   parseChatThreadLineage,
   parseChatHistoryBindings,
   type ChatThreadLineage,
   type ChatHistoryBinding,
-} from "@purin-labs/agent/chat/fork-history";
+} from "@kiji-kinetics/agent/chat/fork-history";
 import {
   parsePageBrowserContext,
   type ModelRoute,
   type PageBrowserContext,
-} from "@purin-labs/contracts";
-import { parseSessionModelRoute } from "@purin-labs/authority/policy-snapshot";
-import type { JsonRecord } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/contracts";
+import { parseSessionModelRoute } from "@kiji-kinetics/authority/policy-snapshot";
+import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   parseCustomConnectorId,
   type CustomConnectorId,
-} from "@purin-labs/connections/custom-connectors/identity";
-import type { Result } from "@purin-labs/kernel/result";
-import { parseSessionId, type SessionId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { parseSessionId, type SessionId } from "@kiji-kinetics/kernel/ids";
 import {
   parseChatTimelineEvent,
   parseInputParts,
@@ -46,13 +46,13 @@ import {
   type ChatTimelineEvent,
   type PendingChatInput,
 } from "./timeline";
-import type { Variant } from "@purin-labs/type-utils";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
   type ChatEffort,
   type ChatQuestion,
   parseChatQuestion,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 export type ConnectorCardTarget =
   | {
       readonly kind: "new";

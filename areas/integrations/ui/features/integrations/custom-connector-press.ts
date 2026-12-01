@@ -6,15 +6,15 @@ import {
   readCustomConnectorCatalog,
   readCustomConnectorDetail,
   type CustomConnectorDetail,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/custom-connector-api";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/custom-connector-api";
 import type {
   CustomConnectorAction,
   CustomConnectorMutationResult,
   CustomConnectorRevisionView,
   CustomConnectorSetupAttempt,
   CustomConnectorSummary,
-} from "@purin-labs/control-api/portal/custom-connectors";
-import { errorMessage, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api/portal/custom-connectors";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
 
 export type Loadable<Value> =
   | { readonly kind: "loading" }

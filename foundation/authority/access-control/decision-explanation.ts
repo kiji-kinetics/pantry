@@ -1,5 +1,5 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   AccessDecisionExplanation,
   AccessDecisionQuestion,
@@ -9,7 +9,7 @@ import type {
   FlowDestinationRef,
   InformationSourceRef,
   RequestAuthority,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import type {
   AccessGrant,
@@ -27,22 +27,22 @@ import {
 } from "./subject-reads";
 import { listAccessGrants } from "../data/access-grants";
 import { readOrganisationCapabilityPolicies } from "../data/capability-policy";
-import type { ActiveOrganisationMembership } from "@purin-labs/tenancy/data/control-plane";
+import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   resolveActiveProviderAccountContext,
   resolveIntegrationAccount,
-} from "@purin-labs/connections/data/integration-account";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseConnectorId,
   parseIntegrationAccountId,
   parsePersonId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   createCurrentSourceFlowLabel,
   decideContextAdmission,
@@ -61,7 +61,7 @@ import {
   buildWorkflowAuthority,
   validateNativeRequestAuthority,
 } from "../request-authority";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   grantSubjectFromReferenceInput,
   opaqueAccessTargetReference,
@@ -71,12 +71,12 @@ import {
   type CaseReferenceError,
   type SubjectReferenceInput,
 } from "./references";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isPositiveInteger } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
 import type {
   CustomConnectorId,
   CustomConnectorRevision,
-} from "@purin-labs/connections/custom-connectors/identity";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
 
 const SUBJECT_RESOLUTION_LIMIT = 1_000;
 

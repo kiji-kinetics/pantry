@@ -13,7 +13,7 @@
 // and answers; every outcome comes from product code.
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
-import type { BakeRunRead } from "@purin-labs/kitchen-control-api";
+import type { BakeRunRead } from "@kiji-kinetics/kitchen-control-api";
 
 import cafeDay from "../../../../scripts/plan-24/cafe-day.json";
 import {

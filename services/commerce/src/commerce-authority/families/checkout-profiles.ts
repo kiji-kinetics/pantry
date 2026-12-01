@@ -4,7 +4,7 @@ import {
   type CheckoutProfileConfiguration,
   type CommercePaymentMethodV1,
   type PointOfSaleConfiguration,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   type ActivateCheckoutProfile,
   type ActiveStorefrontCheckoutProfile,

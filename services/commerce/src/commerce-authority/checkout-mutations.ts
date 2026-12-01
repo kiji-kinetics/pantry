@@ -58,13 +58,13 @@ import {
   type RecordCommerceCheckoutPaymentCaptureV1,
   type ResolveCommerceCheckoutPaymentV1,
   type CommerceInventoryPositionV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   type Checkout,
   type CheckoutPaymentAttempt,
   type InventoryAllocation,
   type PaymentDispute,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceMutation, MerchantRow } from "./ledger.ts";
 
 export function inPersonCheckoutMutation(

@@ -1,11 +1,11 @@
-import type { ShopifyResourceEnvelopeV202607 } from "@purin-labs/commerce-contracts";
-import type { JsonObject } from "@purin-labs/kernel/http";
+import type { ShopifyResourceEnvelopeV202607 } from "@kiji-kinetics/commerce-contracts";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   ShopifyCommerceCatalogEnvelope,
   ShopifyCommerceInventoryLevelEnvelope,

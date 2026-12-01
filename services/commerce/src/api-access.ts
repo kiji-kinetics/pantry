@@ -32,9 +32,9 @@ import {
   commerceAppInstallationToken,
   commerceAppTokenMessage,
   type CommerceApiScope,
-} from "@purin-labs/commerce-client";
-import { commerceTransition } from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { merchantExists, type CommerceDatabase } from "./database.ts";
 import type { BuyerRoute, CommerceRoute } from "./http-routes.ts";

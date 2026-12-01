@@ -1,14 +1,14 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
 import { describe, expect, it } from "vitest";
 
-import { bindCommerceMerchant } from "@purin-labs/connections/data/commerce-merchant-binding";
+import { bindCommerceMerchant } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   resolveOrganisationCommerceSystem,
   selectOrganisationCommerceSystem,
-} from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { d1Database } from "./sqlite-d1";
 import {
   requireUserId,
@@ -17,7 +17,7 @@ import {
 } from "./test-ids";
 
 describe("organisation commerce system", () => {
-  it("selects one Purin Checkout binding and replays the same selection", async () => {
+  it("selects one Kiji Checkout binding and replays the same selection", async () => {
     const db = createDatabase();
     const organisationId = requireOrganisationId("organisation_commerce_system");
     const userId = requireUserId(

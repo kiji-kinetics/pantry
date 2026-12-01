@@ -1,4 +1,4 @@
-import type { OrderQueueEntry } from "@purin-labs/control-api";
+import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
 
 /** What staff read about the time of one order, on the list and on a ticket. */
 export type OrderTime = Readonly<{ label: string; late: boolean }>;

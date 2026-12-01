@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { CommerceEntityPlaneClient } from "@purin-labs/commerce-client";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 
-import { CommerceGraphReader } from "@purin-labs/area-commerce/server/entity-plane/graph-reader";
-import { runMerchantReport } from "@purin-labs/area-commerce/server/entity-plane/merchant-report-runner";
-import type { MerchantReportName } from "@purin-labs/area-commerce/server/entity-plane/merchant-reports";
-import { CommerceEngineSource } from "@purin-labs/area-commerce/server/entity-plane/commerce-source";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { CommerceGraphReader } from "@kiji-kinetics/area-commerce/server/entity-plane/graph-reader";
+import { runMerchantReport } from "@kiji-kinetics/area-commerce/server/entity-plane/merchant-report-runner";
+import type { MerchantReportName } from "@kiji-kinetics/area-commerce/server/entity-plane/merchant-reports";
+import { CommerceEngineSource } from "@kiji-kinetics/area-commerce/server/entity-plane/commerce-source";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 
 const ORGANISATION_ID = "organisation_urk_brief";
 const MERCHANT_ID = "merchant_urk_brief";

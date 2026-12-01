@@ -2,10 +2,10 @@ import type {
   CommerceFilter,
   CommerceGraphQuery,
   SystemCommerceEntityKind,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import { assertCommerceGraphQueryWithLexicon } from "../commerce-wasm";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 /**
  * The named merchant reports the daily brief is built from.
  *

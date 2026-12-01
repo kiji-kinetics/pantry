@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/contracts",
+  "name": "@kiji-kinetics/contracts",
   "version": "0.1.0",
   "private": true,
   "sideEffects": false,
@@ -33,10 +33,10 @@
     "media:build": "pnpm executor:check && wasm-pack build ../../crates/media-inspect --target web --release --out-dir ../../packages/contracts/media-wasm-pkg"
   },
   "dependencies": {
-    "@purin-labs/std": "workspace:*",
-    "@purin-labs/type-utils": "workspace:*",
-    "@purin-labs/contract-schema": "workspace:*",
-    "@purin-labs/kernel": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*",
+    "@kiji-kinetics/contract-schema": "workspace:*",
+    "@kiji-kinetics/kernel": "workspace:*",
     "typebox": "1.3.27"
   },
   "devDependencies": {

@@ -24,7 +24,7 @@ const FRAME_DOCUMENT = `<!doctype html>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>Purin Checkout</title>
+    <title>Kiji Checkout</title>
     <script type="module" src="${ASSETS}${FRAME_SCRIPT}"></script>
   </head>
   <body></body>
@@ -34,7 +34,7 @@ const FRAME_DOCUMENT = `<!doctype html>
 /**
  * The Content-Security-Policy of the document. Scripts come only from the
  * checkout origin, Stripe.js and KOMOJU Fields: no analytics and no other
- * company. `frameAncestors` are Purin's own pages and the sites of the
+ * company. `frameAncestors` are Kiji's own pages and the sites of the
  * storefront, so only they can embed the frame.
  */
 function checkoutFramePolicy(frameAncestors: readonly string[]): string {

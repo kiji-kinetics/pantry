@@ -1,10 +1,10 @@
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import type { OrganisationDatabaseSession } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabaseSession } from "@kiji-kinetics/kernel/database-handles";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { OrganisationPurgeContext } from "@purin-labs/tenancy/data/organisation-lifecycle-port";
+} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationPurgeContext } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 
 /** The verified contacts of one removed account. */
 export function prepareAccountContactVerificationsDelete(

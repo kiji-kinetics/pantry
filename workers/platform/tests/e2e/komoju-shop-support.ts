@@ -4,16 +4,16 @@
 // Commerce's buyer API, and KOMOJU is the fake of `network.ts`.
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   CommerceStorefrontClient,
   type CommercePaymentV1,
-} from "@purin-labs/commerce-client";
-import { paymentPolicyBindingId } from "@purin-labs/commerce-contracts";
-import { CAFE_STOREFRONT_ID } from "@purin-labs/area-cafe-contract/server/menu-publication";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/commerce-client";
+import { paymentPolicyBindingId } from "@kiji-kinetics/commerce-contracts";
+import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { publishCafeMenu, required } from "./cafe-order-support";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { commerceClient } from "./commerce-support";

@@ -3,8 +3,8 @@ import { LayoutGrid, Plus } from "lucide-react";
 import {
   CanvasConsole as SharedCanvasConsole,
   CanvasMenu as SharedCanvasMenu,
-} from "@purin-labs/ui/canvas-chrome";
-import type { CanvasChrome } from "@purin-labs/ui/console-tools";
+} from "@kiji-kinetics/ui/canvas-chrome";
+import type { CanvasChrome } from "@kiji-kinetics/ui/console-tools";
 import "./canvas-chrome.css";
 
 /**

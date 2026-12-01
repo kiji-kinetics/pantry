@@ -5,11 +5,11 @@ import {
   ensureEntityPlaneCommerceMerchantBinding,
   resolveCurrentOrganisationCommerceMerchantBinding,
   resolveCommerceMerchantBinding,
-} from "@purin-labs/connections/data/commerce-merchant-binding";
+} from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { requireIntegrationAccountId } from "./test-ids";
 import { createMigratedDatabase } from "./sqlite-d1";
 

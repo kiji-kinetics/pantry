@@ -116,9 +116,9 @@ async function readContactReference(source) {
     )
   ).json();
   const { readRecordingPack } =
-    await import("/@id/@purin-labs/production-simulation");
+    await import("/@id/@kiji-kinetics/production-simulation");
   const { nativeIdentity } =
-    await import("/@id/@purin-labs/production-simulation/native/cell-adapter");
+    await import("/@id/@kiji-kinetics/production-simulation/native/cell-adapter");
   let attempt = null;
   for (const task of saved.document.state.tasks)
     if (task.id === "tray-orders#0/transfer")

@@ -1,7 +1,7 @@
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
-import { definePort } from "@purin-labs/kernel/port";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
 /**
  * The records of the Organisation area that a connection flow reads

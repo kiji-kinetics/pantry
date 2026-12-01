@@ -6,7 +6,7 @@ import {
   type CommercePaymentMethodV1,
   type CheckoutProfileLifecycle,
   type CommerceInvalidTransition,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import { merchantExists, type CommerceDatabase } from "./database.ts";
 import {
@@ -25,7 +25,7 @@ import {
   type ActiveStorefrontCheckoutProfile,
   type CheckoutProfileActivation,
 } from "./checkout-profile-persistence.ts";
-import { isPositiveInteger } from "@purin-labs/std";
+import { isPositiveInteger } from "@kiji-kinetics/std";
 import { STOREFRONT_TEMPLATE_IDENTITY } from "./working-payment-bindings.ts";
 
 export type {

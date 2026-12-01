@@ -1,8 +1,8 @@
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { VaultHandle } from "./domain";
 import type { VaultKeyVersion } from "./keyring";
-import { decodeBase64, encodeBase64 } from "@purin-labs/std";
+import { decodeBase64, encodeBase64 } from "@kiji-kinetics/std";
 
 export type VaultCiphertext = {
   readonly nonceB64: string;

@@ -1,6 +1,6 @@
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { openResultUnknownAlert } from "./alerts";
 import { readKitchenDeviceView } from "./views";
 import { eventStatement, readDevice, readGateway } from "./store";

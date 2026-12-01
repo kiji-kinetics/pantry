@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
 /** The newest open supplier payable of one purchase request. */
 export type ReplenishmentPayableSummary = Readonly<{

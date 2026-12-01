@@ -1,22 +1,22 @@
-import type { CollaborationAgent } from "@purin-labs/collaboration";
-import { resolveCanvasCollaborationAgent } from "@purin-labs/collaboration/worker/collaboration-agent";
-import type { HarnessToolArgumentObserver } from "@purin-labs/agent/actors/embedded-harness";
+import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
+import { resolveCanvasCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import type { HarnessToolArgumentObserver } from "@kiji-kinetics/agent/actors/embedded-harness";
 import type { MenuBoardDraftEdit } from "../../actors/menu-board-agent-action";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type { OrganisationMenuBoardPreviewRpc } from "../../actors/menu-boards";
-import { readSessionTurnFlowBinding } from "@purin-labs/agent/actors/agent-session-information-flow";
-import { sessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+import { readSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import {
   collaborationEditDeadline,
   collaborationMember,
   passSharedDraftExit,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import { harnessCapabilitiesFromCapabilityKeys } from "@purin-labs/agent-tools/catalog/code-mode";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import { harnessCapabilitiesFromCapabilityKeys } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import { requireLiveMenuDraftAuthority } from "./handlers";
 import { draftBoardId, draftEdit } from "./board-draft-edit";
 
@@ -55,7 +55,7 @@ type DraftCall = {
 
 type PreviewAuthority = Readonly<{
   agent: CollaborationAgent;
-  userId: import("@purin-labs/control-api/ids").UserId;
+  userId: import("@kiji-kinetics/control-api/ids").UserId;
 }>;
 
 export function createMenuBoardDraftPreview(

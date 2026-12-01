@@ -8,14 +8,14 @@ import type {
   RelationshipRevision,
   SourceProvenance,
   SystemRelationshipDefinitionKind,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   COMMERCE_RELATIONSHIP_RELATION_ROWS,
   compileCommerceRelationshipTraversalStepSql,
   type CommerceSqliteBinding,
   type CommerceSqliteRelationshipTraversalPlan,
   syncDerivedRelationRows,
-} from "@purin-labs/commerce-query-sqlite";
+} from "@kiji-kinetics/commerce-query-sqlite";
 import type { CommerceDatabase, CommerceSqlValue } from "../database.ts";
 import {
   parseEntityRef,
@@ -34,7 +34,7 @@ import { refreshCommerceAttributeRelation } from "./commerce-attribute-relation.
 import {
   relationshipDefinitionReference,
   sameRelationshipDefinitionRef,
-} from "@purin-labs/commerce-contracts/commerce-relationship-references";
+} from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
 import {
   assertExactRelationColumns,
   explainUsesIndex,
@@ -42,8 +42,8 @@ import {
   relationTableHasIndex,
 } from "./relation-schema.ts";
 import { latestFoodServiceResources } from "../plugins/food-service/index.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { isNormalizedText } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { isNormalizedText } from "@kiji-kinetics/std";
 
 const RELATION_SCHEMA_VERSION = 7;
 

@@ -9,9 +9,9 @@
 // release names that route and a TV loads the same bytes with no session.
 import { exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import type { MenuBoardElement } from "@purin-labs/menu-board-crdt";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { isRecord } from "@purin-labs/std";
+import type { MenuBoardElement } from "@kiji-kinetics/menu-board-crdt";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { isRecord } from "@kiji-kinetics/std";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
   BASE,

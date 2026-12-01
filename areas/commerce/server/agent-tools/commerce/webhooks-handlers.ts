@@ -1,12 +1,12 @@
 // The handlers of the webhook and site tools (Plan 98 Slice 4). Each asks for
 // an admin, as the Webhooks page and the site list of the Checkout page do,
 // and each approval for an owner or an admin with a step-up sign-in.
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import type { CommerceActionProposalOrigin } from "@purin-labs/agent-tools/catalog/types";
-import type { CommerceWebhookSubscriptionV1 } from "@purin-labs/commerce-client";
-import type { CommerceStorefrontSiteOriginsV1 } from "@purin-labs/commerce-contracts/records/api-site-origins";
-import { webhookSecretNotice } from "@purin-labs/control-api/portal/webhook-change";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
+import type { CommerceWebhookSubscriptionV1 } from "@kiji-kinetics/commerce-client";
+import type { CommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
+import { webhookSecretNotice } from "@kiji-kinetics/control-api/portal/webhook-change";
 
 import { buildEngineSettingActionDraft } from "../../action-model";
 import { recordBuiltinCommerceProposal } from "../../actors/harness-commerce-proposal";

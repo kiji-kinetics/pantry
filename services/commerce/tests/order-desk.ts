@@ -7,7 +7,7 @@ import type {
   CommerceManualTenderV1,
   CommerceMutationResultV1,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   Buyer,

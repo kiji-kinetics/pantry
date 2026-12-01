@@ -5,11 +5,11 @@ import {
   parsePreparationTicket,
   type CommerceAggregateObservationV1,
   type CommercePreparationTicketV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   commerceTransition,
   type CommerceInvalidTransition,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "../../database.ts";
 import { projectFoodServiceEntity } from "../../entity-plane/food-service-integration.ts";

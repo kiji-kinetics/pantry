@@ -9,8 +9,8 @@ import {
   refundCounterSale,
   type CounterSaleMutationTransport,
   type CounterSaleReadTransport,
-} from "@purin-labs/area-cafe/ui/features/terminals/counter-sale-api";
-import type { CounterSale } from "@purin-labs/control-api/portal/counter-sale";
+} from "@kiji-kinetics/area-cafe/ui/features/terminals/counter-sale-api";
+import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
 
 const ORGANISATION = "organisation_1";
 const CHECKOUT = "checkout_counter_1";

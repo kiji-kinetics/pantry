@@ -3,22 +3,22 @@ import {
   readSupplierPayoutAuditEvents,
 } from "../../data/supplier-payout-event-inbox";
 import { listSupplierPayoutAttempts } from "../../data/supplier-payout-attempt";
-import type { Env } from "@purin-labs/kernel/env";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   type UnversionedControlMutationBoundary,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   listSupplierPayoutsForSupplier,
   listSupplierPayoutsInWindow,
@@ -32,15 +32,15 @@ import {
 } from "../../data/supplier-payable-store";
 import { proposeSupplierPayout } from "../../payouts/supplier-payout-service";
 import { applySupplierPayableCommandWithLexicon } from "../../commerce-wasm";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { selectActiveGrants } from "@purin-labs/authority/authorization/access-grants/compiler";
-import { evaluateFlowLabelSink } from "@purin-labs/authority/policy/index";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
+import { evaluateFlowLabelSink } from "@kiji-kinetics/authority/policy/index";
 import { supplierPayoutLabel } from "../../payouts/supplier-payout-access";
 import {
   mailControlAuthority,
-} from "@purin-labs/area-inbox-contract/server/control-authority";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The operator surface for money leaving the merchant.

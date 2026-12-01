@@ -1,31 +1,31 @@
-import type { SquareDelegation } from "@purin-labs/area-commerce-contract/server/square-link";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { SquareDelegation } from "@kiji-kinetics/area-commerce-contract/server/square-link";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   VaultHandle,
   VaultSecret,
   VaultOAuthTokens,
-} from "@purin-labs/authority/credential-vault/index";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { ActiveIntegrationProvider } from "@purin-labs/connections/data/integration-provider-directory";
+} from "@kiji-kinetics/kernel/ids";
+import type { ActiveIntegrationProvider } from "@kiji-kinetics/connections/data/integration-provider-directory";
 import type {
   ProvisioningProviderConnectionAttempt,
   ProviderManifestEvidence,
-} from "@purin-labs/connections/data/provider-attempt";
+} from "@kiji-kinetics/connections/data/provider-attempt";
 import type {
   CompleteProviderInput,
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
 } from "./provider-lifecycle";
-import type { Result } from "@purin-labs/kernel/result";
-import type { ActiveCapabilityId } from "@purin-labs/authority/authorization/capability-catalogue";
-import type { IntegrationDiscoveryDataClass } from "@purin-labs/contracts";
-import type { GmailAuthorizationProduct } from "@purin-labs/connections/mail/gmail-authorization";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { ActiveCapabilityId } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { IntegrationDiscoveryDataClass } from "@kiji-kinetics/contracts";
+import type { GmailAuthorizationProduct } from "@kiji-kinetics/connections/mail/gmail-authorization";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ProviderCleanupBase<P extends ActiveIntegrationProvider> = {
   readonly cleanupId: string;

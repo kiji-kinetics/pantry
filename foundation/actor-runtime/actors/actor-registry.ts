@@ -1,8 +1,8 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import { samePlacement } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/kernel/database-handles";
+import { samePlacement } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   parseCaseId,
   parseConnectorId,
@@ -12,13 +12,13 @@ import {
   type ConnectorId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseOrganisationPlacement,
   type OrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   actorPlacementAdmissionPredicate,
   actorPlacementAdmissionMatchesIdentity,
@@ -29,7 +29,7 @@ import {
   assertNever,
   isNonNegativeInteger,
   isPositiveInteger,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 type RegistryTokenParseError = {
   readonly code: "invalid_registry_token";

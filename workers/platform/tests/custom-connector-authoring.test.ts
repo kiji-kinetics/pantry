@@ -5,16 +5,16 @@ import {
   readConnectorDocumentation,
   parseConnectorAuthoringOutput,
   type ConnectorDocumentation,
-} from "@purin-labs/area-integrations/server/custom-connectors/authoring";
-import { parseCustomConnectorDefinition } from "@purin-labs/area-integrations/server/custom-connectors/definition";
-import { projectCustomConnectorResponse } from "@purin-labs/area-integrations/server/custom-connectors/execution";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/authoring";
+import { parseCustomConnectorDefinition } from "@kiji-kinetics/area-integrations/server/custom-connectors/definition";
+import { projectCustomConnectorResponse } from "@kiji-kinetics/area-integrations/server/custom-connectors/execution";
 import {
   basicApiKeyVaultSecret,
   basicApiKeyFromVault,
-} from "@purin-labs/area-integrations/server/custom-connectors/basic-authentication";
-import type { MessageLinkEgress } from "@purin-labs/agent/messages/link-reader";
-import type { JsonRecord } from "@purin-labs/control/worker/http";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/basic-authentication";
+import type { MessageLinkEgress } from "@kiji-kinetics/agent/messages/link-reader";
+import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
+import { isRecord } from "@kiji-kinetics/std";
 const documents: readonly ConnectorDocumentation[] = [
   {
     url: "https://docs.easypost.com/markdown/docs/users.md",

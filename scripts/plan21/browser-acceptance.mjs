@@ -94,7 +94,7 @@ async function assertTargetAvailable() {
   } catch (error) {
     throw new Error(
       `target unavailable at ${baseUrl}; start it with ` +
-        "pnpm portal:build && pnpm --filter @purin-labs/platform dev --ip localhost --port 7700 --var PANTRY_PUBLIC_ORIGIN:http://localhost:7700",
+        "pnpm portal:build && pnpm --filter @kiji-kinetics/platform dev --ip localhost --port 7700 --var PANTRY_PUBLIC_ORIGIN:http://localhost:7700",
     );
   }
   if (response.status < 200 || response.status >= 400) {
@@ -126,7 +126,7 @@ async function main() {
   const desktopSignIn = checkPage();
   assertCommonPage(desktopSignIn, "/portal");
   assertCheck(
-    desktopSignIn.heading === "Sign in to Purin Pantry",
+    desktopSignIn.heading === "Sign in to Kiji Pantry",
     "signed-out page uses the Café sign-in heading",
   );
   assertCheck(
@@ -203,7 +203,7 @@ async function main() {
   const direct = checkPage();
   assertCommonPage(direct, directPath);
   assertCheck(
-    direct.heading === "Sign in to Purin Pantry",
+    direct.heading === "Sign in to Kiji Pantry",
     "direct SPA fallback still resolves the signed-out app",
   );
   runCli("go-back");

@@ -413,7 +413,7 @@ intended.
 For activation or readiness changes:
 
 ```bash
-pnpm --filter @purin-labs/platform exec vitest run \
+pnpm --filter @kiji-kinetics/platform exec vitest run \
   tests/onboarding-activation.test.ts \
   tests/onboarding/safety.test.ts \
   tests/onboarding-projection.test.ts
@@ -422,14 +422,14 @@ pnpm --filter @purin-labs/platform exec vitest run \
 For the onboarding lifecycle closure gate:
 
 ```bash
-pnpm --filter @purin-labs/platform test:onboarding-closure
-pnpm --filter @purin-labs/platform check:test-types
+pnpm --filter @kiji-kinetics/platform test:onboarding-closure
+pnpm --filter @kiji-kinetics/platform check:test-types
 ```
 
 Run the full edge suite when changing shared domain types, boundary parsers,
 schemas, migrations, control routing, generated artifacts, or configuration:
 
 ```bash
-pnpm --filter @purin-labs/platform test
-pnpm --filter @purin-labs/platform check:types
+pnpm --filter @kiji-kinetics/platform test
+pnpm --filter @kiji-kinetics/platform check:types
 ```

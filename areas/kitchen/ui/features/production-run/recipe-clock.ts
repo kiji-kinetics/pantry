@@ -1,9 +1,12 @@
-import { stepSeconds, workflowDiff } from "@purin-labs/bakery-workflow/draft";
+import {
+  stepSeconds,
+  workflowDiff,
+} from "@kiji-kinetics/bakery-workflow/draft";
 import {
   draftNodeId,
   type DraftNode,
   type DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft";
 import type { StageBinding } from "./recipe-graph";
 
 /**

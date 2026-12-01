@@ -1,11 +1,15 @@
 import React from "react";
-import type { ReviewCapture } from "@purin-labs/control-api";
-import type { CommerceActionRecord } from "@purin-labs/commerce-control-api/portal/commerce-actions";
+import type { ReviewCapture } from "@kiji-kinetics/control-api";
+import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
-import { Select } from "@purin-labs/ui/select";
-import { Button, useMutation } from "@purin-labs/ui/index";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { Select } from "@kiji-kinetics/ui/select";
+import { Button, useMutation } from "@kiji-kinetics/ui/index";
 import {
   proposeCaptureResolution,
   proposeProviderRefundRecord,

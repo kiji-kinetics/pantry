@@ -1,8 +1,8 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, useLocation, useNavigate } from "react-router";
-import { parseEntityRef } from "@purin-labs/commerce-client";
-import "@purin-labs/surface-portal/ui/styles.css";
+import { parseEntityRef } from "@kiji-kinetics/commerce-client";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import {
   brainItemsToReview,
   evalTaskId,
@@ -19,31 +19,31 @@ import {
   type MemoryContent,
   type MemoryRevisionView,
   type MemoryView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   EMPTY_AGENT_OPERATIONS_SNAPSHOT,
   type AgentOperationsSnapshot,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { useBrainSummary } from "@purin-labs/area-brain/ui/brain-summary";
-import type { BrainTransport } from "@purin-labs/area-brain-contract/ui/features/brain/api";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { useBrainSummary } from "@kiji-kinetics/area-brain/ui/brain-summary";
+import type { BrainTransport } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 import {
   SAMPLE_EXECUTION_CASES,
   sampleCaseTimeline,
   sampleExecutionDetail,
   sampleExecutionPage,
 } from "./brain-execution-sample";
-import { BrainRoute } from "@purin-labs/area-brain/ui/features/brain/route";
-import { ConnectedChatPage as ChatPage } from "@purin-labs/surface-portal/ui/features/chat/route";
-import { UNAVAILABLE_ACCESS } from "@purin-labs/area-organisation-contract/ui/features/access/unavailable-access";
+import { BrainRoute } from "@kiji-kinetics/area-brain/ui/features/brain/route";
+import { ConnectedChatPage as ChatPage } from "@kiji-kinetics/surface-portal/ui/features/chat/route";
+import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
 import { installChatPreviewFetch } from "./chat-preview-data";
-import { PageHeader } from "@purin-labs/ui/page-components";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
+import { PageHeader } from "@kiji-kinetics/ui/page-components";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
 
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)

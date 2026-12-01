@@ -45,7 +45,7 @@ import type {
   InventoryConsumptionRequirementEntityId,
   ModifierGroupRevisionEntityId,
   PreparationStationEntityId,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CommercePrincipalId,
   CommerceSource,
@@ -54,7 +54,7 @@ import type {
   Money,
   CommerceSnapshotRevision,
   SourceProvenance,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   EntityPlaneChangeRequest,
   EntityPlaneCommandRequest,
@@ -68,9 +68,9 @@ import {
   validateRelationshipDefinitionWithLexicon,
   validateSavedCommerceViewWithLexicon,
 } from "./lexicon.ts";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { exhaustiveList, isNormalizedText, isRecord } from "@purin-labs/std";
-import { SYSTEM_KINDS } from "@purin-labs/commerce-client";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { exhaustiveList, isNormalizedText, isRecord } from "@kiji-kinetics/std";
+import { SYSTEM_KINDS } from "@kiji-kinetics/commerce-client";
 
 type BoundaryRecord = { readonly [key: string]: unknown };
 type SystemCommerceEntityKind = SystemCommerceEntityRef["typeId"];

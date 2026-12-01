@@ -2,7 +2,7 @@ import type {
   FrameSamplingOutcome,
   MediaMetadata,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { inspectMediaMetadata, sampleVideoFrames } from "./media-inspect";
 import {
@@ -10,12 +10,12 @@ import {
   supportsOfficeExtraction,
 } from "./office-document-text";
 import { extractPdfText } from "./pdf-document-text";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { readDerivedStills } from "./derived-stills";
-import type { Variant } from "@purin-labs/type-utils";
-import { sha256Hex } from "@purin-labs/std";
-import { MESSAGE_ATTACHMENT_POLICY } from "@purin-labs/control-api";
-import { attachmentManifestLine } from "@purin-labs/contracts/message";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { sha256Hex } from "@kiji-kinetics/std";
+import { MESSAGE_ATTACHMENT_POLICY } from "@kiji-kinetics/control-api";
+import { attachmentManifestLine } from "@kiji-kinetics/contracts/message";
 
 /**
  * Bounded inspection of one admitted attachment.

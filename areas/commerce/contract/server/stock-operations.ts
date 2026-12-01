@@ -5,7 +5,7 @@
 import type {
   ListEntryAttributeValue,
   Quantity,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 export type StockReceiveOperation = Readonly<{
   kind: "receive_stock";

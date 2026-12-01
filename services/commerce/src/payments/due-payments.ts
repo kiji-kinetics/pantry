@@ -1,6 +1,6 @@
 // When an online payment that Commerce runs is read again by the merchant's
 // alarm (Refactor 15 and Plan 98).
-import type { CheckoutPaymentAttempt } from "@purin-labs/commerce-contracts";
+import type { CheckoutPaymentAttempt } from "@kiji-kinetics/commerce-contracts";
 
 import { providerRetryAt } from "./provider.ts";
 

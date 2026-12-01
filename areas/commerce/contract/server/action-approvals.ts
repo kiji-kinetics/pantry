@@ -1,16 +1,16 @@
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type {
   ActionLedgerEntry,
   LedgerCanonicalAction,
-} from "@purin-labs/authority/actors/action-ledger";
-import type { MerchantActionRejectionEvidence } from "@purin-labs/authority/approval-authentication";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import type { CaseId, OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import type { MerchantActionRejectionEvidence } from "@kiji-kinetics/authority/approval-authentication";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { CaseId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type {
   CommerceActionError,
   CommerceActionPath,

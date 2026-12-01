@@ -1,13 +1,17 @@
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   LinkTransferLimitError,
   MESSAGE_LINK_POLICY,
   type MessageLinkEgress,
 } from "./link-reader";
-import type { OrganisationPlacement } from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
-import { decodeCanonicalBase64, hasExactKeys, isRecord } from "@purin-labs/std";
+import type { OrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import {
+  decodeCanonicalBase64,
+  hasExactKeys,
+  isRecord,
+} from "@kiji-kinetics/std";
 
 /** Cloudflare's resolver, reached over DoH so no ambient DNS config applies. */
 const DOH_ENDPOINT = "https://cloudflare-dns.com/dns-query";

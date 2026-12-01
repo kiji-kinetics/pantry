@@ -1,6 +1,6 @@
 import { Type } from "typebox";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 import { bankPayoutWindow } from "../../bank-payouts-read";
 import { defineCommerceTool } from "./services";
 

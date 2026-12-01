@@ -1,8 +1,8 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Env } from "@purin-labs/kernel/env";
-import { configuredOrganisationDatabases } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { configuredOrganisationDatabases } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { integrationCredentialReads } from "./integration-reads";
 import { loadCredentialVaultKeyRing, type VaultKeyVersion } from "./keyring";
 

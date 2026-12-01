@@ -3,13 +3,13 @@ import type {
   CommerceBuyerCheckoutIdentityV1,
   CommerceCheckoutBuyerAuthorityV1,
   CommerceMutationErrorV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   Cart,
   Checkout,
   CheckoutFulfillmentQuoteSnapshot,
   Storefront,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { protectBuyerContact } from "../../buyer-contact.ts";
 import type { CheckoutTaxHealthBinding } from "../../regional-shipping.ts";
 import type {
@@ -17,7 +17,7 @@ import type {
   BuyerShippingCheckoutCommand,
 } from "../checkout-planning.ts";
 import { sha256 } from "../checkout-shared.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import { buyerCartMatchesClaims } from "./carts.ts";
 import { retainedBuyerContactAuthority } from "./placements.ts";
 import type {

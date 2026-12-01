@@ -1,4 +1,4 @@
-import { formatMoneyMinorEnglish } from "@purin-labs/ui/formatting";
+import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 
 export function formatMenuPrice(
   money: Readonly<{ amountMinor: number; currency: string }>,

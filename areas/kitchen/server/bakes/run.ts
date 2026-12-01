@@ -3,14 +3,14 @@ import type {
   CobotObserved,
   CobotRunSignal,
   CobotTaskMessage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   BakeAuthorityMode,
   BakeRunHold,
   BakeRunRecord,
   BakeRunSeen,
-} from "@purin-labs/kitchen-control-api";
-import { timeFromSeconds } from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/kitchen-control-api";
+import { timeFromSeconds } from "@kiji-kinetics/production-simulation";
 import {
   compileBakeRun,
   correlateShadowMoves,
@@ -24,10 +24,10 @@ import {
   type PhysicalEvidence,
   type PhysicalRun,
   type PhysicalStop,
-} from "@purin-labs/production-simulation/physical";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/production-simulation/physical";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { writeBakeRunStarted, writeBakeRunState } from "./run-records";
 import {
   listBakeRunActions,

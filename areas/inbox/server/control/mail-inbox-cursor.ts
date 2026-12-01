@@ -1,4 +1,4 @@
-import { decodeBase64, encodeBase64, isRecord } from "@purin-labs/std";
+import { decodeBase64, encodeBase64, isRecord } from "@kiji-kinetics/std";
 
 type CursorBinding = Readonly<{
   sessionToken: string;

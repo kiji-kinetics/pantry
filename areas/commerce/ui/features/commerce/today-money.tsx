@@ -1,11 +1,11 @@
 import React from "react";
-import type { BankPayoutsWindow } from "@purin-labs/control-api";
+import type { BankPayoutsWindow } from "@kiji-kinetics/control-api";
 import {
   calculateBakeryCostsAndMargins,
   parseCostsOverview,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
-import { ButtonLink, startOfDay, useLatestRead } from "@purin-labs/ui/index";
+import { ButtonLink, startOfDay, useLatestRead } from "@kiji-kinetics/ui/index";
 import {
   ChartCard,
   ChartLine,
@@ -13,11 +13,11 @@ import {
   ShareBar,
   type DayBar,
   type SharePart,
-} from "@purin-labs/ui/charts";
+} from "@kiji-kinetics/ui/charts";
 import {
   formatMoneyMinor,
   formatMoneyMinorCompact,
-} from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/ui/formatting";
 import {
   PAYOUT_PROVIDER_NAMES,
   localDay,

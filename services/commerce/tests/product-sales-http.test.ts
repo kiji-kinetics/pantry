@@ -6,7 +6,7 @@ import {
   parseOrder,
   type CommerceOrderLineItemV1,
   type CommerceOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { BuyerSessionAuthority } from "../src/buyer-session.ts";
 import { CommerceAuthority } from "../src/commerce-authority.ts";
 import {

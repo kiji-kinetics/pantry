@@ -1,10 +1,10 @@
 import React from "react";
 
-import type { EvalView, MemoryView } from "@purin-labs/control-api";
+import type { EvalView, MemoryView } from "@kiji-kinetics/control-api";
 
-import { isPrimaryNavigationClick } from "@purin-labs/ui/page-address";
-import { EmptyState } from "@purin-labs/ui/index";
-import type { KnowledgeState } from "@purin-labs/area-brain-contract/ui/features/brain/address";
+import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
+import { EmptyState } from "@kiji-kinetics/ui/index";
+import type { KnowledgeState } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import { openEvalCandidate } from "./evals-model";
 import { KnowledgeRows, type KnowledgeLinks } from "./knowledge";
 import { evalRow, memoryRow, type KnowledgeRow } from "./knowledge-model";

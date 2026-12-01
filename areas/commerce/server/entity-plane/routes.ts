@@ -5,7 +5,7 @@ import {
   parseSavedCommerceViewRevision,
   parseCommerceSnapshotRevision,
   parseCustomCommerceRelationshipRef,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   CommerceEntityPlaneCommand,
   CommerceEntityPlaneError,
@@ -15,26 +15,26 @@ import type {
   CommerceViewPresentation,
   SavedCommerceViewId,
   SavedCommerceViewRevision,
-} from "@purin-labs/commerce-contracts";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   assertCommerceEntityPlaneCommandWithLexicon,
   assertCommerceGraphQueryWithLexicon,
 } from "../commerce-wasm";
 import type { CommerceActivityReadRequest } from "./activity";
 import type { CommerceGraphReader } from "./graph-reader";
-import type { CommerceGraphReaderError } from "@purin-labs/area-commerce-contract/server/read-errors";
+import type { CommerceGraphReaderError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
 import type {
   CommerceGraphReadAuthority,
   CommerceGraphReadInput,
-} from "@purin-labs/area-commerce-contract/server/graph-reads";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   CommerceActivityResource,
   CommerceBoardDragPreview,
   CommerceBoardPresenceSelection,
-} from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/commerce-control-api";
 
 type CommerceGraphRouteError =
   CommerceEntityPlaneError | CommerceGraphReaderError;

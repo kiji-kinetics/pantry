@@ -4,13 +4,13 @@ import {
   CanvasLayout,
   WORKFLOW_CANVAS_SCHEMA,
   WorkflowCanvasDoc,
-} from "@purin-labs/workflow-canvas-crdt";
+} from "@kiji-kinetics/workflow-canvas-crdt";
 import {
   CanvasMoveRequest,
   type CanvasMoveOutcome,
   type CanvasMoveReceipt,
   type CanvasMoveOrigin,
-} from "@purin-labs/workflow-canvas-crdt/move";
+} from "@kiji-kinetics/workflow-canvas-crdt/move";
 import {
   encodeCanvasServerMessage,
   parseCanvasClientMessage,
@@ -19,23 +19,23 @@ import {
   type CanvasRoomMetadata,
   type CanvasSelection,
   type CanvasLastChange,
-} from "@purin-labs/workflow-canvas-crdt/protocol";
+} from "@kiji-kinetics/workflow-canvas-crdt/protocol";
 import {
   assertNever,
   isPositiveInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/std";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import type {
   CollaborationRoomBacking,
   CollaborationRoomProtocol,
   CollaborationRoomServerMessage,
-} from "@purin-labs/collaboration/worker/collaboration-room";
-import type { WorkflowCanvasRead } from "@purin-labs/area-kitchen-contract/server/workflow-canvas";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import type { WorkflowCanvasRead } from "@kiji-kinetics/area-kitchen-contract/server/workflow-canvas";
 
 type CanvasUpdate = CanvasEncoding<"update">;
 type CanvasStateVector = CanvasEncoding<"state_vector">;

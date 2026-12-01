@@ -2,9 +2,9 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import { createSessionSchema } from "@purin-labs/agent/actors/agent-session-schema";
-import { createSessionReplayResponse } from "@purin-labs/agent/actors/session/replay";
-import { persistAgentEventEnvelope } from "@purin-labs/agent/actors/agent-session-event-stream";
+import { createSessionSchema } from "@kiji-kinetics/agent/actors/agent-session-schema";
+import { createSessionReplayResponse } from "@kiji-kinetics/agent/actors/session/replay";
+import { persistAgentEventEnvelope } from "@kiji-kinetics/agent/actors/agent-session-event-stream";
 import {
   advanceSessionTurnStream,
   beginSessionTurnStream,
@@ -14,8 +14,8 @@ import {
   parseSessionTurnStreamRecord,
   readRunningSessionTurn,
   readSessionTurnReplay,
-} from "@purin-labs/agent/actors/agent-session-turn-stream";
-import { type RequestId, type OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/actors/agent-session-turn-stream";
+import { type RequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import {
   requireRequestId,

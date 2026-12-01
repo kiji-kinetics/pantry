@@ -1,12 +1,12 @@
-import type { ChannelId } from "@purin-labs/kernel/ids";
+import type { ChannelId } from "@kiji-kinetics/kernel/ids";
 import {
   containsInternalModelProtocol,
   detectSensitiveEntities,
   isSlackDirectMessage,
   trailingInternalModelProtocolStart,
 } from "./redaction";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * Screens a streamed answer part by part before it reaches a Slack thread. It

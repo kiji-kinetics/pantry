@@ -10,12 +10,12 @@ import {
   type FinancierBakeSample,
   type FinancierMouldCount,
   type FinancierRackSlot,
-} from "@purin-labs/production-simulation/recipes/financier-bake/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import {
   FinancierBakeScene,
   type FinancierBakeCameraPreset,
 } from "./financier-bake-scene";
-import { physicsEvidenceVisible } from "@purin-labs/production-simulation/runs/physics-evidence";
+import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import "../oven-workspace.css";
 // The station readout uses the pour-over styles, so this view loads them itself.
 import "../pour-over/pour-over.css";
@@ -35,7 +35,7 @@ import {
   type RecipeRun,
   type RecipeRunView,
 } from "../shared/recipe-workspace";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const BAKE_STEPS: readonly RecipeStep[] = [
   {

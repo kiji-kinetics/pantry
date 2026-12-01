@@ -26,15 +26,15 @@ import type {
   CommerceSnapshotRevision,
   RelationshipDefinitionRef,
   OrganisationId,
-} from "@purin-labs/commerce-contracts";
-import type { CommerceSqliteRelationshipTraversalPlan } from "@purin-labs/commerce-query-sqlite";
+} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceSqliteRelationshipTraversalPlan } from "@kiji-kinetics/commerce-query-sqlite";
 import type {
   CommerceEntityPlaneCapabilityMetadataRequest,
   CommerceEntityPlaneCapabilityMetadataResponse,
   CommerceEntityPlanePlannedQueryResponse,
   CommerceEntityPlaneRelationshipTraversalStepRequest,
   CommerceEntityPlaneRelationshipTraversalStepResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 import {
   readCustomEntity,
@@ -74,9 +74,9 @@ import {
 import {
   relationshipDefinitionReference,
   sameRelationshipDefinitionRef,
-} from "@purin-labs/commerce-contracts/commerce-relationship-references";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, canonicalJson, sameJson } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, canonicalJson, sameJson } from "@kiji-kinetics/std";
 
 type EntityPlanePlannedReadsOptions = Readonly<{
   database: CommerceDatabase;

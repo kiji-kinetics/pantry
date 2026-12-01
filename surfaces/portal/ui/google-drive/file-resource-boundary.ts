@@ -1,5 +1,8 @@
-import type { GoogleDrivePickedFile } from "@purin-labs/control-api/portal/access-models";
-import { bounded, record } from "@purin-labs/control-api/portal/file-resources";
+import type { GoogleDrivePickedFile } from "@kiji-kinetics/control-api/portal/access-models";
+import {
+  bounded,
+  record,
+} from "@kiji-kinetics/control-api/portal/file-resources";
 
 export type GooglePickerCallbackRuntime = Readonly<{
   Action: Readonly<{ PICKED: string; CANCEL: string; ERROR: string }>;

@@ -2,12 +2,12 @@ import {
   parseProjectId,
   type ProjectId,
   type ProjectRole,
-} from "@purin-labs/control-api";
-import type { OnboardingControlRole } from "@purin-labs/contracts";
-import { assertNever, sha256Hex } from "@purin-labs/std";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/control-api";
+import type { OnboardingControlRole } from "@kiji-kinetics/contracts";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 
 const BASE_PROJECT_NAME = "Base";
 

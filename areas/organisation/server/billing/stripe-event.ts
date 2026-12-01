@@ -1,15 +1,15 @@
-import type { BillingPaymentState } from "@purin-labs/control-api/portal/billing";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { stripeBillingConfig } from "@purin-labs/area-organisation-contract/server/billing/stripe-client";
+import type { BillingPaymentState } from "@kiji-kinetics/control-api/portal/billing";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { stripeBillingConfig } from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
 import {
   verifyStripeWebhookSignature,
   type StripeSignatureError,
-} from "@purin-labs/area-commerce-contract/server/stripe-webhook-signature";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { isRecord } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/area-commerce-contract/server/stripe-webhook-signature";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isRecord } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   readBillingAccount,
   readBillingAccountOfStripeCustomer,
@@ -19,7 +19,7 @@ import {
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * One event of the billing webhook of Pantry's own Stripe account (Plan 95

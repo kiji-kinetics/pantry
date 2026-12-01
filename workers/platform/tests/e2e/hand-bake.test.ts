@@ -14,13 +14,13 @@ import {
   parseHandBakeAnswer,
   type BakeHandRecordView,
   type HandBakeInput,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   confirmOperatorConfigurationDraft,
   readOperatorDraft,
-} from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
-import { previewCode } from "@purin-labs/area-organisation-contract/server/operator-drafts";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
+import { previewCode } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
 import {
   applyFinancierWorkflow,

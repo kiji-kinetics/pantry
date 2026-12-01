@@ -18,13 +18,13 @@
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { VaultHandle, VaultResolveError } from "./domain";
 import type { CredentialVaultBindings, VaultKeyVersion } from "./keyring";
 import { resolveVaultHandle } from "./service";
-import { isRecord, isString, sha256Hex } from "@purin-labs/std";
+import { isRecord, isString, sha256Hex } from "@kiji-kinetics/std";
 
 const VAULT_BACKUP_SCHEMA_VERSION = "pantry.vault-backup.v1";
 

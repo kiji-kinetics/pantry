@@ -1,18 +1,18 @@
-import { authenticatedConversationScope } from "@purin-labs/tenancy/organisation-access/access";
-import { EMPTY_BRAIN_SUMMARY, type BrainSummary } from "@purin-labs/control-api";
+import { authenticatedConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { EMPTY_BRAIN_SUMMARY, type BrainSummary } from "@kiji-kinetics/control-api";
 
-import { roleMayConfigure } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
+import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { countEvalsToReview } from "../../evals/access";
-import { parseOrganisationId, type OrganisationId } from "@purin-labs/kernel/ids";
+import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   countMemoriesToReview,
   createReviewMemo,
   organisationActor,
   resolveMemoryViewer,
 } from "../../memory/access";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
 export type BrainRoute = Readonly<{
   kind: "brain";

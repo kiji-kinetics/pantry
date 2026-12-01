@@ -1,15 +1,15 @@
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
   resumeActorRelocation,
   startActorRelocation,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { reconcileProviderAccountCleanup } from "@purin-labs/area-integrations/server/provider-lifecycle/cleanup-reconciliation";
-import { readProviderCleanupContext } from "@purin-labs/area-integrations/server/provider-adapters/catalogue";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { reconcileProviderAccountCleanup } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/cleanup-reconciliation";
+import { readProviderCleanupContext } from "@kiji-kinetics/area-integrations/server/provider-adapters/catalogue";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 export async function beginRegionalProviderRetry(
   scope: OrganisationExecutionScope,

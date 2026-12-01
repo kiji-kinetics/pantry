@@ -4,8 +4,8 @@ import {
   WORKSPACE_EXECUTOR_RESERVED_COST_MICROS,
   type WorkspaceExecutorAllocationParent,
   type WorkspaceExecutorAllocationReservation,
-} from "@purin-labs/agent/actors/code-mode-budget";
-import type { SessionId, OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/actors/code-mode-budget";
+import type { SessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 declare const organisationId: OrganisationId;
 declare const sessionId: SessionId;

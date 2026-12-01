@@ -1,9 +1,9 @@
-import type { RequestId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+import type { RequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   nextAlarmAt,
   setActorAlarm,
-} from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import { connectorAlarmReconcilers } from "../connector-alarm";
 import type { ChannelAlarmDue } from "./channel-adapter";
 import { invalid } from "./support";

@@ -1,6 +1,6 @@
-import { createToolRegistry } from "@purin-labs/agent-tools/catalog/tool-registry";
-import type { RegisteredTool } from "@purin-labs/agent-tools/define-tool";
-import { SURFACE_TOOL_LIST } from "@purin-labs/area-kitchen/server/agent-tools/bakery/surface";
+import { createToolRegistry } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
+import type { RegisteredTool } from "@kiji-kinetics/agent-tools/define-tool";
+import { SURFACE_TOOL_LIST } from "@kiji-kinetics/area-kitchen/server/agent-tools/bakery/surface";
 import {
   emailMailboxSearch,
   emailOperationalProposal,
@@ -9,41 +9,41 @@ import {
   emailReplyProposal,
   whatsAppSupportRead,
   whatsAppSupportReplySend,
-} from "@purin-labs/area-inbox/server/agent-tools/channels/channels";
+} from "@kiji-kinetics/area-inbox/server/agent-tools/channels/channels";
 import {
   emailDraftEdit,
   emailDraftRead,
-} from "@purin-labs/area-inbox/server/agent-tools/channels/email-draft";
+} from "@kiji-kinetics/area-inbox/server/agent-tools/channels/email-draft";
 import {
   productDescriptionDraftEdit,
   productDescriptionDraftRead,
-} from "@purin-labs/area-commerce/server/agent-tools/commerce/description-draft";
-import { commerceEntityContext } from "@purin-labs/area-commerce/server/agent-tools/commerce/entity-context";
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/description-draft";
+import { commerceEntityContext } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/entity-context";
 import {
   counterSaleRead,
   orderQueueAdvance,
   orderQueueRead,
   soldOutMark,
   soldOutRead,
-} from "@purin-labs/area-cafe/server/agent-tools/commerce/order-queue";
-import { paymentsRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/payments";
-import { salesRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/sales";
-import { bankPayoutsRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/bank-payouts";
+} from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-queue";
+import { paymentsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payments";
+import { salesRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/sales";
+import { bankPayoutsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/bank-payouts";
 import {
   captureResolutionProposal,
   ordersReviewRead,
   providerRefundProposal,
-} from "@purin-labs/area-commerce/server/agent-tools/commerce/order-review";
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/order-review";
 import {
   siteOriginsProposal,
   siteOriginsRead,
   webhookProposal,
   webhooksRead,
-} from "@purin-labs/area-commerce/server/agent-tools/commerce/webhooks";
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/webhooks";
 import {
   paymentRoutesProposal,
   paymentRoutesRead,
-} from "@purin-labs/area-commerce/server/agent-tools/commerce/payment-routes";
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payment-routes";
 import {
   commerceActionProposal,
   configurationProposal,
@@ -51,16 +51,16 @@ import {
   merchantPluginProposal,
   orderRefundProposal,
   stockActionProposal,
-} from "@purin-labs/area-commerce/server/agent-tools/commerce/proposals";
-import { REGISTER_VIEW_TOOLS } from "@purin-labs/area-cafe/server/agent-tools/commerce/register-view";
-import { merchantReport } from "@purin-labs/area-commerce/server/agent-tools/commerce/reports";
-import { COSTS_VIEW_TOOLS } from "@purin-labs/area-kitchen/server/agent-tools/costs/view";
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/proposals";
+import { REGISTER_VIEW_TOOLS } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/register-view";
+import { merchantReport } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/reports";
+import { COSTS_VIEW_TOOLS } from "@kiji-kinetics/area-kitchen/server/agent-tools/costs/view";
 import {
   devicePause,
   deviceProposal,
   deviceRead,
   deviceSnapshotRead,
-} from "@purin-labs/area-devices/server/agent-tools/devices/devices";
+} from "@kiji-kinetics/area-devices/server/agent-tools/devices/devices";
 import {
   menuBoardArchive,
   menuBoardComment,
@@ -72,23 +72,23 @@ import {
   menuDraftEdit,
   menuDraftRead,
   menuPriceProposal,
-} from "@purin-labs/area-cafe/server/agent-tools/drafts/drafts";
+} from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/drafts";
 import {
   fileRead,
   fileSearch,
   workspaceQuery,
-} from "@purin-labs/agent-tools/files/files";
+} from "@kiji-kinetics/agent-tools/files/files";
 import {
   airtableApiRead,
   airtableApiWrite,
   integrationList,
-} from "@purin-labs/area-integrations/server/agent-tools/integrations/integrations";
+} from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/integrations";
 import {
   jevFeaturesManage,
   jevFeaturesRead,
-} from "@purin-labs/area-integrations/server/agent-tools/jev/jev";
-import { billingAccountRead } from "@purin-labs/area-organisation/server/agent-tools/organisation/billing";
-import { organisationLogoChange } from "@purin-labs/area-organisation/server/agent-tools/organisation/logo";
+} from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
+import { billingAccountRead } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/billing";
+import { organisationLogoChange } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/logo";
 import {
   bakeProposal,
   bakeRead,
@@ -116,19 +116,19 @@ import {
   supplyCostSave,
   workflowCanvasMove,
   workflowCanvasRead,
-} from "@purin-labs/area-kitchen/server/agent-tools/kitchen/tools";
+} from "@kiji-kinetics/area-kitchen/server/agent-tools/kitchen/tools";
 import {
   messageAttachmentInspect,
   messageLinkRead,
-} from "@purin-labs/agent-tools/messages/messages";
-import { slackMessageProposal } from "@purin-labs/surface-slack/server/agent-tools/slack/slack";
-import { portalOpenPage } from "@purin-labs/surface-portal/server/agent-tools/portal/navigation";
-import { pendingDecisionsRead } from "@purin-labs/agent-tools/decisions/decisions";
+} from "@kiji-kinetics/agent-tools/messages/messages";
+import { slackMessageProposal } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/slack";
+import { portalOpenPage } from "@kiji-kinetics/surface-portal/server/agent-tools/portal/navigation";
+import { pendingDecisionsRead } from "@kiji-kinetics/agent-tools/decisions/decisions";
 import {
   followUp,
   memoryProposal,
   sideCaseProposal,
-} from "@purin-labs/agent-tools/turn/turn";
+} from "@kiji-kinetics/agent-tools/turn/turn";
 
 /**
  * The one list of the agent tools: each family gives its tools, and this list

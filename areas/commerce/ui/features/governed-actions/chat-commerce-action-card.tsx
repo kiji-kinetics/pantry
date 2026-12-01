@@ -4,20 +4,20 @@ import {
   parseCommerceActionExecutionResponse,
   parseCommerceActionRecordResponse,
   type CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { parseCommerceApprovalResponse } from "@purin-labs/control-api/portal/portal-reads";
-import { ControlApiError, controlMutation, controlRead } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { parseCommerceApprovalResponse } from "@kiji-kinetics/control-api/portal/portal-reads";
+import { ControlApiError, controlMutation, controlRead } from "@kiji-kinetics/control/portal/control-client";
 import {
   clearPendingCommerceApproval,
   currentPortalPath,
   readPendingCommerceApproval,
   writePendingCommerceApproval,
 } from "../../portal-commerce-approval";
-import { commerceActionStateLabel, commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
+import { commerceActionStateLabel, commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
 import { commerceActionDetailSummary, renderCommerceActionChange } from "./commerce-action-status";
-import { signInForApproval } from "@purin-labs/control/portal/approval-sign-in-popup";
-import { DecisionButtons } from "@purin-labs/ui/index";
-import { GOVERNED_ACTION_ALLOW, governedActionRefusal } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/decision-labels";
+import { signInForApproval } from "@kiji-kinetics/control/portal/approval-sign-in-popup";
+import { DecisionButtons } from "@kiji-kinetics/ui/index";
+import { GOVERNED_ACTION_ALLOW, governedActionRefusal } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/decision-labels";
 import "./chat-commerce-action-card.css";
 
 /**
@@ -157,7 +157,7 @@ function ChatCommerceActionCard(props: Readonly<{
   if (state.kind === "loading") return <section className="chat-commerce-action" aria-busy="true" aria-label="Proposed change">Loading the proposed change…</section>;
   if (state.kind === "missing") return null;
   if (state.kind === "unavailable") return <section className="chat-commerce-action" aria-label="Proposed change">
-    <p className="chat-commerce-action-summary">Purin Pantry cannot read this proposed change now, so it cannot be approved yet.</p>
+    <p className="chat-commerce-action-summary">Kiji Pantry cannot read this proposed change now, so it cannot be approved yet.</p>
     <div className="chat-commerce-action-buttons">
       <button type="button" className="secondary-button" onClick={() => { setState({ kind: "loading" }); void read(); }}>Try again</button>
     </div>

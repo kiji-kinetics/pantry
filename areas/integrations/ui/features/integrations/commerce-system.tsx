@@ -1,14 +1,14 @@
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import {
   StatusChip,
   formatRelativeTime,
-} from "@purin-labs/ui/page-components";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/ui/page-components";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   CommerceSystem,
   CommerceSystemSync,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 export function autoSyncCommerce(
   started: React.MutableRefObject<boolean>,
@@ -32,7 +32,7 @@ export function renderCommerceSystemCard(
     // A manager gets the choice itself under this card instead.
     return canManage ? null : (
       <p className="empty-state">
-        Choose Purin Checkout or connect a Shopify store.
+        Choose Kiji Checkout or connect a Shopify store.
       </p>
     );
   }

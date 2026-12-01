@@ -1,12 +1,12 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { BakeryBrowserBinding } from "@purin-labs/bakery-model/bakery-context";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { BakeryBrowserBinding } from "@kiji-kinetics/bakery-model/bakery-context";
 import type {
   BakerySurfaceAttachmentV1,
   BakerySurfaceEffectV1,
   BakerySurfaceReceiptV1,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 
 /** One step of a Kitchen effect in the chat timeline of a turn. */
 export type BakerySurfaceTimelineEvent = Readonly<{

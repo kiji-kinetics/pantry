@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { type Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { type Result } from "@kiji-kinetics/kernel/result";
 import { decryptVaultPayload } from "./crypto";
 import { parseVaultHandle, type VaultHandle } from "./domain";
 import {

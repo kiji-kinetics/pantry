@@ -4,14 +4,14 @@ import {
   type OrderQueueAction,
   type OrderQueueEntry,
   type SoldOutItem,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /** The order queue's calls to the Platform. */
 

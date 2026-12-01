@@ -8,14 +8,14 @@ import {
   newConversationId,
   type ConversationId,
   type SurfaceObservationV2,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import { env } from "cloudflare:workers";
 
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { opaqueCaseReference } from "@purin-labs/authority/access-control/references";
-import { conversationCaseId } from "@purin-labs/conversation/chat/conversation-actor-identity";
-import { parseCaseId } from "@purin-labs/kernel/ids";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { opaqueCaseReference } from "@kiji-kinetics/authority/access-control/references";
+import { conversationCaseId } from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
+import { parseCaseId } from "@kiji-kinetics/kernel/ids";
 import {
   createConversation,
   installMemoryFixture,

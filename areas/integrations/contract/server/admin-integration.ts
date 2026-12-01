@@ -1,16 +1,16 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   resolveOrganisationProvisioningActor,
   type OrganisationEnvironment,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   createActiveConnectedIntegration,
   type ActiveProviderAccountContext,
   type ConnectedIntegrationSeed,
-} from "@purin-labs/connections/data/integration-account";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 type AdminConnectedIntegrationSeed = Omit<
   ConnectedIntegrationSeed,

@@ -14,8 +14,8 @@ import {
   parseEntityPlanePublishedResourceMetadataRequest,
   parseEntityPlaneSystemExtensionRequest,
   parseListEntryReadRequest,
-} from "@purin-labs/commerce-client";
-import { parseCommerceEntityPlaneObservation } from "@purin-labs/commerce-contracts/entity-plane-observations";
+} from "@kiji-kinetics/commerce-client";
+import { parseCommerceEntityPlaneObservation } from "@kiji-kinetics/commerce-contracts/entity-plane-observations";
 import type { CommerceDatabase } from "../src/database.ts";
 import {
   BASE_URL,

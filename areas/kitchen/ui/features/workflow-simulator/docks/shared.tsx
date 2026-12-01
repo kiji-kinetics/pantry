@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import type {
   Run,
   TaskSnapshot,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type { SimulatorShift } from "../simulator-state";
 
 export function taskStatusLabel(kind: TaskSnapshot["kind"]): string {

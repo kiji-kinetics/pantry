@@ -7,7 +7,7 @@ import {
   type CheckoutProfilesReadyState,
 } from "./model";
 import { ProfileState } from "./profile-state";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ProfileListAction = Variant<
   CheckoutProfilesAction,

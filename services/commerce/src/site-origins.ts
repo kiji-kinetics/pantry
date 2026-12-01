@@ -7,7 +7,7 @@ import {
   type CommerceStorefrontSiteOriginsChangeV1,
   type CommerceStorefrontSiteOriginsV1,
   type SetCommerceStorefrontSiteOriginsV1,
-} from "@purin-labs/commerce-contracts/records/api-site-origins";
+} from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 
 import type { CommerceDatabase } from "./database.ts";
 

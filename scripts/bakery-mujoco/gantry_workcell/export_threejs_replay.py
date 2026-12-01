@@ -1,4 +1,4 @@
-"""Export the Purin Gantry MuJoCo workcell and Plan 24 `full_bake_cycle` to Three.js.
+"""Export the Kiji Gantry MuJoCo workcell and Plan 24 `full_bake_cycle` to Three.js.
 
 Produces a compact, static-hostable Three.js 3D replay bundle directly from the
 compiled MuJoCo 4.0 `gantry_workcell` model and 500 Hz physics rollout:
@@ -533,9 +533,9 @@ class GltfBuilder:
   def write_glb(self, path: pathlib.Path) -> None:
     self._align4()
     gltf: dict[str, Any] = {
-        'asset': {'version': '2.0', 'generator': 'Purin Gantry MuJoCo Three.js Exporter'},
+        'asset': {'version': '2.0', 'generator': 'Kiji Gantry MuJoCo Three.js Exporter'},
         'scene': 0,
-        'scenes': [{'name': 'purin_gantry', 'nodes': [0]}],
+        'scenes': [{'name': 'kiji_gantry', 'nodes': [0]}],
         'nodes': self.nodes,
         'meshes': self.meshes,
         'materials': self.materials,
@@ -896,7 +896,7 @@ def export_replay(out_dir: pathlib.Path, fps: int = 30) -> dict[str, Any]:
   meta_path.write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
 
   print(
-      f'Exported Purin Gantry Three.js replay to {out_dir}:\n'
+      f'Exported Kiji Gantry Three.js replay to {out_dir}:\n'
       f'  gantry-scene.glb:   {glb_path.stat().st_size / (1024 * 1024):.2f} MB '
       f'({len(builder.meshes)} meshes, {len(builder.materials)} mats, {len(builder.textures)} textures)\n'
       f'  gantry-frames.bin:  {frames_path.stat().st_size / 1024:.1f} KB '
@@ -909,7 +909,7 @@ def export_replay(out_dir: pathlib.Path, fps: int = 30) -> dict[str, Any]:
 
 
 def main() -> int:
-  parser = argparse.ArgumentParser(description='Export Purin Gantry Three.js 3D replay bundle.')
+  parser = argparse.ArgumentParser(description='Export Kiji Gantry Three.js 3D replay bundle.')
   parser.add_argument(
       '--out-dir',
       required=True,

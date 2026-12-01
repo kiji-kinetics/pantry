@@ -2,22 +2,22 @@ import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { HttpResponse, http } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   parseVaultHandle,
   storeVaultSecret,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   archiveOrganisation,
   deleteArchivedOrganisation,
   type ArchiveOrganisationMutation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceClient, commerceWorkspace } from "./commerce-support";

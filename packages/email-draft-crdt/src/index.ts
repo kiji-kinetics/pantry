@@ -15,7 +15,7 @@ import {
   type TextPresenceSelection,
   type TextSelectionDirection,
   type TextSelectionRange,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import type * as Y from "yjs";
 import {
   EMAIL_AGGREGATE_LIMIT,

@@ -1,7 +1,7 @@
-import { pkceChallenge } from "@purin-labs/connections/provider-adapters/authorization";
-import { encodeBase64Url, isRecord } from "@purin-labs/std";
-import type { Result } from "@purin-labs/kernel/result";
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
+import { pkceChallenge } from "@kiji-kinetics/connections/provider-adapters/authorization";
+import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 
 // Pi 1.1.0's copy-code OAuth protocol. This callback is hosted by Anthropic.
 // Each token request takes the `providerFetch` of the model exit Worker

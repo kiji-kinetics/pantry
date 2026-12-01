@@ -1,8 +1,8 @@
 import {
   parseShipmentLabelRate,
   type CommerceShipmentLabelAttemptV1,
-} from "@purin-labs/commerce-client";
-import type { ShipmentLabelRateSnapshot } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { ShipmentLabelRateSnapshot } from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "./database.ts";
 

@@ -5,17 +5,17 @@ import {
   parseVaultHandle,
   storeVaultSecret,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   archiveOrganisation,
   deleteArchivedOrganisation,
   type ArchiveOrganisationMutation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
-import { eraseEntryWhere } from "@purin-labs/tenancy/data/purge-catalogue";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
+import { eraseEntryWhere } from "@kiji-kinetics/tenancy/data/purge-catalogue";
 import { PURGE_CATALOGUE } from "../../src/purge-catalogue";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceClient, commerceWorkspace } from "./commerce-support";

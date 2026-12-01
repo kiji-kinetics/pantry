@@ -1,4 +1,4 @@
-import type { PreparedWorkspaceRevisionMutation } from "@purin-labs/agent/workspace-revision-store";
+import type { PreparedWorkspaceRevisionMutation } from "@kiji-kinetics/agent/workspace-revision-store";
 
 const rawPreparedMutation = {};
 

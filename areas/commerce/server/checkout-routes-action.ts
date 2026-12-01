@@ -4,15 +4,15 @@
 // approval signs that exact change. The approved action writes the routes
 // into a new draft of that profile, publishes it and activates it, with the
 // same engine commands and the same payment check as the Checkout page.
-import { isRecord, sha256Hex } from "@purin-labs/std";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type {
   CheckoutPaymentMethodRoute,
   CheckoutProfile,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceAdminClient,
   CommerceCheckoutProfileActivationV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   PAYMENT_METHOD_LABELS,
   checkoutPaymentBindingLabel,
@@ -22,11 +22,11 @@ import {
   isPaymentMethod,
   sortedPaymentRoutes,
   type CheckoutPaymentBinding,
-} from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+} from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { Result } from "@purin-labs/kernel/result";
-import type { ChangeCheckoutPaymentRoutesAction } from "@purin-labs/area-commerce-contract/server/action-requests";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { ChangeCheckoutPaymentRoutesAction } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import {
   checkoutPaymentRoutingRefusal,
   readCheckoutPaymentBindings,

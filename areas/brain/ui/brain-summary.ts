@@ -4,13 +4,13 @@ import {
   brainItemsToReview,
   parseBrainSummaryResponse,
   type BrainSummary,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   controlRead,
   forgetWithControlReads,
-} from "@purin-labs/control/portal/control-client";
-import { brainSummaryPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-client";
+import { brainSummaryPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /**
  * What waits for the signed-in person in the Brain. The navigation and the

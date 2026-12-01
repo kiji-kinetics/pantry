@@ -1,11 +1,11 @@
-import type { ConversationId, ProjectId } from "@purin-labs/control-api";
+import type { ConversationId, ProjectId } from "@kiji-kinetics/control-api";
 declare const fixtureProject: ProjectId;
 declare const fixtureConversation: ConversationId;
 import type {
   ChatPlacement,
   ChatDestination,
   ChatInsertion,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 // @ts-expect-error A chat placement names its Project.
 const missingProject: ChatPlacement = { membershipRevision: 1, position: 0 };
 // @ts-expect-error No placement stands outside a Project.
@@ -23,7 +23,7 @@ void fixtureProject;
 import type {
   ProjectLayer,
   ProjectReferenceObservation,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 // @ts-expect-error A project layer requires its content and membership revisions.
 const missingLayer: ProjectLayer = { kind: "project", projectId: fixtureProject };
 const inherited = {

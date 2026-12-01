@@ -1,5 +1,5 @@
-import type { StrictUnion } from "@purin-labs/type-utils";
-import type { FloorPlanOpening } from "@purin-labs/production-simulation/floor/openings";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import { pickFloorPlanOpening } from "./spatial/floor-plan-openings-3d";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
 import {
@@ -8,7 +8,7 @@ import {
   poseArticulatedHumanWorker,
   type ArticulatedHumanWorker,
 } from "./spatial/human-worker-figure";
-import { type StationId } from "@purin-labs/bakery-model/bakery";
+import { type StationId } from "@kiji-kinetics/bakery-model/bakery";
 import * as THREE from "three";
 import {
   buildRotationGizmo3D,
@@ -20,9 +20,9 @@ import {
   LAYOUT_MOTION_ATTRIBUTE,
   layoutMotionActive,
   layoutMotionResizing,
-} from "@purin-labs/ui/layout-motion";
-import { machineAttention } from "@purin-labs/production-simulation/simulator/demo";
-import { selectionContext, type Selection } from "@purin-labs/production-simulation/simulator/selection";
+} from "@kiji-kinetics/ui/layout-motion";
+import { machineAttention } from "@kiji-kinetics/production-simulation/simulator/demo";
+import { selectionContext, type Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import {
@@ -37,7 +37,7 @@ import {
   type BakeryLightingRig,
 } from "./spatial/scene-lighting";
 import { FloorPlan } from "./spatial/floor-plan";
-import type { BakeryFloorPlanId } from "@purin-labs/production-simulation/floor/bakery-room";
+import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   getApplianceHandoffPoint,
   getApplianceLocalHandoffPoint,
@@ -52,14 +52,14 @@ import {
   rotateApplianceWithCollisions,
   setApplianceRotationWithCollisions,
 } from "./bakery-appliance-layout";
-import { getApplianceBox } from "@purin-labs/production-simulation/floor/collisions";
+import { getApplianceBox } from "@kiji-kinetics/production-simulation/floor/collisions";
 import {
   APPLIANCE_FOOTPRINTS,
   REHEARSAL_APPLIANCE_IDS,
   STORE_DECOR_IDS,
   isApplianceId,
   type ApplianceId,
-} from "@purin-labs/production-simulation/floor/appliance-catalogue";
+} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import {
   createFloorPlanShell,
   type FloorPlanShell,
@@ -102,8 +102,8 @@ import {
   type VitrineCustomerOrder,
   vitrineStockAt,
   workName,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { assertNever } from "@kiji-kinetics/std";
 export type SceneGesture = StrictUnion<
   | { kind: "idle" }
   | {

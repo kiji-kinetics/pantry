@@ -1,18 +1,18 @@
-import { AgentCursors } from "@purin-labs/collaboration/portal/agent-cursors";
+import { AgentCursors } from "@kiji-kinetics/collaboration/portal/agent-cursors";
 import React from "react";
 import { useBlocker, type Blocker } from "react-router";
-import { DESCRIPTION_LIMIT } from "@purin-labs/product-description-crdt";
+import { DESCRIPTION_LIMIT } from "@kiji-kinetics/product-description-crdt";
 import { DescriptionDraftClient, type DescriptionDraftView } from "./client";
-import { DraftParticipants, DraftPresenceOverlay, DraftMousePointers } from "@purin-labs/collaboration/portal/draft-presence";
-import { cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
+import { DraftParticipants, DraftPresenceOverlay, DraftMousePointers } from "@kiji-kinetics/collaboration/portal/draft-presence";
+import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import type {
   CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import type { ProductDescriptionActionTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/description-draft/action";
-import type { VariantBy } from "@purin-labs/type-utils";
-import type { PermissionRequired } from "@purin-labs/control-api";
-import { PermissionRequiredPrompt, permissionRequiredOf } from "@purin-labs/area-organisation-contract/ui/features/access/permission-required-prompt";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import type { PermissionRequired } from "@kiji-kinetics/control-api";
+import { PermissionRequiredPrompt, permissionRequiredOf } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type ProductDescriptionSnapshot = Readonly<{
   productId: string;

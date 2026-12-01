@@ -7,15 +7,15 @@ import type {
   CaseRef,
   FlowDestinationRef,
   InformationSourceRef,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   explainAccessDecision,
   type CustomConnectorAccountRead,
-} from "@purin-labs/authority/access-control/decision-explanation";
+} from "@kiji-kinetics/authority/access-control/decision-explanation";
 
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { authorizeOrganisationRequest } from "../authorization";
 import {
   controlError,
@@ -24,16 +24,16 @@ import {
   readJsonRecord,
   type JsonRecord,
 } from "../http";
-import { hasExactKeys, isPositiveInteger, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import type {
   CustomConnectorId,
   CustomConnectorRevision,
-} from "@purin-labs/connections/custom-connectors/identity";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 /**
  * The parts of the product areas that the access control routes read. The

@@ -1,8 +1,8 @@
-import { currentGrantedCapabilityIds } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import { currentGrantedCapabilityIds } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   mailControlAuthority,
-} from "@purin-labs/area-inbox-contract/server/control-authority";
+} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import {
   parseDeviceAlertSetting,
   parseDeviceStationId,
@@ -15,13 +15,13 @@ import {
   type DeviceSnapshotList,
   type DeviceStationId,
   type DeviceView,
-} from "@purin-labs/control-api";
-import { type MenuScreenSummary } from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/control-api";
+import { type MenuScreenSummary } from "@kiji-kinetics/cafe-control-api";
 
 import { type DeviceSample } from "../../actors/device-fleet";
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
-import { roleMayConfigure, roleMayOperate } from "@purin-labs/tenancy/data/control-plane";
-import { cafeServices } from "@purin-labs/area-cafe-contract/server/cafe-services";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import { roleMayConfigure, roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
+import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 import {
   DEVICE_COMMAND_ROLE,
   runDeviceCommand,
@@ -46,16 +46,16 @@ import {
   describeDeviceEvent,
   readKitchenDeviceViews,
 } from "../../views";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { requirePublicOrigin } from "@purin-labs/kernel/public-origin";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import { shopMacDevices } from "../../contract/shop-mac-devices";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson, readJsonRecord } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson, readJsonRecord } from "@kiji-kinetics/control/worker/http";
 
 /**
  * The Devices page's routes (Plan 85):

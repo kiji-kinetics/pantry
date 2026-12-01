@@ -1,20 +1,20 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   OrganisationAdmissionAction,
   OrganisationUserAuthority,
   RequestAuthority,
-} from "@purin-labs/contracts";
-import { assertNever, canonicalJson } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts";
+import { assertNever, canonicalJson } from "@kiji-kinetics/std";
 import {
   parseControlSessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import { resolveControlSessionById } from "../data/control-plane";
 import type { ActiveControlSession } from "../data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   inboxAutomationRecords,
   workflowAutomationRecords,

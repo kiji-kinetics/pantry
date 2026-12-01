@@ -1,25 +1,25 @@
 import { evictDurableObject } from "cloudflare:test";
 import { fixtureDatabase } from "./organisation-database";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   parseCanvasServerMessage,
   encodeCanvasClientMessage,
   type CanvasServerMessage,
-} from "@purin-labs/workflow-canvas-crdt/protocol";
-import { WorkflowCanvasDoc, CanvasEncoding } from "@purin-labs/workflow-canvas-crdt";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
+} from "@kiji-kinetics/workflow-canvas-crdt/protocol";
+import { WorkflowCanvasDoc, CanvasEncoding } from "@kiji-kinetics/workflow-canvas-crdt";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import { parseApplianceWorkflow } from "@purin-labs/bakery-model/bakery-appliance-workflow";
-import { parseRunSnapshot } from "@purin-labs/bakery-model/bakery-run-snapshot";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import { parseApplianceWorkflow } from "@kiji-kinetics/bakery-model/bakery-appliance-workflow";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import interrupted from "../../../../assets/bakery-mujoco/combined-bakery/rust-evidence/shared-run-interrupted.json";
 import {
   commerceClient,
   commerceWorkspace,
   commerceHeaders,
 } from "./commerce-support";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
 it(
   "saves an appliance run and shares its canvas positions with organisation-scoped access",

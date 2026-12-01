@@ -1,10 +1,10 @@
-import type { HarnessTurnLease, TurnIdentity } from "@purin-labs/contracts";
+import type { HarnessTurnLease, TurnIdentity } from "@kiji-kinetics/contracts";
 import {
   newRequestId,
   type RequestId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import type {
   HarnessHistoryMaterialization,
   HarnessHistoryUsage,

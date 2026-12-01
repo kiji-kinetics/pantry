@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
@@ -12,12 +12,12 @@ import {
   CommerceEntityPlaneClient,
   commerceExportPresetDigestPayload,
   parseEntityPlaneExportPresetPublishResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   parseCommerceExportPresetPublishRequest,
   publishCommerceExportPreset,
-} from "@purin-labs/area-commerce/server/data/export-preset";
+} from "@kiji-kinetics/area-commerce/server/data/export-preset";
 import { SqliteD1Database } from "./sqlite-d1";
 import { startCommerceWorker } from "./commerce-fixture-worker";
 import { requireUserId, requireOrganisationId } from "./test-ids";

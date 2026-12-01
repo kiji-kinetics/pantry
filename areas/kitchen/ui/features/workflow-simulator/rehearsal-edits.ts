@@ -1,20 +1,20 @@
 import type {
   BakeryRehearsalChange,
   BakeryRehearsalReview,
-} from "@purin-labs/bakery-model/bakery-surface";
-import { rehearsalPreset, presetName } from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import { rehearsalPreset, presetName } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import {
   parsePhysicsRequest,
   workcellModelHash,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import { readBundledExample } from "./bundled-example.ts";
 import {
   editRehearsalWorkcells,
   type ProductionWorkcells,
   type RehearsalEdit,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
-import type { ReadExample } from "@purin-labs/production-simulation/simulator/rehearsal-presets";
-import { compileWorkcellInput } from "@purin-labs/production-simulation/recipes/bakery/workcell-input";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
+import type { ReadExample } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
+import { compileWorkcellInput } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
 
 // Tray edits of a multi-tray rehearsal. Edit trays and chat both prepare an
 // edit here from the plan in view; the workspace's rehearsalEdited action then

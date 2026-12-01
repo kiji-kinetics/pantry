@@ -1,4 +1,4 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import {
   CodeModeResult,
   type PendingCodeModeReceipt,
@@ -17,7 +17,7 @@ import type {
 import type {
   AuthorizedHarnessToolResult,
   CodeModeExecutionOutcome,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   AgentDoc,
   NestedCallDoc,
@@ -33,7 +33,7 @@ import {
 import { createCodemodeTool } from "@earendil-works/pi-durable/codemode";
 import { RemoteCodemodeSandbox } from "@earendil-works/pi-codemode/portable";
 import type { JsonValue } from "@earendil-works/chord/json";
-import type { HarnessCodeModeExecutionLease } from "@purin-labs/agent-tools/catalog/types";
+import type { HarnessCodeModeExecutionLease } from "@kiji-kinetics/agent-tools/catalog/types";
 import { Type } from "typebox";
 import { refuseChangedToolArguments } from "./pi-tool-arguments";
 import {
@@ -43,12 +43,12 @@ import {
   isString,
   parseJsonOrNull,
   sha256Hex,
-} from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import { CodeModeAdmissionFrozenError } from "@purin-labs/agent-tools/catalog/types";
-import { PERMISSION_REQUEST_TOOL_NAME } from "@purin-labs/agent-tools/catalog/permission";
-import { MAX_CODE_MODE_SOURCE_BYTES } from "@purin-labs/agent-tools/catalog/code-mode";
-import { StructuredToolResult } from "@purin-labs/agent-tools/structured-result";
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { CodeModeAdmissionFrozenError } from "@kiji-kinetics/agent-tools/catalog/types";
+import { PERMISSION_REQUEST_TOOL_NAME } from "@kiji-kinetics/agent-tools/catalog/permission";
+import { MAX_CODE_MODE_SOURCE_BYTES } from "@kiji-kinetics/agent-tools/catalog/code-mode";
+import { StructuredToolResult } from "@kiji-kinetics/agent-tools/structured-result";
 import type { PiToolRules } from "./pi-tool-replay";
 import { renderHarnessHistoryContent } from "./harness-history";
 import {
@@ -59,8 +59,8 @@ import {
   type CodeModeRemoteTerminal,
 } from "./code-mode-governed-remote";
 import { CODE_MODE_PILOT_BUDGET } from "./code-mode-budget";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { CODE_MODE_SANDBOX_MEMORY_BYTES } from "../code-mode-sandbox/limits";
 
 type EnabledCodeMode = Variant<HarnessNativeCodeMode, "enabled">;

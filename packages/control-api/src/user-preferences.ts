@@ -3,7 +3,7 @@ import {
   hasExactKeys,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { isUserId, type UserId } from "./ids.ts";
 
 export type PreferenceArea = "appearance" | "chat" | "kitchen";

@@ -1,11 +1,11 @@
 import { isBakeryWorkflowId } from "../../bakery/workflow-revisions";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { authorizeOrganisationSocket } from "@purin-labs/control/worker/admission/organisation-socket";
+} from "@kiji-kinetics/kernel/ids";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { authorizeOrganisationSocket } from "@kiji-kinetics/control/worker/admission/organisation-socket";
 
 /**
  * Plan 84: one recipe's applied workflow and the socket of its shared draft. A

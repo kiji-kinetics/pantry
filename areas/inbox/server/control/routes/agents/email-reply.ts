@@ -1,31 +1,31 @@
-import { authenticatedConversationScope } from "@purin-labs/tenancy/organisation-access/access";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
+import { authenticatedConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   mailControlAuthority,
-} from "@purin-labs/area-inbox-contract/server/control-authority";
+} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import { readReplySourceViews } from "../../../mail-inbox/reply-source-views";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import {
   parseMailReplyEdit,
   parseMailReplyCorrection,
   parseMailRelationshipLookup,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { readEmailReplyProposalProjection } from "../../../data/email-mailbox";
 import { listEmailReviewProjections } from "../../../data/email-review";
 import { emailReviewQueueItemWire } from "../../email-review";
 import { readEmailReplyHeadlines } from "../../email-review-headlines";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   noStoreJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import { hasExactKeys, isPositiveInteger } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { hasExactKeys, isPositiveInteger } from "@kiji-kinetics/std";
 import { agentMailboxConnector } from "../../../mail-inbox/agent-mailbox-connector";
 import {
   emailApprovalChallenge,

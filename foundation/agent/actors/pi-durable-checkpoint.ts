@@ -1,4 +1,4 @@
-import { canonicalJson, isRecord } from "@purin-labs/std";
+import { canonicalJson, isRecord } from "@kiji-kinetics/std";
 import {
   CURRENT_SQLITE_SCHEMA_VERSION,
   SQLITE_MIGRATIONS,
@@ -6,7 +6,7 @@ import {
 import type {
   ActorExportTable,
   ActorImportSqlMigration,
-} from "@purin-labs/actor-runtime/actors/actor-export";
+} from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import { createPiUsageSchema } from "./pi-durable-usage";
 import type {
   EmbeddedHarnessConstructionInput,

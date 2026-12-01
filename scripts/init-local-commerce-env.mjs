@@ -120,7 +120,7 @@ function runSecretsStoreCommand(args) {
     "pnpm",
     [
       "--filter",
-      "@purin-labs/platform",
+      "@kiji-kinetics/platform",
       "exec",
       "wrangler",
       "secrets-store",

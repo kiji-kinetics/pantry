@@ -1,18 +1,18 @@
 import React from "react";
 import { ChevronRight, Search } from "lucide-react";
 
-import type { EvalView, MemoryView } from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+import type { EvalView, MemoryView } from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 import type {
   AgentDefinition,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import type { Skill } from "@purin-labs/control-api";
-import { isPrimaryNavigationClick } from "@purin-labs/ui/page-address";
-import { formatAbsoluteTime, formatRelativeTime } from "@purin-labs/ui/formatting";
-import { Button } from "@purin-labs/ui/index";
-import { EmptyState, StatusChip } from "@purin-labs/ui/page-components";
-import type { KnowledgeState } from "@purin-labs/area-brain-contract/ui/features/brain/address";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { Skill } from "@kiji-kinetics/control-api";
+import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
+import { formatAbsoluteTime, formatRelativeTime } from "@kiji-kinetics/ui/formatting";
+import { Button } from "@kiji-kinetics/ui/index";
+import { EmptyState, StatusChip } from "@kiji-kinetics/ui/page-components";
+import type { KnowledgeState } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import {
   agentRow,
   evalRow,

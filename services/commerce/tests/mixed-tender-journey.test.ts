@@ -11,7 +11,7 @@ import {
   type CommerceAdminClient,
   type CommercePaymentV1,
   type CommerceTenderRefundV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import {

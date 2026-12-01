@@ -5,8 +5,8 @@
 // the dispute on the attempt's payment, as it does for Stripe. KOMOJU's field
 // names come from KOMOJU's public docs and the old Seams rail; no test account
 // proved them yet.
-import type { PaymentDisputeLifecycle } from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+import type { PaymentDisputeLifecycle } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type KomojuDisputeObservation = Readonly<{
   eventId: string;

@@ -12,10 +12,10 @@ import {
   type CommerceMerchantSnapshotV1,
   type CommerceMutationResultV1,
   type CommerceQuantityV1,
-} from "@purin-labs/commerce-client";
-import type { InventoryConsumptionPlan } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { InventoryConsumptionPlan } from "@kiji-kinetics/commerce-contracts";
 import { hasCommerceResources } from "../../demo-fixtures.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 import {
   findResource,

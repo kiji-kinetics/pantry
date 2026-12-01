@@ -1,5 +1,5 @@
 import { floorPlanWorkspace } from "../floor-plan-workspace";
-import { BakeryAppearanceControl } from "@purin-labs/ui/preferences/appearance-controls";
+import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import React from "react";
 import {
   Building2,
@@ -10,14 +10,14 @@ import {
   RotateCw,
   Tags,
 } from "lucide-react";
-import { ActionMenu } from "@purin-labs/ui/index";
+import { ActionMenu } from "@kiji-kinetics/ui/index";
 import type { SceneLabelMode } from "../simulator-state";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { SceneControlsView } from "../simulator-state";
 import {
   BAKERY_FLOOR_PLANS,
   BAKERY_FLOOR_PLAN_ORDER,
-} from "@purin-labs/production-simulation/floor/bakery-room";
+} from "@kiji-kinetics/production-simulation/floor/bakery-room";
 
 import { StoreInteriorDesignControl } from "./store-interior-control";
 

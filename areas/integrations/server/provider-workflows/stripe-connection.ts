@@ -3,9 +3,9 @@ import {
   finalizeConnectedIntegrationAccount,
   requireConnectionCredentialAuthority,
   upsertProviderWebhook,
-} from "@purin-labs/connections/data/integration-account";
-import type { ProvisioningProviderConnectionAttempt } from "@purin-labs/connections/data/provider-attempt";
-import { persistProviderResourceSnapshot } from "@purin-labs/connections/data/provider-resource";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { ProvisioningProviderConnectionAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
+import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
 import {
   discoverStripeAccount,
   exchangeStripeAuthorizationCode,
@@ -19,7 +19,7 @@ import type {
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
 import {
   advanceProviderPhase,
   completeProviderCredentialCutover,
@@ -31,10 +31,10 @@ import {
   storeHeaderCredential,
   verifyExistingAccountIdentity,
 } from "../contract/provisioning";
-import { scopesAreComplete } from "@purin-labs/connections/provider-adapters/authorization";
-import type { Result } from "@purin-labs/kernel/result";
-import { linkStripePaymentAccount } from "@purin-labs/area-commerce-contract/server/stripe-link";
-import { resolveCommerceMerchant } from "@purin-labs/area-commerce-contract/server/square-link";
+import { scopesAreComplete } from "@kiji-kinetics/connections/provider-adapters/authorization";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { linkStripePaymentAccount } from "@kiji-kinetics/area-commerce-contract/server/stripe-link";
+import { resolveCommerceMerchant } from "@kiji-kinetics/area-commerce-contract/server/square-link";
 
 export async function connectStripe(
   input: CompleteProviderInput,

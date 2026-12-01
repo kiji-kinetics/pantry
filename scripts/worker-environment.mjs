@@ -36,7 +36,7 @@ export const WORKER_NAMES = {
     production: "pantry-vault-onepassword",
   },
   docs: { production: "pantry-docs" },
-  shop: { production: "purin-shop" },
+  shop: { production: "kiji-shop" },
 };
 
 /**
@@ -50,7 +50,7 @@ export const WORKER_DOMAINS = {
   "pantry-commerce": ["commerce.pantry.kiji.sh", "checkout.kiji.sh"],
   "pantry-slack-ingress": ["slack.pantry.kiji.sh"],
   "pantry-docs": ["docs.pantry.kiji.sh"],
-  "purin-shop": ["shop.kiji.sh", "menu.kiji.sh"],
+  "kiji-shop": ["shop.kiji.sh", "menu.kiji.sh"],
 };
 
 /**

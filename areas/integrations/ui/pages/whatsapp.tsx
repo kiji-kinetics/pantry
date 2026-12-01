@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 
 import {
@@ -8,7 +8,7 @@ import {
   StatusChip,
   formatRelativeTime,
   type StatusChipStatus,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import { ConsentPoint } from "../features/integrations/connect-consent-dialog";
 import {
   LastAttemptNotice,
@@ -18,8 +18,8 @@ import {
   type ProviderAttemptFailureCopy,
   type ProviderConnectionState,
 } from "../provider-onboarding";
-import { WHATSAPP_DEFAULT_POLICY_DRAFT } from "@purin-labs/area-inbox-contract/ui/whatsapp";
-import type { WhatsAppPanelActions } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import { WHATSAPP_DEFAULT_POLICY_DRAFT } from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
+import type { WhatsAppPanelActions } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import {
   type WhatsAppSurface,
   parseWhatsAppPolicyDraft,
@@ -27,9 +27,9 @@ import {
   type WhatsAppPolicyDraft,
   type WhatsAppPolicyView,
   type WhatsAppRuntimeView,
-} from "@purin-labs/control-api/portal/whatsapp";
-import type { WhatsAppProviderHealth } from "@purin-labs/control-api";
-import type { OrganisationInferenceSelection } from "@purin-labs/control-api/portal/settings";
+} from "@kiji-kinetics/control-api/portal/whatsapp";
+import type { WhatsAppProviderHealth } from "@kiji-kinetics/control-api";
+import type { OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
 /**
  * The WhatsApp setup: connect a number, assign an agent and publish the ingress
  * policy. Conversations and reply approvals are in the Inbox (Plan 83), so this
@@ -80,15 +80,15 @@ export function WhatsAppIntegrationPanel(
     <>
       {surface.applicationConfigured ? null : (
         <Notice tone="warning" announcement="none">
-          WhatsApp connections aren&rsquo;t available on this Purin Pantry
-          deployment yet. That is a setup step on the Purin side, not something
+          WhatsApp connections aren&rsquo;t available on this Kiji Pantry
+          deployment yet. That is a setup step on the Kiji side, not something
           to fix in your account. Numbers already connected keep working.
         </Notice>
       )}
       {discovered > 0 && props.canManage ? (
         <Notice tone="success" announcement="polite">
           Meta shared {discovered === 1 ? "a number" : `${discovered} numbers`}{" "}
-          with Purin Pantry. Choose which to use. Message handling stays off
+          with Kiji Pantry. Choose which to use. Message handling stays off
           until you enable it.
         </Notice>
       ) : null}
@@ -207,8 +207,8 @@ function WhatsAppConnectionSetup(
       </ul>
       {firstConnection ? (
         <Notice tone="warning" announcement="none">
-          Meta limits this to the test businesses of Purin for now. It opens to
-          everyone after Meta approves Purin.
+          Meta limits this to the test businesses of Kiji for now. It opens to
+          everyone after Meta approves Kiji.
         </Notice>
       ) : null}
       <ProviderConnectAction
@@ -221,8 +221,8 @@ function WhatsAppConnectionSetup(
         cancel={props.actions.cancelConnection}
         help={
           props.applicationConfigured
-            ? "Opens Meta in a new window. Purin Pantry never sees your Facebook password."
-            : "Connections open when Purin finishes its Meta setup. You do not need to do anything yet."
+            ? "Opens Meta in a new window. Kiji Pantry never sees your Facebook password."
+            : "Connections open when Kiji finishes its Meta setup. You do not need to do anything yet."
         }
         waitingHint="Finish in the Meta window: sign in, choose the business and phone number, and approve access. This page updates as soon as Meta responds."
       />
@@ -234,7 +234,7 @@ function WhatsAppConnectionSetup(
       )}
       <div className="connection-fine-print">
         <p>
-          Meta gives access only to the business and number you approve. Purin
+          Meta gives access only to the business and number you approve. Kiji
           keeps that access encrypted, and it never appears in the browser.
         </p>
         <WhatsAppProcessingDisclosure
@@ -260,21 +260,21 @@ export function whatsappAttemptFailureCopy(
     case "provider_asset_missing":
       return {
         summary:
-          "Meta finished the sign-in without sharing a Business Portfolio and WhatsApp Business Account that Purin Pantry can use.",
+          "Meta finished the sign-in without sharing a Business Portfolio and WhatsApp Business Account that Kiji Pantry can use.",
         nextStep:
-          "Try again and choose a Business Portfolio, WhatsApp Business Account, and phone number before finishing. If Meta says Purin can't onboard customers right now, that is a pending approval on the Purin side, not a problem with your account; contact support and quote the reference below.",
+          "Try again and choose a Business Portfolio, WhatsApp Business Account, and phone number before finishing. If Meta says Kiji can't onboard customers right now, that is a pending approval on the Kiji side, not a problem with your account; contact support and quote the reference below.",
       };
     case "provider_account_ineligible":
       return {
         summary:
-          "The WhatsApp Business Account Meta shared has no phone number that Purin Pantry can use.",
+          "The WhatsApp Business Account Meta shared has no phone number that Kiji Pantry can use.",
         nextStep:
           "Add a phone number to that account in WhatsApp Manager, then try again.",
       };
     case "provider_scope_missing":
       return {
         summary:
-          "Meta didn't grant every WhatsApp permission that Purin Pantry needs.",
+          "Meta didn't grant every WhatsApp permission that Kiji Pantry needs.",
         nextStep: "Try again and approve all the requested permissions.",
       };
     default:
@@ -296,10 +296,10 @@ function WhatsAppProcessingDisclosure(props: {
   return (
     <>
       <p>
-        Purin Pantry receives new text messages after you turn on this number.
-        It does not import earlier chats or browse your WhatsApp inbox. While a
-        support Case is open, Purin stores its text messages for up to 24 hours
-        after the customer's latest message. Purin deletes a proposed reply
+        Kiji Pantry receives new text messages after you turn on this number. It
+        does not import earlier chats or browse your WhatsApp inbox. While a
+        support Case is open, Kiji stores its text messages for up to 24 hours
+        after the customer's latest message. Kiji deletes a proposed reply
         sooner when it is sent, rejected, replaced or expired. WhatsApp keeps
         messages under Meta's terms. Pantry can send replies only in the same
         24-hour window.
@@ -356,7 +356,7 @@ function WhatsAppAccountCard(props: {
         </div>
         {account.selectedAt === null ? (
           <p className="notice-text">
-            Meta shared this number with Purin Pantry. Select it to continue
+            Meta shared this number with Kiji Pantry. Select it to continue
             setup. Pantry does not route messages here until you enable message
             handling.
           </p>
@@ -441,7 +441,7 @@ function WhatsAppAccountCard(props: {
               </button>
             </div>
             <p className="notice-text">
-              Revoking removes Purin Pantry's access to this WhatsApp Business
+              Revoking removes Kiji Pantry's access to this WhatsApp Business
               Account in Meta and revokes every phone number connected through
               it. Open Cases are closed and their stored text is deleted.
               Reconnecting afterwards needs a fresh Embedded Signup.
@@ -676,7 +676,7 @@ function confirmRevoke(
   account: WhatsAppAccountView,
 ): void {
   const confirmed = globalThis.confirm(
-    `Revoke Purin Pantry's access to WhatsApp Business Account ${account.wabaId}? Every phone number connected through it stops working and open Cases are deleted.`,
+    `Revoke Kiji Pantry's access to WhatsApp Business Account ${account.wabaId}? Every phone number connected through it stops working and open Cases are deleted.`,
   );
   if (!confirmed) return;
   void actions.revoke(account.integrationAccountId);
@@ -743,6 +743,6 @@ function inferenceProviderLabel(selection: WhatsAppInferenceSelection): string {
     case "organisation_google_api_key":
       return "Google Gemini (your API key)";
     case "pantry_platform":
-      return "Purin AI";
+      return "Kiji AI";
   }
 }

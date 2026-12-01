@@ -1,4 +1,4 @@
-import type { AgentRole } from "@purin-labs/contracts";
+import type { AgentRole } from "@kiji-kinetics/contracts";
 import type {
   CaseExecutionApprovalState,
   CaseExecutionAssignmentState,
@@ -6,7 +6,7 @@ import type {
   CaseExecutionProposalState,
   CaseExecutionToolAuthority,
   CaseExecutionTurnMemory,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 /**
  * The execution records one Actor holds for a Case, as that Actor reads them.

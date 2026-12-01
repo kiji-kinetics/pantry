@@ -1,29 +1,29 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   prepareControlMutationReceipt,
   type ControlMutationBoundary,
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   admitUserMutation,
   controlMutationIdentity,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control/worker/http";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   prepareConfigurationVersionAdvance,
   prepareConfigurationVersionFence,
   readOnboardingRow,
-} from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export type MutationContext = Readonly<{
   authorized: AuthorizedOrganisationRequest;

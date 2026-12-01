@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/kernel",
+  "name": "@kiji-kinetics/kernel",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "check:types": "tsrs --noEmit"
   },
   "dependencies": {
-    "@purin-labs/std": "workspace:*"
+    "@kiji-kinetics/std": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260707.1",

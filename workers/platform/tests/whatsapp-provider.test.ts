@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   whatsappSubscriptionIsLive,
   whatsappExchangeFailure,
-} from "@purin-labs/area-integrations/server/provider-workflows/whatsapp-connection";
+} from "@kiji-kinetics/area-integrations/server/provider-workflows/whatsapp-connection";
 import {
   resolveWhatsAppApplicationConfiguration,
   resolveWhatsAppEmbeddedSignupCredential,
-} from "@purin-labs/connections/whatsapp/application";
+} from "@kiji-kinetics/connections/whatsapp/application";
 import {
   exchangeWhatsAppSignupCode,
   listWhatsAppPhoneNumbers,
@@ -15,8 +15,8 @@ import {
   subscribeWhatsAppApp,
   unsubscribeWhatsAppApp,
   WHATSAPP_GRAPH_API_VERSION,
-} from "@purin-labs/connections/whatsapp/graph";
-import { parseWhatsAppBusinessAccountId } from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/graph";
+import { parseWhatsAppBusinessAccountId } from "@kiji-kinetics/connections/whatsapp/identifiers";
 import { createFakeGraph } from "./whatsapp/fake-graph";
 import {
   FIXTURE_CUSTOMER_WA_ID,

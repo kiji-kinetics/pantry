@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   integrationAccountReference,
   parseIntegrationAccountReference,
-} from "@purin-labs/authority/access-control/integration-discovery";
-import { resolveEmailOperationalCapability } from "@purin-labs/area-inbox/server/actors/email-operational-capability";
-import { encodeCapabilityKey } from "@purin-labs/authority/authorization/access-grants/capability-key";
+} from "@kiji-kinetics/authority/access-control/integration-discovery";
+import { resolveEmailOperationalCapability } from "@kiji-kinetics/area-inbox/server/actors/email-operational-capability";
+import { encodeCapabilityKey } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 describe("operational email account resolution", operationalEmailSuite);
 

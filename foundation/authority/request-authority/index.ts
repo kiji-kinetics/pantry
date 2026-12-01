@@ -1,14 +1,14 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   OrganisationAccess,
   OrganisationAdmissionAction,
   OrganisationUserAuthority,
-} from "@purin-labs/tenancy/organisation-access/access";
+} from "@kiji-kinetics/tenancy/organisation-access/access";
 import type {
   ConnectorId,
   PrincipalId,
   RequestAuthority,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import type { GrantSubject } from "../authorization/access-grants/types";
 import {
@@ -26,16 +26,16 @@ import {
   type PersonId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export type { GrantSubject } from "../authorization/access-grants/types";
 

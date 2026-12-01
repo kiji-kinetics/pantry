@@ -1,15 +1,15 @@
 import { signalChat } from "../../chat/signals";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isProjectId, parseProjectAccessCommand } from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isProjectId, parseProjectAccessCommand } from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   authorizeProject,
   listProjectCandidates,
   listProjectMembers,
 } from "../../projects/access";
 import { mutateProjectAccess } from "../../projects/membership";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson, readBoundedJsonRecord } from "@purin-labs/control/worker/http";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson, readBoundedJsonRecord } from "@kiji-kinetics/control/worker/http";
 
 export type ProjectAccessRoute = Readonly<{
   kind: "projectAccess";

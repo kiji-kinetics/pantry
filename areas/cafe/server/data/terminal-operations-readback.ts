@@ -1,18 +1,18 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   terminalAssignmentPaymentBinding,
   terminalTargetDeviceId,
   terminalTargetHealthIsObservable,
   type TerminalAssignment,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { listActiveTerminalAssignments } from "./terminal-assignment-store";
-import type { TerminalCounterReadback } from "@purin-labs/control-api";
+import type { TerminalCounterReadback } from "@kiji-kinetics/control-api";
 import type {
   TerminalOperationsReadback,
   TerminalOperationsRequest,
-} from "@purin-labs/area-cafe-contract/server/cafe-services";
+} from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 /**
  * Read every card-present counter for one organisation.
  *

@@ -1,4 +1,4 @@
-import type { AgentRole } from "@purin-labs/contracts";
+import type { AgentRole } from "@kiji-kinetics/contracts";
 import type {
   CaseExecutionCaseRef,
   CaseExecutionContent,
@@ -9,10 +9,10 @@ import type {
   CaseExecutionNodeKind,
   CaseExecutionTurnMemory,
   OpenCaseExecutionNode,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 
 /** A whole projection, as the page holds it after it read every page. */
 export type CaseExecution = Readonly<{

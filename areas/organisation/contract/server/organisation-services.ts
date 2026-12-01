@@ -1,16 +1,16 @@
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { IntegrationAccountMutation } from "@purin-labs/connections/data/integration-account";
-import type { AgentOperationsError } from "@purin-labs/agent/data/agent-operations";
-import { definePort } from "@purin-labs/kernel/port";
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { IntegrationAccountMutation } from "@kiji-kinetics/connections/data/integration-account";
+import type { AgentOperationsError } from "@kiji-kinetics/agent/data/agent-operations";
+import { definePort } from "@kiji-kinetics/kernel/port";
 import type {
   ConfirmOperatorDraftInput,
   OperatorConfigurationDraft,

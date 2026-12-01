@@ -1,5 +1,5 @@
-import type { ActorRecoveryAdmission } from "@purin-labs/actor-runtime/actors/actor-activation";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { ActorRecoveryAdmission } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 declare const scope: OrganisationExecutionScope;
 declare const admitted: Extract<ActorRecoveryAdmission, { kind: "admitted" }>;

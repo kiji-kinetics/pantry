@@ -2,8 +2,8 @@ import type {
   InventoryTrackingPolicy,
   QuantityUnit,
   Quantity,
-} from "@purin-labs/commerce-contracts";
-import { isPositiveInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 export type InventoryReceiptContext = Readonly<{
   merchantRevision: number;

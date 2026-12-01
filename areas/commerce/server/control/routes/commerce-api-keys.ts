@@ -2,13 +2,13 @@ import {
   isCommerceApiScope,
   type CommerceApiScope,
   type CommerceClientError,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import type { Env } from "@purin-labs/kernel/env";
-import { authorizeMerchantRead } from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { authorizeMerchantRead } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { merchantMutation } from "./merchant-mutation";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The API keys of an organisation's merchant (Plan 80 step 3): an owner or

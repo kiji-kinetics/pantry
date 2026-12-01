@@ -1,6 +1,6 @@
-import type { CheckoutProfile } from "@purin-labs/commerce-contracts";
+import type { CheckoutProfile } from "@kiji-kinetics/commerce-contracts";
 import React from "react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 export function ProfileState(props: {
   readonly state: CheckoutProfile["lifecycle"]["state"];

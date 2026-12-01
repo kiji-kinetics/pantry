@@ -1,11 +1,11 @@
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
-import type { KomojuPaymentAccount } from "@purin-labs/control-api/portal/payment-accounts";
+import { Button } from "@kiji-kinetics/ui/index";
+import type { KomojuPaymentAccount } from "@kiji-kinetics/control-api/portal/payment-accounts";
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   isPaymentMethod,
-} from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
+} from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
 import {
   connectKomojuAccount,
@@ -99,7 +99,7 @@ export function KomojuPaymentAccountSetup(props: {
   const keyWarning = (
     <p className="field-hint komoju-key-warning">
       KOMOJU has no restricted key. The secret key has full access to your
-      KOMOJU account. Pantry passes it to Purin Checkout, which keeps it sealed,
+      KOMOJU account. Pantry passes it to Kiji Checkout, which keeps it sealed,
       and never shows it again.
     </p>
   );
@@ -131,7 +131,7 @@ export function KomojuPaymentAccountSetup(props: {
         </dl>
         <p className="field-hint">
           In KOMOJU's dashboard, add a webhook with this URL and the webhook
-          secret that you entered here. KOMOJU then tells Purin Checkout when a
+          secret that you entered here. KOMOJU then tells Kiji Checkout when a
           customer pays.
         </p>
         {keyWarning}

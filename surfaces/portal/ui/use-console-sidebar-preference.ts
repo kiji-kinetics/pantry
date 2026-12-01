@@ -1,4 +1,4 @@
-import { moveStoredValue } from "@purin-labs/std";
+import { moveStoredValue } from "@kiji-kinetics/std";
 import React from "react";
 
 const CONSOLE_SIDEBAR_STORAGE_KEY = "pantry:sidebar-expanded";

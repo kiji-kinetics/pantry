@@ -1,19 +1,22 @@
-import type { CostsSheetFailureCode } from "@purin-labs/costs-sheet-crdt/protocol";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { BakeBoardRecords } from "@purin-labs/kitchen-control-api";
-import type { PlanFailureCode } from "@purin-labs/production-plan-crdt/protocol";
+import type { CostsSheetFailureCode } from "@kiji-kinetics/costs-sheet-crdt/protocol";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { BakeBoardRecords } from "@kiji-kinetics/kitchen-control-api";
+import type { PlanFailureCode } from "@kiji-kinetics/production-plan-crdt/protocol";
 import type {
   DraftChangeSet,
   DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft-shape";
-import type { DraftProtocolFailureCode } from "@purin-labs/workflow-canvas-crdt/draft-protocol";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft-shape";
+import type { DraftProtocolFailureCode } from "@kiji-kinetics/workflow-canvas-crdt/draft-protocol";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   OrganisationCommandFailure,
   OrganisationPlacementConflict,
-} from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/tenancy/actors/organisation/types";
 import type { BakeCommand, BakeCommandOutcome } from "../bakes/commands";
 import type { BakeCommandError } from "../bakes/rules";
 import type {

@@ -1,5 +1,5 @@
-import type { CommerceWebhookSubscriptionV1 } from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+import type { CommerceWebhookSubscriptionV1 } from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 
 /*
  * The control routes of the Webhooks page and of the site lists, answered as
@@ -41,7 +41,7 @@ function webhook(
   return {
     id,
     revision: 1,
-    url: "https://hooks.shop.example/purin",
+    url: "https://hooks.shop.example/kiji",
     topics: ["order.*"],
     state: "active",
     failedEvents: 0,
@@ -57,14 +57,14 @@ function webhook(
 
 const INITIAL_WEBHOOKS: readonly CommerceWebhookSubscriptionV1[] = [
   webhook("webhook_stock", {
-    url: "https://stock.shop.example/hooks/purin",
+    url: "https://stock.shop.example/hooks/kiji",
     topics: ["inventory.*", "product.*"],
     delivered: 184,
     pending: 2,
     revision: 3,
   }),
   webhook("webhook_books", {
-    url: "https://books.accountant.example/webhooks/purin/nuki-inc/production",
+    url: "https://books.accountant.example/webhooks/kiji/nuki-inc/production",
     topics: ["*"],
     state: "failing",
     delivered: 90,

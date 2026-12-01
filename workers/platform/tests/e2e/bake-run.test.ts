@@ -8,10 +8,10 @@
 // come from product code.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { parseDeviceActivity } from "@purin-labs/control-api";
+import { parseDeviceActivity } from "@kiji-kinetics/control-api";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   DEVICES,
   controllerState,

@@ -10,13 +10,13 @@ import {
   startVoiceWorker,
   stopVoiceMicrophone,
   VOICE_SAMPLE_RATE,
-} from "@purin-labs/surface-voice/ui/features/voice/capture";
-import { encodeVoiceWav } from "@purin-labs/surface-voice/ui/features/voice/command";
-import type { VoiceWorkerEvent } from "@purin-labs/surface-voice/ui/features/voice/worker-protocol";
-import { WAKE_PHRASE } from "@purin-labs/surface-voice/ui/features/voice/wake-phrase";
-import { Select } from "@purin-labs/ui/index";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import "@purin-labs/surface-portal/ui/styles.css";
+} from "@kiji-kinetics/surface-voice/ui/features/voice/capture";
+import { encodeVoiceWav } from "@kiji-kinetics/surface-voice/ui/features/voice/command";
+import type { VoiceWorkerEvent } from "@kiji-kinetics/surface-voice/ui/features/voice/worker-protocol";
+import { WAKE_PHRASE } from "@kiji-kinetics/surface-voice/ui/features/voice/wake-phrase";
+import { Select } from "@kiji-kinetics/ui/index";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./voice-recorder.css";
 
 /**

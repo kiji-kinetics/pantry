@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/inbox-control-api",
+  "name": "@kiji-kinetics/inbox-control-api",
   "version": "0.1.0",
   "private": true,
   "sideEffects": false,
@@ -15,9 +15,9 @@
     "check:types": "tsrs --noEmit"
   },
   "dependencies": {
-    "@purin-labs/collaboration": "workspace:*",
-    "@purin-labs/mail-reply-crdt": "workspace:*",
-    "@purin-labs/std": "workspace:*"
+    "@kiji-kinetics/collaboration": "workspace:*",
+    "@kiji-kinetics/mail-reply-crdt": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*"
   },
   "devDependencies": {
     "tsrs": "0.18.0-ts7.1.0-dev.20260929"

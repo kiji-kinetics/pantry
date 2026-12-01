@@ -8,12 +8,12 @@ import { expect, it } from "vitest";
 import {
   parseOrderQueueEntries,
   type OrderQueueEntry,
-} from "@purin-labs/control-api";
-import { parseEnvelope as parseCounterSaleEnvelope } from "@purin-labs/control-api/portal/counter-sale";
-import { CommerceAdminClient } from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
-import { advanceOrderQueueEntry } from "@purin-labs/area-cafe-contract/server/order-queue-commands";
-import { CAFE_STOREFRONT_ID } from "@purin-labs/area-cafe-contract/server/menu-publication";
+} from "@kiji-kinetics/control-api";
+import { parseEnvelope as parseCounterSaleEnvelope } from "@kiji-kinetics/control-api/portal/counter-sale";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
+import { advanceOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
 import { placePickupOrder } from "./cafe-order-support";
 import { commerceHeaders } from "./commerce-support";

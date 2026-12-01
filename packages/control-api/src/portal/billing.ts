@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * Settings › Billing (Plan 95 step 6): the plan, the payment state in

@@ -1,15 +1,15 @@
-import type { FirstOperationalTask } from "@purin-labs/contracts";
+import type { FirstOperationalTask } from "@kiji-kinetics/contracts";
 
 import {
   parseOrganisationId,
   type ActivationReceiptId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseCommerceSystemRevision,
   type CommerceSystemRevision,
-} from "@purin-labs/connections/data/organisation-commerce-system";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
 type FirstTaskSourceRow = {
   readonly organisationId: unknown;

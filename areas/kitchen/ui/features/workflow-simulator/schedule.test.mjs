@@ -1,4 +1,7 @@
-import { parseSettings, sampleSettings } from "@purin-labs/bakery-model/bakery";
+import {
+  parseSettings,
+  sampleSettings,
+} from "@kiji-kinetics/bakery-model/bakery";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -7,7 +10,7 @@ import {
   machineAt,
   metrics,
   simulate,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 
 test(
   "shift replay respects station capacity and worker exclusivity across 108 configurations",

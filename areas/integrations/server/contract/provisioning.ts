@@ -1,6 +1,6 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { storeOrganisationPlacementVaultSecret } from "@purin-labs/authority/credential-vault/service";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { storeOrganisationPlacementVaultSecret } from "@kiji-kinetics/authority/credential-vault/service";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   completeProviderProvisioning,
   failProviderAttempt,
@@ -10,7 +10,7 @@ import {
   type ProvisioningProviderConnectionAttempt,
   type ProviderFailureEvidence,
   type ProviderManifestEvidence,
-} from "@purin-labs/connections/data/provider-attempt";
+} from "@kiji-kinetics/connections/data/provider-attempt";
 import {
   finalizeConnectedIntegrationAccount,
   accountAllowsCredentialMutation,
@@ -18,31 +18,31 @@ import {
   resolveIntegrationAccount,
   resolveProviderConnection,
   type createConnectedIntegration,
-} from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   ProviderConnectionId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   activateProviderCredentialCutover,
   type ProviderCredentialCutoverError,
-} from "@purin-labs/area-integrations-contract/server/credential-cutover";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/area-integrations-contract/server/credential-cutover";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   parseVaultHandle,
   type VaultHandle,
   type VaultOAuthTokens,
-} from "@purin-labs/authority/credential-vault/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CompleteProviderInput,
   OnboardingProvider,
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
-import { encodeBase64Url } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
+import { encodeBase64Url } from "@kiji-kinetics/std";
 
 export async function advanceProviderPhase(
   input: CompleteProviderInput,

@@ -4,22 +4,22 @@ import {
   type DeviceAlertSetting,
   type DeviceKind,
   type DeviceView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
+import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import {
   Notice,
   PageSkeleton,
   RecoverableError,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   Button,
   ButtonLink,
   EmptyState,
   useLatestRead,
   useMutation,
-} from "@purin-labs/ui/index";
-import { Select } from "@purin-labs/ui/select";
+} from "@kiji-kinetics/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
 import { AddGatewayDialog } from "./add-gateway";
 import { DeviceDrawer, StatusLine } from "./drawer";
 import { readAlertSetting, readDevices, writeAlertSetting } from "./requests";

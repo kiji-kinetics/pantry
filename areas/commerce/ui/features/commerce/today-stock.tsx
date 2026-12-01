@@ -1,6 +1,9 @@
 import React from "react";
-import { parseInventory, type StockRow } from "@purin-labs/commerce-contracts";
-import { needsReorder } from "@purin-labs/area-commerce-contract/ui/features/commerce/stock-status";
+import {
+  parseInventory,
+  type StockRow,
+} from "@kiji-kinetics/commerce-contracts";
+import { needsReorder } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
 
 import {
   ButtonLink,
@@ -8,8 +11,8 @@ import {
   useLatestRead,
   type WorkListContent,
   type WorkListRow,
-} from "@purin-labs/ui/index";
-import { ChartCard, LevelBar } from "@purin-labs/ui/charts";
+} from "@kiji-kinetics/ui/index";
+import { ChartCard, LevelBar } from "@kiji-kinetics/ui/charts";
 import { readInventory } from "./requests";
 import "./today.css";
 

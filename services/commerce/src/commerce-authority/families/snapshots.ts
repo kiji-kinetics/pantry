@@ -15,8 +15,8 @@ import {
   type CommerceSalesTimelineV1,
   type CommercePickupQueueV2,
   type CommerceCounterCashTenderV1,
-} from "@purin-labs/commerce-client";
-import type { Checkout, CheckoutPaymentAttempt } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { Checkout, CheckoutPaymentAttempt } from "@kiji-kinetics/commerce-contracts";
 import type { FailedPaymentsWindow } from "../../payments/failed-payments.ts";
 import { readManualTender } from "../../payments/manual-tender.ts";
 import {

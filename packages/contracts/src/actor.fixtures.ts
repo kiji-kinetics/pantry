@@ -11,7 +11,7 @@ import type {
 import type { CommandEnvelope } from "./types/CommandEnvelope";
 import type { EventBody } from "./types/EventBody";
 import type { EffectLifecycle } from "./types/EffectLifecycle";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 // @ts-expect-error Direct conversation authority requires the resolved organisation role.
 const invalidDirectRequestAuthority: RequestAuthority = {

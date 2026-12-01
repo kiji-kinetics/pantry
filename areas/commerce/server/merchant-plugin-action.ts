@@ -5,23 +5,23 @@
 // and fields on products, variants and customers. The action path carries the whole definition, so the approval signs
 // exactly the code and the settings that Commerce will run, and the version
 // and installation revision that the proposal read.
-import type { PluginDefinition } from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+import type { PluginDefinition } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   CommercePluginActionV1,
   CommercePluginEntityTypeV1,
   CommercePluginFieldV1,
   CommercePluginHandlerV1,
   CommercePluginSettingsV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   InstallMerchantPluginAction,
   MerchantPluginCommand,
   MerchantPluginSettingKind,
   MerchantPluginSettingProposal,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 
 export const MERCHANT_PLUGIN_INSTALL_VERB = "commerce.plugin.install";
 

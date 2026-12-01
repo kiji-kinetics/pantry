@@ -5,7 +5,7 @@ import type {
   PendingGovernedAction,
   PendingHeldOutput,
   PendingPermissionRequest,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type { OrganisationReader } from "./authorization";
 
 /**

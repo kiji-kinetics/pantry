@@ -3,35 +3,35 @@ import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
-import { newConversationId, newProjectId } from "@purin-labs/control-api";
-import type { CollaborationAgentActivity } from "@purin-labs/collaboration";
-import { encodeBase64Url, isRecord } from "@purin-labs/std";
+import { newConversationId, newProjectId } from "@kiji-kinetics/control-api";
+import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
+import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
 import {
   MailReplyDoc,
   type MailReplyUpdate,
-} from "@purin-labs/mail-reply-crdt";
+} from "@kiji-kinetics/mail-reply-crdt";
 import {
   encodeDraftClientMessage,
   parseDraftServerMessage,
   type DraftServerMessage,
-} from "@purin-labs/mail-reply-crdt/protocol";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/mail-reply-crdt/protocol";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
   type ActiveCapabilityId,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import {
   readOrganisationCapabilityPolicies,
   writeOrganisationCapabilityPolicy,
-} from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/authority/data/capability-policy";
 import {
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { readDefaultProjectId } from "@purin-labs/conversation/projects/case-project";
+} from "@kiji-kinetics/kernel/ids";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { readDefaultProjectId } from "@kiji-kinetics/conversation/projects/case-project";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { closeSocket, openSocket } from "./hibernatable-socket-support";
 import {
@@ -46,11 +46,11 @@ import {
   workKind,
   type Member,
 } from "./memory-support";
-import type { ModelRoute } from "@purin-labs/contracts";
-import { readEmailProposalChatContext } from "@purin-labs/area-inbox/server/actors/email-proposal-sources";
-import { CollaborationRoom } from "@purin-labs/collaboration/worker/collaboration-room";
-import { ConnectorEmail } from "@purin-labs/area-inbox/server/actors/connector/connector-email-actor";
-import { issueControlSession } from "@purin-labs/tenancy/data/control-plane";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
+import { readEmailProposalChatContext } from "@kiji-kinetics/area-inbox/server/actors/email-proposal-sources";
+import { CollaborationRoom } from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import { ConnectorEmail } from "@kiji-kinetics/area-inbox/server/actors/connector/connector-email-actor";
+import { issueControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { network } from "./network";
 import { pendingDecisionsOf } from "./access-route-support";
 import {

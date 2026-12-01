@@ -1,22 +1,22 @@
 import {
   parseCaseGoal as parseGoal,
   parseCaseGoalSnapshot as parseSnapshot,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   CaseGoal,
   CaseGoalCommand,
   CaseGoalOperationOutcome,
   CaseGoalSnapshot,
   CaseGoalState,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   assertNever,
   canonicalJson,
   hasExactKeys,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type Identity = { readonly organisationId: string; readonly caseId: string };
 export type GoalCommandRequest = Identity & {

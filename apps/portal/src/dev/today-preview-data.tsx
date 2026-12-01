@@ -1,7 +1,7 @@
 import {
   ProductPhotosIndexProvider,
   type ProductPhotoIndex,
-} from "@purin-labs/ui/product-photos";
+} from "@kiji-kinetics/ui/product-photos";
 import React from "react";
 import {
   HomePage,
@@ -17,7 +17,7 @@ import {
   TodaySalesRead,
   TodayStock,
   TodayStockCard,
-} from "@purin-labs/surface-portal/ui/page-code";
+} from "@kiji-kinetics/surface-portal/ui/page-code";
 import { costsOverview } from "./kitchen-preview-data";
 import { shopPhoto } from "./shop-photos";
 
@@ -494,7 +494,7 @@ function bakeProposal(
     stockLocationId: "location_shop",
     stockAvailable,
     stockLevel,
-    proposedBy: "Purin Pantry",
+    proposedBy: "Kiji Pantry",
     proposedAt: BAKE_TIME,
     openedAt: BAKE_TIME,
     announcedAt: null,

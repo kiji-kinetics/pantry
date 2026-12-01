@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it, vi } from "vitest";
 
 const caseMocks = vi.hoisted(() => ({ processDirectCaseCommand: vi.fn() }));
@@ -7,29 +7,32 @@ const membershipMocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "@purin-labs/conversation/actors/case-direct-processing",
+  "@kiji-kinetics/conversation/actors/case-direct-processing",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/conversation/actors/case-direct-processing")
+      typeof import("@kiji-kinetics/conversation/actors/case-direct-processing")
     >()),
     processDirectCaseCommand: caseMocks.processDirectCaseCommand,
   }),
 );
-vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@purin-labs/tenancy/data/control-plane")
-  >()),
-  readActiveOrganisationMembershipRevision:
-    membershipMocks.readActiveOrganisationMembershipRevision,
-}));
+vi.mock(
+  "@kiji-kinetics/tenancy/data/control-plane",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/tenancy/data/control-plane")
+    >()),
+    readActiveOrganisationMembershipRevision:
+      membershipMocks.readActiveOrganisationMembershipRevision,
+  }),
+);
 
-import { runAgentOperation } from "@purin-labs/conversation/data/agent-operation-runner";
-import { createOperatorConfigurationDraft } from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
+import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operation-runner";
+import { createOperatorConfigurationDraft } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import {
   installMerchantAgent,
   merchantAgentDefaultSkills,
   merchantAgentInstallationId,
-} from "@purin-labs/area-commerce/server/data/merchant-agent-preset";
+} from "@kiji-kinetics/area-commerce/server/data/merchant-agent-preset";
 import {
   createAgentOperationsDatabase,
   proposalFixtureAuthority,
@@ -91,7 +94,7 @@ describe("shared agent operation runner", () => {
     });
 
     const result = await runAgentOperation({
-      env: { DB: db } as unknown as import("@purin-labs/kernel/env").Env,
+      env: { DB: db } as unknown as import("@kiji-kinetics/kernel/env").Env,
       scope: (await proposalFixtureAuthority(db, ORGANISATION)).scope,
       operation: {
         kind: "dispatch_manual_run",

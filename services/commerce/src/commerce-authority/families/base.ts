@@ -31,14 +31,14 @@ import {
   type AttachFulfillmentTrackingCommand,
   type RecordShippingTrackingCommand,
   type CancelCommerceOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   Checkout,
   CheckoutPaymentAttempt,
   InventoryAllocation,
   PaymentDispute,
   ShipmentLabelRateSnapshot,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceDatabase } from "../../database.ts";
 import { CheckoutProfileService } from "../../checkout-profile-service.ts";
 import { PointOfSaleConfigurationService } from "../../point-of-sale-configuration-service.ts";
@@ -207,7 +207,7 @@ import {
   type RefundReservationPlan,
   type RefundResolutionPlan,
 } from "../after-sale-cancellation.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * The commerce authority's state, which the class assigns, and the commits of every command family (Refactor 14).

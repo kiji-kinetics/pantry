@@ -9,14 +9,18 @@ import {
   Settings,
   Settings2,
 } from "lucide-react";
-import type { MailOrganizationView } from "@purin-labs/control-api";
+import type { MailOrganizationView } from "@kiji-kinetics/control-api";
 import {
   mailProcessingView,
   type MailProcessingState,
 } from "./processing-state";
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
-import "@purin-labs/ui/action-menu.css";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
+import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
+import "@kiji-kinetics/ui/action-menu.css";
 
 type Props = Readonly<{
   processing: MailProcessingState;

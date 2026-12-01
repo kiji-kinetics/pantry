@@ -1,15 +1,15 @@
 import type {
   CheckoutProfile,
   CheckoutProfileConfiguration,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import type {
   CheckoutProfileCollection,
   DraftCheckoutProfileSummary,
-} from "@purin-labs/area-commerce/ui/features/checkout-profiles/api";
-import type { CheckoutProfileSummary } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
-import { handleSaveSubmit } from "@purin-labs/area-commerce/ui/features/checkout-profiles/controller";
+} from "@kiji-kinetics/area-commerce/ui/features/checkout-profiles/api";
+import type { CheckoutProfileSummary } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
+import { handleSaveSubmit } from "@kiji-kinetics/area-commerce/ui/features/checkout-profiles/controller";
 import {
   activeReview,
   busyAction,
@@ -23,8 +23,8 @@ import {
   selectedProfile,
   type CheckoutProfilesAction,
   type CheckoutProfilesState,
-} from "@purin-labs/area-commerce/ui/features/checkout-profiles/model";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/area-commerce/ui/features/checkout-profiles/model";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
@@ -354,7 +354,7 @@ function loadCollection(
 function publishedSummary(
   checkoutProfileId: string,
   revision: number,
-): import("@purin-labs/area-commerce/ui/features/checkout-profiles/model").PublishedCheckoutProfileSummary {
+): import("@kiji-kinetics/area-commerce/ui/features/checkout-profiles/model").PublishedCheckoutProfileSummary {
   const value = summary(checkoutProfileId, revision, "published");
   if (!isPublishedProfileSummary(value)) {
     throw new Error("Expected a published checkout profile.");

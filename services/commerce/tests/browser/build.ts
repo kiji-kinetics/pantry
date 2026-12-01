@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { CHECKOUT_ORIGIN } from "../checkout-desk.ts";
 
-/** Where the journeys build the Purin storefront (git-ignored). */
+/** Where the journeys build the Kiji storefront (git-ignored). */
 export const STOREFRONT_DIST = fileURLToPath(
   new URL("../../output/storefront/", import.meta.url),
 );
@@ -19,9 +19,9 @@ export default function build(): void {
         VITE_CHECKOUT_ORIGIN: CHECKOUT_ORIGIN,
       },
     });
-  run("@purin-labs/checkout", "build");
+  run("@kiji-kinetics/checkout", "build");
   run(
-    "@purin-labs/storefront",
+    "@kiji-kinetics/storefront",
     "exec",
     "vite",
     "build",

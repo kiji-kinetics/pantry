@@ -11,11 +11,11 @@ import { expect, it } from "vitest";
 import {
   parseBillingView,
   type BillingView,
-} from "@purin-labs/control-api/portal/billing";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { bytesToHex, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api/portal/billing";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { bytesToHex, isRecord } from "@kiji-kinetics/std";
 
 import { controlFetch } from "./chat-journey-support";
 import { commerceClient } from "./commerce-support";

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   attachmentObjectReachable,
   collectMessageAttachments,
-} from "@purin-labs/agent/messages/attachment-reachability";
+} from "@kiji-kinetics/agent/messages/attachment-reachability";
 import { requireOrganisationId } from "./test-ids";
 
 const ORGANISATION = requireOrganisationId("organisation_reach");

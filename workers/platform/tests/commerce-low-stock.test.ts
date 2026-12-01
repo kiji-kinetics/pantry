@@ -1,7 +1,7 @@
 import type {
   CommerceDeliveryV1,
   CommerceInventoryMovementV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import {
@@ -11,14 +11,14 @@ import {
   readCurrentCommerceProjection,
   readRecoverableCommerceCues,
   type PendingCommerceCue,
-} from "@purin-labs/area-commerce/server/actors/commerce-projection";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
 import {
   claimCueDelivery,
   completeClaimedCueDelivery,
   createCueDeliverySchema,
-} from "@purin-labs/agent/actors/cue-delivery";
-import { normalizeCommerceEngineDelivery } from "@purin-labs/area-commerce/server/provider";
-import { parseIntegrationAccountId, parseOrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/actors/cue-delivery";
+import { normalizeCommerceEngineDelivery } from "@kiji-kinetics/area-commerce/server/provider";
+import { parseIntegrationAccountId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { sqlStorage, emptySqliteFixture } from "./sqlite-storage";
 
 const ORGANISATION_ID = parseOrganisationId(

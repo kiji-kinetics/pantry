@@ -5,11 +5,11 @@ import {
   parseContract,
   type ContractDecodeResult,
   type ContractRejection,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type StaticDecode } from "typebox";
 import { Value } from "typebox/value";
-import { assertNever, codePointCount, isRecord } from "@purin-labs/std";
-import { type StrictUnion } from "@purin-labs/type-utils";
+import { assertNever, codePointCount, isRecord } from "@kiji-kinetics/std";
+import { type StrictUnion } from "@kiji-kinetics/type-utils";
 import {
   attributeValueSchema,
   parseAttributeValue,

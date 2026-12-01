@@ -1,8 +1,8 @@
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { newConversationId, newProjectId } from "@purin-labs/control-api";
-import { parseInventoryProductionPlanResult } from "@purin-labs/kitchen-control-api";
-import { isRecord } from "@purin-labs/std";
+import { newConversationId, newProjectId } from "@kiji-kinetics/control-api";
+import { parseInventoryProductionPlanResult } from "@kiji-kinetics/kitchen-control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   answers,

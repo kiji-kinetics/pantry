@@ -1,9 +1,9 @@
 ---
 name: qa
-description: "Verify Purin Pantry operator journeys in Kitchen, Café and Commerce through Portal or Slack, durable actors, and commerce boundaries. Use for stack QA, smoke tests, or deployment acceptance."
+description: "Verify Kiji Pantry operator journeys in Kitchen, Café and Commerce through Portal or Slack, durable actors, and commerce boundaries. Use for stack QA, smoke tests, or deployment acceptance."
 ---
 
-# Purin Pantry QA
+# Kiji Pantry QA
 
 Prove the requested operator journey in the selected environment. Report local,
 provider Sandbox, production, and simulated-machine evidence separately.
@@ -37,7 +37,7 @@ Use authenticated controls and the current pinned inference route. Missing
 funding authority must fail that route. Preserve information-flow restrictions
 through the final destination and replay.
 
-Run `pnpm --filter @purin-labs/platform test:e2e` for the Platform E2E suite. Lifecycle
+Run `pnpm --filter @kiji-kinetics/platform test:e2e` for the Platform E2E suite. Lifecycle
 changes also require `test:onboarding-closure`. Commerce lifecycle changes
 require `test:commerce-lab` and the lab reset, seed, scenario, and verify sequence
 listed in the repository guide. Confirm the selected local lab before resetting it.

@@ -1,50 +1,50 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseGmailAuthorizationProduct } from "@purin-labs/connections/mail/gmail-authorization";
-import { hashPortalSubject } from "@purin-labs/tenancy/data/control-mutation";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseGmailAuthorizationProduct } from "@kiji-kinetics/connections/mail/gmail-authorization";
+import { hashPortalSubject } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   accountAllowsCredentialMutation,
   resolveIntegrationAccount,
   resolveProviderConnection,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   recordProviderStartFailure,
-} from "@purin-labs/area-organisation-contract/server/provider-support-references";
+} from "@kiji-kinetics/area-organisation-contract/server/provider-support-references";
 import {
   cancelProviderAttempt,
   expireProviderAttemptIfDue,
   providerAttemptWire,
   readProviderAttempt,
-} from "@purin-labs/connections/data/provider-attempt";
+} from "@kiji-kinetics/connections/data/provider-attempt";
 import {
   parseProviderConnectionAttemptId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   beginProviderOAuth,
   providerAuthorizationUrlForMutation,
 } from "../../../provider-lifecycle/authorization";
-import type { OnboardingProvider } from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
-import type { ProviderStartContext } from "@purin-labs/area-integrations-contract/server/provider-adapter";
+import type { OnboardingProvider } from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
+import type { ProviderStartContext } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import {
   type AdmittedMutation,
   admitUserMutation,
   controlMutationIdentity,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { isRecord } from "@purin-labs/std";
-import { readOnboardingRow } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/control/worker/http";
+import { isRecord } from "@kiji-kinetics/std";
+import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import { account } from "../integrations";
 import { providerContextForExistingAccount } from "../../../provider-lifecycle/existing-account-context";
 import { authorizeAccountRequest } from "./account-request";

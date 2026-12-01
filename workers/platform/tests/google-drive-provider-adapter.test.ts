@@ -6,7 +6,7 @@ import {
   exchangeGoogleDriveAuthorizationCode,
   listGoogleDriveChanges,
   readGoogleDriveFileMetadata,
-} from "@purin-labs/agent/provider-adapters/google-drive";
+} from "@kiji-kinetics/agent/provider-adapters/google-drive";
 
 const REVISION = {
   kind: "gdrive" as const,

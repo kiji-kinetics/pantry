@@ -3,17 +3,17 @@ import { runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
 
-import { createPiDurableAdapter } from "@purin-labs/agent/actors/pi-durable-runtime";
+import { createPiDurableAdapter } from "@kiji-kinetics/agent/actors/pi-durable-runtime";
 import {
   admitSteeringInput,
   readSteeringInput,
-} from "@purin-labs/agent/actors/harness-steering";
+} from "@kiji-kinetics/agent/actors/harness-steering";
 import type {
   EmbeddedHarnessConstructionInput,
   EmbeddedHarnessUserInput,
-} from "@purin-labs/agent/actors/embedded-harness";
-import { toHistoryContent } from "@purin-labs/agent/actors/pi-user-input";
-import type { UserMessage } from "@purin-labs/contracts";
+} from "@kiji-kinetics/agent/actors/embedded-harness";
+import { toHistoryContent } from "@kiji-kinetics/agent/actors/pi-user-input";
+import type { UserMessage } from "@kiji-kinetics/contracts";
 import { RecordingBoundary, sdkInput } from "./pi-sdk-support";
 import { openRouterText } from "./slack-journey-support";
 import { network } from "./network";

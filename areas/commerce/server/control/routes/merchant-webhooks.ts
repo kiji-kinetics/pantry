@@ -1,14 +1,14 @@
-import type { CommerceClientError } from "@purin-labs/commerce-client";
-import { authorizeMerchantRead } from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import type { CommerceClientError } from "@kiji-kinetics/commerce-client";
+import { authorizeMerchantRead } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import {
   WEBHOOK_PREVIOUS_SECRET_HOURS,
   isWebhookUrl,
   webhookTopicsSchema,
-} from "@purin-labs/control-api/portal/webhook-change";
-import type { Env } from "@purin-labs/kernel/env";
-import { hasExactKeys, isPositiveInteger } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api/portal/webhook-change";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { hasExactKeys, isPositiveInteger } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { Value } from "typebox/value";
 import {
   changeMerchantWebhook,

@@ -6,17 +6,17 @@ import {
   parseCommerceSnapshotRevision,
   parseSystemSchemaRevision,
   type CommerceEntityPlaneFetch,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   CommerceEntityRef,
   CommerceReadWatermark,
-} from "@purin-labs/commerce-contracts";
-import { CommerceEngineSource } from "@purin-labs/area-commerce/server/entity-plane/commerce-source";
+} from "@kiji-kinetics/commerce-contracts";
+import { CommerceEngineSource } from "@kiji-kinetics/area-commerce/server/entity-plane/commerce-source";
 import {
   buildCommerceGraphQueryPlanRequest,
   commerceGraphQueryProjection,
-} from "@purin-labs/area-commerce/server/entity-plane/planner";
-import { planCommerceGraphQuery } from "@purin-labs/area-commerce/server/commerce-wasm";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/planner";
+import { planCommerceGraphQuery } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
 
 describe("commerce entity-plane Commerce source", () => {
   it.each([

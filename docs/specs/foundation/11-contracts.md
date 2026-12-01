@@ -1,13 +1,13 @@
 # FND-11 — Contracts
 
-A contract in Purin Pantry is a TypeBox schema, the TypeScript type that comes from it
+A contract in Kiji Pantry is a TypeBox schema, the TypeScript type that comes from it
 and the parser that checks a value against it. TypeScript holds the source of each
 contract. The executor and the shop gateway read some contracts in Rust with their own
 code (see Open work). A schema is JSON Schema, so request bodies, stored records, Actor
 messages and agent tool inputs use one schema system. The schema kit
-`@purin-labs/contract-schema` gives the strict objects, the safe integers, the parsers
-and one refusal format. `@purin-labs/contracts` and `@purin-labs/control-api` hold the
-contracts of Pantry. `@purin-labs/commerce-contracts` holds the contracts of the
+`@kiji-kinetics/contract-schema` gives the strict objects, the safe integers, the parsers
+and one refusal format. `@kiji-kinetics/contracts` and `@kiji-kinetics/control-api` hold the
+contracts of Pantry. `@kiji-kinetics/commerce-contracts` holds the contracts of the
 commerce engine. The contract packages also hold the pure logic that belongs to their
 types, such as the Session reducer and the commerce query planner.
 
@@ -96,7 +96,7 @@ The helpers follow the Rust and serde rules that their comments name. For exampl
 - **Commerce integers.** A commerce integer value is a `bigint` in TypeScript.
   `commerceIntegerSchema` decodes a safe integer to a `bigint`, and the browser
   validators return each `kind: "integer"` value as a `bigint`.
-- **Text.** `@purin-labs/std` gives `utf8ByteLength`, `codePointCount`,
+- **Text.** `@kiji-kinetics/std` gives `utf8ByteLength`, `codePointCount`,
   `compareCodePoints`, `rustTrim` and `hasLoneSurrogate`. A size limit is a plain check
   with one of them after the schema check.
 - **Lone surrogates.** The message and attachment parsers refuse a string or an object
@@ -190,12 +190,12 @@ module.
 
 | Package                                                                                         | Module                 | Holds                                                                                                                                                        |
 | ----------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/contract-schema` (`@purin-labs/contract-schema`)                                      | `foundation/std`       | The schema kit                                                                                                                                               |
+| `packages/contract-schema` (`@kiji-kinetics/contract-schema`)                                   | `foundation/std`       | The schema kit                                                                                                                                               |
 | `packages/std`, `packages/type-utils`                                                           | `foundation/std`       | Text rules, SHA-256, canonical JSON; `Variant`, `VariantBy`, `StrictUnion`                                                                                   |
-| `packages/contracts` (`@purin-labs/contracts`)                                                  | `foundation/contracts` | Pantry contracts: Sessions, checkpoints, model routes, messages, attachments, access control, goals, Case and Connector records, envelopes, onboarding views |
-| `packages/control-api` (`@purin-labs/control-api`)                                              | `foundation/contracts` | The shapes of the control API and the Portal, the device gateway protocol and the surface protocol                                                           |
-| `packages/commerce-contracts` (`@purin-labs/commerce-contracts`)                                | `areas/commerce`       | Commerce contracts, record schemas (`src/records/`), state machines, plugins and query logic                                                                 |
-| `packages/commerce-client` (`@purin-labs/commerce-client`)                                      | `areas/commerce`       | The typed client of the commerce engine: the admin, storefront and entity-plane APIs                                                                         |
+| `packages/contracts` (`@kiji-kinetics/contracts`)                                               | `foundation/contracts` | Pantry contracts: Sessions, checkpoints, model routes, messages, attachments, access control, goals, Case and Connector records, envelopes, onboarding views |
+| `packages/control-api` (`@kiji-kinetics/control-api`)                                           | `foundation/contracts` | The shapes of the control API and the Portal, the device gateway protocol and the surface protocol                                                           |
+| `packages/commerce-contracts` (`@kiji-kinetics/commerce-contracts`)                             | `areas/commerce`       | Commerce contracts, record schemas (`src/records/`), state machines, plugins and query logic                                                                 |
+| `packages/commerce-client` (`@kiji-kinetics/commerce-client`)                                   | `areas/commerce`       | The typed client of the commerce engine: the admin, storefront and entity-plane APIs                                                                         |
 | `packages/commerce-control-api`, `cafe-control-api`, `kitchen-control-api`, `inbox-control-api` | The area               | The control API shapes of one area                                                                                                                           |
 
 Main files of `packages/contracts/src/`:
@@ -224,14 +224,14 @@ parsers. The three run TypeScript only.
 `foundation/agent/actors/pi-tool-arguments.ts` holds the tool argument check.
 `packages/contracts/src/boundary.ts` reads plain request fields.
 
-| Check                                             | Command                                                            | Where it runs                                                                |
-| ------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Types of each package                             | `pnpm check:packages`                                              | CI                                                                           |
-| Machines and plugins                              | `pnpm --filter @purin-labs/commerce-contracts commerce-data:check` | CI                                                                           |
-| Executor wire files are current                   | `pnpm --filter @purin-labs/contracts executor:check`               | In `media:build`, before the Platform type check, the E2E suite and a deploy |
-| Media Wasm build                                  | `pnpm --filter @purin-labs/platform contracts:media`               | The same places                                                              |
-| Unicode tables are current and pass the NFKC test | `pnpm --filter @purin-labs/commerce-contracts unicode:check`       | CI (`commerce-components.yml`)                                               |
-| Machines against the commerce spec and the alarms | `pnpm lint:commerce-spec`, `pnpm lint:state-machines`              | `pnpm lint`                                                                  |
+| Check                                             | Command                                                               | Where it runs                                                                |
+| ------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Types of each package                             | `pnpm check:packages`                                                 | CI                                                                           |
+| Machines and plugins                              | `pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check` | CI                                                                           |
+| Executor wire files are current                   | `pnpm --filter @kiji-kinetics/contracts executor:check`               | In `media:build`, before the Platform type check, the E2E suite and a deploy |
+| Media Wasm build                                  | `pnpm --filter @kiji-kinetics/platform contracts:media`               | The same places                                                              |
+| Unicode tables are current and pass the NFKC test | `pnpm --filter @kiji-kinetics/commerce-contracts unicode:check`       | CI (`commerce-components.yml`)                                               |
+| Machines against the commerce spec and the alarms | `pnpm lint:commerce-spec`, `pnpm lint:state-machines`                 | `pnpm lint`                                                                  |
 
 ## Rules and limits
 
@@ -248,7 +248,7 @@ Rules for a contract writer:
 - Do not use `Compile`. Do not write a second schema for a value that has a contract.
 - If a digest covers a record, write an encoder that fixes the field order.
 - Do not use a bare `maxLength` as a size limit. Wrap the string schema in `textLimit`,
-  or check the size with a `@purin-labs/std` helper. `pnpm lint:text-limits` refuses a
+  or check the size with a `@kiji-kinetics/std` helper. `pnpm lint:text-limits` refuses a
   string schema with a bare `maxLength`; its ratchet file
   (`scripts/text-limits-ratchet.json`) lists no file.
 

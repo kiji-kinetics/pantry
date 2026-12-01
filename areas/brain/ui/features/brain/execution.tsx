@@ -18,17 +18,17 @@ import type {
   CaseExecutionLimitation,
   CaseExecutionNode,
   CaseExecutionNodeDetail,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
-import { formatAbsoluteTime } from "@purin-labs/ui/formatting";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 import {
   EmptyState,
   Notice,
   PageSkeleton,
   RecoverableError,
   StatusChip,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   executionErrorMessage,
   readCaseExecution,
@@ -36,14 +36,14 @@ import {
   readExecutionCases,
   readExecutionNode,
   type BrainTransport,
-} from "@purin-labs/area-brain-contract/ui/features/brain/api";
-import { ViewSwitch } from "@purin-labs/ui/time-lanes-frame";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
+import { ViewSwitch } from "@kiji-kinetics/ui/time-lanes-frame";
 import {
   SideDrawer,
   usePeriod,
   useWiderWhenEmpty,
   type PeriodControl,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { CaseTimeline, type ActivityTimeline } from "./case-timeline";
 import { ExecutionCanvas } from "./execution-canvas";
 import {
@@ -63,7 +63,7 @@ import {
   titleNamesKind,
   type CaseExecution,
   type PlacedNode,
-} from "@purin-labs/area-brain-contract/ui/features/brain/execution-model";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 
 const CASE_VIEWS = [
   { view: "list", name: "List" },

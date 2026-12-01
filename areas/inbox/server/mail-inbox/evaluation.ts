@@ -1,33 +1,33 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import {
   parseMailClassifications,
   type MailClassification,
   type MailRule,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { resolveConnectorGmailAccess } from "../actors/connector-email-evaluation";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { TypeSafeCredential } from "@purin-labs/agent/typesafe/credential";
+} from "@kiji-kinetics/kernel/ids";
+import type { TypeSafeCredential } from "@kiji-kinetics/agent/typesafe/credential";
 import {
   releaseTypeSafeEvaluation,
   reserveTypeSafeEvaluation,
   settleTypeSafeEvaluation,
   type TypeSafeUsageAuthority,
-} from "@purin-labs/agent/typesafe/evaluation-ledger";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import { mailInferenceEligible } from "@purin-labs/area-inbox-contract/server/mail-inference-eligibility";
+} from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import { mailInferenceEligible } from "@kiji-kinetics/area-inbox-contract/server/mail-inference-eligibility";
 import { JevMailRequest } from "./jev";
 import { mailClassificationEvidence } from "./evidence";
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type MailEvaluationInput = Readonly<{
   organisationId: OrganisationId;

@@ -6,13 +6,13 @@
 import {
   commerceTransition,
   type CommerceInvalidTransition,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseResolveCommerceUnplacedCaptureV1,
   parseCommerceUnplacedCaptureV1,
   type CommerceUnplacedCaptureV1,
   type CommerceUnplacedCapturesV1,
-} from "@purin-labs/commerce-contracts/records/api-unplaced-captures";
+} from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
 
 import type { CommerceDatabase } from "../database.ts";
 

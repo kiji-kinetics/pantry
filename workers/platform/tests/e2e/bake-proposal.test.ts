@@ -9,9 +9,9 @@
 // or answer; every asserted outcome comes from product code.
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   buttonsOf,
   cardOf,

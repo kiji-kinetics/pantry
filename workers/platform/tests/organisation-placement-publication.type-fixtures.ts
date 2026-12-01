@@ -1,6 +1,6 @@
-import type { ActorRelocationId } from "@purin-labs/actor-runtime/actors/actor-relocation";
-import type { ActorRestoreId } from "@purin-labs/actor-runtime/actors/actor-restore";
-import type { OrganisationPlacementPublication } from "@purin-labs/tenancy/data/organisation-placement";
+import type { ActorRelocationId } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import type { ActorRestoreId } from "@kiji-kinetics/actor-runtime/actors/actor-restore";
+import type { OrganisationPlacementPublication } from "@kiji-kinetics/tenancy/data/organisation-placement";
 
 declare const relocationId: ActorRelocationId;
 declare const restoreId: ActorRestoreId;

@@ -1,6 +1,6 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import { prepareControlMutationReceipt } from "@purin-labs/tenancy/data/control-mutation";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { prepareControlMutationReceipt } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   API_KEY_SELECTION_PROVIDER,
   parseOrganisationInferenceSelection,
@@ -14,7 +14,7 @@ import {
   storeOrganisationModelCredential,
   type ModelApiKey,
   type ModelKeyProvider,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   activationModelRouteError,
   resolveOrganisationModelRouteForSelection,
@@ -23,16 +23,16 @@ import {
   admitControlMutation,
   controlMutationIdentity,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { assertNever, hasExactKeys } from "@purin-labs/std";
-import { readOnboardingRow } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/control/worker/http";
+import { assertNever, hasExactKeys } from "@kiji-kinetics/std";
+import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export async function handleOrganisationInference(
   request: Request,

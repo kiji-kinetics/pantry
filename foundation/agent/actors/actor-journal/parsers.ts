@@ -2,26 +2,26 @@ import {
   admittedCodeModeExecutionRecord,
   encodeCodeModeExecutionRecord,
 } from "../code-mode-execution-record";
-import { parseFlowSource } from "@purin-labs/authority/policy/information-flow/oac";
-import { parseProjectSnapshot, type ProjectSnapshot } from "@purin-labs/control-api";
+import { parseFlowSource } from "@kiji-kinetics/authority/policy/information-flow/oac";
+import { parseProjectSnapshot, type ProjectSnapshot } from "@kiji-kinetics/control-api";
 import type {
   AcceptedInputRef,
   EventEnvelope,
   SessionTransition,
-} from "@purin-labs/contracts";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { readCanonicalSessionProjection } from "../agent-session-canonical";
 import {
   canonicalFlowLabel,
   FlowLabel,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import {
   memoryObservationRecordId,
   type ContextBundle,
 } from "../../context/assembly";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { hasExactKeys, isNonEmptyString, isRecord } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { hasExactKeys, isNonEmptyString, isRecord } from "@kiji-kinetics/std";
 import type {
   AcceptedActorCommand,
   AcceptedInputLookup,

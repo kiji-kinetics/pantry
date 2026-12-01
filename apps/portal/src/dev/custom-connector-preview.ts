@@ -4,8 +4,8 @@ import type {
   CustomConnectorRevisionView,
   CustomConnectorSetupAttempt,
   CustomConnectorSummary,
-} from "@purin-labs/control-api/portal/custom-connectors";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api/portal/custom-connectors";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * A stand-in for the custom connector routes, so the real drawer can be used

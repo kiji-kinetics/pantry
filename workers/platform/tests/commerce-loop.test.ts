@@ -10,7 +10,7 @@ import {
   proposeAction,
   requestActionApproval,
   signAction,
-} from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   applyCommerceDelivery as applyCommerceDeliveryWithAuthority,
   createCommerceProjectionSchema,
@@ -18,22 +18,22 @@ import {
   readCurrentCommerceProjection,
   validateCommerceSystemProjections,
   type ApplyCommerceDeliveryInput,
-} from "@purin-labs/area-commerce/server/actors/commerce-projection";
-import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@purin-labs/area-commerce/server/commerce-lab/lab-metadata";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
+import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
 import {
   createCommerceLabScenarioRun,
   parseCommerceLabIdempotencyKey,
-} from "@purin-labs/area-commerce/server/commerce-lab/scenarios";
+} from "@kiji-kinetics/area-commerce/server/commerce-lab/scenarios";
 import {
   buildCommerceActionDraft,
   buildCommerceLabDelivery,
-} from "@purin-labs/area-commerce/server/action-model";
-import { normalizeLabCommerceDelivery } from "@purin-labs/area-commerce/server/commerce-wasm";
-import { parseCommerceSystemRevision } from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/area-commerce/server/action-model";
+import { normalizeLabCommerceDelivery } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
+import { parseCommerceSystemRevision } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   parseApprovalProofDigest,
   type ApprovalEvidence,
-} from "@purin-labs/authority/approval-authentication";
+} from "@kiji-kinetics/authority/approval-authentication";
 import {
   parseCaseId,
   parseControlSessionId,
@@ -41,7 +41,7 @@ import {
   parsePersonId,
   parseSessionId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import {
   fixtureFlowBinding,

@@ -1,13 +1,13 @@
 {
   // The standalone demo shop on Commerce (Plan 40B, decision 8), and the
   // QR order pages at `<MENU_HOST>/<shop name>/` (Plan 40B phase 2).
-  // Deploy with `pnpm --filter @purin-labs/storefront deploy:shop`, with
+  // Deploy with `pnpm --filter @kiji-kinetics/storefront deploy:shop`, with
   // VITE_SHOP_MERCHANT_ID set to the merchant of the shop.
   // Both addresses are custom domains, so Cloudflare makes their DNS records
   // and certificates; the release guard (`WORKER_DOMAINS` in
   // scripts/worker-environment.mjs) allows these two routes only.
   "$schema": "../../services/commerce/node_modules/wrangler/config-schema.json",
-  "name": "purin-shop",
+  "name": "kiji-shop",
   "account_id": "b381df26ac06e153a7aea0ea5189a23b",
   "main": "worker/index.ts",
   "compatibility_date": "2026-07-07",

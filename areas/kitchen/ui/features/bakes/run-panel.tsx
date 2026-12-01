@@ -6,7 +6,7 @@ import type {
   BakeRunTaskView,
   BakeRunView,
   BakeShadowMatch,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
 import {
   Button,
@@ -18,8 +18,8 @@ import {
   type TimeLanesSection,
   type TimeLanesTone,
   type TimeRange,
-} from "@purin-labs/ui/index";
-import { Select } from "@purin-labs/ui/select";
+} from "@kiji-kinetics/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
 import { actOnBakeRun, readBakeRun, refusalText } from "./requests";
 import { runStateWords } from "./run-words";
 import "./run-panel.css";
@@ -106,7 +106,7 @@ export function BakeRunPanel(
       </div>
       {shadow ? (
         <p className="bake-run-note">
-          Shadow mode: Purin Pantry sends nothing to the devices and changes no
+          Shadow mode: Kiji Pantry sends nothing to the devices and changes no
           stock. It matches each move of the cobots to the plan.
         </p>
       ) : null}

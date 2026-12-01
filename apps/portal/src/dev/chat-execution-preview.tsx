@@ -4,8 +4,8 @@ import type {
   CaseExecutionNodeDetail,
   CaseExecutionPage,
   OpenCaseExecutionNode,
-} from "@purin-labs/control-api";
-import type { ChatWork, ChatTimelineView } from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/control-api";
+import type { ChatWork, ChatTimelineView } from "@kiji-kinetics/control-api/portal/chat";
 
 let pageReads = 0;
 let revoked = false;

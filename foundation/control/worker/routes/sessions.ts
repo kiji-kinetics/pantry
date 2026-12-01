@@ -1,18 +1,18 @@
-import type { UserId } from "@purin-labs/control-api";
-import type { GlobalQuerySource } from "@purin-labs/tenancy/data/query-source";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import type { UserId } from "@kiji-kinetics/control-api";
+import type { GlobalQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   APPROVAL_STEP_UP_MAX_AGE_MS,
   digestApprovalAction,
   isCommerceActionNonce,
   type ApprovalActionBinding,
-} from "@purin-labs/authority/approval-authentication";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/authority/approval-authentication";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   beginGoogleOidc,
   completeGoogleOidc,
   issueGoogleApprovalGrant,
-} from "@purin-labs/control/worker/oidc";
+} from "@kiji-kinetics/control/worker/oidc";
 import {
   issueControlSession,
   listEligibleControlMemberships,
@@ -23,9 +23,9 @@ import {
   upsertUser,
   validateControlCsrf,
   type ActiveControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import { requirePublicOrigin } from "@purin-labs/kernel/public-origin";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import {
   APPROVAL_GRANT_COOKIE,
   CSRF_COOKIE,
@@ -35,14 +35,14 @@ import {
   authorizeOrganisationRequest,
   controlSessionError,
   parseCookies,
-} from "@purin-labs/control/worker/authorization";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
+} from "@kiji-kinetics/control/worker/authorization";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import {
   controlError,
   controlHeaders,
   controlJson,
-} from "@purin-labs/control/worker/http";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { assertNever } from "@kiji-kinetics/std";
 
 const OIDC_STATE_COOKIE = "pantry_oidc_state";
 // A session lasts seven days from its last use and thirty from its sign-in.

@@ -1,38 +1,38 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { describe, expect, it } from "vitest";
 
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   createConnectedIntegration,
   setIntegrationAccountLifecycle,
   type ConnectedIntegrationSeed,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import type {
   OrganisationActivatePolicyInput,
   OrganisationPolicyActivation,
-} from "@purin-labs/authority/actors/organisation/policy-types";
+} from "@kiji-kinetics/authority/actors/organisation/policy-types";
 import type {
   ProviderConnectionId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   writeStripeReadCredentialRef,
   type OrganisationPolicySnapshot,
-} from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy-snapshot";
 import {
   activateProviderCredentialCutover,
   reconcileInterruptedProviderCredentialCutovers,
-} from "@purin-labs/area-integrations-contract/server/credential-cutover";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/area-integrations-contract/server/credential-cutover";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   storeVaultSecret,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import { testRoot } from "./secrets-store";

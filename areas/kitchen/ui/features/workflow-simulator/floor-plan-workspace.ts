@@ -1,13 +1,13 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   restoreVitrineDemandSnapshot,
   subscribeVitrineDemandHistory,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
   BAKERY_FLOOR_PLANS,
   BAKERY_FLOOR_PLAN_ORDER,
   type BakeryFloorPlanId,
-} from "@purin-labs/production-simulation/floor/bakery-room";
+} from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   APPLIANCE_FOOTPRINTS,
   DEFAULT_ROOM_APPLIANCE_LAYOUTS,
@@ -15,14 +15,14 @@ import {
   isApplianceId,
   type ApplianceId,
   type AppliancePose,
-} from "@purin-labs/production-simulation/floor/appliance-catalogue";
-import { getApplianceBox, type Box2D } from "@purin-labs/production-simulation/floor/collisions";
+} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
+import { getApplianceBox, type Box2D } from "@kiji-kinetics/production-simulation/floor/collisions";
 import {
   findFloorPlanOpening,
   maxUnobstructedDoorProgress,
   openingId,
   type FloorPlanOpening,
-} from "@purin-labs/production-simulation/floor/openings";
+} from "@kiji-kinetics/production-simulation/floor/openings";
 import {
   SimulatorHistoryStore,
   useSimulatorHistoryStore,

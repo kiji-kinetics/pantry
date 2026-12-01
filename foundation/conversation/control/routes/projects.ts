@@ -4,10 +4,10 @@ import {
   parseCaseProjectCommand,
   parseProjectCommand,
   projectReferenceIdentity,
-} from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseCaseId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseCaseId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   listProjectCases,
   moveCase,
@@ -19,12 +19,12 @@ import {
   observeProjectReference,
   searchProjectReferences,
 } from "../../projects/references";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 // Projects and the Cases filed in them, for every surface. A member's sidebar
 // ordering is the chat directory's.

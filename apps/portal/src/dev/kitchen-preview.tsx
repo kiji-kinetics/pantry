@@ -1,15 +1,15 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
 import {
   BakesRoute,
   CostsPage,
   InventoryPage,
   InventoryProductionRequestsPage,
   RecipesPage,
-} from "@purin-labs/surface-portal/ui/page-code";
+} from "@kiji-kinetics/surface-portal/ui/page-code";
 import {
   bakeBoard,
   costsOverview,

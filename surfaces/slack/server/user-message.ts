@@ -2,16 +2,16 @@ import type {
   UserMessage,
   UserMessagePart,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   deriveUserMessageViews,
   type DerivedUserMessage,
   type MessageContractRejection,
-} from "@purin-labs/agent/messages/message-contract";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/agent/messages/message-contract";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { SlackAuthoredPart, SlackMessageEvent } from "./events";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * Assembles the canonical message for one Slack delivery.

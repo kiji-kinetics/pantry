@@ -6,15 +6,15 @@ import {
   ORGANISATION_ID,
   SLACK_ACTOR_USER_ID,
 } from "./slack-journey-support";
-import { issueControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { authorizeSessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
-import { createOperatorConfigurationDraft } from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
+import { issueControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { authorizeSessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import { createOperatorConfigurationDraft } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import {
   admitOperatorControlTurnFixture,
   requireOrganisationExecutionScope,
 } from "../organisation-execution-fixture";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 type Boundary = "origin" | "placement" | "release";
 type Probe = {

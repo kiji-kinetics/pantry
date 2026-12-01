@@ -1,10 +1,10 @@
-import { SLACK_BOT_NAME } from "@purin-labs/control-api";
+import { SLACK_BOT_NAME } from "@kiji-kinetics/control-api";
 import React from "react";
 
 import { identityServiceErrorMessage } from "./identity-copy";
-import { assertNever, isRecord } from "@purin-labs/std";
-import { readCookie } from "@purin-labs/control/portal/control-client";
-import { signInPath } from "@purin-labs/control/portal/control-paths";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { readCookie } from "@kiji-kinetics/control/portal/control-client";
+import { signInPath } from "@kiji-kinetics/control/portal/control-paths";
 
 type Invitation = {
   challengeId: string;
@@ -147,12 +147,12 @@ class IdentityLinkController extends React.Component<
     return (
       <PageFrame>
         <section className="identity-panel" aria-labelledby="identity-title">
-          <p className="brand">Purin Pantry</p>
+          <p className="brand">Kiji Pantry</p>
           <h1 id="identity-title" tabIndex={-1}>
             Connect your Slack account
           </h1>
           <p className="summary">
-            Sign in with the Google account you use for Purin Pantry, then
+            Sign in with the Google account you use for Kiji Pantry, then
             confirm the connection.
           </p>
           <dl className="invitation-facts">
@@ -217,7 +217,7 @@ function StatusPanel(props: {
 }): React.ReactNode {
   return (
     <section className="status-panel">
-      <p className="brand">Purin Pantry</p>
+      <p className="brand">Kiji Pantry</p>
       <h1 tabIndex={-1}>{props.title}</h1>
       <p>{props.detail}</p>
     </section>

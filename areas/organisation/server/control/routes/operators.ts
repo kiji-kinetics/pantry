@@ -1,7 +1,7 @@
-import { configuredOrganisationDatabases } from "@purin-labs/tenancy/organisation-execution-scope";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { configuredOrganisationDatabases } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   parseVaultRootRotationId,
   parseVaultRotationBatchLimit,
@@ -11,19 +11,19 @@ import {
   runVaultRootRotationStep,
   startVaultRootRotation,
   type VaultRootRotationError,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import type { ActivationMutation } from "../../data/activation";
-import { disableIntegrationAccount } from "@purin-labs/connections/data/integration-account";
-import { inboxServices } from "@purin-labs/area-inbox-contract/server/inbox-services";
+import { disableIntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
+import { inboxServices } from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
 import {
   hashOpaqueSecret,
   type ActiveControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   prepareControlMutationReceipt,
   prepareOnboardingAuditEvent,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   lookupOperatorOnboardingCases,
   readMerchantSupportDiagnostics,
@@ -38,40 +38,40 @@ import {
 import {
   cancelProviderAttempt,
   providerAttemptWire,
-} from "@purin-labs/connections/data/provider-attempt";
-import { archiveOrganisation } from "@purin-labs/tenancy/data/organisation-lifecycle";
+} from "@kiji-kinetics/connections/data/provider-attempt";
+import { archiveOrganisation } from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import {
   parseIntegrationAccountId,
   parseProviderConnectionAttemptId,
   parseOrganisationId,
   type IntegrationAccountId,
   type ProviderConnectionAttemptId,
-} from "@purin-labs/kernel/ids";
-import { holdOrganisationPolicyDistribution } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/kernel/ids";
+import { holdOrganisationPolicyDistribution } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   controlMutationIdentity,
   parseMutationBoundary,
   replayControlMutation,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authenticateControlMutation,
   authenticateControlRead,
   authorizeOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   activationErrorStatus,
   runtimeAdmissionStatus,
 } from "../onboarding-runtime";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isPositiveInteger } from "@purin-labs/std";
-import { readOnboardingRow } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
+import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import { operatorSupportAccessStatement } from "../../data/onboarding-support-audit";
 
 type OperatorOnboardingAction =

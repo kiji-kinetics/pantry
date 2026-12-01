@@ -1,4 +1,4 @@
-import type { OnboardingStepProjection } from "@purin-labs/contracts";
+import type { OnboardingStepProjection } from "@kiji-kinetics/contracts";
 import React from "react";
 import {
   Link,
@@ -14,20 +14,20 @@ import {
   workspacePageHeader,
   workspacePagePath,
   type PortalRoute,
-} from "@purin-labs/ui/route";
-import { signInPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/ui/route";
+import { signInPath } from "@kiji-kinetics/control/portal/control-paths";
 import { PortalFrame } from "./shell";
-import { ButtonLink, PantryMark } from "@purin-labs/ui/index";
+import { ButtonLink, PantryMark } from "@kiji-kinetics/ui/index";
 import {
   PageHeader,
   PageSkeleton,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import type {
   OrganisationListItem,
   WorkspaceSupportTools,
-} from "@purin-labs/area-organisation-contract/ui/pages/organisations";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import { formatLifecycle } from "./portal-projection";
 import {
   loadPortalOrganisations,
@@ -36,7 +36,7 @@ import {
 } from "./portal-reads";
 import { workspaceRouteSelection } from "./portal-routing";
 import { WorkspacePageHeading } from "./workspace-navigation";
-import type { Membership } from "@purin-labs/control-api/portal/portal-types";
+import type { Membership } from "@kiji-kinetics/control-api/portal/portal-types";
 import type { PortalOrganisation, PortalState } from "./portal-types";
 import "./portal-brand.css";
 import "./sign-in.css";
@@ -89,10 +89,10 @@ export function SignIn(): React.ReactNode {
   return (
     <main id="portal-content" className="signin-shell" tabIndex={-1}>
       <section className="signin-access" aria-labelledby="signin-title">
-        <div className="signin-brand" aria-label="Purin Pantry">
+        <div className="signin-brand" aria-label="Kiji Pantry">
           <PantryMark className="signin-brand-mark" />
           <div className="signin-brand-copy">
-            <strong>Purin Pantry</strong>
+            <strong>Kiji Pantry</strong>
             <span className="portal-brand-subtitle">
               Bakery operating system
             </span>
@@ -100,7 +100,7 @@ export function SignIn(): React.ReactNode {
         </div>
         <div className="signin-access-body">
           <h1 id="signin-title" tabIndex={-1}>
-            Sign in to Purin Pantry
+            Sign in to Kiji Pantry
           </h1>
           <p className="signin-intro">
             Open your workspace and continue operating.
@@ -224,7 +224,7 @@ export function PortalLoadFailure(props: {
   return (
     <main className="auth-status-shell">
       <section className="auth-status-panel">
-        <p className="brand">Purin Pantry</p>
+        <p className="brand">Kiji Pantry</p>
         <h1>Something went wrong</h1>
         <p>{props.message}</p>
         <div className="load-failure-actions">
@@ -275,7 +275,7 @@ export function renderRouteNotFound(
       ? "This organisation does not exist or your account no longer has access to it."
       : state.reason === "workspace"
         ? "This workspace does not exist or your account no longer has access to it."
-        : "This address does not match a page in Purin Pantry.";
+        : "This address does not match a page in Kiji Pantry.";
   const content = (
     <>
       <PageHeader title={title} description={description} />

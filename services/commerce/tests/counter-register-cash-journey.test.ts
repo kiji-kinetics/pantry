@@ -6,7 +6,7 @@
 import {
   commercePickupCode,
   type CommerceAdminClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import {
@@ -400,7 +400,7 @@ class RegisterCashDesk extends StaffDesk {
           },
           presentationPolicy: {
             locale: "ja-JP",
-            merchantDisplayName: "Purin Patisserie",
+            merchantDisplayName: "Kiji Patisserie",
             termsPolicyId: "terms_counter",
             privacyPolicyId: "privacy_counter",
             supportContact: "support@example.test",

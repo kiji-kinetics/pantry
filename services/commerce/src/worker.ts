@@ -35,12 +35,12 @@ import {
   checkoutFrameDocument,
   checkoutOriginRequest,
   komojuThemeStylesheet,
-} from "@purin-labs/checkout/frame-origin";
+} from "@kiji-kinetics/checkout/frame-origin";
 import {
   localAddressValidationProvider,
   ShippingAddressValidationService,
 } from "./shipping-address-validation.ts";
-import { errorMessage, isNormalizedText, isRecord } from "@purin-labs/std";
+import { errorMessage, isNormalizedText, isRecord } from "@kiji-kinetics/std";
 import {
   CloudflareEmailGateway,
   type CloudflareEmailBinding,
@@ -68,7 +68,7 @@ import { SquareApi } from "./payments/square/square-api.ts";
 import { SquareConnections } from "./payments/square/square-connection.ts";
 import { CustomerVault } from "./plugins/customers/index.ts";
 import { verifiedStripeNotification } from "./payments/stripe/stripe-webhooks.ts";
-import type { CommerceApiScope } from "@purin-labs/commerce-client";
+import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 import { R2ArchiveStore, type R2BucketLike } from "./archive.ts";
 import { R2MediaStore, type R2MediaBucket } from "./plugins/media/index.ts";
 import {
@@ -139,10 +139,10 @@ export type Env = Readonly<{
   /** The built script of the frame (`packages/checkout`, `build:frame`). */
   CHECKOUT_ASSETS?: Readonly<{ fetch(request: Request): Promise<Response> }>;
   /**
-   * Purin's own pages, which may embed the frame of every storefront:
+   * Kiji's own pages, which may embed the frame of every storefront:
    * origins with a space between them.
    */
-  PURIN_SITE_ORIGINS?: string;
+  KIJI_SITE_ORIGINS?: string;
   /** Cloudflare Email Service binding and sender for buyer email. */
   NOTIFICATION_EMAIL?: CloudflareEmailBinding;
   NOTIFICATION_FROM?: string;
@@ -577,7 +577,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
               (event, detail) => console.warn(event, detail),
             ),
           }),
-      firstPartyOrigins: (this.#env.PURIN_SITE_ORIGINS ?? "")
+      firstPartyOrigins: (this.#env.KIJI_SITE_ORIGINS ?? "")
         .split(" ")
         .filter((origin) => origin.length > 0),
       ...(this.#env.BUCKET === undefined

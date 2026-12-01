@@ -5,19 +5,19 @@ import type {
   CommerceSource,
   Fulfillment,
   Offer,
-} from "@purin-labs/commerce-contracts";
-import { DESCRIPTION_LIMIT } from "@purin-labs/product-description-crdt/limits";
+} from "@kiji-kinetics/commerce-contracts";
+import { DESCRIPTION_LIMIT } from "@kiji-kinetics/product-description-crdt/limits";
 
 import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "./commerce-lab/lab-metadata";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import type {
   CanonicalActionDraft,
   LedgerCanonicalAction,
-} from "@purin-labs/authority/actors/action-ledger";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   MERCHANT_PLUGIN_INSTALL_VERB,
   merchantPluginActionPath,
@@ -63,8 +63,8 @@ import {
   stockOperationExpectedRevision,
   stockOperationResourceId,
   stockOperationVerb,
-} from "@purin-labs/area-kitchen-contract/server/stock-action";
-import type { StockOperationAction } from "@purin-labs/area-commerce-contract/server/stock-operations";
+} from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
+import type { StockOperationAction } from "@kiji-kinetics/area-commerce-contract/server/stock-operations";
 import {
   CAFE_MENU_PUBLISH_VERB,
   cafeMenuActionPath,
@@ -77,14 +77,14 @@ import {
   parseChangeMenuPriceRequest,
   parseMenuPriceActionPath,
 } from "./menu-price-action";
-import { hashOpaqueSecret } from "@purin-labs/tenancy/data/control-plane";
-import type { UnversionedControlMutationBoundary } from "@purin-labs/tenancy/data/control-mutation";
+import { hashOpaqueSecret } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { UnversionedControlMutationBoundary } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   reconcileActionExecution,
   type ActionLedgerEntry,
   type ActionLedgerError,
-} from "@purin-labs/authority/actors/action-ledger";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
@@ -92,13 +92,13 @@ import {
   isRecord,
   positiveIntegerOrNull,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type {
   CommerceLabProviderReceipt,
   CommerceProviderReceipt,
-} from "@purin-labs/control-api";
-import { commerceProjectionRevision } from "@purin-labs/area-commerce-contract/server/commerce-provider";
-import type { CommerceProviderReceiptError } from "@purin-labs/area-commerce-contract/server/provider-receipts";
+} from "@kiji-kinetics/control-api";
+import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
+import type { CommerceProviderReceiptError } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
 import type {
   ChangeMenuPriceAction,
   CommerceActionError,
@@ -113,13 +113,13 @@ import type {
   ChangeCheckoutPaymentRoutesAction,
   ChangeSiteOriginsAction,
   ChangeWebhookSubscriptionAction,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 
 export type {
   CommerceActionPath,
   CommerceActionRequest,
   CommerceCancellationAuthority,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 
 export async function commerceActionMutationDigest(
   boundary: UnversionedControlMutationBoundary,

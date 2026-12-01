@@ -1,23 +1,23 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { authorizeConversation } from "@purin-labs/conversation/chat/conversation-access";
-import { storeSideCaseProposal } from "@purin-labs/conversation/chat/side-cases";
-import { signalChat } from "@purin-labs/conversation/chat/signals";
-import { readAdmittedChatInput } from "@purin-labs/conversation/chat/turn-access";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { validateLiveRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import { readSessionTurnFlowBinding } from "@purin-labs/agent/actors/agent-session-information-flow";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { authorizeConversation } from "@kiji-kinetics/conversation/chat/conversation-access";
+import { storeSideCaseProposal } from "@kiji-kinetics/conversation/chat/side-cases";
+import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
+import { readAdmittedChatInput } from "@kiji-kinetics/conversation/chat/turn-access";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import type {
   HarnessSideCaseProposalRequest,
   HarnessSideCaseProposalResult,
-} from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/agent-tools/catalog/types";
 import {
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import type { SlackThreadSideCase } from "@purin-labs/agent/actors/session/harness-source";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import type { SlackThreadSideCase } from "@kiji-kinetics/agent/actors/session/harness-source";
 
 /**
  * The agent's proposal of separate work as a side Case of this chat.
@@ -104,7 +104,7 @@ export async function proposeSideCaseForHarness(
       return {
         kind: "side_case_proposed",
         detail:
-          "Purin Pantry shows the person a card for this side Case in the chat. Tell them in one sentence what you proposed. Do not do that work in this turn.",
+          "Kiji Pantry shows the person a card for this side Case in the chat. Tell them in one sentence what you proposed. Do not do that work in this turn.",
       };
     case "limit_reached":
       return notProposed(

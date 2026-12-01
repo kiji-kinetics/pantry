@@ -1,18 +1,18 @@
 // The normalizers of the Shopify deliveries (Refactor 17, step A2.5). Each
 // one gives the normalizer of one Shopify payload to the delivery intake of
 // commerce, which checks the canonical delivery.
-import type { CanonicalCommerceDelivery } from "@purin-labs/commerce-contracts";
+import type { CanonicalCommerceDelivery } from "@kiji-kinetics/commerce-contracts";
 import {
   normalizeShopifyCatalog,
   normalizeShopifyInventory,
   normalizeShopifyOrder,
   normalizeShopifyResource,
-} from "@purin-labs/commerce-contracts/shopify-normalizer";
+} from "@kiji-kinetics/commerce-contracts/shopify-normalizer";
 import {
   commerceDeliveryIntake,
   type CommerceWasmError,
-} from "@purin-labs/area-commerce-contract/server/delivery-intake";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 export function normalizeShopifyCommerceOrderDelivery(
   input: unknown,

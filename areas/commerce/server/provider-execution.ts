@@ -1,30 +1,30 @@
-import { commerceSystemKindOfSource } from "@purin-labs/contracts";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { decideCurrentAuthorityFlowSink } from "@purin-labs/conversation/chat/information-flow";
-import type { CommerceProjection } from "@purin-labs/commerce-contracts";
+import { commerceSystemKindOfSource } from "@kiji-kinetics/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { decideCurrentAuthorityFlowSink } from "@kiji-kinetics/conversation/chat/information-flow";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
 import {
   buildCommerceLabDelivery,
   commerceActionExpectedRevision,
   parseCommerceActionPath,
 } from "./action-model";
-import type { CommerceActionPath } from "@purin-labs/area-commerce-contract/server/action-requests";
-import { commerceProjectionRevision } from "@purin-labs/area-commerce-contract/server/commerce-provider";
+import type { CommerceActionPath } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   admitCommerceCapability,
   type CommerceCapability,
 } from "./data/commerce-capability-activation";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import type {
   ActionLedgerEntry,
   ExecutingActionLedgerEntry,
   LedgerCanonicalAction,
-} from "@purin-labs/authority/actors/action-ledger";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   commerceProviderUnsupported,
   type CommerceEffectGatePermit,
@@ -33,17 +33,17 @@ import {
   type CommerceProviderOperation,
   type CommerceProviderReconcileInput,
   type CommerceProviderReconciliation,
-} from "@purin-labs/area-commerce-contract/server/commerce-provider";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   commerceProvider,
   commerceProviderOfPermit,
 } from "./commerce-providers";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertNever } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
-} from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   cancelOrderThroughCommerce,
   publishCatalogListingThroughCommerce,
@@ -57,21 +57,21 @@ import {
   reconcileCommerceProductDescriptionUpdate,
   reconcileCommerceOrderCancellation,
 } from "./provider";
-import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { ProviderCapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   flowBindingMatchesIdentity,
   FlowBinding,
   type FlowDecision,
-} from "@purin-labs/authority/policy/index";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/index";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import type {
   CommerceAdminClient,
   CommerceMutationErrorV1,
-} from "@purin-labs/commerce-client";
-import type { CommerceEngineProviderReceipt } from "@purin-labs/control-api";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceEngineProviderReceipt } from "@kiji-kinetics/control-api";
 import {
   merchantPluginInstallation,
   merchantPluginParts,
@@ -86,17 +86,17 @@ import { runCaptureResolution } from "./unplaced-capture-action";
 import { runCheckoutRoutesChange } from "./checkout-routes-action";
 import { runSiteOriginsChange } from "./site-origins-action";
 import { runWebhookChange } from "./webhook-subscription-action";
-import { stockOperationResourceId } from "@purin-labs/area-kitchen-contract/server/stock-action";
+import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
 import {
   executeStockOperation,
   reconcileStockOperation,
   type StockExecution,
-} from "@purin-labs/area-kitchen-contract/server/stock-action-execution";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { MenuBoardOrganisationActor } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/area-kitchen-contract/server/stock-action-execution";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 
 type ApprovedCommerceActionEntry = VariantBy<
   ActionLedgerEntry,

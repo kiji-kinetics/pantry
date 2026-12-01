@@ -1,12 +1,12 @@
 import React from "react";
-import type { CaseTimelineCase, ScheduleRunsDay } from "@purin-labs/control-api";
+import type { CaseTimelineCase, ScheduleRunsDay } from "@kiji-kinetics/control-api";
 
 import {
   parseAgentOperationsResponse,
   type AgentOperationsSnapshot,
   type AgentOperationsTransport,
   type ScheduleBinding,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import { scheduleTriggerLabel } from "../../pages/agent-console";
 import {
   nowIn,
@@ -15,12 +15,12 @@ import {
   usePeriod,
   usePeriodRead,
   type TimePeriod,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import {
   executionErrorMessage,
   readScheduleRuns,
   type BrainTransport,
-} from "@purin-labs/area-brain-contract/ui/features/brain/api";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 import {
   ScheduleLanes,
   type ScheduledAgent,

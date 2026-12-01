@@ -6,17 +6,17 @@ import {
   installSlackActorFixture,
   ORGANISATION_ID,
 } from "./slack-journey-support";
-import { issueControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import { readControlMutationReplay } from "@purin-labs/tenancy/data/control-mutation";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { issueControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { readControlMutationReplay } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   startActorRelocation,
   resumeActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 
 type DigestPause = {
   phase: "armed" | "paused" | "released";

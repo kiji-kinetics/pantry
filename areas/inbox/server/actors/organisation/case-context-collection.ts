@@ -1,22 +1,22 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { resolveCaseContextCollectionSelectionVerification } from "../../case-context-discovery/source";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import type { Env } from "@purin-labs/kernel/env";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   resolveVerifiedContactEndpoint,
   type VerifiedContactEndpoint,
 } from "../../data/contact-verification";
-import type { Result } from "@purin-labs/kernel/result";
-import { readCaseContextDiscoveryPolicy } from "@purin-labs/agent/case-context-discovery/evaluation-store";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import { resolveActiveConnectorActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { ConnectorResult } from "@purin-labs/conversation/actors/connector/types";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { readCaseContextDiscoveryPolicy } from "@kiji-kinetics/agent/case-context-discovery/evaluation-store";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { resolveActiveConnectorActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 import {
   decideCaseContextCollectionRelationship,
   listMemberCaseContextCollectionIdsForCase,
@@ -26,23 +26,23 @@ import {
   type CaseContextCollection,
   type CaseContextCollectionRelationship,
   type CaseContextCollectionScope,
-} from "@purin-labs/agent/case-context-discovery/relationships";
+} from "@kiji-kinetics/agent/case-context-discovery/relationships";
 import {
   readAgentMailboxBinding,
   readMailboxIngressPolicy,
 } from "../../data/email-mailbox";
-import { buildAgentMailboxAuthority } from "@purin-labs/authority/request-authority/index";
-import { createCurrentSourceFlowLabel } from "@purin-labs/authority/policy/information-flow/source-labels";
+import { buildAgentMailboxAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { createCurrentSourceFlowLabel } from "@kiji-kinetics/authority/policy/information-flow/source-labels";
 import type {
   OperationalCaseContextDiscoveryEvidence,
   OperationalCaseContextDiscoveryRequest,
   OperationalCaseContextDiscoverySourceRequest,
-} from "@purin-labs/agent/case-context-discovery/operational-evaluation";
-import { identifier } from "@purin-labs/agent/case-context-discovery/policy";
-import { assertNever, isRecord } from "@purin-labs/std";
-import type { CaseContextCollectionReviewCommand } from "@purin-labs/control-api";
-import type { PolicyCaseContextSourcePort } from "@purin-labs/agent/actors/organisation/organisation-policy";
-import { organisationPlacementConflict } from "@purin-labs/tenancy/actors/organisation/organisation-record";
+} from "@kiji-kinetics/agent/case-context-discovery/operational-evaluation";
+import { identifier } from "@kiji-kinetics/agent/case-context-discovery/policy";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import type { CaseContextCollectionReviewCommand } from "@kiji-kinetics/control-api";
+import type { PolicyCaseContextSourcePort } from "@kiji-kinetics/agent/actors/organisation/organisation-policy";
+import { organisationPlacementConflict } from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 
 function parseOperationalCaseContextDiscoverySourceRequest(
   raw: unknown,

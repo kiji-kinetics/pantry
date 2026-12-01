@@ -2,7 +2,7 @@ import {
   type CommerceBuyerCheckoutIdentityV1,
   normalizeCustomerEmail,
   type CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   type BuyerPickupCheckoutCommand,
   type BuyerShippingCheckoutCommand,

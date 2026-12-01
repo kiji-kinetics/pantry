@@ -2,7 +2,7 @@ import {
   JevRelationshipRequest,
   CASE_CONTEXT_DISCOVERY_JEV_MODEL,
   type JevComparison,
-} from "@purin-labs/agent/case-context-discovery/jev";
+} from "@kiji-kinetics/agent/case-context-discovery/jev";
 
 export async function evaluateFixtureJevRelationships(
   input: Readonly<{

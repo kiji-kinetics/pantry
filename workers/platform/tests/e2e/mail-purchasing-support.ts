@@ -4,11 +4,11 @@ import { expect } from "vitest";
 import type {
   OrganisationId,
   IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { parseCommerceGraphQuery } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/kernel/ids";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
 
 export async function seedPurchasingContext(
   organisationId: OrganisationId,

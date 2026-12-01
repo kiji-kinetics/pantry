@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { backoffDelay, errorMessage } from "@purin-labs/std";
-import type { TypeSafeAuthority } from "@purin-labs/authority/policy/information-flow/types";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { backoffDelay, errorMessage } from "@kiji-kinetics/std";
+import type { TypeSafeAuthority } from "@kiji-kinetics/authority/policy/information-flow/types";
 import type { TypeSafeCredential } from "./credential";
 import {
   readTypeSafeConnection,

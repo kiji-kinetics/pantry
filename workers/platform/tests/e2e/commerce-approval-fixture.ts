@@ -1,17 +1,17 @@
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
-import { encodeBase64Url } from "@purin-labs/std";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { encodeBase64Url } from "@kiji-kinetics/std";
 import {
   digestApprovalAction,
   type ApprovalActionBinding,
-} from "@purin-labs/authority/approval-authentication";
+} from "@kiji-kinetics/authority/approval-authentication";
 import {
   beginGoogleOidc,
   completeGoogleOidc,
   issueGoogleApprovalGrant,
   type GoogleOidcConfig,
-} from "@purin-labs/control/worker/oidc";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/control/worker/oidc";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
 
 export async function completeCommerceApprovalFixture(input: {
   readonly db: GlobalDatabase;

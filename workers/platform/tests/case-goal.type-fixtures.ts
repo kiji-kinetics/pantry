@@ -1,17 +1,17 @@
-import type { TransientModelTurnError } from "@purin-labs/agent/actors/session/types";
-import type { GoalUsageAuthority } from "@purin-labs/agent/actors/session-goal-usage";
-import type { GoalExecutionRequest } from "@purin-labs/agent/actors/case-goals";
+import type { TransientModelTurnError } from "@kiji-kinetics/agent/actors/session/types";
+import type { GoalUsageAuthority } from "@kiji-kinetics/agent/actors/session-goal-usage";
+import type { GoalExecutionRequest } from "@kiji-kinetics/agent/actors/case-goals";
 import type {
   GoalModelCallControl,
   GoalModelStop,
-} from "@purin-labs/agent/actors/goal-model-calls";
+} from "@kiji-kinetics/agent/actors/goal-model-calls";
 import type {
   HarnessTurnLease,
   CaseGoalCommand,
   CaseGoalOperationOutcome,
   CaseGoalSnapshot,
   CaseGoalState,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 // @ts-expect-error A pause command cannot also change its budget.
 const mixedCommand: CaseGoalCommand = { kind: "pause", tokenBudget: 100 };

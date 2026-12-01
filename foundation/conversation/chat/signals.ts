@@ -3,15 +3,15 @@ import {
   type ChatSignal,
   type ConversationId,
   type UserId,
-} from "@purin-labs/control-api";
-import { errorMessage } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { errorMessage } from "@kiji-kinetics/std";
 import { waitUntil } from "cloudflare:workers";
 
-import { actorPhysicalName } from "@purin-labs/actor-runtime/actors/actor-registry";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { actorPhysicalName } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * Whom a chat signal reaches. The Organisation Actor sends a conversation's

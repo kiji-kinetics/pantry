@@ -1,7 +1,7 @@
 import { insertDefaultProject } from "./fixtures/default-project";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { createMigratedDatabase } from "./sqlite-d1";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
@@ -12,16 +12,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(createMocks);
 
-vi.mock("@purin-labs/agent/data/organisation-workspace", () => ({
+vi.mock("@kiji-kinetics/agent/data/organisation-workspace", () => ({
   ensureOrganisationDefaultWorkspace: mocks.ensureOrganisationDefaultWorkspace,
 }));
 
-vi.mock("@purin-labs/actor-runtime/actors/actor-router", () => ({
+vi.mock("@kiji-kinetics/actor-runtime/actors/actor-router", () => ({
   resolveActiveCaseActorAtPlacement: mocks.resolveActiveCaseActorAtPlacement,
 }));
 
-import { admitWhatsAppSupportCase } from "@purin-labs/area-inbox/server/actors/whatsapp-case-admission";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { admitWhatsAppSupportCase } from "@kiji-kinetics/area-inbox/server/actors/whatsapp-case-admission";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 
 const META_MESSAGE_ID =
   "wamid.HBgMNjE0MzM2NDE3NzAVAgARGBI3QjQ4RkZGQ0Q0QTQxRDgA==";

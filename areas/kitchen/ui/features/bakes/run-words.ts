@@ -1,4 +1,4 @@
-import type { BakeBoard } from "@purin-labs/kitchen-control-api";
+import type { BakeBoard } from "@kiji-kinetics/kitchen-control-api";
 
 /** The words for the state of a bake run, on the Bakes page and on Today. */
 type BakeRunFacts = Pick<BakeBoard["runs"][number], "state" | "mode">;

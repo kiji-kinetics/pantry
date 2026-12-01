@@ -2,11 +2,11 @@ import {
   MAX_ARTIFACTS,
   MAX_REFERENCED_BYTES,
   type Sha256Hex,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import {
   MAX_ENCODED_ARTIFACT_BYTES,
   RunArtifactFile,
-} from "@purin-labs/production-simulation/runs/run-artifact-file";
+} from "@kiji-kinetics/production-simulation/runs/run-artifact-file";
 import { releasePhysicsResultCache } from "./physics-result-directory";
 
 // The browser releases this lock when the page closes or crashes. A later page

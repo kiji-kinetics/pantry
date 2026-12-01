@@ -1,4 +1,4 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   ApiKeyInferenceSelectionKind,
   OrganisationInferenceSelection,

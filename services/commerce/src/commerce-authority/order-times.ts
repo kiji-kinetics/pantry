@@ -9,7 +9,7 @@ import {
   commercePickupCode,
   type CommerceOrderTimeV1,
   type CommerceOrderTimesV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 
 export type OrderTimesWindow = Readonly<{ start: string; end: string }>;

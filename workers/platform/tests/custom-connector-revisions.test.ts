@@ -16,9 +16,9 @@ import {
   validateCustomConnectorRevision,
   type CustomConnectorApprovalReview,
   type JsonObject,
-} from "@purin-labs/area-integrations/server/custom-connectors/index";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
 import { d1Database } from "./sqlite-d1";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { requireUserId, requireOrganisationId } from "./test-ids";
 
 const baselineSql = singleDatabaseSchema();

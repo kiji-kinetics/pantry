@@ -1,10 +1,10 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
 import {
   markCommerceLabOrganisation,
   requireCommerceLabOrganisationMarker,
-} from "@purin-labs/area-commerce/server/commerce-lab/lab-metadata";
+} from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
 import { createMigratedDatabase } from "../sqlite-d1";
 import { requireOrganisationId } from "../test-ids";
 

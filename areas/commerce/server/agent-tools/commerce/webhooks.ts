@@ -2,14 +2,17 @@
 // webhook subscriptions and the sites of each storefront, and proposes a
 // change of either. No tool reads or answers a webhook secret.
 import { Type, type Static } from "typebox";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { noArguments, stringEnum } from "@purin-labs/agent-tools/define-tool";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import {
+  noArguments,
+  stringEnum,
+} from "@kiji-kinetics/agent-tools/define-tool";
 import {
   WEBHOOK_PREVIOUS_SECRET_HOURS,
   webhookTopicsSchema,
-} from "@purin-labs/control-api/portal/webhook-change";
-import { textLimit } from "@purin-labs/contract-schema";
-import { COMMERCE_SITE_ORIGIN_LIMIT } from "@purin-labs/commerce-contracts/records/api-site-origins";
+} from "@kiji-kinetics/control-api/portal/webhook-change";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import { COMMERCE_SITE_ORIGIN_LIMIT } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import type { WebhookChangeRequest } from "../../webhook-subscription-action";
 import { COMMERCE_PROPOSAL, defineCommerceTool } from "./services";
 
@@ -114,7 +117,7 @@ export const siteOriginsRead = defineCommerceTool({
   name: "commerce_site_origins_read",
   description:
     "Read the sites that may show each storefront's checkout and send its buyers' requests, as an admin sees them on the Checkout page: for each storefront its storefrontId, the revision of the list and siteOrigins, the https origins. " +
-    "An empty list means that only Purin's own pages show the checkout. It needs a person with the admin role.",
+    "An empty list means that only Kiji's own pages show the checkout. It needs a person with the admin role.",
   input: noArguments(),
   decode: () => null,
   effect: "read",

@@ -1,11 +1,11 @@
-import type { MenuScreenSummary } from "@purin-labs/cafe-control-api";
-import type { CommerceStorefrontClient } from "@purin-labs/commerce-client";
-import type { TerminalCounterReadback } from "@purin-labs/control-api";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
+import type { MenuScreenSummary } from "@kiji-kinetics/cafe-control-api";
+import type { CommerceStorefrontClient } from "@kiji-kinetics/commerce-client";
+import type { TerminalCounterReadback } from "@kiji-kinetics/control-api";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
 import type {
   CounterRegisterDeps,
   CounterRegisterResult,

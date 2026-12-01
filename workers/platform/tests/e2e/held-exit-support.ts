@@ -3,20 +3,20 @@ import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   FlowLabel,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import type {
   FlowPolicyInput,
   FlowWriter,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import { accessControlPath, pendingDecisionsOf } from "./access-route-support";
 import { commerceClient, commerceHeaders } from "./commerce-support";
 import { ORGANISATION_ID } from "./slack-journey-support";

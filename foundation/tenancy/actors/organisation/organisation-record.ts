@@ -1,5 +1,5 @@
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationMetaRow, OrganisationStateError } from "./types";
 
 /** The Organisation record of this actor, or undefined before it is set. */

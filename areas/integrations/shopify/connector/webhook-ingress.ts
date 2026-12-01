@@ -1,20 +1,20 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import type { CanonicalCommerceDelivery } from "@purin-labs/commerce-contracts";
-import { listLiveProviderWebhookContexts } from "@purin-labs/connections/data/integration-account";
-import type { JsonObject } from "@purin-labs/kernel/http";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { CanonicalCommerceDelivery } from "@kiji-kinetics/commerce-contracts";
+import { listLiveProviderWebhookContexts } from "@kiji-kinetics/connections/data/integration-account";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   ShopifyCueEvent,
   ShopifyInventoryLevelUpdatedCueEvent,
   ShopifyOrderCreatedCueEvent,
-} from "@purin-labs/agent/cues/engine";
-import { resolveProviderWebhookCredential } from "@purin-labs/authority/credential-vault/index";
-import { decodeBase64, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/agent/cues/engine";
+import { resolveProviderWebhookCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import { decodeBase64, isRecord } from "@kiji-kinetics/std";
 import type {
   ShopifyCommerceCatalogEnvelope,
   ShopifyCommerceInventoryLevelEnvelope,

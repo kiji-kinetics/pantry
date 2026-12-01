@@ -1,6 +1,6 @@
-import { paddedStandardBase64 } from "@purin-labs/kernel/lenient-base64";
-import type { Result } from "@purin-labs/kernel/result";
-import { decodeBase64, isRecord, parseJsonOrNull } from "@purin-labs/std";
+import { paddedStandardBase64 } from "@kiji-kinetics/kernel/lenient-base64";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { decodeBase64, isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
 /**
  * Google Cloud Pub/Sub push authentication. Push requests carry a

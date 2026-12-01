@@ -1,18 +1,18 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   OrganisationAccess,
   OrganisationAdmissionAction,
   OrganisationUserAuthority,
-} from "@purin-labs/tenancy/organisation-access/access";
+} from "@kiji-kinetics/tenancy/organisation-access/access";
 import type {
   AuthorityPartition,
   AuthorityPartitionKey,
   RequestAuthority,
   Sha256Digest,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { listAccessGrants } from "../../data/access-grants";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   readCurrentOrganisationPolicySnapshot,
   type PinnedSessionPolicy,
@@ -21,7 +21,7 @@ import {
   parseStoredRequestAuthority,
   validateLiveRequestAuthority,
 } from "../../request-authority";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   encodeCapabilityKey,
   parseCapabilityKey,
@@ -41,8 +41,8 @@ import {
   isRecord,
   positiveIntegerOrNull,
   sha256Hex,
-} from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export const CONTEXT_CASE_READ_CAPABILITY = CAPABILITY_KEYS.contextCaseRead;
 export const CASE_CONTEXT_COLLECTION_METADATA_READ_CAPABILITY =
@@ -1067,7 +1067,7 @@ async function digestCanonical(value: unknown): Promise<Sha256Digest> {
 
 function parseMailboxReplyScope(
   raw: unknown,
-): import("@purin-labs/contracts").MailboxReplyScope | null {
+): import("@kiji-kinetics/contracts").MailboxReplyScope | null {
   if (raw === undefined) return { kind: "source_only" };
   if (!isRecord(raw)) return null;
   if (raw.kind === "source_only" && Object.keys(raw).length === 1)
@@ -1091,7 +1091,7 @@ function parseMailboxReplyScope(
 export async function bindMailboxCaseContextCollectionAuthority(
   authority: CompiledTurnAuthority,
   scope: Variant<
-    import("@purin-labs/contracts").MailboxReplyScope,
+    import("@kiji-kinetics/contracts").MailboxReplyScope,
     "case_context_collection_evidence"
   >,
 ): Promise<Result<CompiledTurnAuthority, TurnAuthorityCompileError>> {

@@ -1,27 +1,27 @@
-import { typeSafeMonth } from "@purin-labs/agent/typesafe/usage-store";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { typeSafeMonth } from "@kiji-kinetics/agent/typesafe/usage-store";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { fetchConnectorMail, type MailConnectorContext } from "./execution";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
 import type {
   MailOrganizationView,
   MailClassification,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   requireActiveOrganisationActor,
   requireActiveOrganisationActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { InboxOrganisationActor } from "../actors/organisation/organisation-inbox-rpc";
 import {
   resolveConnectorGmailAccess,
   establishConnectorEmailWatch,
 } from "../actors/connector-email-evaluation";
 import type { GmailHistoryMessage } from "../mail/gmail-adapter";
-import type { Env } from "@purin-labs/kernel/env";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import { mailInferenceEligible } from "@purin-labs/area-inbox-contract/server/mail-inference-eligibility";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import { mailInferenceEligible } from "@kiji-kinetics/area-inbox-contract/server/mail-inference-eligibility";
 import type { MailOrganizationHead, MailWork } from "./types";
 import {
   claimMailWork,

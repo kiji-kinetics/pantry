@@ -8,17 +8,17 @@
  */
 import React from "react";
 import { GitBranch, LoaderCircle } from "lucide-react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   ChatSideCaseState,
   ChatSideCaseView,
   ConversationId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type { ChatTimelineInsert } from "./activity";
-import type { ChatTimelineView } from "@purin-labs/control-api/portal/chat";
-import { sideCaseHereRequestId } from "@purin-labs/control-api";
+import type { ChatTimelineView } from "@kiji-kinetics/control-api/portal/chat";
+import { sideCaseHereRequestId } from "@kiji-kinetics/control-api";
 import type { SideCaseActions } from "./side-cases";
-import "@purin-labs/ui/draft-message-card.css";
+import "@kiji-kinetics/ui/draft-message-card.css";
 import "./side-case-card.css";
 
 type SideCaseContext = Readonly<{

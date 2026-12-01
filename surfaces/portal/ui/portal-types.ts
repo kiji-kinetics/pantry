@@ -1,16 +1,16 @@
-import type { ControlMembershipAvailability } from "@purin-labs/control-api";
-import type { FirstOperationalTask, OnboardingActivation, OnboardingNextAction, OnboardingProvider, OnboardingStepProjection } from "@purin-labs/contracts";
-import type { WorkspaceDetailPage } from "@purin-labs/ui/route";
+import type { ControlMembershipAvailability } from "@kiji-kinetics/control-api";
+import type { FirstOperationalTask, OnboardingActivation, OnboardingNextAction, OnboardingProvider, OnboardingStepProjection } from "@kiji-kinetics/contracts";
+import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
 import type { OrganisationChoice } from "./shell";
 import {
   MutationLedger,
   type OrganisationMutation,
-} from "@purin-labs/control/portal/mutation-state";
-import type { IntegrationAccount, ReadinessAssessment, SetupSelection } from "@purin-labs/control-api/portal/settings";
+} from "@kiji-kinetics/control/portal/mutation-state";
+import type { IntegrationAccount, ReadinessAssessment, SetupSelection } from "@kiji-kinetics/control-api/portal/settings";
 import type {
   CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import type { CommerceSystemView, Membership, OperatorOrganisationCase, OrganisationSummary, OrganisationWorkspace, SupportRole, User } from "@purin-labs/control-api/portal/portal-types";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { CommerceSystemView, Membership, OperatorOrganisationCase, OrganisationSummary, OrganisationWorkspace, SupportRole, User } from "@kiji-kinetics/control-api/portal/portal-types";
 
 export type Provider = Extract<
   OnboardingProvider,

@@ -5,11 +5,11 @@ import { requireOrganisationExecutionScope } from "./organisation-execution-fixt
 import { describe, expect, it } from "vitest";
 
 import { handleControlRequest } from "../src/control-router";
-import { issueControlSession, upsertUser } from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
-import { archiveOrganisation } from "@purin-labs/tenancy/data/organisation-lifecycle";
+import { issueControlSession, upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { archiveOrganisation } from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import type { SessionDO } from "../src/actors/agent-session";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,

@@ -1,14 +1,14 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   MAX_RUN_SNAPSHOT_BYTES,
   parseRunSnapshot,
   parseRunSnapshotSummary,
   type RunSnapshotSummary,
-} from "@purin-labs/bakery-model/bakery-run-snapshot";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { sha256Hex } from "@kiji-kinetics/std";
 import { bakeryRunSnapshotPrefix } from "./saved-runs";
-import type { AgentRunSaveVerification } from "@purin-labs/area-kitchen-contract/server/saved-bakery-runs";
+import type { AgentRunSaveVerification } from "@kiji-kinetics/area-kitchen-contract/server/saved-bakery-runs";
 
 type SavedAgentRunRow = Readonly<{
   effectId: string;

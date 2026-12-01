@@ -11,27 +11,27 @@ import type {
   CommerceReadWatermark,
   CustomCommerceEntityTypeId,
   SystemCommerceEntityKind,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceGraphQueryPlanRequest,
   parseEntityPlaneCapabilityMetadataResponse,
   parseCommerceSnapshotRevision,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { OrganisationDO } from "../src/actors/organisation";
 import {
   materializeCommerceRelationText,
   refreshCommerceRelationsForOwner,
-} from "@purin-labs/area-commerce/server/actors/commerce-query-schema";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-query-schema";
 import {
   buildCommerceGraphQueryPlanRequest,
   commerceGraphQueryProjection,
   planSafeCommerceQuery,
-} from "@purin-labs/area-commerce/server/entity-plane/planner";
-import { parseCommerceGraphQuery } from "@purin-labs/area-commerce/server/entity-plane/routes";
-import { planCommerceGraphQuery } from "@purin-labs/area-commerce/server/commerce-wasm";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/planner";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/area-commerce/server/entity-plane/routes";
+import { planCommerceGraphQuery } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import { requireIntegrationAccountId, requireOrganisationId } from "./test-ids";
 
 describe("OrganisationActor normalized commerce relation", () => {
@@ -597,11 +597,11 @@ function requiredPlannedRelationship(
   organisationId: ReturnType<typeof requireOrganisationId>,
   merchantId: string,
   query: Variant<
-    import("@purin-labs/commerce-contracts").CommerceGraphQuery,
+    import("@kiji-kinetics/commerce-contracts").CommerceGraphQuery,
     "relationship_traversal"
   >,
 ): {
-  plan: import("@purin-labs/commerce-contracts").CommerceQueryPlan;
+  plan: import("@kiji-kinetics/commerce-contracts").CommerceQueryPlan;
   planRequest: ReturnType<typeof parseCommerceGraphQueryPlanRequest>;
 } {
   const request = parseCommerceGraphQueryPlanRequest({

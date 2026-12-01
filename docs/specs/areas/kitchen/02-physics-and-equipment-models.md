@@ -1,6 +1,6 @@
 # KIT-02 — Physics and equipment models
 
-Kitchen in Purin Pantry simulates robot cells and bakery appliances with MuJoCo 4.0.0.
+Kitchen in Kiji Pantry simulates robot cells and bakery appliances with MuJoCo 4.0.0.
 One Rust engine, `crates/bakery-native`, holds the controllers and the MuJoCo state. It
 runs as a native binary for the Node journeys and as WebAssembly in one Web Worker of the
 Portal page. TypeScript plans the schedule of the run. Rust plans each arm path by

@@ -1,17 +1,17 @@
-import { DraftLeaveDialog } from "@purin-labs/collaboration/portal/draft-leave-dialog";
-import { Select } from "@purin-labs/ui/select";
-import { Button, SideDrawer } from "@purin-labs/ui/index";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
+import { Select } from "@kiji-kinetics/ui/select";
+import { Button, SideDrawer } from "@kiji-kinetics/ui/index";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 import React from "react";
 import {
   MENU_HOUR_DAYS,
   parseMenuHours,
   type MenuHourDay,
   type MenuHours,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { useBlocker, useLocation, useNavigate } from "react-router";
-import { pageAddress, pageLink } from "@purin-labs/ui/page-address";
-import { controlRead, controlRefusal, controlWrite } from "@purin-labs/control/portal/control-client";
+import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
+import { controlRead, controlRefusal, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import {
   MENU_ITEM_LIMIT,
   MENU_SECTION_LIMIT,
@@ -19,28 +19,28 @@ import {
   type MenuDraftSnapshot,
   type MenuItem,
   type MenuSection,
-} from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-draft-crdt";
 import {
   DraftMousePointers,
   DraftParticipants,
   type DraftPresenceView,
-} from "@purin-labs/collaboration/portal/draft-presence";
+} from "@kiji-kinetics/collaboration/portal/draft-presence";
 import { MenuDraftClient, type MenuDraftView } from "./menu-client";
 import { MenuBoardsPanel } from "../menu-boards/boards-panel";
 import { MenuScreensPanel } from "../menu-boards/screens-panel";
-import "@purin-labs/area-commerce-contract/ui/features/commerce/description-draft/styles.css";
+import "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/styles.css";
 import "./styles.css";
 import {
   assertNever,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   type MenuDraftReview,
   parseMenuReview,
   parseMenuSnapshot,
-} from "@purin-labs/cafe-control-api/portal/content-studio-menu";
+} from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
 
 type MenuReviewState =
   | Readonly<{ kind: "idle" }>

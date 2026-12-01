@@ -1,7 +1,7 @@
 import {
   machineTransition,
   type MachineTransitionResult,
-} from "@purin-labs/std/state-machine";
+} from "@kiji-kinetics/std/state-machine";
 import {
   conversationTimeline,
   normalizeConversationTimeline,

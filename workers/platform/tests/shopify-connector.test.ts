@@ -6,38 +6,38 @@ import { describe, expect, it } from "vitest";
 import type {
   CanonicalCommerceObservation,
   CommerceProjection,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   createCueQueueMessage,
   parseCueQueueMessage,
   parseCueSnapshot,
   renderCueProposal,
-} from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/agent/cues/engine";
 import {
   parseIntegrationAccountId,
   parseRequestId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseShopifyCommerceCatalogEnvelopeBody,
   parseShopifyCommerceInventoryLevelEnvelopeBody,
   parseShopifyCommerceProductDeletionBody,
   parseShopifyCommerceRefreshTarget,
   parseShopifyCueEvent,
-} from "@purin-labs/area-integrations/shopify/connector/webhook-ingress";
+} from "@kiji-kinetics/area-integrations/shopify/connector/webhook-ingress";
 import {
   fetchShopifyInitialCommerce,
   fetchShopifyOrderCommerceRefresh,
-} from "@purin-labs/area-integrations/shopify/connector/initial-sync";
-import { registerShopifyWebhooks } from "@purin-labs/area-integrations/shopify/connector/webhook-registration";
+} from "@kiji-kinetics/area-integrations/shopify/connector/initial-sync";
+import { registerShopifyWebhooks } from "@kiji-kinetics/area-integrations/shopify/connector/webhook-registration";
 import {
   normalizeShopifyCommerceCatalogDelivery,
   normalizeShopifyCommerceInventoryDelivery,
   normalizeShopifyCommerceOrderDelivery,
   normalizeShopifyCommerceResourceDelivery,
-} from "@purin-labs/area-integrations/shopify/delivery-normalizers";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations/shopify/delivery-normalizers";
+import { isRecord } from "@kiji-kinetics/std";
 
 type CapturedShopifyRequest = {
   url: string;

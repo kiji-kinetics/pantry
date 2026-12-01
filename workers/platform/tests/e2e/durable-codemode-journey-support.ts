@@ -3,20 +3,20 @@ import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import type { SessionDO } from "../../src/actors/agent-session";
-import { readImportedCanonicalSession } from "@purin-labs/agent/actors/agent-session-canonical";
-import { codeModePlatformGovernor } from "@purin-labs/agent/actors/code-mode-platform-governor-stub";
+import { readImportedCanonicalSession } from "@kiji-kinetics/agent/actors/agent-session-canonical";
+import { codeModePlatformGovernor } from "@kiji-kinetics/agent/actors/code-mode-platform-governor-stub";
 import {
   parseCodeModeExecutionRecord,
   type CodeModeExecutionRecord,
-} from "@purin-labs/agent/actors/code-mode-execution-record";
-import { CODE_MODE_PILOT_BUDGET } from "@purin-labs/agent/actors/code-mode-budget";
-import { classifyCodeModeRecovery } from "@purin-labs/agent/actors/code-mode-recovery";
+} from "@kiji-kinetics/agent/actors/code-mode-execution-record";
+import { CODE_MODE_PILOT_BUDGET } from "@kiji-kinetics/agent/actors/code-mode-budget";
+import { classifyCodeModeRecovery } from "@kiji-kinetics/agent/actors/code-mode-recovery";
 import { OrganisationDO } from "../../src/actors/organisation";
-import type { Env } from "@purin-labs/kernel/env";
-import { revokeAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { newRequestId } from "@purin-labs/kernel/ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { revokeAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { network } from "./network";
 import { installEffectAuthority } from "./pi-sdk-effect-support";
 import {

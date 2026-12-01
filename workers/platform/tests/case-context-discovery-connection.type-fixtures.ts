@@ -1,5 +1,5 @@
-import type { TypeSafeConnectionView } from "@purin-labs/agent/typesafe/connection";
-import type { EnabledCaseContextDiscoveryPolicy } from "@purin-labs/agent/case-context-discovery/policy";
+import type { TypeSafeConnectionView } from "@kiji-kinetics/agent/typesafe/connection";
+import type { EnabledCaseContextDiscoveryPolicy } from "@kiji-kinetics/agent/case-context-discovery/policy";
 
 const connected = {
   kind: "connected" as const,

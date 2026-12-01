@@ -1,18 +1,18 @@
-import { assertNever, isNonEmptyString } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import { readPlacementByEpoch } from "@purin-labs/tenancy/data/organisation-placement";
-import { selectOrganisationPlacementDatabase } from "@purin-labs/tenancy/organisation-execution-scope";
+import { assertNever, isNonEmptyString } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { readPlacementByEpoch } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import { selectOrganisationPlacementDatabase } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { dispatchRfcMessageId } from "../../mail-inbox/reply-target";
-import { readActivationExportSource } from "@purin-labs/actor-runtime/actors/actor-export";
+import { readActivationExportSource } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import {
   frozenRelocationReceiptGate,
   type RelocationReceiptError,
-} from "@purin-labs/actor-runtime/actors/actor-relocation-state";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation-state";
 import {
   rejectedRelocationMailReceipt as rejectedReceipt,
   type RelocationMailReceiptRequest,
-} from "@purin-labs/area-inbox-contract/server/relocation-mail-receipt";
+} from "@kiji-kinetics/area-inbox-contract/server/relocation-mail-receipt";
 import {
   latestEmailDraftOperation,
   readEmailRuntime,

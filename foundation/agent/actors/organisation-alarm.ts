@@ -5,14 +5,14 @@
 import {
   expireDueActionExecutions,
   readNextActionExecutionLeaseDeadline,
-} from "@purin-labs/authority/actors/action-ledger";
-import { readSocketSweepDueAt } from "@purin-labs/actor-runtime/actors/hibernatable-sockets";
-import type { AlarmReconciler } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import { readSocketSweepDueAt } from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
+import type { AlarmReconciler } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { readOrganisationMetaRow } from "@purin-labs/tenancy/actors/organisation/organisation-record";
+} from "@kiji-kinetics/kernel/ids";
+import { readOrganisationMetaRow } from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 import {
   expireCodeModeOrganisationReservations,
   readNextCodeModeOrganisationAlarmAt,

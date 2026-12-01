@@ -1,5 +1,5 @@
 {
-  "about": "Refactor 17, Stage B, decision D1 and the Shopify module (docs/refactor-17.md, \"The Shopify module\"): the files of the module areas/shopify join the workspace package @purin-labs/area-integrations in areas/integrations, in the one folder shopify/ that a person can delete later. scripts/refactor-17/move-module.mjs reads this plan. files: each file that scripts/layers.json gives the module, REMOVE.md with them, with its place in the target folder: a file keeps its sub-path below services/platform/src/shopify/ in shopify/. sourcePrefixes: where --sync-plan puts a file that the module gets later. package.existing true: the package exists; its manifest gets the export entry and the dependencies of this plan and keeps its tsconfig, its scripts and its line in scripts/layers.json. The module keeps its name and its rules: the layer check reads an area package under covers file by file, so the script gives areas/integrations/shopify/ a rule of its own for areas/shopify, and pnpm lint:layer-debts (shopify-rule) still counts each import of the module from outside it. A Shopify file that imports a public file of the area integrations by the package name keeps that import: the package names itself, as packages/collaboration does. The Worker tsconfigs include areas/integrations/shopify (the preparation commit \"Type checks: the Worker and the Portal programs read the surface packages and the Shopify folder\"), so each file stays in the program that checked it before the move. The package has no type check of its own. edits: text edits of the files that name a source folder and cannot read scripts/lib/source-roots.mjs; an edit is done when the file holds its replace text. keepForm: each file where an import stays on its line, because the wrap of Prettier would move a ratchet, with its reason. regenerate: the commands that write a generated file again.",
+  "about": "Refactor 17, Stage B, decision D1 and the Shopify module (docs/refactor-17.md, \"The Shopify module\"): the files of the module areas/shopify join the workspace package @kiji-kinetics/area-integrations in areas/integrations, in the one folder shopify/ that a person can delete later. scripts/refactor-17/move-module.mjs reads this plan. files: each file that scripts/layers.json gives the module, REMOVE.md with them, with its place in the target folder: a file keeps its sub-path below services/platform/src/shopify/ in shopify/. sourcePrefixes: where --sync-plan puts a file that the module gets later. package.existing true: the package exists; its manifest gets the export entry and the dependencies of this plan and keeps its tsconfig, its scripts and its line in scripts/layers.json. The module keeps its name and its rules: the layer check reads an area package under covers file by file, so the script gives areas/integrations/shopify/ a rule of its own for areas/shopify, and pnpm lint:layer-debts (shopify-rule) still counts each import of the module from outside it. A Shopify file that imports a public file of the area integrations by the package name keeps that import: the package names itself, as packages/collaboration does. The Worker tsconfigs include areas/integrations/shopify (the preparation commit \"Type checks: the Worker and the Portal programs read the surface packages and the Shopify folder\"), so each file stays in the program that checked it before the move. The package has no type check of its own. edits: text edits of the files that name a source folder and cannot read scripts/lib/source-roots.mjs; an edit is done when the file holds its replace text. keepForm: each file where an import stays on its line, because the wrap of Prettier would move a ratchet, with its reason. regenerate: the commands that write a generated file again.",
   "module": "areas/shopify",
   "target": "areas/integrations",
   "workspaceEntry": "areas/*",
@@ -32,7 +32,7 @@
     "services/platform/src/shopify/webhooks.ts": "shopify/webhooks.ts"
   },
   "package": {
-    "name": "@purin-labs/area-integrations",
+    "name": "@kiji-kinetics/area-integrations",
     "existing": true,
     "exports": {
       "./shopify/*": {
@@ -41,19 +41,19 @@
       }
     },
     "dependencies": {
-      "@purin-labs/actor-runtime": "workspace:*",
-      "@purin-labs/agent": "workspace:*",
-      "@purin-labs/area-commerce": "workspace:*",
-      "@purin-labs/authority": "workspace:*",
-      "@purin-labs/commerce-contracts": "workspace:*",
-      "@purin-labs/connections": "workspace:*",
-      "@purin-labs/contracts": "workspace:*",
-      "@purin-labs/control": "workspace:*",
-      "@purin-labs/control-api": "workspace:*",
-      "@purin-labs/kernel": "workspace:*",
-      "@purin-labs/std": "workspace:*",
-      "@purin-labs/tenancy": "workspace:*",
-      "@purin-labs/type-utils": "workspace:*"
+      "@kiji-kinetics/actor-runtime": "workspace:*",
+      "@kiji-kinetics/agent": "workspace:*",
+      "@kiji-kinetics/area-commerce": "workspace:*",
+      "@kiji-kinetics/authority": "workspace:*",
+      "@kiji-kinetics/commerce-contracts": "workspace:*",
+      "@kiji-kinetics/connections": "workspace:*",
+      "@kiji-kinetics/contracts": "workspace:*",
+      "@kiji-kinetics/control": "workspace:*",
+      "@kiji-kinetics/control-api": "workspace:*",
+      "@kiji-kinetics/kernel": "workspace:*",
+      "@kiji-kinetics/std": "workspace:*",
+      "@kiji-kinetics/tenancy": "workspace:*",
+      "@kiji-kinetics/type-utils": "workspace:*"
     },
     "devDependencies": [],
     "versionsFrom": "services/platform/package.json"

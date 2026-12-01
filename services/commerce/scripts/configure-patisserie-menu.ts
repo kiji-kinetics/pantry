@@ -10,7 +10,7 @@ import {
   CommerceStorefrontClient,
   configurePatisserieMenu,
   includeStorefrontTax,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { commerceTarget, isMainModule } from "./merchant-script.ts";
 
 type SetupArguments = Readonly<{

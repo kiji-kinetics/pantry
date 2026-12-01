@@ -11,43 +11,43 @@ import {
   reserveActor,
   reserveActorPair,
   type ActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import {
   actorStubForRegistryEntry,
   publishActorRegistryActivation,
   resolveActiveCaseSessionActorsAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   actorRelocationAdmission,
   actorPlacementDirectoryAdmits,
   resolveActorExecutionAdmission,
   type ActorPlacementAdmission,
-} from "@purin-labs/actor-runtime/actors/actor-placement-admission";
+} from "@kiji-kinetics/actor-runtime/actors/actor-placement-admission";
 import {
   startActorRelocation,
   resumeActorRelocation,
   ACTOR_RELOCATION_RETENTION_MS,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   startActorRestore,
   resumeActorRestore,
-} from "@purin-labs/actor-runtime/actors/actor-restore";
+} from "@kiji-kinetics/actor-runtime/actors/actor-restore";
 import {
   prepareActorRestoreManifest,
   parseActorRestoreManifest,
   canonicalActorRestoreManifestJson,
-} from "@purin-labs/actor-runtime/actors/actor-restore-manifest";
-import { CANONICAL_SESSION_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+} from "@kiji-kinetics/actor-runtime/actors/actor-restore-manifest";
+import { CANONICAL_SESSION_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import {
   CASE_ACTOR_SCHEMA_VERSION,
   CONNECTOR_ACTOR_SCHEMA_VERSION,
-} from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+} from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import {
   parseCaseId,
   parseConnectorId,
   parseSessionId,
-} from "@purin-labs/kernel/ids";
-import { readOrganisationPlacementMove } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/kernel/ids";
+import { readOrganisationPlacementMove } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   installDiscoveryActorFixture,
   ORGANISATION_ID,

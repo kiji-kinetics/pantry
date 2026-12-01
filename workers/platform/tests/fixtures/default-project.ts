@@ -1,11 +1,11 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { ProjectId } from "@purin-labs/control-api";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { readDefaultProjectId } from "@purin-labs/conversation/projects/case-project";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { ProjectId } from "@kiji-kinetics/control-api";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { readDefaultProjectId } from "@kiji-kinetics/conversation/projects/case-project";
 import {
   baseProjectId,
   prepareBaseProject,
-} from "@purin-labs/conversation/projects/default-project";
+} from "@kiji-kinetics/conversation/projects/default-project";
 
 // An Organisation the product provisions has a default Project. A fixture that
 // inserts the organisation row itself adds one here before admitting a Case.

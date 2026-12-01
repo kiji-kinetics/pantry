@@ -1,12 +1,12 @@
 import type { ClaudeConnectionState } from "./claude-connection";
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import {
   TypeSafeConnectionPanel,
   type TypeSafeConnectionState,
 } from "./typesafe-connection";
-import { workspacePagePath } from "@purin-labs/ui/route";
-import { PROVIDER_PRESENTATION } from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
+import { workspacePagePath } from "@kiji-kinetics/ui/route";
+import { PROVIDER_PRESENTATION } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import {
   onePasswordStatusLabel,
   type OnePasswordStatus,
@@ -44,8 +44,8 @@ import {
   renderShopifyCommerceChoice,
   whatsappConnectionActionState,
 } from "./settings-support";
-import type { IntegrationAccount } from "@purin-labs/control-api/portal/settings";
-import type { IntegrationsPageProps } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
+import type { IntegrationsPageProps } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import {
   FileStorageIntegrationPanel,
   IntegrationSetup,
@@ -228,7 +228,7 @@ function integrationEntries(
     },
     {
       id: "commerce",
-      label: "Purin Checkout",
+      label: "Kiji Checkout",
       description: "Your built-in products, stock and orders.",
       tile: "builtin_commerce",
       accounts: [],
@@ -267,7 +267,7 @@ function integrationEntries(
           {props.canManage && props.commerceSystem === null ? (
             <IntegrationSetup title="Choose a commerce system">
               <p className="notice-text">
-                Purin Checkout starts with a demo café and patisserie catalogue.
+                Kiji Checkout starts with a demo café and patisserie catalogue.
                 You can edit or replace its sample products and orders.
               </p>
               <div className="connection-actions">
@@ -278,7 +278,7 @@ function integrationEntries(
                     kind: "provision_commerce",
                   })}
                 >
-                  Set up Purin Checkout
+                  Set up Kiji Checkout
                 </Button>
                 {activeShopify.map(
                   renderShopifyCommerceChoice.bind(
@@ -414,7 +414,7 @@ function integrationEntries(
     },
     {
       // The shop's own KOMOJU account (Plan 98). It is not a Pantry
-      // integration account: Purin Checkout keeps its keys.
+      // integration account: Kiji Checkout keeps its keys.
       id: "komoju",
       label: "KOMOJU",
       description: "Take konbini, bank transfer and Japanese app payments.",
@@ -425,8 +425,7 @@ function integrationEntries(
       panel:
         props.commerceSystem?.kind !== "builtin_commerce" ? (
           <p className="field-hint">
-            KOMOJU takes payments for Purin Checkout. Set up Purin Checkout
-            first.
+            KOMOJU takes payments for Kiji Checkout. Set up Kiji Checkout first.
           </p>
         ) : props.canManage ? (
           <IntegrationSetup title={null}>

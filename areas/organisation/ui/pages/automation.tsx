@@ -14,22 +14,22 @@ import {
   type AgentOperationsSnapshot,
   type AgentOperationsTransport,
   type AgentRevisionTarget,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { commerceActionTitle, commerceActionStateLabel, formatCommerceActionAmount } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { commerceActionTitle, commerceActionStateLabel, formatCommerceActionAmount } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
 import {
   parseCommerceActionRecordResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import {
   parseTrackingBatchPreviewResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-operations";
-import type { CommerceOperationsTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-operations";
+import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-required-prompt";
-import type { ControlErrorKind } from "@purin-labs/control-api/portal/errors";
-import type { PageContent } from "@purin-labs/control/portal/page-content";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
+import type { ControlErrorKind } from "@kiji-kinetics/control-api/portal/errors";
+import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import {
   EmptyState,
   Notice,
@@ -38,7 +38,7 @@ import {
   WorkQueue,
   type WorkItemData,
   type WorkItemState,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   AgentsPage,
   AgentsPageHeading,
@@ -47,32 +47,32 @@ import {
   OperationalAreasSection,
   SkillsLibraryPage,
 } from "./agent-console";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import { useLocation, useNavigate } from "react-router";
-import { pageAddress, pageLink } from "@purin-labs/ui/page-address";
-import { OPERATIONS_SECTION_ID } from "@purin-labs/ui/route";
+import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
+import { OPERATIONS_SECTION_ID } from "@kiji-kinetics/ui/route";
 import { AgentSchedulesPanel } from "../features/agent-schedules/route";
-import type { BrainTransport } from "@purin-labs/area-brain-contract/ui/features/brain/api";
+import type { BrainTransport } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 import {
   runAsync,
   type AgentOperationMutationState,
   type AgentOperationRunner,
   type AgentOperationStep,
   type AgentOperationSubmitter,
-} from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import type { TrackingBatchPreview } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { TrackingBatchPreview } from "@kiji-kinetics/commerce-control-api";
 import type {
   MissingTrackingException,
   TrackingActionTarget,
-} from "@purin-labs/control-api";
-import type { PermissionRequired } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
+import type { PermissionRequired } from "@kiji-kinetics/control-api";
 export type {
   AgentOperationMutationState,
   AgentOperationRunner,
   AgentOperationSubmitter,
-} from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
 
 type AgentOperationsPage =
   | "operations"

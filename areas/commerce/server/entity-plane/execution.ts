@@ -1,10 +1,10 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { CommerceCommandAuthorityContext } from "@purin-labs/commerce-contracts/relationship-authority";
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { decideCurrentAuthorityFlowSink } from "@purin-labs/conversation/chat/information-flow";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { CommerceCommandAuthorityContext } from "@kiji-kinetics/commerce-contracts/relationship-authority";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { decideCurrentAuthorityFlowSink } from "@kiji-kinetics/conversation/chat/information-flow";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceAuthorityScope,
   CommerceCommandResult,
@@ -14,7 +14,7 @@ import type {
   CommerceEntityTypeId,
   CommerceMutationTarget,
   CommerceMutationReceiptV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   CommerceEntityPlaneClient,
   parseCommerceCommandId,
@@ -23,44 +23,44 @@ import {
   parseRelationshipRevision,
   parseCommerceTimestamp,
   parseCommerceSnapshotRevision,
-} from "@purin-labs/commerce-client";
-import type { CommerceEntityPlaneFetch } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceEntityPlaneFetch } from "@kiji-kinetics/commerce-client";
 
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   ActionLedgerEntry,
   ExecutingActionLedgerEntry,
-} from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import type {
   CaseResult,
   CommerceEntityPlaneCaseProposal,
-} from "@purin-labs/conversation/actors/case/types";
+} from "@kiji-kinetics/conversation/actors/case/types";
 import type { OrganisationCommerce } from "../actors/organisation/organisation-commerce";
 import {
   authorizeCapabilityUse,
   selectActiveGrants,
-} from "@purin-labs/authority/authorization/access-grants/index";
+} from "@kiji-kinetics/authority/authorization/access-grants/index";
 import { commerceCommandGrantMatchesTarget } from "./grant-authorities";
-import type { ProviderCapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   flowBindingMatchesIdentity,
   FlowBinding,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import {
   resolveCommerceMerchantBinding,
   type CommerceMerchantBinding,
-} from "@purin-labs/connections/data/commerce-merchant-binding";
+} from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import { assertCommerceEntityPlaneCommandAuthorityWithLexicon } from "../commerce-wasm";
 import {
   buildCommerceEntityPlaneEffect,
   commandFromCommerceEntityPlaneProposal,
 } from "./proposals";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 type EntityPlaneAction = ActionLedgerEntry;
 type ApprovedEntityPlaneAction = VariantBy<

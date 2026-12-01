@@ -2,8 +2,8 @@ import React from "react";
 
 import type {
   CommerceActionDetails,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The exact menu that goes live, by section, with what changes. */
 export function CafeMenuPublicationDetails(input: {

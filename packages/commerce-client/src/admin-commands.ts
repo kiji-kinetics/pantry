@@ -27,7 +27,7 @@ import {
   parseRecordCounterCashPaymentCommandRecord,
   parseResolveCheckoutPaymentCommandRecord,
   parseUpdateProductDescriptionCommandRecord,
-} from "@purin-labs/commerce-contracts/records/api-admin";
+} from "@kiji-kinetics/commerce-contracts/records/api-admin";
 
 import type {
   AdjustCommerceOfferPriceV1,

@@ -1,6 +1,6 @@
 import type { MaterialStorageHistoryView } from "./material-history.ts";
 import { readMaterialStorageHistory } from "./material-history-view.ts";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import * as d from "./document-values.ts";
 import { err, ok } from "./result.ts";
 import type { RunState } from "./state.ts";
@@ -28,7 +28,7 @@ import { readStorageHistory } from "./storage-history-view.ts";
 import type { StorageHistoryView } from "./storage-history.ts";
 import { readSchedulingHistory } from "./scheduling-history-document.ts";
 import type { SchedulingHistoryView } from "./scheduling-history.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** Inspection has no execution identity, status or command authority. */
 export type ObservationView = Readonly<{

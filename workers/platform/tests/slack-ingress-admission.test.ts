@@ -1,23 +1,23 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it, vi, type TestContext } from "vitest";
 
-import { parseVaultHandle, storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
+import { parseVaultHandle, storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
 import { testRoot } from "./secrets-store";
-import { CONNECTOR_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+import { CONNECTOR_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import type {
   ActorActivationRequest,
   ActorActivationResult,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { issueControlSession, upsertUser } from "@purin-labs/tenancy/data/control-plane";
-import { createOrganisationInstall } from "@purin-labs/tenancy/data/organisation";
-import { parseSlackAppId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { parseSlackEnvelope } from "@purin-labs/surface-slack/server/events";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { issueControlSession, upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
+import { parseSlackAppId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseSlackEnvelope } from "@kiji-kinetics/surface-slack/server/events";
 import {
   authorizeResolvedSlackCaseIngress,
   resolveSlackCaseIngressRoute,
-} from "@purin-labs/surface-slack/server/ingress-admission";
+} from "@kiji-kinetics/surface-slack/server/ingress-admission";
 import { activateActorFixture } from "./organisation-execution-fixture";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,

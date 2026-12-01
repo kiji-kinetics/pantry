@@ -44,7 +44,7 @@ def main() -> None:
     opened = False
     with (ARTIFACTS / "vite-merchant-settings.log").open("w") as log:
         vite = subprocess.Popen(
-            ["pnpm", "--filter", "@purin-labs/portal", "exec", "vite",
+            ["pnpm", "--filter", "@kiji-kinetics/portal", "exec", "vite",
              "--host", "127.0.0.1", "--port", "3199", "--strictPort"],
             cwd=ROOT, start_new_session=True, stdout=log, stderr=subprocess.STDOUT,
         )

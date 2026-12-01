@@ -3,7 +3,7 @@ import {
   isCounterRegisterPaymentMethod,
   type CounterRegisterPaymentMethod,
 } from "../counter-register.ts";
-import { exhaustiveList, hasExactKeys } from "@purin-labs/std";
+import { exhaustiveList, hasExactKeys } from "@kiji-kinetics/std";
 
 type CounterSaleManualTender = Readonly<{
   cashReceivedMinor: number | null;

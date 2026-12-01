@@ -7,7 +7,7 @@ import {
   type CommerceMarketV1,
   type CommerceMutationErrorV1,
   type CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { listVariants } from "../../commerce-persistence.ts";
 import { readStorefront } from "../../checkout-persistence.ts";

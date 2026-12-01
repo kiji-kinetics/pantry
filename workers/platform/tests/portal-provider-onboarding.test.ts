@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
+import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import {
   beginProviderAuthorizationWatch,
   beginProviderCompletionListener,
@@ -7,11 +7,11 @@ import {
   providerAuthorizationOutcome,
   providerConnectionState,
   // @ts-expect-error The portal build type-checks this JSX module.
-} from "@purin-labs/area-integrations/ui/features/integrations/settings-routes";
+} from "@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes";
 // @ts-expect-error The portal's JSX module is type-checked by its app-local build.
-import { providerAttemptFailureCopy } from "@purin-labs/area-integrations/ui/provider-onboarding";
+import { providerAttemptFailureCopy } from "@kiji-kinetics/area-integrations/ui/provider-onboarding";
 // @ts-expect-error The portal's JSX module is type-checked by its app-local build.
-import { whatsappAttemptFailureCopy } from "@purin-labs/area-integrations/ui/pages/whatsapp";
+import { whatsappAttemptFailureCopy } from "@kiji-kinetics/area-integrations/ui/pages/whatsapp";
 import {
   INTEGRATIONS_PAGE_PROPS,
   renderIntegrationsPage,
@@ -215,7 +215,7 @@ describe("file storage onboarding", () => {
       accounts: [DROPBOX_ACCOUNT],
     });
     expect(markup).toContain("Reconnect Dropbox");
-    expect(markup).toContain("Dropbox removed a permission Purin Pantry was given.");
+    expect(markup).toContain("Dropbox removed a permission Kiji Pantry was given.");
     expect(markup).not.toContain("oauth_scope_revoked");
     expect(markup).not.toContain("files.metadata.read");
     expect(markup).toContain("Read the folders and files you share.");
@@ -352,7 +352,7 @@ describe("WhatsApp onboarding", () => {
     expect(markup).toContain(
       "without sharing a Business Portfolio and WhatsApp Business Account",
     );
-    expect(markup).toContain("pending approval on the Purin side");
+    expect(markup).toContain("pending approval on the Kiji side");
     expect(markup).not.toContain("provider_asset_missing");
     expect(
       whatsappAttemptFailureCopy("provider_account_ineligible").summary,

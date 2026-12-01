@@ -2,35 +2,35 @@ import {
   armAlarmAfterFailedSteps,
   runAlarmSteps,
   runAlarmStepsTogether,
-} from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import {
   createWarmActorSlotSchema,
   eraseWarmActorSlots,
   type WarmActorSlot,
-} from "@purin-labs/actor-runtime/actors/warm-actor-slots";
-import type { ConnectorIdentity } from "@purin-labs/contracts";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/actor-runtime/actors/warm-actor-slots";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   actorExecutionAdmissionOpen,
   createActorExecutionBarrierSchema,
   isActorExecutionActive,
   settleActorExecution,
-} from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   createActorActivationSchema,
   admitActorRecovery,
-} from "@purin-labs/actor-runtime/actors/actor-activation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   createActorImportSchema,
   readActivationExportSource,
   type ActorExportError,
-} from "@purin-labs/actor-runtime/actors/actor-export";
+} from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import {
   createConnectorCaseWorkSchema,
   renewRunningConnectorCaseWorkLeases,
 } from "../connector-case-work";
-import type { Result } from "@purin-labs/kernel/result";
-import { PlacedActor } from "@purin-labs/actor-runtime/actors/lifecycle/placed-actor";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { PlacedActor } from "@kiji-kinetics/actor-runtime/actors/lifecycle/placed-actor";
 import { armConnectorAlarm } from "./alarm";
 import {
   acceptIngress,

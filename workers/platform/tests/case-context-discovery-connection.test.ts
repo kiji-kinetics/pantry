@@ -5,22 +5,22 @@ import {
   createTypeSafeConnectionSchema,
   mutateTypeSafeConnection,
   readTypeSafeConnection,
-} from "@purin-labs/agent/typesafe/connection";
-import { resolveTypeSafeCredential as resolveTypeSafeConnection } from "@purin-labs/agent/typesafe/authority";
+} from "@kiji-kinetics/agent/typesafe/connection";
+import { resolveTypeSafeCredential as resolveTypeSafeConnection } from "@kiji-kinetics/agent/typesafe/authority";
 import {
   createCaseContextDiscoveryEvaluationSchema,
   publishCaseContextDiscoveryPolicy,
   readCaseContextDiscoveryPolicy,
-} from "@purin-labs/agent/case-context-discovery/evaluation-store";
+} from "@kiji-kinetics/agent/case-context-discovery/evaluation-store";
 import {
   caseContextDiscoveryReadiness,
   parseCaseContextDiscoveryPolicy,
-} from "@purin-labs/agent/case-context-discovery/policy";
+} from "@kiji-kinetics/agent/case-context-discovery/policy";
 import { SqliteD1Database } from "./sqlite-d1";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { requireOrganisationId } from "./test-ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,

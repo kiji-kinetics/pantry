@@ -1,26 +1,26 @@
 import {
   organisationPath,
   organisationPathPair,
-} from "@purin-labs/control/worker/path-match";
-import { lifecycleFenceOf } from "@purin-labs/tenancy/data/organisation-lifecycle-moves";
-import { signalChat } from "@purin-labs/conversation/chat/signals";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { Env } from "@purin-labs/kernel/env";
-import { createOwnedOrganisation } from "@purin-labs/tenancy/organisation-access/creation";
+} from "@kiji-kinetics/control/worker/path-match";
+import { lifecycleFenceOf } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-moves";
+import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { createOwnedOrganisation } from "@kiji-kinetics/tenancy/organisation-access/creation";
 import {
   readOrganisationCreationRequest,
   readOrganisationName,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   acceptInvitation,
   issueInvitation,
   listPendingInvitations,
   revokeInvitation,
   type InvitationMutation,
-} from "@purin-labs/tenancy/organisation-access/invitations";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { commerceSystemReadiness } from "@purin-labs/area-commerce-contract/server/system-readiness";
+} from "@kiji-kinetics/tenancy/organisation-access/invitations";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { commerceSystemReadiness } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 import {
   ensureCurrentReadiness,
   ensureCurrentReadinessFromSignals,
@@ -42,25 +42,25 @@ import {
   parseOrganisationInvitationEmail,
   readActiveOrganisationMembership,
   revokeOrganisationMembership,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { StoredControlMutationReceipt } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { StoredControlMutationReceipt } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   archiveOrganisation,
   deleteArchivedOrganisation,
   renameOrganisation,
   restoreOrganisation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   activationModelRouteError,
   resolveOrganisationModelRoute,
-} from "@purin-labs/agent/models/route";
-import { holdOrganisationPolicyDistribution } from "@purin-labs/authority/policy-snapshot";
-import { providerServices } from "@purin-labs/area-integrations-contract/server/provider-services";
+} from "@kiji-kinetics/agent/models/route";
+import { holdOrganisationPolicyDistribution } from "@kiji-kinetics/authority/policy-snapshot";
+import { providerServices } from "@kiji-kinetics/area-integrations-contract/server/provider-services";
 import {
   admitUserMutation,
   controlMutationIdentity,
@@ -70,24 +70,24 @@ import {
   projectionResponse,
   replayControlMutation,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authenticateControlMutation,
   authenticateControlRead,
   authorizeOrganisationJsonPost,
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   readOrganisationHomeRegions,
   selectOrganisationHomePlacement,
-} from "@purin-labs/control/worker/home-region";
+} from "@kiji-kinetics/control/worker/home-region";
 import {
   readJsonRecord,
   controlError,
   controlHeaders,
   controlJson,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   activationErrorStatus,
   runtimeAdmissionStatus,
@@ -97,7 +97,7 @@ import {
   hasExactKeys,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export type OnboardingControlRoute =
   | Readonly<{ kind: "organisations" }>

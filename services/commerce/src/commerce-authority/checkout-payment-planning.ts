@@ -29,7 +29,7 @@ import {
   type PlaceCommerceDraftOrderOnTermsV1,
   type CommerceCompanyInvoiceV1,
   type CommercePaymentCaptureResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   commerceTransition,
   isOnlinePaymentBinding,
@@ -41,7 +41,7 @@ import {
   type CheckoutQuoteSnapshot,
   type CommercePaymentMethodV1,
   type InventoryAllocation,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "../database.ts";
 import { readPointOfSaleConfigurationForCheckout } from "../point-of-sale-configuration-persistence.ts";
@@ -73,8 +73,8 @@ import { storedValuePaymentId } from "../plugins/stored-value/index.ts";
 import { paymentDueSince } from "../payments/due-payments.ts";
 import type { ManualTender } from "../payments/manual-tender.ts";
 import { termsInvoice } from "../plugins/companies/index.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * Places a quoted online checkout that gift cards and store credit pay in

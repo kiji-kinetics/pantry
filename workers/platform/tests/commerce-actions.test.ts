@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { describe, expect, it } from "vitest";
-import type { CommerceProjection } from "@purin-labs/commerce-contracts";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
 import {
   buildCommerceActionDraft,
@@ -13,12 +13,12 @@ import {
   parseCommerceActionPath,
   parseCommerceEntityPlaneActionPath,
   parseCommerceActionRequest,
-} from "@purin-labs/area-commerce/server/action-model";
-import { parseCommerceProviderReceipt } from "@purin-labs/area-commerce-contract/server/provider-receipts";
+} from "@kiji-kinetics/area-commerce/server/action-model";
+import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
 import type {
   CommerceActionPath,
   CommerceCancellationAuthority,
-} from "@purin-labs/area-commerce/server/action-model";
+} from "@kiji-kinetics/area-commerce/server/action-model";
 import {
   beginActionExecution,
   createActionLedgerSchema,
@@ -26,12 +26,12 @@ import {
   requestActionApproval,
   signAction,
   type LedgerCanonicalAction,
-} from "@purin-labs/authority/actors/action-ledger";
-import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@purin-labs/area-commerce/server/commerce-lab/lab-metadata";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
 import {
   parseApprovalProofDigest,
   type ApprovalEvidence,
-} from "@purin-labs/authority/approval-authentication";
+} from "@kiji-kinetics/authority/approval-authentication";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import {
   parseCaseId,
@@ -40,15 +40,15 @@ import {
   parsePersonId,
   parseSessionId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { parseCommerceSystemRevision } from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { parseCommerceSystemRevision } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   fixtureFlowBinding,
   fixtureProviderActionAuthority,
 } from "./fixtures/plan25-turn";
-import type { Variant } from "@purin-labs/type-utils";
-import type { CommerceEngineProviderReceipt } from "@purin-labs/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CommerceEngineProviderReceipt } from "@kiji-kinetics/control-api";
 
 const ORGANISATION_ID = "organisation_commerce_actions";
 const OBSERVED_AT = "2026-08-04T00:00:00.000Z";

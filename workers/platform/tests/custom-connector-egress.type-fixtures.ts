@@ -1,8 +1,8 @@
 import type {
   CustomConnectorOperationRequest,
   CustomConnectorTransportRequest,
-} from "@purin-labs/area-integrations/server/custom-connectors/egress";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/egress";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 declare const organisationId: OrganisationId;
 declare const url: URL;

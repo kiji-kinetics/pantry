@@ -1,16 +1,16 @@
-import type { Settings } from "@purin-labs/bakery-model/bakery";
-import type { ProductionAssignment } from "@purin-labs/bakery-model/bakery-production-scenario";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
+import type { ProductionAssignment } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import {
   describe,
   humanResource,
   type Interval,
   type Run,
   type Wait,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
   buildFinancierHandoffRecovery,
   type FinancierHandoffRecoveryPreset,
-} from "@purin-labs/production-simulation/recipes/financier-bake/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import { defaultAssignments } from "./production-draft";
 
 export type BatchWaitSummary = Readonly<{

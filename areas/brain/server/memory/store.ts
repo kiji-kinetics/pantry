@@ -5,7 +5,7 @@ import {
   parseMemoryContent,
   parseMemoryRevisionState,
   parseMemoryRevisionView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   MemoryAuthor,
   MemoryCommandErrorCode,
@@ -14,29 +14,29 @@ import type {
   MemoryDecision,
   MemoryRevisionState,
   MemoryRevisionView,
-} from "@purin-labs/control-api";
-import type { CommerceEntityRef } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/control-api";
+import type { CommerceEntityRef } from "@kiji-kinetics/commerce-contracts";
 import {
   assertNever,
   canonicalJson,
   isPositiveInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import { parseEntityRef } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { parseEntityRef } from "@kiji-kinetics/commerce-client";
 
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import type { CountRow } from "@purin-labs/actor-runtime/actors/sql-rows";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import type { CountRow } from "@kiji-kinetics/actor-runtime/actors/sql-rows";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   acceptedByPersonFlowLabel,
   canonicalFlowLabel,
   digestCanonical,
   FlowLabel,
   joinFlowLabels,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 declare const memoryRevisionBrand: unique symbol;
 

@@ -1,5 +1,5 @@
-import { isUserId, isConversationId, parseConversationId, parseProjectId, type ConversationId, type Project, type ProjectId } from "@purin-labs/control-api";
-import type { ChatStreamRecord } from "@purin-labs/surface-portal/ui/features/chat/stream";
+import { isUserId, isConversationId, parseConversationId, parseProjectId, type ConversationId, type Project, type ProjectId } from "@kiji-kinetics/control-api";
+import type { ChatStreamRecord } from "@kiji-kinetics/surface-portal/ui/features/chat/stream";
 import {
   draftsPreviewEnabled,
   previewDraftPageData,
@@ -415,7 +415,7 @@ function permissionPauseScenario(): boolean {
   );
 }
 
-function permissionPauseWork(): import("@purin-labs/control-api/portal/chat").ChatWork {
+function permissionPauseWork(): import("@kiji-kinetics/control-api/portal/chat").ChatWork {
   return {
     kind: "awaiting_permission",
     requestId: "preview_request",
@@ -446,7 +446,7 @@ function failedStreamScenario(id: ConversationId | null): boolean {
 
 function previewFailedTurn(
   id: ConversationId | null,
-): import("@purin-labs/control-api/portal/chat").ChatTimelineView[] {
+): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
   if (!failedStreamScenario(id) || failedPreviewWork().kind !== "failed")
     return [];
   return [
@@ -461,7 +461,7 @@ function previewFailedTurn(
   ];
 }
 
-function failedPreviewWork(): import("@purin-labs/control-api/portal/chat").ChatWork {
+function failedPreviewWork(): import("@kiji-kinetics/control-api/portal/chat").ChatWork {
   if (previewFailureAt !== null && Date.now() >= previewFailureAt)
     return {
       kind: "failed",
@@ -553,7 +553,7 @@ function previewStreamDelta(text: string, index: number): ChatStreamRecord {
   return { kind: "assistant_text_delta", sequence: index + 1, text };
 }
 
-function previewStreamAnswer(): import("@purin-labs/control-api/portal/chat").ChatTimelineView[] {
+function previewStreamAnswer(): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
   if (!previewStreamComplete) return [];
   return [
     {
@@ -575,8 +575,8 @@ function previewDelay(): Promise<void> {
 function resolvePreviewDelay(resolve: () => void): void {
   window.setTimeout(resolve, 600);
 }
-import type { ChatPageData } from "@purin-labs/control-api/portal/chat";
-import type { ChatModelCapabilities, ChatToolView } from "@purin-labs/control-api";
+import type { ChatPageData } from "@kiji-kinetics/control-api/portal/chat";
+import type { ChatModelCapabilities, ChatToolView } from "@kiji-kinetics/control-api";
 const previewTool: ChatToolView = {
   toolCallId: "preview-documentation",
   action: "Read shipping documentation",
@@ -695,7 +695,7 @@ function recordFreshPreviewTurn(id: ConversationId, text: string, requestId: str
   sessionStorage.setItem("chat-preview-fresh", JSON.stringify(chats));
 }
 
-function freshPreviewTimeline(turns: readonly FreshPreviewTurn[]): import("@purin-labs/control-api/portal/chat").ChatTimelineView[] {
+function freshPreviewTimeline(turns: readonly FreshPreviewTurn[]): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
   return turns.flatMap((turn, index) => [
     {
       kind: "user" as const,
@@ -779,7 +779,7 @@ async function previewDraftSave(init: RequestInit): Promise<Response> {
   return Response.json({ draft: { revision: 1, draft, updatedAt: Date.now() } });
 }
 
-function previewRegeneratedAnswer(): import("@purin-labs/control-api/portal/chat").ChatTimelineView[] {
+function previewRegeneratedAnswer(): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
   const text = sessionStorage.getItem("chat-preview-regenerate");
   const requestId = sessionStorage.getItem("chat-preview-request-id");
   if (questionScenario() || text === null || requestId === null) return [];
@@ -838,7 +838,7 @@ async function previewQuestionSend(
   return previewFetch(url);
 }
 
-function previewQuestionAnswer(): import("@purin-labs/control-api/portal/chat").ChatTimelineView[] {
+function previewQuestionAnswer(): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
   const text = sessionStorage.getItem("chat-preview-question-answer");
   if (!questionScenario() || text === null) return [];
   return [
@@ -974,7 +974,7 @@ function chatPreviewResponse(
   });
 }
 function sidebarPreviewSummary<
-  T extends import("@purin-labs/control-api/portal/chat").ChatConversationSummary,
+  T extends import("@kiji-kinetics/control-api/portal/chat").ChatConversationSummary,
 >(summary: T): T {
   const working =
     summary.id.endsWith("0002") &&
@@ -989,7 +989,7 @@ function sidebarPreviewSummary<
 }
 
 function previewTimelineTransport(
-  event: import("@purin-labs/control-api/portal/chat").ChatTimelineView,
+  event: import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView,
 ) {
   return event.kind === "user"
     ? {
@@ -999,7 +999,7 @@ function previewTimelineTransport(
     : event;
 }
 
-function previewPendingInputTransport(input: import("@purin-labs/control-api/portal/chat").ChatPendingInput) {
+function previewPendingInputTransport(input: import("@kiji-kinetics/control-api/portal/chat").ChatPendingInput) {
   return { inputId: input.inputId, requestId: input.requestId, mode: input.mode, acceptedAt: input.acceptedAt, parts: [{ kind: "text", text: input.text }] };
 }
 

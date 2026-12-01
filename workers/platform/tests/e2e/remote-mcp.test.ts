@@ -2,15 +2,15 @@ import { decidePendingDecisionWith } from "../../src/control/pending-decision-pa
 import {
   handleCustomConnectorControlRoute,
   matchCustomConnectorControlRoute,
-} from "@purin-labs/area-integrations/server/control/routes/custom-connectors";
+} from "@kiji-kinetics/area-integrations/server/control/routes/custom-connectors";
 import { fixtureDatabase } from "./organisation-database";
 import { pendingDecisionsOf } from "./access-route-support";
 import { commerceHeaders } from "./commerce-support";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
-import { APPROVAL_GRANT_COOKIE } from "@purin-labs/control/worker/authorization";
-import { controlActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
+import { APPROVAL_GRANT_COOKIE } from "@kiji-kinetics/control/worker/authorization";
+import { controlActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { setTimeout as delay } from "node:timers/promises";
 import { env, exports } from "cloudflare:workers";
@@ -18,42 +18,42 @@ import { runInDurableObject, evictDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, vi, type TestContext } from "vitest";
 import { McpClient, StreamableHttpTransport } from "@earendil-works/pi-mcp";
-import { assertNever, isRecord, encodeBase64, sha256Hex } from "@purin-labs/std";
+import { assertNever, isRecord, encodeBase64, sha256Hex } from "@kiji-kinetics/std";
 import type {
   AuthorityPartition,
   AuthorizedHarnessToolResult,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   authorizeCapabilityUse,
   compileTurnAuthority,
-} from "@purin-labs/authority/authorization/access-grants/index";
+} from "@kiji-kinetics/authority/authorization/access-grants/index";
 import {
   createAccessGrant,
   readAccessGrant,
   revokeAccessGrant,
-} from "@purin-labs/authority/data/access-grants";
-import { parseCaseId, parseSessionId } from "@purin-labs/kernel/ids";
-import { parseUserId, newUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/authority/data/access-grants";
+import { parseCaseId, parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId, newUserId } from "@kiji-kinetics/control-api/ids";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   applyAgentOperation,
   type AgentOperationCommand,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   digestApprovalAction,
   parseApprovalEvidence,
-} from "@purin-labs/authority/approval-authentication";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { changeVersionedCapabilityPolicy } from "@purin-labs/authority/access-control/capability-mutations";
-import { readOrganisationCapabilityPolicies } from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/authority/approval-authentication";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { changeVersionedCapabilityPolicy } from "@kiji-kinetics/authority/access-control/capability-mutations";
+import { readOrganisationCapabilityPolicies } from "@kiji-kinetics/authority/data/capability-policy";
 import {
   FlowBinding,
   InformationFlowContext,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import {
   prepareCustomConnectorDraftDocument,
   createCustomConnectorDraft,
@@ -74,9 +74,9 @@ import {
   CUSTOM_CONNECTOR_LIMITS,
   type CustomConnectorReadCatalogEntry,
   type CustomConnectorWriteCatalogEntry,
-} from "@purin-labs/area-integrations/server/custom-connectors/index";
-import { executeCustomConnectorTransport } from "@purin-labs/area-integrations/server/custom-connectors/egress";
-import type { HarnessToolDefinition } from "@purin-labs/agent/actors/embedded-harness";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
+import { executeCustomConnectorTransport } from "@kiji-kinetics/area-integrations/server/custom-connectors/egress";
+import type { HarnessToolDefinition } from "@kiji-kinetics/agent/actors/embedded-harness";
 import {
   RecordingBoundary,
   sdkInput,
@@ -1205,7 +1205,7 @@ function dispatchControlWrite(
 }
 
 type RemoteConnectorFixture = {
-  readonly accountAccess: import("@purin-labs/tenancy/organisation-access/access").OrganisationAccess;
+  readonly accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess;
   readonly nativeSessionId: string;
   readonly entry: CustomConnectorReadCatalogEntry;
   readonly effective: Extract<

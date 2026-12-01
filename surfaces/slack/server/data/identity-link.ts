@@ -1,8 +1,8 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseProviderConnectionId,
   parseOrganisationId,
@@ -10,15 +10,15 @@ import {
   type ProviderConnectionId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseSlackUserId,
   type SlackEventId,
   type SlackUserId,
 } from "../events";
-import { assertNever, encodeBase64Url, sha256Hex } from "@purin-labs/std";
+import { assertNever, encodeBase64Url, sha256Hex } from "@kiji-kinetics/std";
 
 declare const identityLinkChallengeIdBrand: unique symbol;
 declare const identityLinkTokenBrand: unique symbol;

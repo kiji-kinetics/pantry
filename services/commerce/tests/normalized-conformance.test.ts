@@ -6,10 +6,10 @@ import {
   NORMALIZED_CONFORMANCE_LIFECYCLE_IDS,
   NORMALIZED_CONFORMANCE_ROWS,
   normalizedConformancePlanInput,
-} from "@purin-labs/commerce-query-sqlite/normalized-conformance";
-import { parseCommerceGraphQuery } from "@purin-labs/commerce-client";
-import type { CommerceQueryPlan } from "@purin-labs/commerce-contracts";
-import { planCommerceGraphQuery } from "@purin-labs/commerce-contracts/query-planner";
+} from "@kiji-kinetics/commerce-query-sqlite/normalized-conformance";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
+import type { CommerceQueryPlan } from "@kiji-kinetics/commerce-contracts";
+import { planCommerceGraphQuery } from "@kiji-kinetics/commerce-contracts/query-planner";
 import { expect, it } from "vitest";
 
 import { initializeCommerceEntityRelation, readValidatedPlan } from "../src/entity-plane/commerce-entity-relation.ts";

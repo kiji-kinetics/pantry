@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client";
 import {
   VoiceAssistantCard,
   type VoiceAssistantState,
-} from "@purin-labs/ui/voice-assistant-card";
-import "@purin-labs/surface-portal/ui/styles.css";
+} from "@kiji-kinetics/ui/voice-assistant-card";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./voice-assistant-preview.css";
 
 const transcript =

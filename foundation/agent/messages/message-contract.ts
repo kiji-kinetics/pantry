@@ -1,6 +1,6 @@
 /**
  * The Worker's entry to the message and attachment parsers of
- * `@purin-labs/contracts`. Each call sends the value through JSON first, so a
+ * `@kiji-kinetics/contracts`. Each call sends the value through JSON first, so a
  * parser reads only plain data, and maps a refusal to
  * `message_contract_rejected` with its reason and field.
  */
@@ -10,14 +10,14 @@ import type {
   StoredMessageAttachment,
   UserMessage,
   UserMessageViews,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   buildStoredMessageAttachment as contractBuildStoredMessageAttachment,
   deriveUserMessageViews as contractDeriveUserMessageViews,
   parseStoredMessageAttachment as contractParseStoredMessageAttachment,
-} from "@purin-labs/contracts/message";
-import { parseMessageAttachmentPreparationState as contractParsePreparationState } from "@purin-labs/contracts/attachment-preparation";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts/message";
+import { parseMessageAttachmentPreparationState as contractParsePreparationState } from "@kiji-kinetics/contracts/attachment-preparation";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * The untrusted claims a provider adapter collects, plus the facts the transfer

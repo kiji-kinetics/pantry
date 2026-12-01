@@ -1,20 +1,20 @@
 import { expect, it } from "vitest";
-import { parseInventory } from "@purin-labs/commerce-contracts";
-import type { InventoryConsumptionPlan } from "@purin-labs/commerce-contracts";
+import { parseInventory } from "@kiji-kinetics/commerce-contracts";
+import type { InventoryConsumptionPlan } from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceInventoryItemV1,
   CommerceVariantV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   saleOffers,
   connectedStockOverview,
   inventoryOverview,
   inventoryStockStatus,
-} from "@purin-labs/area-kitchen-contract/server/inventory-overview";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 import type {
   CommerceOfferV1,
   CommerceSalesChannelV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 it(
   "uses ecommerce offers rather than inventory ingredients to select sale products",

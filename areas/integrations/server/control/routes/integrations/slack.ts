@@ -1,11 +1,11 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveActiveSlackOrganisationCredential } from "@purin-labs/authority/credential-vault/index";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveActiveSlackOrganisationCredential } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   prepareControlMutationReceipt,
   readControlMutationReplay,
   prepareControlMutationReceiptCompletion,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   parseChannelId,
   parseSlackInstallationId,
@@ -13,8 +13,8 @@ import {
   parseOrganisationId,
   parseWorkspaceId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { configuredValue } from "@purin-labs/connections/provider-adapters/authorization";
+} from "@kiji-kinetics/kernel/ids";
+import { configuredValue } from "@kiji-kinetics/connections/provider-adapters/authorization";
 import { uninstallSlackApplication } from "../../../provider-adapters/slack";
 import {
   admitControlMutation,
@@ -23,14 +23,14 @@ import {
   controlMutationScope,
   parseMutationBoundary,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   configureSlackChannelDefault,
   userMayChangeSlackChannelDefault,
@@ -40,13 +40,13 @@ import {
   prepareSlackRoutingAuditEvent,
   slackDmSelection,
   type SlackChannelDefaultChange,
-} from "@purin-labs/authority/slack/installation-store";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import { isPositiveInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/slack/installation-store";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import {
   prepareSlackDmSelectionAuditEvent,
   prepareSlackInstallationDisconnectAuditEvent,
-} from "@purin-labs/authority/data/slack-installation-records";
+} from "@kiji-kinetics/authority/data/slack-installation-records";
 import {
   findSlackInstallationRouting,
   grantSlackChannelBaseline,

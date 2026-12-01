@@ -9,11 +9,11 @@ import {
   actorActivationIdentity,
   type ActorRegistryEntry,
   type ActorIdentity,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import {
   activateActor,
   createActorActivationSchema,
-} from "@purin-labs/actor-runtime/actors/actor-activation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   captureActorExport,
   createActorExportEnvelope,
@@ -22,16 +22,16 @@ import {
   newActorExportId,
   parseActorExportEnvelope,
   type ActorExportEnvelopeV1,
-} from "@purin-labs/actor-runtime/actors/actor-export";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import {
   emptySqliteFixture,
   sqlStorage,
   type TestSqlStorage,
 } from "./sqlite-storage";
-import type { VariantBy } from "@purin-labs/type-utils";
-import type { CountRow } from "@purin-labs/actor-runtime/actors/sql-rows";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import type { CountRow } from "@kiji-kinetics/actor-runtime/actors/sql-rows";
 
 describe("actor export", function actorExportSuite() {
   it(

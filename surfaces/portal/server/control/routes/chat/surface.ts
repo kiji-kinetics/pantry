@@ -1,16 +1,16 @@
-import { signalChat } from "@purin-labs/conversation/chat/signals";
-import { isConversationId } from "@purin-labs/control-api";
-import { parseBakeryBrowserBinding } from "@purin-labs/bakery-model/bakery-context";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseSessionId } from "@purin-labs/kernel/ids";
-import { resolveActiveSessionActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
+import { isConversationId } from "@kiji-kinetics/control-api";
+import { parseBakeryBrowserBinding } from "@kiji-kinetics/bakery-model/bakery-context";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { resolveActiveSessionActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   authorizeOrganisationJsonPost,
   authorizeOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import { parseBakerySurfaceReceipt } from "@purin-labs/bakery-model/bakery-surface";
-import { bakerySurfaceReads } from "@purin-labs/area-kitchen-contract/server/bakery-surface-reads";
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { parseBakerySurfaceReceipt } from "@kiji-kinetics/bakery-model/bakery-surface";
+import { bakerySurfaceReads } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
 
 export async function handlePortalChatSurfaceEffects(
   request: Request,

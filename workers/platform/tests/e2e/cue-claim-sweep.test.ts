@@ -2,9 +2,9 @@ import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 
-import { inspectOrganisationCutoverQuiescence } from "@purin-labs/tenancy/actors/organisation-cutover-quiescence";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { CUE_DELIVERY_LEASE_MS } from "@purin-labs/surface-webhooks/server/gateway/cue-delivery";
+import { inspectOrganisationCutoverQuiescence } from "@kiji-kinetics/tenancy/actors/organisation-cutover-quiescence";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { CUE_DELIVERY_LEASE_MS } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-delivery";
 import { fixtureDatabase } from "./organisation-database";
 import {
   ORGANISATION_ID,

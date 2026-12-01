@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { bakeryGrid } from "@purin-labs/production-simulation/floor/bakery-room";
+import { bakeryGrid } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 
 export function createBakeryGrid(): THREE.GridHelper {
   const size = 12;

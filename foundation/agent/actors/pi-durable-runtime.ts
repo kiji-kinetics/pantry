@@ -38,8 +38,8 @@ import {
   SqliteStorage,
   type SqliteExecutor,
 } from "@earendil-works/pi-durable/storage/sqlite";
-import { createCancellableTask } from "@purin-labs/async-control/cancellable-task";
-import { canonicalJson, errorMessage, sha256Hex, isRecord } from "@purin-labs/std";
+import { createCancellableTask } from "@kiji-kinetics/async-control/cancellable-task";
+import { canonicalJson, errorMessage, sha256Hex, isRecord } from "@kiji-kinetics/std";
 import type {
   AgentEvent,
   AcceptedHarnessEventCursor,
@@ -47,10 +47,10 @@ import type {
   HarnessHistoryContent,
   HarnessHistoryEntry,
   EmbeddedHarnessModelUsage,
-} from "@purin-labs/contracts";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   EmbeddedHarnessAdapter,
   EmbeddedHarnessConstructionInput,

@@ -1,4 +1,4 @@
-import { isNonNegativeInteger, isPositiveInteger } from "@purin-labs/std";
+import { isNonNegativeInteger, isPositiveInteger } from "@kiji-kinetics/std";
 import { err, ok, type Result } from "./result.ts";
 
 declare const idBrand: unique symbol;

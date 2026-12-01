@@ -1,10 +1,10 @@
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
-import type { ConnectorIdentity } from "@purin-labs/contracts";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
 import {
   requireActiveOrganisationActor,
   resolveActiveConnectorActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { ConnectorDO } from "../../src/actors/connector";
 import {
   beginWhatsAppAdmission,
@@ -13,14 +13,14 @@ import {
   completeWhatsAppProcessing,
   recordWhatsAppProposal,
   type WhatsAppIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
-import { createWhatsAppContentCipher } from "@purin-labs/area-inbox/server/actors/whatsapp-active-content";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
+import { createWhatsAppContentCipher } from "@kiji-kinetics/area-inbox/server/actors/whatsapp-active-content";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   assignWhatsAppSupportAgent,
   openWhatsAppCaseConversationWindow,
@@ -28,20 +28,20 @@ import {
   publishWhatsAppIngressPolicy,
   registerWhatsAppPhoneNumberAccount,
   whatsappConversationWindowCaseId,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
 import {
   parseConnectorId,
   type ConnectorId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseE164PhoneNumber,
   parseMetaBusinessPortfolioId,
   parseWhatsAppBusinessAccountId,
   parseWhatsAppCustomerId,
   parseWhatsAppPhoneNumberId,
-} from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { fixtureDatabase } from "./organisation-database";
 import {

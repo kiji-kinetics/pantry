@@ -1,23 +1,23 @@
 import {
   selectOrganisationPlacementDatabase,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
   parseOrganisationId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { organisationLifecycleParts } from "@purin-labs/tenancy/data/organisation-lifecycle-port";
+} from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { organisationLifecycleParts } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 import {
   isOrganisationPolicyPlacementActive,
   parseOrganisationPlacementFenceToken,
   type OrganisationPolicyPlacement,
-} from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
 import type { ActorFenceToken } from "./actor-registry";
 import type { ActorExportError } from "./actor-export";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 export type OrganisationArchiveCleanupRequest = Readonly<{
   organisationId: OrganisationId;

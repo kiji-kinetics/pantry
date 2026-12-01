@@ -7,7 +7,7 @@ import {
   loadCredentialVaultKeyRing,
   loadVaultKeyRing,
   vaultRootForVersion,
-} from "@purin-labs/authority/credential-vault/keyring";
+} from "@kiji-kinetics/authority/credential-vault/keyring";
 import { TestSecretsStoreSecret } from "./secrets-store";
 
 describe("Credential Vault root keyring", vaultRootKeyRingSuite);

@@ -3,12 +3,12 @@ import { Link } from "react-router";
 import {
   jevFeatureSendsSentence,
   type JevFeature,
-} from "@purin-labs/control-api/portal/jev-features";
+} from "@kiji-kinetics/control-api/portal/jev-features";
 import {
   changeJevFeature,
   jevFeatureErrorMessage,
-} from "@purin-labs/area-integrations-contract/ui/features/jev-features/api";
-import { organisationPath, workspacePagePath } from "@purin-labs/ui/route";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
+import { organisationPath, workspacePagePath } from "@kiji-kinetics/ui/route";
 
 /**
  * The optional Jev step of the setup (Plan 88 section 5). One choice turns on
@@ -96,7 +96,7 @@ export function JevSetupBody(props: {
         </h4>
         <p className="account-setup-lead">
           Jev is a small AI model. TypeSafe runs it and processes this data for
-          Purin.
+          Kiji.
         </p>
       </div>
       {state.kind === "result" ? (

@@ -12,15 +12,15 @@ import {
   type EvalRunResult,
   type EvalTaskKey,
   type EvalTaskResult,
-} from "@purin-labs/control-api";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   ClaimedEvalTask,
   ConnectorEvalRun,
   ConnectorEvalTask,
   SettledEvalTask,
-} from "@purin-labs/area-brain-contract/server/evals/eval-task";
+} from "@kiji-kinetics/area-brain-contract/server/evals/eval-task";
 
 /**
  * The eval runs of one mailbox agent while they are in progress.

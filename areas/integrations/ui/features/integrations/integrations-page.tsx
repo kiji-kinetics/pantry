@@ -3,7 +3,7 @@ import {
   type ClaudeConnectionState,
 } from "./claude-connection";
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import {
   useTypeSafeConnection,
   type TypeSafeConnectionState,
@@ -15,22 +15,22 @@ import {
   RecoverableError,
   type ProviderTileName,
   type StatusChipStatus,
-} from "@purin-labs/ui/page-components";
-import { workspacePagePath } from "@purin-labs/ui/route";
-import { isPrimaryNavigationClick } from "@purin-labs/ui/page-address";
+} from "@kiji-kinetics/ui/page-components";
+import { workspacePagePath } from "@kiji-kinetics/ui/route";
+import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
 import {
   providerLabel,
   providerSearchAliases,
   providerTile,
-} from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
+} from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import {
   announceSupportDiagnostics,
   ownSupportDiagnostics,
 } from "../../pages/integration-support-toast";
 import type { ConnectedAppItem, IntegrationCatalogItem } from "./overview";
-import type { IntegrationRouteId } from "@purin-labs/area-integrations-contract/ui/features/integrations/route-id";
+import type { IntegrationRouteId } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/route-id";
 import { CustomConnectorsWorkspace } from "./custom-connectors";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   useOnePasswordStatus,
   type OnePasswordStatus,
@@ -49,11 +49,11 @@ import type {
   OrganisationCodexConnection,
   OrganisationInferenceSelection,
   ReadinessAssessment,
-} from "@purin-labs/control-api/portal/settings";
+} from "@kiji-kinetics/control-api/portal/settings";
 import type {
   IntegrationsPageProps,
   SelectedIntegrationDetailContent,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import {
   announceConnectionAttention,
   connectionAttentionMessage,
@@ -817,7 +817,7 @@ export function inferenceIntegrationStatus(
     case "codex_subscription":
       return codexIntegrationStatus(connection);
     case "pantry_platform":
-      return { kind: "connected", label: "Provided by Purin" };
+      return { kind: "connected", label: "Provided by Kiji" };
     case "organisation_openai_api_key":
       return { kind: "connected", label: "OpenAI key" };
     case "organisation_anthropic_api_key":

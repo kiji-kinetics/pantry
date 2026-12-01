@@ -1,9 +1,9 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import { hashOpaqueSecret } from "@purin-labs/tenancy/data/control-plane";
-import type { ProviderAttemptStateWire } from "@purin-labs/connections/data/provider-attempt";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { hashOpaqueSecret } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { ProviderAttemptStateWire } from "@kiji-kinetics/connections/data/provider-attempt";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   completeProviderOAuth,
   resolveProviderCallbackScope,
@@ -11,11 +11,11 @@ import {
 import type {
   OnboardingProvider,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
-import { requirePublicOrigin as requireConfiguredPublicOrigin } from "@purin-labs/kernel/public-origin";
-import { controlError } from "@purin-labs/control/worker/http";
-import { assertNever } from "@purin-labs/std";
-import { readProviderAuthorizationState } from "@purin-labs/connections/data/provider-authorization-state";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
+import { requirePublicOrigin as requireConfiguredPublicOrigin } from "@kiji-kinetics/kernel/public-origin";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import { assertNever } from "@kiji-kinetics/std";
+import { readProviderAuthorizationState } from "@kiji-kinetics/connections/data/provider-authorization-state";
 import {
   providerCallbackFailurePage,
   providerCompletionPage,

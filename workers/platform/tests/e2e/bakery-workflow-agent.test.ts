@@ -7,11 +7,11 @@ import { exports } from "cloudflare:workers";
 import {
   importScenario,
   type BakeryWorkflowDocument,
-} from "@purin-labs/bakery-workflow";
-import { draftSeed } from "@purin-labs/bakery-workflow/draft";
+} from "@kiji-kinetics/bakery-workflow";
+import { draftSeed } from "@kiji-kinetics/bakery-workflow/draft";
 import { compileLatte } from "../../../../packages/production-simulation/src/recipes/bakery/latte";
-import { newConversationId, type ConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import { newConversationId, type ConversationId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
 

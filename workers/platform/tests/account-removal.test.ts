@@ -1,21 +1,21 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { describe, expect, it, vi } from "vitest";
 
-import { removeIntegrationAccount } from "@purin-labs/area-organisation/server/data/account-removal";
-import { reconcileProviderAccountCleanup } from "@purin-labs/area-integrations/server/provider-lifecycle/cleanup-reconciliation";
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+import { removeIntegrationAccount } from "@kiji-kinetics/area-organisation/server/data/account-removal";
+import { reconcileProviderAccountCleanup } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/cleanup-reconciliation";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   createConnectedIntegration,
   disableIntegrationAccount,
   resolveIntegrationAccount,
   resolveProviderConnection,
-} from "@purin-labs/connections/data/integration-account";
-import { parseVaultHandle, type VaultHandle } from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { parseVaultHandle, type VaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import { createMigratedDatabase } from "./sqlite-d1";

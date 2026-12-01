@@ -1,5 +1,5 @@
-import { type ReconcileCommerceBuyerPaymentV1 } from "@purin-labs/commerce-client";
-import { isOnlinePaymentBinding } from "@purin-labs/commerce-contracts";
+import { type ReconcileCommerceBuyerPaymentV1 } from "@kiji-kinetics/commerce-client";
+import { isOnlinePaymentBinding } from "@kiji-kinetics/commerce-contracts";
 import {
   readCheckout,
   readCheckoutPaymentAttempt,

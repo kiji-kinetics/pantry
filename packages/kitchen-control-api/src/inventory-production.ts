@@ -1,5 +1,5 @@
-import type { Quantity } from "@purin-labs/commerce-contracts";
-import { isPositiveInteger, isRecord } from "@purin-labs/std";
+import type { Quantity } from "@kiji-kinetics/commerce-contracts";
+import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import { parseInventoryQuantity } from "./inventory-receipt.ts";
 
 export type InventoryProductionRecipe = Readonly<{

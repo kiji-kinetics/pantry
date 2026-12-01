@@ -1,14 +1,14 @@
 import type {
   HarnessCheckpointRecord,
   HarnessHistoryEntry,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { describe, expect, test } from "vitest";
 
-import { classifyHarnessCheckpoint } from "@purin-labs/agent/actors/agent-session-harness-authority";
+import { classifyHarnessCheckpoint } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import {
   assertFreshLineageHistory,
   recoverFreshHarnessHistory,
-} from "@purin-labs/agent/actors/session/model-context";
+} from "@kiji-kinetics/agent/actors/session/model-context";
 import { TEST_ACCEPTED_INPUT_CONTEXT } from "./fixtures/plan25-turn";
 
 const CURRENT_MODEL_ROUTE_DIGEST =

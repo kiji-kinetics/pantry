@@ -1,8 +1,8 @@
 import type {
   CommerceEntity,
   CommerceRelationship,
-} from "@purin-labs/commerce-contracts";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 export type StationId = "stage" | "portion" | "bake" | "cool" | "pack";
 

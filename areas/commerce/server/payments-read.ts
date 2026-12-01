@@ -1,4 +1,4 @@
-import type { PaymentStep, WaitingPayment } from "@purin-labs/control-api";
+import type { PaymentStep, WaitingPayment } from "@kiji-kinetics/control-api";
 
 /** A local month is at most 31 days and one hour. */
 const MAX_WINDOW_MS = 32 * 24 * 60 * 60 * 1000;

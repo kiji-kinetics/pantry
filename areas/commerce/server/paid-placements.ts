@@ -1,11 +1,11 @@
-import type { ConnectorDelivery } from "@purin-labs/contracts";
+import type { ConnectorDelivery } from "@kiji-kinetics/contracts";
 import type {
   CanonicalCommerceDelivery,
   CommerceProjection,
-} from "@purin-labs/commerce-contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
-import type { ChannelId, WorkspaceId } from "@purin-labs/kernel/ids";
+import type { ChannelId, WorkspaceId } from "@kiji-kinetics/kernel/ids";
 
 /** One online order that a feed delivery placed and paid in one commit. */
 type PaidPlacement = Readonly<{

@@ -1,16 +1,16 @@
-import type { ArchiveCleanupParts } from "@purin-labs/area-organisation/server/data/onboarding-reconciliation";
-import { purgeOrganisationWhatsAppConnectors } from "@purin-labs/area-inbox/server/data/whatsapp";
-import { purgeOrganisationDeviceFleets } from "@purin-labs/area-devices/server/purge";
-import { revokeOrganisationDevicesStatements } from "@purin-labs/area-devices/server/store";
+import type { ArchiveCleanupParts } from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation";
+import { purgeOrganisationWhatsAppConnectors } from "@kiji-kinetics/area-inbox/server/data/whatsapp";
+import { purgeOrganisationDeviceFleets } from "@kiji-kinetics/area-devices/server/purge";
+import { revokeOrganisationDevicesStatements } from "@kiji-kinetics/area-devices/server/store";
 import {
   listSlackInstallationCredentialHandles,
   revokeSlackOrganisationConnections,
-} from "@purin-labs/authority/slack/installation-store";
-import { removeVoiceMacNames } from "@purin-labs/surface-voice/server/dns";
+} from "@kiji-kinetics/authority/slack/installation-store";
+import { removeVoiceMacNames } from "@kiji-kinetics/surface-voice/server/dns";
 import {
   listVoiceMacNameIds,
   prepareArchivedOrganisationVoiceMacsRevocation,
-} from "@purin-labs/surface-voice/server/store";
+} from "@kiji-kinetics/surface-voice/server/store";
 
 /**
  * The Worker gives the archive cleanup of an Organisation the steps of the

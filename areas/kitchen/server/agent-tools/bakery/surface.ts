@@ -1,5 +1,5 @@
-import { textLimit } from "@purin-labs/contract-schema";
-import { parseBakeryProductionControl } from "@purin-labs/bakery-model/bakery-surface";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import { parseBakeryProductionControl } from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   BAKERY_FLOOR_PLAN_ORDER,
   floorPlanId,
@@ -7,7 +7,7 @@ import {
   normalizeYawDegrees,
   parseBakeryFileAction,
   parseBakeryStoreInteriorAction,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   parseBakerySurfaceCommand,
   parseBakeryPlaybackAction,
@@ -15,16 +15,16 @@ import {
   parseBakeryWorkspaceViewAction,
   parseBakeryWorkcellPreparation,
   parseRecordingAcceptanceReference,
-} from "@purin-labs/bakery-model/bakery-surface";
-import { KITCHEN_SURFACE } from "@purin-labs/control-api";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
-import type { HarnessBakerySurfaceToolRequest } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import { KITCHEN_SURFACE } from "@kiji-kinetics/control-api";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import type { HarnessBakerySurfaceToolRequest } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import {
   bakerySurfaceToolSucceeded,
   readBakerySurfaceReceiptId,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/bakery/surface-result";
-import { defineKitchenTool } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 const BAKERY_DIRECT_CALL_GUIDANCE =
   "Call Kitchen browser tools directly after tool discovery, outside Code Mode. Their accepted call owns durable preparation and recovery.";

@@ -1,5 +1,5 @@
-import type { OrganisationAdmissionAction } from "@purin-labs/contracts";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationAdmissionAction } from "@kiji-kinetics/contracts";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   activeOrganisationMembershipFencedRead,
   authorizeOrganisationControl,
@@ -12,15 +12,15 @@ import {
   type ControlRole,
   type ControlSessionError,
   type OrganisationMembershipRow,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type ControlSessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import { requirePublicOrigin } from "@purin-labs/kernel/public-origin";
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import { controlError, readJsonRecord, type JsonRecord } from "./http";
 
 export const SESSION_COOKIE = "pantry_session";

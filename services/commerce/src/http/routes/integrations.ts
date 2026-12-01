@@ -1,8 +1,8 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ApiAccess, CredentialCommandResult } from "../../api-access.ts";
-import { parseShowCommerceWebhookSecretV1 } from "@purin-labs/commerce-contracts/records/api-events";
-import { isRecord } from "@purin-labs/std";
+import { parseShowCommerceWebhookSecretV1 } from "@kiji-kinetics/commerce-contracts/records/api-events";
+import { isRecord } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
 import { hasMerchantId, readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";

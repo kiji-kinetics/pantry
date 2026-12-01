@@ -1,5 +1,5 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { isSha256Hex } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isSha256Hex } from "@kiji-kinetics/std";
 
 declare const customConnectorIdBrand: unique symbol;
 declare const customConnectorRevisionBrand: unique symbol;
