@@ -55,8 +55,8 @@ export const WORKER_DOMAINS = {
 
 /**
  * The stack is in one Cloudflare account, so its hosts are in one zone. A tree
- * that names two (Plan 98 before the cutover of Plan 99) may not be deployed:
- * one of the hosts would be in another account.
+ * that names two, such as Plan 98 while the other hosts are on purin.io, may
+ * not be deployed: one of the hosts would be in another account.
  */
 export function releaseZoneProblems(domains = WORKER_DOMAINS) {
   const zones = new Set(
