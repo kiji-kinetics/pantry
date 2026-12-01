@@ -133,7 +133,7 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       await pay(page, yui);
       await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
       await setSites(cafe, 1, []);
-      await frameOf(page).getByLabel("Card", { exact: true }).check();
+      await frameOf(page).getByLabel("Card", { exact: true }).click();
       await screen(frameOf(page), "This order cannot be paid here");
       expect((await readPayment(cafe, yui)).state).toBe("open");
       expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
