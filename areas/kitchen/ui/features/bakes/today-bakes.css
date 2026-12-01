@@ -3,7 +3,7 @@
 .today-counter {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px 14px;
+  gap: 20px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -15,7 +15,8 @@
   justify-items: center;
   align-content: start;
   gap: 2px;
-  width: 112px;
+  flex: 1 1 100px;
+  max-width: 150px;
   text-align: center;
 }
 

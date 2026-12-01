@@ -3,7 +3,10 @@ import {
   parseInventory,
   type StockRow,
 } from "@kiji-kinetics/commerce-contracts";
-import { needsReorder } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
+import {
+  needsReorder,
+  stockQuantity,
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
 
 import {
   ButtonLink,
@@ -156,17 +159,15 @@ function supplyNote(row: StockRow): string {
  */
 function orderQuantity(row: StockRow): string | null {
   if (row.target === null) return null;
-  const target = Number(row.target);
-  const available = Number(row.available ?? "0");
-  if (!Number.isFinite(target) || !Number.isFinite(available)) return null;
-  const quantity = target - available;
+  const target = stockQuantity(row.target);
+  const quantity = target.value - stockQuantity(row.available).value;
   if (quantity <= 0) return null;
-  return String(Math.round(quantity * 1000) / 1000);
+  const text = quantity.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  return `${text} ${target.unit}`.trim();
 }
 
 function quantity(value: string | null): number {
-  const number = Number(value ?? "0");
-  return Number.isFinite(number) && number > 0 ? number : 0;
+  return Math.max(0, stockQuantity(value).value);
 }
 
 /** The share of the target that is left; an item with no target is full. */
