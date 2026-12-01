@@ -601,14 +601,14 @@ export async function postControl(
 }
 
 /**
- * The owner's step-up approval of one waiting commerce action, then its
- * execution; the answer of the execute route. `name` names the keys.
+ * The owner's step-up approval of one waiting commerce action. `name` names
+ * the keys.
  */
-export async function approveAndExecuteAsOwner(
+export async function approveAsOwner(
   session: IssuedControlSession,
   nonce: string,
   name: string,
-): Promise<unknown> {
+): Promise<void> {
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId: ORGANISATION_ID,
@@ -639,6 +639,18 @@ export async function approveAndExecuteAsOwner(
     grant,
   );
   expect(approved.status, await approved.clone().text()).toBe(200);
+}
+
+/**
+ * The owner's step-up approval of one waiting commerce action, then its
+ * execution; the answer of the execute route.
+ */
+export async function approveAndExecuteAsOwner(
+  session: IssuedControlSession,
+  nonce: string,
+  name: string,
+): Promise<unknown> {
+  await approveAsOwner(session, nonce, name);
   const executed = await postControl(
     session,
     `/${nonce}/execute`,
@@ -647,6 +659,48 @@ export async function approveAndExecuteAsOwner(
   );
   expect(executed.status, await executed.clone().text()).toBe(200);
   return executed.json();
+}
+
+/**
+ * The tools reach an operator as they reach the owner, so that the role
+ * check of the tools, not a missing grant, refuses the operator.
+ */
+export async function grantOperatorProposals(): Promise<void> {
+  const now = Date.now();
+  await createRequiredGrant({
+    grantId: "grant_pi_context_operator",
+    subject: { kind: "organisation_role", role: "operator" },
+    target: {
+      kind: "platform_capability",
+      capabilityId: "commerce.entity_plane.context",
+      capabilityVersion: 1,
+    },
+    now,
+  });
+  await createRequiredGrant({
+    grantId: "grant_pi_propose_operator",
+    subject: { kind: "organisation_role", role: "operator" },
+    target: {
+      kind: "provider_resource",
+      capabilityId: "commerce.action.propose",
+      capabilityVersion: 1,
+      integrationAccountId: ACCOUNT,
+      resourceScope: "*",
+    },
+    now,
+  });
+  const organisation = await requireActiveOrganisationActor({
+    env,
+    organisationId: ORGANISATION_ID,
+    now,
+  });
+  const published = await compilePublishAndActivateOrganisationPolicy({
+    bindings: { db: fixtureDatabase(), kv: env.POLICY_KV },
+    organisationId: ORGANISATION_ID,
+    organisation,
+    now,
+  });
+  if (!published.ok) throw new Error(published.error.code);
 }
 
 export async function effectEvidence(): Promise<unknown> {

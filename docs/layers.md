@@ -241,7 +241,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 28
+- Folders: 30
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
   - `areas/commerce/server/actors/commerce-projection/`
@@ -259,6 +259,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/server/payouts/`
   - `areas/commerce/server/stripe/`
   - `areas/commerce/ui/`
+  - `areas/commerce/ui/features/`
   - `areas/commerce/ui/features/api-keys/`
   - `areas/commerce/ui/features/bank-payouts/`
   - `areas/commerce/ui/features/checkout-profiles/`
@@ -270,7 +271,8 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/ui/features/payment-accounts/`
   - `areas/commerce/ui/features/payments/`
   - `areas/commerce/ui/features/payouts/`
-- Packages: `areas/commerce`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`, `packages/commerce-query-sqlite`, `packages/product-description-crdt`, `services/commerce`
+  - `areas/commerce/ui/features/webhooks/`
+- Packages: `areas/commerce`, `packages/checkout`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`, `packages/commerce-query-sqlite`, `packages/product-description-crdt`, `services/commerce`
 - Tables (12): `commerce_capability_activation`, `commerce_export_preset_publication`, `commerce_lab_organisation`, `commerce_lab_run`, `commerce_webhook_subscription`, `paid_receipt`, `supplier_destination_revision`, `supplier_payable`, `supplier_payout`, `supplier_payout_attempt`, `supplier_payout_certification`, `supplier_payout_event`
 - Public files: `areas/commerce/server/contract/`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`
 

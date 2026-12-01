@@ -42,6 +42,20 @@ import {
   parseChangeCheckoutRoutesAction,
   parseCheckoutRoutesActionPath,
 } from "./checkout-routes-action";
+import { isEngineAction } from "./engine-action";
+import {
+  SITE_ORIGINS_CHANGE_VERB,
+  parseChangeSiteOriginsAction,
+  parseSiteOriginsActionPath,
+  siteOriginsActionPath,
+} from "./site-origins-action";
+import {
+  isWebhookChangeVerb,
+  parseChangeWebhookAction,
+  parseWebhookActionPath,
+  webhookActionPath,
+  webhookChangeVerb,
+} from "./webhook-subscription-action";
 import {
   parseStockOperationAction,
   parseStockOperationActionPath,
@@ -97,6 +111,8 @@ import type {
   PublishCafeMenuAction,
   ResolveUnplacedCaptureAction,
   ChangeCheckoutPaymentRoutesAction,
+  ChangeSiteOriginsAction,
+  ChangeWebhookSubscriptionAction,
 } from "@purin-labs/area-commerce-contract/server/action-requests";
 
 export type {
@@ -160,6 +176,8 @@ export function commerceActionProjectionTarget(
     case "refund_order":
     case "resolve_unplaced_capture":
     case "change_checkout_payment_routes":
+    case "change_webhook_subscription":
+    case "change_storefront_site_origins":
     case "stock_operation":
       // A plugin or a menu is configuration in Commerce, not a projection.
       // A refund binds the order revision that Commerce checks at commit,
@@ -252,6 +270,12 @@ export function parseCommerceActionRequest(
   }
   if (raw.kind === "change_checkout_payment_routes") {
     return parseChangeCheckoutRoutesAction(raw);
+  }
+  if (raw.kind === "change_webhook_subscription") {
+    return parseChangeWebhookAction(raw);
+  }
+  if (raw.kind === "change_storefront_site_origins") {
+    return parseChangeSiteOriginsAction(raw);
   }
   if (raw.kind === "stock_operation") {
     return parseStockOperationAction(raw);
@@ -525,6 +549,13 @@ export function buildCheckoutRoutesActionDraft(
   return buildActionRequestDraft(request);
 }
 
+/** A webhook or a site list is configuration; neither moves money. */
+export function buildEngineSettingActionDraft(
+  request: ChangeWebhookSubscriptionAction | ChangeSiteOriginsAction,
+): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
+  return buildActionRequestDraft(request);
+}
+
 /** A resolution moves no money: the provider already took or returned it. */
 export function buildUnplacedCaptureActionDraft(
   request: ResolveUnplacedCaptureAction,
@@ -628,6 +659,15 @@ export function parseCommerceActionPath(
   if (routes !== null)
     return routes.ok
       ? routes
+      : { ok: false, error: { code: "commerce_action_path_invalid" } };
+  const setting = isWebhookChangeVerb(action.verb)
+    ? parseWebhookActionPath(action.verb, url)
+    : action.verb === SITE_ORIGINS_CHANGE_VERB
+      ? parseSiteOriginsActionPath(url)
+      : null;
+  if (setting !== null)
+    return setting.ok
+      ? setting
       : { ok: false, error: { code: "commerce_action_path_invalid" } };
   const resolution = parseResolveUnplacedCaptureActionPath(action.verb, url);
   if (resolution !== null)
@@ -1251,15 +1291,7 @@ function nextProjection(
       },
     };
   }
-  if (
-    path.kind === "install_merchant_plugin" ||
-    path.kind === "publish_cafe_menu" ||
-    path.kind === "change_menu_price" ||
-    path.kind === "refund_order" ||
-    path.kind === "resolve_unplaced_capture" ||
-    path.kind === "change_checkout_payment_routes" ||
-    path.kind === "stock_operation"
-  ) {
+  if (isEngineAction(path)) {
     // A plugin or a menu is merchant configuration in Commerce, not a
     // projection.
     return { ok: false, error: { code: "commerce_action_path_invalid" } };
@@ -1400,6 +1432,10 @@ export function commerceActionExpectedRevision(
       return path.expectedRevision;
     case "change_checkout_payment_routes":
       return path.checkoutProfileRevision;
+    case "change_webhook_subscription":
+      return path.change.operation === "add" ? 0 : path.change.expectedRevision;
+    case "change_storefront_site_origins":
+      return path.expectedRevision;
     case "stock_operation":
       return stockOperationExpectedRevision(path.operation);
     case "publish_catalog_listing":
@@ -1460,6 +1496,10 @@ function actionPath(
     return { ok: true, value: resolveUnplacedCaptureActionPath(request) };
   if (request.kind === "change_checkout_payment_routes")
     return { ok: true, value: checkoutRoutesActionPath(request) };
+  if (request.kind === "change_webhook_subscription")
+    return { ok: true, value: webhookActionPath(request) };
+  if (request.kind === "change_storefront_site_origins")
+    return { ok: true, value: siteOriginsActionPath(request) };
   if (request.kind === "stock_operation")
     return { ok: true, value: stockOperationActionPath(request) };
   if (request.kind === "publish_catalog_listing") {
@@ -1671,7 +1711,10 @@ function actionResourceId(
     case "resolve_unplaced_capture":
       return input.paymentAttemptId;
     case "change_checkout_payment_routes":
+    case "change_storefront_site_origins":
       return input.storefrontId;
+    case "change_webhook_subscription":
+      return input.change.subscriptionId;
     case "stock_operation":
       return stockOperationResourceId(input.operation);
     case "publish_catalog_listing":
@@ -1707,6 +1750,10 @@ function actionVerb(
       return RESOLVE_UNPLACED_CAPTURE_VERB;
     case "change_checkout_payment_routes":
       return CHECKOUT_ROUTES_CHANGE_VERB;
+    case "change_webhook_subscription":
+      return webhookChangeVerb(input.change.operation);
+    case "change_storefront_site_origins":
+      return SITE_ORIGINS_CHANGE_VERB;
     case "stock_operation":
       return stockOperationVerb(input.operation);
     case "publish_catalog_listing":

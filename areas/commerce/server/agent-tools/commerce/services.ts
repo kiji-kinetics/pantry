@@ -15,6 +15,11 @@ import type { OrdersNeedingReview } from "@purin-labs/control-api";
 import type { PaymentsToolRead } from "../../payments-read";
 import type { SalesToolRead } from "../../sales-read";
 import type { BankPayoutsToolRead } from "../../bank-payouts-read";
+import type { CommerceWebhookSubscriptionV1 } from "@purin-labs/commerce-client";
+import type { CommerceStorefrontSiteOriginsV1 } from "@purin-labs/commerce-contracts/records/api-site-origins";
+import type { SiteOriginsChangeRequest } from "../../site-origins-action";
+import type { WebhookChangeRequest } from "../../webhook-subscription-action";
+import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
 import type {
   CheckoutPaymentRoutingRead,
   CheckoutRoutesChangeRequest,
@@ -76,6 +81,16 @@ type PaymentRoutesRead = () => Promise<CheckoutPaymentRoutingRead>;
 
 type PaymentRoutesProposal = (
   request: CheckoutRoutesChangeRequest,
+  origin?: CommerceActionProposalOrigin,
+) => Promise<unknown>;
+
+type WebhookProposal = (
+  request: WebhookChangeRequest,
+  origin?: CommerceActionProposalOrigin,
+) => Promise<unknown>;
+
+type SiteOriginsProposal = (
+  request: SiteOriginsChangeRequest,
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 
@@ -146,6 +161,14 @@ export type CommerceToolServices = {
   readonly proposeStockAction: StockActionProposal;
   readonly proposeCafeMenuPublication: CafeMenuPublicationProposal;
   readonly proposePaymentRoutes: PaymentRoutesProposal;
+  readonly readWebhooks: () => Promise<
+    Readonly<{ subscriptions: readonly CommerceWebhookSubscriptionV1[] }>
+  >;
+  readonly proposeWebhook: WebhookProposal;
+  readonly readStorefrontSites: () => Promise<
+    Readonly<{ storefronts: readonly CommerceStorefrontSiteOriginsV1[] }>
+  >;
+  readonly proposeSiteOrigins: SiteOriginsProposal;
   /**
    * The staging tool. Required on purpose: it shipped advertised to the
    * model but never wired, because an optional field lets a host omit it
@@ -153,6 +176,19 @@ export type CommerceToolServices = {
    */
   readonly proposeConfiguration: ConfigurationPropose;
 };
+
+/** What each tool that records a governed proposal shares, beside its effect. */
+export const COMMERCE_PROPOSAL = {
+  rerun: {
+    kind: "script",
+    reason:
+      "A proposal has one identity for one assignment and one request, so a repeated call gets the first proposal.",
+  },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.commerceActionPropose,
+  },
+} as const;
 
 export const defineCommerceTool =
   defineToolFamily<CommerceToolServices>()("commerce");

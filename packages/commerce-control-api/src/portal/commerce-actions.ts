@@ -16,15 +16,24 @@ import {
   isPositiveInteger,
   isRecord,
 } from "@purin-labs/std";
-import type {
-  CommerceProviderReceipt,
-  CommerceShopifyProviderReceipt,
-  CommerceEngineProviderReceipt,
+import {
+  isEngineRecordKind,
+  type CommerceProviderReceipt,
+  type CommerceShopifyProviderReceipt,
+  type CommerceEngineProviderReceipt,
 } from "@purin-labs/control-api";
 import {
   parseMenuPriceDetails,
   type MenuPriceDetails,
 } from "@purin-labs/control-api/portal/menu-price-details";
+import {
+  parseSiteOriginsChangeDetails,
+  type SiteOriginsChangeDetails,
+} from "@purin-labs/control-api/portal/site-origins-change";
+import {
+  parseWebhookChangeDetails,
+  type WebhookChangeDetails,
+} from "@purin-labs/control-api/portal/webhook-change";
 import type { CheckoutPaymentMethodRoute } from "@purin-labs/commerce-contracts";
 import { isPaymentMethod } from "./checkout-payment-routes.ts";
 
@@ -166,6 +175,8 @@ export type CommerceActionDetails =
     }
   | StockOperationDetails
   | MenuPriceDetails
+  | WebhookChangeDetails
+  | SiteOriginsChangeDetails
   | {
       readonly kind: "publish_cafe_menu";
       readonly documentRevision: number;
@@ -561,6 +572,10 @@ function parseCommerceActionDetails(raw: unknown): CommerceActionDetails {
     }
     case "stock_operation":
       return parseStockOperationDetails(raw);
+    case "change_webhook_subscription":
+      return parseWebhookChangeDetails(raw);
+    case "change_storefront_site_origins":
+      return parseSiteOriginsChangeDetails(raw);
     case "install_merchant_plugin": {
       if (
         !hasExactKeys(raw, [
@@ -1201,13 +1216,7 @@ function parseCommerceProviderReceipt(
     typeof decoded.eventId === "string" &&
     (decoded.projectionKind === "offer" ||
       decoded.projectionKind === "fulfillment" ||
-      decoded.projectionKind === "product" ||
-      decoded.projectionKind === "merchant_plugin" ||
-      decoded.projectionKind === "cafe_menu" ||
-      decoded.projectionKind === "order_refund" ||
-      decoded.projectionKind === "unplaced_capture" ||
-      decoded.projectionKind === "checkout_profile" ||
-      decoded.projectionKind === "stock_operation") &&
+      isEngineRecordKind(decoded.projectionKind)) &&
     decoded.status === "accepted" &&
     typeof decoded.merchantId === "string" &&
     typeof decoded.merchantRevision === "number" &&

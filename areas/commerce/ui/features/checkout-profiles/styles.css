@@ -752,3 +752,105 @@
     font-size: 16px;
   }
 }
+
+/* The sites that may show the checkout (Plan 98). */
+
+.checkout-sites {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+.checkout-sites h2,
+.checkout-sites h3 {
+  margin: 0;
+  color: var(--ink-strong);
+  font-weight: 500;
+}
+
+.checkout-sites h2 {
+  font-family: var(--display);
+}
+
+.checkout-sites h3 {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.checkout-sites header p,
+.checkout-sites-note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.checkout-sites-storefront,
+.checkout-sites form {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.checkout-sites-storefront + .checkout-sites-storefront {
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.checkout-sites ul {
+  justify-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkout-sites li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.checkout-sites li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checkout-sites form {
+  justify-self: stretch;
+}
+
+.checkout-sites label {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.checkout-sites-add {
+  display: flex;
+  justify-self: stretch;
+  gap: 8px;
+}
+
+.checkout-sites-add input {
+  flex: 1;
+  min-width: 0;
+  min-block-size: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--ink-strong);
+  background: var(--paper);
+}
+
+.checkout-sites-add input[aria-invalid="true"] {
+  border-color: var(--danger-text);
+}
+
+.checkout-sites-problem {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 13px;
+}

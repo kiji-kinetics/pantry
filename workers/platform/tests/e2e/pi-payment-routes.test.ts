@@ -13,18 +13,15 @@ import { HttpResponse, http, type HttpResponseResolver } from "msw";
 import { isRecord } from "@purin-labs/std";
 import { commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
 import { parseCommerceActionRecordResponse } from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
 import { CAFE_STOREFRONT_ID } from "@purin-labs/area-cafe-contract/server/menu-publication";
 
 import { required } from "./cafe-order-support";
 import { network } from "./network";
-import { fixtureDatabase } from "./organisation-database";
 import { setActorRole } from "./bake-slack-support";
 import {
-  ACCOUNT,
   MERCHANT,
   approveAndExecuteAsOwner,
+  grantOperatorProposals,
   installEffectAuthority,
   listingNonce,
   postControl,
@@ -34,7 +31,6 @@ import {
 import {
   ORGANISATION_ID,
   ROOT_TS,
-  createRequiredGrant,
   discoverSlackChannel,
   installSlackActorFixture,
   openRouterText,
@@ -94,7 +90,7 @@ it(
       "plugin",
     );
     await discoverSlackChannel("public_channel", Date.now() - 60_000);
-    await grantOperator();
+    await grantOperatorProposals();
     const engine = providerClient();
     await required(
       engine.provisionDemo({
@@ -320,48 +316,6 @@ async function respond(
     default:
       throw new Error(`Unexpected model request ${requests.length}`);
   }
-}
-
-/**
- * The tools reach an operator as they reach the owner, so that the role
- * check of the proposal, not a missing grant, refuses the operator.
- */
-async function grantOperator(): Promise<void> {
-  const now = Date.now();
-  await createRequiredGrant({
-    grantId: "grant_pi_routes_context_operator",
-    subject: { kind: "organisation_role", role: "operator" },
-    target: {
-      kind: "platform_capability",
-      capabilityId: "commerce.entity_plane.context",
-      capabilityVersion: 1,
-    },
-    now,
-  });
-  await createRequiredGrant({
-    grantId: "grant_pi_routes_propose_operator",
-    subject: { kind: "organisation_role", role: "operator" },
-    target: {
-      kind: "provider_resource",
-      capabilityId: "commerce.action.propose",
-      capabilityVersion: 1,
-      integrationAccountId: ACCOUNT,
-      resourceScope: "*",
-    },
-    now,
-  });
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: ORGANISATION_ID,
-    now,
-  });
-  const published = await compilePublishAndActivateOrganisationPolicy({
-    bindings: { db: fixtureDatabase(), kv: env.POLICY_KV },
-    organisationId: ORGANISATION_ID,
-    organisation,
-    now,
-  });
-  if (!published.ok) throw new Error(published.error.code);
 }
 
 /** The live profile of the café storefront and its routes, from the engine. */

@@ -48,6 +48,7 @@ import {
   TodayStock,
   TodayStockCard,
   VaultRoute,
+  WebhooksRoute,
   WorkspaceSettingsRoute,
 } from "./page-code";
 import type { TodayBlocks } from "./pages/home";
@@ -138,6 +139,7 @@ export const PAGES: Record<WorkspaceDetailPage, PageEntry> = {
   integrations: { render: (page) => renderWorkspaceHome(page) },
   vault: { render: (page) => renderVault(page) },
   "api-keys": { render: (page) => renderApiKeys(page) },
+  webhooks: { render: (page) => renderWebhooks(page) },
   jev: { render: (page) => renderJev(page) },
   billing: { render: (page) => renderBilling(page) },
   access: { render: (page) => renderWorkspaceHome(page) },
@@ -431,6 +433,17 @@ function renderApiKeys(page: PageContext): React.ReactNode {
   const { state, canManage } = page;
   return (
     <CommerceApiKeysRoute
+      key={state.organisation.organisation.organisationId}
+      organisationId={state.organisation.organisation.organisationId}
+      canManage={canManage}
+    />
+  );
+}
+
+function renderWebhooks(page: PageContext): React.ReactNode {
+  const { state, canManage } = page;
+  return (
+    <WebhooksRoute
       key={state.organisation.organisation.organisationId}
       organisationId={state.organisation.organisation.organisationId}
       canManage={canManage}

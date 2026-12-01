@@ -11,6 +11,8 @@ import type {
   PublishMenuCommand,
 } from "@purin-labs/commerce-client";
 import type { Variant } from "@purin-labs/type-utils";
+import type { SiteOriginsChangeDetails } from "@purin-labs/control-api/portal/site-origins-change";
+import type { WebhookChangeDetails } from "@purin-labs/control-api/portal/webhook-change";
 import type { CheckoutPaymentMethodRoute } from "@purin-labs/commerce-contracts";
 
 export type MerchantPluginSettingKind =
@@ -107,6 +109,15 @@ export type ChangeCheckoutPaymentRoutesAction = Readonly<{
   after: readonly CheckoutPaymentMethodRoute[];
 }>;
 
+/**
+ * One change of a webhook subscription (Plan 98). An add and a rotation make a
+ * secret that no answer of the approval holds: an admin shows it one time.
+ */
+export type ChangeWebhookSubscriptionAction = WebhookChangeDetails;
+
+/** A new whole list of the sites that may show a storefront's checkout (Plan 98). */
+export type ChangeSiteOriginsAction = SiteOriginsChangeDetails;
+
 export type MenuPriceMoney = Readonly<{
   amountMinor: number;
   currency: string;
@@ -152,6 +163,8 @@ export type CommerceActionRequest =
   | OrderRefundAction
   | ResolveUnplacedCaptureAction
   | ChangeCheckoutPaymentRoutesAction
+  | ChangeWebhookSubscriptionAction
+  | ChangeSiteOriginsAction
   | StockOperationAction
   | {
       readonly kind: "publish_catalog_listing";

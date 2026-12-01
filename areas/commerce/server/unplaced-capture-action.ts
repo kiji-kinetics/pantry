@@ -4,7 +4,6 @@
 // nothing by itself: staff refund the buyer in the provider's dashboard or
 // make the order by hand, and record that here. The record waits for the same
 // approval as a refund, because it closes a question about a buyer's money.
-import { isRecord } from "@purin-labs/std";
 import type {
   CommerceAdminClient,
   CommerceUnplacedCaptureV1,
@@ -13,6 +12,14 @@ import type {
 import { ToolRequestError } from "@purin-labs/agent-tools/errors";
 import type { Result } from "@purin-labs/kernel/result";
 import type { ResolveUnplacedCaptureAction } from "@purin-labs/area-commerce-contract/server/action-requests";
+import {
+  definitionActionPath,
+  parseDefinitionActionPath,
+} from "./definition-path";
+import {
+  settledEngineRecord,
+  type EngineChangeOutcome,
+} from "./engine-receipt";
 
 export const RESOLVE_UNPLACED_CAPTURE_VERB =
   "commerce.unplaced_capture.resolve";
@@ -147,11 +154,14 @@ export async function planCaptureResolutionAction(
   return planUnplacedCaptureResolution(captures.value.captures, request);
 }
 
+function unplacedCapturePathname(action: ResolveUnplacedCaptureAction): string {
+  return `/unplaced-captures/${encodeURIComponent(action.paymentAttemptId)}/resolution`;
+}
+
 export function resolveUnplacedCaptureActionPath(
   action: ResolveUnplacedCaptureAction,
 ): string {
-  const params = new URLSearchParams({ definition: JSON.stringify(action) });
-  return `/unplaced-captures/${encodeURIComponent(action.paymentAttemptId)}/resolution?${params.toString()}`;
+  return definitionActionPath(unplacedCapturePathname(action), action);
 }
 
 /** Null when this is not a resolution. */
@@ -159,40 +169,15 @@ export function parseResolveUnplacedCaptureActionPath(
   verb: string,
   url: URL,
 ): Result<ResolveUnplacedCaptureAction, ParseError> | null {
-  if (verb !== RESOLVE_UNPLACED_CAPTURE_VERB) return null;
-  const definition = url.searchParams.get("definition");
-  if (definition === null) return invalid("path");
-  let raw: unknown;
-  try {
-    raw = JSON.parse(definition);
-  } catch {
-    return invalid("path");
-  }
-  if (!isRecord(raw) || raw.kind !== "resolve_unplaced_capture")
-    return invalid("path");
-  const parsed = parseResolveUnplacedCaptureAction(raw);
-  if (!parsed.ok) return parsed;
-  return url.pathname ===
-    `/unplaced-captures/${encodeURIComponent(parsed.value.paymentAttemptId)}/resolution`
-    ? parsed
-    : invalid("path");
+  return verb === RESOLVE_UNPLACED_CAPTURE_VERB
+    ? parseDefinitionActionPath(
+        url,
+        "resolve_unplaced_capture",
+        parseResolveUnplacedCaptureAction,
+        unplacedCapturePathname,
+      )
+    : null;
 }
-
-/** The receipt fields of one resolution, in the shape of a Commerce receipt. */
-type ResolutionReceipt = Readonly<{
-  receiptId: string;
-  effectId: string;
-  deliveryId: string;
-  resource: Readonly<{ revision: number }>;
-  merchantId: string;
-  merchantRevision: number;
-  committedAt: string;
-}>;
-
-type CaptureResolutionOutcome =
-  | Readonly<{ kind: "settled"; receipt: ResolutionReceipt }>
-  | Readonly<{ kind: "absent" }>
-  | Readonly<{ kind: "indeterminate" }>;
 
 /**
  * Records the resolution that the approval signed, or, in `reconcile` mode,
@@ -205,7 +190,7 @@ export async function runCaptureResolution(
   merchantId: string,
   action: ResolveUnplacedCaptureAction,
   mode: "execute" | "reconcile",
-): Promise<CaptureResolutionOutcome> {
+): Promise<EngineChangeOutcome> {
   if (mode === "execute") {
     const resolved = await client.resolveUnplacedCapture(
       merchantId,
@@ -239,22 +224,12 @@ async function settled(
   client: CommerceAdminClient,
   merchantId: string,
   capture: CommerceUnplacedCaptureV1,
-): Promise<CaptureResolutionOutcome> {
+): Promise<EngineChangeOutcome> {
   if (capture.lifecycle.state !== "resolved") return { kind: "absent" };
-  // The receipt names the merchant revision that the record is part of.
-  const snapshot = await client.readSnapshot(merchantId);
-  if (!snapshot.ok) return { kind: "indeterminate" };
-  const id = `unplaced_capture_${capture.paymentAttemptId}_${capture.revision}`;
-  return {
-    kind: "settled",
-    receipt: {
-      receiptId: id,
-      effectId: id,
-      deliveryId: id,
-      resource: { revision: capture.revision },
-      merchantId,
-      merchantRevision: snapshot.value.merchantRevision,
-      committedAt: capture.lifecycle.resolvedAt,
-    },
-  };
+  return settledEngineRecord(client, merchantId, {
+    receiptId: `unplaced_capture_${capture.paymentAttemptId}_${capture.revision}`,
+    resourceId: capture.paymentAttemptId,
+    revision: capture.revision,
+    committedAt: capture.lifecycle.resolvedAt,
+  });
 }

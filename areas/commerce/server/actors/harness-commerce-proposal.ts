@@ -55,6 +55,7 @@ import {
   commerceTrackingAttachmentTargetMatches,
   slackMayApproveAction,
 } from "../action-model";
+import { isEngineAction } from "../engine-action";
 import type {
   ChangeMenuPriceAction,
   CommerceActionError,
@@ -1070,7 +1071,7 @@ export async function recordBuiltinCommerceProposal(
       Result<CanonicalActionDraft, CommerceActionError>
     >;
   }>,
-): Promise<unknown> {
+): ReturnType<typeof recordCommerceProposal> {
   const { organisation, commerceAuthority } = await openCommerceProposal(
     input,
     `${proposal.request.kind} proposal`,
@@ -1347,13 +1348,7 @@ function commerceProposalObservedTargets(
   request: CommerceActionRequest,
 ): readonly CommerceObservationEntity[] {
   if (
-    request.kind === "install_merchant_plugin" ||
-    request.kind === "publish_cafe_menu" ||
-    request.kind === "change_menu_price" ||
-    request.kind === "refund_order" ||
-    request.kind === "resolve_unplaced_capture" ||
-    request.kind === "change_checkout_payment_routes" ||
-    request.kind === "stock_operation" ||
+    isEngineAction(request) ||
     request.kind === "submit_supplier_payout" ||
     request.kind === "resume_supplier_payout_funding"
   ) {

@@ -65,18 +65,28 @@ export type CommerceProviderResource = Readonly<{
   readonly revision: number;
 }>;
 
+/** The records that only the built-in engine keeps; no lab or Shopify receipt names one. */
+const ENGINE_RECORD_KINDS = [
+  "product",
+  "merchant_plugin",
+  "cafe_menu",
+  "order_refund",
+  "unplaced_capture",
+  "checkout_profile",
+  "webhook_subscription",
+  "storefront_site_origins",
+  "stock_operation",
+] as const;
+
+type EngineRecordKind = (typeof ENGINE_RECORD_KINDS)[number];
+
+export function isEngineRecordKind(kind: unknown): kind is EngineRecordKind {
+  return (ENGINE_RECORD_KINDS as readonly unknown[]).includes(kind);
+}
+
 export type CommerceEngineProviderReceipt =
   | (CommerceProviderReceiptFields & {
-      readonly projectionKind:
-        | "offer"
-        | "fulfillment"
-        | "product"
-        | "merchant_plugin"
-        | "cafe_menu"
-        | "order_refund"
-        | "unplaced_capture"
-        | "checkout_profile"
-        | "stock_operation";
+      readonly projectionKind: "offer" | "fulfillment" | EngineRecordKind;
       readonly providerResource?: never;
     })
   | (CommerceProviderReceiptFields & {

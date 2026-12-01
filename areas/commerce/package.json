@@ -32,6 +32,7 @@
     "./ui/features/governed-actions/chat-commerce-action-card": "./ui/features/governed-actions/chat-commerce-action-card.tsx",
     "./ui/features/governed-actions/commerce-action-status": "./ui/features/governed-actions/commerce-action-status.tsx",
     "./ui/features/governed-actions/commerce-trace": "./ui/features/governed-actions/commerce-trace.tsx",
+    "./ui/features/governed-actions/engine-setting-details": "./ui/features/governed-actions/engine-setting-details.tsx",
     "./ui/features/governed-actions/menu-price-card": "./ui/features/governed-actions/menu-price-card.tsx",
     "./ui/features/governed-actions/order-refund-details": "./ui/features/governed-actions/order-refund-details.tsx",
     "./ui/features/governed-actions/stock-operation-details": "./ui/features/governed-actions/stock-operation-details.tsx",
@@ -41,7 +42,8 @@
     "./ui/features/payments/payment-lanes": "./ui/features/payments/payment-lanes.tsx",
     "./ui/features/payments/route": "./ui/features/payments/route.tsx",
     "./ui/features/payouts/read-permission": "./ui/features/payouts/read-permission.tsx",
-    "./ui/features/payouts/route": "./ui/features/payouts/route.tsx"
+    "./ui/features/payouts/route": "./ui/features/payouts/route.tsx",
+    "./ui/features/webhooks/route": "./ui/features/webhooks/route.tsx"
   },
   "dependencies": {
     "@purin-labs/actor-runtime": "workspace:*",

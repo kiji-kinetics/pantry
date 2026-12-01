@@ -338,6 +338,16 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     group: "Settings",
     resource: { kind: "none" },
   },
+  webhooks: {
+    page: "webhooks",
+    segment: "webhooks",
+    navigationLabel: PORTAL_PAGE_LABELS.webhooks,
+    title: "Webhooks",
+    description:
+      "Posts of the shop's events to your own systems, each with a signature.",
+    group: "Settings",
+    resource: { kind: "none" },
+  },
   jev: {
     page: "jev",
     segment: "jev",
@@ -544,6 +554,7 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
             "terminals",
             "vault",
             "api-keys",
+            "webhooks",
             "jev",
             "billing",
             "access",

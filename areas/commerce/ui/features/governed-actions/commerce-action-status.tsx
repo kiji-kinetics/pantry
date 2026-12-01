@@ -10,6 +10,10 @@ import {
 } from "./order-refund-details";
 import { StockOperationCard } from "./stock-operation-details";
 import { CheckoutRoutesDetails } from "./checkout-routes-details";
+import {
+  SiteOriginsDetails,
+  WebhookChangeDetails,
+} from "./engine-setting-details";
 import type {
   CommerceActionDetails,
   MerchantPluginSettingDetails,
@@ -213,6 +217,10 @@ export function commerceActionDetailSummary(
         : "Record that staff made the order for this payment by hand.";
     case "change_checkout_payment_routes":
       return "Publish and activate a checkout that sends each payment method to this account.";
+    case "change_webhook_subscription":
+      return "Change where the shop posts its events.";
+    case "change_storefront_site_origins":
+      return "Change the sites that may show this storefront's checkout.";
     case "stock_operation":
       return "Change this stock or purchasing record.";
     case "install_merchant_plugin":
@@ -374,6 +382,10 @@ export function renderCommerceActionChange(
       return <CaptureResolutionDetails details={details} />;
     case "change_checkout_payment_routes":
       return <CheckoutRoutesDetails details={details} />;
+    case "change_webhook_subscription":
+      return <WebhookChangeDetails details={details} />;
+    case "change_storefront_site_origins":
+      return <SiteOriginsDetails details={details} />;
     case "stock_operation":
       return <StockOperationCard details={details} />;
     case "install_merchant_plugin":

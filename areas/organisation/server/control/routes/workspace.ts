@@ -208,6 +208,10 @@ function homeWorkTitle(resourceKey: string): string {
     return "Resolve a payment with no order";
   if (resourceKey.includes(":change_checkout_payment_routes:"))
     return "Change the checkout's payment methods";
+  if (resourceKey.includes(":change_webhook_subscription:"))
+    return "Change a webhook";
+  if (resourceKey.includes(":change_storefront_site_origins:"))
+    return "Change the sites of a storefront";
   if (resourceKey.includes(":stock_operation:")) return "Review stock change";
   return "Review governed change";
 }
@@ -226,6 +230,11 @@ function homeWorkResource(resourceKey: string): HomeAttentionItem["resource"] {
     resourceKey.includes(":change_checkout_payment_routes:")
   )
     return { kind: "payment", label: "Payment" };
+  if (
+    resourceKey.includes(":change_webhook_subscription:") ||
+    resourceKey.includes(":change_storefront_site_origins:")
+  )
+    return { kind: "integration", label: "Integration" };
   return { kind: "catalog", label: "Catalog" };
 }
 

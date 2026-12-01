@@ -31,6 +31,15 @@ import {
   checkoutPaymentRoutingRefusal,
   readCheckoutPaymentBindings,
 } from "./checkout-payment-routing";
+import {
+  definitionActionPath,
+  parseDefinitionActionPath,
+} from "./definition-path";
+import {
+  failedEngineCall,
+  settledEngineRecord,
+  type EngineChangeOutcome,
+} from "./engine-receipt";
 
 export const CHECKOUT_ROUTES_CHANGE_VERB =
   "commerce.checkout.change_payment_routes";
@@ -124,11 +133,16 @@ export function parseChangeCheckoutRoutesAction(
   };
 }
 
+function checkoutRoutesPathname(
+  action: ChangeCheckoutPaymentRoutesAction,
+): string {
+  return `/checkout-routes/${encodeURIComponent(action.storefrontId)}`;
+}
+
 export function checkoutRoutesActionPath(
   action: ChangeCheckoutPaymentRoutesAction,
 ): string {
-  const params = new URLSearchParams({ definition: JSON.stringify(action) });
-  return `/checkout-routes/${encodeURIComponent(action.storefrontId)}?${params.toString()}`;
+  return definitionActionPath(checkoutRoutesPathname(action), action);
 }
 
 /** Null when this is not a routing change. */
@@ -136,21 +150,14 @@ export function parseCheckoutRoutesActionPath(
   verb: string,
   url: URL,
 ): Result<ChangeCheckoutPaymentRoutesAction, ParseError> | null {
-  if (verb !== CHECKOUT_ROUTES_CHANGE_VERB) return null;
-  let raw: unknown;
-  try {
-    raw = JSON.parse(url.searchParams.get("definition") ?? "");
-  } catch {
-    return invalid("path");
-  }
-  if (!isRecord(raw) || raw.kind !== "change_checkout_payment_routes")
-    return invalid("path");
-  const parsed = parseChangeCheckoutRoutesAction(raw);
-  if (!parsed.ok) return parsed;
-  return url.pathname ===
-    `/checkout-routes/${encodeURIComponent(parsed.value.storefrontId)}`
-    ? parsed
-    : invalid("path");
+  return verb === CHECKOUT_ROUTES_CHANGE_VERB
+    ? parseDefinitionActionPath(
+        url,
+        "change_checkout_payment_routes",
+        parseChangeCheckoutRoutesAction,
+        checkoutRoutesPathname,
+      )
+    : null;
 }
 
 /** One storefront's live checkout and the route of each of its methods. */
@@ -324,22 +331,6 @@ export async function planCheckoutRoutesChange(
   };
 }
 
-/** The receipt fields of one routing change, in the shape of a Commerce receipt. */
-type RoutingReceipt = Readonly<{
-  receiptId: string;
-  effectId: string;
-  deliveryId: string;
-  resource: Readonly<{ revision: number }>;
-  merchantId: string;
-  merchantRevision: number;
-  committedAt: string;
-}>;
-
-type CheckoutRoutesOutcome =
-  | Readonly<{ kind: "settled"; receipt: RoutingReceipt; profileId: string }>
-  | Readonly<{ kind: "absent" }>
-  | Readonly<{ kind: "indeterminate" }>;
-
 /**
  * Runs the change that the approval signed, or, in `reconcile` mode, only
  * reads whether it ran. The new profile's id comes from the action, so a
@@ -358,7 +349,7 @@ export async function runCheckoutRoutesChange(
     now: number;
     mode: "execute" | "reconcile";
   }>,
-): Promise<CheckoutRoutesOutcome> {
+): Promise<EngineChangeOutcome> {
   const { merchantId, action } = input;
   const profileId = `checkout_routes_${(await sha256Hex(input.actionNonce)).slice(0, 20)}`;
   const activations = await client.listCheckoutProfileActivations(merchantId);
@@ -397,7 +388,7 @@ export async function runCheckoutRoutesChange(
       },
       createdAt: at,
     });
-    if (!profile.ok) return failed(profile.error);
+    if (!profile.ok) return failedEngineCall(profile.error);
   }
   if (profile.value.lifecycle.state === "draft") {
     const bindings = await readCheckoutPaymentBindings(client, merchantId);
@@ -417,7 +408,7 @@ export async function runCheckoutRoutesChange(
       publishedAt: at,
       publishedBy: input.actor,
     });
-    if (!profile.ok) return failed(profile.error);
+    if (!profile.ok) return failedEngineCall(profile.error);
   }
   if (profile.value.lifecycle.state !== "published") return { kind: "absent" };
   const activated = await client.activateCheckoutProfile({
@@ -429,39 +420,20 @@ export async function runCheckoutRoutesChange(
     activatedAt: at,
     activatedBy: input.actor,
   });
-  if (!activated.ok) return failed(activated.error);
+  if (!activated.ok) return failedEngineCall(activated.error);
   return settled(client, merchantId, activated.value.activation, profileId);
 }
 
-function failed(
-  error: Readonly<{ kind: string }>,
-): Readonly<{ kind: "absent" } | { kind: "indeterminate" }> {
-  return error.kind === "http" || error.kind === "rejected"
-    ? { kind: "absent" }
-    : { kind: "indeterminate" };
-}
-
-async function settled(
+function settled(
   client: CommerceAdminClient,
   merchantId: string,
   activation: CommerceCheckoutProfileActivationV1,
   profileId: string,
-): Promise<CheckoutRoutesOutcome> {
-  // The receipt names the merchant revision that the activation is part of.
-  const snapshot = await client.readSnapshot(merchantId);
-  if (!snapshot.ok) return { kind: "indeterminate" };
-  const id = `checkout_routes_${activation.storefrontId}_${profileId}`;
-  return {
-    kind: "settled",
-    profileId,
-    receipt: {
-      receiptId: id,
-      effectId: id,
-      deliveryId: id,
-      resource: { revision: activation.checkoutProfileRevision },
-      merchantId,
-      merchantRevision: snapshot.value.merchantRevision,
-      committedAt: activation.activatedAt,
-    },
-  };
+): Promise<EngineChangeOutcome> {
+  return settledEngineRecord(client, merchantId, {
+    receiptId: `checkout_routes_${activation.storefrontId}_${profileId}`,
+    resourceId: profileId,
+    revision: activation.checkoutProfileRevision,
+    committedAt: activation.activatedAt,
+  });
 }

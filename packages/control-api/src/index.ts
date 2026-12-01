@@ -37,7 +37,7 @@ export * from "./permission-required.ts";
 export * from "./projects.ts";
 export * from "./project-context.ts";
 export type * from "./commerce-exceptions.ts";
-export type * from "./commerce-receipts.ts";
+export * from "./commerce-receipts.ts";
 export * from "./supplier-id.ts";
 export type * from "./home.ts";
 export type * from "./payouts.ts";

@@ -29,6 +29,7 @@ import { ProfileList } from "./profile-list";
 import { ProfileLifecycle } from "./profile-lifecycle";
 import { ProfileState } from "./profile-state";
 import { ReviewPanel } from "./review-panel";
+import { SiteOriginsSection } from "./site-origins";
 import "./styles.css";
 import type { Variant } from "@purin-labs/type-utils";
 import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
@@ -203,6 +204,12 @@ export function CheckoutProfilesRoute(props: {
           />
         )}
       </div>
+      {props.canManage && state.collection.storefrontIds.length > 0 ? (
+        <SiteOriginsSection
+          organisationId={props.organisationId}
+          storefrontIds={state.collection.storefrontIds}
+        />
+      ) : null}
       <ProfileList
         collection={state.collection}
         selectedProfileId={selected.profile.checkoutProfileId}

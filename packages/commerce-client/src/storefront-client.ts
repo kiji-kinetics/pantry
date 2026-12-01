@@ -514,7 +514,7 @@ export type CommerceBuyerQuotedCheckoutLineV1 =
       lineTotal: Readonly<{ amountMinor: number; currency: string }>;
     }>;
 
-export type CommerceBuyerOrderRecoveryV1 = Readonly<{
+type CommerceBuyerOrderRecoveryV1 = Readonly<{
   token: string;
   expiresAt: CommerceEngineTimestamp;
 }>;

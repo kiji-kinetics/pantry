@@ -6,6 +6,7 @@ import { resolveActiveCaseActor, resolveActiveCaseActorAtPlacement } from "@puri
 import type { ActionLedgerEntry } from "@purin-labs/authority/actors/action-ledger";
 import type { OrganisationCommerce } from "./actors/organisation/organisation-commerce";
 import type { MerchantActionRejectionEvidence } from "@purin-labs/authority/approval-authentication";
+import { isEngineAction } from "./engine-action";
 import { commerceActionProjectionTarget, parseCommerceActionPath, parseCommerceEntityPlaneActionPath, type CommerceEntityPlaneActionPath } from "./action-model";
 import { parseCommerceProviderReceipt } from "@purin-labs/area-commerce-contract/server/provider-receipts";
 import type {
@@ -143,13 +144,7 @@ export async function executeCommerceAction(
   const preflightTarget = commerceActionProjectionTarget(preflightPath.value);
   if (
     preflightTarget === null &&
-    preflightPath.value.kind !== "install_merchant_plugin" &&
-    preflightPath.value.kind !== "publish_cafe_menu" &&
-    preflightPath.value.kind !== "change_menu_price" &&
-    preflightPath.value.kind !== "refund_order" &&
-    preflightPath.value.kind !== "resolve_unplaced_capture" &&
-    preflightPath.value.kind !== "change_checkout_payment_routes" &&
-    preflightPath.value.kind !== "stock_operation"
+    !isEngineAction(preflightPath.value)
   ) {
     return { ok: false, error: { kind: "action", error: {
       code: "commerce_action_path_invalid",
@@ -263,13 +258,7 @@ export async function executeCommerceAction(
   const target = commerceActionProjectionTarget(path.value);
   if (
     target === null &&
-    path.value.kind !== "install_merchant_plugin" &&
-    path.value.kind !== "publish_cafe_menu" &&
-    path.value.kind !== "change_menu_price" &&
-    path.value.kind !== "refund_order" &&
-    path.value.kind !== "resolve_unplaced_capture" &&
-    path.value.kind !== "change_checkout_payment_routes" &&
-    path.value.kind !== "stock_operation"
+    !isEngineAction(path.value)
   ) {
     return { ok: false, error: { kind: "action", error: {
       code: "commerce_action_path_invalid",

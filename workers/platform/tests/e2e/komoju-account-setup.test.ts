@@ -5,7 +5,7 @@
 // KOMOJU's dashboard. An operator is refused, and "Replace keys" replaces the
 // keys of the same account. No call goes to KOMOJU.
 import { env, exports } from "cloudflare:workers";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { isRecord } from "@purin-labs/std";
 import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
 import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
@@ -21,6 +21,11 @@ import {
   memberStatements,
   rowsHolding,
 } from "./commerce-journey-support";
+import {
+  captureLogs,
+  record,
+  writeJourneyArtifact,
+} from "./merchant-settings-support";
 import { organisationDatabase } from "./organisation-database";
 
 const ORIGIN = "https://localhost";
@@ -154,7 +159,7 @@ it(
     for (const secret of secrets) expect(logs.join("\n")).not.toContain(secret);
     logged.restore();
 
-    await writeArtifact({
+    await writeJourneyArtifact("komoju-account-setup.json", {
       refusedSwappedKeys: {
         status: swapped.status,
         detail: record(swapped.body).detail,
@@ -248,43 +253,4 @@ async function engineKomojuAccounts(merchantId: string): Promise<unknown[]> {
   return listed.accounts
     .filter((item: unknown) => isRecord(item) && item.provider === "komoju")
     .map((item: unknown) => record(item).publishableKey);
-}
-
-/** Every line that the Worker writes to the console while the journey runs. */
-function captureLogs() {
-  const lines: string[] = [];
-  const spies = (["log", "info", "warn", "error", "debug"] as const).map(
-    (level) =>
-      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
-        lines.push(args.map((arg) => safeText(arg)).join(" "));
-      }),
-  );
-  return {
-    lines: () => [...lines],
-    restore: () => {
-      for (const spy of spies) spy.mockRestore();
-    },
-  };
-}
-
-function safeText(value: unknown): string {
-  if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value) ?? String(value);
-  } catch {
-    return String(value);
-  }
-}
-
-function record(value: unknown): Record<string, unknown> {
-  if (!isRecord(value)) throw new Error(`Not a record: ${String(value)}`);
-  return value;
-}
-
-async function writeArtifact(evidence: unknown): Promise<void> {
-  const written = await env.JOURNEY_ARTIFACTS.fetch(
-    "http://artifacts/plan-98/komoju-account-setup.json",
-    { method: "PUT", body: JSON.stringify(evidence, null, 2) },
-  );
-  expect(written.status).toBe(200);
 }

@@ -213,6 +213,14 @@ import {
   matchCommercePaymentsControlRoute,
 } from "@purin-labs/area-commerce/server/control/routes/payments";
 import {
+  handleMerchantWebhookControlRoute,
+  matchMerchantWebhookControlRoute,
+} from "@purin-labs/area-commerce/server/control/routes/merchant-webhooks";
+import {
+  handleSiteOriginsControlRoute,
+  matchSiteOriginsControlRoute,
+} from "@purin-labs/area-commerce/server/control/routes/site-origins";
+import {
   handleOrderReviewControlRoute,
   matchOrderReviewControlRoute,
 } from "@purin-labs/area-commerce/server/control/routes/order-review";
@@ -454,6 +462,14 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchCommercePaymentsControlRoute,
     handleCommercePaymentsControlRoute,
+  ),
+  controlRouteFamily(
+    matchMerchantWebhookControlRoute,
+    handleMerchantWebhookControlRoute,
+  ),
+  controlRouteFamily(
+    matchSiteOriginsControlRoute,
+    handleSiteOriginsControlRoute,
   ),
   controlRouteFamily(
     matchOrderReviewControlRoute,

@@ -14,15 +14,18 @@ import type {
 import {
   AgentOperationsRoute,
   CommerceApiKeysRoute,
+  WebhooksRoute,
   WorkspaceSettingsRoute,
 } from "@purin-labs/surface-portal/ui/page-code";
 import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
 import { SignIn } from "@purin-labs/surface-portal/ui/portal-shell";
 import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
+import { previewWebhooks } from "./merchant-settings-preview";
 
 /*
- * API keys, Workspace settings and the sign-in page with example data.
+ * API keys, Webhooks, Workspace settings and the sign-in page with example data.
  *   ?page=api-keys   ?scenario=populated (default) | empty | viewer
+ *   ?page=webhooks   ?scenario=populated (default) | empty | viewer
  *   ?page=settings   ?scenario=owner (default) | admin | viewer | archived
  *   ?page=sign-in
  * The preview answers the reads of each page; a change answers at once and
@@ -149,6 +152,8 @@ window.fetch = async function previewFetch(
     window.location.origin,
   );
   const post = (init?.method ?? "GET") === "POST";
+  const webhooks = previewWebhooks(url.pathname, init, scenario === "empty");
+  if (webhooks !== null) return webhooks;
   if (url.pathname.endsWith("/commerce/api-keys")) {
     if (post)
       return json({
@@ -225,7 +230,7 @@ const SETTINGS_TRANSPORT = {
 };
 
 function Frame(props: {
-  readonly page: "api-keys" | "settings";
+  readonly page: "api-keys" | "webhooks" | "settings";
   readonly children: React.ReactNode;
 }): React.ReactNode {
   return (
@@ -294,6 +299,15 @@ function PreviewPage(): React.ReactNode {
         </Frame>
       );
     }
+    case "webhooks":
+      return (
+        <Frame page="webhooks">
+          <WebhooksRoute
+            organisationId="organisation_preview"
+            canManage={scenario !== "viewer"}
+          />
+        </Frame>
+      );
     default:
       return (
         <Frame page="api-keys">

@@ -30,7 +30,7 @@ export function orderRefundVerb(action: OrderRefundAction): string {
     : PROVIDER_REFUND_RECORD_VERB;
 }
 
-export function isOrderRefundVerb(verb: string): boolean {
+function isOrderRefundVerb(verb: string): boolean {
   return verb === ORDER_REFUND_VERB || verb === PROVIDER_REFUND_RECORD_VERB;
 }
 

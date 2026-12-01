@@ -12,7 +12,7 @@ import {
   parseCheckoutRoutes,
   type CheckoutRoutesChangeRequest,
 } from "../../checkout-routes-action";
-import { defineCommerceTool } from "./services";
+import { COMMERCE_PROPOSAL, defineCommerceTool } from "./services";
 
 export const paymentRoutesRead = defineCommerceTool({
   name: "commerce_payment_routes_read",
@@ -82,15 +82,7 @@ export const paymentRoutesProposal = defineCommerceTool({
   decodeOnly: true,
   decode: (input) => parsePaymentRoutesProposal(input),
   effect: "proposal",
-  rerun: {
-    kind: "script",
-    reason:
-      "A proposal has one identity for one assignment and one request, so a repeated call gets the first proposal.",
-  },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceActionPropose,
-  },
+  ...COMMERCE_PROPOSAL,
   unavailable: "payment routes proposal is unavailable",
   handler: ({ proposePaymentRoutes }) =>
     proposePaymentRoutes === undefined

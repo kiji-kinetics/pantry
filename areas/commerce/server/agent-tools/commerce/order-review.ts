@@ -11,7 +11,7 @@ import { requireSessionExecution } from "@purin-labs/agent/actors/session-execut
 import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
 import { readOrdersNeedingReview } from "../../order-review";
 import { UNPLACED_CAPTURE_ENTITY } from "../../actors/harness-order-review";
-import { defineCommerceTool } from "./services";
+import { COMMERCE_PROPOSAL, defineCommerceTool } from "./services";
 import {
   admitCommerceReadObservation,
   prepareStaffPageWork,
@@ -65,15 +65,7 @@ export const captureResolutionProposal = defineCommerceTool({
     note: input.note,
   }),
   effect: "proposal",
-  rerun: {
-    kind: "script",
-    reason:
-      "A proposal has one identity for one assignment and one request, so a repeated call gets the first proposal.",
-  },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceActionPropose,
-  },
+  ...COMMERCE_PROPOSAL,
   unavailable: "capture resolution proposal is unavailable",
   handler: ({ proposeCaptureResolution }) =>
     proposeCaptureResolution === undefined
@@ -107,15 +99,7 @@ export const providerRefundProposal = defineCommerceTool({
     reason: input.reason,
   }),
   effect: "proposal",
-  rerun: {
-    kind: "script",
-    reason:
-      "A proposal has one identity for one assignment and one request, so a repeated call gets the first proposal.",
-  },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceActionPropose,
-  },
+  ...COMMERCE_PROPOSAL,
   unavailable: "provider refund proposal is unavailable",
   handler: ({ proposeProviderRefund }) =>
     proposeProviderRefund === undefined

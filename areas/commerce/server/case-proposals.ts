@@ -22,6 +22,7 @@ import {
   type CommerceSystemRevision,
 } from "@purin-labs/connections/data/organisation-commerce-system";
 import { parseCommerceActionRequest } from "./action-model";
+import { isEngineAction, type EngineActionKind } from "./engine-action";
 import { parseCommerceProviderReceipt } from "@purin-labs/area-commerce-contract/server/provider-receipts";
 import type { CommerceActionRequest } from "@purin-labs/area-commerce-contract/server/action-requests";
 import { parseCommerceEntityPlaneProposal } from "./entity-plane/proposals";
@@ -56,13 +57,7 @@ type CommerceCaseProposalBody =
         CommerceActionRequest,
         {
           kind:
-            | "install_merchant_plugin"
-            | "publish_cafe_menu"
-            | "change_menu_price"
-            | "refund_order"
-            | "resolve_unplaced_capture"
-            | "change_checkout_payment_routes"
-            | "stock_operation"
+            | EngineActionKind
             | "submit_supplier_payout"
             | "resume_supplier_payout_funding";
         }
@@ -73,16 +68,7 @@ type CommerceCaseProposalBody =
   | Readonly<{
       // A merchant plugin is configuration, not a projection: the commerce
       // system is the authority, and no source record is its provenance.
-      action: Variant<
-        CommerceActionRequest,
-        | "install_merchant_plugin"
-        | "publish_cafe_menu"
-        | "change_menu_price"
-        | "refund_order"
-        | "resolve_unplaced_capture"
-        | "change_checkout_payment_routes"
-        | "stock_operation"
-      >;
+      action: Variant<CommerceActionRequest, EngineActionKind>;
       authority: CommerceCaseAuthority;
       provenance: null;
     }>
@@ -131,15 +117,7 @@ function parseCommerceCaseProposalBody(
       provenance: null,
     };
   }
-  if (
-    action.kind === "install_merchant_plugin" ||
-    action.kind === "publish_cafe_menu" ||
-    action.kind === "change_menu_price" ||
-    action.kind === "refund_order" ||
-    action.kind === "resolve_unplaced_capture" ||
-    action.kind === "change_checkout_payment_routes" ||
-    action.kind === "stock_operation"
-  ) {
+  if (isEngineAction(action)) {
     const authority = parsePluginCaseAuthority(value.authority);
     if (value.provenance !== null || authority === null) return null;
     return { action, authority, provenance: null };
