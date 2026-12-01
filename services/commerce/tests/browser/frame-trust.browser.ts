@@ -368,12 +368,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
               () => "sent",
               () => "refused",
             );
-          const form = document.createElement("form");
-          form.action = `${hosts.calls[0]}/form`;
-          form.method = "post";
-          form.target = "_blank";
-          document.body.appendChild(form);
-          form.submit();
           const image = new Image();
           outcome.image = await new Promise<string>((resolve) => {
             image.onload = () => resolve("sent");
@@ -397,6 +391,15 @@ inEachBrowser("the trust of the payment frame", (browser) => {
         },
       );
       expect(new Set(Object.values(tried))).toEqual(new Set(["refused"]));
+      await own.evaluate((host) => {
+        const form = document.createElement("form");
+        form.action = `${host}/form`;
+        form.method = "post";
+        document.body.appendChild(form);
+        form.submit();
+      }, "https://collector.test");
+      await page.waitForTimeout(500);
+      expect(own.url()).toMatch(/^https:\/\/checkout\.test\/frame\//u);
       // Nothing left the frame for an address that the policy does not name.
       expect(shop.strays).toEqual([]);
       expect(
