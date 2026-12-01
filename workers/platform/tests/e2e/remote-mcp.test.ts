@@ -1274,7 +1274,9 @@ it("settles reviewed MCP writes from dispatch state and bounds stalled cleanup a
     }
   }
   const boundary = new RemoteBoundary(fixture, server, fixture.entry);
-  boundary.invocationTimeoutMs = 500;
+  // The deadline also covers the handshake. At 500 ms, a slow CI runner reached
+  // it before the read began (run 46680580530), and no read was cancelled.
+  boundary.invocationTimeoutMs = 2_000;
   const cancellations = [];
   for (const fault of ["stalled_read", "stalled_body"] as const) {
     server.fault = { kind: fault };
@@ -1282,7 +1284,7 @@ it("settles reviewed MCP writes from dispatch state and bounds stalled cleanup a
     const result = await boundary.executeTool(fixture.entry.toolName, "{}");
     const elapsedMs = Date.now() - startedAt;
     expect(result.status).toBe("failed");
-    expect(elapsedMs).toBeLessThan(2_000);
+    expect(elapsedMs).toBeLessThan(6_000);
     expect(server.aborts).toContain(fault);
     cancellations.push({ fault, elapsedMs, result });
   }
@@ -1291,7 +1293,7 @@ it("settles reviewed MCP writes from dispatch state and bounds stalled cleanup a
   const dnsStartedAt = Date.now();
   const dnsCancelled = await boundary.executeTool(fixture.entry.toolName, "{}");
   expect(dnsCancelled.status).toBe("failed");
-  expect(Date.now() - dnsStartedAt).toBeLessThan(2_000);
+  expect(Date.now() - dnsStartedAt).toBeLessThan(6_000);
   expect(server.calls).toHaveLength(callsBeforeDns);
   Object.assign(task.meta, {
     reviewedConnectorP2Evidence: {

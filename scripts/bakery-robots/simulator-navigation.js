@@ -103,8 +103,9 @@ async function openRecipeAuthors(page) {
 // The root of the production's Workflow panel: its catalog and the picker
 // "Open recipe, oven route or saved production run".
 async function showProductionCatalog(page) {
+  // The arrow beside the production's name, not one of its views.
   await page
-    .getByRole("navigation", { name: "Production workcell views" })
+    .locator(".production-topbar .workflow-title-picker")
     .getByRole("button", { name: "Workflow", exact: true })
     .click();
 }
