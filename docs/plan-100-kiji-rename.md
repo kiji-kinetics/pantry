@@ -1,7 +1,8 @@
 # Plan 100 — Rename Purin to Kiji Kinetics
 
-Status: proposed (1 December 2026). It waits for the naming decisions below.
-Nothing is renamed yet.
+Status: in preparation (1 December 2026). N1 is decided: the product is "Kiji
+Pantry" and the company is "Kiji Kinetics". N2 (the legal name) waits for the
+owner; N3 to N6 use their defaults. Nothing is renamed on dev.
 
 ## Goal
 
