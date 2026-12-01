@@ -15,7 +15,8 @@ particular to this area.
   `@purin-labs/area-commerce-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `commerce`.
 - **Portal features** (`ui/features/`): `api-keys`, `bank-payouts`, `checkout-profiles`,
-  `commerce`, `governed-actions`, `orders`, `payment-accounts`, `payments`, `payouts`.
+  `commerce`, `governed-actions`, `orders`, `payment-accounts`, `payments`, `payouts`,
+  `webhooks`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas commerce`, or
   [the layers page](../../docs/layers.md).
 

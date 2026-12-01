@@ -47,7 +47,7 @@ export const WORKER_NAMES = {
  */
 export const WORKER_DOMAINS = {
   pantry: ["pantry.kiji.sh"],
-  "pantry-commerce": ["commerce.pantry.kiji.sh"],
+  "pantry-commerce": ["commerce.pantry.kiji.sh", "checkout.kiji.sh"],
   "pantry-slack-ingress": ["slack.pantry.kiji.sh"],
   "pantry-docs": ["docs.pantry.kiji.sh"],
   "purin-shop": ["shop.kiji.sh", "menu.kiji.sh"],
@@ -58,10 +58,25 @@ export const WORKER_DOMAINS = {
  * Pantry stack during Plan 99, and each has Workers with the same names: a
  * deployment with the sign-in of the other account would replace its Worker.
  * Every production profile names this account in `account_id`, and Wrangler
- * then uses no other. Plan 99 step 3 writes the id; until then no deployment
- * from this tree is possible.
+ * then uses no other.
  */
 export const PRODUCTION_ACCOUNT_ID = "b381df26ac06e153a7aea0ea5189a23b";
+
+/**
+ * The stack is in one Cloudflare account, so its hosts are in one zone. A tree
+ * that names two may not be deployed: one of the hosts would be in another
+ * account.
+ */
+export function releaseZoneProblems(domains = WORKER_DOMAINS) {
+  const zones = new Set(
+    Object.values(domains)
+      .flat()
+      .map((domain) => domain.split(".").slice(-2).join(".")),
+  );
+  return zones.size <= 1
+    ? []
+    : [`hosts in two zones: ${[...zones].join(", ")}`];
+}
 
 const PRODUCTION_WORKER_NAMES = new Set(
   Object.values(WORKER_NAMES).map((names) => names.production),
@@ -101,6 +116,7 @@ export function releaseAccountProblems(
 export function requireReleaseTarget(config) {
   const problems = [
     ...releaseTargetProblems(config),
+    ...releaseZoneProblems(),
     ...releaseAccountProblems(config),
   ];
   if (problems.length > 0)

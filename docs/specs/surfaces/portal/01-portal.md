@@ -54,20 +54,20 @@ gives each page its segment, navigation label, title, description, surface area 
 and optional detail record. It has 32 page values. `WORKSPACE_NAVIGATION` in the same file
 puts 28 of them in the eleven entries of the sidebar, in four groups:
 
-| Group     | Entry     | Pages, with the segment                                                                                                                                                                                           |
-| --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Today     | Today     | Today (none)                                                                                                                                                                                                      |
-| Pantry    | Orders    | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                |
-| Pantry    | Register  | Register `register`                                                                                                                                                                                               |
-| Pantry    | Bakes     | Bakes `bakes`                                                                                                                                                                                                     |
-| Pantry    | Menus     | Menus `menus`                                                                                                                                                                                                     |
-| Pantry    | Products  | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                   |
-| Pantry    | Stock     | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                             |
-| Gantry    | Simulator | Simulator `workflow-simulator`                                                                                                                                                                                    |
-| Gantry    | Devices   | Devices `devices`                                                                                                                                                                                                 |
-| Workspace | Inbox     | Inbox `inbox`                                                                                                                                                                                                     |
-| Workspace | Agents    | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                            |
-| Workspace | Settings  | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
+| Group     | Entry     | Pages, with the segment                                                                                                                                                                                                                |
+| --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today     | Today     | Today (none)                                                                                                                                                                                                                           |
+| Pantry    | Orders    | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                                     |
+| Pantry    | Register  | Register `register`                                                                                                                                                                                                                    |
+| Pantry    | Bakes     | Bakes `bakes`                                                                                                                                                                                                                          |
+| Pantry    | Menus     | Menus `menus`                                                                                                                                                                                                                          |
+| Pantry    | Products  | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                                        |
+| Pantry    | Stock     | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                                                  |
+| Gantry    | Simulator | Simulator `workflow-simulator`                                                                                                                                                                                                         |
+| Gantry    | Devices   | Devices `devices`                                                                                                                                                                                                                      |
+| Workspace | Inbox     | Inbox `inbox`                                                                                                                                                                                                                          |
+| Workspace | Agents    | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                                                 |
+| Workspace | Settings  | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Webhooks `webhooks`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
 
 "Pantry" holds its entries in three sets, one for each job, with a gap between two
 sets: Orders, Register and Bakes (what people order and what the shop still makes), Menus
@@ -220,9 +220,12 @@ kinds come in this order.
    open orders, the row says "More than 50".
 5. **Problem**: the other attention items (`blocked`, `failed` and `uncertain`), then the
    blockers from the lifecycle, the readiness check and the action ledger, then one row
-   for payment failures and one for delayed shipments when the count is above zero. When
-   a count could not be read, one row with no action says so: a failed read does not look
-   like a day with no problem.
+   for payment failures and one for delayed shipments when the count is above zero. The
+   payment count is the declined attempts of the browser's day, from the read of the
+   Payments page (`…/commerce/failed-payments`), because a declined Purin Checkout
+   payment makes no `payment` record (Plan 98). A viewer, who may not read payments, gets
+   no payment row. When a count could not be read, one row with no action says so: a
+   failed read does not look like a day with no problem.
 
 **The board** is one card for each part of the business (`ChartCard`,
 `foundation/ui/charts.tsx`). Each card says its facts in one line of words, at the size
@@ -316,6 +319,85 @@ detail 22 px and the button 96 px high. No number is larger than 44 px, and no w
 above 500. The layout follows the width of the list (a container query), so the page
 fits a landscape tablet, a portrait tablet and a phone of 390 px. The page reads again
 each 30 seconds while it is on screen, and each 15 seconds on Robot bakes.
+
+### Orders
+
+Staff who work the orders (operator and above) see three views of Orders: **List**,
+**Timeline** and **Needs review** (`orders/order-time-lanes.tsx`). Needs review
+(`orders/needs-review.tsx`) is one work list of the payments that the provider took and
+that placed no order, and of the open disputes of buyers (`GET …/commerce/needs-review`).
+A dispute row opens its order. For an owner or admin, a payment row has **Resolve**: a
+dialog asks what staff did (refunded in the provider's dashboard, or the order made by
+hand) and sends it for approval. An operator sees the rows with no action.
+
+The page of a Purin Checkout order has a **Payment** section
+(`entity-plane/order-payments.tsx`, `GET …/commerce/orders/:orderId/payments`, operator):
+the method, the amount, the state, the money refunded and the KOMOJU refunds that staff
+recorded. For a konbini, bank transfer or Pay-easy payment, an owner or admin has
+**Record a refund made in KOMOJU**: a dialog with the amount and KOMOJU's refund id,
+sent for approval. Both proposals use `POST …/commerce/actions` through the request
+module of the Orders feature (`orders/requests.ts`), and each waits for an owner or admin
+approval with a step-up (COM-04).
+
+### Payment setup
+
+- **KOMOJU on Integrations** (Plan 98). For a Purin Checkout shop, an owner or admin
+  opens the KOMOJU card (`payment-accounts/komoju-account.tsx`, given to the
+  Integrations page as `komojuSetup`, as Stripe is). A flat form takes the publishable
+  key, the secret key, the webhook secret, the methods (a checkbox for each KOMOJU
+  method) and the days to pay a voucher or a bank transfer (1 to 30, default 3). The card
+  says that KOMOJU has no restricted key, so the secret key has full access to the KOMOJU
+  account. `PUT …/commerce/payment-accounts/komoju` (admin, with CSRF) passes the keys to
+  Commerce through `controlSecretMutation`, so the tab keeps no copy. Pantry stores, logs
+  and answers no key. A connected account shows its mode, its methods, its days and the
+  webhook URL to enter in KOMOJU's dashboard, with **Copy webhook URL** and **Replace
+  keys** (the same form again). An operator and a viewer see a sentence, not the form.
+- **Payment methods on Checkout.** Section 4 of the profile editor
+  (`checkout-profiles/payment-routes.tsx`) has a row for each method that an account
+  takes: a checkbox turns the method on, and a `Select` names the account that takes it.
+  The page offers only the bindings that take the method (Stripe and Square: a card;
+  KOMOJU: its methods), from `paymentBindings` of `GET …/commerce/checkout-profiles`
+  (viewer). The editor writes only `method_routes`; a draft of the old `external_provider`
+  kind opens with a route for each method of its binding. A row flags an account that
+  takes no payment now. The review panel of a publication or an activation lists the
+  routes with the same flags. Save needs one method on and no route to an account that
+  does not take its method; publish and activate refuse a route to an account that takes
+  no payment now (`checkout_payment_account_inactive`) or that does not take the method
+  (`checkout_payment_route_invalid`), with a `detail` that names the method and the
+  account.
+- **Sites on Checkout** (Plan 98, `checkout-profiles/site-origins.tsx`). Under the profile,
+  an owner or admin sees the **Sites** of each storefront: the shop's own sites that may
+  show this checkout. The list is here, and not on another page of Settings, because an
+  admin who asks "where may customers buy with this checkout?" opens Checkout. An add or
+  a remove saves the whole list at the revision that the page read. The field gives the
+  rule of the form before it sends a wrong origin: https and the host, with no path, no
+  final slash and no wildcard. When another person changed the list, the page says
+  "Another person changed the list. Read it again.", takes no change until **Read it
+  again**, and keeps the typed site.
+
+### Webhooks
+
+Settings › Webhooks (`webhooks/route.tsx`) is beside API keys, because both give the
+shop's own systems access. It is for owners and admins; another person sees one sentence.
+
+- The list shows each webhook with its address, its events, the posts that wait or
+  failed, and **Failing** or **Secret not read**. Pantry's own subscription is not in it.
+- A row opens a side drawer with the posts, the state, and how long an old secret still
+  signs. It has **Show the secret** (only while nobody read it), **Restart** (only when
+  it is failing), **New secret…** and **Delete…**, which asks again.
+- **Add webhook** takes an https address and the events. **New secret…** takes how many
+  hours the old secret still signs: 0 to 24, and 24 as the default.
+- After an add or a new secret, the page asks for the secret at once
+  (`…/secret-display` through `controlSecretMutation`) and shows it one time
+  (`ShownOnceSecret` in `foundation/ui`, which API keys also uses): a copy button and
+  "Purin Pantry cannot show it again." The secret is only in the state of the open
+  drawer. **Done**, Escape, the close button and a page that is left take it out of the
+  page. It is in no store of the browser, no address, no log and no screen observation:
+  the page registers no view source.
+- A failed display leaves the secret unread, and **Show the secret** asks again. When
+  another person read it first, the drawer says so and shows nothing.
+- `drawer-form.tsx` is the form of both pages. Its foot shows a failure above the
+  buttons, in view wherever the fields stand.
 
 ### Appearance and preferences
 

@@ -32,11 +32,14 @@ import {
 } from "@purin-labs/commerce-client";
 import {
   commerceTransition,
+  isOnlinePaymentBinding,
+  paymentBindingMethods,
   type Checkout,
   type CheckoutLineChargeAllocation,
   type CheckoutPaymentAttempt,
   type CheckoutPaymentAttemptLifecycle,
   type CheckoutQuoteSnapshot,
+  type CommercePaymentMethodV1,
   type InventoryAllocation,
 } from "@purin-labs/commerce-contracts";
 
@@ -63,9 +66,11 @@ import {
   sameMoney,
   sha256,
   timestampAtOrBefore,
+  timestampBefore,
 } from "./checkout-shared.ts";
 import { orderWithAddedPayment } from "./order-changes.ts";
 import { storedValuePaymentId } from "../plugins/stored-value/index.ts";
+import { paymentDueSince } from "../payments/due-payments.ts";
 import type { ManualTender } from "../payments/manual-tender.ts";
 import { termsInvoice } from "../plugins/companies/index.ts";
 import type { Variant } from "@purin-labs/type-utils";
@@ -207,9 +212,11 @@ export type CheckoutPaymentResolutionPlan =
       paymentAttempt: CheckoutPaymentAttempt;
     }>
   | Readonly<{
-      kind: "declined";
+      /** A declined payment, or a payment that the buyer ended. */
+      kind: "ended";
       checkout: Checkout;
       paymentAttempt: CheckoutPaymentAttempt;
+      /** What a checkout that ends gives back; none when it is quoted again. */
       allocations: readonly InventoryAllocation[];
       positions: readonly CommerceInventoryPositionV1[];
     }>;
@@ -328,6 +335,23 @@ export function planCheckoutPaymentStart(
       },
     };
   }
+  // An online payment names its method; the binding must take it.
+  const method =
+    command.schemaVersion === "commerce.begin-checkout-payment.v1"
+      ? (command.method ?? "card")
+      : undefined;
+  if (
+    command.schemaVersion === "commerce.begin-checkout-payment.v1" &&
+    !paymentBindingMethods(command.paymentBinding).includes(method ?? "card")
+  ) {
+    return {
+      kind: "rejected",
+      error: {
+        code: "resource_relationship_invalid",
+        field: "checkoutPayment.method",
+      },
+    };
+  }
   if (
     !sameMoney(command.amount, amountDue(quote)) ||
     !paymentBindingMatchesQuote(command.paymentBinding, quote)
@@ -361,6 +385,7 @@ export function planCheckoutPaymentStart(
       paymentBinding: command.paymentBinding,
       providerRequestId: command.providerRequestId,
       idempotencyKey: command.idempotencyKey,
+      ...(method === undefined ? {} : { method }),
     },
     lifecycle: { state: "pending", createdAt: command.requestedAt },
   });
@@ -452,8 +477,9 @@ export function planCheckoutPaymentCapture(
     record.from.quote.quoteDigest !== command.quoteDigest ||
     record.from.quote.quoteDigest !== checkoutQuoteDigest(record.from.quote) ||
     paymentAttempt.binding.checkoutId !== command.checkoutId ||
-    !checkoutPaymentBindingMatchesQuote(paymentAttempt, record.from.quote) ||
-    !providerAnswerTimeValid(capture.from, command.requestedAt, undefined)
+    // Money that arrived is taken while the attempt is open, also before
+    // its `reconcileAfter`: a konbini voucher can be paid days early.
+    !checkoutPaymentBindingMatchesQuote(paymentAttempt, record.from.quote)
   ) {
     return {
       kind: "rejected",
@@ -734,7 +760,8 @@ export function planCounterCashPlacement(
     command.checkoutRevision,
     checkout.revision,
   );
-  if (revisionError !== undefined) return { kind: "rejected", error: revisionError };
+  if (revisionError !== undefined)
+    return { kind: "rejected", error: revisionError };
   const place = commerceTransition(
     "checkout",
     checkout.lifecycle,
@@ -968,6 +995,7 @@ function planOrderPlacement(
           capturedAt: paid.paymentAttempt.lifecycle.capturedAt,
         },
         occurredAt: command.requestedAt,
+        ...onlinePaymentMethod(paid.paymentAttempt),
       });
       break;
     case "manual": {
@@ -1149,6 +1177,7 @@ function planBalancePlacement(
       capturedAt: paymentAttempt.lifecycle.capturedAt,
     },
     occurredAt: command.requestedAt,
+    ...onlinePaymentMethod(paymentAttempt),
   });
   const nextOrder = orderWithAddedPayment(order, command.requestedAt);
   return {
@@ -1275,10 +1304,11 @@ type OpenPaymentAttemptLifecycle = Extract<
 >;
 
 /**
- * The `answer_time_valid` guard of the payment attempt machine. A pending
- * attempt takes an answer from its creation on; a slow or lost answer is read
- * again only after its `reconcileAfter`. A new slow answer must not move a
- * pending attempt's next read before the request.
+ * The `answer_time_valid` guard of the payment attempt machine, for every
+ * answer but a capture. A pending attempt takes an answer from its creation
+ * on; a slow or lost answer is read again only after its `reconcileAfter`. A
+ * new slow answer must not move a pending attempt's next read before the
+ * request.
  */
 function providerAnswerTimeValid(
   lifecycle: OpenPaymentAttemptLifecycle,
@@ -1639,20 +1669,23 @@ export function planCheckoutPaymentResolution(
       "Payment resolution revision validation did not preserve resources",
     );
   }
+  // The buyer pays another way: the same checkout is quoted again, with its
+  // holds, while its quote lasts. A later end is as a declined payment's.
+  const requoted =
+    command.outcome.kind === "cancelled" &&
+    timestampBefore(command.requestedAt, checkout.lifecycle.quote.expiresAt);
+  const ends =
+    command.outcome.kind === "declined" || command.outcome.kind === "cancelled";
   const settle = commerceTransition(
     "checkout",
     checkout.lifecycle,
-    command.outcome.kind === "declined" ? "decline" : "record_progress",
+    requoted ? "cancel_payment" : ends ? "decline" : "record_progress",
   );
   if (!settle.allowed) return { kind: "rejected", error: settle.refusal };
   const answer = commerceTransition(
     "payment_attempt",
     paymentAttempt.lifecycle,
-    command.outcome.kind === "declined"
-      ? "decline"
-      : command.outcome.kind === "processing"
-        ? "report_processing"
-        : "report_indeterminate",
+    PAYMENT_ATTEMPT_EVENTS[command.outcome.kind],
   );
   if (!answer.allowed) return { kind: "rejected", error: answer.refusal };
   if (
@@ -1662,13 +1695,16 @@ export function planCheckoutPaymentResolution(
     paymentAttempt.binding.checkoutId !== command.checkoutId ||
     paymentAttempt.binding.quoteDigest !== command.quoteDigest ||
     !checkoutPaymentBindingMatchesQuote(paymentAttempt, settle.from.quote) ||
-    !providerAnswerTimeValid(
-      answer.from,
-      command.requestedAt,
-      command.outcome.kind === "declined"
-        ? undefined
-        : command.outcome.reconcileAfter,
-    )
+    // The provider has ended the payment already, so the end is taken at any
+    // time, as a capture is.
+    (command.outcome.kind !== "cancelled" &&
+      !providerAnswerTimeValid(
+        answer.from,
+        command.requestedAt,
+        command.outcome.kind === "declined"
+          ? undefined
+          : command.outcome.reconcileAfter,
+      ))
   ) {
     return paymentResolutionRejected("checkoutPayment.resolution");
   }
@@ -1694,29 +1730,48 @@ export function planCheckoutPaymentResolution(
         paymentAttempt: indeterminatePaymentAttempt(
           paymentAttempt,
           command.outcome,
+          paymentDueSince(
+            paymentAttempt.lifecycle,
+            checkout.lifecycle.quote.expiresAt,
+            command.requestedAt,
+          ),
         ),
       },
     };
   }
+  const ended = declinedPaymentAttempt(
+    paymentAttempt,
+    command.outcome,
+    command.requestedAt,
+  );
+  if (requoted)
+    return {
+      kind: "planned",
+      value: {
+        kind: "ended",
+        checkout: requotedCheckout(checkout),
+        paymentAttempt: ended,
+        allocations: [],
+        positions: [],
+      },
+    };
   const release = planCheckoutAllocationRelease(
     database,
     command.merchantId,
     checkout.checkoutId,
     checkout.lifecycle.quote,
     command.requestedAt,
-    "payment_declined",
+    command.outcome.kind === "cancelled"
+      ? "payment_cancelled"
+      : "payment_declined",
   );
   if (release.kind === "rejected") return release;
   return {
     kind: "planned",
     value: {
-      kind: "declined",
+      kind: "ended",
       checkout: expiredCheckout(checkout, command.requestedAt),
-      paymentAttempt: declinedPaymentAttempt(
-        paymentAttempt,
-        command.outcome,
-        command.requestedAt,
-      ),
+      paymentAttempt: ended,
       allocations: release.allocations,
       positions: release.positions,
     },
@@ -1839,6 +1894,7 @@ function indeterminatePaymentAttempt(
     ResolveCommerceCheckoutPaymentV1["outcome"],
     "indeterminate"
   >,
+  dueSince: string | null,
 ): CheckoutPaymentAttempt {
   return parseCheckoutPaymentAttempt({
     paymentAttemptId: attempt.paymentAttemptId,
@@ -1848,13 +1904,17 @@ function indeterminatePaymentAttempt(
       state: "indeterminate",
       reasonCode: outcome.reasonCode,
       reconcileAfter: outcome.reconcileAfter,
+      ...(dueSince === null ? {} : { dueSince }),
     },
   });
 }
 
 function declinedPaymentAttempt(
   attempt: CheckoutPaymentAttempt,
-  outcome: Variant<ResolveCommerceCheckoutPaymentV1["outcome"], "declined">,
+  outcome: Variant<
+    ResolveCommerceCheckoutPaymentV1["outcome"],
+    "declined" | "cancelled"
+  >,
   requestedAt: string,
 ): CheckoutPaymentAttempt {
   return parseCheckoutPaymentAttempt({
@@ -1865,6 +1925,33 @@ function declinedPaymentAttempt(
       state: "declined",
       reasonCode: outcome.reasonCode,
       declinedAt: requestedAt,
+    },
+  });
+}
+
+/** The event of the payment attempt machine that each outcome is. */
+const PAYMENT_ATTEMPT_EVENTS = {
+  processing: "report_processing",
+  indeterminate: "report_indeterminate",
+  declined: "decline",
+  cancelled: "cancel",
+} as const;
+
+/**
+ * The same quote under the checkout's next revision, so that the payment that
+ * ended and the next one never bind the same quote. Its holds, its prices and
+ * its end stay.
+ */
+function requotedCheckout(checkout: Checkout): Checkout {
+  const { quoteDigest: _ended, ...quote } = checkout.lifecycle.quote;
+  const next = { ...quote, checkoutRevision: checkout.revision + 1 };
+  return parseCheckout({
+    checkoutId: checkout.checkoutId,
+    source: checkout.source,
+    revision: checkout.revision + 1,
+    lifecycle: {
+      state: "quoted",
+      quote: { ...next, quoteDigest: checkoutQuoteDigest(next) },
     },
   });
 }
@@ -2074,4 +2161,17 @@ function placementTerminalId(
   throw new Error(
     "point_of_sale placement requires an in-person payment binding",
   );
+}
+
+/**
+ * The method of a payment that an online checkout took (Plan 98): what the
+ * buyer chose, or a card for an attempt from before methods. A card reader
+ * at the counter has none.
+ */
+function onlinePaymentMethod(
+  attempt: CheckoutPaymentAttempt,
+): Readonly<{ method?: CommercePaymentMethodV1 }> {
+  return isOnlinePaymentBinding(attempt.binding.paymentBinding)
+    ? { method: attempt.binding.method ?? "card" }
+    : {};
 }

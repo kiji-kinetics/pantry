@@ -15,9 +15,12 @@ import { rejected, sha256, validateMerchant } from "../ledger.ts";
 import { parseStripeDisputeEvent } from "../../payments/stripe/stripe-disputes.ts";
 import { readStripePaymentIntent } from "../../payments/stripe/stripe-payments.ts";
 import {
+  listPaymentDisputes,
   listRefundAttemptsForOrder,
   readPaymentDisputeByProviderReference,
 } from "../../payments/payment-records.ts";
+import type { KomojuDisputeOfAttempt } from "../../payments/komoju/komoju-webhooks.ts";
+import type { CommercePaymentDisputesV1 } from "@purin-labs/commerce-contracts/records/api-payment-dispute";
 import {
   readCheckout,
   readCheckoutPaymentAttempt,
@@ -440,15 +443,8 @@ export abstract class PaymentFamily extends CheckoutFamily {
       merchantId,
       paymentAttemptId,
     );
-    const attempt = this.database
-      .prepare(
-        `SELECT checkout_id AS checkoutId FROM checkout_payment_attempt
-         WHERE merchant_id = ? AND payment_attempt_id = ?`,
-      )
-      .get<Readonly<{ checkoutId: string }>>(merchantId, paymentAttemptId);
     if (
       intent === undefined ||
-      attempt === undefined ||
       intent.paymentIntentId !== dispute.providerPaymentReference ||
       intent.providerAccountId !== dispute.accountId
     )
@@ -456,14 +452,66 @@ export abstract class PaymentFamily extends CheckoutFamily {
         code: "resource_relationship_invalid",
         field: "stripeDispute.paymentIntent",
       });
+    return this.#observeProviderDispute(merchant.organisationId, merchantId, {
+      ...dispute,
+      paymentAttemptId,
+    });
+  }
+
+  /**
+   * Records a KOMOJU dispute (Plan 98). The webhook checked the signature
+   * and read the payment from KOMOJU, whose `external_order_num` names the
+   * attempt; KOMOJU's event id keys the receipt, so a repeat changes nothing.
+   */
+  observeKomojuDispute(
+    merchantId: string,
+    dispute: KomojuDisputeOfAttempt,
+  ): CommerceMutationResultV1 {
+    const merchant = this.ledger.readMerchant(merchantId);
+    if (merchant === undefined)
+      return rejected({ code: "merchant_not_found", merchantId });
+    return this.#observeProviderDispute(merchant.organisationId, merchantId, {
+      ...dispute,
+      amount: { amountMinor: dispute.amountMinor, currency: "JPY" },
+    });
+  }
+
+  // The dispute command of a provider's event, on the attempt's checkout.
+  #observeProviderDispute(
+    organisationId: string,
+    merchantId: string,
+    dispute: Readonly<{
+      eventId: string;
+      paymentAttemptId: string;
+      providerPaymentReference: string;
+      providerDisputeReference: string;
+      amount: Readonly<{ amountMinor: number; currency: string }>;
+      reason: string;
+      lifecycle: ObserveCommercePaymentDisputeV1["lifecycle"];
+    }>,
+  ): CommerceMutationResultV1 {
+    const attempt = this.database
+      .prepare(
+        `SELECT checkout_id AS checkoutId FROM checkout_payment_attempt
+         WHERE merchant_id = ? AND payment_attempt_id = ?`,
+      )
+      .get<Readonly<{ checkoutId: string }>>(
+        merchantId,
+        dispute.paymentAttemptId,
+      );
+    if (attempt === undefined)
+      return rejected({
+        code: "resource_relationship_invalid",
+        field: "dispute.paymentAttemptId",
+      });
     return this.observePaymentDispute({
       schemaVersion: "commerce.observe-payment-dispute.v1",
-      organisationId: merchant.organisationId,
+      organisationId,
       merchantId,
       providerDeliveryId: dispute.eventId,
       receivedAt: this.now(),
       checkoutId: attempt.checkoutId,
-      paymentAttemptId,
+      paymentAttemptId: dispute.paymentAttemptId,
       providerPaymentReference: dispute.providerPaymentReference,
       providerDisputeReference: dispute.providerDisputeReference,
       amount: dispute.amount,
@@ -471,6 +519,19 @@ export abstract class PaymentFamily extends CheckoutFamily {
       evidenceReferences: [],
       lifecycle: dispute.lifecycle,
     });
+  }
+
+  /** The merchant's disputes for staff: the open ones first (Plan 98). */
+  listPaymentDisputes(
+    merchantId: string,
+  ): CommercePaymentDisputesV1 | undefined {
+    return this.ledger.readMerchant(merchantId) === undefined
+      ? undefined
+      : {
+          schemaVersion: "commerce.payment-disputes.v1",
+          merchantId,
+          ...listPaymentDisputes(this.database, merchantId),
+        };
   }
 
   observePaymentDispute(rawCommand: unknown): CommerceMutationResultV1 {

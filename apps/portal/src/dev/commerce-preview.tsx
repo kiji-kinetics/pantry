@@ -10,6 +10,8 @@
  *   &scenario=populated | empty          (checkout also: fresh or retry)
  *   &resource=<id>                       a product, order or supplier record
  *   &latency=<ms>                        the wait of a period read (250)
+ *   &stripeAccount=restricted            checkout: Stripe takes no payment now
+ *   &sites=stale                         checkout: another person changes a site list
  */
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -37,6 +39,7 @@ import {
   InventoryPage,
   PaymentsRoute,
 } from "@purin-labs/surface-portal/ui/page-code";
+import { previewSiteOrigins } from "./merchant-settings-preview";
 import {
   previewBankPayouts,
   previewInventory,
@@ -255,7 +258,10 @@ const orderEntity = (
   revision: 3,
   displayName,
   attributes: [
-    systemAttribute("order", "placed_at", { kind: "timestamp", value: placedAt }),
+    systemAttribute("order", "placed_at", {
+      kind: "timestamp",
+      value: placedAt,
+    }),
     systemAttribute("order", "total", {
       kind: "money",
       value: { amountMinor: totalYen, currency: "JPY" },
@@ -934,7 +940,9 @@ function buildGraphFetcher(scenario: Scenario) {
           inventoryReadFailed = true;
           return jsonResponse({ ok: false }, 503);
         }
-        return jsonResponse(graphResult(items === "empty" ? [] : INVENTORY_ENTITIES));
+        return jsonResponse(
+          graphResult(items === "empty" ? [] : INVENTORY_ENTITIES),
+        );
       }
       const text = body.query?.kind === "search" ? (body.query.text ?? "") : "";
       const all =
@@ -1014,8 +1022,14 @@ function checkoutConfiguration(): CheckoutProfileConfiguration {
       jurisdictionPolicyId: "tax_jp_inclusive",
     },
     paymentPolicy: {
-      kind: "external_provider",
-      paymentProviderBindingId: "binding_stripe_nuki",
+      kind: "method_routes",
+      routes: [
+        { method: "card", paymentProviderBindingId: "binding_stripe_nuki" },
+        {
+          method: "konbini",
+          paymentProviderBindingId: "payment_binding_komoju",
+        },
+      ],
     },
     afterSalePolicy: {
       cancellationPolicyId: "cancel_24h",
@@ -1032,9 +1046,35 @@ function checkoutConfiguration(): CheckoutProfileConfiguration {
   };
 }
 
+/** The shop's Stripe account takes cards, and its KOMOJU account Japanese methods. */
+const PREVIEW_PAYMENT_BINDINGS = [
+  {
+    paymentProviderBindingId: "binding_stripe_nuki",
+    provider: "stripe",
+    active:
+      new URLSearchParams(window.location.search).get("stripeAccount") !==
+      "restricted",
+    methods: ["card"],
+    environment: "production",
+  },
+  {
+    paymentProviderBindingId: "payment_binding_komoju",
+    provider: "komoju",
+    active: true,
+    methods: ["konbini", "bank_transfer", "pay_easy", "paypay"],
+    environment: "development",
+  },
+];
+
 function checkoutProfilesResponse(scenario: Scenario): unknown {
   if (scenario === "empty")
-    return { ok: true, profiles: [], activations: [], storefrontIds: [] };
+    return {
+      ok: true,
+      profiles: [],
+      activations: [],
+      storefrontIds: [],
+      paymentBindings: [],
+    };
   const draft = {
     profile: {
       checkoutProfileId: "chk_cafe_pickup",
@@ -1052,6 +1092,7 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
       profiles: [draft],
       activations: [],
       storefrontIds: ["storefront_cafe"],
+      paymentBindings: PREVIEW_PAYMENT_BINDINGS,
     };
   const published = {
     profile: {
@@ -1103,6 +1144,7 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
     ok: true,
     profiles: [published, draft, retired, inactive],
     storefrontIds: ["storefront_cafe", "storefront_cookie_store_sg"],
+    paymentBindings: PREVIEW_PAYMENT_BINDINGS,
     activations: [
       {
         merchantId: "merchant_nuki",
@@ -1277,6 +1319,8 @@ async function commercePreviewFetch(
               ],
     });
   }
+  const sites = previewSiteOrigins(url, init);
+  if (sites !== null) return sites;
   if (
     url.includes("/commerce/checkout-profiles") &&
     (init?.method ?? "GET") === "GET"

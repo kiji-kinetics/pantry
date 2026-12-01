@@ -11,6 +11,7 @@ import {
 import {
   releaseAccountProblems,
   releaseTargetProblems,
+  releaseZoneProblems,
 } from "../../../scripts/worker-environment.mjs";
 
 describe("actual Wrangler configuration loading", function configurationLoading() {
@@ -111,6 +112,12 @@ describe("actual Wrangler configuration loading", function configurationLoading(
     ]);
     expect(releaseAccountProblems({}, "this-account")).toHaveLength(1);
     expect(releaseAccountProblems(account, null)).toHaveLength(1);
+    // One account holds the stack, so two zones are two accounts.
+    const engine = ["commerce.example.test", "checkout.example.test"];
+    expect(releaseZoneProblems({ engine })).toEqual([]);
+    expect(releaseZoneProblems({ engine, shop: ["shop.example.org"] })).toEqual(
+      ["hosts in two zones: example.test, example.org"],
+    );
   });
 });
 

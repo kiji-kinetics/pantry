@@ -427,6 +427,7 @@ export class CommerceAuthority extends BuyerFamily {
       resolveCancellation: this.resolveCancellation.bind(this),
       reserveRefund: this.reserveRefund.bind(this),
       resolveRefund: this.resolveRefund.bind(this),
+      readReceiptOfKey: this.ledger.readReceiptOfKey.bind(this.ledger),
       customerIdForOrder: (merchantId, orderId) =>
         this.customers.customerIdFor(merchantId, "order", orderId),
     });

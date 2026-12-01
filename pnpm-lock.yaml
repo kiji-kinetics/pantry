@@ -224,6 +224,9 @@ importers:
 
   apps/storefront:
     dependencies:
+      '@purin-labs/checkout':
+        specifier: workspace:*
+        version: link:../../packages/checkout
       '@purin-labs/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
@@ -2050,6 +2053,36 @@ importers:
         specifier: 0.18.0-ts7.1.0-dev.20260929
         version: 0.18.0-ts7.1.0-dev.20260929
 
+  packages/checkout:
+    devDependencies:
+      '@purin-labs/commerce-client':
+        specifier: workspace:*
+        version: link:../commerce-client
+      '@purin-labs/commerce-contracts':
+        specifier: workspace:*
+        version: link:../commerce-contracts
+      '@purin-labs/std':
+        specifier: workspace:*
+        version: link:../std
+      '@purin-labs/type-utils':
+        specifier: workspace:*
+        version: link:../type-utils
+      '@types/react':
+        specifier: ^19.1.12
+        version: 19.2.17
+      react:
+        specifier: ^19.1.1
+        version: 19.2.7
+      tsrs:
+        specifier: 0.18.0-ts7.1.0-dev.20260929
+        version: 0.18.0-ts7.1.0-dev.20260929
+      vite:
+        specifier: ^8.0.16
+        version: 8.0.16(@types/node@25.9.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: ^4.1.0
+        version: 4.1.9(@opentelemetry/api@1.9.1)(@types/node@25.9.3)(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))(vite@8.0.16(@types/node@25.9.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/collaboration:
     dependencies:
       '@purin-labs/actor-runtime':
@@ -2507,6 +2540,9 @@ importers:
 
   services/commerce:
     dependencies:
+      '@purin-labs/checkout':
+        specifier: workspace:*
+        version: link:../../packages/checkout
       '@purin-labs/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client

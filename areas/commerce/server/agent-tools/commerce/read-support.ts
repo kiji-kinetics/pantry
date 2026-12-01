@@ -31,6 +31,7 @@ import { digestCanonical } from "@purin-labs/authority/policy/index";
 import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
 import {
   listOrganisationMembers,
+  roleMayConfigure,
   roleMayOperate,
   type OrganisationMember,
 } from "@purin-labs/tenancy/data/control-plane";
@@ -174,6 +175,11 @@ export async function prepareStaffPageWork(
   assignment: CaseAssignment,
   read: "order" | "product" | "recipe_revision" | "supplier_directory",
   label: string,
+  /**
+   * The role that the page asks for: a viewer reads what the page shows a
+   * viewer, and a configuration change needs an admin.
+   */
+  role: "viewer" | "staff" | "admin" = "staff",
 ): Promise<StaffPageWork> {
   await requireSessionExecution(execution, lease);
   const organisationId = execution.scope.organisationId;
@@ -181,10 +187,15 @@ export async function prepareStaffPageWork(
     execution.scope.database,
     organisationId,
     lease,
+    role === "viewer"
+      ? anyRole
+      : role === "admin"
+        ? roleMayConfigure
+        : roleMayOperate,
   );
   if (member === null) {
     throw new StaffPageRequestError(
-      `This ${label} step needs a person with the staff role or higher, and the person who asked does not have it now. Nothing changed. Tell the person. Do not ask for a permission or retry.`,
+      `This ${label} step needs a person with the ${role} role or higher, and the person who asked does not have it now. Nothing changed. Tell the person. Do not ask for a permission or retry.`,
     );
   }
   const prepared = await prepareCommerceReadForEmbeddedHarness(
@@ -225,6 +236,7 @@ async function liveStaffMember(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   lease: HarnessTurnLease,
+  roleMayUse: (role: OrganisationMember["role"]) => boolean,
 ): Promise<OrganisationMember | null> {
   const authority = lease.requestAuthority;
   if (
@@ -240,10 +252,14 @@ async function liveStaffMember(
       member.personId === authority.requesterPersonId &&
       (authority.kind !== "control" || member.userId === authority.userId)
     ) {
-      return roleMayOperate(member.role) ? member : null;
+      return roleMayUse(member.role) ? member : null;
     }
   }
   return null;
+}
+
+function anyRole(): boolean {
+  return true;
 }
 
 /** The commerce projection reads the saved recipe now, as after the page's save. */

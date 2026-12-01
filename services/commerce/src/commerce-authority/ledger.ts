@@ -33,6 +33,7 @@ import {
   type RecordShippingTrackingCommand,
   type RecordCommerceCheckoutPaymentCaptureV1,
   type RecordCommerceCounterManualCashRefundV1,
+  type RecordCommerceProviderRefundV1,
   type RefundCommerceOrderV1,
   type ResolveCommerceCheckoutPaymentV1,
   type CommerceWebhookSubscriptionCommandV1,
@@ -124,7 +125,8 @@ type MutationCommand =
   | RecordShippingTrackingCommand
   | CancelCommerceOrderV1
   | RefundCommerceOrderV1
-  | RecordCommerceCounterManualCashRefundV1;
+  | RecordCommerceCounterManualCashRefundV1
+  | RecordCommerceProviderRefundV1;
 
 /** A command that carries its own idempotency key. */
 type CommittedCommand = MutationCommand & Readonly<{ idempotencyKey: string }>;

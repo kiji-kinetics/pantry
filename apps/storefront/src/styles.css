@@ -1303,34 +1303,33 @@ p {
   font-size: 0.82rem;
   text-align: center;
 }
-.payment-collection-card {
+.payment-card {
   max-width: 38rem;
   margin-inline: auto;
 }
-.provider-payment-form {
-  display: grid;
-  gap: 1rem;
+.payment-card > .primary-button,
+.payment-frame,
+.square-card-form {
   margin-block-start: 1.5rem;
 }
-.provider-payment-element {
+/* The frame is white, so that its text has contrast on each page. */
+.payment-frame {
+  padding: 0.75rem;
+  border-radius: 0.875rem;
+  background: #fff;
+}
+.square-card-form {
+  display: grid;
+  gap: 1rem;
+}
+.square-card-element {
   min-height: 3.25rem;
   padding: 1rem;
   border: 1px solid oklch(0 0 0 / 15%);
   border-radius: 0.75rem;
   background: var(--surface);
 }
-.provider-payment-form button {
-  min-height: 2.75rem;
-}
-.provider-payment-form button:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 3px;
-}
-.provider-payment-form button:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-.provider-payment-form .form-error {
+.square-card-form .form-error {
   margin: 0;
   color: var(--pantry-danger-text);
 }

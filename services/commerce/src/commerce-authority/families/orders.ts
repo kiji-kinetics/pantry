@@ -206,6 +206,10 @@ export abstract class OrderFamily extends InventoryFamily {
     return this.afterSaleCommands.recordCounterManualCashRefund(rawCommand);
   }
 
+  recordProviderRefund(rawCommand: unknown): CommerceMutationResultV1 {
+    return this.afterSaleCommands.recordProviderRefund(rawCommand);
+  }
+
   async refundOrderTenders(
     rawCommand: unknown,
   ): Promise<CommerceTenderRefundV1> {

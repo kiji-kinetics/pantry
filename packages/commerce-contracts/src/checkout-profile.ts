@@ -13,6 +13,11 @@ import type {
   CheckoutTaxPolicy,
   SavedAddressPolicy,
 } from "./commerce-domain";
+import type { CheckoutPaymentMethodRoute } from "./records/checkout-profile.ts";
+import {
+  COMMERCE_PAYMENT_METHODS,
+  type CommercePaymentMethodV1,
+} from "./records/payment-bindings.ts";
 import { hasExactKeys, isRecord } from "@purin-labs/std";
 
 const IDENTITY_MAX_LENGTH = 255;
@@ -397,9 +402,74 @@ function parsePaymentPolicy(
           }
         : paymentProviderBindingId;
     }
+    case "method_routes": {
+      if (
+        !hasExactKeys(policy.value, ["kind", "routes"]) ||
+        !Array.isArray(policy.value.routes)
+      ) {
+        return invalidProfile("configuration.paymentPolicy");
+      }
+      // Each method has at most one route, so a buyer's method names one
+      // binding.
+      const routes: CheckoutPaymentMethodRoute[] = [];
+      for (const [index, raw] of policy.value.routes.entries()) {
+        const field = `configuration.paymentPolicy.routes.${index}`;
+        if (
+          !isRecord(raw) ||
+          !hasExactKeys(raw, ["method", "paymentProviderBindingId"])
+        )
+          return invalidProfile(field);
+        const method = readEnum(raw.method, `${field}.method`, [
+          ...COMMERCE_PAYMENT_METHODS,
+        ]);
+        if (!method.ok) return method;
+        if (routes.some((route) => route.method === method.value))
+          return invalidProfile(`${field}.method`);
+        const paymentProviderBindingId = readIdentity(
+          raw.paymentProviderBindingId,
+          `${field}.paymentProviderBindingId`,
+        );
+        if (!paymentProviderBindingId.ok) return paymentProviderBindingId;
+        routes.push({
+          method: method.value,
+          paymentProviderBindingId: paymentProviderBindingId.value,
+        });
+      }
+      return { ok: true, value: { kind: "method_routes", routes } };
+    }
     default:
       return invalidProfile("configuration.paymentPolicy.kind");
   }
+}
+
+/**
+ * The binding that takes a buyer's method, or null when the profile offers
+ * no such method. `external_provider` sends every method to its one binding;
+ * the binding itself then says which methods it takes.
+ */
+export function paymentPolicyBindingId(
+  policy: CheckoutPaymentPolicy,
+  method: CommercePaymentMethodV1,
+): string | null {
+  if (policy.kind === "external_provider")
+    return policy.paymentProviderBindingId;
+  return (
+    policy.routes.find((route) => route.method === method)
+      ?.paymentProviderBindingId ?? null
+  );
+}
+
+/** Every binding that a profile names, once each, in the order of its routes. */
+export function paymentPolicyBindingIds(
+  policy: CheckoutPaymentPolicy,
+): readonly string[] {
+  return policy.kind === "external_provider"
+    ? [policy.paymentProviderBindingId]
+    : [
+        ...new Set(
+          policy.routes.map((route) => route.paymentProviderBindingId),
+        ),
+      ];
 }
 
 function parseCheckoutAfterSalePolicy(

@@ -1,6 +1,8 @@
 import type { CheckoutProfileConfiguration } from "@purin-labs/commerce-contracts";
 import React from "react";
+import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
 import { REFUND_GOVERNANCE_DESCRIPTION } from "./model";
+import { paymentMethodsText } from "./payment-routes";
 
 type Fact = readonly [label: string, value: string];
 
@@ -10,6 +12,7 @@ type Fact = readonly [label: string, value: string];
  */
 export function BuyingExperience(props: {
   readonly configuration: CheckoutProfileConfiguration;
+  readonly paymentBindings: readonly CheckoutPaymentBinding[];
   readonly isDraft: boolean;
   readonly unsaved: boolean;
 }): React.ReactNode {
@@ -70,12 +73,7 @@ export function BuyingExperience(props: {
           title="Payment"
           facts={[
             ["Pay in", currency],
-            [
-              "Payment provider",
-              config.paymentPolicy.paymentProviderBindingId
-                ? "Configured"
-                : "Not set",
-            ],
+            ["Methods", paymentMethodsText(config, props.paymentBindings)],
             [
               "Tax",
               config.taxPolicy.kind === "merchant_inclusive"

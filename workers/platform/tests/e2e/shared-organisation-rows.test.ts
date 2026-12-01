@@ -407,8 +407,13 @@ function checkoutConfiguration() {
       jurisdictionPolicyId: "tax_japan",
     },
     paymentPolicy: {
-      kind: "external_provider",
-      paymentProviderBindingId: "payment_binding_primary_online",
+      kind: "method_routes",
+      routes: [
+        {
+          method: "card",
+          paymentProviderBindingId: "payment_binding_primary_online",
+        },
+      ],
     },
     afterSalePolicy: {
       cancellationPolicyId: "cancellation_standard",

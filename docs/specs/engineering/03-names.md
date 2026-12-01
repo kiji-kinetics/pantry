@@ -73,6 +73,7 @@ value. The binding `POLICY_KV` has the name of the old namespace, but it points 
 | Seams Commis                                               | Purin Gantry                                                                 |
 | Seams Atelier, Seams Pantry                                | Purin Pantry                                                                 |
 | Seams Checkout, Seams Vault, Seams Gantry                  | Purin Checkout, Purin Vault, Purin Gantry                                    |
+| `@seams/checkout`, the checkout of the Seams wallet        | Purin Checkout (Plan 98); the client is `@purin-labs/checkout`               |
 | Seams AI, Jev from Seams                                   | Purin AI, Jev from Purin                                                     |
 
 | Old deployed name                                                       | New deployed name                                                          |
@@ -130,6 +131,7 @@ This spec owns no D1 or Actor table, route, event, capability or agent tool.
 | Platform          | `pantry`                   | `pantry.kiji.sh`          | `workers/platform/wrangler.jsonc`                   |
 | Commerce engine   | `pantry-commerce`          | `commerce.pantry.kiji.sh` | `services/commerce/wrangler.jsonc`                  |
 | Slack ingress     | `pantry-slack-ingress`     | `slack.pantry.kiji.sh`    | `workers/platform/wrangler.slack-ingress.jsonc`     |
+| Payment frame     | `pantry-commerce`          | `checkout.kiji.sh`        | `services/commerce/wrangler.jsonc`                  |
 | Docs              | `pantry-docs`              | `docs.pantry.kiji.sh`     | `apps/docs/wrangler.jsonc`                          |
 | Shop              | `purin-shop`               | `shop.kiji.sh`            | `apps/storefront/wrangler.jsonc`                    |
 | Code Mode sandbox | `pantry-code-sandbox`      | None                      | `workers/platform/wrangler.code-mode-sandbox.jsonc` |
@@ -239,9 +241,9 @@ privacy page `https://pantry.kiji.sh/docs/privacy` and the terms page
   `WORKER_NAMES`, so it also refuses a local name such as `pantry-model-exit-local`. It
   refuses a `workers_dev` or `preview_urls` value other than `false`, also a missing
   key. It refuses a route other than the custom domains in `WORKER_DOMAINS` (the shop
-  has two: `shop.kiji.sh` and `menu.kiji.sh`). It
-  refuses a profile whose `account_id` is not `PRODUCTION_ACCOUNT_ID`. It does not check a
-  D1 or KV id.
+  has two: `shop.kiji.sh` and `menu.kiji.sh`). It refuses every Worker while
+  `WORKER_DOMAINS` names hosts in two zones. It refuses a profile whose `account_id` is
+  not `PRODUCTION_ACCOUNT_ID`. It does not check a D1 or KV id.
 - **No new resources.** `run-worker.mjs` and `side-worker.mjs` deploy with
   `--experimental-provision=false`, so Wrangler cannot create a missing D1, KV or R2
   resource. `run-worker.mjs` also refuses resource creation options and target overrides.

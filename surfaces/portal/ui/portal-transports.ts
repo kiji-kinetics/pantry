@@ -42,7 +42,7 @@ import {
   restoreControlOrganisation,
 } from "./portal-reads";
 import { MAILBOX_SETUP_TRANSPORT } from "./portal-support";
-import { StripePaymentAccountSetup } from "@purin-labs/area-commerce/ui/features/payment-accounts/stripe-account";
+import { PAYMENT_ACCOUNT_SETUP_PARTS } from "@purin-labs/area-commerce/ui/features/payment-accounts/setup-parts";
 
 export const AGENT_OPERATIONS_TRANSPORT: AgentOperationsTransport = {
   read: readAgentOperationsTransport,
@@ -92,13 +92,14 @@ export const INTEGRATIONS_ROUTE_TRANSPORT: IntegrationsRouteTransport = {
   readEmailReply: readEmailReplyPreview,
   readEmailOperational: readEmailOperationalPreview,
   whatsapp: WHATSAPP_ROUTE_TRANSPORT,
-  stripeSetup: StripePaymentAccountSetup,
+  ...PAYMENT_ACCOUNT_SETUP_PARTS,
 };
 
-export const WORKSPACE_SETTINGS_ROUTE_TRANSPORT: WorkspaceSettingsRouteTransport = {
-  read: readWorkspaceSettingsRoute,
-  execute: executeWorkspaceSettingsRoute,
-};
+export const WORKSPACE_SETTINGS_ROUTE_TRANSPORT: WorkspaceSettingsRouteTransport =
+  {
+    read: readWorkspaceSettingsRoute,
+    execute: executeWorkspaceSettingsRoute,
+  };
 
 export const BRAIN_TRANSPORT: BrainTransport = {
   read: controlRead,

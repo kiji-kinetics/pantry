@@ -30,6 +30,21 @@ import { paymentsRead } from "@purin-labs/area-commerce/server/agent-tools/comme
 import { salesRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/sales";
 import { bankPayoutsRead } from "@purin-labs/area-commerce/server/agent-tools/commerce/bank-payouts";
 import {
+  captureResolutionProposal,
+  ordersReviewRead,
+  providerRefundProposal,
+} from "@purin-labs/area-commerce/server/agent-tools/commerce/order-review";
+import {
+  siteOriginsProposal,
+  siteOriginsRead,
+  webhookProposal,
+  webhooksRead,
+} from "@purin-labs/area-commerce/server/agent-tools/commerce/webhooks";
+import {
+  paymentRoutesProposal,
+  paymentRoutesRead,
+} from "@purin-labs/area-commerce/server/agent-tools/commerce/payment-routes";
+import {
   commerceActionProposal,
   configurationProposal,
   menuPublicationProposal,
@@ -146,6 +161,10 @@ export const TOOLS = [
   paymentsRead,
   salesRead,
   bankPayoutsRead,
+  paymentRoutesRead,
+  ordersReviewRead,
+  webhooksRead,
+  siteOriginsRead,
   orderQueueAdvance,
   soldOutRead,
   soldOutMark,
@@ -194,6 +213,11 @@ export const TOOLS = [
   orderRefundProposal,
   stockActionProposal,
   merchantPluginProposal,
+  paymentRoutesProposal,
+  captureResolutionProposal,
+  providerRefundProposal,
+  webhookProposal,
+  siteOriginsProposal,
   fileSearch,
   fileRead,
   workspaceQuery,

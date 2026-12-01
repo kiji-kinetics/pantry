@@ -1,13 +1,24 @@
 import type { CheckoutProfile } from "@purin-labs/commerce-contracts";
 
-import type { CheckoutProfileCollection, DraftCheckoutProfileSummary, PublishedCheckoutProfileSummary } from "./api";
 import type {
-  CheckoutProfileSummary,
-} from "@purin-labs/commerce-control-api/portal/checkout-profiles";
+  CheckoutProfileCollection,
+  DraftCheckoutProfileSummary,
+  PublishedCheckoutProfileSummary,
+} from "./api";
+import type { CheckoutProfileSummary } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
 import type { Variant } from "@purin-labs/type-utils";
 import { assertNever } from "@purin-labs/std";
+import {
+  checkoutPaymentRouteProblems,
+  checkoutPaymentRoutes,
+  editableConfiguration,
+  type CheckoutPaymentBinding,
+} from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
 
-export type { DraftCheckoutProfileSummary, PublishedCheckoutProfileSummary } from "./api";
+export type {
+  DraftCheckoutProfileSummary,
+  PublishedCheckoutProfileSummary,
+} from "./api";
 
 export type ProfileDraft = Readonly<{
   checkoutProfileId: string;
@@ -162,16 +173,30 @@ export function reduceCheckoutProfilesState(
   }
 }
 
-export function createProfileDraft(profile: CheckoutProfile): ProfileDraft {
+/**
+ * The editor's copy of a profile. A draft of the old `external_provider`
+ * kind opens as a route for each method of its binding (Plan 98); a
+ * published revision shows as it is.
+ */
+export function createProfileDraft(
+  profile: CheckoutProfile,
+  paymentBindings: readonly CheckoutPaymentBinding[] = [],
+): ProfileDraft {
   return {
     checkoutProfileId: profile.checkoutProfileId,
     sourceRevision: profile.revision,
     name: profile.name,
-    configuration: profile.configuration,
+    configuration:
+      profile.lifecycle.state === "draft"
+        ? editableConfiguration(profile.configuration, paymentBindings)
+        : profile.configuration,
   };
 }
 
-export function profileReadiness(draft: ProfileDraft): Readiness {
+export function profileReadiness(
+  draft: ProfileDraft,
+  paymentBindings: readonly CheckoutPaymentBinding[] = [],
+): Readiness {
   const config = draft.configuration;
   const cartReady =
     Number.isSafeInteger(config.cartPolicy.minimumLines) &&
@@ -182,7 +207,16 @@ export function profileReadiness(draft: ProfileDraft): Readiness {
     config.cartPolicy.maximumTotalQuantity >= config.cartPolicy.maximumLines;
   const referencesReady = requiredPolicyReferences(config).every(nonEmptyText);
   const currencyReady = /^[A-Z]{3}$/u.test(config.currencyPolicy.currency);
-  const paymentReady = config.paymentPolicy.kind === "external_provider";
+  // A saved draft names a binding for each method that it offers, and each
+  // binding takes its method. A binding that does not take payments now is
+  // refused at publication and flagged in review, not here.
+  const routes = checkoutPaymentRoutes(config.paymentPolicy, paymentBindings);
+  const paymentReady =
+    config.paymentPolicy.kind === "method_routes" &&
+    routes.length > 0 &&
+    checkoutPaymentRouteProblems(routes, paymentBindings).every(
+      (problem) => problem.reason !== "method_not_taken",
+    );
   const items = [
     {
       label: "Profile fields",
@@ -195,11 +229,11 @@ export function profileReadiness(draft: ProfileDraft): Readiness {
       detail: "Line and quantity limits are valid.",
     },
     {
-      label: "Payment provider",
+      label: "Payment methods",
       ready: paymentReady,
       detail: paymentReady
-        ? "Provider selected. Activation needs an active payment account."
-        : "Select one external provider binding.",
+        ? "Each method has a payment account. Activation needs active accounts."
+        : "Turn on one method, and choose an account that takes each method.",
     },
   ];
   return {
@@ -328,7 +362,7 @@ function stateFromCollection(
     organisationId,
     collection,
     selectedProfileId: selected.profile.checkoutProfileId,
-    draft: createProfileDraft(selected.profile),
+    draft: createProfileDraft(selected.profile, collection.paymentBindings),
     createForm: { checkoutProfileId: "", name: "" },
     activationStorefrontId: "",
     operation: { kind: "idle", error: null },
@@ -392,7 +426,11 @@ function requiredPolicyReferences(
   return [
     ...fulfillment,
     ...tax,
-    config.paymentPolicy.paymentProviderBindingId,
+    ...(config.paymentPolicy.kind === "method_routes"
+      ? config.paymentPolicy.routes.map(
+          (route) => route.paymentProviderBindingId,
+        )
+      : [config.paymentPolicy.paymentProviderBindingId]),
     config.afterSalePolicy.cancellationPolicyId,
     config.afterSalePolicy.refundPolicyId,
     config.pricingPolicy.salesChannelId,
@@ -456,7 +494,10 @@ function selectProfile(
     organisationId: state.organisationId,
     collection: state.collection,
     selectedProfileId: selected.profile.checkoutProfileId,
-    draft: createProfileDraft(selected.profile),
+    draft: createProfileDraft(
+      selected.profile,
+      state.collection.paymentBindings,
+    ),
     createForm: state.createForm,
     activationStorefrontId: state.activationStorefrontId,
     operation: { kind: "idle", error: null },
@@ -677,7 +718,8 @@ function reviewMatchesState(
       return (
         state.draft.sourceRevision === review.profile.profile.revision &&
         !profileDraftChanged(state.draft, review.profile.profile) &&
-        profileReadiness(state.draft).blockers.length === 0
+        profileReadiness(state.draft, state.collection.paymentBindings).blockers
+          .length === 0
       );
     case "activate":
       return (
@@ -713,7 +755,7 @@ function mutationSucceeded(
     organisationId: action.organisationId,
     collection,
     selectedProfileId: selected.profile.checkoutProfileId,
-    draft: createProfileDraft(selected.profile),
+    draft: createProfileDraft(selected.profile, collection.paymentBindings),
     createForm,
     activationStorefrontId,
     operation: { kind: "idle", error: null },
@@ -727,7 +769,12 @@ function collectionAfterMutation(
   const current =
     state.kind === "ready" || state.kind === "empty"
       ? state.collection
-      : { profiles: [], activations: [], storefrontIds: [] };
+      : {
+          profiles: [],
+          activations: [],
+          storefrontIds: [],
+          paymentBindings: [],
+        };
   const profiles = replaceProfileSummary(current.profiles, mutation.selected);
   switch (mutation.kind) {
     case "profileChanged":

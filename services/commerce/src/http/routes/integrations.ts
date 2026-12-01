@@ -1,6 +1,7 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import type { Variant } from "@purin-labs/type-utils";
 import type { ApiAccess, CredentialCommandResult } from "../../api-access.ts";
+import { parseShowCommerceWebhookSecretV1 } from "@purin-labs/commerce-contracts/records/api-events";
 import { isRecord } from "@purin-labs/std";
 import type { HttpRouteContext } from "../context.ts";
 import { hasMerchantId, readJsonBody } from "../request-body.ts";
@@ -175,6 +176,28 @@ export async function webhookSubscriptionChangeRoute(
       ...ctx.authority.rotateWebhookSecret(body.value),
     });
   return jsonResponse(200, ctx.authority.changeWebhookSubscription(body.value));
+}
+
+export async function showWebhookSecretRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "show_webhook_secret">,
+): Promise<Response> {
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+  const input = parseShowCommerceWebhookSecretV1(body.value);
+  if (!input.ok)
+    return jsonResponse(400, { message: "The secret display body is invalid" });
+  const response = jsonResponse(
+    200,
+    ctx.authority.showWebhookSecret(
+      route.merchantId,
+      route.subscriptionId,
+      input.value.expectedRevision,
+    ),
+  );
+  response.headers.set("cache-control", "no-store");
+  return response;
 }
 
 export async function listWebhookSubscriptionsRoute(

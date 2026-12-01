@@ -8,11 +8,7 @@ import {
   useTypeSafeConnection,
   type TypeSafeConnectionState,
 } from "./typesafe-connection";
-import {
-  useLocation,
-  useNavigate,
-  type NavigateFunction,
-} from "react-router";
+import { useLocation, useNavigate, type NavigateFunction } from "react-router";
 import {
   PageSkeleton,
   ProviderTile,
@@ -31,10 +27,7 @@ import {
   announceSupportDiagnostics,
   ownSupportDiagnostics,
 } from "../../pages/integration-support-toast";
-import type {
-  ConnectedAppItem,
-  IntegrationCatalogItem,
-} from "./overview";
+import type { ConnectedAppItem, IntegrationCatalogItem } from "./overview";
 import type { IntegrationRouteId } from "@purin-labs/area-integrations-contract/ui/features/integrations/route-id";
 import { CustomConnectorsWorkspace } from "./custom-connectors";
 import { assertNever } from "@purin-labs/std";
@@ -46,15 +39,21 @@ import {
   compareIntegrationAccountUrgency,
   connectionNeedsAttention,
 } from "./accounts";
-import {
-  ActivationBand,
-  setupLiveState,
-} from "./activation";
+import { ActivationBand, setupLiveState } from "./activation";
 import { autoSyncCommerce } from "./commerce-system";
 import { buildIntegrationEntries } from "./entries";
 import { isSlackAccount } from "./settings-support";
-import type { IntegrationAccount, IntegrationAccountLifecycle, OrganisationCodexConnection, OrganisationInferenceSelection, ReadinessAssessment } from "@purin-labs/control-api/portal/settings";
-import type { IntegrationsPageProps, SelectedIntegrationDetailContent } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import type {
+  IntegrationAccount,
+  IntegrationAccountLifecycle,
+  OrganisationCodexConnection,
+  OrganisationInferenceSelection,
+  ReadinessAssessment,
+} from "@purin-labs/control-api/portal/settings";
+import type {
+  IntegrationsPageProps,
+  SelectedIntegrationDetailContent,
+} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
 import {
   announceConnectionAttention,
   connectionAttentionMessage,
@@ -469,9 +468,7 @@ function renderSelectedIntegrationDetail(
           message={content.problem}
           action={
             retry === undefined ? null : (
-              <Button onClick={retry}>
-                Try again
-              </Button>
+              <Button onClick={retry}>Try again</Button>
             )
           }
         />
@@ -585,6 +582,8 @@ function integrationSearchAliases(integrationId: string): readonly string[] {
   if (integrationId === "commerce") {
     return ["commerce", "products", "inventory", "orders"];
   }
+  if (integrationId === "komoju")
+    return ["payments", "konbini", "bank transfer", "paypay", "japan"];
   return providerSearchAliases(integrationId);
 }
 

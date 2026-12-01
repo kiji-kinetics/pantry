@@ -4,18 +4,34 @@ import React from "react";
 import { CommerceActionTrace } from "./commerce-trace";
 import { CafeMenuPublicationDetails } from "./cafe-menu-details";
 import { MenuPriceChangeDetails } from "./menu-price-card";
-import { OrderRefundDetails } from "./order-refund-details";
+import {
+  CaptureResolutionDetails,
+  OrderRefundDetails,
+} from "./order-refund-details";
 import { StockOperationCard } from "./stock-operation-details";
+import { CheckoutRoutesDetails } from "./checkout-routes-details";
+import {
+  SiteOriginsDetails,
+  WebhookChangeDetails,
+} from "./engine-setting-details";
 import type {
   CommerceActionDetails,
   MerchantPluginSettingDetails,
   CommerceActionRecord,
   MerchantPluginPreview,
 } from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { formatCommerceActionAmount, formatOfferPrice, commerceActionStateLabel, commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
+import {
+  formatCommerceActionAmount,
+  formatOfferPrice,
+  commerceActionStateLabel,
+  commerceActionTitle,
+} from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
 import { runAsync } from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
 import { DecisionButtons } from "@purin-labs/ui/index";
-import { GOVERNED_ACTION_ALLOW, governedActionRefusal } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/decision-labels";
+import {
+  GOVERNED_ACTION_ALLOW,
+  governedActionRefusal,
+} from "@purin-labs/area-commerce-contract/ui/features/governed-actions/decision-labels";
 import {
   commerceSourceLabel,
   formatCommerceTimestamp,
@@ -171,7 +187,9 @@ function commerceActionAuthorityName(
   }
 }
 
-export function commerceActionDetailSummary(details: CommerceActionDetails): string {
+export function commerceActionDetailSummary(
+  details: CommerceActionDetails,
+): string {
   switch (details.kind) {
     case "publish_catalog_listing":
       return "Publish the selected catalog listing to its sales channel.";
@@ -190,7 +208,19 @@ export function commerceActionDetailSummary(details: CommerceActionDetails): str
     case "change_menu_price":
       return "Change this item's price on every menu, screen and the order page.";
     case "refund_order":
-      return "Return this money to the customer's payment.";
+      return details.providerRefundReference === null
+        ? "Return this money to the customer's payment."
+        : "Record a refund that staff already made in KOMOJU. No money moves.";
+    case "resolve_unplaced_capture":
+      return details.resolution === "refunded"
+        ? "Record that this payment with no order went back to the buyer in the provider's dashboard."
+        : "Record that staff made the order for this payment by hand.";
+    case "change_checkout_payment_routes":
+      return "Publish and activate a checkout that sends each payment method to this account.";
+    case "change_webhook_subscription":
+      return "Change where the shop posts its events.";
+    case "change_storefront_site_origins":
+      return "Change the sites that may show this storefront's checkout.";
     case "stock_operation":
       return "Change this stock or purchasing record.";
     case "install_merchant_plugin":
@@ -221,13 +251,15 @@ export function renderCommerceActionChange(
           <div>
             <dt>Product</dt>
             <dd>
-              <code>{details.productId}</code> · revision {details.productRevision}
+              <code>{details.productId}</code> · revision{" "}
+              {details.productRevision}
             </dd>
           </div>
           <div>
             <dt>Variant</dt>
             <dd>
-              <code>{details.variantId}</code> · revision {details.variantRevision}
+              <code>{details.variantId}</code> · revision{" "}
+              {details.variantRevision}
             </dd>
           </div>
           <div>
@@ -239,7 +271,8 @@ export function renderCommerceActionChange(
           <div>
             <dt>Sales channel</dt>
             <dd>
-              <code>{details.salesChannelId}</code> · revision {details.salesChannelRevision}
+              <code>{details.salesChannelId}</code> · revision{" "}
+              {details.salesChannelRevision}
             </dd>
           </div>
         </dl>
@@ -345,6 +378,14 @@ export function renderCommerceActionChange(
       return <MenuPriceChangeDetails details={details} />;
     case "refund_order":
       return <OrderRefundDetails details={details} />;
+    case "resolve_unplaced_capture":
+      return <CaptureResolutionDetails details={details} />;
+    case "change_checkout_payment_routes":
+      return <CheckoutRoutesDetails details={details} />;
+    case "change_webhook_subscription":
+      return <WebhookChangeDetails details={details} />;
+    case "change_storefront_site_origins":
+      return <SiteOriginsDetails details={details} />;
     case "stock_operation":
       return <StockOperationCard details={details} />;
     case "install_merchant_plugin":
@@ -378,8 +419,7 @@ export function renderCommerceActionChange(
           {pluginPreview}
           {details.entityTypes.map((entityType) => (
             <p className="action-summary" key={entityType.typeId}>
-              <span>Adds records</span>:{" "}
-              <bdi>{entityType.label}</bdi> (
+              <span>Adds records</span>: <bdi>{entityType.label}</bdi> (
               <bdi>
                 {entityType.attributes
                   .map((attribute) => attribute.label)
@@ -405,8 +445,7 @@ export function renderCommerceActionChange(
           ))}
           {details.commands.length === 0 ? null : (
             <p className="action-summary">
-              <span>May submit</span>:{" "}
-              <bdi>{details.commands.join(", ")}</bdi>
+              <span>May submit</span>: <bdi>{details.commands.join(", ")}</bdi>
             </p>
           )}
           {details.handlers.map((handler) => (
@@ -423,8 +462,7 @@ export function renderCommerceActionChange(
             <div key={action.actionId}>
               <p className="action-summary">
                 <span>Action</span>: <bdi>{action.title}</bdi> (
-                <bdi>{action.inputs.map((input) => input.key).join(", ")}</bdi>
-                )
+                <bdi>{action.inputs.map((input) => input.key).join(", ")}</bdi>)
               </p>
               <pre className="action-plugin-source">
                 <code>{action.source}</code>
@@ -525,10 +563,9 @@ function MerchantPluginPreviewPanel(input: {
   const [state, setState] = React.useState<PluginPreviewState>({
     kind: "loading",
   });
-  React.useEffect(
-    readPluginPreviewOnce.bind(null, input.read, setState),
-    [input.read],
-  );
+  React.useEffect(readPluginPreviewOnce.bind(null, input.read, setState), [
+    input.read,
+  ]);
   switch (state.kind) {
     case "loading":
       return <p className="notice-text">Checking recent checkouts…</p>;

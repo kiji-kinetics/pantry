@@ -660,6 +660,7 @@ function renderCommerceGraphRoute(
               organisationId={props.organisationId}
               orderHref={(orderId) => props.resourceHref(orderId, "order")}
               list={table}
+              canResolve={props.canManage === true}
             />
           ) : (
             table
@@ -854,7 +855,10 @@ function sameCommerceCollection(
   right: CommerceCollectionSelection | null,
 ): boolean {
   if (left === null || right === null) return left === right;
-  if (left.kind === "saved_commerce_view" && right.kind === "saved_commerce_view")
+  if (
+    left.kind === "saved_commerce_view" &&
+    right.kind === "saved_commerce_view"
+  )
     return left.viewId === right.viewId;
   if (left.kind === "commerce_list" && right.kind === "commerce_list")
     return left.listId === right.listId;

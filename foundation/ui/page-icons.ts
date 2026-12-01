@@ -23,6 +23,7 @@ import {
   Truck,
   Vault,
   Warehouse,
+  Webhook,
   type LucideIcon,
 } from "lucide-react";
 
@@ -86,6 +87,8 @@ export function workspaceNavigationIcon(page: WorkspaceDetailPage): LucideIcon {
       return Vault;
     case "api-keys":
       return KeySquare;
+    case "webhooks":
+      return Webhook;
     case "jev":
       return Sparkles;
     case "billing":

@@ -1,5 +1,5 @@
 // The payment bindings that a merchant's linked accounts can charge now: an
-// active Stripe account or a linked Square location. The storefront template
+// active Stripe account, a linked Square location or a KOMOJU account. The storefront template
 // puts its checkout profile on one of them (spec §4).
 import type { CommerceDatabase } from "./database.ts";
 
@@ -25,8 +25,11 @@ export function workingPaymentBindingIds(
        UNION
        SELECT payment_provider_binding_id AS bindingId FROM square_payment_account
        WHERE merchant_id = ?
+       UNION
+       SELECT payment_provider_binding_id AS bindingId FROM komoju_payment_account
+       WHERE merchant_id = ?
        ORDER BY bindingId`,
     )
-    .all<Readonly<{ bindingId: string }>>(merchantId, merchantId)
+    .all<Readonly<{ bindingId: string }>>(merchantId, merchantId, merchantId)
     .map((row) => row.bindingId);
 }

@@ -29,11 +29,10 @@ import {
 import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
 import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
 import { traceWarn } from "@purin-labs/kernel/observability";
+import { PANTRY_WEBHOOK_SUBSCRIPTION_ID } from "./merchant-webhooks";
 import { touchesOrderQueue } from "./order-queue-events";
 import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
 
-/** Pantry's subscription id on every merchant. */
-const SUBSCRIPTION_ID = "pantry";
 /** A post signed longer ago than this is refused, so a copy cannot replay. */
 const SIGNATURE_TOLERANCE_MS = 5 * 60 * 1_000;
 const MAXIMUM_BODY_BYTES = 64 * 1_024;
@@ -70,12 +69,14 @@ export async function ensureCommerceWebhookSubscription(
   const url = `${env.PANTRY_PUBLIC_ORIGIN}/hook/commerce/${binding.organisationId}`;
   const listed = await client.listWebhookSubscriptions(binding.merchantId);
   if (!listed.ok) return "unavailable";
-  let subscription = listed.value.find((item) => item.id === SUBSCRIPTION_ID);
+  let subscription = listed.value.find(
+    (item) => item.id === PANTRY_WEBHOOK_SUBSCRIPTION_ID,
+  );
   // An address from an earlier origin gets no more posts here.
   if (subscription !== undefined && subscription.url !== url) {
     const deleted = await client.deleteWebhookSubscription({
       ...commandBase(binding),
-      subscriptionId: SUBSCRIPTION_ID,
+      subscriptionId: PANTRY_WEBHOOK_SUBSCRIPTION_ID,
       expectedRevision: subscription.revision,
     });
     if (!deleted.ok || deleted.value.outcome === "rejected")
@@ -85,7 +86,7 @@ export async function ensureCommerceWebhookSubscription(
   if (subscription === undefined) {
     const created = await client.createWebhookSubscription({
       ...commandBase(binding),
-      subscriptionId: SUBSCRIPTION_ID,
+      subscriptionId: PANTRY_WEBHOOK_SUBSCRIPTION_ID,
       url,
       topics: ["*"],
     });
@@ -104,7 +105,7 @@ export async function ensureCommerceWebhookSubscription(
   if (!kept.some((secret) => secret.bindingId === binding.bindingId)) {
     const rotated = await client.rotateWebhookSecret({
       ...commandBase(binding),
-      subscriptionId: SUBSCRIPTION_ID,
+      subscriptionId: PANTRY_WEBHOOK_SUBSCRIPTION_ID,
       expectedRevision: subscription.revision,
       keepPreviousSecretSeconds: 0,
     });
@@ -115,7 +116,7 @@ export async function ensureCommerceWebhookSubscription(
   if (subscription.state === "failing") {
     const restarted = await client.restartWebhookSubscription({
       ...commandBase(binding),
-      subscriptionId: SUBSCRIPTION_ID,
+      subscriptionId: PANTRY_WEBHOOK_SUBSCRIPTION_ID,
       expectedRevision: subscription.revision,
     });
     return restarted.ok && restarted.value.outcome !== "rejected"
@@ -363,7 +364,7 @@ async function keepSecret(
     .bind(
       binding.bindingId,
       binding.organisationId,
-      SUBSCRIPTION_ID,
+      PANTRY_WEBHOOK_SUBSCRIPTION_ID,
       sealed,
       now,
       now,

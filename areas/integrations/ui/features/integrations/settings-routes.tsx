@@ -1,9 +1,6 @@
 import React from "react";
 import { Button } from "@purin-labs/ui/index";
-import {
-  useLocation,
-  useNavigate,
-} from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { ControlApiError } from "@purin-labs/control/portal/control-client";
 import {
   EmptyState,
@@ -11,7 +8,10 @@ import {
   PageSkeleton,
   RecoverableError,
 } from "@purin-labs/ui/page-components";
-import type { WhatsAppPolicyDraft, WhatsAppSurface } from "@purin-labs/control-api/portal/whatsapp";
+import type {
+  WhatsAppPolicyDraft,
+  WhatsAppSurface,
+} from "@purin-labs/control-api/portal/whatsapp";
 import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
 import {
   parseIntegrationRouteSelection,
@@ -82,10 +82,25 @@ import type { Variant } from "@purin-labs/type-utils";
 export { autoSyncCommerce } from "./commerce-system";
 export { IntegrationsPage } from "./integrations-page";
 export { executeIntegrationsCommand } from "./page-actions";
-export { beginProviderAuthorizationWatch, beginProviderCompletionListener, navigateProviderAuthorizationSurface, openProviderAuthorizationSurface, providerAuthorizationInterruptedMessage, providerAuthorizationOutcome } from "./provider-authorization";
-export { integrationsRouteRefreshFailure, readySettingsRouteContent, refreshingSettingsRouteContent, settingsRouteFailureContent } from "./route-loading";
+export {
+  beginProviderAuthorizationWatch,
+  beginProviderCompletionListener,
+  navigateProviderAuthorizationSurface,
+  openProviderAuthorizationSurface,
+  providerAuthorizationInterruptedMessage,
+  providerAuthorizationOutcome,
+} from "./provider-authorization";
+export {
+  integrationsRouteRefreshFailure,
+  readySettingsRouteContent,
+  refreshingSettingsRouteContent,
+  settingsRouteFailureContent,
+} from "./route-loading";
 export { providerConnectionState } from "./settings-support";
-export type { IntegrationsPageActions, WorkspaceSettingsPageActions } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+export type {
+  IntegrationsPageActions,
+  WorkspaceSettingsPageActions,
+} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
 
 /**
  * The state, loads and mutations of the Integrations route. The Integrations
@@ -335,11 +350,7 @@ export function MailboxSettingsRoute(
       body = (
         <RecoverableError
           message={route.content.problem}
-          action={
-            <Button onClick={route.retry}>
-              Try again
-            </Button>
-          }
+          action={<Button onClick={route.retry}>Try again</Button>}
         />
       );
       break;
@@ -398,11 +409,7 @@ function mailboxSettingsBody(
     return (
       <RecoverableError
         message={detail.problem}
-        action={
-          <Button onClick={route.retryDetail}>
-            Try again
-          </Button>
-        }
+        action={<Button onClick={route.retryDetail}>Try again</Button>}
       />
     );
   const data = content.data;
@@ -688,15 +695,14 @@ export function IntegrationsRouteView(props: {
             <RecoverableError
               message={props.content.freshness.explanation}
               action={
-                <Button onClick={props.retry}>
-                  Refresh connected systems
-                </Button>
+                <Button onClick={props.retry}>Refresh connected systems</Button>
               }
             />
           ) : null}
           <IntegrationsPage
             organisationId={props.props.organisationId}
             stripeSetup={props.props.transport.stripeSetup}
+            komojuSetup={props.props.transport.komojuSetup}
             initialIntegrationId={
               props.requestedIntegration.kind === "detail"
                 ? props.requestedIntegration.integrationId
@@ -926,11 +932,7 @@ function SettingsRouteError(props: {
   return (
     <RecoverableError
       message={props.problem}
-      action={
-        <Button onClick={props.retry}>
-          Try again
-        </Button>
-      }
+      action={<Button onClick={props.retry}>Try again</Button>}
     />
   );
 }

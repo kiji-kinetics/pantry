@@ -125,6 +125,33 @@ export function insertRefundCommand(
 }
 
 /** The command that reserved a refund attempt, as its caller sent it. */
+/**
+ * The first record of a refund that the provider made by hand (Plan 98), by
+ * the provider's own refund id: one id is one refund.
+ */
+export function readProviderRefundCommand(
+  database: CommerceDatabase,
+  merchantId: string,
+  providerRefundReference: string,
+): unknown {
+  const row = database
+    .prepare(
+      `SELECT command_json AS commandJson FROM refund_command
+       WHERE merchant_id = ?
+         AND json_extract(command_json, '$.schemaVersion') =
+           'commerce.record-provider-refund.v1'
+         AND json_extract(command_json, '$.providerRefundReference') = ?
+       ORDER BY rowid LIMIT 1`,
+    )
+    .get<Readonly<{ commandJson: string }>>(
+      merchantId,
+      providerRefundReference,
+    );
+  return row === undefined
+    ? undefined
+    : (JSON.parse(row.commandJson) as unknown);
+}
+
 export function readRefundCommand(
   database: CommerceDatabase,
   merchantId: string,
@@ -292,6 +319,39 @@ export function advancePaymentDispute(
     throw new Error("Payment dispute revision conflict");
 }
 
+const DISPUTE_SELECT = `SELECT dispute_id AS disputeId, order_id AS orderId,
+  payment_id AS paymentId, revision,
+  provider_dispute_reference AS providerDisputeReference,
+  amount_minor AS amountMinor, currency,
+  lifecycle_state AS lifecycleState, dispute_json AS disputeJson
+  FROM payment_dispute`;
+
+/** The disputes that one read lists; the read says when more exist. */
+const DISPUTE_LIST_LIMIT = 200;
+
+/**
+ * The merchant's disputes for staff (Plan 98): those that need an answer or
+ * wait for the card network first, then the closed ones, the newest first.
+ */
+export function listPaymentDisputes(
+  database: CommerceDatabase,
+  merchantId: string,
+): Readonly<{ truncated: boolean; disputes: readonly PaymentDispute[] }> {
+  const rows = database
+    .prepare(
+      `${DISPUTE_SELECT}
+     WHERE merchant_id = ?
+     ORDER BY CASE WHEN lifecycle_state IN ('action_required', 'under_review')
+       THEN 0 ELSE 1 END, rowid DESC
+     LIMIT ?`,
+    )
+    .all<PaymentDisputeRow>(merchantId, DISPUTE_LIST_LIMIT + 1);
+  return {
+    truncated: rows.length > DISPUTE_LIST_LIMIT,
+    disputes: rows.slice(0, DISPUTE_LIST_LIMIT).map(parsePaymentDisputeRow),
+  };
+}
+
 export function readPaymentDispute(
   database: CommerceDatabase,
   merchantId: string,
@@ -299,11 +359,7 @@ export function readPaymentDispute(
 ): PaymentDispute | undefined {
   const row = database
     .prepare(
-      `SELECT dispute_id AS disputeId, order_id AS orderId, payment_id AS paymentId,
-            revision, provider_dispute_reference AS providerDisputeReference,
-            amount_minor AS amountMinor, currency,
-            lifecycle_state AS lifecycleState, dispute_json AS disputeJson
-     FROM payment_dispute
+      `${DISPUTE_SELECT}
      WHERE merchant_id = ? AND dispute_id = ?`,
     )
     .get<PaymentDisputeRow>(merchantId, disputeId);
@@ -318,11 +374,7 @@ export function readPaymentDisputeByProviderReference(
 ): PaymentDispute | undefined {
   const row = database
     .prepare(
-      `SELECT dispute_id AS disputeId, order_id AS orderId, payment_id AS paymentId,
-            revision, provider_dispute_reference AS providerDisputeReference,
-            amount_minor AS amountMinor, currency,
-            lifecycle_state AS lifecycleState, dispute_json AS disputeJson
-     FROM payment_dispute
+      `${DISPUTE_SELECT}
      WHERE merchant_id = ? AND provider_dispute_reference = ?`,
     )
     .get<PaymentDisputeRow>(merchantId, providerDisputeReference);
@@ -337,11 +389,7 @@ export function listPaymentDisputesForOrder(
 ): readonly PaymentDispute[] {
   const rows = database
     .prepare(
-      `SELECT dispute_id AS disputeId, order_id AS orderId, payment_id AS paymentId,
-            revision, provider_dispute_reference AS providerDisputeReference,
-            amount_minor AS amountMinor, currency,
-            lifecycle_state AS lifecycleState, dispute_json AS disputeJson
-     FROM payment_dispute
+      `${DISPUTE_SELECT}
      WHERE merchant_id = ? AND order_id = ?
      ORDER BY dispute_id`,
     )

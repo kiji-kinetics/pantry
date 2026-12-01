@@ -20,6 +20,7 @@ import {
   type CommerceWebhookSubscriptionV1,
 } from "@purin-labs/commerce-client";
 import { commerceTransition } from "@purin-labs/commerce-contracts";
+import type { CommerceWebhookSecretShownV1 } from "@purin-labs/commerce-contracts/records/api-events";
 import { canonicalJson } from "@purin-labs/std";
 
 import type { MerchantRow } from "./commerce-authority/ledger.ts";
@@ -106,6 +107,7 @@ type SubscriptionRow = Readonly<{
   occurredAt: string;
   previousSecret: string | null;
   previousSecretExpiresAt: string | null;
+  secretUnshown: number;
 }>;
 
 export class WebhookAuthority {
@@ -159,8 +161,8 @@ export class WebhookAuthority {
           .prepare(
             `INSERT INTO webhook_subscription (
                merchant_id, subscription_id, revision, url, topics_json, secret,
-               state, cursor, created_at, occurred_at
-             ) VALUES (?, ?, 1, ?, ?, ?, 'active', ?, ?, ?)`,
+               state, cursor, created_at, occurred_at, secret_unshown
+             ) VALUES (?, ?, 1, ?, ?, ?, 'active', ?, ?, ?, ?)`,
           )
           .run(
             command.merchantId,
@@ -171,12 +173,10 @@ export class WebhookAuthority {
             cursor,
             command.requestedAt,
             command.requestedAt,
+            command.showSecret === "later" ? 1 : 0,
           ),
     });
-    return {
-      mutation,
-      secret: mutation.outcome === "applied" ? secret : null,
-    };
+    return { mutation, secret: shownNow(mutation, command, secret) };
   }
 
   /** Restarts or deletes a subscription. */
@@ -297,7 +297,7 @@ export class WebhookAuthority {
           .prepare(
             `UPDATE webhook_subscription
              SET secret = ?, previous_secret = ?, previous_secret_expires_at = ?,
-                 revision = ?, occurred_at = ?
+                 revision = ?, occurred_at = ?, secret_unshown = ?
              WHERE merchant_id = ? AND subscription_id = ?`,
           )
           .run(
@@ -306,13 +306,41 @@ export class WebhookAuthority {
             keep === 0 ? null : expiresAt,
             revision,
             command.requestedAt,
+            command.showSecret === "later" ? 1 : 0,
             command.merchantId,
             command.subscriptionId,
           ),
     });
+    return { mutation, secret: shownNow(mutation, command, secret) };
+  }
+
+  /**
+   * Shows a secret that no answer held yet, one time (Plan 98). The caller
+   * names the revision that it saw, so nobody reads the secret of a later
+   * rotation by mistake.
+   */
+  showSecret(
+    merchantId: string,
+    subscriptionId: string,
+    expectedRevision: number,
+  ): CommerceWebhookSecretShownV1 {
+    const { database } = this.#options;
+    const secret = database.transaction((): string | null => {
+      const shown = database
+        .prepare(
+          `UPDATE webhook_subscription SET secret_unshown = 0
+           WHERE merchant_id = ? AND subscription_id = ? AND revision = ?
+             AND secret_unshown = 1`,
+        )
+        .run(merchantId, subscriptionId, expectedRevision).changes;
+      return shown === 0
+        ? null
+        : (this.#row(merchantId, subscriptionId)?.secret ?? null);
+    });
     return {
-      mutation,
-      secret: mutation.outcome === "applied" ? secret : null,
+      schemaVersion: "commerce.webhook-secret-shown.v1",
+      subscriptionId,
+      secret,
     };
   }
 
@@ -386,6 +414,7 @@ export class WebhookAuthority {
           previousSecret(row, now) === null
             ? null
             : row.previousSecretExpiresAt,
+        secretUnshown: row.secretUnshown === 1,
         createdAt: row.createdAt,
         occurredAt: row.occurredAt,
       };
@@ -713,9 +742,21 @@ export function publicHttpsAddress(value: string): boolean {
   );
 }
 
+/** The secret for the answer of a command, unless it is shown later. */
+function shownNow(
+  mutation: CommerceMutationResultV1,
+  command: Readonly<{ showSecret?: "later" }>,
+  secret: string,
+): string | null {
+  return mutation.outcome === "applied" && command.showSecret !== "later"
+    ? secret
+    : null;
+}
+
 const SUBSCRIPTION_COLUMNS = `SELECT merchant_id AS merchantId,
   subscription_id AS subscriptionId, revision, url, topics_json AS topicsJson,
   secret, state, cursor, created_at AS createdAt, occurred_at AS occurredAt,
   previous_secret AS previousSecret,
-  previous_secret_expires_at AS previousSecretExpiresAt
+  previous_secret_expires_at AS previousSecretExpiresAt,
+  secret_unshown AS secretUnshown
   FROM webhook_subscription`;

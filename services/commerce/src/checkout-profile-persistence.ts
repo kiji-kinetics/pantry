@@ -241,17 +241,6 @@ export function writeActivation(
     );
 }
 
-export function merchantExists(
-  database: CommerceDatabase,
-  merchantId: string,
-): boolean {
-  return (
-    database
-      .prepare("SELECT 1 AS present FROM merchant WHERE merchant_id = ?")
-      .get<ExistsRow>(merchantId)?.present === 1
-  );
-}
-
 export function profileExists(
   database: CommerceDatabase,
   merchantId: string,
