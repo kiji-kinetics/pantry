@@ -1343,12 +1343,18 @@ Shopify: webhooks and their topics. Status: **Partial**.
   the same id; it starts after the newest event.
 - Restart, rotation and delete name the subscription's revision, and a
   stale one is refused.
+- The subscription `pantry` is Pantry's own. Only Pantry's app installation
+  and the operator token write it: add, restart, rotation, secret display and
+  delete. Any other credential gets 403 `webhook_subscription_reserved`,
+  whatever scopes it holds, also while no such subscription exists. The
+  check is before the command, so a replay is refused too.
 - Pantry marks a delivery that can never apply as rejected through the
   acknowledgement route.
 
 Gaps (Planned): delivery through Queues; Pantry as a webhook subscriber.
 
 Proof: `webhook-journey.test.ts`, `webhook-lifecycle-journey.test.ts`,
+`webhook-owner-journey.test.ts` (who writes Pantry's own subscription),
 `checkout-server-sdk-journey.test.ts` (a shop's server that verifies the posts
 with `@kiji-kinetics/checkout/server`),
 `archive-journey.test.ts` (a `gone` delivery), and
@@ -1984,7 +1990,7 @@ route table.
 | `settings:read`      | Read storefronts, checkout profiles, markets, counter configurations and payment accounts.                                      |
 | `settings:write`     | Change locations, storefronts, checkout profiles, markets, counter configurations and payment accounts.                         |
 | `events:read`        | Read the event feed, keep a feed cursor, list webhook subscriptions and acknowledge deliveries.                                 |
-| `webhooks:write`     | Create webhook subscriptions.                                                                                                   |
+| `webhooks:write`     | Create, restart and delete webhook subscriptions, rotate and show their secrets; not Pantry's own (section 18).                 |
 | `entity_plane:read`  | Query the entity plane and read its changes.                                                                                    |
 | `entity_plane:write` | Run entity-plane commands and publish presets.                                                                                  |
 | `credentials:write`  | Create, list and revoke the merchant's API keys, with only scopes that the caller holds. No API key may hold it.                |

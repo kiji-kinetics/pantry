@@ -42,12 +42,10 @@ import {
 } from "./customers.ts";
 import { handleEntityPlane } from "./entity-plane.ts";
 import {
-  createWebhookSubscriptionRoute,
   credentialRoute,
   feedConsumerRoute,
   listWebhookSubscriptionsRoute,
-  showWebhookSecretRoute,
-  webhookSubscriptionChangeRoute,
+  webhookSubscriptionRoute,
 } from "./integrations.ts";
 import {
   listMediaRoute,
@@ -399,13 +397,11 @@ export async function handleServiceRoute(
     case "run_archive":
       return runArchiveRoute(ctx, route);
     case "create_webhook_subscription":
-      return createWebhookSubscriptionRoute(ctx, request, route);
     case "restart_webhook_subscription":
     case "rotate_webhook_secret":
     case "delete_webhook_subscription":
-      return webhookSubscriptionChangeRoute(ctx, request, route);
     case "show_webhook_secret":
-      return showWebhookSecretRoute(ctx, request, route);
+      return webhookSubscriptionRoute(ctx, request, route);
     case "list_webhook_subscriptions":
       return listWebhookSubscriptionsRoute(ctx, route);
     case "list_notifications":

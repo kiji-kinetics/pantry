@@ -2,6 +2,10 @@ import type { CommerceMutationActorV1 } from "@kiji-kinetics/commerce-client";
 import type { BuyerRoute, CommerceRoute } from "../http-routes.ts";
 import { adminRouteAccess, sameSecret } from "../api-access.ts";
 import { CLOSED_MERCHANT_REFUSED_ROUTES } from "../merchant-closure.ts";
+import {
+  PANTRY_COMMERCE_APP_ID,
+  isPantryWebhookSubscription,
+} from "@kiji-kinetics/commerce-contracts/records/pantry-app";
 import { isRecord } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "./context.ts";
 import {
@@ -193,4 +197,28 @@ export function refuseCommandScopes(
       });
   }
   return undefined;
+}
+
+/**
+ * Refuses a write of Pantry's own webhook subscription, whatever scopes the
+ * credential holds, unless it is Pantry's installation or the operator token.
+ */
+export function refuseWebhookSubscriptionWrite(
+  ctx: HttpRouteContext,
+  request: Request,
+  merchantId: string,
+  subscriptionId: unknown,
+): Response | undefined {
+  if (ctx.access === undefined || !isPantryWebhookSubscription(subscriptionId))
+    return undefined;
+  const decision = ctx.access.identify(request, merchantId);
+  return decision.kind === "allowed" &&
+    (decision.caller.kind === "operator" ||
+      (decision.caller.kind === "app_installation" &&
+        decision.caller.appId === PANTRY_COMMERCE_APP_ID))
+    ? undefined
+    : jsonResponse(403, {
+        message: "Only Pantry may change its own webhook",
+        code: "webhook_subscription_reserved",
+      });
 }

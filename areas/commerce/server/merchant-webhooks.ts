@@ -12,11 +12,9 @@ import type {
   CommerceMutationResultV1,
   CommerceWebhookSubscriptionV1,
 } from "@kiji-kinetics/commerce-client";
+import { isPantryWebhookSubscription } from "@kiji-kinetics/commerce-contracts/records/pantry-app";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { sha256Hex } from "@kiji-kinetics/std";
-
-/** Pantry's own subscription id on every merchant (webhooks.ts). */
-export const PANTRY_WEBHOOK_SUBSCRIPTION_ID = "pantry";
 
 const HOUR_SECONDS = 3_600;
 
@@ -63,7 +61,7 @@ export async function listMerchantWebhooks(
     ? {
         ok: true,
         value: listed.value.filter(
-          (subscription) => subscription.id !== PANTRY_WEBHOOK_SUBSCRIPTION_ID,
+          (subscription) => !isPantryWebhookSubscription(subscription.id),
         ),
       }
     : listed;
@@ -90,7 +88,7 @@ export async function changeMerchantWebhook(
     change: WebhookChangeCommand;
   }>,
 ): Promise<WebhookChangeOutcome> {
-  if (input.change.subscriptionId === PANTRY_WEBHOOK_SUBSCRIPTION_ID)
+  if (isPantryWebhookSubscription(input.change.subscriptionId))
     return { kind: "refused", code: "webhook_not_found" };
   const changed = await submitChange(client, input);
   if (!changed.ok)
@@ -177,7 +175,7 @@ export async function showMerchantWebhookSecret(
   subscriptionId: string,
   expectedRevision: number,
 ): Promise<Result<string | null, CommerceClientError>> {
-  if (subscriptionId === PANTRY_WEBHOOK_SUBSCRIPTION_ID)
+  if (isPantryWebhookSubscription(subscriptionId))
     return { ok: true, value: null };
   const shown = await client.showWebhookSecret({
     merchantId,
