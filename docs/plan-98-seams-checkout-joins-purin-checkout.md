@@ -1,9 +1,9 @@
 # Plan 98 — Seams Checkout joins Purin Checkout
 
 Status: accepted by the owner on 2026-11-30, with the recommended default of
-each decision. Slices 0 to 4 are done (Slices 2 to 4 on branch
-`plan-98-checkout`, not merged or deployed; Slice 3 took in Slice 4); Slice 5
-is next. Each fact below was read from
+each decision. Slices 0 to 5 are done (Slices 2 to 5 on branch
+`plan-98-checkout`, not merged, deployed or published; Slice 3 took in Slice 4,
+so the commits name Slice 5 "Slice 4"); Slice 6 is next. Each fact below was read from
 Pantry `origin/main` at `41eee9bfb`, `seams-wallet` `dev` at `569ee3ee0` and
 `seams-console` `dev` at `476617a4`.
 
@@ -263,7 +263,7 @@ owner does not answer.
 | Disputes                                                  | `payment_dispute`                                        | Exists for Stripe. Add KOMOJU                                                  |
 | Merchant events and event secret                          | Engine webhook subscriptions                             | Exist. The Seams event names map to the engine's kinds (spec Appendix C)       |
 | Frame (`src/frame`), CSP, theme                           | A checkout origin of the engine, and `packages/checkout` | The storefront uses the same frame, so `provider-payment.tsx` merges into it   |
-| SDK (`/client`, `/react`, `/server`)                      | `@purin/checkout` (Q2)                                   | `/server` becomes a thin client of the Commerce API                            |
+| SDK (`/client`, `/react`, `/server`)                      | `@purin-labs/checkout` (Q2)                              | `/server` becomes a thin client of the Commerce API                            |
 | Customer orders in the frame                              | Buyer account order history                              | Check in Slice 6                                                               |
 | One tap, saved cards                                      | Optional Seams buyer identity (Q6), Stripe saved cards   | Slice 6                                                                        |
 | Key store, operator token, `@seams/host` service          | Deleted                                                  | Q3                                                                             |
@@ -382,13 +382,47 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
    - Open: a check of KOMOJU's cancel answers and chargeback fields against a
      test account (T1); a waiting voucher shows its deadline only after its
      quote expires; the agent report `payment_failures` still counts failed
-     `payment` records only; the webhook subscriptions page.
+     `payment` records only.
 4. **Routing and Portal.** Done in Slice 3.
-5. **The frame and the SDK.** A checkout origin of the engine serves the frame
-   with a strict CSP (only Stripe.js and KOMOJU Fields). Modal, inline and
-   headless modes, and one theme for both providers. Site origins on the
-   storefront (Q3). The storefront uses the frame. The SDK package gets its name
-   (Q2). The publish waits for the owner's yes.
+5. **The frame and the SDK.** Done on 2026-12-01 on branch `plan-98-checkout`
+   (the commits say "Slice 4"). Built:
+   - `packages/checkout` (`@purin-labs/checkout`): the frame, `/client` (a
+     dialog, inline, headless with `mountCardFrame`), `/react` (`CheckoutHost`)
+     and `/server` (the Commerce API with a key, and the webhook signature). It
+     has its own transport and no dependency. `pnpm check:packages` packs it and
+     refuses a Seams or workspace import, server code or a provider's script in
+     a page entry, and a package that a shop cannot compile.
+   - The frame draws the methods (list, accordion or tabs), the payer fields,
+     the card fields of Stripe or KOMOJU, Apple Pay and Google Pay, vouchers,
+     bank details, app payments, the receipt and each error, in English and
+     Japanese, with one theme for both providers.
+   - The engine serves it on the checkout origin with a strict policy, and
+     `frame-ancestors` is the storefront's site list. A request of any other
+     page gets 403. Staff set the list in the Portal (Settings › Checkout), and
+     Sous Chef proposes a change of it.
+   - A method can change at any time before the money came: the provider ends
+     the old payment first, and the same checkout is quoted again.
+   - `apps/storefront` uses the frame. `provider-payment.tsx` and
+     `payment-method-choice.tsx` are deleted.
+   - Settings › Webhooks in the Portal: add, restart, new secret, delete. A
+     secret is shown one time, and a proposal of Sous Chef never holds one.
+   - Proof: 64 browser journeys (32 in Chromium and in WebKit each) in
+     `services/commerce/tests/browser`, the engine journeys `checkout-sites`,
+     `checkout-payment-state` and `checkout-server-sdk`, the Platform journeys
+     `merchant-webhooks`, `storefront-site-origins` and `pi-webhooks`, and
+     `scripts/plan-98/run-browser-merchant-settings.py`. Stripe.js, KOMOJU
+     Fields and both providers are fakes that record and answer (T1).
+   - Faults of Slices 2 and 3 that it found and fixed: a change of method after
+     the quote's end cancelled the voucher at KOMOJU and was then refused; a
+     capture of an ended payment was dropped when another payment had placed the
+     order; a start whose answer came after the buyer ended it could still be
+     paid; a payment that the buyer ended counted as failed; a page could not
+     see an order that a notification placed.
+   - Open: a Square card is not in the frame, because the frame's policy names
+     only Stripe and KOMOJU, so a shop's own site takes no Square card, and
+     `apps/storefront` keeps Square's fields on its page. The registration of
+     Apple Pay domains with Stripe. The licence of the npm package and its
+     publish. A check against the test accounts of Stripe and KOMOJU (T1).
 6. **Customers.** Saved Stripe cards on the connected account. The customer's
    orders in the frame. The optional Seams identity and one tap (Q6), after
    Release B.

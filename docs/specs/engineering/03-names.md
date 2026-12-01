@@ -131,6 +131,7 @@ This spec owns no D1 or Actor table, route, event, capability or agent tool.
 | Platform          | `pantry`                   | `pantry.purin.io`          | `workers/platform/wrangler.jsonc`                   |
 | Commerce engine   | `pantry-commerce`          | `commerce.pantry.purin.io` | `services/commerce/wrangler.jsonc`                  |
 | Slack ingress     | `pantry-slack-ingress`     | `slack.pantry.purin.io`    | `workers/platform/wrangler.slack-ingress.jsonc`     |
+| Payment frame     | `pantry-commerce`          | `checkout.purin.io`        | `services/commerce/wrangler.jsonc`                  |
 | Docs              | `pantry-docs`              | `docs.pantry.purin.io`     | `apps/docs/wrangler.jsonc`                          |
 | Shop              | `purin-shop`               | `shop.purin.io`            | `apps/storefront/wrangler.jsonc`                    |
 | Code Mode sandbox | `pantry-code-sandbox`      | None                       | `workers/platform/wrangler.code-mode-sandbox.jsonc` |

@@ -36,6 +36,24 @@ the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
    pnpm --filter @purin-labs/platform run deploy
    ```
 
+## The commerce engine and the payment frame
+
+The Worker `pantry-commerce` has its own deploy, which builds the payment frame
+first (`packages/checkout/dist/frame`, the asset of `CHECKOUT_ASSETS`):
+
+```bash
+pnpm --filter @purin-labs/commerce-worker run deploy
+```
+
+- The first deploy with Plan 98 makes the custom domain `checkout.purin.io`. A
+  new public origin is a release of its own (`AGENTS.md`, "Persistence and
+  deployment"). After it, read
+  `https://checkout.purin.io/frame/<merchant>/<storefront>/` and check that its
+  `content-security-policy` names `https://shop.purin.io` in `frame-ancestors`.
+- Deploy the engine before the shop Worker (`deploy:shop`), because the shop's
+  payment step opens the frame. Each merchant database upgrades to schema 95 at
+  its first request.
+
 ## The CI gate of a release
 
 A release needs one passed run of the workflow Pantry on the exact release commit. Choose

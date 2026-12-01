@@ -69,9 +69,10 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
    the quote digest, the amount due, the binding and an idempotency key. The checkout
    is `payment_pending`. Stripe charges in the buyer's currency. Square and GMO take only
    the account currency, so a quote in another currency does not match their binding.
-4. The buyer's browser pays on the provider page: Stripe embedded tokenization, the
-   Square Web Payments SDK, or KOMOJU (a card session, a voucher, bank details or an
-   app redirect). The buyer then asks the engine to reconcile.
+4. The buyer pays in the payment frame (below): the card fields or the wallet button of
+   Stripe, the card fields of KOMOJU, a voucher, bank details or an app. Only Square's
+   card is on the storefront's own page. Then the frame, or the storefront for Square,
+   asks the engine to read the payment.
 5. The engine reads the payment from the provider. Only a confirmed capture places the
    order. A decline expires the checkout and releases its holds.
 6. The buyer reads the order with an order recovery token after a reload.
@@ -97,8 +98,8 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   works.
 - The buyer's checkout read lists `paymentMethods`: each routed method whose binding
   charges now and takes it, without a method that waits and cannot be due before the
-  pickup. The storefront draws its method list from it and asks for the payer details
-  that the chosen method needs (`COMMERCE_PAYER_FIELDS`).
+  pickup. The payment frame reads the same list with the provider of each method, and
+  asks for the payer details that the chosen method needs (`COMMERCE_PAYER_FIELDS`).
 - **A change of method.** A buyer whose payment is not paid (card fields, a voucher, a
   bank transfer or an app) can pay another way
   (`POST …/checkouts/:checkoutId/payment-cancellations`). The engine asks Stripe or
@@ -154,6 +155,54 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   `control/routes/commerce/engine-proposals.ts`.
 - A checkout can end (declined or expired) before the provider reports a capture. If
   the provider later reports the capture, the item has the reason `checkout_expired`.
+
+### The payment frame
+
+The payment frame is one document of the checkout origin (`https://checkout.purin.io`,
+the Worker `pantry-commerce`). A shop's own site and `apps/storefront` show it through
+`@purin-labs/checkout` (`packages/checkout`). Card numbers stay in the fields of the
+provider, and no script of a provider runs on the shop's page.
+
+- **Who may show it.** A storefront lists its sites: exact `https` origins, at most 20.
+  An admin edits the list on Settings › Checkout, and Sous Chef proposes a change
+  (COM-05). The document's `frame-ancestors` is that list with Purin's own pages
+  (`PURIN_SITE_ORIGINS`), read for each document. The engine also refuses a buyer
+  request of any other page (`site_origin_refused`, 403), so a wrong policy opens nothing.
+- **Its policy.** Scripts come only from the checkout origin, Stripe.js and KOMOJU
+  Fields. Calls go only to the engine, Stripe and KOMOJU. No analytics, no font file and
+  no form target. Permission to pay with the device (`allow="payment"`) goes to the
+  checkout origin only.
+- **Its messages.** The page and the frame talk with `postMessage`. Each side takes a
+  message only from the exact window, at the exact origin, for the exact request, and in
+  the exact form. The page sends the buyer's token to the checkout origin only. Each
+  document of the frame gets a new request.
+- **Only the engine's answer moves a payment.** What a provider says in the browser is a
+  hint: the frame asks the engine, which reads the payment from the provider
+  (`payment-refreshes`). A lost answer is never shown as a refusal. The frame reads the
+  payment state again and again only while the buyer has it open and can see it.
+- **A payment is one payment.** The key of a start is the checkout revision and the
+  method. A reload and a second tab get the payment that exists. Other payer details, or
+  another method, end the old payment at its provider first.
+- **What it draws:** the order, the methods as a list, an accordion or tabs, in the
+  page's order and subset; the payer fields; the card fields; Apple Pay and Google Pay
+  (Stripe); a voucher with its codes and deadline; bank details; an app to open in its
+  own tab; the receipt; and each error. English and Japanese. Card fields open when the
+  buyer selects the card. Every other method starts at the pay button, because a start
+  issues a voucher or opens an app payment.
+- **One theme** (`accent`, `radius`, `buttonHeight`, `fontFamily`) colours Purin's
+  screens, Stripe's `appearance` and KOMOJU's stylesheet, which the checkout origin
+  serves. A value of another form is dropped, so a page cannot put CSS into the frame.
+- **The SDK.** `/client`: `createCheckout` with `open` (a dialog), `mount` (inline) and
+  `headless` (the page draws the list, and `mountCardFrame` holds the fields). `/react`:
+  `CheckoutHost`. `/server`: `createCommerceServer` (the Commerce API with a key, and
+  the buyer routes without one) and `verifyWebhook`. A browser result is `paid`,
+  `pending`, `cancelled` or `failed`, and the shop's server learns the order from the
+  engine or a signed webhook.
+- **The storefront** (`storefront-payment.tsx`, `payment-view.tsx`) shows the frame in
+  its payment step. After a reload it shows the payment again, or the order that a
+  notification placed meanwhile. "Edit order" ends a payment that is not paid. A shop
+  whose cards go to Square gets a button "Pay by card" beside the frame, with Square's
+  fields on the page (`square-card.tsx`).
 
 ### Cancellation and refunds
 
@@ -451,9 +500,12 @@ Neighbours:
   checkout of the Seams wallet into Purin Checkout. Built (Slice 2): KOMOJU with its
   methods and payments that the buyer completes days later. Built in the engine
   (Slice 3): a provider for each method, KOMOJU disputes, the record of a refund that
-  KOMOJU makes by hand, and a change of method that cancels the old voucher. Open:
-  KOMOJU Fields and the embeddable payment frame. No KOMOJU test account proved the
-  cancel or the chargeback fields. No crypto logic enters Purin.
+  KOMOJU makes by hand, and a change of method that cancels the old voucher. Built
+  (Slice 5): the payment frame and the SDK. Open: saved cards, the buyer's orders in the
+  frame, and an optional Seams identity. No test account of Stripe or KOMOJU proved the
+  frame, the cancel or the chargeback fields. Apple Pay shows nothing on a site before
+  its domain is registered with Stripe, and nothing registers it. No crypto logic enters
+  Purin.
 - The Square Terminal path has no lock for one collection on one physical device
   (`terminal_busy`). Only a `gmo_stera` terminal has one (Plan 90).
 - The engine has no call to cancel a pending Terminal checkout. The Platform cancel of a

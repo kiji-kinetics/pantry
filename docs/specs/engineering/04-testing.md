@@ -52,18 +52,27 @@ one file with one case deleted, and deletes no file.
 
 ### The suites
 
-| Suite                  | Where                                                      | Size                           | Runner                                        | Command                                               |
-| ---------------------- | ---------------------------------------------------------- | ------------------------------ | --------------------------------------------- | ----------------------------------------------------- |
-| Platform journeys      | `workers/platform/tests/e2e/`                              | 251 files                      | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @purin-labs/platform test:e2e`         |
-| Platform unit          | `workers/platform/tests/`                                  | 300 files                      | Vitest in Node                                | `pnpm --filter @purin-labs/platform test`             |
-| Platform type fixtures | `workers/platform/tests/`                                  | 90 files                       | The type check                                | `pnpm --filter @purin-labs/platform check:test-types` |
-| Commerce               | `services/commerce/tests/`                                 | 86 files, 69 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                  |
-| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 129 rows, 123 files            | `run-journeys.mjs`                            | See "The Kitchen journey index"                       |
-| Portal                 | `areas/kitchen/ui/features/workflow-simulator/`            | 5 files                        | `node --test`                                 | `pnpm --filter @purin-labs/portal test`               |
-| Storefront             | `apps/storefront/`                                         | 1 file                         | Vitest                                        | `pnpm --filter @purin-labs/storefront test`           |
-| Shared packages        | 7 packages in `packages/`                                  | 12 files                       | Vitest                                        | `pnpm test:units`                                     |
-| Worker environment     | `scripts/worker-environment.test.mjs`                      | 1 file                         | `node --test`                                 | `pnpm test:units`                                     |
-| Rust                   | 6 crates of the Cargo workspace                            | —                              | Cargo                                         | `cargo test --workspace`                              |
+| Suite                  | Where                                                      | Size                           | Runner                                        | Command                                                  |
+| ---------------------- | ---------------------------------------------------------- | ------------------------------ | --------------------------------------------- | -------------------------------------------------------- |
+| Platform journeys      | `workers/platform/tests/e2e/`                              | 251 files                      | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @purin-labs/platform test:e2e`            |
+| Platform unit          | `workers/platform/tests/`                                  | 300 files                      | Vitest in Node                                | `pnpm --filter @purin-labs/platform test`                |
+| Platform type fixtures | `workers/platform/tests/`                                  | 90 files                       | The type check                                | `pnpm --filter @purin-labs/platform check:test-types`    |
+| Commerce               | `services/commerce/tests/`                                 | 99 files, 82 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                     |
+| Payment frame          | `services/commerce/tests/browser/`                         | 6 files                        | Vitest with Playwright                        | `pnpm --filter @purin-labs/commerce-worker test:browser` |
+| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 129 rows, 123 files            | `run-journeys.mjs`                            | See "The Kitchen journey index"                          |
+| Portal                 | `areas/kitchen/ui/features/workflow-simulator/`            | 5 files                        | `node --test`                                 | `pnpm --filter @purin-labs/portal test`                  |
+| Storefront             | `apps/storefront/`                                         | 1 file                         | Vitest                                        | `pnpm --filter @purin-labs/storefront test`              |
+| Shared packages        | 7 packages in `packages/`                                  | 12 files                       | Vitest                                        | `pnpm test:units`                                        |
+| Worker environment     | `scripts/worker-environment.test.mjs`                      | 1 file                         | `node --test`                                 | `pnpm test:units`                                        |
+| Rust                   | 6 crates of the Cargo workspace                            | —                              | Cargo                                         | `cargo test --workspace`                                 |
+
+The payment frame journeys run in Chromium and in WebKit. They build the frame, the SDK
+and the storefront first. The engine and the Worker's code are real. Stripe.js, KOMOJU
+Fields, Square's fields and the providers only record and answer, and a request to any
+other address fails the journey. Playwright is no dependency of the workspace:
+`tests/browser/playwright.ts` says how to install it, and CI does not run these journeys.
+Run them after a change of `packages/checkout`, the payment stages of the engine or the
+storefront's payment step.
 
 `pnpm test:units` runs the shared package, Portal, storefront and Platform unit suites.
 If one of these suites fails, the others still run, but the Worker environment test does
@@ -97,6 +106,7 @@ To run one journey, add its path after `test:e2e`, for example
 | Change                                                                             | Required check                                                                                                             |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Onboarding or lifecycle                                                            | `pnpm --filter @purin-labs/platform test:onboarding-closure` (9 files)                                                     |
+| The payment frame, the checkout SDK or the storefront's payment step               | `pnpm --filter @purin-labs/commerce-worker test:browser`, and `pnpm check:packages`                                        |
 | Commerce lifecycle                                                                 | `pnpm --filter @purin-labs/platform test:commerce-lab`, then `pnpm lab:reset`, `lab:seed`, `lab:scenario` and `lab:verify` |
 | D1 baseline                                                                        | A patch script, and `pnpm lint:d1-patch`                                                                                   |
 | Cron, alarm, poll or Durable Object constructor                                    | `tests/e2e/idle-tenant-cost.test.ts`                                                                                       |
