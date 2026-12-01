@@ -709,4 +709,5 @@ export {
   includeStorefrontTax,
   patisserieProductId,
   patisserieRecipeId,
+  type PatisserieItem,
 } from "./patisserie-menu.ts";

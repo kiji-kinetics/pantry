@@ -23,10 +23,7 @@ import {
   type NavigateFunction,
 } from "react-router";
 import { Toaster } from "sonner";
-import type {
-  CheckoutProfileConfiguration,
-  CommerceResourceType,
-} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceResourceType } from "@kiji-kinetics/commerce-contracts";
 
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
@@ -46,6 +43,7 @@ import {
   previewOrderTimes,
   previewPayments,
 } from "./commerce-preview-reads";
+import { checkoutConfiguration, CHECKOUT_DIGEST } from "../demo/checkout";
 import { CounterSaleRoute } from "@kiji-kinetics/area-cafe/ui/features/terminals/counter-sale-route";
 import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
 import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
@@ -973,59 +971,11 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-const DIGEST =
-  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-
-function checkoutConfiguration(): CheckoutProfileConfiguration {
-  return {
-    currencyPolicy: { kind: "fixed", currency: "JPY" },
-    buyerPolicy: {
-      kind: "guest",
-      requiredContact: "email_required_phone_optional",
-    },
-    cartPolicy: {
-      kind: "single_fulfillment",
-      minimumLines: 1,
-      maximumLines: 20,
-      maximumTotalQuantity: 60,
-    },
-    pricingPolicy: {
-      kind: "published_offers",
-      salesChannelId: "channel_cafe_online",
-    },
-    fulfillmentPolicy: {
-      kind: "buyer_choice",
-      pickupPolicyId: "pickup_cafe_counter",
-      shippingPolicyId: "shipping_jp_standard",
-    },
-    taxPolicy: {
-      kind: "merchant_inclusive",
-      jurisdictionPolicyId: "tax_jp_inclusive",
-    },
-    paymentPolicy: {
-      kind: "method_routes",
-      routes: [
-        { method: "card", paymentProviderBindingId: "binding_stripe_nuki" },
-        {
-          method: "konbini",
-          paymentProviderBindingId: "payment_binding_komoju",
-        },
-      ],
-    },
-    afterSalePolicy: {
-      cancellationPolicyId: "cancel_24h",
-      refundPolicyId: "refund_standard",
-      refundGovernance: { kind: "approval_required" },
-    },
-    presentationPolicy: {
-      locale: "ja-JP",
-      merchantDisplayName: "Nuki Cafe",
-      termsPolicyId: "terms_v2",
-      privacyPolicyId: "privacy_v2",
-      supportContact: "hello@nuki.cafe",
-    },
-  };
-}
+const PREVIEW_SHOP = {
+  name: "Nuki Cafe",
+  support: "hello@nuki.cafe",
+  stripeBinding: "binding_stripe_nuki",
+} as const;
 
 /** The shop's Stripe account takes cards, and its KOMOJU account Japanese methods. */
 const PREVIEW_PAYMENT_BINDINGS = [
@@ -1062,10 +1012,10 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
       merchantId: "merchant_nuki",
       revision: 4,
       name: "Cafe pickup and delivery",
-      configuration: checkoutConfiguration(),
+      configuration: checkoutConfiguration(PREVIEW_SHOP),
       lifecycle: { state: "draft", createdAt: NOW, updatedAt: NOW },
     },
-    configurationDigest: DIGEST,
+    configurationDigest: CHECKOUT_DIGEST,
   };
   if (scenario === "fresh")
     return {
@@ -1081,14 +1031,14 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
       merchantId: "merchant_nuki",
       revision: 7,
       name: "Storefront checkout",
-      configuration: checkoutConfiguration(),
+      configuration: checkoutConfiguration(PREVIEW_SHOP),
       lifecycle: {
         state: "published",
         publishedAt: NOW,
         publishedBy: "operator_pta",
       },
     },
-    configurationDigest: DIGEST,
+    configurationDigest: CHECKOUT_DIGEST,
   };
   const retired = {
     profile: {
@@ -1096,7 +1046,7 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
       merchantId: "merchant_nuki",
       revision: 2,
       name: "Legacy pop-up checkout",
-      configuration: checkoutConfiguration(),
+      configuration: checkoutConfiguration(PREVIEW_SHOP),
       lifecycle: {
         state: "retired",
         publishedAt: NOW,
@@ -1104,7 +1054,7 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
         retiredBy: "operator_pta",
       },
     },
-    configurationDigest: DIGEST,
+    configurationDigest: CHECKOUT_DIGEST,
   };
   const inactive = {
     profile: {
@@ -1112,14 +1062,14 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
       merchantId: "merchant_nuki",
       revision: 3,
       name: "Seasonal pickup",
-      configuration: checkoutConfiguration(),
+      configuration: checkoutConfiguration(PREVIEW_SHOP),
       lifecycle: {
         state: "published",
         publishedAt: NOW,
         publishedBy: "operator_pta",
       },
     },
-    configurationDigest: DIGEST,
+    configurationDigest: CHECKOUT_DIGEST,
   };
   return {
     ok: true,

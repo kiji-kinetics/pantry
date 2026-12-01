@@ -1,0 +1,439 @@
+import type {
+  BankPayoutsWindow,
+  OrderTimesWindow,
+  PaymentsDay,
+  PaymentStep,
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+
+import {
+  isRead,
+  ok,
+  windowOf,
+  type DemoArea,
+  type DemoRequest,
+} from "./answers";
+import { ITEMS, itemBy } from "./catalogue";
+import { DAY, HOUR, iso, localDay, MINUTE, startOfLocalDay } from "./clock";
+import { collection, publishedResources } from "./purchasing";
+import { salesBetween, salesTimeline, type Sale } from "./sales";
+import { DEMO_PERSON, fulfillmentOf, type DemoShop } from "./shop";
+import { ORGANISATION_ID } from "./workspace";
+
+/* Orders, payments, payouts and the commerce graph of the demo shop. */
+
+/** The order reads give the 200 newest orders, as the engine does. */
+const ORDER_LIMIT = 200;
+const YEN = "JPY";
+
+function yen(amountMinor: number): Readonly<{
+  amountMinor: number;
+  currency: string;
+}> {
+  return { amountMinor, currency: YEN };
+}
+
+function salesOf(request: DemoRequest): readonly Sale[] {
+  const { from, to } = windowOf(request.query);
+  return salesBetween(from, to, request.shop.added);
+}
+
+function orderTimes(request: DemoRequest): OrderTimesWindow {
+  const sales = [...salesOf(request)].reverse();
+  return {
+    truncated: sales.length > ORDER_LIMIT,
+    orders: sales.slice(0, ORDER_LIMIT).map((sale) => {
+      const stage = request.shop.stageOf(sale);
+      return {
+        orderId: sale.orderId,
+        code: sale.code,
+        channel: sale.online ? "online" : "counter",
+        amount: yen(sale.amountMinor),
+        placedAt: iso(sale.at),
+        expectedBy: iso(sale.at + (sale.online ? 20 : 10) * MINUTE),
+        stage: stage.stage,
+        stageAt: stage.at === null ? null : iso(stage.at),
+        lines: sale.lines.map((line) => ({
+          title: line.item.title,
+          quantity: line.quantity,
+          image: line.item.image,
+        })),
+      };
+    }),
+  };
+}
+
+function paymentLines(sale: Sale): PaymentStep["lines"] {
+  return sale.lines.map((line) => ({
+    title: line.item.title,
+    quantity: line.quantity,
+  }));
+}
+
+/** One online payment in 24 is declined, and the buyer pays a minute later. */
+function paymentSteps(sale: Sale, index: number): readonly PaymentStep[] {
+  if (sale.method === "cash") return [];
+  const base = {
+    channel: sale.online ? ("online" as const) : ("counter" as const),
+    amount: yen(sale.amountMinor),
+    ...(sale.online ? { method: "card" } : {}),
+    lines: paymentLines(sale),
+  };
+  const declined = sale.online && index % 24 === 5;
+  const declinedId = `attempt_declined_${sale.orderId}`;
+  const steps: PaymentStep[] = [];
+  if (declined)
+    steps.push({
+      ...base,
+      paymentAttemptId: declinedId,
+      follows: null,
+      at: iso(sale.at - 2 * MINUTE),
+      state: "declined",
+      reasonCode: "card_declined",
+      orderCode: null,
+    });
+  steps.push({
+    ...base,
+    paymentAttemptId: `attempt_${sale.orderId}`,
+    follows: declined ? declinedId : null,
+    at: iso(sale.at),
+    state: "paid",
+    reasonCode: null,
+    orderCode: sale.code,
+  });
+  return steps;
+}
+
+function paymentsDay(request: DemoRequest): PaymentsDay {
+  const steps = salesOf(request).flatMap(paymentSteps).reverse();
+  const hotcake = itemBy("slug", "hotcake_financier");
+  return {
+    truncated: steps.length > ORDER_LIMIT,
+    steps: steps.slice(0, ORDER_LIMIT),
+    waiting:
+      hotcake === undefined
+        ? []
+        : [
+            {
+              paymentAttemptId: "attempt_demo_konbini",
+              method: "konbini",
+              amount: yen(hotcake.priceMinor * 6),
+              payBy: iso(Date.now() + 2 * DAY),
+              lines: [{ title: hotcake.title, quantity: 6 }],
+            },
+          ],
+  };
+}
+
+/** What the card sales of a day pay out, after the provider's fee. */
+function cardTakings(dayStart: number, share: number): number {
+  const total = salesBetween(dayStart, dayStart + DAY, [])
+    .filter((sale) => sale.method !== "cash")
+    .reduce((sum, sale) => sum + sale.amountMinor, 0);
+  return Math.round(total * share * 0.964);
+}
+
+function bankPayouts(query: URLSearchParams): BankPayoutsWindow {
+  const today = startOfLocalDay(Date.now());
+  const payouts: BankPayoutsWindow["payouts"][number][] = [];
+  // Each day's sales arrive three days later at Square, four at Stripe.
+  for (let back = 45; back >= 1; back -= 1) {
+    const day = startOfLocalDay(today - back * DAY + 12 * HOUR);
+    for (const [provider, delay, share] of [
+      ["square", 3, 0.68],
+      ["stripe", 4, 0.32],
+    ] as const) {
+      const arrival = startOfLocalDay(day + delay * DAY + 12 * HOUR);
+      payouts.push({
+        provider,
+        payoutId: `payout_${provider}_${localDay(day)}`,
+        amount: yen(cardTakings(day, share)),
+        status: arrival <= today ? "arrived" : "on_its_way",
+        arrivalDate: localDay(arrival),
+        sentAt: iso(day + (delay - 1) * DAY),
+        sales: { from: iso(day), to: iso(day + DAY) },
+      });
+    }
+  }
+  const from = query.get("from") ?? "";
+  const to = query.get("to") ?? "9999";
+  return {
+    sources: [
+      { provider: "stripe", state: "read" },
+      { provider: "square", state: "read" },
+    ],
+    truncated: false,
+    payouts: payouts.filter(
+      (payout) => payout.arrivalDate >= from && payout.arrivalDate < to,
+    ),
+  };
+}
+
+type Attribute = Readonly<{ attributeId: string; value: unknown }>;
+
+function entity(
+  typeId: string,
+  entityId: string,
+  displayName: string,
+  at: number,
+  attributes: readonly Attribute[],
+): object {
+  const observedAt = iso(Date.now());
+  return {
+    reference: { origin: "system", typeId, entityId },
+    revision: 3,
+    displayName,
+    attributes: attributes.map(({ attributeId, value }) => ({
+      attributeId,
+      scope: { kind: "system", entityTypeId: typeId, schemaRevision: 1 },
+      definitionRevision: 1,
+      sensitivity: "internal",
+      value,
+    })),
+    provenance: {
+      organisationId: ORGANISATION_ID,
+      integrationAccountId: "intacc_commerce",
+      source: "commerce",
+      resourceType: typeId === "order" ? "commerce_order" : typeId,
+      resourceId: entityId,
+      revision: 3,
+      occurredAt: iso(at),
+      observedAt,
+    },
+    freshness: { state: "current", observedAt },
+  };
+}
+
+function orderEntity(shop: DemoShop, sale: Sale): object {
+  const finished = shop.stageOf(sale).stage === "finished";
+  return entity("order", sale.orderId, `Order ${sale.code}`, sale.at, [
+    {
+      attributeId: "placed_at",
+      value: { kind: "timestamp", value: iso(sale.at) },
+    },
+    {
+      attributeId: "total",
+      value: { kind: "money", value: yen(sale.amountMinor) },
+    },
+    {
+      attributeId: "lifecycle",
+      value: {
+        kind: "status",
+        value: finished ? "fulfilled" : "fulfillment_pending",
+      },
+    },
+  ]);
+}
+
+function orderEntities(shop: DemoShop): readonly object[] {
+  return [...shop.salesToday()]
+    .reverse()
+    .map((sale) => orderEntity(shop, sale));
+}
+
+function openOrderEntities(shop: DemoShop): readonly object[] {
+  return shop.open
+    .filter((order) => order.stage !== "finished")
+    .map((order) => orderEntity(shop, order.sale))
+    .reverse();
+}
+
+function productEntities(): readonly object[] {
+  return ITEMS.map((item) =>
+    entity("product", item.productId, item.title, Date.now() - 30 * DAY, []),
+  );
+}
+
+function itemEntities(): readonly object[] {
+  return ITEMS.filter((item) => item.stocked).map((item) =>
+    entity(
+      "inventory_item",
+      item.inventoryItemId,
+      item.title,
+      Date.now() - 30 * DAY,
+      [],
+    ),
+  );
+}
+
+function graphResult(
+  entities: readonly object[],
+  rest: Readonly<{
+    listEntries?: readonly object[];
+    aggregations?: readonly object[];
+  }> = {},
+): object {
+  return {
+    result: {
+      merchantRevision: 174,
+      entities,
+      relationships: [],
+      listEntries: rest.listEntries ?? [],
+      aggregations: rest.aggregations ?? [],
+      nextCursor: null,
+      provenance: [],
+      freshness: [],
+    },
+  };
+}
+
+function graph(request: DemoRequest): object {
+  const query = isRecord(request.body) ? request.body.query : null;
+  if (!isRecord(query)) return graphResult([]);
+  if (query.kind === "aggregation")
+    return graphResult([], { aggregations: [{ kind: "count", value: "0" }] });
+  if (
+    query.kind === "commerce_list_page" ||
+    query.kind === "saved_commerce_view"
+  ) {
+    const { entities, listEntries } = collection(query);
+    return graphResult(entities, { listEntries });
+  }
+  const type = isRecord(query.entityTypeId) ? query.entityTypeId.typeId : null;
+  const entities =
+    query.kind === "relationship_traversal"
+      ? [...orderEntities(request.shop), ...productEntities()].filter((found) =>
+          namedIn(found, query.seeds),
+        )
+      : type === "order"
+        ? JSON.stringify(query.filter ?? null).includes("fulfilled")
+          ? openOrderEntities(request.shop)
+          : orderEntities(request.shop)
+        : type === "product"
+          ? productEntities()
+          : type === "inventory_item"
+            ? itemEntities()
+            : [];
+  const text =
+    query.kind === "search" && typeof query.text === "string"
+      ? query.text.toLowerCase()
+      : "";
+  return graphResult(
+    entities.filter(
+      (found) =>
+        "displayName" in found &&
+        String(found.displayName).toLowerCase().includes(text),
+    ),
+  );
+}
+
+function namedIn(found: object, seeds: unknown): boolean {
+  if (!Array.isArray(seeds) || !("reference" in found)) return false;
+  const { reference } = found;
+  return seeds.some(
+    (seed) =>
+      isRecord(seed) &&
+      isRecord(reference) &&
+      seed.entityId === reference.entityId,
+  );
+}
+
+function orderPayments(shop: DemoShop, orderId: string): object | null {
+  const sale = shop.salesToday().find((found) => found.orderId === orderId);
+  return sale === undefined
+    ? null
+    : {
+        orderId,
+        orderRevision: 1,
+        payments: [
+          {
+            paymentId: `payment_${fulfillmentOf(sale)}`,
+            method: sale.online ? "card" : null,
+            state: "captured",
+            amount: yen(sale.amountMinor),
+            refundedMinor: 0,
+            takesProviderRefundRecord: false,
+          },
+        ],
+        providerRefunds: [],
+      };
+}
+
+export const commerceArea: DemoArea = (request) => {
+  const { path, query, shop } = request;
+  if (path === "/commerce/graph") return ok(graph(request));
+  if (!isRead(request)) return null;
+  switch (path) {
+    case "/commerce/published-resources":
+      return ok(publishedResources());
+    case "/commerce/graph/activity":
+      return ok({ events: [], unsupportedSources: [] });
+    case "/commerce/graph/changes":
+      return ok({
+        changes: {
+          merchantRevision: 174,
+          changes: [],
+          nextCursor: null,
+          hasMore: false,
+        },
+      });
+    case "/commerce/order-times":
+      return ok(orderTimes(request));
+    case "/commerce/sales-timeline":
+      return ok(salesTimeline(salesOf(request)));
+    case "/commerce/payments":
+      return ok(paymentsDay(request));
+    case "/commerce/failed-payments":
+      return ok({
+        truncated: false,
+        steps: salesOf(request)
+          .map(paymentSteps)
+          .filter((steps) => steps.length > 1)
+          .flat()
+          .reverse(),
+      });
+    case "/commerce/bank-payouts":
+      return ok(bankPayouts(query));
+    case "/commerce/needs-review":
+      return ok({
+        captures: [
+          {
+            paymentAttemptId: "attempt_demo_unplaced",
+            revision: 1,
+            amount: yen(7_200),
+            providerPaymentReference: "example_payment",
+            reason: "checkout_expired",
+            openedAt: iso(Date.now() - 35 * MINUTE),
+          },
+        ],
+        disputes: [],
+      });
+    case "/commerce/supplier-payouts":
+      return query.get("view") === "exceptions"
+        ? ok({ events: [], nextCursor: null })
+        : ok({ supplierPayouts: [] });
+    case "/members":
+      return ok({
+        members: [
+          {
+            kind: "active",
+            userId: DEMO_PERSON.userId,
+            personId: "person_demo_owner",
+            role: "owner",
+            email: DEMO_PERSON.email,
+            displayName: DEMO_PERSON.displayName,
+            createdAt: Date.now() - 200 * DAY,
+          },
+          {
+            kind: "active",
+            userId: "user_demo_baker",
+            personId: "person_demo_baker",
+            role: "operator",
+            email: "baker@demo.example",
+            displayName: "Demo baker",
+            createdAt: Date.now() - 120 * DAY,
+          },
+        ],
+      });
+    case "/invitations":
+      return ok({ invitations: [] });
+    default: {
+      const order = /^\/commerce\/orders\/([^/]+)\/payments$/u.exec(path)?.[1];
+      const payments =
+        order === undefined
+          ? null
+          : orderPayments(shop, decodeURIComponent(order));
+      return payments === null ? null : ok(payments);
+    }
+  }
+};

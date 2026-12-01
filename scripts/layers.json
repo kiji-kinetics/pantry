@@ -439,6 +439,7 @@
     "foundation/actor-runtime/": "foundation/actor-runtime",
     "foundation/tenancy/": "foundation/tenancy",
     "foundation/kernel/": "foundation/kernel",
+    "apps/portal/src/demo/": "surfaces/portal",
     "apps/portal/src/dev/": "surfaces/portal",
     "apps/portal/src/tv/": "surfaces/portal",
     "packages/collaboration/src/": "foundation/collaboration",

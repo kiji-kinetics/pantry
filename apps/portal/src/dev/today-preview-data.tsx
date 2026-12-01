@@ -18,6 +18,8 @@ import {
   TodayStock,
   TodayStockCard,
 } from "@kiji-kinetics/surface-portal/ui/page-code";
+import { HOUR, startOfLocalDay } from "../demo/clock";
+import { salesTimeline } from "../demo/sales";
 import { costsOverview } from "./kitchen-preview-data";
 import { shopPhoto } from "./shop-photos";
 
@@ -240,14 +242,6 @@ function supply(
 /** Orders for each hour from 7:00, and the amounts that they cycle through. */
 const HOUR_ORDERS = [2, 6, 8, 7, 6, 10, 9, 7, 6, 5, 6, 4, 2];
 const AMOUNTS = [680, 1140, 760, 1520, 420, 980, 1900, 640];
-const HOUR_MS = 60 * 60_000;
-
-function startOfLocalDay(at: number): number {
-  const date = new Date(at);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
-}
-
 /** What the example shop sells, the best seller first. */
 const SOLD = [
   "Houjicha financier",
@@ -288,7 +282,7 @@ function dayOrders(dayStart: number, until: number): readonly PreviewOrder[] {
           : base;
     const scale = !today ? 1 : hour < 11 ? 0.78 : 1.32;
     for (let order = 0; order < count; order += 1) {
-      const at = dayStart + (hour + (order + 0.5) / count) * HOUR_MS;
+      const at = dayStart + (hour + (order + 0.5) / count) * HOUR;
       if (at > until) return;
       const amount = AMOUNTS[(hour * 7 + order * 3) % AMOUNTS.length] ?? 680;
       // The first products come up most: a power of a cycle from 0 to 1.
@@ -331,41 +325,18 @@ function orderTimesResponse(dayStart: number, until: number): unknown {
 
 /** The sales of each half hour from `from` to `to`, up to now. */
 function salesTimelineResponse(from: number, to: number): unknown {
-  const buckets = new Map<
-    number,
-    { orders: number; onlineOrders: number; amountMinor: number }
-  >();
-  const half = HOUR_MS / 2;
+  const orders: PreviewOrder[] = [];
   for (
     let day = startOfLocalDay(from);
     day < to;
-    day = startOfLocalDay(day + 36 * HOUR_MS)
-  ) {
-    for (const order of dayOrders(day, Date.now())) {
-      if (order.at < from || order.at >= to) continue;
-      const start = Math.floor(order.at / half) * half;
-      const bucket = buckets.get(start) ?? {
-        orders: 0,
-        onlineOrders: 0,
-        amountMinor: 0,
-      };
-      bucket.orders += 1;
-      if (order.online) bucket.onlineOrders += 1;
-      bucket.amountMinor += order.amountMinor;
-      buckets.set(start, bucket);
-    }
-  }
+    day = startOfLocalDay(day + 36 * HOUR)
+  )
+    orders.push(...dayOrders(day, Date.now()));
   return {
     ok: true,
-    truncated: false,
-    bucketMinutes: 30,
-    buckets: [...buckets]
-      .sort(([left], [right]) => left - right)
-      .map(([start, bucket]) => ({
-        start: new Date(start).toISOString(),
-        currency: "JPY",
-        ...bucket,
-      })),
+    ...salesTimeline(
+      orders.filter((order) => order.at >= from && order.at < to),
+    ),
   };
 }
 
@@ -382,7 +353,7 @@ function payout(
     status: "on_its_way",
     // The Canadian English date is the local day as `YYYY-MM-DD`.
     arrivalDate: new Date(
-      startOfLocalDay(Date.now()) + days * 24 * HOUR_MS,
+      startOfLocalDay(Date.now()) + days * 24 * HOUR,
     ).toLocaleDateString("en-CA"),
     sentAt,
     sales: null,

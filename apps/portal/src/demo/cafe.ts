@@ -1,0 +1,367 @@
+import type {
+  CounterRegisterMenu,
+  CounterRegisterModifierGroup,
+  CounterRegisterSnapshot,
+  OrderQueueEntry,
+  SoldOutItem,
+} from "@kiji-kinetics/control-api";
+import { isOrderQueueAction } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+
+import {
+  isRead,
+  NOT_SAVED,
+  ok,
+  refused,
+  type DemoAnswer,
+  type DemoArea,
+  type DemoRequest,
+} from "./answers";
+import { ITEMS, itemBy, MENU_SECTIONS, type DemoItem } from "./catalogue";
+import { iso, startOfLocalDay, DAY } from "./clock";
+import { amountOf, type Sale, type SaleLine } from "./sales";
+import { fulfillmentOf, type DemoShop, type OpenOrder } from "./shop";
+
+/* The Register, the order queue and "Sold out today" of the demo shop. */
+
+const MENU_ID = "menu_cafe_main";
+const COUNTER = "main-counter";
+const OAT_MILK = "modifier_option_oat_milk";
+const EXTRA_SHOT = "modifier_option_extra_shot";
+
+const DRINK_OPTIONS: CounterRegisterModifierGroup = {
+  modifierGroupId: "modifier_group_drinks",
+  revision: 1,
+  name: "Options",
+  minimumSelections: 0,
+  maximumSelections: 2,
+  options: [
+    {
+      modifierOptionId: OAT_MILK,
+      name: "Oat milk",
+      priceDeltaMinor: 0,
+      currency: "JPY",
+    },
+    {
+      modifierOptionId: EXTRA_SHOT,
+      name: "Extra shot",
+      priceDeltaMinor: 0,
+      currency: "JPY",
+    },
+  ],
+};
+
+const OPTION_NAMES = new Map(
+  DRINK_OPTIONS.options.map((option) => [option.modifierOptionId, option.name]),
+);
+
+function soldOutUntil(shop: DemoShop, item: DemoItem): string | null {
+  const until = shop.soldOut.get(item.variantId);
+  return until === undefined ? null : iso(until);
+}
+
+function menu(shop: DemoShop): CounterRegisterMenu {
+  return {
+    menuId: MENU_ID,
+    name: "Shop menu",
+    sections: MENU_SECTIONS.map((section, position) => ({
+      sectionId: section.id,
+      name: section.name,
+      position,
+      entries: ITEMS.filter((item) => item.item.section === section.id).map(
+        (item) => {
+          const until = soldOutUntil(shop, item);
+          return {
+            menuEntryId: item.menuEntryId,
+            sectionId: section.id,
+            offerId: item.offerId,
+            variantId: item.variantId,
+            title: item.title,
+            description: item.item.description,
+            image: item.image,
+            unitPrice: { amountMinor: item.priceMinor, currency: "JPY" },
+            soldOutUntil: until,
+            available:
+              until === null && (!item.stocked || shop.counter(item) > 0),
+            modifierGroups: item.stocked ? [] : [DRINK_OPTIONS],
+          };
+        },
+      ),
+    })),
+  };
+}
+
+function queueEntry(order: OpenOrder): OrderQueueEntry | null {
+  if (order.stage === "finished") return null;
+  const { sale } = order;
+  const drinks = sale.lines.some((line) => !line.item.stocked);
+  return {
+    fulfillmentId: fulfillmentOf(sale),
+    orderId: sale.orderId,
+    code: sale.code,
+    channel: sale.online ? "online" : "counter",
+    stage: order.stage,
+    since: iso(order.since),
+    placedAt: iso(sale.at),
+    expectedBy: iso(order.expectedBy),
+    pickupChosen: false,
+    preparation: !drinks
+      ? "not_needed"
+      : order.stage === "ready"
+        ? "completed"
+        : order.started
+          ? "preparing"
+          : "not_started",
+    lines: sale.lines.map((line) => ({
+      title: line.item.title,
+      quantity: line.quantity,
+      modifiers: line.modifiers,
+      image: line.item.image,
+    })),
+  };
+}
+
+function queue(shop: DemoShop): readonly OrderQueueEntry[] {
+  return shop.open.flatMap((order) => queueEntry(order) ?? []);
+}
+
+function register(shop: DemoShop): CounterRegisterSnapshot {
+  const open = queue(shop);
+  return {
+    schemaVersion: "pantry.counter-register.v1",
+    merchantId: "merchant_demo",
+    pantryLocationId: COUNTER,
+    currency: "JPY",
+    policy: {
+      revision: 1,
+      currency: "JPY",
+      cashEnabled: true,
+      catalogScope: {
+        kind: "published_menu",
+        menuId: MENU_ID,
+        maxQuantityPerLine: 20,
+      },
+      tax: { kind: "percentage", basisPoints: 800, inclusion: "included" },
+    },
+    menu: menu(shop),
+    terminal: {
+      assigned: true,
+      provider: "square_terminal",
+      assignmentRevision: 1,
+      targetKind: "sandbox_simulated",
+      deviceId: "device_terminal",
+      gatewayId: null,
+      deviceSourceKey: null,
+      ready: true,
+      blockedReason: null,
+      supportedMethods: ["card", "felica", "qr_code"],
+    },
+    openQueueCount: open.length,
+    openOrders: open,
+  };
+}
+
+type Checkout = {
+  readonly lines: readonly SaleLine[];
+  state: "awaiting_collection" | "complete";
+  sale: Sale | null;
+  cash: number | null;
+};
+
+const checkouts = new Map<string, Checkout>();
+
+function linesOf(body: unknown): readonly SaleLine[] {
+  if (!isRecord(body) || !Array.isArray(body.lines)) return [];
+  return body.lines.flatMap((line: unknown): readonly SaleLine[] => {
+    if (!isRecord(line) || !isRecord(line.source) || !isRecord(line.quantity))
+      return [];
+    const { source, quantity } = line;
+    const item =
+      itemBy("menuEntryId", String(source.menuEntryId)) ??
+      itemBy("variantId", String(source.variantId));
+    const modifiers = Array.isArray(source.modifierOptionIds)
+      ? source.modifierOptionIds.flatMap(
+          (id) => OPTION_NAMES.get(String(id)) ?? [],
+        )
+      : [];
+    return item === undefined
+      ? []
+      : [{ item, quantity: Number(quantity.amount), modifiers }];
+  });
+}
+
+function counterSale(
+  shop: DemoShop,
+  checkoutId: string,
+  checkout: Checkout,
+): DemoAnswer {
+  const amountMinor = amountOf(checkout.lines);
+  const { sale, cash } = checkout;
+  const stage = sale === null ? null : shop.stageOf(sale).stage;
+  return ok({
+    counterSale: {
+      schemaVersion: "pantry.counter-sale.v1",
+      checkoutId,
+      pantryLocationId: COUNTER,
+      revision: 1,
+      state: checkout.state,
+      collectable: checkout.state === "awaiting_collection",
+      recoverable: null,
+      quote: {
+        quoteDigest: `quote_${"d".repeat(64)}`,
+        checkoutRevision: 1,
+        lineCount: checkout.lines.length,
+        amount: { amountMinor, currency: "JPY" },
+      },
+      orderId: sale?.orderId ?? null,
+      capturedPaymentReference:
+        sale === null || cash !== null ? null : `demo_${sale.orderId}`,
+      pickupCode: sale?.code ?? null,
+      paymentMethod: sale === null || cash !== null ? null : "card",
+      tenderBrand: null,
+      providerRefundable: null,
+      manualTender:
+        cash === null
+          ? null
+          : {
+              cashReceivedMinor: cash,
+              changeDueMinor: cash - amountMinor,
+              currency: "JPY",
+            },
+      afterSale:
+        sale === null
+          ? null
+          : {
+              order: {
+                id: sale.orderId,
+                revision: 1,
+                state:
+                  stage === "finished" ? "fulfilled" : "fulfillment_pending",
+              },
+              payment: {
+                id: `payment_${sale.orderId}`,
+                revision: 1,
+                state: "captured",
+              },
+              fulfillment: {
+                id: fulfillmentOf(sale),
+                revision: 1,
+                state: FULFILLMENT_STATE[stage ?? "preparing"],
+              },
+              refundState: "none",
+            },
+    },
+  });
+}
+
+/** The engine's name of each stage of an order. */
+const FULFILLMENT_STATE = {
+  preparing: "requested",
+  ready: "ready_for_pickup",
+  finished: "completed",
+} as const;
+
+/** A card payment passes a moment after the terminal shows it. */
+function pay(shop: DemoShop, checkout: Checkout, cash: number | null): void {
+  if (checkout.sale !== null) return;
+  checkout.cash = cash;
+  checkout.sale = shop.addSale(checkout.lines, cash === null ? "card" : "cash");
+  checkout.state = "complete";
+}
+
+function sales(request: DemoRequest): DemoAnswer | null {
+  const { path, shop, body } = request;
+  if (path === "/commerce/counter-sales" && request.method === "POST") {
+    const lines = linesOf(body);
+    if (lines.length === 0 || !isRecord(body)) return NOT_SAVED;
+    checkouts.set(String(body.checkoutId), {
+      lines,
+      state: "awaiting_collection",
+      sale: null,
+      cash: null,
+    });
+    return ok({ counterSale: { outcome: "applied" } });
+  }
+  const match = /^\/commerce\/counter-sales\/([^/]+)(?:\/([a-z-]+))?$/u.exec(
+    path,
+  );
+  if (match === null) return null;
+  const checkoutId = decodeURIComponent(match[1] ?? "");
+  const checkout = checkouts.get(checkoutId);
+  if (checkout === undefined)
+    return refused("counter_sale_not_found", "There is no such sale.", 404);
+  switch (match[2]) {
+    case "cash": {
+      const received = isRecord(body) ? body.cashReceived : null;
+      const cash = isRecord(received) ? Number(received.amountMinor) : 0;
+      pay(shop, checkout, cash);
+      break;
+    }
+    case "collection":
+      pay(shop, checkout, null);
+      return ok({
+        collection: {
+          outcome: "ready",
+          paymentAttemptId: `attempt_${checkoutId}`,
+          session: null,
+        },
+      });
+    case "ready":
+    case "handover": {
+      const order = shop.order(checkout.sale?.orderId ?? "");
+      if (order !== undefined)
+        shop.advance(order, match[2] === "ready" ? "ready" : "hand_over");
+      break;
+    }
+    case undefined:
+    case "cancel":
+    case "reconciliation":
+      break;
+    default:
+      return NOT_SAVED;
+  }
+  return counterSale(shop, checkoutId, checkout);
+}
+
+function soldOut(request: DemoRequest): DemoAnswer | null {
+  const { path, shop, body } = request;
+  if (path === "/commerce/sold-out" && isRead(request)) {
+    const items: readonly SoldOutItem[] = ITEMS.map((item) => ({
+      variantId: item.variantId,
+      title: item.title,
+      soldOutUntil: soldOutUntil(shop, item),
+      image: item.image,
+    }));
+    return ok({ items });
+  }
+  const variant = /^\/commerce\/sold-out\/([^/]+)$/u.exec(path)?.[1];
+  if (variant === undefined || !isRecord(body)) return null;
+  if (body.soldOut === true)
+    shop.soldOut.set(
+      decodeURIComponent(variant),
+      startOfLocalDay(Date.now()) + DAY,
+    );
+  else shop.soldOut.delete(decodeURIComponent(variant));
+  return ok({});
+}
+
+export const cafeArea: DemoArea = (request) => {
+  const { path, shop, body } = request;
+  if (path === "/commerce/counter-register" && isRead(request))
+    return ok({ register: register(shop) });
+  if (path === "/commerce/order-queue" && isRead(request))
+    return ok({ entries: queue(shop) });
+  const moved = /^\/commerce\/order-queue\/([^/]+)\/advance$/u.exec(path)?.[1];
+  if (moved !== undefined) {
+    const order = shop.order(decodeURIComponent(moved));
+    if (
+      order === undefined ||
+      !isRecord(body) ||
+      !isOrderQueueAction(body.action)
+    )
+      return refused("order_queue_entry_closed", "This order moved before.");
+    shop.advance(order, body.action);
+    return ok({});
+  }
+  return sales(request) ?? soldOut(request);
+};

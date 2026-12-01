@@ -7,6 +7,8 @@ import {
   reloadForNewRelease,
 } from "@kiji-kinetics/surface-portal/ui/stale-release";
 
+import { demoEntry } from "./demo/entry";
+
 const root = document.getElementById("root");
 if (root === null) throw new Error("Portal root is missing");
 
@@ -19,6 +21,14 @@ function reloadAfterRelease(error: unknown): void {
 }
 
 async function renderApplication(pathname: string): Promise<void> {
+  // The demo answers each request in the tab (src/demo/README.md). It starts
+  // before the first read of the page.
+  const demo = demoEntry(pathname);
+  if (demo.kind === "go") {
+    window.location.replace(demo.to);
+    return;
+  }
+  if (demo.kind === "on") (await import("./demo/install")).startDemo();
   // The Square Point of Sale app returns here; the page goes straight back
   // to the Register that opened the app, with the app's answer.
   if (pathname === "/portal/square-pos-return") {

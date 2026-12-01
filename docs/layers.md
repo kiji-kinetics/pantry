@@ -478,8 +478,9 @@ import each of its files. A module with no line for one of these has none.
 
 ## surfaces/portal
 
-- Folders: 14
+- Folders: 15
   - `apps/portal/src/`
+  - `apps/portal/src/demo/`
   - `apps/portal/src/dev/`
   - `apps/portal/src/tv/`
   - `surfaces/portal/server/agent-tools/portal/`

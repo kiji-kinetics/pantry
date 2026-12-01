@@ -73,6 +73,7 @@ const portalUiJourney = join(
   root,
   "scripts/frontend-foundation/portal-ui-journey.js",
 );
+const demoJourney = join(root, "scripts/frontend-foundation/demo-journey.js");
 const accountSetupBundle = join(artifactDir, "account-setup-journey.js");
 
 mkdirSync(daemonDir, { recursive: true });
@@ -298,14 +299,26 @@ function checkPortal() {
     pages.status === "passed",
     "each main page and record opens at its address and fits 320 px and 720 px",
   );
-  // This journey sets the clock of the browser, so it runs last.
+  // This journey sets the clock of the browser, so it runs after those.
   const ui = runCli("run-code", ["--filename", portalUiJourney]);
   assertCheck(
     ui.status === "passed",
     "the previews: checkout, access, orders, agents, knowledge, a connector, Today, Bakes and the sidebar",
   );
   for (const check of ui.checks) process.stdout.write(`  - ${check}\n`);
-  return { work: portal, navigation, pages, ui };
+  const demo = checkDemo();
+  return { work: portal, navigation, pages, ui, demo };
+}
+
+/** The demo of a presentation, in its own browser context. */
+function checkDemo() {
+  const demo = runCli("run-code", ["--filename", demoJourney]);
+  for (const problem of demo.problems) process.stdout.write(`  - ${problem}\n`);
+  assertCheck(
+    demo.status === "passed",
+    "the demo: each page is full, no read goes unanswered, a sale and a bake show on the other pages, and no request leaves the tab",
+  );
+  return demo;
 }
 
 function checkPortalNavigation(workspace) {

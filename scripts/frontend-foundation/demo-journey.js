@@ -1,0 +1,172 @@
+// The demo at /demo. Each page of the sidebar opens on example data, no read
+// goes unanswered, and no request reaches a server. A sale, an approved bake,
+// a hand-over and a chat question change the shop, and the other pages show
+// the change. It opens its own tab, so the routes of the Portal fixture and
+// the clock of another journey do not reach it.
+async function demoJourney(page) {
+  const currentUrl = page.url();
+  const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
+  const origin = originEnd === -1 ? currentUrl : currentUrl.slice(0, originEnd);
+  const artifacts = "output/playwright/demo";
+  const home = "/portal/demo-patisserie/shop";
+  const context = await page.context().browser().newContext();
+  const tab = await context.newPage();
+  const sent = [];
+  tab.on("request", (request) => {
+    const path = request.url().replace(/^https?:\/\/[^/]+/u, "");
+    if (path.startsWith("/v1/")) sent.push(path);
+  });
+  const problems = [];
+  const expect = (condition, message) => {
+    if (!condition) problems.push(message);
+  };
+  const misses = () => tab.evaluate(() => [...(globalThis.demoMisses ?? [])]);
+  const shows = (text) =>
+    tab
+      .getByText(text)
+      .first()
+      .waitFor({ timeout: 10_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+  // A sidebar link keeps the tab's shop; a page load starts it again.
+  const open = async (name) => {
+    await tab
+      .getByRole("navigation")
+      .getByRole("link", { name, exact: true })
+      .first()
+      .click();
+    await tab.waitForTimeout(1_200);
+  };
+  await tab.setViewportSize({ width: 1440, height: 1100 });
+  await tab.goto(`${origin}/demo`);
+  await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+
+  // Today at 14:20: a chart, the counter, and the work of the day.
+  expect(
+    await shows(/so far from \d+ orders/u),
+    "Today shows no sales of the day.",
+  );
+  expect(await shows("Houjicha financier"), "Today shows no product.");
+  expect(
+    (await tab.locator(".today-counter li").count()) === 8,
+    "The counter card does not show eight products.",
+  );
+  const bars = await tab
+    .locator(".today-levels li")
+    .evaluateAll((rows) => rows.map((row) => row.textContent));
+  expect(
+    bars.length === 5 && bars.some((text) => / g of /u.test(text)),
+    "The stock card shows no ingredient with a unit.",
+  );
+  const ordersBefore = Number(
+    (
+      await tab
+        .getByText(/so far from \d+ orders/u)
+        .first()
+        .textContent()
+    )
+      .match(/from (\d+) orders/u)
+      .at(1),
+  );
+
+  // Approve the open bake on Today.
+  await tab.getByRole("button", { name: "Start", exact: true }).first().click();
+  await tab.waitForTimeout(1_500);
+  expect(
+    (await tab.getByText("Bake run: running.").count()) === 2,
+    `The approved bake does not run on Today: ${await tab.locator(".work-list").first().innerText()}`,
+  );
+
+  // A cash sale at the Register makes one more order on Today.
+  await open("Register");
+  await tab.getByRole("button", { name: /Maple financier/u }).click();
+  await tab.getByRole("button", { name: /^Complete cash sale/u }).click();
+  await tab.waitForTimeout(1_500);
+  await open("Today");
+  expect(
+    await shows(`from ${ordersBefore + 1} orders`),
+    "The sale of the Register is not on Today.",
+  );
+
+  // The chat answers from the same shop.
+  await tab.getByRole("link", { name: "Ask", exact: true }).click();
+  const box = tab.getByRole("textbox").last();
+  await box.fill("How are the sales today?");
+  await box.press("Enter");
+  expect(
+    await shows(`${ordersBefore + 1} orders`),
+    "The chat does not know the sale.",
+  );
+  expect(
+    (await misses()).length === 0,
+    `No answer for ${(await misses()).join(", ")}`,
+  );
+
+  // Each page of the sidebar.
+  const pages = [];
+  for (const name of [
+    "",
+    "orders",
+    "order-queue",
+    "payments",
+    "payouts",
+    "register",
+    "bakes",
+    "menus",
+    "products",
+    "recipes",
+    "costs",
+    "inventory",
+    "suppliers",
+    "production-requests",
+    "workflow-simulator",
+    "devices",
+    "inbox",
+    "agents",
+    "knowledge",
+    "integrations",
+    "checkout",
+    "terminals",
+    "vault",
+    "api-keys",
+    "webhooks",
+    "jev",
+    "billing",
+    "access",
+    "settings",
+  ]) {
+    await tab.goto(`${origin}${home}${name === "" ? "" : `/${name}`}`);
+    await tab.waitForTimeout(name === "workflow-simulator" ? 6_000 : 2_500);
+    await tab.screenshot({ path: `${artifacts}/${name || "today"}.png` });
+    const found = await tab.evaluate(() => ({
+      alerts: [...document.querySelectorAll('[role="alert"]')]
+        .map((element) => element.textContent.trim())
+        .filter((text) => text.length > 0),
+      label: document.querySelector('a[href="/demo/exit"]') !== null,
+    }));
+    const missed = await misses();
+    expect(missed.length === 0, `${name}: no answer for ${missed.join(", ")}`);
+    expect(found.alerts.length === 0, `${name}: ${found.alerts.join(" | ")}`);
+    expect(found.label, `${name}: the page does not say "Example data".`);
+    pages.push(name || "today");
+  }
+  expect(sent.length === 0, `Requests left the tab: ${sent.join(", ")}`);
+
+  // The exit ends the demo: the same address asks the real server again.
+  await tab.goto(`${origin}/demo/exit`);
+  await tab.waitForTimeout(1_500);
+  expect(sent.length > 0, "After the exit the Portal asks no server.");
+  expect(
+    (await tab.locator('a[href="/demo/exit"]').count()) === 0,
+    "The exit leaves the demo on.",
+  );
+  await context.close();
+  return {
+    status: problems.length === 0 ? "passed" : "failed",
+    problems,
+    pages,
+    artifacts,
+  };
+}

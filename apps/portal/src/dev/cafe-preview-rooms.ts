@@ -1,7 +1,3 @@
-import {
-  COLLABORATION_PING,
-  COLLABORATION_PONG,
-} from "@kiji-kinetics/collaboration";
 import { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
 import {
   menuBoardStartStyle,
@@ -20,6 +16,12 @@ import {
   parseMenuDraftClientMessage,
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
 import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
+import {
+  documentRoom,
+  installRooms,
+  ROOM_SESSION,
+  type Room,
+} from "../demo/rooms";
 import {
   PREVIEW_DESIGN,
   PREVIEW_LAYOUT,
@@ -69,28 +71,23 @@ function boardDocument(
   if (!created.ok) throw new Error("The preview board could not be made.");
   const style = menuBoardStartStyle(design);
   if (style !== null) created.value.setStyle(style);
-  for (const element of templateElements(
-    title,
-    PREVIEW_LAYOUT,
-    menu,
-    design,
-  ))
+  for (const element of templateElements(title, PREVIEW_LAYOUT, menu, design))
     created.value.addElement(element);
   return created.value;
 }
 
-type Room = Readonly<{
-  revision: number;
-  receive: (socket: PreviewSocket, frame: string) => void;
-}>;
+function owner() {
+  return {
+    sessionId: ROOM_SESSION,
+    userId: "user_preview_owner",
+    displayName: "Owner",
+    state: "viewing" as const,
+    selection: null,
+    pointer: null,
+    activeAt: Date.now(),
+  };
+}
 
-const PARTICIPANT = {
-  userId: "user_preview_owner",
-  displayName: "Owner",
-  state: "viewing",
-  selection: null,
-  pointer: null,
-} as const;
 const OTHER = {
   sessionId: "session_preview_mika",
   userId: "user_preview_mika",
@@ -104,56 +101,18 @@ const OTHER = {
 const menu = menuDocument();
 
 function menuRoom(): Room {
-  const room = {
+  return documentRoom({
+    document: menu,
     revision: 7,
-    receive(socket: PreviewSocket, frame: string): void {
-      if (frame === COLLABORATION_PING)
-        return socket.deliver(COLLABORATION_PONG);
-      const parsed = parseMenuDraftClientMessage(frame);
-      if (!parsed.ok) return;
-      const message = parsed.value;
-      if (message.kind === "sync_request") {
-        const vector = menu.stateVector();
-        const update = menu.syncUpdate(message.stateVector);
-        if (!vector.ok || !update.ok) return;
-        socket.deliver(
-          encodeMenuDraftServerMessage({
-            kind: "sync_response",
-            serverStateVector: vector.value,
-            missingUpdate: update.value,
-            documentRevision: room.revision,
-            access: "edit",
-            sessionId: "session_preview_owner",
-          }),
-        );
-        socket.deliver(
-          encodeMenuDraftServerMessage({
-            kind: "presence_changed",
-            participants: [
-              {
-                sessionId: "session_preview_owner",
-                ...PARTICIPANT,
-                activeAt: Date.now(),
-              },
-            ],
-            agents: [],
-          }),
-        );
-      } else if (
-        message.kind === "submit_update" &&
-        menu.apply(message.update).ok
-      ) {
-        room.revision += 1;
-        socket.deliver(
-          encodeMenuDraftServerMessage({
-            kind: "update_accepted",
-            updateId: message.updateId,
-          }),
-        );
-      }
-    },
-  };
-  return room;
+    parse: parseMenuDraftClientMessage,
+    encode: encodeMenuDraftServerMessage,
+    presence: () =>
+      encodeMenuDraftServerMessage({
+        kind: "presence_changed",
+        participants: [owner()],
+        agents: [],
+      }),
+  });
 }
 
 const boards = new Map<string, MenuBoardDoc>();
@@ -180,58 +139,18 @@ export function previewBoardPicture(boardId: string, title: string): unknown {
 }
 
 function boardRoom(boardId: string, title: string): Room {
-  const document = previewBoard(boardId, title);
-  const room = {
+  return documentRoom({
+    document: previewBoard(boardId, title),
     revision: 4,
-    receive(socket: PreviewSocket, frame: string): void {
-      if (frame === COLLABORATION_PING)
-        return socket.deliver(COLLABORATION_PONG);
-      const parsed = parseMenuBoardClientMessage(frame);
-      if (!parsed.ok) return;
-      const message = parsed.value;
-      if (message.kind === "sync_request") {
-        const vector = document.stateVector();
-        const update = document.syncUpdate(message.stateVector);
-        if (!vector.ok || !update.ok) return;
-        socket.deliver(
-          encodeMenuBoardServerMessage({
-            kind: "sync_response",
-            serverStateVector: vector.value,
-            missingUpdate: update.value,
-            documentRevision: room.revision,
-            access: "edit",
-            sessionId: "session_preview_owner",
-          }),
-        );
-        socket.deliver(
-          encodeMenuBoardServerMessage({
-            kind: "presence_changed",
-            participants: [
-              {
-                sessionId: "session_preview_owner",
-                ...PARTICIPANT,
-                activeAt: Date.now(),
-              },
-              OTHER,
-            ],
-            agents: [],
-          }),
-        );
-      } else if (
-        message.kind === "submit_update" &&
-        document.apply(message.update).ok
-      ) {
-        room.revision += 1;
-        socket.deliver(
-          encodeMenuBoardServerMessage({
-            kind: "update_accepted",
-            updateId: message.updateId,
-          }),
-        );
-      }
-    },
-  };
-  return room;
+    parse: parseMenuBoardClientMessage,
+    encode: encodeMenuBoardServerMessage,
+    presence: () =>
+      encodeMenuBoardServerMessage({
+        kind: "presence_changed",
+        participants: [owner(), OTHER],
+        agents: [],
+      }),
+  });
 }
 
 /** The saved menu draft, as the control route reads it. */
@@ -242,56 +161,15 @@ export function savedMenu(): Readonly<{
   return { revision: 7, draft: menu.read() };
 }
 
-/** A socket that a preview room answers. */
-class PreviewSocket extends EventTarget {
-  static readonly CONNECTING = 0;
-  static readonly OPEN = 1;
-  static readonly CLOSING = 2;
-  static readonly CLOSED = 3;
-  readyState = PreviewSocket.CONNECTING;
-  readonly #room: Room;
-
-  constructor(url: string) {
-    super();
-    const board = /\/menu-boards\/([^/]+)\/socket/u.exec(url)?.[1];
-    this.#room =
-      board === undefined
-        ? menuRoom()
-        : boardRoom(
-            decodeURIComponent(board),
-            BOARD_TITLES.get(decodeURIComponent(board)) ?? "Board",
-          );
-    setTimeout(this.#open.bind(this), 40);
-  }
-
-  send(data: string): void {
-    setTimeout(this.#room.receive.bind(this.#room, this, data), 20);
-  }
-
-  close(): void {
-    if (this.readyState === PreviewSocket.CLOSED) return;
-    this.readyState = PreviewSocket.CLOSED;
-    this.dispatchEvent(new Event("close"));
-  }
-
-  deliver(data: string): void {
-    if (this.readyState !== PreviewSocket.OPEN) return;
-    setTimeout(
-      () => this.dispatchEvent(new MessageEvent("message", { data })),
-      20,
-    );
-  }
-
-  #open(): void {
-    this.readyState = PreviewSocket.OPEN;
-    this.dispatchEvent(new Event("open"));
-  }
-}
-
 const BOARD_TITLES = new Map<string, string>();
 
 /** Answers every collaboration socket of the page from the preview rooms. */
 export function installPreviewRooms(titles: ReadonlyMap<string, string>): void {
   for (const [boardId, title] of titles) BOARD_TITLES.set(boardId, title);
-  Object.defineProperty(window, "WebSocket", { value: PreviewSocket });
+  installRooms((path) => {
+    const board = /\/menu-boards\/([^/]+)\/socket/u.exec(path)?.[1];
+    if (board === undefined) return menuRoom();
+    const boardId = decodeURIComponent(board);
+    return boardRoom(boardId, BOARD_TITLES.get(boardId) ?? "Board");
+  });
 }

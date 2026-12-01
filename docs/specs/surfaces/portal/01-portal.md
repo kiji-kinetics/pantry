@@ -470,6 +470,16 @@ The shell changes between the rail and the drawer at 1160 px. `styles.css` has
 `max-width` breakpoints at 360, 420, 520, 560, 680, 720, 760, 900, 1100 and 1160 px. The
 most used are 560 and 680 px. Today is at most 984 px wide, and Integrations 1040 px.
 
+### Demo
+
+`/demo` opens the real Portal on an example shop, for a presentation. It needs no
+sign-in. The tab answers each request itself: no request to `/v1` and no live socket
+leaves it, and nothing is saved. A sale, a bake or a hand-over changes the shop of the
+tab until the page loads again. The clock starts at 14:20 of the day, and each page says
+"Example data". The chat answers from the shop, and no model runs. `/demo/exit` ends it.
+The code is `apps/portal/src/demo/`, a chunk that only a demo loads. Its README gives
+the rules.
+
 ## Contracts
 
 ### Component and data rules
@@ -659,7 +669,6 @@ drawer. It shares the theme tokens.
   for raw shades.
 - The server sends an empty `today` list. Today items have no assignee.
 - Today has no day close: no count of the unsold pieces and no staff hours.
-- A stock quantity has no unit in the stock read, so an Order row shows a bare number.
 - A Pack and ship row shows no order lines and no pickup or ship time: the order list
   holds neither.
 
@@ -683,7 +692,8 @@ drawer. It shares the theme tokens.
   `portal-chat-approval-wait.test.ts`, `portal-chat-finalization.test.ts`,
   `portal-order-cancel.test.ts` and `portal-supplier-payout-read.test.ts`.
 - Browser journeys in `scripts/` (`pnpm frontend:journeys --portal` runs the first
-  four on the Portal alone): `frontend-foundation/portal-journey.js`,
+  five on the Portal alone): `frontend-foundation/demo-journey.js`,
+  `frontend-foundation/portal-journey.js`,
   `frontend-foundation/portal-navigation-journey.js`,
   `frontend-foundation/portal-pages-journey.js`, `frontend-foundation/portal-ui-journey.js`,
   `frontend-foundation/portal-account-setup-journey.mjs`,
