@@ -1,6 +1,6 @@
 # Plan 99 — Move to kiji.sh, kiji-kinetics and the Kiji Cloudflare account
 
-Status: in progress (1 December 2026). Steps 1 to 4 are done except the shop. Branch `plan-99-kiji-move`, not on dev.
+Status: in progress (1 December 2026). Steps 1 to 4 are done. Step 5 waits for Stripe Connect, Meta and the one-value fields. Branch `plan-99-kiji-move`, not on dev.
 
 ## Goal
 
@@ -210,6 +210,17 @@ and registration stay.
   Google accepts the new callback (no `redirect_uri_mismatch`).
 - **Left in step 5:** the Stripe Connect redirect (the dashboard needs the
   owner's sign-in), Meta, and the fields with one value.
+
+- **Step 5, the first organisation (1 December 2026).** The owner signed in
+  through Google and made the organisation. It has Purin Checkout and the menu
+  of the old shop: 24 items, 36 recipes, 8% included tax, every photo. Prices
+  equal the old shop. `purin-shop` serves `shop.kiji.sh` and
+  `menu.kiji.sh/<shop name>/`; both answer, and the order page shows the 24
+  items with no console error. No payment account is connected, so nobody can
+  pay. The first run of the menu script met the sync of the Portal and stopped
+  with `stale_merchant_revision`; the second run finished it.
+- The rename of Purin is [Plan 100](plan-100-kiji-rename.md). It lands in the
+  freeze of step 6.
 
 ## Rollback
 
