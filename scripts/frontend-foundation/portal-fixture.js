@@ -484,32 +484,21 @@ async function browserAcceptanceFixture(page) {
       pathname === `/v1/control/organisations/${organisationId}/commerce/graph`
     ) {
       const body = route.request().postDataJSON();
-      if (Array.isArray(body.queries)) {
-        const results = [];
-        for (const query of body.queries) {
-          const counts = {
-            order: "12",
-            stock_policy: "3",
-            payment: "1",
-            shipment: "2",
-          };
-          results.push({
+      // Today counts the late shipments.
+      if (body.query?.kind === "aggregation") {
+        return json(route, {
+          ok: true,
+          result: {
             merchantRevision: 12,
             entities: [],
             relationships: [],
             listEntries: [],
-            aggregations: [
-              {
-                kind: "count",
-                value: counts[query.source.entityTypeId.typeId],
-              },
-            ],
+            aggregations: [{ kind: "count", value: "2" }],
             nextCursor: null,
             provenance: [],
             freshness: [],
-          });
-        }
-        return json(route, { ok: true, results });
+          },
+        });
       }
       if (body.query?.entityTypeId?.typeId === "order") {
         return json(route, {
@@ -560,6 +549,12 @@ async function browserAcceptanceFixture(page) {
           },
         });
       }
+    }
+    if (
+      pathname ===
+      `/v1/control/organisations/${organisationId}/commerce/failed-payments`
+    ) {
+      return json(route, { ok: true, truncated: false, steps: [] });
     }
     if (
       (pathname ===

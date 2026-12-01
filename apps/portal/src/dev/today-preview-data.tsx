@@ -631,14 +631,41 @@ async function previewFetch(
     return json(bankPayoutsResponse());
   if (url.endsWith("/commerce/graph")) {
     const body = await requestBody(input, init);
-    // One query is the open orders; a list of queries is the problem counts.
-    return body.includes('"queries"')
-      ? json({
-          results: [count(state.scenario !== "quiet" ? "2" : "0"), count("0")],
-        })
+    // Today asks for the open orders and for the count of late shipments.
+    return body.includes('"kind":"aggregation"')
+      ? json(count("0"))
       : json(graphAnswer(openOrders(), []));
   }
+  if (url.includes("/commerce/failed-payments"))
+    return json(failedPaymentsResponse());
   return json({ ok: false, error: "not_in_preview" }, 404);
+}
+
+/** The declined attempts of today, as the Payments page reads them. */
+function failedPaymentsResponse(): unknown {
+  const declined = (paymentAttemptId: string, title: string): unknown => ({
+    paymentAttemptId,
+    follows: null,
+    channel: "online",
+    amount: { amountMinor: 1520, currency: "JPY" },
+    at: OBSERVED_AT,
+    state: "declined",
+    method: "card",
+    reasonCode: "insufficient_funds",
+    orderCode: null,
+    lines: [{ title, quantity: 2 }],
+  });
+  return {
+    ok: true,
+    truncated: false,
+    steps:
+      state.scenario !== "quiet"
+        ? [
+            declined("attempt_1", "Matcha financier"),
+            declined("attempt_2", "Maple financier"),
+          ]
+        : [],
+  };
 }
 
 /** The pages that the rows of Today open. */

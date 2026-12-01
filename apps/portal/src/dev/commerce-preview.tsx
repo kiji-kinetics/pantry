@@ -901,7 +901,6 @@ function buildGraphFetcher(scenario: Scenario) {
     }
     if (url.includes("/commerce/graph")) {
       const body = JSON.parse(String(init?.body ?? "{}")) as {
-        queries?: readonly unknown[];
         query?: {
           kind?: string;
           entityTypeId?: { typeId?: string };
@@ -911,11 +910,6 @@ function buildGraphFetcher(scenario: Scenario) {
           seeds?: readonly { entityId: string }[];
         };
       };
-      if (Array.isArray(body.queries))
-        return jsonResponse({
-          ok: true,
-          results: body.queries.map(previewAggregation.bind(null, scenario)),
-        });
       if (body.query?.kind === "relationship_traversal") {
         const entityId = body.query.seeds?.[0]?.entityId;
         const entities = [
@@ -970,19 +964,6 @@ function matchesEntityId(
   entity: { reference: { entityId: string } },
 ): boolean {
   return entity.reference.entityId === entityId;
-}
-
-function previewAggregation(scenario: Scenario): unknown {
-  const response = graphResult([], []);
-  return {
-    ok: true,
-    result: {
-      ...response.result,
-      aggregations: [
-        { kind: "count", value: scenario === "empty" ? "0" : "3" },
-      ],
-    },
-  };
 }
 
 function jsonResponse(body: unknown, status = 200): Response {

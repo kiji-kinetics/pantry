@@ -681,7 +681,7 @@ drawer. It shares the theme tokens.
   `portal-chat-approval-wait.test.ts`, `portal-chat-finalization.test.ts`,
   `portal-order-cancel.test.ts` and `portal-supplier-payout-read.test.ts`.
 - Browser journeys in `scripts/` (`pnpm frontend:journeys --portal` runs the first
-  three on the Portal alone): `frontend-foundation/portal-journey.js`,
+  four on the Portal alone): `frontend-foundation/portal-journey.js`,
   `frontend-foundation/portal-navigation-journey.js`,
   `frontend-foundation/portal-pages-journey.js`, `frontend-foundation/portal-ui-journey.js`,
   `frontend-foundation/portal-account-setup-journey.mjs`,
