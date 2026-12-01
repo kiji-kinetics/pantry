@@ -907,11 +907,11 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   a card that nobody confirmed counts as one. A due payment of the linked
   Stripe account or of KOMOJU whose start got no answer, and that nobody
   started again, is declined as `payment_not_started`. After a lost answer of
-  Square, only its refusal of the card is a decline.
+  Square, or a 409, only its refusal of the card is a decline.
   A payment that is at the bank (`payment_processing`) keeps its holds.
 - A capture with no order: when the provider took the money but the capture
   record or the placement is refused, or the checkout had already expired,
-  Commerce opens a staff item in the `capture_unplaced` state (machine
+  also in the buyer's own reconciliation, Commerce opens a staff item in the `capture_unplaced` state (machine
   `unplaced_capture`, Appendix D). It keeps the amount, the provider's
   payment reference and the reason. Commerce does not refund it by itself.
   `GET …/unplaced-captures` lists the open items first.

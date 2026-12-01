@@ -439,10 +439,12 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
     if (response.kind === "unavailable")
       return this.indeterminate("provider_unavailable");
     if (response.kind === "refused") {
-      // After a lost answer Square can have the money. Then only a refusal of
-      // the card says that it has not: Square answers the same key the same.
+      // After a lost answer, or while another try runs (409), Square can have
+      // the money. Then only a refusal of the card says that it has not:
+      // Square answers the same key the same.
       if (
         row.paymentId !== null ||
+        response.status === 409 ||
         (!isFirstTry && response.category !== "PAYMENT_METHOD_ERROR")
       )
         return this.indeterminate("payment_request_refused");

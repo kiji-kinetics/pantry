@@ -34,6 +34,10 @@ export class FakeSquare {
   paymentStatus: "COMPLETED" | "PENDING" = "COMPLETED";
   /** When set, the next payment is made but its answer is lost. */
   loseNextPaymentAnswer = false;
+  /** Square answers payments with this status, and makes none. */
+  paymentsFail: 402 | 409 | 503 | null = null;
+  /** What happens elsewhere while Square makes the next payment. */
+  duringNextPayment: (() => Promise<void>) | null = null;
   /** The café's access token does not work for payments. */
   paymentsRevoked = false;
   /** Each payment that Square made, under its idempotency key. */
@@ -67,7 +71,12 @@ export class FakeSquare {
     if (path === "/v2/payouts") return this.#payouts();
     if (path.startsWith("/v2/payments") && this.paymentsRevoked)
       return this.#revoked();
-    if (path === "/v2/payments") return this.#pay(init);
+    if (path === "/v2/payments") {
+      const during = this.duringNextPayment;
+      this.duringNextPayment = null;
+      await during?.();
+      return this.#pay(init);
+    }
     const paid = [...this.payments.values()].find(
       ({ id }) => path === `/v2/payments/${id}`,
     );
@@ -116,7 +125,12 @@ export class FakeSquare {
 
   #pay(init: RequestInit | undefined): Response {
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-    if (body.source_id === DECLINED_TOKEN)
+    if (this.paymentsFail === 409 || this.paymentsFail === 503)
+      return Response.json(
+        { errors: [{ category: "API_ERROR", code: "CONFLICT" }] },
+        { status: this.paymentsFail },
+      );
+    if (body.source_id === DECLINED_TOKEN || this.paymentsFail === 402)
       return Response.json(
         {
           errors: [{ category: "PAYMENT_METHOD_ERROR", code: "CARD_DECLINED" }],

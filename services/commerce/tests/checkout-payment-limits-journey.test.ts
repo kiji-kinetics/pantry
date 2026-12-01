@@ -23,6 +23,10 @@
 // 7. Square takes Lea's money, and the answer is lost. Then the café's access
 //    is revoked: the payment is no decline, and her order is there when the
 //    access is back. Mio's card is refused, and his tin goes back.
+// 8. Another try of Neo's card runs (409): that is no decline. Oda's answer is
+//    lost, and Square refuses the card when she asks after her quote's end.
+// 9. Square refuses Pia's card in one question and takes it in another one:
+//    the order is gone, so staff get the money.
 import { expect, it } from "vitest";
 
 import {
@@ -280,6 +284,49 @@ it(
       ).toMatchObject({ state: "declined" });
       expect(await available(cafe)).toBe(stock - 3);
       expect(await orders()).toBe(3);
+
+      // 8. Neo and Oda.
+      const neo = await buyerCheckout(cafe, "neo", 1, pickup);
+      await startedMethod(cafe, neo, "card");
+      square.paymentsFail = 409;
+      expect(await saysPaid(cafe, neo, "cnon:card-nonce-ok")).toMatchObject({
+        state: "indeterminate",
+      });
+      square.paymentsFail = null;
+      cafe.advance(MINUTE);
+      expect(await saysPaid(cafe, neo)).toMatchObject({ state: "placed" });
+
+      const oda = await buyerCheckout(cafe, "oda", 1, pickup);
+      await startedMethod(cafe, oda, "card");
+      square.paymentsFail = 503;
+      await saysPaid(cafe, oda, "cnon:card-nonce-declined");
+      cafe.advance(15 * MINUTE);
+      await backend.runDueWork();
+      cafe.advance(MINUTE);
+      await backend.runDueWork();
+      square.paymentsFail = null;
+      expect(await saysPaid(cafe, oda)).toMatchObject({
+        state: "declined",
+        reasonCode: "payment_declined",
+      });
+      expect(await available(cafe)).toBe(stock - 4);
+
+      // 9. Pia.
+      const pia = await buyerCheckout(cafe, "pia", 1, pickup);
+      const piaCard = await startedMethod(cafe, pia, "card");
+      cafe.advance(15 * MINUTE);
+      square.duringNextPayment = async () => {
+        square.paymentsFail = 402;
+        await backend.runDueWork();
+        square.paymentsFail = null;
+      };
+      await expect(saysPaid(cafe, pia, "cnon:card-nonce-ok")).rejects.toThrow();
+      expect(await orders()).toBe(4);
+      expect(
+        (await required(backend.admin.listUnplacedCaptures(merchantId)))
+          .captures,
+      ).toMatchObject([{ paymentAttemptId: piaCard.paymentAttemptId }]);
+      expect(await available(cafe)).toBe(stock - 4);
     } finally {
       backend.close();
     }

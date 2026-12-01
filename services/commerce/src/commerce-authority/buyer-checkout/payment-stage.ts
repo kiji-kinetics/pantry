@@ -475,6 +475,37 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     );
   }
 
+  #openStaffItem(
+    merchantId: string,
+    attempt: CheckoutPaymentAttempt,
+    reason: string,
+    providerPaymentReference: string,
+  ): void {
+    openUnplacedCapture(this.options.database, merchantId, {
+      paymentAttemptId: attempt.paymentAttemptId,
+      checkoutId: attempt.binding.checkoutId,
+      amount: attempt.binding.amount,
+      providerPaymentReference,
+      reason,
+      openedAt: this.options.now(),
+    });
+  }
+
+  /** The provider took the money of a payment that has ended meanwhile. */
+  protected async keepLateMoney(
+    merchantId: string,
+    attempt: CheckoutPaymentAttempt,
+    providerPaymentReference: string,
+  ): Promise<void> {
+    this.#openStaffItem(
+      merchantId,
+      attempt,
+      "checkout_expired",
+      providerPaymentReference,
+    );
+    await this.#endOtherPayment(merchantId, attempt.binding.checkoutId);
+  }
+
   // Money came that has no order. Another payment of the same checkout must
   // not take more, so it ends too; one that is paid is settled as usual.
   async #endOtherPayment(
@@ -596,20 +627,19 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       !isOnlinePaymentBinding(paymentAttempt.binding.paymentBinding)
     )
       return { state: "not_found" };
-    const binding = paymentAttempt.binding;
+    const attempt = paymentAttempt;
+    const binding = attempt.binding;
     const paymentBinding = binding.paymentBinding;
     const unplaced = (
       reason: string,
       providerPaymentReference: string,
     ): Readonly<{ state: "unplaced" }> => {
-      openUnplacedCapture(this.options.database, merchantId, {
-        paymentAttemptId,
-        checkoutId: settlement.checkoutId,
-        amount: binding.amount,
-        providerPaymentReference,
+      this.#openStaffItem(
+        merchantId,
+        attempt,
         reason,
-        openedAt: this.options.now(),
-      });
+        providerPaymentReference,
+      );
       return { state: "unplaced" };
     };
     const reconcile = async () => {
@@ -642,9 +672,12 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       // provider after all, the money has no order.
       const late = await reconcile();
       if (late?.kind !== "captured") return { state: "not_found" };
-      const found = unplaced("checkout_expired", late.providerPaymentReference);
-      await this.#endOtherPayment(merchantId, settlement.checkoutId);
-      return found;
+      await this.keepLateMoney(
+        merchantId,
+        attempt,
+        late.providerPaymentReference,
+      );
+      return { state: "unplaced" };
     }
     const quote = checkout.lifecycle.quote;
     const quoteDigest = quote.quoteDigest;

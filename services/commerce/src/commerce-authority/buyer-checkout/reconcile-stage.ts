@@ -119,7 +119,7 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
       priorResult.state !== "declined" &&
       Date.parse(this.options.now()) < Date.parse(priorResult.reconcileAfter);
     // A due payment waits longer than its buyer should, so the buyer can ask
-    // at any time. Only an answer that places the order counts before then.
+    // at any time. Only a final answer counts before then.
     const asksEarly =
       waits &&
       paymentAttempt !== undefined &&
@@ -200,8 +200,6 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
         reconcileAfter: timestampAfter(this.options.now(), 60),
       });
       let provider = await read();
-      if (asksEarly && provider.kind !== "captured")
-        return { kind: "resolved", result: priorResult };
       if (provider.kind === "declined") {
         // The stock goes back, so nobody may pay it any more: another page can
         // have its card fields open.
@@ -215,6 +213,33 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
           (ended === "paid" && provider.kind !== "captured")
         )
           provider = unanswered(END_UNANSWERED);
+      }
+      if (asksEarly && provider.kind !== "captured") {
+        if (provider.kind === "declined")
+          this.endOpenPayment(
+            input.claims.merchantId,
+            paymentAttemptId,
+            provider.reason,
+          );
+        return {
+          kind: "resolved",
+          result:
+            buyerPaymentAttemptResult(
+              readCheckout(
+                this.options.database,
+                input.claims.merchantId,
+                input.checkoutId,
+              ),
+              readCheckoutPaymentAttempt(
+                this.options.database,
+                input.claims.merchantId,
+                paymentAttemptId,
+              ),
+              paymentAttemptId,
+              input.claims.sessionId,
+              input.claims.storefrontId,
+            ) ?? priorResult,
+        };
       }
       if (provider.kind !== "captured") {
         merchant = this.options.readMerchant(input.claims.merchantId);
@@ -304,8 +329,16 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
         providerPaymentReference: provider.providerPaymentReference,
         capturedAt: provider.capturedAt,
       });
-      if (recorded.outcome === "rejected")
+      if (recorded.outcome === "rejected") {
+        // The payment ended while the provider took the money.
+        if (paymentAttempt.lifecycle.state === "declined")
+          await this.keepLateMoney(
+            input.claims.merchantId,
+            paymentAttempt,
+            provider.providerPaymentReference,
+          );
         return { kind: "rejected", error: recorded.error };
+      }
     }
     merchant = this.options.readMerchant(input.claims.merchantId);
     checkout = readCheckout(
