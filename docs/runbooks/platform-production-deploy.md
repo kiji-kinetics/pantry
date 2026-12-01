@@ -45,11 +45,11 @@ first (`packages/checkout/dist/frame`, the asset of `CHECKOUT_ASSETS`):
 pnpm --filter @purin-labs/commerce-worker run deploy
 ```
 
-- Plan 98 deploys after the cutover of Plan 99 only. Before it, the release guard
-  refuses each production Worker, because the hosts are in two zones. Its first
-  deploy makes the custom domain `checkout.kiji.sh`. A
-  new public origin is a release of its own (`AGENTS.md`, "Persistence and
-  deployment"). After it, read
+- Plan 98 deploys with the cutover of Plan 99 or after it, and never before it.
+  Without Plan 99 in the tree, the release guard refuses each production Worker,
+  because the hosts are in two zones. The first deploy makes the custom domain
+  `checkout.kiji.sh`. A new public origin is a release of its own (`AGENTS.md`,
+  "Persistence and deployment"). After it, read
   `https://checkout.kiji.sh/frame/<merchant>/<storefront>/` and check that its
   `content-security-policy` names `https://shop.kiji.sh` in `frame-ancestors`.
 - Deploy the engine before the shop Worker (`deploy:shop`), because the shop's

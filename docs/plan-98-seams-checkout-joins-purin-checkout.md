@@ -429,10 +429,11 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
      publish. A check against the test accounts of Stripe and KOMOJU (T1).
    - The domain of the frame is `checkout.kiji.sh` (owner, 1 December 2026: the
      app moves to `kiji.sh`). Each host that this branch adds is on `kiji.sh`.
-     Plan 99 moves the hosts of dev. **This branch lands on dev after the
-     cutover of Plan 99, and before the rename of Plan 100.** Until Plan 99 is
-     in the same tree, the release guard refuses each production deployment,
-     because the hosts are in two zones.
+     Plan 99 moves the hosts of dev. **The order is: the host change of Plan 99,
+     then this branch, then the rename of Plan 100.** This branch never lands on
+     dev before Plan 99. Until Plan 99 is in the same tree, the release guard
+     refuses each production deployment, because the hosts are in two zones.
+     After the merge, run `scripts/rename/plan-99-kiji-hosts.mjs --write` again.
 6. **Customers.** Saved Stripe cards on the connected account. The customer's
    orders in the frame. The optional Seams identity and one tap (Q6), after
    Release B.
