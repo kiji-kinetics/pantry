@@ -203,12 +203,13 @@ async function mailboxModelChangeJourney({
     .poll(
       async () => {
         await runAlarmHandler(connector);
-        return gmail.drafts.size;
+        // The turn leaves the queue and changes the card after its draft.
+        const waiting = await runInDurableObject(connector, readReplyTurns);
+        return { drafts: gmail.drafts.size, waiting: waiting.length };
       },
       { timeout: 30_000, interval: 200 },
     )
-    .toBe(2);
-  expect(await runInDurableObject(connector, readReplyTurns)).toHaveLength(0);
+    .toEqual({ drafts: 2, waiting: 0 });
   expect(cards()).toHaveLength(1);
   expect(card?.text).toBe(
     `Mail to ${ADDRESS} gets agent replies again. The data terms of Gemini 4 Hydrogen are accepted.`,
