@@ -55,22 +55,29 @@ async function copy() {
   );
   let done = 0;
   let cached = 0;
-  let next = Date.now();
-  for (const key of missing) {
-    const hash = key.slice("sha256/".length);
-    const local = resolve(CACHE, hash);
-    let bytes = fs.existsSync(local) ? fs.readFileSync(local) : undefined;
-    if (bytes !== undefined && sha(bytes) === hash) cached += 1;
-    else bytes = await withRetry(() => read(source, o.bucket, key));
-    if (sha(bytes) !== hash)
-      throw new Error(`${key}: the bytes do not match the key`);
-    const wait = next - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    next = Date.now() + INTERVAL_MS;
-    await withRetry(() => write(target, o.target, key, bytes));
-    done += 1;
-    if (done % 250 === 0) console.log(`copied ${done} of ${missing.length}`);
-  }
+  let slot = Date.now();
+  const queue = missing.values();
+  // Four uploads share one rate: a small object waits longer on the network
+  // than the API limit asks.
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (const key of queue) {
+        const hash = key.slice("sha256/".length);
+        const local = resolve(CACHE, hash);
+        let bytes = fs.existsSync(local) ? fs.readFileSync(local) : undefined;
+        if (bytes !== undefined && sha(bytes) === hash) cached += 1;
+        else bytes = await withRetry(source, () => read(source, o.bucket, key));
+        if (sha(bytes) !== hash)
+          throw new Error(`${key}: the bytes do not match the key`);
+        slot = Math.max(slot + INTERVAL_MS, Date.now());
+        await new Promise((r) => setTimeout(r, slot - Date.now()));
+        await withRetry(target, () => write(target, o.target, key, bytes));
+        done += 1;
+        if (done % 250 === 0)
+          console.log(`copied ${done} of ${missing.length}`);
+      }
+    }),
+  );
   console.log(`copied ${done} (${cached} from the local cache)`);
   const after = await listKeys(target, o.target);
   const absent = [...keys.entries()].filter(
@@ -130,13 +137,20 @@ async function write({ id, token }, bucket, key, body) {
   if (!response.ok) throw new Error(`put ${key}: ${response.status}`);
 }
 
-async function withRetry(action) {
+/** Runs a request again after a pause, and after a new sign-in on a 401. */
+async function withRetry(account, action) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await action();
     } catch (error) {
-      if (attempt === 6 || / 40[134]$/.test(error.message)) throw error;
-      await new Promise((r) => setTimeout(r, 10_000 * attempt));
+      if (attempt === 6 || / 40[34]$/.test(error.message)) throw error;
+      if (/ 401$/.test(error.message)) {
+        account.renewal ??= signIn(account.spec).then((fresh) => {
+          account.token = fresh.token;
+          account.renewal = undefined;
+        });
+        await account.renewal;
+      } else await new Promise((r) => setTimeout(r, 10_000 * attempt));
     }
   }
 }
@@ -146,7 +160,11 @@ async function signIn(spec) {
   const path = rest.join(":");
   if (kind === "env") {
     const env = parseEnv(fs.readFileSync(path, "utf8"));
-    return { id: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN };
+    return {
+      spec,
+      id: env.CLOUDFLARE_ACCOUNT_ID,
+      token: env.CLOUDFLARE_API_TOKEN,
+    };
   }
   if (kind !== "profile")
     throw new Error("A sign-in is env:<file> or profile:<folder>");
@@ -174,7 +192,7 @@ async function signIn(spec) {
   const { result } = await response.json();
   if (result?.length !== 1)
     throw new Error("The profile must see exactly one account");
-  return { id: result[0].id, token };
+  return { spec, id: result[0].id, token };
 }
 
 function sha(bytes) {

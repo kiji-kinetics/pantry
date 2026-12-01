@@ -1,7 +1,6 @@
 # Plan 99 — Move to kiji.sh, kiji-kinetics and the Kiji Cloudflare account
 
-Status: in progress (1 December 2026). Steps 1 to 4 are done except the shop and
-the file copy. Branch `plan-99-kiji-move`, not on dev.
+Status: in progress (1 December 2026). Steps 1 to 4 are done except the shop. Branch `plan-99-kiji-move`, not on dev.
 
 ## Goal
 
@@ -190,7 +189,8 @@ and registration stay.
   served from Tokyo; the first two were in Osaka and were made again while
   empty. The schema check passes (53 and 375 objects). The two file buckets
   of the old accounts hold the same kind of keys (`sha256/<hash>`), so one
-  bucket, `pantry-repo-binaries-apac`, takes both. The copy runs.
+  bucket, `pantry-repo-binaries-apac`, takes both: all 5,125 and all 5,314 keys
+  are there with the same size, and 40 downloaded samples have the right hash.
 - **D2, decided:** start fresh.
 - **Step 4.** Eight Workers are deployed beside the old stack, with the four
   containers. `pantry`, `commerce.pantry`, `slack.pantry` and `docs.pantry`
