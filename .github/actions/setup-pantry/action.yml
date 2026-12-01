@@ -21,15 +21,17 @@ inputs:
       The hash of the crate sources whose built program the job reuses. A
       change of it saves a new cache.
     default: ""
+  # The workflow file of main can still give these (the nightly run). A job that
+  # may ask for an identity token needs none of them.
   r2-access-key-id:
     description: The read-only R2 key id.
-    required: true
+    default: ""
   r2-secret-access-key:
     description: The read-only R2 secret.
-    required: true
+    default: ""
   r2-endpoint:
     description: The R2 S3 endpoint.
-    required: true
+    default: ""
 
 runs:
   using: composite
@@ -56,7 +58,8 @@ runs:
 
     - name: Fetch large files from R2
       # The Kitchen models, all Kitchen physics bundles and the equipment manuals
-      # live in R2 (repo-binaries.json, Plan 92). The secrets hold a read-only key.
+      # live in R2 (repo-binaries.json, Plan 92). The Worker of scripts/repo-files
+      # gives them to a job with the permission id-token (Plan 99).
       shell: bash
       env:
         R2_ACCESS_KEY_ID: ${{ inputs.r2-access-key-id }}

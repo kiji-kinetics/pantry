@@ -150,6 +150,7 @@
     "scripts/bakery-robots/": "areas/kitchen",
     "scripts/brand/": "scripts",
     "scripts/plan-99/": "scripts",
+    "scripts/repo-files/": "scripts",
     "scripts/cloudflare/": "scripts",
     "scripts/frontend-foundation/": "foundation/ui",
     "scripts/frontend-themes/": "foundation/ui",

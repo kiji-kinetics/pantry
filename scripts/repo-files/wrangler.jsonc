@@ -1,0 +1,17 @@
+{
+  "$schema": "../../workers/platform/node_modules/wrangler/config-schema.json",
+  // The reader of the large files for CI (Plan 99). It reads one bucket and
+  // holds no secret: a job shows the identity token that GitHub signs for it.
+  // Deploy, with the sign-in of the production account:
+  //   pnpm --dir workers/platform exec wrangler deploy --config ../../scripts/repo-files/wrangler.jsonc
+  "name": "pantry-repo-files",
+  "account_id": "b381df26ac06e153a7aea0ea5189a23b",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-07-07",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "files.pantry.kiji.sh", "custom_domain": true }],
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "pantry-repo-binaries-apac" },
+  ],
+}

@@ -265,9 +265,17 @@ and waits for the owner's yes before each permanent deletion.
   so the old stack gets no Slack event. No payment account is connected on the
   new stack: the five later commits of Plan 98 (money that comes late) must be
   on dev and deployed before one is.
-- **Not done:** the Square address and the Stripe Connect redirect (each
-  dashboard needs the owner's sign-in), Meta, the AI account with the chat and
-  Slack reply tests, and the site branch on its `main`.
+- **After it, the same day:** the five commits of Plan 98 are on dev and on
+  `pantry-commerce`. The site branch is on its `main`. Square has the new
+  redirect address and a second Point of Sale address. The owner chose the AI
+  account. A chat turn, a Slack reply and one mail in passed; Gmail put the
+  mail in Spam.
+- **CI needs no key.** The Worker `pantry-repo-files` gives the large files to
+  the jobs of this repository, by the identity token of GitHub. It costs
+  nothing when no job runs.
+- **Not done:** the Stripe Connect redirect (no login with access), Meta, a
+  payment, and a mail out. The company site deploys from a computer with the
+  sign-in of the Kiji account; its GitHub workflow still has old values.
 
 ## Rollback
 

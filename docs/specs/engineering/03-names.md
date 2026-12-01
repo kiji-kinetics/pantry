@@ -196,6 +196,7 @@ store also refuse a Platform profile that binds the Worker by another name.
 | D1                     | `pantry-global-apac`, `pantry-organisation-apac`                                          | `DB`, `ORGANISATION_DB_APAC`                         |
 | R2                     | `pantry-archive-apac`, `pantry-commerce-apac`                                             | `ARCHIVE`, `BUCKET` of `pantry-commerce`             |
 | R2                     | `pantry-repo-binaries-apac`                                                               | `scripts/repo-binaries.mjs`                          |
+| Worker for CI          | `pantry-repo-files` at `files.pantry.kiji.sh`                                             | `scripts/repo-files/wrangler.jsonc`                  |
 | KV                     | `pantry-policy`                                                                           | `POLICY_KV`                                          |
 | Queues                 | `pantry-events`, `pantry-cues`, with `pantry-event-dlq`, `pantry-cue-dlq`                 | `EVENT_Q`, `CUE_Q`                                   |
 | Containers of `pantry` | `pantry-workspace-executor`, `pantry-message-link-fetch`, `pantry-custom-connector-fetch` | One class for each                                   |

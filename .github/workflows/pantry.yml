@@ -65,6 +65,9 @@ concurrency:
 
 permissions:
   contents: read
+  # A job shows its identity to the Worker that gives the large files
+  # (scripts/repo-files). It needs no R2 key.
+  id-token: write
 
 env:
   # The nightly run starts on main and tests dev.
@@ -129,9 +132,6 @@ jobs:
       - uses: ./.github/actions/setup-pantry
         with:
           rust: "false"
-          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
 
       - name: Every lint that needs no base revision
         # The boundaries, the ratchets, the layers (Refactor 17) and the two
@@ -168,9 +168,6 @@ jobs:
         with:
           rust-components: rustfmt
           rust-cache: media
-          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
 
       - name: Check shared async-control package
         run: pnpm async-control:check
@@ -207,9 +204,6 @@ jobs:
         with:
           rust-components: rustfmt
           rust-cache: media
-          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
 
       - name: Build what the suites load
         run: |
@@ -255,9 +249,6 @@ jobs:
           rust-components: rustfmt
           rust-cache: journeys
           rust-cache-sources: ${{ hashFiles('crates/bakery-native/**', 'crates/cobot-protocol/**', '!crates/bakery-native/target/**') }}
-          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
 
       - name: Build what the journeys load
         # The device journeys run the real shop gateway, and the Plan 24 cobot
@@ -352,9 +343,6 @@ jobs:
         with:
           rust-components: rustfmt
           rust-cache: kitchen
-          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:

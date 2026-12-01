@@ -57,8 +57,11 @@ Kitchen build or the E2E suite. To add a large file, run `upload`, not `git add`
 | `ignore`                                  | Writes the `.gitignore` block from the manifest, so that git does not commit a fetched file                                                                           |
 | `probe-write`                             | Proves that the S3 key cannot write: it exits with 1 when a `PUT` succeeds                                                                                            |
 
-`fetch` uses the R2 S3 API when `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and
-`R2_ENDPOINT` are set, and Wrangler otherwise. Each file also goes into a local cache
+In CI, `fetch` reads through the Worker `pantry-repo-files` (`scripts/repo-files`). A job
+shows the identity token that GitHub signs for it, and the Worker gives files only to a
+job of this repository. It holds no secret, and it only reads. Elsewhere, `fetch` uses the
+R2 S3 API when `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_ENDPOINT` are set, and
+Wrangler otherwise. Each file also goes into a local cache
 under its hash (`REPO_BINARIES_CACHE`, default `~/.cache/repo-binaries`), so a new
 worktree on the same machine copies it.
 
@@ -268,9 +271,10 @@ and no agent tool. Its contracts are these files:
 This subsystem has no role check. A person and an agent pass the same lints.
 
 - A download from R2 needs a Wrangler sign-in or an R2 S3 key. A copy from the local
-  cache needs neither. CI gives the S3 key from the secrets `R2_READ_ACCESS_KEY_ID`,
-  `R2_READ_SECRET_ACCESS_KEY` and `R2_ENDPOINT`.
-- An upload needs a Wrangler sign-in with write access. It does not use the S3 key.
+  cache needs neither. CI needs no key: its jobs have the permission `id-token: write`.
+  `node scripts/repo-files/journey.mjs` proves which requests the reader refuses.
+- An upload needs a Wrangler sign-in with write access in the account of
+  `scripts/repo-files/wrangler.jsonc`. It does not use the S3 key.
 - Secrets stay in `.env.local`, Wrangler secrets or the vault. Never commit a secret.
 
 | Limit                                           | Value                               | Name                                           |
@@ -336,8 +340,9 @@ acceptance before Stage B moves its files.
   `areas/integrations/server/provider-workflows`. The pre-push hook is off in a new clone.
 - `lint:runtime-boundary` looks only for `.prepare(` in a route file. Route files still
   run D1 writes with `.batch(`, on statements that helpers prepare.
-- No CI step runs `probe-write`, so no check proves that the `R2_READ_*` key cannot
-  write. This spec does not confirm that the key can read the bucket of the new stack.
+- The nightly run uses the workflow file of `main`. Until `main` has the permission
+  `id-token: write`, that run uses the S3 key of the secrets `R2_READ_*`, which reads the
+  bucket of the old account.
 
 ## Sources
 
