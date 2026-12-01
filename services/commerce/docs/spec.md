@@ -784,8 +784,8 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   nothing. If the buyer paid in the last second, the order is placed. Without
   an answer the payment stays `indeterminate` with its holds, and a later pass
   asks again (section 13). Twenty-four hours after the payment was due, the
-  holds go back also without an answer to its end, and money that comes later
-  is a staff item. A payment that the provider says is paid never ends this
+  holds go back also without an answer to its end, which is asked two times
+  or more, and money that comes later is a staff item. A payment that the provider says is paid never ends this
   way, and one that the provider does not show keeps its holds.
 - The state of a buyer's payment (Plan 98), which the payment frame reads:
   `GET …/checkouts/:checkoutId/payment` answers

@@ -23,7 +23,8 @@
 //    not answer the end of Ken's: a minute later it does, and only then the tin
 //    goes back. Lea paid, and one read is lost: a minute later the order is
 //    there. Mio pays in the last second, and the read after it is lost: the
-//    payment is no decline.
+//    payment is no decline. For Neo, KOMOJU is away for a day and then loses
+//    one more answer: the end of the voucher is still asked again.
 import { expect, it } from "vitest";
 
 import {
@@ -281,7 +282,7 @@ it(
       // 8. Ken, Lea and Mio. Emi's voucher ended before.
       cafe.advance(4 * DAY);
       await backend.runDueWork();
-      for (const fault of ["end", "read", "paid"] as const) {
+      for (const fault of ["end", "read", "paid", "away"] as const) {
         const tins = await available(cafe);
         const orders = (await sales(cafe)).orders.length;
         const buyer = await buyerCheckout(
@@ -294,6 +295,18 @@ it(
         const due = await untilDue(cafe, () => backend.runDueWork());
         expect(komoju.payment(reference).status).toBe("authorized");
         switch (fault) {
+          case "away": {
+            const since = Date.parse(cafe.now());
+            komoju.down = true;
+            while (Date.parse(cafe.now()) - since < DAY)
+              cafe.advance(
+                Date.parse(String(await backend.runDueWork())) -
+                  Date.parse(cafe.now()),
+              );
+            komoju.down = false;
+            komoju.loseCancels = 1;
+            break;
+          }
           case "end":
             komoju.loseCancels = 1;
             break;
@@ -315,7 +328,7 @@ it(
         expect(Date.parse(String(next)) - Date.parse(cafe.now())).toBe(MINUTE);
         cafe.advance(MINUTE);
         await backend.runDueWork();
-        const isPaid = fault !== "end";
+        const isPaid = fault === "read" || fault === "paid";
         expect(komoju.payment(reference).status).toBe(
           isPaid ? "captured" : "cancelled",
         );

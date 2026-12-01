@@ -682,16 +682,21 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
           }
           const now = this.options.now();
           const waited = Date.parse(now) - Date.parse(dueSince);
+          // The first end without an answer is asked again, also when the
+          // reads before it had none for long.
+          const isFirst =
+            paymentAttempt.lifecycle.state !== "indeterminate" ||
+            paymentAttempt.lifecycle.reasonCode !== END_UNANSWERED;
           // The provider has the money of a paid payment, so it never ends as
           // a decline.
           if (
             ended === "paid" ||
-            (ended === "unavailable" && waited < END_ABANDONED_MS)
+            (ended === "unavailable" && (isFirst || waited < END_ABANDONED_MS))
           )
             outcome = {
               kind: "indeterminate",
-              reasonCode: "payment_end_unanswered",
-              reconcileAfter: dueRetryAt(dueSince, now),
+              reasonCode: END_UNANSWERED,
+              reconcileAfter: dueRetryAt(isFirst ? now : dueSince, now),
             };
           ({ merchant, checkout, paymentAttempt } = read());
           if (
@@ -900,6 +905,9 @@ type OnlineSettlement =
         Readonly<{ kind: "captured" }>
       >;
     }>;
+
+/** The reason of a due payment whose end got no answer. */
+const END_UNANSWERED = "payment_end_unanswered";
 
 /** The payments that one alarm pass settles; the rest wait for the next. */
 const DUE_PAYMENTS_PER_PASS = 20;
