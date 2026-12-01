@@ -152,6 +152,7 @@ export default defineConfig({
     sequence: { setupFiles: "list", sequencer: ShardByTime },
     fileParallelism: false,
     retry: 0,
+    onUnhandledError: isNotLateModuleLoad,
     testTimeout: 30_000,
     hookTimeout: 30_000,
     deps: {
@@ -167,6 +168,20 @@ export default defineConfig({
     },
   },
 });
+
+/**
+ * False for the one error that Vitest reports when a call that arrives after
+ * the last test of a file loads a module while the environment closes. The
+ * file's assertions are over by then, and Edge shard 3 ended red on it in
+ * about half of its runs with every test passed (run 46692035601). Every other
+ * unhandled error still fails the run.
+ */
+function isNotLateModuleLoad(error: { name?: string; message?: string }) {
+  return !(
+    error.name === "EnvironmentTeardownError" &&
+    error.message?.endsWith('Closing rpc while "resolve" was pending') === true
+  );
+}
 
 /** The cells of the fixture profile, each bound to a regional database. */
 function regionalFixtureCells(): readonly Record<string, unknown>[] {
