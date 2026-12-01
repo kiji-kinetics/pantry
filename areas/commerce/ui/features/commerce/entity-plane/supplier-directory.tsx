@@ -2,14 +2,14 @@ import React from "react";
 import type {
   CommerceEntity,
   CommerceListEntry,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   REPLENISHMENT_QUEUE_LIST_ID,
   REPLENISHMENT_QUEUE_VIEW_ID,
   SUPPLIER_DIRECTORY_LIST_ID,
-} from "@purin-labs/commerce-client";
-import { StatusChip } from "@purin-labs/ui/page-components";
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
+} from "@kiji-kinetics/commerce-client";
+import { StatusChip } from "@kiji-kinetics/ui/page-components";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import { renderCommerceFact, type CommerceBoardListFact } from "./board-list";
 import { commerceBoardFactText, listAttributeDefinition } from "./board-rows";
 import {
@@ -25,7 +25,7 @@ import {
   type CommerceCollectionSelection,
   type CommerceGraphFetch,
   type CommercePublishedResourceMetadata,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { purchaseRequestRowSummary } from "./purchasing-controls";
 import {
   COMMERCE_VALUE_ABSENT,

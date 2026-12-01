@@ -1,5 +1,6 @@
 import React from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
+import { Check } from "lucide-react";
 import { GlideHighlight } from "./glide-highlight";
 import "./action-menu.css";
 
@@ -17,7 +18,14 @@ export type ActionMenuItem = {
 export type ActionMenuSection = {
   readonly id: string;
   readonly label?: string;
+  /**
+   * A section of choices: each item is one choice, its `id` the value. The
+   * chosen item has a check, and a screen reader hears a radio item.
+   */
+  readonly choice?: string;
   readonly items: readonly ActionMenuItem[];
+  /** A quiet line under the items, such as the keys of the menu. */
+  readonly note?: React.ReactNode;
 };
 type ActionMenuProps = {
   readonly className?: string;
@@ -28,6 +36,8 @@ type ActionMenuProps = {
   readonly sections: readonly ActionMenuSection[];
   readonly side?: "top" | "right" | "bottom" | "left";
   readonly align?: "start" | "center" | "end";
+  /** Runs when the menu opens or closes. */
+  readonly onOpenChange?: (open: boolean) => void;
 };
 
 /**
@@ -43,7 +53,7 @@ export function ActionMenu(props: ActionMenuProps): React.ReactNode {
     [],
   );
   return (
-    <Menu.Root>
+    <Menu.Root onOpenChange={props.onOpenChange}>
       <Menu.Trigger asChild ref={trigger}>
         {props.trigger}
       </Menu.Trigger>
@@ -53,7 +63,7 @@ export function ActionMenu(props: ActionMenuProps): React.ReactNode {
           aria-label={props.label}
           side={props.side ?? "bottom"}
           align={props.align ?? "start"}
-          sideOffset={6}
+          sideOffset={props.side === "top" ? 8 : 6}
           collisionPadding={12}
         >
           <GlideHighlight target="[data-highlighted]" />
@@ -72,13 +82,47 @@ function findMenuContainer(
 }
 
 function renderSection(section: ActionMenuSection): React.ReactNode {
+  const choices = section.choice !== undefined;
   return (
-    <Menu.Group key={section.id} className="action-menu-section">
+    <Menu.Group
+      key={section.id}
+      className="action-menu-section"
+      data-choices={choices ? "" : undefined}
+    >
       {section.label === undefined ? null : (
         <Menu.Label className="action-menu-heading">{section.label}</Menu.Label>
       )}
-      <div className="action-menu-items">{section.items.map(renderItem)}</div>
+      {choices ? (
+        <Menu.RadioGroup className="action-menu-items" value={section.choice}>
+          {section.items.map(renderChoice)}
+        </Menu.RadioGroup>
+      ) : (
+        <div className="action-menu-items">{section.items.map(renderItem)}</div>
+      )}
+      {section.note === undefined ? null : (
+        <p className="action-menu-note">{section.note}</p>
+      )}
     </Menu.Group>
+  );
+}
+
+function renderChoice(item: ActionMenuItem): React.ReactNode {
+  return (
+    <Menu.RadioItem
+      key={item.id}
+      value={item.id}
+      className="action-menu-item"
+      data-tone={item.tone ?? "neutral"}
+      disabled={item.disabled ?? false}
+      onSelect={item.onSelect}
+    >
+      <span className="action-menu-check" aria-hidden="true">
+        <Menu.ItemIndicator>
+          <Check size={16} />
+        </Menu.ItemIndicator>
+      </span>
+      {itemBody(item)}
+    </Menu.RadioItem>
   );
 }
 
@@ -91,6 +135,15 @@ function renderItem(item: ActionMenuItem): React.ReactNode {
       disabled={item.disabled ?? false}
       onSelect={item.onSelect}
     >
+      {itemBody(item)}
+    </Menu.Item>
+  );
+}
+
+/** The icon, the label, the description and the shortcut of an item. */
+function itemBody(item: ActionMenuItem): React.ReactNode {
+  return (
+    <>
       {item.icon === undefined ? null : (
         <span className="action-menu-icon" aria-hidden="true">
           {item.icon}
@@ -103,6 +156,6 @@ function renderItem(item: ActionMenuItem): React.ReactNode {
         )}
       </span>
       {item.shortcut === undefined ? null : <kbd>{item.shortcut}</kbd>}
-    </Menu.Item>
+    </>
   );
 }

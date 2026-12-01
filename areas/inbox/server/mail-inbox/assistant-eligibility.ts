@@ -1,15 +1,15 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { OrganisationModelRoute } from "@purin-labs/agent/models/route";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { OrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
 import {
   digestModelRoute,
   resolveOrganisationModelRoute,
-} from "@purin-labs/agent/models/route";
-import type { Env } from "@purin-labs/kernel/env";
-import type { MailAssistantStatus } from "@purin-labs/control-api";
+} from "@kiji-kinetics/agent/models/route";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { MailAssistantStatus } from "@kiji-kinetics/control-api";
 import type { MailOrganizationActorInput } from "./commands";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type MailAssistantAuthority = Readonly<{
   modelRoute: OrganisationModelRoute;

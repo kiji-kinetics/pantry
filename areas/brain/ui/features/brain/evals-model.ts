@@ -12,10 +12,10 @@ import {
   type EvalTaskResult,
   type EvalUnavailableReason,
   type EvalView,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 
 /** The revision runs try, when a person accepted one that still stands. */
 export function acceptedEval(view: EvalView): EvalRevisionView | null {
@@ -113,7 +113,7 @@ export const EVAL_ROUTES: readonly EvalRoute[] = [
 export function routeLabel(route: EvalRoute): string {
   switch (route) {
     case "pantry_platform":
-      return "Purin AI";
+      return "Kiji AI";
     case "claude_oauth":
       return "Claude OAuth";
     case "codex_subscription":
@@ -184,7 +184,7 @@ export function taskNote(task: EvalTaskResult | null): string | null {
     case "failed":
       return "The turn stopped with an error before it gave a result. This is not a fail.";
     case "indeterminate":
-      return "The turn was interrupted and its result is not known. Purin Pantry does not run it again in the same run.";
+      return "The turn was interrupted and its result is not known. Kiji Pantry does not run it again in the same run.";
     case "cancelled":
       return "The run was cancelled before this scenario started.";
     default:

@@ -1,13 +1,13 @@
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
-import type { OrganisationMember } from "@purin-labs/tenancy/data/control-plane";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import type { OrganisationMember } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   createCurrentSourceFlowLabel,
   decideContextAdmission,
   digestCanonical,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/authority/policy/index";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { liveDeviceMember } from "./session-support";
 
 /**

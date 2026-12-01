@@ -1,16 +1,16 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   parseChannelId,
   parseConnectorId,
   parseIntegrationAccountId,
   parseWorkspaceId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   OperationsDestination,
   OperationsDestinationError,
-} from "@purin-labs/tenancy/data/operations-destination";
+} from "@kiji-kinetics/tenancy/data/operations-destination";
 
 /**
  * The Organisation's operations channel in Slack, from the setup's

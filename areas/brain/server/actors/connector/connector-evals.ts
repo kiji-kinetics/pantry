@@ -1,5 +1,5 @@
-import type { ConnectorModuleHost } from "@purin-labs/conversation/actors/connector/channel-adapter";
-import type { ConnectorIdentity } from "@purin-labs/contracts";
+import type { ConnectorModuleHost } from "@kiji-kinetics/conversation/actors/connector/channel-adapter";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
 import {
   admitEvalRun,
   cancelEvalRun,
@@ -20,16 +20,16 @@ import type {
   ClaimedEvalTask,
   EvalTaskEnd,
   EvalTaskServices,
-} from "@purin-labs/area-brain-contract/server/evals/eval-task";
-import type { ConnectorEvalWork } from "@purin-labs/area-brain-contract/server/evals/connector-eval-store";
+} from "@kiji-kinetics/area-brain-contract/server/evals/eval-task";
+import type { ConnectorEvalWork } from "@kiji-kinetics/area-brain-contract/server/evals/connector-eval-store";
 import { publishEvalRunResult, readEvalRunFixture } from "../../evals/access";
 import { createEvalTurnMemoryReader } from "../../memory/access";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { invalid } from "@purin-labs/conversation/actors/connector/support";
-import { type ConnectorResult } from "@purin-labs/conversation/actors/connector/types";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { invalid } from "@kiji-kinetics/conversation/actors/connector/support";
+import { type ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 
 /** The parts of an eval run that the agent turn of a task uses. */
 const EVAL_TASK_SERVICES: EvalTaskServices = {

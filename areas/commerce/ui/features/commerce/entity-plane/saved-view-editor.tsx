@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   COMMERCE_TABLE_DENSITIES,
   renderCommerceSelectParts,
@@ -11,16 +11,16 @@ import type {
   CommerceTableDensity,
   CommerceViewPresentation,
   ListEntryAttributeDefinition,
-} from "@purin-labs/commerce-contracts";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-required-prompt";
-import { Notice } from "@purin-labs/ui/page-components";
-import { publishCommerceSavedViewPresentation } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
+import { Notice } from "@kiji-kinetics/ui/page-components";
+import { publishCommerceSavedViewPresentation } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   CommerceSavedViewEditEvidence,
   CommerceSavedViewEditIntent,

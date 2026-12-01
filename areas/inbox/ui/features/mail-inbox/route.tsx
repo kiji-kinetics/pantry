@@ -5,8 +5,8 @@ import type { MailDraftDecision } from "./conversation";
 import { formatListDate, formatMailDate, senderParts } from "./thread";
 import React from "react";
 import { toast } from "sonner";
-import { assertNever } from "@purin-labs/std";
-import { forgetWithControlReads } from "@purin-labs/control/portal/control-client";
+import { assertNever } from "@kiji-kinetics/std";
+import { forgetWithControlReads } from "@kiji-kinetics/control/portal/control-client";
 import { mailRuleLabel } from "./rule-label";
 import type {
   MailInboxAccount,
@@ -15,7 +15,7 @@ import type {
   MailInboxThreadMessage,
   MailClassifiedFilter,
   MailDecision,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { MailOrganizationPanel } from "./organization";
 import {
   mailProcessingView,
@@ -25,7 +25,7 @@ import {
 import { MailProcessingMenu } from "./processing-menu";
 import { formatMailCheckTime, MailStatusMenu } from "./status-menu";
 import { MailboxTurnOnSheet } from "./turn-on-sheet";
-import type { MailOrganizationView } from "@purin-labs/control-api";
+import type { MailOrganizationView } from "@kiji-kinetics/control-api";
 import {
   checkMailAgent,
   readInbox,
@@ -35,11 +35,12 @@ import {
   type InboxWhatsAppSource,
   type MailboxCheck,
 } from "./api";
-import type { MailAgentState } from "@purin-labs/control-api/portal/mail-agent";
+import type { MailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
 import { InboxAgentSheet } from "./agent-sheet";
 import { WhatsAppConversation } from "./whatsapp-conversation";
-import { PermissionRequiredPrompt } from "@purin-labs/area-organisation-contract/ui/features/access/permission-required-prompt";
-import { Select } from "@purin-labs/ui/select";
+import { PermissionRequiredPrompt } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
+import { Select } from "@kiji-kinetics/ui/select";
+import { Button, ButtonLink, EmptyState } from "@kiji-kinetics/ui/index";
 import {
   formatWaited,
   handledMailDrafts,
@@ -53,14 +54,14 @@ import {
   waitingMailDrafts,
   type MailDraftItem,
 } from "./agent";
-import { emailReplyIsOpenable } from "@purin-labs/area-inbox-contract/ui/pages/agent-mailbox";
-import type { EmailReplyQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
+import { emailReplyIsOpenable } from "@kiji-kinetics/area-inbox-contract/ui/pages/agent-mailbox";
+import type { EmailReplyQueueItem } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import {
   whatsappConversationTab,
   type InboxTab,
   type InboxUnansweredThread,
   type InboxWhatsAppConversation,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   Bot,
   Check,
@@ -1118,7 +1119,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
   };
 
   private assistantRule = (
-    rule: import("@purin-labs/control-api").MailRule,
+    rule: import("@kiji-kinetics/control-api").MailRule,
   ): void => {
     this.organizationPanel.current?.reviewSuggestedRule(rule);
   };
@@ -1242,7 +1243,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
     }
   };
   private renderCorrection = (
-    result: import("@purin-labs/control-api").MailClassification,
+    result: import("@kiji-kinetics/control-api").MailClassification,
   ): React.ReactNode => {
     if (this.state.thread.kind !== "ready") return null;
     let subject: string | null = null;
@@ -1330,7 +1331,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
     );
   }
   private renderCategoryFilter = (
-    rule: import("@purin-labs/control-api").MailRule,
+    rule: import("@kiji-kinetics/control-api").MailRule,
   ): React.ReactNode => {
     if (rule.kind !== "categorize") return null;
     return (
@@ -1448,30 +1449,36 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
   private renderInbox(): React.ReactNode {
     const { accounts, accountId, thread } = this.state;
     if (accounts.kind === "loading")
-      return <p role="status">Loading mailboxes…</p>;
+      return (
+        <p role="status" className="mail-inbox-loading">
+          Loading mailboxes…
+        </p>
+      );
     if (accounts.kind === "failed")
       return (
         <section className="mail-inbox mail-inbox-empty">
+          <h1>Inbox</h1>
           <p role="alert">{accounts.message}</p>
-          <button type="button" onClick={this.loadAccounts}>
-            Try again
-          </button>
+          <Button onClick={this.loadAccounts}>Try again</Button>
         </section>
       );
     if (accounts.value.length === 0 && this.state.whatsapp.kind !== "read")
       return (
         <section className="mail-inbox mail-inbox-empty">
           <h1>Inbox</h1>
-          <div className="mail-inbox-connect">
-            <h2>Connect your mailbox</h2>
-            <p>
-              Connect a Gmail mailbox that Purin Pantry may read. Send-only
-              accounts stay available for operational email.
-            </p>
-            <a href={`${this.props.integrationsPath}?integration=gmail`}>
-              Connect Gmail
-            </a>
-          </div>
+          <EmptyState
+            title="Connect your mailbox"
+            description="Connect a Gmail mailbox that Kiji Pantry may read. Send-only accounts stay available for operational email."
+            icon={<Mails size={20} aria-hidden="true" />}
+            actions={
+              <ButtonLink
+                variant="primary"
+                to={`${this.props.integrationsPath}?integration=gmail`}
+              >
+                Connect Gmail
+              </ButtonLink>
+            }
+          />
         </section>
       );
     const items = this.needsItems();
@@ -2020,7 +2027,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
             {loading
               ? "Loading messages…"
               : shown?.kind === "ready"
-                ? `${shown.value.messages.length} ${shown.value.messages.length === 1 ? "message" : "messages"} ${scope === "spam" ? "in Spam " : ""}on this page`
+                ? `${shown.value.messages.length} ${shown.value.messages.length === 1 ? "message" : "messages"} on this page`
                 : null}
           </div>
           {shown?.kind === "ready" ? (
@@ -2050,12 +2057,11 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         {shown?.kind === "failed" ? (
           <div className="mail-inbox-empty-state">
             <p role="alert">{shown.message}</p>
-            <button
-              type="button"
+            <Button
               onClick={scope === "spam" ? this.firstSpamPage : this.firstPage}
             >
               Try again
-            </button>
+            </Button>
           </div>
         ) : null}
         {loading ? null : scope === "spam" ? (
@@ -2065,14 +2071,15 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
           )
         ) : page.kind === "ready" ? (
           page.value.messages.length === 0 ? (
-            <div className="mail-inbox-empty-state">
-              <h3>No messages match this view</h3>
-              <p className="mail-inbox-note">
-                {page.value.nextCursor === null
+            <EmptyState
+              className="mail-inbox-empty-state"
+              title="No messages match this view"
+              description={
+                page.value.nextCursor === null
                   ? "Try another search or another view."
-                  : "No available messages on this page. Continue to the next page."}
-              </p>
-            </div>
+                  : "No available messages on this page. Continue to the next page."
+              }
+            />
           ) : (
             <ul className="mail-inbox-messages" aria-label="Email messages">
               {page.value.messages.map(this.renderMessage.bind(this, drafts))}
@@ -2335,9 +2342,8 @@ function MailboxReconnect(
   return (
     <div className="mail-agent-strip" data-tone="danger">
       <p role="alert">
-        Google refused the Gmail sign-in for {props.address}. Purin Pantry
-        cannot read this mailbox until it is connected again. Your mail stays in
-        Gmail.
+        Google refused the Gmail sign-in for {props.address}. Kiji Pantry cannot
+        read this mailbox until it is connected again. Your mail stays in Gmail.
       </p>
       {props.canManage ? (
         <a href={`${props.integrationsPath}?integration=gmail`}>
@@ -2493,14 +2499,15 @@ function renderSpam(spam: Load<Page> | null, address: string): React.ReactNode {
         spam”: the agent then answers it, if it arrived in the last 3 days.
       </p>
       {spam.value.messages.length === 0 ? (
-        <div className="mail-inbox-empty-state">
-          <h3>No spam</h3>
-          <p className="mail-inbox-note">
-            {spam.value.nextCursor === null
+        <EmptyState
+          className="mail-inbox-empty-state"
+          title="No spam"
+          description={
+            spam.value.nextCursor === null
               ? "Gmail holds no spam for this mailbox."
-              : "No spam on this page. Continue to the next page."}
-          </p>
-        </div>
+              : "No spam on this page. Continue to the next page."
+          }
+        />
       ) : (
         <ul className="mail-inbox-messages" aria-label="Spam messages">
           {spam.value.messages.map(renderSpamMessage.bind(null, address))}
@@ -2573,7 +2580,7 @@ function messageForError(error: unknown): string {
 
 function classifiesOneOf(
   messages: readonly MailInboxThreadMessage[],
-  result: import("@purin-labs/control-api").MailClassification,
+  result: import("@kiji-kinetics/control-api").MailClassification,
 ): boolean {
   for (const message of messages)
     if (message.messageId === result.messageId) return true;

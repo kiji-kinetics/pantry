@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { createCommerceDeliveryQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { parseIngressQueueMessage } from "@purin-labs/surface-webhooks/server/ingress-queue";
-import { slackConversationAuthorityKind } from "@purin-labs/surface-slack/server/case-command-message";
+import { createCommerceDeliveryQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { parseIngressQueueMessage } from "@kiji-kinetics/surface-webhooks/server/ingress-queue";
+import { slackConversationAuthorityKind } from "@kiji-kinetics/surface-slack/server/case-command-message";
 import {
   parseIntegrationAccountId,
   parseRequestId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 describe("ingress queue boundary", function ingressQueueSuite() {
   it("classifies only canonical Slack direct and shared channel prefixes", function classifiesSlackChannels() {

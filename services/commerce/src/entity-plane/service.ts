@@ -8,7 +8,7 @@ import type {
   CommerceQueryPlan,
   CommerceSnapshotRevision,
   OrganisationId,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseListEntryReadRequest,
   type CommerceListEntryReadResult,
@@ -30,7 +30,7 @@ import {
   type CommercePurchasingPresetPublishResponse,
   type CommercePurchasingReconcileRequest,
   type CommercePurchasingReconcileResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 import type { CommerceSigner } from "../commerce-authority/contracts.ts";
 import {
@@ -91,7 +91,7 @@ import { CommerceLists } from "./commerce-lists.ts";
 import { SavedViewMutations } from "./saved-view-mutations.ts";
 import { readEntityPlaneChanges } from "./entity-plane-changes.ts";
 import { EntityPlanePlannedReads } from "./planned-reads.ts";
-import { errorMessage, sameJson, sha256Hex } from "@purin-labs/std";
+import { errorMessage, sameJson, sha256Hex } from "@kiji-kinetics/std";
 
 type EntityPlaneServiceOptions = Readonly<{
   database: CommerceDatabase;
@@ -759,7 +759,7 @@ export class EntityPlaneService {
 
   listRelationshipDefinitions(
     merchantId: string,
-  ): readonly import("@purin-labs/commerce-contracts").RelationshipDefinition[] {
+  ): readonly import("@kiji-kinetics/commerce-contracts").RelationshipDefinition[] {
     return listRelationshipDefinitions(this.#database, merchantId);
   }
 }

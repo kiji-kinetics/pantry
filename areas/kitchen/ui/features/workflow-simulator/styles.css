@@ -91,6 +91,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The name of the shift and its arrow: the workflow picker. */
+.workflow-title-picker {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.workflow-title-picker :is(h1, h2) {
+  cursor: pointer;
+}
+/* The name takes focus after a workflow opens; it is no control, so it
+   shows no ring. */
+.workflow-title-picker :is(h1, h2):focus {
+  outline: none;
+}
+:is(.workflow-topbar, .production-topbar) .workflow-title-picker .workflow-title-arrow {
+  min-height: 28px;
+  padding: 4px;
+  color: var(--ink-2);
+}
 .workflow-topbar span {
   font-size: 12px;
   color: var(--ink-2);
@@ -236,7 +255,7 @@
   width: min(360px, calc(100% - 24px));
 }
 #workflow-dock-workflow.workflow-dock-left {
-  width: min(460px, calc(100% - 24px));
+  width: min(440px, calc(100% - 24px));
   padding: 10px 14px;
 }
 .workflow-dock-right {
@@ -352,7 +371,7 @@
   border-radius: 8px;
 }
 .workflow-comparison {
-  width: min(400px, calc(100% - 24px));
+  width: min(440px, calc(100% - 24px));
   height: auto;
 }
 .workflow-comparison-result {
@@ -483,7 +502,7 @@
   margin: 0;
 }
 .workflow-pin-baseline {
-  width: 100%;
+  justify-self: start;
   min-height: 32px !important;
   margin-block-start: 8px;
   font-size: 12.5px;
@@ -764,12 +783,15 @@
 /* A min-width, not a flex-basis, reserves the clock's space: intrinsic
    sizing honours it, so the bar is measured as wide as it lays out. */
 .workflow-playback-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   flex: 1 1 auto;
-  min-width: 160px;
+  min-width: 232px;
 }
 .workflow-playback-clock output {
-  font-size: 20px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -778,7 +800,8 @@
   color: var(--ink-2);
   font-size: 12px;
   line-height: 1.4;
-  max-width: 32ch;
+  max-width: 24ch;
+  padding-block-start: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -795,8 +818,8 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 8px 10px;
+  min-height: 34px;
+  padding: 6px 10px;
   border-radius: 10px;
   border: 0;
   background: transparent;
@@ -1351,7 +1374,7 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   margin-block: 14px 0;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--hairline, var(--border));
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--paper);
   list-style: none;
@@ -1361,7 +1384,7 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   counter-increment: workflow-step;
 }
 .workflow-step-list > li + li {
-  border-top: 1px solid var(--hairline, var(--border));
+  border-top: 1px solid var(--border);
 }
 .workflow-simulator .workflow-step {
   display: grid;
@@ -1472,16 +1495,22 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   pointer-events: none;
 }
 .workflow-scene-label {
-  padding: 3px 7px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
-  color: var(--ink);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 14%, transparent);
+  box-sizing: border-box;
+  padding: 3px 9px;
+  /* Every label is an ink chip: black on the light theme, white on dark. */
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 4px 14px -6px color-mix(in srgb, #000 40%, transparent);
   font-size: 11px;
+  font-weight: 500;
   line-height: 1.35;
   white-space: pre;
   text-align: center;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 .workflow-scene-label[data-kind] {
   display: flex;
@@ -1490,14 +1519,17 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   gap: 1px;
   white-space: nowrap;
 }
-.workflow-scene-label:is([data-kind="batch"], [data-kind="worker"]) {
-  padding: 2px 7px;
-  border-radius: 999px;
+/* A label with a detail line is a small card, read left to right. */
+.workflow-scene-label[data-kind]:has(.workflow-scene-label-line) {
+  align-items: flex-start;
+  padding: 5px 10px 6px;
+  border-radius: 10px;
+  text-align: left;
 }
 .workflow-scene-label-title {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-weight: 600;
 }
 .workflow-scene-label-badge {
@@ -1505,52 +1537,74 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   place-items: center;
   min-width: 15px;
   height: 15px;
+  margin-left: -4px;
   padding-inline: 3px;
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--ink-2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 18%, transparent);
+  color: var(--paper);
   font-size: 10px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .workflow-scene-label-status {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  background: color-mix(in srgb, var(--paper) 40%, transparent);
+}
+.workflow-scene-label-status[data-state="idle"] {
+  display: none;
 }
 .workflow-scene-label-status[data-state="running"] {
-  background: var(--ok-text);
+  /* Mid tones, so that a dot reads on a black chip and on a white one. */
+  background: oklch(0.7 0.15 150);
 }
 .workflow-scene-label-status[data-state="ready"] {
-  background: var(--warn-text);
+  background: oklch(0.78 0.15 75);
 }
 .workflow-scene-label-status[data-state="fault"] {
-  background: var(--danger-text);
+  background: oklch(0.64 0.2 27);
 }
 .workflow-scene-label-swatch {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+}
+.workflow-scene-label-swatch + .workflow-scene-label-swatch {
+  margin-left: 2px;
 }
 .workflow-scene-label-swatch::before {
   content: "";
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--swatch);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
 }
 .workflow-scene-label-line {
-  color: var(--ink-2);
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
   font-weight: 400;
 }
-.workflow-scene-label[data-hovered="true"] {
-  border-color: var(--ink-2);
+.workflow-scene-label:is(
+  [data-kind="station"],
+  [data-kind="batch"],
+  [data-kind="worker"]
+) {
+  pointer-events: auto;
+  cursor: pointer;
 }
-/* One selection colour across labels, the 3D outline and the floor plan. */
+.workflow-scene-label:is([data-hovered="true"], :hover) {
+  background: color-mix(in srgb, var(--ink) 86%, var(--paper));
+}
+/* The selection colour rings the selected label and, thinner, the labels
+   that belong to it, such as the station of a selected batch. */
+.workflow-scene-label[data-related="true"] {
+  border-color: var(--spatial-selected, var(--pantry-accent));
+}
 .workflow-scene-label[data-selected="true"] {
-  border-color: transparent;
-  outline: 2px solid var(--spatial-selected, #2563eb);
+  border-color: var(--spatial-selected, var(--pantry-accent));
+  box-shadow:
+    0 0 0 1px var(--spatial-selected, var(--pantry-accent)),
+    0 4px 14px -6px color-mix(in srgb, #000 40%, transparent);
 }
 /* A label moved off its anchor keeps a short leader back to it. */
 .workflow-scene-label[data-leader="true"]::before,
@@ -1558,7 +1612,8 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   content: "";
   position: absolute;
   pointer-events: none;
-  background: var(--ink-2);
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+  z-index: -1;
 }
 .workflow-scene-label[data-leader="true"]::before {
   left: var(--leader-x);
@@ -1574,6 +1629,12 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   width: 4px;
   height: 4px;
   border-radius: 50%;
+}
+/* A part of the Details panel has a small heading, under the panel title. */
+.workflow-inspector section > h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
 }
 .workflow-wait-links {
   display: grid;

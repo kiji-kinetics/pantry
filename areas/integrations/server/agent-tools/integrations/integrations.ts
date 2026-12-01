@@ -1,12 +1,12 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import {
   parseAirtableReadArgs,
   parseAirtableWriteArgs,
 } from "../../actors/airtable-tool-input";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { isRecord } from "@purin-labs/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { isRecord } from "@kiji-kinetics/std";
 import type { HarnessIntegrationListRequest } from "./services";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineIntegrationTool } from "./services";
 
 export const airtableApiRead = defineIntegrationTool({

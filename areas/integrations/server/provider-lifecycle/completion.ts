@@ -1,9 +1,9 @@
 import {
   OrganisationExecutionScope,
   dispatchWithOrganisationPlacement,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { hashOpaqueSecret } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { hashOpaqueSecret } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   beginProviderProvisioning,
   consumeProviderAuthorizationState,
@@ -11,23 +11,23 @@ import {
   providerAttemptWire,
   type ProviderAuthorizationContext,
   type ProviderFailureEvidence,
-} from "@purin-labs/connections/data/provider-attempt";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/provider-attempt";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   completeProviderConnection,
   parseProviderStartContext,
 } from "../provider-adapters/catalogue";
-import { parseActiveIntegrationProvider } from "@purin-labs/connections/data/integration-provider-directory";
-import type { ProviderStartContext } from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import type { Result } from "@purin-labs/kernel/result";
+import { parseActiveIntegrationProvider } from "@kiji-kinetics/connections/data/integration-provider-directory";
+import type { ProviderStartContext } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CompleteProviderInput,
   OnboardingProvider,
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
-import { assertNever, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 
 export async function completeProviderOAuth(input: {
   readonly env: Env;

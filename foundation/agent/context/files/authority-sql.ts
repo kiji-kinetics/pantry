@@ -1,4 +1,4 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { FileProjectionCommand } from "./domain";
 
 export function fileExecutionFence(

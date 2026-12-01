@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   areCostUnitsCompatible,
   convertCostQuantity,
@@ -17,11 +17,11 @@ import {
   type SupplyCostWrite,
   type SupplyLotCost,
   type SupplyLotInvoiceCost,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   selectInventoryConsumptionPlan,
   type ProductPhotos,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceGraphQuery,
   parseCommerceSnapshotRevision,
@@ -30,7 +30,7 @@ import {
   type CommerceAdminClient,
   type CommerceEntityPlaneClient,
   type CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { readHandBakeYields } from "./bakes/hand-records";
 import {
   emptyOrganisationCostPlan,
@@ -40,12 +40,12 @@ import {
 import {
   readReplenishmentSupplierPayables,
   type ReplenishmentPayableSummary,
-} from "@purin-labs/area-commerce-contract/server/supplier-payables";
-import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
+} from "@kiji-kinetics/area-commerce-contract/server/supplier-payables";
+import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import {
   readShopProductPhotos,
   saleOffers,
-} from "@purin-labs/area-kitchen-contract/server/inventory-overview";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 
 const WINDOW_DAYS = 30;
 const DAY_MS = 86_400_000;
@@ -578,7 +578,7 @@ async function loadSupplyCostRawEntries(
   | Readonly<{ ok: false }>
 > {
   const entries: RawListEntry[] = [];
-  let cursor: import("@purin-labs/commerce-contracts").CommerceCursor | null = null;
+  let cursor: import("@kiji-kinetics/commerce-contracts").CommerceCursor | null = null;
   for (let page = 0; page < 20; page += 1) {
     const query = parseCommerceGraphQuery({
       kind: "commerce_list_page",

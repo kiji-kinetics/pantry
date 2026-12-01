@@ -2,14 +2,14 @@ import { responsibilityScopeCommerce } from "./scope-commerce";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   isScheduleWeekday,
   isTimeOfDay,
   isValidTimeZone,
 } from "../../schedules/window";
-import { isRecord } from "@purin-labs/std";
-import type { AgentSkillRef, ScheduleSpec } from "@purin-labs/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import type { AgentSkillRef, ScheduleSpec } from "@kiji-kinetics/control-api";
 import type {
   AgentConfigurationProposal,
   AgentDefinition,

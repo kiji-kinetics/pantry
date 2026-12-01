@@ -2,7 +2,7 @@
 // as `nuki`, and a shop site serves it at `nuki.menu.<domain>`. A name
 // belongs to one storefront for good: a storefront that takes a new name
 // keeps its earlier ones, so a printed QR code never opens another shop.
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
 import { normalizedTextSchema } from "./fields.ts";
 import {

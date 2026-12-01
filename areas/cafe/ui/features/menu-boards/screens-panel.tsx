@@ -5,13 +5,13 @@ import {
   parseMenuScreenSummaries,
   type MenuBoardSummary,
   type MenuScreenSummary,
-} from "@purin-labs/cafe-control-api";
-import { isRecord } from "@purin-labs/std";
-import { DialogHeading, cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
-import { Select } from "@purin-labs/ui/select";
-import { Button } from "@purin-labs/ui/index";
-import { controlAnswer, controlRead, controlWrite } from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/cafe-control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
+import { Select } from "@kiji-kinetics/ui/select";
+import { Button } from "@kiji-kinetics/ui/index";
+import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import "./menu-boards.css";
 
 /**

@@ -1,17 +1,17 @@
-import { isNormalizedText, isPositiveInteger, isRecord } from "@purin-labs/std";
+import { isNormalizedText, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import {
   commerceCommandInput,
   type CommerceClientResult,
   type CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
-import type { Env } from "@purin-labs/kernel/env";
-import { controlError, controlJson, readJsonRecord } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/commerce-client";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { controlError, controlJson, readJsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   finishInventoryOperation,
   resolveInventoryAccess,
   resolveInventoryMutation,
   type InventoryControlMutation,
-} from "@purin-labs/area-kitchen-contract/server/inventory-control";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 
 export type ProductCatalogAction = "edit" | "status" | "delete";
 

@@ -2,11 +2,11 @@ import { runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import { deriveCodeModeLeaseBinding } from "@purin-labs/agent/actors/code-mode-execution-record";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { deriveCodeModeLeaseBinding } from "@kiji-kinetics/agent/actors/code-mode-execution-record";
 import { OrganisationDO } from "../../src/actors/organisation";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { newRequestId } from "@purin-labs/kernel/ids";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import {
   preparePortalChatJourney,
   assignmentStates,

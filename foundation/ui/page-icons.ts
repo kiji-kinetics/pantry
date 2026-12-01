@@ -23,11 +23,12 @@ import {
   Truck,
   Vault,
   Warehouse,
+  Webhook,
   type LucideIcon,
 } from "lucide-react";
 
 import type { WorkspaceDetailPage } from "./route";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * The icon of each page of `route.ts`, wherever the Portal names a page: the
@@ -86,6 +87,8 @@ export function workspaceNavigationIcon(page: WorkspaceDetailPage): LucideIcon {
       return Vault;
     case "api-keys":
       return KeySquare;
+    case "webhooks":
+      return Webhook;
     case "jev":
       return Sparkles;
     case "billing":

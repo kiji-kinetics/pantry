@@ -2,17 +2,17 @@ import type {
   DecidePendingDecision,
   PendingDecisionAnswer,
   PendingDecisionProof,
-} from "@purin-labs/control/worker/decide-pending-decision";
+} from "@kiji-kinetics/control/worker/decide-pending-decision";
 import {
   parseAgentPermissionDecision,
   type HeldOutputSummary,
   type HeldOutputView,
   type PendingHeldOutput,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { authenticatedConversationScope } from "@purin-labs/tenancy/organisation-access/access";
-import { resolveActiveCaseActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import { capabilityDefinitionById } from "@purin-labs/authority/authorization/capability-catalogue";
+import { authenticatedConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { resolveActiveCaseActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { capabilityDefinitionById } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { readChatControlAuthority } from "../../chat/information-flow";
 import {
   decideHeldOutputRequest,
@@ -21,24 +21,24 @@ import {
   listPendingHeldOutputRequests,
   readHeldOutputRequest,
   type HeldOutputRequest,
-} from "@purin-labs/authority/data/held-output-request";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseActiveCapabilityId } from "@purin-labs/authority/data/capability-policy";
-import { parseCaseId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/authority/data/held-output-request";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseActiveCapabilityId } from "@kiji-kinetics/authority/data/capability-policy";
+import { parseCaseId } from "@kiji-kinetics/kernel/ids";
 import { memberMaySee, type MemberViewer } from "../../chat/member-view";
-import { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
-import { policyLevel } from "@purin-labs/authority/policy/information-flow/labels";
-import { slackSurfaceParts } from "@purin-labs/authority/slack/surface-parts";
+import { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { policyLevel } from "@kiji-kinetics/authority/policy/information-flow/labels";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
   type OrganisationReader,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   readDiscoveredResourceLabel,
   readSessionConversationId,

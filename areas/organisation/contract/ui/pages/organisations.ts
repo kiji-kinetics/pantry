@@ -3,7 +3,7 @@ import type {
   OnboardingControlRole,
   OnboardingEnvironment,
   OrganisationOnboardingLifecycle,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 /** The logo calls of the Logos dialog. */
 export type LogoActions = Readonly<{

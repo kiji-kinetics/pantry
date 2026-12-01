@@ -1,13 +1,13 @@
 import type {
   ActionLedgerEntry,
   LedgerCanonicalAction,
-} from "@purin-labs/authority/actors/action-ledger";
-import type { Env } from "@purin-labs/kernel/env";
-import { definePort } from "@purin-labs/kernel/port";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { definePort } from "@kiji-kinetics/kernel/port";
 import type {
   CommerceActionPath,
   CommerceActionRequest,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 
 /** What a proposal knows about the record that it changes. */
 export type CommerceChangeFacts = Readonly<{

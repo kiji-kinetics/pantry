@@ -12,8 +12,8 @@ import type {
   PhysicsCyclePlan,
   PhysicsRackPlan,
   PhysicsRackSequence,
-} from "@purin-labs/bakery-model/bakery-physics";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 
 declare const input: WorkcellInput;
 declare const recording: PhysicsRecording;

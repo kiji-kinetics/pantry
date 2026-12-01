@@ -1,9 +1,9 @@
-import type { PhysicsSceneReplay } from "@purin-labs/production-simulation/recipes/bakery/physics-playback";
+import type { PhysicsSceneReplay } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import { createBakeryGrid } from "./bakery-grid";
 import {
   sceneLegAt,
   physicsLegAt,
-} from "@purin-labs/production-simulation/recipes/bakery/physics-playback";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import {
   PhysicsInspection,
   type PhysicsFrame,
@@ -19,18 +19,17 @@ import {
   loadWorkcellVisuals,
 } from "./physics-workcell-visuals";
 import { PhysicsModel, disposePhysicsObject } from "./physics-model";
-import type { WorkcellSelection } from "@purin-labs/production-simulation/simulator/selection";
+import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { RehearsalBakery } from "./rehearsal-bakery";
-import { floorPlanWorkspace } from "../floor-plan-workspace";
 import {
   setupBakeryLightingAndPost,
   type BakeryLightingRig,
 } from "./scene-lighting";
 import { sceneLabel, arrangeLabels } from "../scene-labels";
-import { robotCellPosition } from "@purin-labs/production-simulation/simulator/rehearsal-spatial";
+import { robotCellPosition } from "@kiji-kinetics/production-simulation/simulator/rehearsal-spatial";
 import { FloorPlan } from "./floor-plan";
-import { COLD_CELL } from "@purin-labs/production-simulation/recipes/bakery/workcell-instances";
+import { COLD_CELL } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import type { RecordedFitEvent } from "./floor-plan-geometry";
 
 // The Robot cell's instances, by their role in its two skills.
@@ -163,8 +162,7 @@ export class PhysicsScene {
       this.scene,
       this.camera,
       {
-        exteriorShadowPlaneY:
-          floorPlanWorkspace.getActivePlan() === "reference" ? -0.112 : -0.092,
+        exteriorShadowPlaneY: -0.092,
       },
     );
     this.lighting.setDarkTheme(
@@ -315,9 +313,7 @@ export class PhysicsScene {
   }
 
   private updateFloorPlan(): void {
-    this.lighting.setExteriorPlaneY(
-      floorPlanWorkspace.getActivePlan() === "reference" ? -0.112 : -0.092,
-    );
+    this.lighting.setExteriorPlaneY(-0.092);
     this.taskGuide.refreshAnchors();
     const selection = this.inspectedSelection;
     if (selection === null) this.highlight.visible = false;

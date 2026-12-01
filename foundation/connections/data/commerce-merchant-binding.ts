@@ -1,13 +1,13 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import { decodeBase64Url, encodeBase64Url } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import { decodeBase64Url, encodeBase64Url } from "@kiji-kinetics/std";
 
 declare const commerceBindingIdBrand: unique symbol;
 declare const commerceMerchantIdBrand: unique symbol;

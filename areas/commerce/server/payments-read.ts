@@ -1,4 +1,4 @@
-import type { PaymentStep } from "@purin-labs/control-api";
+import type { PaymentStep, WaitingPayment } from "@kiji-kinetics/control-api";
 
 /** A local month is at most 31 days and one hour. */
 const MAX_WINDOW_MS = 32 * 24 * 60 * 60 * 1000;
@@ -34,11 +34,17 @@ export type PaymentsToolRead = Readonly<{
   truncated: boolean;
   summary: PaymentsSummary;
   steps: readonly PaymentStep[];
+  /** The vouchers and bank transfers that wait for the buyer now. */
+  waiting: readonly WaitingPayment[];
 }>;
 
 /** The payments of a window as the Payments page shows them, with the counts. */
 export function presentPayments(
-  day: Readonly<{ truncated: boolean; steps: readonly PaymentStep[] }>,
+  day: Readonly<{
+    truncated: boolean;
+    steps: readonly PaymentStep[];
+    waiting?: readonly WaitingPayment[];
+  }>,
 ): PaymentsToolRead {
   const follows = new Map(
     day.steps.map((step) => [step.paymentAttemptId, step]),
@@ -80,5 +86,12 @@ export function presentPayments(
       })),
     },
     steps: day.steps,
+    waiting: (day.waiting ?? []).map((waiting) => ({
+      paymentAttemptId: waiting.paymentAttemptId,
+      method: waiting.method,
+      amount: waiting.amount,
+      payBy: waiting.payBy,
+      lines: waiting.lines,
+    })),
   };
 }

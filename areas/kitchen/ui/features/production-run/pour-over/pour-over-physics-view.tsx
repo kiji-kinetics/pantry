@@ -1,15 +1,15 @@
 import React from "react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   PourOverDeviation,
   PourOverSample,
-} from "@purin-labs/production-simulation/recipes/pour-over/sample";
+} from "@kiji-kinetics/production-simulation/recipes/pour-over/sample";
 import {
   PourOverScene,
   type PourOverCameraPreset,
   type PourOverSetup,
 } from "./pour-over-scene";
-import { physicsEvidenceVisible } from "@purin-labs/production-simulation/runs/physics-evidence";
+import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import "./pour-over.css";
 import { RecipeSampleStation } from "../shared/recipe-station";
 

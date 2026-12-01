@@ -1,6 +1,6 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { CaseAssignmentPin } from "../agent-operations";
 import { type RawCaseAssignmentPin, parseCaseAssignmentPinRow } from "./rows";
 import { encodeSkillRefs } from "./skills";

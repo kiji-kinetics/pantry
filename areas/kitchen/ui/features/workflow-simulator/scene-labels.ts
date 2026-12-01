@@ -11,6 +11,8 @@ type LabelContent = Readonly<{
   status: string | null;
   lines: readonly string[];
   selected: boolean;
+  /** Part of the selection, such as the station of a selected batch. */
+  related: boolean;
   hovered: boolean;
   /** Lower numbers keep their place when labels collide. */
   priority: number;
@@ -34,6 +36,13 @@ type Placement = Readonly<{
 
 const gap = 4;
 const rendered = new WeakMap<HTMLElement, string>();
+/** Whether a label shows its detail lines, to animate only the change. */
+const expanded = new WeakMap<HTMLElement, boolean>();
+/** The label grows and its lines arrive in one gesture, under 300 ms. */
+const growMs = 220,
+  lineMs = 180,
+  lineDelays = [50, 90, 115] as const,
+  ease = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 export function sceneLabel(text: string): CSS2DObject {
   const element = document.createElement("div");
@@ -51,6 +60,7 @@ export function setLabelContent(
   element.dataset.priority = String(content.priority);
   element.dataset.required = String(content.required);
   element.dataset.selected = String(content.selected);
+  element.dataset.related = String(content.related);
   element.dataset.hovered = String(content.hovered);
   const key = [
     content.badge,
@@ -61,6 +71,10 @@ export function setLabelContent(
   ].join("␟");
   if (rendered.get(element) === key) return;
   rendered.set(element, key);
+  const open = content.lines.length > 0;
+  const toggled = (expanded.get(element) ?? false) !== open;
+  expanded.set(element, open);
+  const before = toggled && element.isConnected ? sizeOf(element) : null;
   const title = document.createElement("span");
   title.className = "workflow-scene-label-title";
   if (content.badge !== null)
@@ -81,6 +95,54 @@ export function setLabelContent(
     title,
     ...content.lines.map(textSpan.bind(null, "workflow-scene-label-line")),
   );
+  if (before !== null) animateSize(element, before, open);
+}
+
+function sizeOf(element: HTMLElement): readonly [number, number] {
+  return [element.offsetWidth, element.offsetHeight];
+}
+
+/**
+ * The chip grows from its old size to the new one, and each detail line
+ * fades up a little after it. A close is one short shrink with no stagger.
+ * A new change cancels the one in flight, so a quick second click is safe.
+ */
+function animateSize(
+  element: HTMLElement,
+  [width, height]: readonly [number, number],
+  open: boolean,
+): void {
+  for (const animation of element.getAnimations({ subtree: true }))
+    animation.cancel();
+  const [toWidth, toHeight] = sizeOf(element);
+  if (width === 0 || (width === toWidth && height === toHeight)) return;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduced)
+    element.animate(
+      [
+        { width: `${width}px`, height: `${height}px`, overflow: "hidden" },
+        { width: `${toWidth}px`, height: `${toHeight}px`, overflow: "hidden" },
+      ],
+      { duration: open ? growMs : 150, easing: ease },
+    );
+  if (!open) return;
+  const lines = element.querySelectorAll(".workflow-scene-label-line");
+  lines.forEach((line, index) => {
+    line.animate(
+      reduced
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [
+            { opacity: 0, transform: "translateY(3px)" },
+            { opacity: 1, transform: "none" },
+          ],
+      {
+        duration: lineMs,
+        delay: reduced ? 0 : (lineDelays[index] ?? lineDelays.at(-1)),
+        easing: ease,
+        fill: "backwards",
+      },
+    );
+  });
 }
 
 /**

@@ -1,28 +1,28 @@
 import {
   isMenuScreenCode,
   type MenuScreenSummary,
-} from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/cafe-control-api";
 import {
   isMenuBoardLayout,
   isMenuBoardStart,
   isMenuBoardText,
   menuBoardStartFits,
-} from "@purin-labs/menu-board-crdt/board";
-import { encodeBase64Url } from "@purin-labs/std";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { MenuBoardOrganisationActor } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+} from "@kiji-kinetics/menu-board-crdt/board";
+import { encodeBase64Url } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import type {
   MenuBoardCommand,
   MenuBoardCommandReply,
-} from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import { menuScreenToken } from "../../actors/menu-screens";
 import { readMenuScreenFacts } from "./menu-screens";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson, readJsonRecord } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson, readJsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   type MenuBoardSocketRoute,
   authorizeMenuBoardSocketRequest,
@@ -31,7 +31,7 @@ import {
   claimScreenPairing,
   readOpenScreenPairing,
 } from "../../data/screen-pairing";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The Portal's routes for menu boards and screens (Plan 40B phase 1):

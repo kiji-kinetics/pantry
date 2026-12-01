@@ -1,15 +1,15 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   prepareWorkspaceRevisionMutation,
   commitWorkspaceRevision,
   type WorkspaceRevisionAuthority,
   type WorkspaceRevisionProposal,
-} from "@purin-labs/agent/workspace-revision-store";
-import { ensureOrganisationDefaultWorkspace } from "@purin-labs/agent/data/organisation-workspace";
+} from "@kiji-kinetics/agent/workspace-revision-store";
+import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
 import {
   recordEmailThreadCase,
   recordEmailMessageReceipt,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
 
 declare const scope: OrganisationExecutionScope;
 declare const archive: R2Bucket;
@@ -65,7 +65,7 @@ const spreadAuthority: WorkspaceRevisionAuthority = {
 };
 void spreadAuthority;
 
-declare const configurationDraft: import("@purin-labs/area-organisation/server/data/operator-configuration-draft").CreateOperatorDraftInput;
+declare const configurationDraft: import("@kiji-kinetics/area-organisation/server/data/operator-configuration-draft").CreateOperatorDraftInput;
 const { scope: configurationScope, ...unplacedConfiguration } =
   configurationDraft;
 void configurationScope;

@@ -1,11 +1,11 @@
 // The graph reads of commerce: the sources of the graph, the reader that
 // joins them, and the service interface that another area uses. Commerce owns
 // the graph, its sources and its authority.
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceEntityPlaneClient,
   CommerceEntityPlanePlannedQueryResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   AttributeValueAssignment,
   CommerceEntityPlaneError,
@@ -21,21 +21,21 @@ import type {
   MerchantExtensionSchemaRevision,
   PantryCommerceReadAuthority,
   SystemCommerceEntityRef,
-} from "@purin-labs/commerce-contracts";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
+} from "@kiji-kinetics/commerce-contracts";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import type {
   CommerceSystem,
   CommerceSystemError,
-} from "@purin-labs/connections/data/organisation-commerce-system";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationStateError } from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationStateError } from "@kiji-kinetics/tenancy/actors/organisation/types";
 import type {
   CommerceProjectionError,
   CommerceProjectionRecord,
@@ -77,7 +77,7 @@ export type CommerceGraphSourceResult = Result<
 
 export type CommerceGraphRelationshipStepInput = Readonly<{
   planRequest: CommerceGraphQueryPlanRequest;
-  plan: import("@purin-labs/commerce-contracts").CommerceQueryPlan;
+  plan: import("@kiji-kinetics/commerce-contracts").CommerceQueryPlan;
   frontier: readonly CommerceEntityRef[];
   remaining: number;
 }>;
@@ -86,7 +86,7 @@ export type CommerceGraphRelationshipStepError =
   | CommerceGraphSourceError
   | Readonly<{
       code: "commerce_cursor_mismatch";
-      reason: import("@purin-labs/commerce-contracts").CommerceCursorMismatchReason;
+      reason: import("@kiji-kinetics/commerce-contracts").CommerceCursorMismatchReason;
     }>
   | Readonly<{
       code: "commerce_cursor_stale";
@@ -95,7 +95,7 @@ export type CommerceGraphRelationshipStepError =
     }>
   | Readonly<{
       code: "commerce_query_unsupported";
-      capability: import("@purin-labs/commerce-contracts").CommerceQueryPlanErrorCapability;
+      capability: import("@kiji-kinetics/commerce-contracts").CommerceQueryPlanErrorCapability;
     }>
   | Readonly<{ code: "invalid_query" }>;
 

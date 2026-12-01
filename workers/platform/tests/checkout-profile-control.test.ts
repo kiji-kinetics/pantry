@@ -5,7 +5,7 @@ import { createOrganisationExecutionFixture } from "./organisation-execution-fix
 import type {
   CheckoutProfile,
   CheckoutProfileConfiguration,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const checkoutControlMocks = vi.hoisted(() => ({
@@ -23,51 +23,78 @@ const checkoutControlMocks = vi.hoisted(() => ({
   listPaymentAccounts: vi.fn(),
 }));
 
-vi.mock("@purin-labs/control/worker/authorization", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/control/worker/authorization")>()),
-  authorizeOrganisationRequest:
-    checkoutControlMocks.authorizeOrganisationRequest,
-}));
-vi.mock("@purin-labs/agent/control/organisation-runtime", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@purin-labs/agent/control/organisation-runtime")
-  >()),
-  readOrganisationEnvironment: checkoutControlMocks.readOrganisationEnvironment,
-}));
-vi.mock("@purin-labs/connections/data/commerce-merchant-binding", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@purin-labs/connections/data/commerce-merchant-binding")
-  >()),
-  resolveOrganisationCommerceMerchantBinding:
-    checkoutControlMocks.resolveOrganisationCommerceMerchantBinding,
-}));
-vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-plane")>()),
-  resolveUser: checkoutControlMocks.resolveUser,
-}));
-vi.mock("@purin-labs/tenancy/data/control-mutation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-mutation")>()),
-  readControlMutationReplay: checkoutControlMocks.readControlMutationReplay,
-}));
-vi.mock("@purin-labs/control/worker/mutation-receipt", () => ({
+vi.mock(
+  "@kiji-kinetics/control/worker/authorization",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/control/worker/authorization")
+    >()),
+    authorizeOrganisationRequest:
+      checkoutControlMocks.authorizeOrganisationRequest,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/agent/control/organisation-runtime",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/agent/control/organisation-runtime")
+    >()),
+    readOrganisationEnvironment:
+      checkoutControlMocks.readOrganisationEnvironment,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/connections/data/commerce-merchant-binding",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/connections/data/commerce-merchant-binding")
+    >()),
+    resolveOrganisationCommerceMerchantBinding:
+      checkoutControlMocks.resolveOrganisationCommerceMerchantBinding,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/tenancy/data/control-plane",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/tenancy/data/control-plane")
+    >()),
+    resolveUser: checkoutControlMocks.resolveUser,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/tenancy/data/control-mutation",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/tenancy/data/control-mutation")
+    >()),
+    readControlMutationReplay: checkoutControlMocks.readControlMutationReplay,
+  }),
+);
+vi.mock("@kiji-kinetics/control/worker/mutation-receipt", () => ({
   recordCommerceMutationReceipt:
     checkoutControlMocks.recordCommerceMutationReceipt,
 }));
-vi.mock("@purin-labs/area-commerce-contract/server/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/area-commerce-contract/server/client")>()),
-  createCommerceClient: vi.fn(() => ({
-    listCheckoutProfiles: checkoutControlMocks.listCheckoutProfiles,
-    listCheckoutProfileActivations:
-      checkoutControlMocks.listCheckoutProfileActivations,
-    listStorefrontIds: checkoutControlMocks.listStorefrontIds,
-    readCheckoutProfile: checkoutControlMocks.readCheckoutProfile,
-    activateCheckoutProfile: checkoutControlMocks.activateCheckoutProfile,
-    listPaymentAccounts: checkoutControlMocks.listPaymentAccounts,
-  })),
-}));
+vi.mock(
+  "@kiji-kinetics/area-commerce-contract/server/client",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/area-commerce-contract/server/client")
+    >()),
+    createCommerceClient: vi.fn(() => ({
+      listCheckoutProfiles: checkoutControlMocks.listCheckoutProfiles,
+      listCheckoutProfileActivations:
+        checkoutControlMocks.listCheckoutProfileActivations,
+      listStorefrontIds: checkoutControlMocks.listStorefrontIds,
+      readCheckoutProfile: checkoutControlMocks.readCheckoutProfile,
+      activateCheckoutProfile: checkoutControlMocks.activateCheckoutProfile,
+      listPaymentAccounts: checkoutControlMocks.listPaymentAccounts,
+    })),
+  }),
+);
 
 import { handleControlRequest } from "../src/control-router";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
 const ORGANISATION_ID = "organisation_checkout_control";
@@ -89,6 +116,8 @@ describe("checkout profile control routes", () => {
     await expect(response.json()).resolves.toEqual({
       ok: false,
       error: "checkout_payment_account_inactive",
+      detail:
+        "Card goes to payment_binding_primary_online, but that payment account does not take payments now.",
     });
     expect(checkoutControlMocks.activateCheckoutProfile).not.toHaveBeenCalled();
   });
@@ -197,8 +226,7 @@ function activationRequest(): Request {
       method: "PUT",
       headers: {
         origin: "https://pantry.example",
-        cookie:
-          "pantry_session=session-checkout; pantry_csrf=csrf-checkout",
+        cookie: "pantry_session=session-checkout; pantry_csrf=csrf-checkout",
         "x-pantry-csrf": "csrf-checkout",
         "idempotency-key": "checkout-activation-test",
         "content-type": "application/json",

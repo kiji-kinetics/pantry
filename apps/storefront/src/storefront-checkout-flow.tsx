@@ -1,19 +1,14 @@
 import type {
   CommerceBuyerCartLineV1,
   CommerceBuyerOrderV1,
-  CommerceBuyerOrderRecoveryV1,
-  CommerceBuyerPaymentSessionV1,
-  CommerceBuyerQuotedCheckoutV1,
   CommerceBuyerQuotedShippingCheckoutV1,
   CommerceBuyerShippingAddressAcceptanceV1,
-  CommercePaymentClientConfirmationV1,
-} from "@purin-labs/commerce-client";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   buyerClientError,
   isQuoteExpiredError,
-  paymentSessionError,
   shippingCheckoutError,
 } from "./checkout-errors.ts";
 import type { StorefrontApp } from "./storefront.tsx";
@@ -37,7 +32,6 @@ import {
   shippingServiceSelection,
 } from "./storefront-basket.tsx";
 import {
-  createOrderAccess,
   newRunId,
   normalizedBuyerContact,
   normalizedShippingAddress,
@@ -51,14 +45,9 @@ import {
 } from "./order-presentation.ts";
 import {
   activeCartForSession,
-  clearStoredCheckoutContext,
   contextWithSubmittedCart,
-  pickupReceipt,
   sameBuyerCartLines,
-  saveOrderReceipt,
-  saveOrderStatusUrl,
   saveStoredCheckoutContext,
-  shippingReceipt,
 } from "./checkout-recovery.ts";
 
 export const storefrontCheckoutFlow = {
@@ -614,268 +603,6 @@ export const storefrontCheckoutFlow = {
       expired: false,
       feedback: { kind: "none" },
     });
-  },
-
-  async submitPickupPayment(
-    this: StorefrontApp,
-    context: BuyerContext,
-    quote: CommerceBuyerQuotedCheckoutV1,
-  ): Promise<void> {
-    this.setState({ kind: "paying_pickup", context, quote });
-    saveOrderReceipt(
-      pickupReceipt(quote, context, this.props.config, this.cafeLanguage),
-    );
-    const payment = await this.createPaymentSession(
-      context,
-      quote.checkoutId,
-      quote.revision,
-      quote.quote.quoteDigest,
-    );
-    if (payment === undefined) return;
-    this.setState({ kind: "payment_pickup", context, quote, payment });
-  },
-
-  async submitShippingPayment(
-    this: StorefrontApp,
-    context: BuyerContext,
-    quote: CommerceBuyerQuotedShippingCheckoutV1,
-  ): Promise<void> {
-    this.setState({ kind: "paying_shipping", context, quote });
-    saveOrderReceipt(shippingReceipt(quote, context));
-    const payment = await this.createPaymentSession(
-      context,
-      quote.checkoutId,
-      quote.revision,
-      quote.quote.quoteDigest,
-    );
-    if (payment === undefined) return;
-    this.setState({ kind: "payment_shipping", context, quote, payment });
-  },
-
-  async createPaymentSession(
-    this: StorefrontApp,
-    context: BuyerContext,
-    checkoutId: string,
-    checkoutRevision: number,
-    quoteDigest: string,
-  ): Promise<
-    VariantBy<CommerceBuyerPaymentSessionV1, "state", "ready"> | undefined
-  > {
-    const config = this.props.config;
-    const result = await this.client.createPaymentSession(
-      config.merchantId,
-      config.storefrontId,
-      checkoutId,
-      context.session.token,
-      {
-        schemaVersion: "commerce.create-buyer-payment-session.v1",
-        idempotencyKey: `${context.runId}_payment`,
-        checkoutRevision,
-        quoteDigest,
-        returnUrl: window.location.href,
-      },
-    );
-    if (!result.ok) {
-      if (isQuoteExpiredError(result.error)) {
-        this.restoreExpiredQuote(context);
-        return undefined;
-      }
-      this.restoreQuoteWithError(
-        context,
-        paymentSessionError(result.error, this.cafeLanguage),
-      );
-      return undefined;
-    }
-    if (result.value.state === "unavailable") {
-      this.restoreQuoteWithError(
-        context,
-        `Payment collection is temporarily unavailable. Try again after ${formatDate(result.value.retryAfter, this.props.config.kind, this.cafeLanguage)}.`,
-      );
-      return undefined;
-    }
-    return result.value;
-  },
-
-  async reconcilePickupPayment(
-    this: StorefrontApp,
-    context: BuyerContext,
-    quote: CommerceBuyerQuotedCheckoutV1,
-    confirmation: CommercePaymentClientConfirmationV1,
-  ): Promise<void> {
-    this.setState({ kind: "paying_pickup", context, quote });
-    const recovery = await this.reconcileQuote(
-      context,
-      quote.checkoutId,
-      quote.revision,
-      quote.quote.quoteDigest,
-      confirmation,
-    );
-    if (recovery !== undefined)
-      await this.readPlacedOrder(quote.checkoutId, recovery, "pickup");
-  },
-
-  async reconcileShippingPayment(
-    this: StorefrontApp,
-    context: BuyerContext,
-    quote: CommerceBuyerQuotedShippingCheckoutV1,
-    confirmation: CommercePaymentClientConfirmationV1,
-  ): Promise<void> {
-    this.setState({ kind: "paying_shipping", context, quote });
-    const recovery = await this.reconcileQuote(
-      context,
-      quote.checkoutId,
-      quote.revision,
-      quote.quote.quoteDigest,
-      confirmation,
-    );
-    if (recovery !== undefined)
-      await this.readPlacedOrder(quote.checkoutId, recovery, "shipping");
-  },
-
-  async reconcileQuote(
-    this: StorefrontApp,
-    context: BuyerContext,
-    checkoutId: string,
-    checkoutRevision: number,
-    quoteDigest: string,
-    confirmation: CommercePaymentClientConfirmationV1,
-  ): Promise<CommerceBuyerOrderRecoveryV1 | undefined> {
-    const config = this.props.config;
-    const result = await this.client.reconcilePayment(
-      config.merchantId,
-      config.storefrontId,
-      checkoutId,
-      context.session.token,
-      {
-        schemaVersion: "commerce.reconcile-buyer-payment.v1",
-        idempotencyKey: `${context.runId}_payment`,
-        checkoutRevision,
-        quoteDigest,
-        confirmation,
-      },
-    );
-    if (!result.ok) {
-      if (isQuoteExpiredError(result.error)) {
-        this.restoreExpiredQuote(context);
-        return undefined;
-      }
-      this.restoreQuoteWithError(context, buyerClientError(result.error));
-      return undefined;
-    }
-    switch (result.value.state) {
-      case "declined":
-        this.setState({
-          kind: "declined",
-          context,
-          reasonCode: result.value.reasonCode,
-        });
-        return undefined;
-      case "processing":
-      case "indeterminate": {
-        const current = this.state;
-        if (current.kind === "paying_pickup") {
-          this.setState({
-            kind: "indeterminate_pickup",
-            context,
-            quote: current.quote,
-            reconcileAfter: result.value.reconcileAfter,
-          });
-        } else if (current.kind === "paying_shipping") {
-          this.setState({
-            kind: "indeterminate_shipping",
-            context,
-            quote: current.quote,
-            reconcileAfter: result.value.reconcileAfter,
-          });
-        }
-        return undefined;
-      }
-      case "placed":
-        return result.value.orderRecovery;
-      default:
-        return assertNever(result.value, "Unhandled storefront state");
-    }
-  },
-
-  restoreQuoteWithError(
-    this: StorefrontApp,
-    context: BuyerContext,
-    message: string,
-  ): void {
-    const current = this.state;
-    if (current.kind === "paying_pickup") {
-      this.setState({
-        kind: "pickup_quote",
-        context,
-        quote: current.quote,
-        expired: quoteHasExpired(current.quote),
-        feedback: { kind: "error", message },
-      });
-    } else if (current.kind === "paying_shipping") {
-      this.setState({
-        kind: "shipping_quote",
-        context,
-        quote: current.quote,
-        expired: quoteHasExpired(current.quote),
-        feedback: { kind: "error", message },
-      });
-    }
-  },
-
-  restoreExpiredQuote(this: StorefrontApp, context: BuyerContext): void {
-    const current = this.state;
-    if (current.kind === "paying_pickup") {
-      this.setState({
-        kind: "pickup_quote",
-        context,
-        quote: current.quote,
-        expired: true,
-        feedback: { kind: "none" },
-      });
-    } else if (current.kind === "paying_shipping") {
-      this.setState({
-        kind: "shipping_quote",
-        context,
-        quote: current.quote,
-        expired: true,
-        feedback: { kind: "none" },
-      });
-    }
-  },
-
-  async readPlacedOrder(
-    this: StorefrontApp,
-    checkoutId: string,
-    recovery: CommerceBuyerOrderRecoveryV1,
-    fulfillment: "pickup" | "shipping",
-  ): Promise<void> {
-    const config = this.props.config;
-    const access = createOrderAccess(checkoutId, recovery.token);
-    const result = await this.client.recoverOrder(
-      config.merchantId,
-      config.storefrontId,
-      checkoutId,
-      access.token,
-    );
-    if (!result.ok || result.value.fulfillment !== fulfillment) {
-      const current = this.state;
-      const context =
-        current.kind === "paying_pickup" || current.kind === "paying_shipping"
-          ? current.context
-          : undefined;
-      if (context === undefined) return;
-      this.restoreQuoteWithError(
-        context,
-        result.ok
-          ? "The order response did not match this storefront."
-          : buyerClientError(result.error),
-      );
-      return;
-    }
-    window.history.replaceState(null, "", access.returnUrl);
-    saveOrderStatusUrl(config, access.returnUrl);
-    clearStoredCheckoutContext(config);
-    this.showOrder(access, result.value);
   },
 
   showOrder(

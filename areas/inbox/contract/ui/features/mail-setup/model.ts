@@ -1,7 +1,7 @@
 import type {
   MailboxModelReview,
   MailboxSetupPlan,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 /** What the page knows of a mailbox's setup. */
 export type MailboxSetupState =
@@ -23,7 +23,7 @@ export function mailboxModelConsent(
 
 /**
  * Turn on makes every change that the setup names and turns the mailbox on,
- * in one press. Only the AI model can hold it back: Purin must have reviewed
+ * in one press. Only the AI model can hold it back: Kiji must have reviewed
  * it for email, and the person accepts its data terms with the checkbox.
  * `accepted` is the review that the checkbox accepted, if any.
  */
@@ -63,7 +63,7 @@ export function turnOnHint(plan: MailboxSetupPlan): string {
     case "consent_needed":
       return `${plan.agent.name} sends routine replies and keeps sensitive ones as drafts for your approval in Inbox. Owners and admins can also read this mailbox in Pantry.`;
     case "not_reviewed":
-      return `Purin has not reviewed ${plan.model.name} for email yet.`;
+      return `Kiji has not reviewed ${plan.model.name} for email yet.`;
     case "unavailable":
       return "Connect an AI model under AI account first.";
   }

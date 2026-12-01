@@ -1,11 +1,11 @@
-import { HUMAN_CELL_TRANSFER } from "@purin-labs/production-simulation/recipes/bakery/human-cell-transfer";
+import { HUMAN_CELL_TRANSFER } from "@kiji-kinetics/production-simulation/recipes/bakery/human-cell-transfer";
 import {
   resourceInstance,
   type CellId,
-} from "@purin-labs/production-simulation/recipes/bakery/workcell-instances";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import React from "react";
 import { PlaybackCursor } from "./playback-cursor";
-import { batchTimeline } from "@purin-labs/production-simulation/simulator/demo";
+import { batchTimeline } from "@kiji-kinetics/production-simulation/simulator/demo";
 import {
   clock,
   describe,
@@ -18,14 +18,14 @@ import {
   type HumanResource,
   type Interval,
   type Run,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
-import { outageResourceName } from "@purin-labs/production-simulation/recipes/bakery/run-faults";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { outageResourceName } from "@kiji-kinetics/production-simulation/recipes/bakery/run-faults";
 import {
   intervalSelected,
   selectionContext,
   type Selection,
-} from "@purin-labs/production-simulation/simulator/selection";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation/simulator/selection";
+import { assertNever } from "@kiji-kinetics/std";
 
 type TrackProps = {
   readonly run: Run;

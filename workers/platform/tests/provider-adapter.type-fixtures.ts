@@ -1,8 +1,8 @@
 import type {
   ProviderAdapterByProvider,
   ProviderCleanupByProvider,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import { PROVIDER_ADAPTERS } from "@purin-labs/area-integrations/server/provider-adapters/catalogue";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import { PROVIDER_ADAPTERS } from "@kiji-kinetics/area-integrations/server/provider-adapters/catalogue";
 
 // @ts-expect-error A compiled catalogue must contain every active provider.
 const incompleteCatalogue: ProviderAdapterByProvider = {

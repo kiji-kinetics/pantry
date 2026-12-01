@@ -5,18 +5,18 @@ import {
   type ControlSessionId,
   type PersonId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { NearEd25519PublicKey, SeamsIdentityId } from "./seams/nep413";
-import type { CanonicalAction } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { CanonicalAction } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   isNonNegativeInteger,
   isRecord,
   isSha256Hex,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 /**
  * A Google step-up proves a fresh sign-in for this long: an approval needs a

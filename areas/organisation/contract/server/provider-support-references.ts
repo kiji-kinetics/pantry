@@ -1,12 +1,12 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import type { ProviderAttemptSupportReference } from "@purin-labs/connections/data/connection-flow-parts";
-import { prepareProjectionRevisionBump } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { ProviderAttemptSupportReference } from "@kiji-kinetics/connections/data/connection-flow-parts";
+import { prepareProjectionRevisionBump } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 /**
  * The support references of a provider: a failed provider start becomes a

@@ -2,16 +2,16 @@ import type {
   ConnectorDelivery,
   ConnectorDeliveryReceipt,
   ConnectorIdentity,
-} from "@purin-labs/contracts";
-import { errorMessage } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/contracts";
+import { errorMessage } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   resolveActiveSlackThreadCredential,
   type readSlackThreadCredentialRoute,
-} from "@purin-labs/authority/credential-vault/index";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   createSlackCaseCommand,
   type SlackCaseCommand,
@@ -22,18 +22,18 @@ import {
   slackCaseIngressId,
 } from "../../case-processing";
 import { slackAuthoredText } from "../../events";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import { setSlackThreadStatus } from "../../messages";
 import { buildSlackUserMessage } from "../../user-message";
-import { actorExecutionAdmissionOpen } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { OngoingCaseWalkingConnector } from "@purin-labs/conversation/actors/case-walking-path";
+import { actorExecutionAdmissionOpen } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { OngoingCaseWalkingConnector } from "@kiji-kinetics/conversation/actors/case-walking-path";
 import {
   CASE_WORK_ATTEMPTS_EXHAUSTED,
   CASE_WORK_EXHAUSTED_NOTICE_UNDELIVERED,
   type CaseWorkOutcome,
   type ConnectorCaseWorkClaim,
-} from "@purin-labs/conversation/actors/connector-case-work";
+} from "@kiji-kinetics/conversation/actors/connector-case-work";
 import {
   createSlackCaseWorkSchema,
   SLACK_CASE_WORK,
@@ -55,8 +55,8 @@ import {
   slackCaseTurnId,
   type ConnectorCaseStreamRelease,
   type ConnectorCaseTurnStreamError,
-} from "@purin-labs/conversation/actors/case-turn-stream";
-import { connectorWarmActorSlots } from "@purin-labs/actor-runtime/actors/warm-actor-slots";
+} from "@kiji-kinetics/conversation/actors/case-turn-stream";
+import { connectorWarmActorSlots } from "@kiji-kinetics/actor-runtime/actors/warm-actor-slots";
 import type {
   CaseWorkChannel,
   CaseWorkSteer,
@@ -64,17 +64,17 @@ import type {
   ConnectorChannelHost,
   DeliveryChannel,
   LiveCaseTurn,
-} from "@purin-labs/conversation/actors/connector/channel-adapter";
-import { ensureConnectorIdentity } from "@purin-labs/conversation/actors/connector/ingress-parsers";
+} from "@kiji-kinetics/conversation/actors/connector/channel-adapter";
+import { ensureConnectorIdentity } from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
 import {
   deliverSlackOutput,
   startSlackThreadCredentialRoute,
 } from "./slack-delivery";
-import type { ConnectorAdmission } from "@purin-labs/conversation/actors/connector/support";
+import type { ConnectorAdmission } from "@kiji-kinetics/conversation/actors/connector/support";
 import type {
   ConnectorDeliveryRequest,
   ConnectorDeliveryResult,
-} from "@purin-labs/conversation/actors/connector/types";
+} from "@kiji-kinetics/conversation/actors/connector/types";
 
 type SlackThreadCredentialRoute = Awaited<
   ReturnType<typeof readSlackThreadCredentialRoute>

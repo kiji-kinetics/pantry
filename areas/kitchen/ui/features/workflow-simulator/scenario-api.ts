@@ -1,23 +1,23 @@
-import { bakeryFingerprint, fields } from "@purin-labs/bakery-model/bakery";
-import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
+import { bakeryFingerprint, fields } from "@kiji-kinetics/bakery-model/bakery";
+import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
   scenarioFromEntity,
   type ScenarioCopy,
-} from "@purin-labs/bakery-model/bakery-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-scenario";
 import {
   customEntityRef,
   readCommerceGraph,
   readPublishedCommerceResources,
   type CommerceGraphFetch,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { readProcedure } from "./procedure-api";
-import { parseCommerceGraphQuery } from "@purin-labs/commerce-client";
-import { isCustomCommerceEntity } from "@purin-labs/commerce-contracts";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
+import { isCustomCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceCursor,
   CommerceEntityType,
   CustomCommerceEntityRef,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 export type ScenarioChoice = Readonly<{
   reference: CustomCommerceEntityRef;

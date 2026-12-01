@@ -1,6 +1,6 @@
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
-import type { Result } from "@purin-labs/kernel/result";
-import { retryAfterMs } from "@purin-labs/std";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { retryAfterMs } from "@kiji-kinetics/std";
 import { parseSystemOneJson } from "./response-json";
 
 const SYSTEM_ONE_URL = "https://api.typesafe.ai/v1/systemone";

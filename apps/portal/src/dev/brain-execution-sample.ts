@@ -7,7 +7,7 @@ import type {
   CaseExecutionNode,
   CaseExecutionNodeDetail,
   CaseExecutionPage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 const AT = 1_791_620_000_000;
 const MINUTE = 60_000;
@@ -496,10 +496,30 @@ function longCase(): Readonly<{
 const LONG = longCase();
 
 export const SAMPLE_EXECUTION_CASES: readonly CaseExecutionCaseRef[] = [
-  { caseId: OPEN_CASE, origin: "portal_chat", filedAt: AT },
-  { caseId: LONG_CASE, origin: "direct", filedAt: AT - 10 * MINUTE },
-  { caseId: SLACK_CASE, origin: "slack", filedAt: AT - 20 * MINUTE },
-  { caseId: MAIL_CASE, origin: "email", filedAt: AT - 60 * MINUTE },
+  {
+    caseId: OPEN_CASE,
+    origin: "portal_chat",
+    filedAt: AT,
+    title: "Is the matcha tart nut-free?",
+  },
+  {
+    caseId: LONG_CASE,
+    origin: "direct",
+    filedAt: AT - 10 * MINUTE,
+    title: null,
+  },
+  {
+    caseId: SLACK_CASE,
+    origin: "slack",
+    filedAt: AT - 20 * MINUTE,
+    title: "Corporate order: 40 gift boxes for Nuki Inc.",
+  },
+  {
+    caseId: MAIL_CASE,
+    origin: "email",
+    filedAt: AT - 60 * MINUTE,
+    title: null,
+  },
 ];
 
 const SAMPLES: Readonly<

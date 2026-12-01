@@ -1,8 +1,8 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { OrderQueueRoute } from "@purin-labs/area-cafe/ui/features/order-queue/route";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { OrderQueueRoute } from "@kiji-kinetics/area-cafe/ui/features/order-queue/route";
 
 // The order queue and its kitchen screen (`?view=kitchen`) against the control
 // routes, for the Plan 97 browser journey. `?organisation=<id>` picks the

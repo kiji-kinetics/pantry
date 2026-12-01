@@ -1,16 +1,16 @@
-import { readGrantedFile } from "@purin-labs/agent/context/files/tools";
-import { applyFileProjectionCommand } from "@purin-labs/agent/context/files/projection";
+import { readGrantedFile } from "@kiji-kinetics/agent/context/files/tools";
+import { applyFileProjectionCommand } from "@kiji-kinetics/agent/context/files/projection";
 import {
   commitFileGrantReconciliation,
   markFileProjectionOutboxDelivered,
   reserveFileExtractionBudget,
   scheduleFileReconciliationHint,
   type FileExtractionBudgetReservation,
-} from "@purin-labs/agent/context/files/persistence";
-import { ProviderFileProjectionSourceReader } from "@purin-labs/agent/context/files/provider-source";
-import { resolveFileProviderAccess } from "@purin-labs/agent/provider-workflows/file-context-credential";
-import { storeSessionExecutionVaultSecret } from "@purin-labs/authority/credential-vault/service";
-import { readAcceptedMessageAttachment } from "@purin-labs/agent/actors/message-preparation";
+} from "@kiji-kinetics/agent/context/files/persistence";
+import { ProviderFileProjectionSourceReader } from "@kiji-kinetics/agent/context/files/provider-source";
+import { resolveFileProviderAccess } from "@kiji-kinetics/agent/provider-workflows/file-context-credential";
+import { storeSessionExecutionVaultSecret } from "@kiji-kinetics/authority/credential-vault/service";
+import { readAcceptedMessageAttachment } from "@kiji-kinetics/agent/actors/message-preparation";
 
 declare const fileRead: Parameters<typeof readGrantedFile>[0];
 const { scope: fileScope, ...unscopedFileRead } = fileRead;
@@ -89,7 +89,7 @@ void attachmentAuthorization;
 // @ts-expect-error Prepared attachment reads require live continuation authorization.
 void readAcceptedMessageAttachment(unguardedAttachmentRead);
 
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 declare const observation: Parameters<
   typeof admitSessionInformationFlowObservation
 >[0];

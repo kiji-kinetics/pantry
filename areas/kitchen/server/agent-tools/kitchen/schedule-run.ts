@@ -1,12 +1,12 @@
-import { hasExactKeys, isRecord } from "@purin-labs/std";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import {
   KitchenScheduleRequestError,
   defineKitchenTool,
   type KitchenSchedulePreset,
   type KitchenScheduleRunRequest,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 const PRESETS = [
   "financier",

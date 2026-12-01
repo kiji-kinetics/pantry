@@ -1,23 +1,23 @@
 // The parts of the Organisation actor that the actor runtime gives: the
 // admission of one command, the database of the stored placement and the
 // meta record of the Organisation.
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   OrganisationMeta,
   OrganisationMetaRow,
-} from "@purin-labs/tenancy/actors/organisation/types";
-import { organisationPlacementConflict } from "@purin-labs/tenancy/actors/organisation/organisation-record";
-import { readPlacementByEpoch } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/actors/organisation/types";
+import { organisationPlacementConflict } from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
+import { readPlacementByEpoch } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   selectOrganisationPlacementDatabase,
   type OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { admitActorRecovery } from "./actor-activation";
 import { isOrganisationExecutionActive } from "./actor-execution-quiescence";
 import {

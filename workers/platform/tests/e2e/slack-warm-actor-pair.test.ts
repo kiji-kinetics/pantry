@@ -2,14 +2,14 @@ import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { CaseDO } from "../../src/actors/case";
 import {
   conversationResidencyStub,
   type WarmSlotName,
-} from "@purin-labs/actor-runtime/actors/conversation-residency";
+} from "@kiji-kinetics/actor-runtime/actors/conversation-residency";
 import { network } from "./network";
 import { registryEntries } from "./slack-follow-up-support";
 import {

@@ -1,32 +1,32 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { fixtureDatabase } from "./organisation-database";
-import { CODE_MODE_PILOT_BUDGET } from "@purin-labs/agent/actors/code-mode-budget";
+import { CODE_MODE_PILOT_BUDGET } from "@kiji-kinetics/agent/actors/code-mode-budget";
 import { measureCanvasRefresh } from "./canvas-refresh-support";
 import {
   parseCanvasServerMessage,
   type CanvasServerMessage,
-} from "@purin-labs/workflow-canvas-crdt/protocol";
-import { parseChat } from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/workflow-canvas-crdt/protocol";
+import { parseChat } from "@kiji-kinetics/control-api/portal/chat";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { OrganisationDO } from "../../src/actors/organisation";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import { parseRunSnapshot } from "@purin-labs/bakery-model/bakery-run-snapshot";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { bakeryRunSnapshotPrefix } from "@purin-labs/area-kitchen/server/bakery/saved-runs";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { encodeContextVisibility } from "@purin-labs/authority/authorization/access-grants/index";
-import { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { bakeryRunSnapshotPrefix } from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { encodeContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/index";
+import { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
 import { network } from "./network";
 import { commerceClient, commerceHeaders } from "./commerce-support";
 import {
@@ -37,7 +37,7 @@ import {
   openRouterToolCall,
 } from "./slack-journey-support";
 import interrupted from "../../../../assets/bakery-mujoco/combined-bakery/rust-evidence/shared-run-interrupted.json";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const CONVERSATION_ID = "conv_c55af3e2-19c2-446a-9f44-e00000000060";
 const RETIRED_CANVAS_CONTEXT =

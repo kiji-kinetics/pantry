@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   actorActivationIdentity,
   parseActorRegistryId,
@@ -11,7 +11,7 @@ import {
 import {
   readPlacementByEpoch,
   samePlacement,
-} from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   actorPlacementAdmissionPredicate,
   actorPlacementDirectoryAdmits,
@@ -21,12 +21,12 @@ import {
   OrganisationExecutionScope,
   selectOrganisationPlacementDatabase,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { assertNever } from "@purin-labs/std";
-import type { StrictUnion, VariantBy } from "@purin-labs/type-utils";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { assertNever } from "@kiji-kinetics/std";
+import type { StrictUnion, VariantBy } from "@kiji-kinetics/type-utils";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type ActivationRow = Record<string, SqlStorageValue> & {
   registry_id: string;

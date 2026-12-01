@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/storefront",
+  "name": "@kiji-kinetics/storefront",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,9 +12,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@purin-labs/std": "workspace:*",
-    "@purin-labs/type-utils": "workspace:*",
-    "@purin-labs/commerce-client": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*",
+    "@kiji-kinetics/checkout": "workspace:*",
+    "@kiji-kinetics/commerce-client": "workspace:*",
     "qrcode-generator": "^2.0.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"

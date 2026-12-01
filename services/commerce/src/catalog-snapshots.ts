@@ -9,11 +9,11 @@
 // oversell. A request that the snapshot cannot answer, such as a signed-in
 // customer's session or a token for another storefront revision, goes to the
 // merchant object, which decides as before.
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseCreateBuyerSessionCommand,
   type CommerceBuyerCatalogV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { BuyerSessionAuthority } from "./buyer-session.ts";
 import { catalogSearchRequest, searchCatalog } from "./catalog-search.ts";

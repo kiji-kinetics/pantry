@@ -3,7 +3,7 @@ import "../src/worker-ports";
 /// <reference types="@cloudflare/workers-types" />
 
 import type { UnitTestEnv } from "./worker-fakes";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 
@@ -16,42 +16,42 @@ import {
   type ActorActivationRequest,
   type ActorRegistryEntry,
   type ActorIdentity,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import {
   resolveActiveOrganisationPlacement,
   parseOrganisationPlacementMoveTarget,
-} from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   activateActor,
   createActorActivationSchema,
-} from "@purin-labs/actor-runtime/actors/actor-activation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   captureActorExport,
   newActorExportId,
   type ActorExportRef,
-} from "@purin-labs/actor-runtime/actors/actor-export";
+} from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import {
   parseCaseId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { prepareActorRestoreManifest } from "@purin-labs/actor-runtime/actors/actor-restore-manifest";
+} from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { prepareActorRestoreManifest } from "@kiji-kinetics/actor-runtime/actors/actor-restore-manifest";
 import {
   inspectActorRestore,
   resumeActorRestore,
   startActorRestore,
-} from "@purin-labs/actor-runtime/actors/actor-restore";
+} from "@kiji-kinetics/actor-runtime/actors/actor-restore";
 import {
   parseActorRelocationId,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   emptySqliteFixture,
   sqlStorage,
   type TestSqlStorage,
 } from "./sqlite-storage";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { d1Database, readMigration } from "./sqlite-d1";
 
 describe("actor restore", function actorRestoreSuite() {

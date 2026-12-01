@@ -3,7 +3,7 @@
  * in flight; server state remains authoritative after the operation settles.
  */
 
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type MutationProvider =
   | "airtable"

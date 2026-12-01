@@ -1,26 +1,26 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { ActionMutationExecution } from "../action-mutation-execution";
 import {
   isCurrentAuthorityPartition,
   parseStoredAuthorityPartition,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   parseMerchantActionRejectionEvidence,
   parseMerchantActionDecision,
   type MerchantActionDecision,
-} from "@purin-labs/authority/approval-authentication";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/approval-authentication";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   advanceInformationFlowContext,
   FlowBinding,
   flowBindingForContext,
   InformationFlowContext,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import { caseParts } from "./parts";
-import type { Variant } from "@purin-labs/type-utils";
-import { checked } from "@purin-labs/contracts/connector-rpc";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { checked } from "@kiji-kinetics/contracts/connector-rpc";
 import {
   abandonAssignmentRequestSchema,
   acceptCommerceOutcomeRequestSchema,
@@ -38,8 +38,8 @@ import {
   resolveCommerceApprovalRequestSchema,
   settleAssignmentRequestSchema,
   waitForCommerceApprovalRequestSchema,
-} from "@purin-labs/contracts/case-rpc";
-import { assertNever, isNonBlankString, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts/case-rpc";
+import { assertNever, isNonBlankString, isRecord } from "@kiji-kinetics/std";
 import { flowLabelForAuthority } from "./context-source";
 import {
   equal,

@@ -10,8 +10,8 @@ import {
   parsePayment,
   parseSalesChannel,
   parseShipment,
-} from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 import { createPrivateKey, createPublicKey, sign as signPayload } from "node:crypto";
 
 import {
@@ -62,6 +62,26 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
       .prepare("UPDATE merchant SET revision = revision + 1, updated_at = ? WHERE merchant_id = ?")
       .run(now(), merchantId);
     return readMerchantRevision(database, merchantId);
+  },
+  /** What the dispatch writes when an endpoint failed for 48 hours. */
+  fail_webhook_subscription: ({ database, merchantId, now }, input) => {
+    const subscriptionId = requireText(input.subscriptionId, "subscriptionId");
+    database.transaction(() => {
+      database
+        .prepare(
+          `UPDATE webhook_delivery SET status = 'dead'
+           WHERE merchant_id = ? AND subscription_id = ? AND status = 'pending'`,
+        )
+        .run(merchantId, subscriptionId);
+      database
+        .prepare(
+          `UPDATE webhook_subscription
+           SET state = 'failing', revision = revision + 1, occurred_at = ?
+           WHERE merchant_id = ? AND subscription_id = ? AND state = 'active'`,
+        )
+        .run(now(), merchantId, subscriptionId);
+    });
+    return { failing: subscriptionId };
   },
   /** The real-store corpus of Platform's entity-plane parity test. */
   entity_plane_parity_corpus: ({ database, merchantId, now }, input) =>

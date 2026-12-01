@@ -16,17 +16,17 @@ import {
   type MachineGuard,
   type MachineGuardChecks,
   type MachineState,
-} from "@purin-labs/std/state-machine";
+} from "@kiji-kinetics/std/state-machine";
 
-import type { Result } from "@purin-labs/kernel/result";
-import { writeActorTransition } from "@purin-labs/actor-runtime/actors/lifecycle/state-transition";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { writeActorTransition } from "@kiji-kinetics/actor-runtime/actors/lifecycle/state-transition";
 import {
   assertRequiredColumns,
   assertTableExists,
   runSchemaMigrations,
   type SchemaMigrationPlan,
   type SchemaTransaction,
-} from "@purin-labs/actor-runtime/actors/schema-migrations";
+} from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import { WHATSAPP_REPLY_PROPOSAL_MACHINE } from "./whatsapp-reply-proposal.machine";
 
 type ProposalMachine = typeof WHATSAPP_REPLY_PROPOSAL_MACHINE;

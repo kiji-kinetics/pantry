@@ -1,13 +1,13 @@
-import type { FrameSamplingOutcome, MediaMetadata } from "@purin-labs/contracts";
+import type { FrameSamplingOutcome, MediaMetadata } from "@kiji-kinetics/contracts";
 import {
   parseFrameSamplingOutcome,
   parseMediaMetadata,
-} from "@purin-labs/contracts/media-inspect";
+} from "@kiji-kinetics/contracts/media-inspect";
 import {
   initSync,
   inspectMediaMetadata as inspect,
   sampleVideoFrames as sample,
-} from "@purin-labs/contracts/media-wasm";
+} from "@kiji-kinetics/contracts/media-wasm";
 import mediaWasm from "../../../packages/contracts/media-wasm-pkg/media_inspect_bg.wasm?module";
 
 const decoder = new TextDecoder();

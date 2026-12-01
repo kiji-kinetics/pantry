@@ -4,10 +4,10 @@ import type {
   CommerceBuyerShippingAddressAcceptanceV1,
   CommerceBuyerShippingAddressV1,
   CommerceBuyerShippingAddressValidationV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "./database.ts";
-import { assertNever, isNormalizedText, isRecord } from "@purin-labs/std";
+import { assertNever, isNormalizedText, isRecord } from "@kiji-kinetics/std";
 
 type AddressValidationProviderResult =
   | Readonly<{

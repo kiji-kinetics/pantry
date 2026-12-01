@@ -1,11 +1,11 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { SessionActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { newRequestId, parseSessionId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { actorExecutionAdmissionOpen } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { admitActorRecovery } from "@purin-labs/actor-runtime/actors/actor-activation";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { newRequestId, parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { actorExecutionAdmissionOpen } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import {
   claimConnectorCaseWork,
   parkSteeredCaseWork,

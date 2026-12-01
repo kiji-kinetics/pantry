@@ -1,4 +1,4 @@
-import type { CheckoutProfileConfiguration } from "@purin-labs/commerce-contracts";
+import type { CheckoutProfileConfiguration } from "@kiji-kinetics/commerce-contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,8 +8,8 @@ import {
   type CheckoutProfileReadTransport,
   type DraftCheckoutProfileSummary,
   type PublishedCheckoutProfileSummary,
-} from "@purin-labs/area-commerce/ui/features/checkout-profiles/api";
-import type { CheckoutProfileMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/checkout-profiles/transport";
+} from "@kiji-kinetics/area-commerce/ui/features/checkout-profiles/api";
+import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
 
 const CONFIGURATION: CheckoutProfileConfiguration = {
   currencyPolicy: { kind: "fixed", currency: "JPY" },
@@ -52,6 +52,14 @@ const CONFIGURATION: CheckoutProfileConfiguration = {
 };
 
 const DIGEST = "a".repeat(64);
+
+const SQUARE_BINDING = {
+  paymentProviderBindingId: "payment_binding_square",
+  provider: "square",
+  active: true,
+  methods: ["card"],
+  environment: "development",
+} as const;
 
 describe("Portal checkout-profile boundary", () => {
   it("parses exact profile and storefront activation collections", async () => {
@@ -129,7 +137,7 @@ describe("Portal checkout-profile boundary", () => {
     ]);
   });
 
-  it("copies a selected published profile into a new draft", async () => {
+  it("copies a selected published profile into a new draft with a route for each method", async () => {
     const requests: Array<
       Readonly<{ path: string; method: string; body: unknown; intent: string }>
     > = [];
@@ -154,6 +162,7 @@ describe("Portal checkout-profile boundary", () => {
         name: "Replacement checkout",
       },
       mutate,
+      [SQUARE_BINDING],
     );
     expect(requests).toEqual([
       {
@@ -162,7 +171,18 @@ describe("Portal checkout-profile boundary", () => {
         body: {
           checkoutProfileId: "checkout_replacement",
           name: "Replacement checkout",
-          configuration: CONFIGURATION,
+          configuration: {
+            ...CONFIGURATION,
+            paymentPolicy: {
+              kind: "method_routes",
+              routes: [
+                {
+                  method: "card",
+                  paymentProviderBindingId: "payment_binding_square",
+                },
+              ],
+            },
+          },
         },
         intent:
           "checkout-profile-create:checkout_domestic:2:checkout_replacement",
@@ -177,6 +197,7 @@ function profileCollectionResponse(): Readonly<Record<string, unknown>> {
     profiles: [{ profile: profile(), configurationDigest: DIGEST }],
     activations: [activation()],
     storefrontIds: ["storefront_web", "storefront_new"],
+    paymentBindings: [SQUARE_BINDING],
   };
 }
 

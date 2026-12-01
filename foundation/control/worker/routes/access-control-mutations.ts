@@ -1,77 +1,77 @@
 import {
   isAgentPermissionListRead,
   type AgentPermissionListRead,
-} from "@purin-labs/control-api";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/control-api";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   AccessSubjectRef,
   AccessTargetRef,
   CapabilityDefinition,
   CapabilityMode,
   CapabilityRef,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   commerceAccessTargets,
   type CommerceGrantEntityTypeId,
-} from "@purin-labs/authority/access-control/commerce-access-targets";
+} from "@kiji-kinetics/authority/access-control/commerce-access-targets";
 
 import {
   applyVersionedAccessDefaults,
   changeVersionedCapabilityPolicy,
   type AccessCapabilityMutationError,
-} from "@purin-labs/authority/access-control/capability-mutations";
+} from "@kiji-kinetics/authority/access-control/capability-mutations";
 import {
   createVersionedAccessGrant,
   revokeVersionedAccessGrant,
   type AccessGrantMutationError,
   type AccessGrantMutationResult,
-} from "@purin-labs/authority/access-control/grant-mutations";
+} from "@kiji-kinetics/authority/access-control/grant-mutations";
 import {
   resolveGrantSubjectReference,
   resolveGrantTargetReference,
-} from "@purin-labs/authority/access-control/decision-explanation";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/authority/access-control/decision-explanation";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type {
   AccessGrantTarget,
   FileResourceAccessGrantTarget,
-} from "@purin-labs/authority/authorization/access-grants/types";
-import { parseFileResourceScope } from "@purin-labs/authority/authorization/access-grants/index";
+} from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { parseFileResourceScope } from "@kiji-kinetics/authority/authorization/access-grants/index";
 import {
   CAPABILITY_CATALOGUE,
   CAPABILITY_KEYS,
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
   SLACK_MESSAGE_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { fileGrantParts } from "@purin-labs/authority/authorization/access-grants/file-grant-parts";
-import { parseActiveCapabilityId } from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { fileGrantParts } from "@kiji-kinetics/authority/authorization/access-grants/file-grant-parts";
+import { parseActiveCapabilityId } from "@kiji-kinetics/authority/data/capability-policy";
 import {
   hashPortalSubject,
   readControlMutationReplay,
   type UnversionedControlMutationBoundary,
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { resolveIntegrationAccount } from "@purin-labs/connections/data/integration-account";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { resolveIntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import type { AccessControlParts } from "./access-control-explain";
 import {
   parseCustomConnectorDefinitionDigest,
   parseCustomConnectorId,
   parseCustomConnectorRevision,
-} from "@purin-labs/connections/custom-connectors/identity";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   settleWorkspaceAiBudget,
   changeWorkspaceAiBudget,
   parseWorkspaceAiBudgetLimits,
   readWorkspaceAiBudget,
   WORKSPACE_AI_BUDGET_MAXIMUM,
-} from "@purin-labs/tenancy/data/workspace-ai-budget";
-import { readAccessControlOrganisationProjection } from "@purin-labs/authority/access-control/read-model";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/data/workspace-ai-budget";
+import { readAccessControlOrganisationProjection } from "@kiji-kinetics/authority/access-control/read-model";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { controlCausationId } from "../mutation";
 import {
   controlMutationScope,
@@ -88,14 +88,14 @@ import {
   readJsonRecord,
   type JsonRecord,
 } from "../http";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
-import { readOnboardingRow } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/std";
+import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export type AccessControlMutationRoute =
   | Readonly<{ kind: "accessControlBudget"; organisationIdRaw: string }>

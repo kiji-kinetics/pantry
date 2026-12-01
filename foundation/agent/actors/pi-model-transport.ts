@@ -12,10 +12,10 @@ import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
 import { googleProvider } from "@earendil-works/pi-ai/providers/google";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
-import { assertNever } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import type { Result } from "@purin-labs/kernel/result";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   isOrganisationAnthropicModel,
   isOrganisationCodexModel,

@@ -2,7 +2,7 @@ import type {
   DecidePendingDecision,
   PendingDecisionAnswer,
   PendingDecisionProof,
-} from "@purin-labs/control/worker/decide-pending-decision";
+} from "@kiji-kinetics/control/worker/decide-pending-decision";
 import {
   parseAgentPermissionDecision,
   type AgentPermissionGrantTarget,
@@ -10,20 +10,20 @@ import {
   type AgentPermissionRequestItem,
   type AgentPermissionRequestView,
   type PendingPermissionRequest,
-} from "@purin-labs/control-api";
-import { opaqueSubjectReference } from "@purin-labs/authority/access-control/references";
+} from "@kiji-kinetics/control-api";
+import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
 import {
   entityTypeReadAudiences,
   isOrganisationReadRole,
   missingEntityTypeReads,
   type EntityTypeReadAudience,
   type MissingEntityTypeRead,
-} from "@purin-labs/authority/authorization/access-grants/entity-type-reads";
-import { currentGrantedCapabilityIds } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/authority/authorization/access-grants/entity-type-reads";
+import { currentGrantedCapabilityIds } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   CAPABILITY_KEYS,
   capabilityDefinitionById,
-} from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   ENTITY_TYPE_READ_CAPABILITY,
   entityTypeReadDescription,
@@ -31,30 +31,30 @@ import {
   requestableReadScope,
   type RequestableCapability,
   type RequestableEntityTypeRead,
-} from "@purin-labs/authority/authorization/requestable-capabilities";
+} from "@kiji-kinetics/authority/authorization/requestable-capabilities";
 import {
   AGENT_PERMISSION_REQUEST_LIFETIME_MS,
   decideAgentPermissionRequest,
   listPendingAgentPermissionRequests,
   readAgentPermissionRequest,
   type AgentPermissionRequest,
-} from "@purin-labs/authority/data/agent-permission-request";
-import { readOrganisationCapabilityPolicies } from "@purin-labs/authority/data/capability-policy";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { slackSurfaceParts } from "@purin-labs/authority/slack/surface-parts";
+} from "@kiji-kinetics/authority/data/agent-permission-request";
+import { readOrganisationCapabilityPolicies } from "@kiji-kinetics/authority/data/capability-policy";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import {
   authorizeOrganisationRequest,
   type OrganisationReader,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import { heldOutputSummaries } from "./held-output-requests";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import type { AgentPermissionRequestSummary } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control/worker/http";
+import type { AgentPermissionRequestSummary } from "@kiji-kinetics/control-api";
 
 export type AgentPermissionRequestRoute =
   | Readonly<{
@@ -518,7 +518,7 @@ function slackThreadUrl(stored: AgentPermissionRequest): string | null {
 }
 
 const SHOP_PROPOSAL_DESCRIPTION =
-  "Prepare a change to a price, a listing, a product description, fulfilment tracking or a merchant plugin in this shop. Purin Pantry makes no change until an owner or admin approves it, each time.";
+  "Prepare a change to a price, a listing, a product description, fulfilment tracking or a merchant plugin in this shop. Kiji Pantry makes no change until an owner or admin approves it, each time.";
 
 /**
  * A proposal grant covers every record of the Organisation's shop. A proposal

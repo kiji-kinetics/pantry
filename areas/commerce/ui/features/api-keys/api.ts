@@ -1,11 +1,11 @@
-import { isRecord } from "@purin-labs/std";
-import type { CommerceApiScope } from "@purin-labs/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
+import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
-import { type CommerceApiKey, parseKey, unexpected } from "@purin-labs/control-api/portal/api-keys";
+} from "@kiji-kinetics/control/portal/control-client";
+import { type CommerceApiKey, parseKey, unexpected } from "@kiji-kinetics/control-api/portal/api-keys";
 
 /** Scopes that no API key may hold; Commerce refuses them for a key. */
 type KeyForbiddenScope = "payments:record" | "credentials:write";

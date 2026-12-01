@@ -1,6 +1,6 @@
-import { decodeBase64Url, encodeBase64Url } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
+import { decodeBase64Url, encodeBase64Url } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
 
 /**
  * The approval challenge binds one rendered preview to one approver. It is a

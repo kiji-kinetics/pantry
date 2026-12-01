@@ -1,8 +1,8 @@
 import type {
   MailboxConnectionPart,
   WhatsAppConnectionPart,
-} from "@purin-labs/area-inbox-contract/server/connection-parts";
-import { definePort } from "@purin-labs/kernel/port";
+} from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
+import { definePort } from "@kiji-kinetics/kernel/port";
 
 /**
  * The parts that another area registers with the connection workflows and

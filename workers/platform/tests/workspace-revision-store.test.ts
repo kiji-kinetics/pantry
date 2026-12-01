@@ -1,7 +1,7 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
@@ -14,8 +14,8 @@ import { describe, expect, test } from "vitest";
 import {
   ensureOrganisationDefaultWorkspace,
   readOrganisationDefaultWorkspacePortalAddress,
-} from "@purin-labs/agent/data/organisation-workspace";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/data/organisation-workspace";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   commitWorkspaceRevision,
   prepareWorkspaceRevisionMutation,
@@ -24,7 +24,7 @@ import {
   verifyWorkspaceRevisionReceipt,
   type PreparedWorkspaceRevisionMutation,
   type WorkspaceRevisionProposal,
-} from "@purin-labs/agent/workspace-revision-store";
+} from "@kiji-kinetics/agent/workspace-revision-store";
 import { d1Database } from "./sqlite-d1";
 
 describe("workspace revision store", () => {

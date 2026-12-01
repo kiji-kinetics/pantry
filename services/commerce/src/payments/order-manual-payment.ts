@@ -14,8 +14,8 @@ import {
   type CommerceOrderPaymentChangeV1,
   type CommerceOrderV1,
   type CommercePaymentV1,
-} from "@purin-labs/commerce-client";
-import { commerceTransition } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
 
 import { writePayment } from "../commerce-persistence.ts";
 import type { CommerceDatabase } from "../database.ts";

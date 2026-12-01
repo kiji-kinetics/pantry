@@ -1,5 +1,5 @@
-import type { PendingDecisionList } from "@purin-labs/control-api";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import type { PendingDecisionList } from "@kiji-kinetics/control-api";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import { defineToolFamily, jsonSchema } from "../define-tool";
 
 /**

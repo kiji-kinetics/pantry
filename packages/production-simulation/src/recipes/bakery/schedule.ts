@@ -4,13 +4,13 @@ import {
   validProductionWorkflow,
   type ProductionManualTask,
   type ProductionScenario,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import { err, ok, type Result } from "../../result.ts";
 import {
   financierOperations,
   type StationId,
   type Settings,
-} from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery";
 import type {
   ProductionWorkcells,
   ProductionWorkcell,
@@ -33,8 +33,8 @@ import {
   type WorkcellResource,
   type WorkcellResourceId,
 } from "./workcell-input.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever, compareCodePoints } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever, compareCodePoints } from "@kiji-kinetics/std";
 import {
   route,
   resolveScheduleLayout,

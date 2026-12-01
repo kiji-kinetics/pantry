@@ -1,12 +1,12 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
-import { parseOrganisationId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   digestCanonical,
   serializeCanonical,
-} from "@purin-labs/authority/policy/information-flow/digest";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/digest";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseCustomConnectorDefinition,
   type CustomConnectorDefinitionError,
@@ -23,7 +23,7 @@ import {
   type CustomConnectorDefinitionDigest,
   type CustomConnectorId,
   type CustomConnectorRevision,
-} from "@purin-labs/connections/custom-connectors/identity";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
 import { CUSTOM_CONNECTOR_LIMITS } from "./limits";
 
 const CUSTOM_CONNECTOR_VALIDATOR_VERSION = "definition-v1";

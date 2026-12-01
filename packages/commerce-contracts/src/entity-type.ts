@@ -9,10 +9,10 @@ import {
   parseContract,
   type ContractDecodeResult,
   NonNegativeInteger as revisionWire,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
-import { type StrictUnion } from "@purin-labs/type-utils";
+import { type StrictUnion } from "@kiji-kinetics/type-utils";
 import { revisionSchema } from "./entity-record.ts";
 
 import { cursorRefusal } from "./cursor-values.ts";

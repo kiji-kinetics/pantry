@@ -1,25 +1,25 @@
-import { hasExactKeys } from "@purin-labs/std";
+import { hasExactKeys } from "@kiji-kinetics/std";
 import {
   isPreferenceArea,
   isUserId,
   MAX_PREFERENCE_BYTES,
   parsePreferenceEdit,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   PreferenceStorageError,
   readUserPreferences,
   updateUserPreferences,
 } from "../../data/user-preferences";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   authenticateControlRead,
   authenticateControlMutation,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 export type UserPreferencesRoute = Readonly<{
   kind: "userPreferences";

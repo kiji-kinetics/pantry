@@ -1,9 +1,9 @@
-import { chatThreadActivity } from "@purin-labs/control-api";
+import { chatThreadActivity } from "@kiji-kinetics/control-api";
 import { ConversationSharingDialog, type ConversationSharingIntent } from "./conversation-sharing";
 import { ProjectSharing } from "./project-sharing";
-import { isProjectId } from "@purin-labs/control-api";
-import { newProjectId } from "@purin-labs/control-api";
-import type { ConversationId, ProjectId } from "@purin-labs/control-api";
+import { isProjectId } from "@kiji-kinetics/control-api";
+import { newProjectId } from "@kiji-kinetics/control-api";
+import type { ConversationId, ProjectId } from "@kiji-kinetics/control-api";
 import React from "react";
 import {
   Archive,
@@ -31,13 +31,13 @@ import type {
   ProjectContent,
   ProjectDirectory,
   ProjectReference,
-} from "@purin-labs/control-api";
-import { projectReferenceIdentity } from "@purin-labs/control-api";
-import { assertNever, errorMessage } from "@purin-labs/std";
-import { ActionMenu } from "@purin-labs/ui/action-menu";
-import { DialogHeading, cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
+} from "@kiji-kinetics/control-api";
+import { projectReferenceIdentity } from "@kiji-kinetics/control-api";
+import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import { ActionMenu } from "@kiji-kinetics/ui/action-menu";
+import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { mutateChatDirectory, mutateProject, permanentlyDeleteChat, updateChatConversation, readProjectReferences, readChat } from "./api";
-import type { Chat, ChatConversationSummary, ChatPageData, PendingChatDeletion } from "@purin-labs/control-api/portal/chat";
+import type { Chat, ChatConversationSummary, ChatPageData, PendingChatDeletion } from "@kiji-kinetics/control-api/portal/chat";
 import { ThreadTitle } from "./thread-title";
 import { ChatOriginLine } from "./origin-chips";
 import "./organizer.css";

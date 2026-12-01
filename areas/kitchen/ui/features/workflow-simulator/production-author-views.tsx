@@ -1,19 +1,19 @@
 import * as Views from "./workspace-views";
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import { SegmentedControl } from "./docks/shared";
 import { PRODUCTION_SCENARIO_PICKER, ScenarioPicker } from "./scenario-picker";
 import type { BatchWaitSummary } from "./production-workspace-helpers";
 import { OvenRouteAuthor } from "../production-run/oven-route-author";
 import React from "react";
-import { productionMaterialAt } from "@purin-labs/production-simulation/recipes/bakery/production-material";
-import type { Settings } from "@purin-labs/bakery-model/bakery";
+import { productionMaterialAt } from "@kiji-kinetics/production-simulation/recipes/bakery/production-material";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
 import {
   productionAssignmentId,
   productionTaskChoices,
   type ProductionTaskChoice,
   type ProductionManualTask,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
-import type { ProductionWorkcell } from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import type { ProductionWorkcell } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import {
   describe,
   humanResource,
@@ -23,11 +23,11 @@ import {
   type Run,
   type Interval,
   type Batch,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { TimelineTrack, WorkerTimelineTrack } from "./timeline";
-import { selectionContext } from "@purin-labs/production-simulation/simulator/selection";
+import { selectionContext } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { ProductionReady as Ready } from "./production-session";
-import { coldCell } from "@purin-labs/production-simulation/recipes/bakery/workcell-instances";
+import { coldCell } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import {
   ANY_BAKER,
   FINANCIER_PRESETS,
@@ -58,6 +58,7 @@ import {
   taskChoice,
   waitForBatch,
 } from "./production-workspace-queries";
+import { elapsedText } from "./playback-cursor";
 
 export const productionAuthorViews = {
   selectManualTask(this: ProductionWorkspace, value: string | null): void {
@@ -557,8 +558,8 @@ export const productionAuthorViews = {
   ): React.ReactNode {
     return (
       <p key={hold.operation.id}>
-        At {(hold.kind === "failed" ? hold.settledTime : hold.start).toFixed(2)}{" "}
-        s · Tray {hold.operation.tray}:{" "}
+        At {elapsedText(hold.kind === "failed" ? hold.settledTime : hold.start)}{" "}
+        · Tray {hold.operation.tray}:{" "}
         {hold.kind === "failed"
           ? `${nativeFailureLabel(hold.failure)}; Robot cell and cooling allocation held.`
           : "Awaiting matching native evidence; Robot cell reserved."}{" "}
@@ -705,8 +706,9 @@ export const productionAuthorViews = {
             <dd>{describe(context.task)}</dd>
             <dt>Window</dt>
             <dd>
-              {context.task.start.toFixed(0)} → {context.task.end.toFixed(0)} s
-              · {taskAt(run, context.task, this.props.session.cursor.time).kind}
+              {elapsedText(context.task.start)} →{" "}
+              {elapsedText(context.task.end)} ·{" "}
+              {taskAt(run, context.task, this.props.session.cursor.time).kind}
             </dd>
           </dl>
         )}

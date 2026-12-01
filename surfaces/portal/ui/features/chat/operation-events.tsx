@@ -1,6 +1,6 @@
 import React from "react";
-import type { ChatApproval, ChatReceiptReference } from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+import type { ChatApproval, ChatReceiptReference } from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 import { Clock, ShieldCheck } from "lucide-react";
 import {
   Trace,
@@ -12,8 +12,8 @@ import {
   TraceTitle,
   TraceDescription,
   type TraceStatus,
-} from "@purin-labs/ui/trace";
-import "@purin-labs/ui/operations-trace.css";
+} from "@kiji-kinetics/ui/trace";
+import "@kiji-kinetics/ui/operations-trace.css";
 
 export function ChatApprovalTrace({
   approval,

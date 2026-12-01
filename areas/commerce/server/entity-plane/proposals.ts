@@ -3,12 +3,12 @@ import type {
   CommerceEntityPlaneProposal,
   CommerceEntityPlaneCommand,
   CommerceMutationReceiptV1,
-} from "@purin-labs/commerce-contracts";
-import { sameRelationshipDefinitionRef } from "@purin-labs/commerce-contracts/commerce-relationship-references";
+} from "@kiji-kinetics/commerce-contracts";
+import { sameRelationshipDefinitionRef } from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
 import { assertCommerceEntityPlaneCommandWithLexicon } from "../commerce-wasm";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord } from "@purin-labs/std";
-import { parseRecordedCommerceEntityPlaneEffect } from "@purin-labs/commerce-contracts/entity-plane-effects";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { parseRecordedCommerceEntityPlaneEffect } from "@kiji-kinetics/commerce-contracts/entity-plane-effects";
 
 type RecordValue = Record<string, unknown>;
 type PatchCustomEntityProposal = Variant<

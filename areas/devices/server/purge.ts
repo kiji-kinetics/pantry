@@ -1,8 +1,8 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { deviceFleetStubAt } from "@purin-labs/area-devices-contract/server/fleet-stub";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { deviceFleetStubAt } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { eraseOrganisationSnapshots } from "./snapshots";
 import { listGateways } from "./store";
 

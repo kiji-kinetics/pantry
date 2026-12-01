@@ -9,7 +9,7 @@ import { syncWorkerSecret } from "./setup-m10-connect.mjs";
 import { errorMessage, isRecord } from "../../packages/std/src/index.ts";
 import { handleFatalError, isMainModule } from "../lib/cli.mjs";
 
-const DEFAULT_PANTRY_ORIGIN = "https://pantry.purin.io";
+const DEFAULT_PANTRY_ORIGIN = "https://pantry.kiji.sh";
 const WEBHOOK_ID_NAME = "STRIPE_CONNECT_WEBHOOK_ID";
 const WEBHOOK_SECRET_NAME = "STRIPE_CONNECT_WEBHOOK_SECRET";
 const STRIPE_CONNECT_EVENTS = [

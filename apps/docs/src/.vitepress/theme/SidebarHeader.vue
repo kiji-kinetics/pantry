@@ -38,7 +38,7 @@ watchPostEffect(() => {
           alt=""
         />
         <span class="pantry-sidebar-header__wordmark" aria-hidden="true">
-          <span>Purin Pantry</span>
+          <span>Kiji Pantry</span>
           <small>Bakery operating system</small>
         </span>
       </a>

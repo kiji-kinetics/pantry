@@ -1,14 +1,14 @@
-import { textLimit } from "@purin-labs/contract-schema";
-import { parseWorkflowChanges } from "@purin-labs/bakery-workflow/changes";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
-import { hasExactKeys, isRecord, isString } from "@purin-labs/std";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import { parseWorkflowChanges } from "@kiji-kinetics/bakery-workflow/changes";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
+import { hasExactKeys, isRecord, isString } from "@kiji-kinetics/std";
 import type {
   RecipeWorkflowProposeRequest,
   RecipeWorkflowReadRequest,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { defineKitchenTool } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 /** The finding ids of one proposal, and the length of its reason and of each id. */
 const MAX_PROPOSAL_FINDINGS = 16;

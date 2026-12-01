@@ -1,0 +1,67 @@
+/* The "On the counter" card of Today: one ring for each product, side by
+   side from the left. A ring is a meter: it fills as the counter fills. */
+.today-counter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.today-counter li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  flex: 1 1 100px;
+  max-width: 150px;
+  text-align: center;
+}
+
+.today-counter strong {
+  margin-top: 8px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.today-counter-count {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What happens next, as a small label in the tone of the ring. */
+.today-counter-state {
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.today-counter-state[data-tone="ok"] {
+  background: var(--ok-bg);
+}
+
+.today-counter-state[data-tone="accent"] {
+  background: var(--warn-bg);
+}
+
+.today-counter-state[data-tone="bad"] {
+  background: var(--danger-bg);
+}
+
+/* A phone shows three rings beside each other, and a narrow one two. */
+@media (max-width: 720px) {
+  .today-counter {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 18px 8px;
+  }
+
+  .today-counter li {
+    width: auto;
+  }
+}

@@ -1,4 +1,4 @@
-import type { SupplierPayoutRow } from "@purin-labs/area-commerce-contract/server/supplier-payouts";
+import type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 
 /**
  * What a supplier payout looks like in Slack.

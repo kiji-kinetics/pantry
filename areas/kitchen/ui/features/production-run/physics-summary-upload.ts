@@ -1,6 +1,6 @@
-import type { RunState } from "@purin-labs/production-simulation";
-import { extractNativeOperationSummaries } from "@purin-labs/production-simulation/recorded-execution";
-import { isRecord } from "@purin-labs/std";
+import type { RunState } from "@kiji-kinetics/production-simulation";
+import { extractNativeOperationSummaries } from "@kiji-kinetics/production-simulation/recorded-execution";
+import { isRecord } from "@kiji-kinetics/std";
 import type { SimulatorConnection } from "../workflow-simulator/simulator-state";
 import type { ExecutionWorker } from "./execution-client";
 

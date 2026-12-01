@@ -4,8 +4,8 @@ import {
   type MailboxSetupAgentChoice,
   type MailboxSetupChange,
   type MailboxSetupPlan,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type MailboxSetupTransport = Readonly<{
   read: (path: string) => Promise<unknown>;

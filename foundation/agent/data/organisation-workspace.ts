@@ -1,8 +1,8 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { WorkspaceRevisionReceipt } from "@purin-labs/contracts";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { WorkspaceRevisionReceipt } from "@kiji-kinetics/contracts";
 
 import {
   parseOrganisationHandle,
@@ -12,8 +12,8 @@ import {
   type OrganisationId,
   type WorkspaceHandle,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   commitWorkspaceRevision,
   prepareWorkspaceRevisionMutation,
@@ -21,7 +21,7 @@ import {
   readEstablishedDefaultWorkspaceReceipt,
   type WorkspaceRevisionStoreError,
 } from "../workspace-revision-store";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 type OrganisationWorkspaceRow = {
   readonly workspace_id: unknown;

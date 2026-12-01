@@ -14,8 +14,8 @@ import {
   type CommerceAdminClient,
   type CommerceEntityPlaneClient,
   type CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
-import { productPriceCellKey } from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/commerce-client";
+import { productPriceCellKey } from "@kiji-kinetics/costs-sheet-crdt";
 import type {
   CostsSheetSaved,
   CostsSheetWrite,
@@ -25,11 +25,11 @@ import type {
   SupplyCostLineWrite,
   SupplyCostWrite,
   SupplyLotInvoiceCost,
-} from "@purin-labs/kitchen-control-api";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kitchen-control-api";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   saveSupplyCostTerms,
   supplyCostWriteProblem,

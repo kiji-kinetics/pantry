@@ -1,12 +1,12 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
-import type { CustomConnectorActionAuthority } from "@purin-labs/authority/actors/action-ledger";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
+import type { CustomConnectorActionAuthority } from "@kiji-kinetics/authority/actors/action-ledger";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   executeCustomConnectorTransport,
   type CustomConnectorFetchNamespace,
@@ -14,8 +14,8 @@ import {
 import {
   digestCanonical,
   serializeCanonical,
-} from "@purin-labs/authority/policy/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { resolveActiveCustomConnectorAccount } from "./accounts";
 import {
   customConnectorValueMatchesSchema,
@@ -34,9 +34,9 @@ import {
   parseCustomConnectorDefinitionDigest,
   parseCustomConnectorId,
   parseCustomConnectorRevision,
-} from "@purin-labs/connections/custom-connectors/identity";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
 import { resolveCustomConnectorRevision } from "./revisions";
-import { assertNever, isRecord, sha256Hex } from "@purin-labs/std";
+import { assertNever, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import { executeReviewedConnectorOperation } from "./mcp";
 
 type CustomConnectorWriteReceipt = Readonly<{

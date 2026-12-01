@@ -1,13 +1,13 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { createMigratedDatabase } from "./sqlite-d1";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
 } from "./fixtures/organisation-placement";
-import { createActorExecutionBarrierSchema } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { describe, expect, it, vi } from "vitest";
 
 const accessMocks = vi.hoisted(() => ({
@@ -15,10 +15,10 @@ const accessMocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "@purin-labs/area-inbox/server/actors/connector-email-evaluation",
+  "@kiji-kinetics/area-inbox/server/actors/connector-email-evaluation",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/area-inbox/server/actors/connector-email-evaluation")
+      typeof import("@kiji-kinetics/area-inbox/server/actors/connector-email-evaluation")
     >()),
     resolveConnectorGmailAccess: accessMocks.resolveConnectorGmailAccess,
   }),
@@ -29,27 +29,27 @@ import {
   digestEmailSnapshot,
   digestGmailReplyTarget,
   deriveGmailReplyTarget,
-} from "@purin-labs/area-inbox/server/mail-inbox/reply-target";
-import type { GmailMessageHeaders } from "@purin-labs/area-inbox/server/mail/gmail-adapter";
+} from "@kiji-kinetics/area-inbox/server/mail-inbox/reply-target";
+import type { GmailMessageHeaders } from "@kiji-kinetics/area-inbox/server/mail/gmail-adapter";
 import {
   activateEmailRuntime,
   createConnectorEmailSchema,
   readEmailDraftOperation,
   recordEmailDraftOperation,
   type EmailIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
-import { createConnectorEvalSchema } from "@purin-labs/area-brain/server/actors/connector-eval";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
+import { createConnectorEvalSchema } from "@kiji-kinetics/area-brain/server/actors/connector-eval";
 import {
   dispatchEmailReply,
   disposeEmailProposal,
   previewEmailProposal,
   runEmailProposalMaintenance,
-} from "@purin-labs/area-inbox/server/actors/connector-email-proposal";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email-proposal";
 import {
   EMAIL_MAINTENANCE_INTERVAL_MS,
   EMAIL_RESOLVE_GRACE_MS,
   nextEmailMaintenanceAt,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 

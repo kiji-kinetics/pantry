@@ -3,10 +3,10 @@ import {
   parseNativeOperationSummary,
   type NativeOperationSummary,
   type NativeOperationSummaryStore,
-} from "@purin-labs/production-simulation/recorded-execution";
-import type { Sha256Hex } from "@purin-labs/production-simulation";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/production-simulation/recorded-execution";
+import type { Sha256Hex } from "@kiji-kinetics/production-simulation";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { bakeryWorkflowPrefix } from "./workflow-revisions";
 
 /**

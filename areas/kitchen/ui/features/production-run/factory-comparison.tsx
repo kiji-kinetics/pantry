@@ -3,8 +3,8 @@ import type {
   CompiledScenario,
   HostView,
   WaitInterval,
-} from "@purin-labs/production-simulation";
-import { canonicalJson } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation";
+import { canonicalJson } from "@kiji-kinetics/std";
 import { downloadBakeryFile } from "../workflow-simulator/file-download";
 
 /** Compact, read-only results. Recording packs and host histories stay with the run. */

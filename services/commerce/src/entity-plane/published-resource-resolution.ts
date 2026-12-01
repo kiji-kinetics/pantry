@@ -10,14 +10,14 @@ import type {
   SavedCommerceView,
   SavedCommerceViewId,
   OrganisationId,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceEntityPlaneExportPresetEvidence,
   CommerceEntityPlanePublishedResource,
   CommerceEntityPlanePublishedResourceMetadataRequest,
   CommerceEntityPlanePublishedResourceMetadataResponse,
   CommerceEntityPlanePublishedResourceReference,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 import {
   listCustomEntityTypes,
@@ -34,11 +34,11 @@ import {
   parseSnapshotRevision,
   parsePositiveText,
 } from "./parsers.ts";
-import { parseEntityTypeId } from "@purin-labs/commerce-client";
+import { parseEntityTypeId } from "@kiji-kinetics/commerce-client";
 import { EXPORT_COORDINATION_PRESET } from "./presets.ts";
 import { readExactCommerceRelationship } from "./commerce-relationship-relation.ts";
 import { listRelationshipDefinitions } from "./relationships.ts";
-import { sameJson } from "@purin-labs/std";
+import { sameJson } from "@kiji-kinetics/std";
 
 type StoredListEntryRow = Readonly<{
   entryId: string;

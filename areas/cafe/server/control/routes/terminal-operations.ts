@@ -1,27 +1,27 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseTerminalAssignment,
   type PointOfSaleConfiguration,
   type TerminalAssignment,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import type { Env } from "@purin-labs/kernel/env";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import type { ControlMutationReceiptScope } from "@purin-labs/tenancy/data/control-mutation";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import { resolveUser } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/control/worker/http";
+import type { ControlMutationReceiptScope } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   listIntegrationAccounts,
   type IntegrationAccount,
-} from "@purin-labs/connections/data/integration-account";
-import { listProviderResourcePage } from "@purin-labs/connections/data/provider-resource";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { listProviderResourcePage } from "@kiji-kinetics/connections/data/provider-resource";
 import {
   activateTerminalAssignment,
   readActiveTerminalAssignment,
@@ -31,27 +31,27 @@ import {
   retireCounterTerminal,
 } from "../../terminal-retirement";
 import { readTerminalOperations } from "../../data/terminal-operations-readback";
-import { resolveOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
+import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   parseIntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
+} from "@kiji-kinetics/kernel/ids";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   resolveCommerceMerchant,
   type CommerceMerchant,
-} from "@purin-labs/area-commerce-contract/server/square-link";
+} from "@kiji-kinetics/area-commerce-contract/server/square-link";
 import type {
   CommerceClientError,
   CommerceSquareDeviceCodeV1,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   TerminalConfigurationRequest,
   TerminalPairingReadback,
   TerminalPairingRequest,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 /** The adapter version that a Square Terminal assignment records. */
 const SQUARE_TERMINAL_ADAPTER_VERSION = "square_terminal@2026-08-19";

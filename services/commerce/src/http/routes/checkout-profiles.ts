@@ -6,14 +6,14 @@ import {
   parseReplaceCheckoutProfileDraftCommand,
   parseRetireCheckoutProfileCommand,
   type PublishCommercePointOfSaleConfigurationV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { CommerceAuthority } from "../../commerce-authority.ts";
 import type {
   CheckoutProfileRoute,
   PointOfSaleConfigurationRoute,
 } from "../../http-routes.ts";
 import type { CheckoutProfileCommandResult } from "../../checkout-profile-service.ts";
-import { assertNever, errorMessage } from "@purin-labs/std";
+import { assertNever, errorMessage } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
 import { readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
@@ -134,7 +134,7 @@ export async function handleCheckoutProfile(
       if (!body.ok) return body.response;
       try {
         return checkoutProfileCommandResponse(
-          executeCheckoutProfileCommand(ctx.authority, route, body.value),
+          await executeCheckoutProfileCommand(ctx.authority, route, body.value),
         );
       } catch (error) {
         return jsonResponse(400, { message: errorMessage(error) });
@@ -143,7 +143,7 @@ export async function handleCheckoutProfile(
   }
 }
 
-function executeCheckoutProfileCommand(
+async function executeCheckoutProfileCommand(
   authority: CommerceAuthority,
   route: Exclude<
     CheckoutProfileRoute,
@@ -174,7 +174,7 @@ function executeCheckoutProfileCommand(
       }>
   >,
   raw: unknown,
-): CheckoutProfileCommandResult<unknown> {
+): Promise<CheckoutProfileCommandResult<unknown>> {
   switch (route.kind) {
     case "create_checkout_profile": {
       const command = parseCreateCheckoutProfileDraftCommand(raw);

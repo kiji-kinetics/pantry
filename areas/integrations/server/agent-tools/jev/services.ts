@@ -1,9 +1,9 @@
 import type {
   JevFeatureCommand,
   JevFeaturesView,
-} from "@purin-labs/control-api/portal/jev-features";
-import { defineToolFamily } from "@purin-labs/agent-tools/define-tool";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
+} from "@kiji-kinetics/control-api/portal/jev-features";
+import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 
 /** The Jev settings, as Settings › Jev shows them (Plan 88). */
 type JevFeaturesReadTool = () => Promise<JevFeaturesView>;

@@ -3,21 +3,21 @@ import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { expect } from "vitest";
 import { http } from "msw";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { network } from "./network";
 import { ORGANISATION_ID, openRouterText } from "./slack-journey-support";
 import { commerceHeaders } from "./commerce-support";
 import {
   requireActiveOrganisationActor,
   requireActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { parseSessionId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { UserId } from "@purin-labs/control-api/ids";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 type Counter = {
   calls: number;

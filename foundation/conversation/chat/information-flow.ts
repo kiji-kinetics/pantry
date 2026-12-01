@@ -1,22 +1,22 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { DisclosureDestination } from "./disclosure-evidence";
 import {
   ConversationAudienceProposal,
   ProjectAudienceProposal,
 } from "./disclosure-evidence";
 import { readProject } from "../projects/records";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { isUserId } from "@purin-labs/control-api";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { isUserId } from "@kiji-kinetics/control-api";
 import {
   listOrganisationMembers,
   readActiveOrganisationMembershipRevision,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   buildControlAuthority,
   validateLiveRequestAuthority,
-} from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/request-authority/index";
 import {
   audiencesForDestination,
   createCurrentObservedSourceFlowLabel,
@@ -26,22 +26,22 @@ import {
   type FlowSinkCheck,
   type FlowLabel,
   type FlowAudience,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { decideFlowSink } from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { decideFlowSink } from "@kiji-kinetics/authority/policy/index";
 import { authorizeProject } from "../projects/access";
 import { authorizeConversation } from "./conversation-access";
 import type { ConversationScope } from "./store";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   createNativeChatAudience,
   type NativeChatAudience,
-} from "@purin-labs/authority/policy/information-flow/native-audience";
-export type { NativeChatAudience } from "@purin-labs/authority/policy/information-flow/native-audience";
+} from "@kiji-kinetics/authority/policy/information-flow/native-audience";
+export type { NativeChatAudience } from "@kiji-kinetics/authority/policy/information-flow/native-audience";
 import type {
   ConversationDeliverySink,
   ToolEffectSink,
   FlowLabelDecision,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 
 export async function readChatControlAuthority(
   db: OrganisationDatabase,
@@ -311,8 +311,8 @@ export async function decideChatFlowSink(
   binding: FlowBinding,
   authority: Variant<RequestAuthority, "control">,
   sink:
-    | import("@purin-labs/authority/policy/information-flow/index").ConversationDeliverySink
-    | import("@purin-labs/authority/policy/information-flow/index").ToolEffectSink,
+    | import("@kiji-kinetics/authority/policy/information-flow/index").ConversationDeliverySink
+    | import("@kiji-kinetics/authority/policy/information-flow/index").ToolEffectSink,
   destination: DisclosureDestination = { kind: "current" },
 ) {
   const audience = await resolveNativeChatAudience(

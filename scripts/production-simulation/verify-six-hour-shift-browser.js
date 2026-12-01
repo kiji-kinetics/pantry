@@ -269,7 +269,7 @@ async function verifySixHourShiftBrowser(page) {
       )
     );
     const { reportBakeryShift } =
-      await import("/@id/@purin-labs/production-simulation/recipes/bakery/shift-report");
+      await import("/@id/@kiji-kinetics/production-simulation/recipes/bakery/shift-report");
     const shift = reportBakeryShift(
       scenario,
       view.logistics,

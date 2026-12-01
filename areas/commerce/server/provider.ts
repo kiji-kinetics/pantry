@@ -26,9 +26,9 @@ import type {
   FirstPartyShipmentLifecycle,
   ShipmentPackage,
   SourceProvenance,
-} from "@purin-labs/commerce-contracts";
-import type { CommerceCancellationAuthority } from "@purin-labs/area-commerce-contract/server/action-requests";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceCancellationAuthority } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   type InstallCommerceMerchantPluginV1,
   type CommerceCommandInput,
@@ -61,12 +61,12 @@ import {
   type CommerceProductionBatchV1,
   type CommerceStockPolicyV1,
   parseShipmentEntityId,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
-import { decodeBase64Url, isPositiveInteger } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { decodeBase64Url, isPositiveInteger } from "@kiji-kinetics/std";
 import {
   commerceCanonicalResourceId,
-} from "@purin-labs/area-commerce-contract/server/resource-ids";
+} from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 
 export interface CommerceDeliveryVerifier {
   verify(

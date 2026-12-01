@@ -7,56 +7,56 @@ import {
   type ConversationId,
   type MemoryCommand,
   type MemoryContent,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   parseEntityRef,
   SUPPLIER_ENTITY_TYPE_ID,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { runInDurableObject } from "cloudflare:test";
 import {
   readSessionTurnMemoryRecords,
   recordTransientTurnContext,
-} from "@purin-labs/agent/actors/actor-journal/transactions";
-import { restoreSessionTurnContext } from "@purin-labs/agent/actors/actor-journal";
-import { serializeContextBundle } from "@purin-labs/agent/actors/actor-journal/parsers";
+} from "@kiji-kinetics/agent/actors/actor-journal/transactions";
+import { restoreSessionTurnContext } from "@kiji-kinetics/agent/actors/actor-journal";
+import { serializeContextBundle } from "@kiji-kinetics/agent/actors/actor-journal/parsers";
 import {
   resolveActiveCaseActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   canonicalFlowLabel,
   FlowLabel,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import {
   MEMORY_LIMITATION_NOTICE,
   renderModelContext,
-} from "@purin-labs/agent/actors/model-context-prompt";
-import { initialConversationCaseIdentity } from "@purin-labs/conversation/chat/conversation-actor-identity";
-import { conversationAudienceMayReceive } from "@purin-labs/conversation/chat/conversation-disclosure";
-import { readChatControlAuthority } from "@purin-labs/conversation/chat/information-flow";
+} from "@kiji-kinetics/agent/actors/model-context-prompt";
+import { initialConversationCaseIdentity } from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
+import { conversationAudienceMayReceive } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
+import { readChatControlAuthority } from "@kiji-kinetics/conversation/chat/information-flow";
 import {
   digestHistoricalContextBundle,
   type TurnMemoryReader,
-} from "@purin-labs/agent/context/assembly/index";
+} from "@kiji-kinetics/agent/context/assembly/index";
 import {
   BACKGROUND_MEMORY_DEADLINE_MS,
   prepareTurnContext,
-} from "@purin-labs/agent/context/turn-context";
+} from "@kiji-kinetics/agent/context/turn-context";
 import {
   createTurnMemoryReader,
   TURN_MEMORY_PAGE,
   type TurnMemoryDestination,
-} from "@purin-labs/area-brain/server/memory/access";
-import { turnMemoryReaderWithoutSubjects } from "@purin-labs/area-brain-contract/server/memory/turn-memory";
+} from "@kiji-kinetics/area-brain/server/memory/access";
+import { turnMemoryReaderWithoutSubjects } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
 import {
   parseAssignmentId,
   parseSessionId,
   type AssignmentId,
   type SessionId,
-} from "@purin-labs/kernel/ids";
-import { memoryApplicabilityKey } from "@purin-labs/area-brain/server/memory/store";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/kernel/ids";
+import { memoryApplicabilityKey } from "@kiji-kinetics/area-brain/server/memory/store";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   incoming,

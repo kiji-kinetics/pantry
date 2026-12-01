@@ -12,7 +12,7 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import {
   currencyCodeTextSchema,
   normalizedTextSchema,
@@ -22,6 +22,7 @@ import {
 import {
   checkoutPaymentAttemptSchema,
   checkoutSchema,
+  commercePaymentMethodSchema,
   inPersonPaymentMethodSchema,
   inventoryConsumptionPlanSchema,
   quantityUnitSchema,
@@ -358,19 +359,18 @@ const createPickupCheckoutCommandSchema = ReadonlyStrictObject({
   lines: checkoutLines,
 });
 
-const publishPointOfSaleConfigurationCommandSchema =
-  ReadonlyStrictObject({
-    schemaVersion: Type.Literal(
-      "commerce.publish-point-of-sale-configuration.v1",
-    ),
-    merchantId: text,
-    expectedRevision: Type.Union([PositiveInteger, Type.Null()]),
-    publishedAt: timestamp,
-    publishedBy: text,
-    configuration: Type.Unsafe<Readonly<Record<string, unknown>>>(
-      Type.Record(Type.String(), Type.Unknown()),
-    ),
-  });
+const publishPointOfSaleConfigurationCommandSchema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal(
+    "commerce.publish-point-of-sale-configuration.v1",
+  ),
+  merchantId: text,
+  expectedRevision: Type.Union([PositiveInteger, Type.Null()]),
+  publishedAt: timestamp,
+  publishedBy: text,
+  configuration: Type.Unsafe<Readonly<Record<string, unknown>>>(
+    Type.Record(Type.String(), Type.Unknown()),
+  ),
+});
 
 /** `normalizeDiscountCode`: trimmed, in upper case, 3 to 40 characters. */
 export const discountCodeSchema = Type.Codec(
@@ -424,18 +424,16 @@ const beginCheckoutPaymentCommandSchema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.begin-checkout-payment.v1"),
   ...checkoutPaymentFields,
   paymentBinding: wireOnlinePaymentBindingSchema,
+  /** The online method; `card` when absent. The binding must take it. */
+  method: Type.Optional(commercePaymentMethodSchema),
 });
 
-const collectInPersonCheckoutPaymentCommandSchema = ReadonlyStrictObject(
-  {
-    schemaVersion: Type.Literal(
-      "commerce.collect-in-person-checkout-payment.v1",
-    ),
-    ...checkoutPaymentFields,
-    paymentBinding: wireInPersonPaymentBindingSchema,
-    paymentMethod: Type.Optional(inPersonPaymentMethodSchema),
-  },
-);
+const collectInPersonCheckoutPaymentCommandSchema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.collect-in-person-checkout-payment.v1"),
+  ...checkoutPaymentFields,
+  paymentBinding: wireInPersonPaymentBindingSchema,
+  paymentMethod: Type.Optional(inPersonPaymentMethodSchema),
+});
 
 const recordCounterCashPaymentCommandSchema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.record-counter-cash-payment.v1"),
@@ -535,6 +533,9 @@ const resolveCheckoutPaymentCommandSchema = ReadonlyOpenObject({
       reconcileAfter: timestamp,
     }),
     ReadonlyOpenObject({ kind: Type.Literal("declined"), reasonCode: text }),
+    // The provider ended the payment because the buyer pays another way: the
+    // checkout is quoted again while its quote lasts (Plan 98).
+    ReadonlyOpenObject({ kind: Type.Literal("cancelled"), reasonCode: text }),
   ]),
 });
 
@@ -899,6 +900,32 @@ export type CommerceStripePaymentAccountV1 = Static<
   typeof commerceStripePaymentAccountV1Schema
 >;
 
+/**
+ * A KOMOJU account that the merchant connected with its own keys (Plan 98).
+ * It holds no secret: the engine keeps the secret key and the webhook secret
+ * sealed. The merchant enters `webhookUrl` in KOMOJU's dashboard.
+ */
+const commerceKomojuPaymentAccountV1Schema = ReadonlyStrictObject({
+  provider: Type.Literal("komoju"),
+  paymentProviderBindingId: text,
+  environment: squareEnvironment,
+  publishableKey: text,
+  methods: ImmutableArray(commercePaymentMethodSchema, {
+    minItems: 1,
+    maxItems: 10,
+    uniqueItems: true,
+  }),
+  offlinePaymentDays: PositiveInteger,
+  country: Type.Literal("JP"),
+  currency: Type.Literal("JPY"),
+  state: Type.Literal("active"),
+  webhookUrl: text,
+  updatedAt: timestamp,
+});
+export type CommerceKomojuPaymentAccountV1 = Static<
+  typeof commerceKomojuPaymentAccountV1Schema
+>;
+
 /** Stripe's hosted onboarding for a new account of the merchant. */
 const commerceStripeOnboardingV1Schema = ReadonlyStrictObject({
   account: commerceStripePaymentAccountV1Schema,
@@ -915,6 +942,7 @@ const commercePaymentAccountsV1Schema = ReadonlyStrictObject({
     Type.Union([
       commerceStripePaymentAccountV1Schema,
       commerceSquarePaymentAccountV1Schema,
+      commerceKomojuPaymentAccountV1Schema,
     ]),
   ),
 });
@@ -934,6 +962,9 @@ export const parseCommerceStripeOnboardingV1Record = wireRecordParser(
 );
 export const parseCommercePaymentAccountsV1Record = wireRecordParser(
   commercePaymentAccountsV1Schema,
+);
+export const parseCommerceKomojuPaymentAccountV1Record = wireRecordParser(
+  commerceKomojuPaymentAccountV1Schema,
 );
 export const parseCommerceSquarePaymentAccountV1Record = wireRecordParser(
   commerceSquarePaymentAccountV1Schema,
@@ -1055,9 +1086,7 @@ export type CommercePaymentCaptureResultV1 = Static<
 export type ProvisionCommerceMerchantV1 = Static<
   typeof provisionMerchantCommandSchema
 >;
-export type ProvisionCommerceDemoV1 = Static<
-  typeof provisionDemoCommandSchema
->;
+export type ProvisionCommerceDemoV1 = Static<typeof provisionDemoCommandSchema>;
 export type CommerceDemoProfile = Static<typeof demoProfileSchema>;
 export type CommerceMerchantProvisioningResultV1 = Static<
   typeof merchantProvisioningResultSchema
@@ -1152,6 +1181,4 @@ export type ReconcileCommerceInventoryV1 = Static<
 export type CommerceMigrationInventoryV2 = Static<
   typeof migrationInventorySchema
 >;
-export type CommerceOfferPriceResultV1 = Static<
-  typeof offerPriceResultSchema
->;
+export type CommerceOfferPriceResultV1 = Static<typeof offerPriceResultSchema>;

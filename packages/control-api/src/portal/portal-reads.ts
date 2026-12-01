@@ -7,7 +7,7 @@ import {
   isRecord,
   nonNegativeIntegerOrNull,
   positiveIntegerOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   parseProjectedActivation,
   parseProjectedFirstTask,

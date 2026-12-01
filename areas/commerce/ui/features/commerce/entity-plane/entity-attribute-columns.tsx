@@ -2,9 +2,9 @@ import React from "react";
 import type {
   AttributeValue,
   CommerceEntity,
-} from "@purin-labs/commerce-contracts";
-import { StatusChip } from "@purin-labs/ui/page-components";
-import type { CrmColumn } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/commerce-contracts";
+import { StatusChip } from "@kiji-kinetics/ui/page-components";
+import type { CrmColumn } from "@kiji-kinetics/ui/index";
 import {
   COMMERCE_VALUE_ABSENT,
   commerceAttributeLabel,

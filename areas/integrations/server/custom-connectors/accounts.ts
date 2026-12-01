@@ -1,11 +1,11 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
-import { readAccountMutationState } from "@purin-labs/connections/data/integration-account";
+import { readAccountMutationState } from "@kiji-kinetics/connections/data/integration-account";
 import {
   parseVaultHandle,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/domain";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/authority/credential-vault/domain";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   newIntegrationAccountId,
   newProviderConnectionId,
@@ -15,9 +15,9 @@ import {
   type IntegrationAccountId,
   type ProviderConnectionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseCustomConnectorDefinitionDigest,
   parseCustomConnectorId,
@@ -25,29 +25,29 @@ import {
   type CustomConnectorDefinitionDigest,
   type CustomConnectorId,
   type CustomConnectorRevision,
-} from "@purin-labs/connections/custom-connectors/identity";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
 import type { AuthorizedCustomConnectorSetupCommit } from "./setup";
 import {
   customConnectorSetupLifecycleAllows,
   parseCustomConnectorSetupAccountLifecycle,
   type ExistingCustomConnectorSetupKind,
 } from "./setup-target";
-import { isNonNegativeInteger, isPositiveInteger } from "@purin-labs/std";
-import { prepareConfigurationVersionBump } from "@purin-labs/tenancy/data/organisation-onboarding-row";
-import { prepareVaultSecretRevocation } from "@purin-labs/authority/credential-vault/secret-revocation";
+import { isNonNegativeInteger, isPositiveInteger } from "@kiji-kinetics/std";
+import { prepareConfigurationVersionBump } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
+import { prepareVaultSecretRevocation } from "@kiji-kinetics/authority/credential-vault/secret-revocation";
 import {
   prepareActiveCredentialGeneration,
   prepareCredentialGenerationSupersession,
-} from "@purin-labs/connections/data/provider-credential-generation";
+} from "@kiji-kinetics/connections/data/provider-credential-generation";
 import {
   prepareCustomConnectorConnectionInsert,
   type CustomConnectorConnectionSource,
   prepareCustomConnectorConnectionRotation,
-} from "@purin-labs/connections/data/provider-connection-writes";
+} from "@kiji-kinetics/connections/data/provider-connection-writes";
 import {
   prepareCustomConnectorAccountInsert,
   prepareCustomConnectorAccountRotation,
-} from "@purin-labs/connections/data/integration-account-writes";
+} from "@kiji-kinetics/connections/data/integration-account-writes";
 
 export type ActiveCustomConnectorAccount = {
   readonly source: {

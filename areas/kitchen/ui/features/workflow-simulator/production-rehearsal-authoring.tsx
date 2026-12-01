@@ -1,20 +1,20 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   HUMAN_CELL_TRANSFER,
   supportsHumanCellTransfer,
-} from "@purin-labs/production-simulation/recipes/bakery/human-cell-transfer";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/human-cell-transfer";
 import { prepareRehearsalReview } from "./rehearsal-edits";
-import type { BakeryRehearsalChange } from "@purin-labs/bakery-model/bakery-surface";
+import type { BakeryRehearsalChange } from "@kiji-kinetics/bakery-model/bakery-surface";
 import React from "react";
-import { parseIngredientLoad } from "@purin-labs/bakery-model/bakery-physics";
+import { parseIngredientLoad } from "@kiji-kinetics/bakery-model/bakery-physics";
 import type {
   PlannedProductionWorkcell,
   ProductionWorkcells,
   ProductionWorkcell,
   RehearsalEdit,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import { prepareRehearsalEdit, trayChainEdit } from "./rehearsal-edits";
-import type { Run } from "@purin-labs/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type { ProductionReady as Ready } from "./production-session";
 import {
   handlingChoice,
@@ -27,7 +27,7 @@ import {
   selectedTray,
   stepName,
 } from "./scheduled-rehearsal";
-import { parseCellId } from "@purin-labs/production-simulation/recipes/bakery/workcell-instances";
+import { parseCellId } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import { RackLayoutEditor } from "./rack-layout-editor";
 import {
   COLD_CELLS,
@@ -52,7 +52,7 @@ import {
   rehearsalPreset,
   rehearsalSettings,
   type RehearsalPreset,
-} from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+} from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import {
   NO_FAULTS,
   OUTAGE_WORKCELL_RESOURCES,
@@ -60,12 +60,12 @@ import {
   outageResourceName,
   type OutageResource,
   type RunFaults,
-} from "@purin-labs/production-simulation/recipes/bakery/run-faults";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/run-faults";
 import {
   compareRuns,
   duration,
   summarizeRun,
-} from "@purin-labs/production-simulation/simulator/run-comparison";
+} from "@kiji-kinetics/production-simulation/simulator/run-comparison";
 import type { ProductionWorkspace } from "./production-workspace";
 import {
   browserRoot,

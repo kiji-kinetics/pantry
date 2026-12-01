@@ -2,7 +2,7 @@ import {
   isNonNegativeInteger,
   isRecord,
   positiveIntegerOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 /** A Slack message that the agent drafted in this conversation. */
 export type SlackDraftView = Readonly<{

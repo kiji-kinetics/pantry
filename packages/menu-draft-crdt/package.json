@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/menu-draft-crdt",
+  "name": "@kiji-kinetics/menu-draft-crdt",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@purin-labs/collaboration": "workspace:*",
-    "@purin-labs/std": "workspace:*",
+    "@kiji-kinetics/collaboration": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
     "yjs": "13.6.32"
   },
   "devDependencies": {

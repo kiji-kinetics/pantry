@@ -5,13 +5,13 @@ import type {
   UserPreferenceDocument,
   UserPreferenceEdit,
   AppearanceOverride,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   OrganisationId,
   WorkspaceId,
   PersonId,
   ControlSessionId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 declare const organisation: OrganisationId;
 declare const workspace: WorkspaceId;

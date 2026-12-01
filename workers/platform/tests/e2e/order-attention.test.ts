@@ -3,8 +3,8 @@ import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { bypass, http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { CommerceAdminClient } from "@purin-labs/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { network } from "./network";
 import { connectCommerceFixture } from "./commerce-support";
 import {
@@ -23,10 +23,10 @@ import {
   installMerchantAgent,
   merchantAgentDefaultSkills,
   MERCHANT_AGENT_READ_CAPABILITY,
-} from "@purin-labs/area-commerce/server/data/merchant-agent-preset";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/area-commerce/server/data/merchant-agent-preset";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 
 const MERCHANT_ID = "merchant_bakery_c3_order_attention";
 const OUTPUT_SHAPE =

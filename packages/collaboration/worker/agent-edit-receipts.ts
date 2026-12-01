@@ -1,4 +1,4 @@
-import { addMissingColumn } from "@purin-labs/actor-runtime/actors/schema-migrations";
+import { addMissingColumn } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 
 /**
  * The receipt of an agent's edit of a shared draft answers a retry of the

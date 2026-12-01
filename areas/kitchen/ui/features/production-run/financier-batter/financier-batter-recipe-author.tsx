@@ -5,7 +5,7 @@ import {
   type FinancierBatterRecipeConfig,
   type FinancierHobModel,
   type FinancierMixerTool,
-} from "@purin-labs/production-simulation/recipes/financier-batter/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import { RecipeChoice } from "../shared/recipe-form";
 
 type Props = Readonly<{

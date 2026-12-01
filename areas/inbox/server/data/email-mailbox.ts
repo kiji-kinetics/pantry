@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 import {
   parseCaseId,
@@ -12,9 +12,9 @@ import {
   type CaseId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { IngressLimitPauseReason } from "@purin-labs/area-inbox-contract/server/ingress-limits";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { IngressLimitPauseReason } from "@kiji-kinetics/area-inbox-contract/server/ingress-limits";
 import {
   emailReplyProposalSupersedes,
   emailReplyProposalTransition,
@@ -27,7 +27,7 @@ import {
   isRecord,
   nonNegativeIntegerOrNull,
   positiveIntegerOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type {
   EmailAccountRegistration,
   EmailEnvironment,
@@ -35,11 +35,11 @@ import type {
   EmailIdentityClaimQuery,
   EmailMailboxAccount,
   EmailMailboxAccountError,
-} from "@purin-labs/area-inbox-contract/server/connection-parts";
+} from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
 import type {
   GmailPilotBudget,
   GmailPilotBudgetQuery,
-} from "@purin-labs/area-inbox-contract/server/inbox-services";
+} from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
 
 type AgentMailboxBinding = {
   readonly mailboxBindingId: string;

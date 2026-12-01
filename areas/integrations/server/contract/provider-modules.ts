@@ -1,14 +1,14 @@
-import { definePort } from "@purin-labs/kernel/port";
-import type { Env } from "@purin-labs/kernel/env";
-import type { JsonObject } from "@purin-labs/kernel/http";
-import type { IngressQueueMessageError } from "@purin-labs/kernel/queue-fields";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationModuleHost } from "@purin-labs/tenancy/actors/organisation/module-host";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
+import type { IngressQueueMessageError } from "@kiji-kinetics/kernel/queue-fields";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationModuleHost } from "@kiji-kinetics/tenancy/actors/organisation/module-host";
 import type {
   BegunCredentialRotation,
   CredentialRotationFailureCode,
-} from "@purin-labs/area-integrations-contract/server/credential-lifecycle";
-import type { ProviderAdapterByProvider } from "@purin-labs/area-integrations-contract/server/provider-adapter";
+} from "@kiji-kinetics/area-integrations-contract/server/credential-lifecycle";
+import type { ProviderAdapterByProvider } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 
 /**
  * A provider whose code is a module of its own, so that a removal deletes

@@ -1,4 +1,4 @@
-import { bytesToHex } from "@purin-labs/std";
+import { bytesToHex } from "@kiji-kinetics/std";
 
 type CommerceLabSignatureFailure =
   | { code: "commerce_lab_signature_missing" }

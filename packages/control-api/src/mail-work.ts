@@ -1,4 +1,4 @@
-import { isRecord, assertNever } from "@purin-labs/std";
+import { isRecord, assertNever } from "@kiji-kinetics/std";
 import { mailIdentifier, mailRevision } from "./mail-organization.ts";
 
 export type MailWorkCaseState =

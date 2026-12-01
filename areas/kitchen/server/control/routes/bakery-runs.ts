@@ -8,24 +8,24 @@ import {
   parseRunSnapshot,
   parseRunSnapshotSummary,
   type RunSnapshotSummary,
-} from "@purin-labs/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
   parseBakerySurfaceEffect,
   parseBakerySurfaceReceipt,
   verifyBakerySurfaceAttachment,
   verifyBakerySurfaceEffect,
   verifyBakerySurfaceReceipt,
-} from "@purin-labs/bakery-model/bakery-surface";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlHeaders,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { hasExactKeys } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { hasExactKeys } from "@kiji-kinetics/std";
 import { artifactPublicationReady } from "./bakery-run-artifacts";
 import {
   insertAgentRunSaveApproval,

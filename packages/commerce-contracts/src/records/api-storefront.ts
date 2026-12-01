@@ -6,7 +6,7 @@
 import { Type, type Static } from "typebox";
 import type { CheckoutProfileConfiguration } from "../commerce-domain.ts";
 import { parseCheckoutProfileConfiguration } from "../checkout-profile.ts";
-import { PositiveInteger } from "@purin-labs/contract-schema";
+import { PositiveInteger } from "@kiji-kinetics/contract-schema";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import {
   discountCodeSchema,
@@ -22,7 +22,7 @@ import {
   ReadonlyStrictObject,
   wireRecordParser,
 } from "./wire-objects.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const text = normalizedTextSchema;
 

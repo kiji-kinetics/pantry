@@ -1,6 +1,6 @@
 // The markets built-in plugin (Plan 77 step 3). Code outside this
 // directory reaches the plugin only through this file.
-import type { CommerceMarketCommandV1 } from "@purin-labs/commerce-client";
+import type { CommerceMarketCommandV1 } from "@kiji-kinetics/commerce-client";
 
 export * from "./markets.ts";
 export { MARKET_SCHEMA } from "./schema.ts";

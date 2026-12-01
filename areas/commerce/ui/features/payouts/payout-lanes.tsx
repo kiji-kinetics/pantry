@@ -1,6 +1,6 @@
 import React from "react";
 
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   duration,
   nowIn,
@@ -18,14 +18,14 @@ import {
   type TimeLanesStatus,
   type TimeLanesStep,
   type TimeLanesTone,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import {
   needsOperator,
   payoutGuidance,
   readPayoutsInWindow,
   supplierPayoutAuditPath,
 } from "./api";
-import type { DatedSupplierPayout } from "@purin-labs/control-api/portal/payouts";
+import type { DatedSupplierPayout } from "@kiji-kinetics/control-api/portal/payouts";
 
 // Money paid to suppliers over time: a bar from when each payout was proposed to
 // its last change, or to now while its outcome is still open. Payouts are few,

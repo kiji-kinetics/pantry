@@ -1,43 +1,43 @@
 import type {
   OrganisationDatabase,
   OrganisationStatement,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   shareConversation,
   type ConversationSharingCommand,
-} from "@purin-labs/conversation/chat/conversation-sharing";
+} from "@kiji-kinetics/conversation/chat/conversation-sharing";
 import { fixtureDatabase } from "./organisation-database";
-import { mutateProjectAccess } from "@purin-labs/conversation/projects/membership";
-import { deleteArchivedChat } from "@purin-labs/conversation/chat/deletion";
+import { mutateProjectAccess } from "@kiji-kinetics/conversation/projects/membership";
+import { deleteArchivedChat } from "@kiji-kinetics/conversation/chat/deletion";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   startActorRelocation,
   resumeActorRelocation,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
-import { admitTurn } from "@purin-labs/surface-portal/server/chat/turn/admission";
-import { resumeConversationExecution } from "@purin-labs/surface-portal/server/chat/application";
-import * as modelRoutes from "@purin-labs/agent/models/route";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { parseChatCommand } from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import { admitTurn } from "@kiji-kinetics/surface-portal/server/chat/turn/admission";
+import { resumeConversationExecution } from "@kiji-kinetics/surface-portal/server/chat/application";
+import * as modelRoutes from "@kiji-kinetics/agent/models/route";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { parseChatCommand } from "@kiji-kinetics/conversation/chat/conversation";
 import {
   bindConversationProjectSnapshot,
   projectSnapshotFromParts,
   storedProjectPlacement,
-} from "@purin-labs/conversation/chat/project-context-binding";
+} from "@kiji-kinetics/conversation/chat/project-context-binding";
 import { requireDefaultProjectId } from "../fixtures/default-project";
-import { prepareProjectSnapshot } from "@purin-labs/conversation/projects/context";
+import { prepareProjectSnapshot } from "@kiji-kinetics/conversation/projects/context";
 import { env, exports } from "cloudflare:workers";
 import { expect, it, vi, type TestContext } from "vitest";
 import {
   mutateChatDirectory,
   readProjectDirectory,
-} from "@purin-labs/conversation/chat/projects";
-import { mutateProject } from "@purin-labs/conversation/projects/commands";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/conversation/chat/projects";
+import { mutateProject } from "@kiji-kinetics/conversation/projects/commands";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseChatPlacement,
   parseProjectCommand,
@@ -48,7 +48,7 @@ import {
   type ConversationId,
   parseConversationId,
   newUserId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { requireProjectId } from "../test-ids";
 import {
   installSlackActorFixture,
@@ -58,9 +58,9 @@ import {
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { resolveOrganisationModelRoute } from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
 import {
   readConversation,
   reconcileRevokedConversationRun,
@@ -68,8 +68,8 @@ import {
   saveConversation,
   updateConversationMetadata,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+} from "@kiji-kinetics/conversation/chat/store";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 it(
   "organizes an owned directory atomically, preserving unseen chats and fencing competing tabs and retries",

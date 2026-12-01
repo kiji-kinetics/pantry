@@ -2,21 +2,21 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
-import "@purin-labs/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import {
   EMPTY_AGENT_OPERATIONS_SNAPSHOT,
   type AgentDefinition,
   type AgentDocumentRevision,
   type AgentOperationsSnapshot,
   type AgentRevisionTarget,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import {
   AgentsPage,
   AgentsTabs,
   SkillsLibraryPage,
-} from "@purin-labs/area-organisation/ui/pages/agent-console";
-import type { AgentOperationSubmitter } from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
+} from "@kiji-kinetics/area-organisation/ui/pages/agent-console";
+import type { AgentOperationSubmitter } from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
 
 const MERCHANT_AGENT: AgentDefinition = {
   agentDefinitionId: "agent_urk",

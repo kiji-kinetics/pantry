@@ -5,7 +5,7 @@ import {
   resolveSurfaceAppearance,
   type AppearancePreferences,
   type PortalPalette,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { useUserPreferences } from "./preferences/context";
 import type { UserPreferenceOwner } from "./preferences/owner";
 

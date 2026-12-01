@@ -1,6 +1,6 @@
-import { parseCommerceGraphResponse } from "@purin-labs/commerce-client";
-import type { CommerceGraphQueryResult } from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+import { parseCommerceGraphResponse } from "@kiji-kinetics/commerce-client";
+import type { CommerceGraphQueryResult } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
 type CommercePresentationParseError = Readonly<{
   kind: "invalid_response";

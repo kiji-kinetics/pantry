@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/area-cafe-contract",
+  "name": "@kiji-kinetics/area-cafe-contract",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,21 +14,21 @@
     }
   },
   "dependencies": {
-    "@purin-labs/actor-runtime": "workspace:*",
-    "@purin-labs/agent": "workspace:*",
-    "@purin-labs/agent-tools": "workspace:*",
-    "@purin-labs/area-commerce-contract": "workspace:*",
-    "@purin-labs/area-kitchen-contract": "workspace:*",
-    "@purin-labs/cafe-control-api": "workspace:*",
-    "@purin-labs/commerce-client": "workspace:*",
-    "@purin-labs/connections": "workspace:*",
-    "@purin-labs/control": "workspace:*",
-    "@purin-labs/control-api": "workspace:*",
-    "@purin-labs/kernel": "workspace:*",
-    "@purin-labs/menu-board-crdt": "workspace:*",
-    "@purin-labs/menu-draft-crdt": "workspace:*",
-    "@purin-labs/tenancy": "workspace:*",
-    "@purin-labs/type-utils": "workspace:*"
+    "@kiji-kinetics/actor-runtime": "workspace:*",
+    "@kiji-kinetics/agent": "workspace:*",
+    "@kiji-kinetics/agent-tools": "workspace:*",
+    "@kiji-kinetics/area-commerce-contract": "workspace:*",
+    "@kiji-kinetics/area-kitchen-contract": "workspace:*",
+    "@kiji-kinetics/cafe-control-api": "workspace:*",
+    "@kiji-kinetics/commerce-client": "workspace:*",
+    "@kiji-kinetics/connections": "workspace:*",
+    "@kiji-kinetics/control": "workspace:*",
+    "@kiji-kinetics/control-api": "workspace:*",
+    "@kiji-kinetics/kernel": "workspace:*",
+    "@kiji-kinetics/menu-board-crdt": "workspace:*",
+    "@kiji-kinetics/menu-draft-crdt": "workspace:*",
+    "@kiji-kinetics/tenancy": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260707.1",

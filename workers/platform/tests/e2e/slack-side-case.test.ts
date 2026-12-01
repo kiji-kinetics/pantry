@@ -2,7 +2,7 @@ import { exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { HttpResponse, http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { network } from "./network";
 import { connectorOf } from "./slack-follow-up-support";
@@ -35,7 +35,7 @@ import {
   type SlackCall,
 } from "./slack-side-case-support";
 import { runInDurableObject } from "cloudflare:test";
-import { SIDE_CASE_START_LEASE_MS } from "@purin-labs/conversation/chat/side-case-transition";
+import { SIDE_CASE_START_LEASE_MS } from "@kiji-kinetics/conversation/chat/side-case-transition";
 
 /**
  * Journey 7 of Plan 74: a side Case in a Slack channel.

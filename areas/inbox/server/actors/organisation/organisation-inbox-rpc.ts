@@ -1,11 +1,14 @@
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   OrganisationCommandFailure,
   OrganisationStateError,
-} from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/tenancy/actors/organisation/types";
 import type { EmailDraftSharedThread } from "../email-draft";
 import type {
   MailReplyDraftAgentEdit,

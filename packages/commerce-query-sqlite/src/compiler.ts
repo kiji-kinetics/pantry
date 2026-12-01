@@ -11,15 +11,15 @@ import type {
   CommerceOrderingLeadingKey,
   CommerceOrderingValue,
   RelationshipFilter,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   COMMERCE_ENTITY_ATTRIBUTE_RELATION,
   COMMERCE_ENTITY_RELATION,
   COMMERCE_LIST_ENTRY_RELATION,
   COMMERCE_RELATIONSHIP_RELATION,
 } from "./relations.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type CommerceSqliteBinding = string | number | bigint | null;
 

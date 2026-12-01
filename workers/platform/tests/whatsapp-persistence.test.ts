@@ -6,16 +6,16 @@ import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { describe, expect, it } from "vitest";
 
-import { storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
-import { createConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import { createConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import type {
   IntegrationAccountId,
   ProviderConnectionId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   closeWhatsAppCaseConversationWindow,
   listWhatsAppPhoneNumberAccounts,
@@ -34,20 +34,20 @@ import {
   setWhatsAppCaseOwnership,
   setWhatsAppProviderHealth,
   whatsappConversationWindowCaseId,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
-import { whatsappConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import { setIntegrationAccountLifecycle } from "@purin-labs/connections/data/integration-account";
-import { providerCredentialHandle } from "@purin-labs/area-integrations/server/contract/provisioning";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
+import { whatsappConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { setIntegrationAccountLifecycle } from "@kiji-kinetics/connections/data/integration-account";
+import { providerCredentialHandle } from "@kiji-kinetics/area-integrations/server/contract/provisioning";
 import {
   validateNativeRequestAuthority,
   buildWhatsAppSupportAuthority,
-} from "@purin-labs/authority/request-authority/index";
-import { resolveWhatsAppOrganisationCredential } from "@purin-labs/area-inbox/server/whatsapp/credential";
+} from "@kiji-kinetics/authority/request-authority/index";
+import { resolveWhatsAppOrganisationCredential } from "@kiji-kinetics/area-inbox/server/whatsapp/credential";
 import {
   parseE164PhoneNumber,
   parseMetaBusinessPortfolioId,
   parseWhatsAppBusinessAccountId,
-} from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
 import {
   WHATSAPP_TEST_NOW,
   createWhatsAppWorld,

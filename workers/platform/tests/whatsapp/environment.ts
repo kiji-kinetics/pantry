@@ -1,15 +1,15 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "../organisation-execution-fixture";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "../fixtures/organisation-placement";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { DatabaseSync } from "node:sqlite";
 
-import { storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
+import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   createConnectedIntegration,
   finalizeConnectedIntegrationAccount,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   assignWhatsAppSupportAgent,
   openWhatsAppCaseConversationWindow,
@@ -17,21 +17,21 @@ import {
   registerWhatsAppPhoneNumberAccount,
   selectWhatsAppPhoneNumberAccount,
   whatsappConversationWindowCaseId,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
 import {
   type IntegrationAccountId,
   type ProviderConnectionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import { providerCredentialHandle } from "@purin-labs/area-integrations/server/contract/provisioning";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import { providerCredentialHandle } from "@kiji-kinetics/area-integrations/server/contract/provisioning";
 import {
   parseE164PhoneNumber,
   parseMetaBusinessPortfolioId,
   parseWhatsAppBusinessAccountId,
   parseWhatsAppCustomerId,
   parseWhatsAppPhoneNumberId,
-} from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
 import { organisationBootstrapMutation } from "../control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "../fixtures/organisation-placement";
 import { d1Database } from "../sqlite-d1";

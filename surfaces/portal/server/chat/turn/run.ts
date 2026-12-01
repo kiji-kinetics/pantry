@@ -1,50 +1,50 @@
 import {
   listOrganisationMembers,
   readActiveOrganisationMembershipRevision,
-} from "@purin-labs/tenancy/data/control-plane";
-import { readPendingSessionPermissionRequest } from "@purin-labs/authority/data/agent-permission-request";
-import { decideChatFlowSink } from "@purin-labs/conversation/chat/information-flow";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { chatUserMessage } from "@purin-labs/conversation/chat/attachments";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { readPendingSessionPermissionRequest } from "@kiji-kinetics/authority/data/agent-permission-request";
+import { decideChatFlowSink } from "@kiji-kinetics/conversation/chat/information-flow";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { chatUserMessage } from "@kiji-kinetics/conversation/chat/attachments";
 import { screenObservationReachesModel } from "../screen-observation-admission";
 import {
   checkConversationDisclosure,
   conversationAudienceMayReceive,
-} from "@purin-labs/conversation/chat/conversation-disclosure";
-import { memoryService } from "@purin-labs/area-brain-contract/server/memory/memory-service";
-import { listProjectMembers } from "@purin-labs/conversation/projects/access";
-import { bindConversationTurnAccess } from "@purin-labs/conversation/chat/turn-access";
-import { authorizeConversation } from "@purin-labs/conversation/chat/conversation-access";
+} from "@kiji-kinetics/conversation/chat/conversation-disclosure";
+import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+import { listProjectMembers } from "@kiji-kinetics/conversation/projects/access";
+import { bindConversationTurnAccess } from "@kiji-kinetics/conversation/chat/turn-access";
+import { authorizeConversation } from "@kiji-kinetics/conversation/chat/conversation-access";
 import type {
   ChatPermissionRequest,
   ChatReceiptReference,
-} from "@purin-labs/control-api";
-import { bindCompletedChatHistory } from "@purin-labs/conversation/chat/forks";
-import { currentProjectSnapshot } from "@purin-labs/conversation/chat/project-context-binding";
-import { FlowBinding } from "@purin-labs/authority/policy/information-flow/index";
-import type { Env } from "@purin-labs/kernel/env";
-import { readOrganisationCodexConnection } from "@purin-labs/agent/models/codex-connection";
+} from "@kiji-kinetics/control-api";
+import { bindCompletedChatHistory } from "@kiji-kinetics/conversation/chat/forks";
+import { currentProjectSnapshot } from "@kiji-kinetics/conversation/chat/project-context-binding";
+import { FlowBinding } from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { readOrganisationCodexConnection } from "@kiji-kinetics/agent/models/codex-connection";
 import {
   deriveDirectCaseIdentities,
   deriveConversationTurnStream,
   processConversationCaseCommand,
   type ConversationCaseActor,
-} from "@purin-labs/conversation/actors/case-direct-processing";
+} from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import {
   parseRequestId,
   type ControlSessionId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   ConversationGenerationFailure,
   conversationCommandFailure,
   traceConversationFailure,
 } from "../generation-failure";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import type { OrganisationModelRoute } from "@purin-labs/agent/models/route";
-import { createWorkerMessageLinkEgress } from "@purin-labs/agent/messages/link-egress";
-import { customConnectorChat } from "@purin-labs/area-integrations-contract/server/custom-connector-chat";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { OrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
+import { createWorkerMessageLinkEgress } from "@kiji-kinetics/agent/messages/link-egress";
+import { customConnectorChat } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-chat";
 import { readChatConnectorStatus } from "../connector-status";
 import {
   conversationTimeline,
@@ -53,21 +53,21 @@ import {
   type Conversation,
   type ConversationDocument,
   type ConnectorCardTarget,
-} from "@purin-labs/conversation/chat/conversation";
-import type { ChatDocumentRead } from "@purin-labs/conversation/chat/input-admission";
-import { buildAssistantTimelineEvent } from "@purin-labs/conversation/chat/timeline";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import type { ChatDocumentRead } from "@kiji-kinetics/conversation/chat/input-admission";
+import { buildAssistantTimelineEvent } from "@kiji-kinetics/conversation/chat/timeline";
 import {
   readConversation,
   saveConversation,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import {
   conversationPrompt,
   promptDocuments,
   workspaceCanvasPrompt,
 } from "../prompt";
-import { bakerySurfaceReads } from "@purin-labs/area-kitchen-contract/server/bakery-surface-reads";
-import type { Variant } from "@purin-labs/type-utils";
+import { bakerySurfaceReads } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   type ConversationExecutionFailure,
   type RunningConversation,
@@ -86,7 +86,7 @@ import {
   sharedMemberUserId,
 } from "./context";
 import { interruptConversation, settleConversationFailure } from "./failure";
-import { defaultChatEffort } from "@purin-labs/conversation/chat/turn/model";
+import { defaultChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
 import {
   agentChatPermission,
   chatFlowDenialMessage,

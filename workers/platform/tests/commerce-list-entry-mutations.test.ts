@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   parseCommerceCommandId,
   CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { patchPublishedCommerceListEntry } from "@purin-labs/area-commerce/server/entity-plane/list-entry-mutations";
-import { parseCommerceListEntryPatchRouteBody } from "@purin-labs/area-commerce/server/entity-plane/routes";
-import { buildCommerceListEntryCommandAuthority } from "@purin-labs/area-commerce/server/entity-plane/authority";
+import { patchPublishedCommerceListEntry } from "@kiji-kinetics/area-commerce/server/entity-plane/list-entry-mutations";
+import { parseCommerceListEntryPatchRouteBody } from "@kiji-kinetics/area-commerce/server/entity-plane/routes";
+import { buildCommerceListEntryCommandAuthority } from "@kiji-kinetics/area-commerce/server/entity-plane/authority";
 
 describe("human Commerce List entry mutations", () => {
   it("does not issue a command when the exact entry is unpublished", async () => {

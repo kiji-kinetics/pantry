@@ -1,0 +1,98 @@
+/* The shop's KOMOJU account (Plan 98): one flat form, one field per row. */
+.komoju-connect {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.komoju-connect label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink-strong);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.komoju-connect label small {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.komoju-connect input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+}
+
+.komoju-methods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr));
+  gap: 4px 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+}
+
+.komoju-methods legend {
+  padding-inline: 4px;
+  color: var(--ink-strong);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.komoju-connect .komoju-method {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.komoju-method input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pantry-primary);
+}
+
+.komoju-account {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.komoju-webhook-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.komoju-key-warning {
+  color: var(--warn-text);
+}
+
+.komoju-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 680px) {
+  .komoju-connect input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+  .komoju-account-actions > * {
+    flex: 1 1 100%;
+  }
+}

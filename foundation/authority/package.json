@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/authority",
+  "name": "@kiji-kinetics/authority",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,14 +10,14 @@
     }
   },
   "dependencies": {
-    "@purin-labs/actor-runtime": "workspace:*",
-    "@purin-labs/connections": "workspace:*",
-    "@purin-labs/contracts": "workspace:*",
-    "@purin-labs/control-api": "workspace:*",
-    "@purin-labs/kernel": "workspace:*",
-    "@purin-labs/std": "workspace:*",
-    "@purin-labs/tenancy": "workspace:*",
-    "@purin-labs/type-utils": "workspace:*"
+    "@kiji-kinetics/actor-runtime": "workspace:*",
+    "@kiji-kinetics/connections": "workspace:*",
+    "@kiji-kinetics/contracts": "workspace:*",
+    "@kiji-kinetics/control-api": "workspace:*",
+    "@kiji-kinetics/kernel": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/tenancy": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260707.1",

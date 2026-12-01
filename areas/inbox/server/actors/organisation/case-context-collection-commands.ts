@@ -1,8 +1,8 @@
 import { resolveCaseContextCollectionSelectionVerification } from "../../case-context-discovery/source";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { parseCaseId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { readCaseContextDiscoveryPolicy } from "@purin-labs/agent/case-context-discovery/evaluation-store";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { parseCaseId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { readCaseContextDiscoveryPolicy } from "@kiji-kinetics/agent/case-context-discovery/evaluation-store";
 import {
   commitCaseContextCollectionEffectFence,
   evidenceForCaseContextCollection,
@@ -12,11 +12,11 @@ import {
   validateCaseContextCollectionEvidence,
   replayCaseContextCollectionEffectFence,
   invalidateCaseContextCollectionVerification,
-} from "@purin-labs/agent/case-context-discovery/evidence";
+} from "@kiji-kinetics/agent/case-context-discovery/evidence";
 import {
   resolveTypeSafeCredential,
   sameTypeSafeAuthority,
-} from "@purin-labs/agent/typesafe/authority";
+} from "@kiji-kinetics/agent/typesafe/authority";
 import {
   decideCaseContextCollectionRelationship,
   listCaseContextCollectionIdsForCase,
@@ -26,22 +26,22 @@ import {
   readCaseContextCollection,
   replayCaseContextCollectionRelationshipCommand,
   type CaseContextCollection,
-} from "@purin-labs/agent/case-context-discovery/relationships";
+} from "@kiji-kinetics/agent/case-context-discovery/relationships";
 import {
   caseContextDiscoveryRouteAuthority,
   identifier,
   integerIn,
-} from "@purin-labs/agent/case-context-discovery/policy";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
+} from "@kiji-kinetics/agent/case-context-discovery/policy";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
 import {
   caseContextCollectionReviewDecision,
   caseContextCollectionSourceAccess,
 } from "./case-context-collection";
-import type { Env } from "@purin-labs/kernel/env";
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import type { OrganisationStateError } from "@purin-labs/tenancy/actors/organisation/types";
-import type { Result } from "@purin-labs/kernel/result";
-import { organisationPlacementConflict } from "@purin-labs/tenancy/actors/organisation/organisation-record";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import type { OrganisationStateError } from "@kiji-kinetics/tenancy/actors/organisation/types";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { organisationPlacementConflict } from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 
 /**
  * Policy activation, credentials, TypeSafe and Case context discovery for the Organisation.

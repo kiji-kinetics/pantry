@@ -27,7 +27,7 @@ import type {
   SystemCommerceRelationship,
   SystemSchemaRevision,
   SystemRelationshipDefinitionKind,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseAttributeDefinitionRevision,
   parseAttributeDefinitionId,
@@ -40,8 +40,8 @@ import {
   parseRelationshipRevision,
   parseSystemEntityRef,
   parseSystemSchemaRevision,
-} from "@purin-labs/commerce-client";
-import type { OrganisationStateError } from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/commerce-client";
+import type { OrganisationStateError } from "@kiji-kinetics/tenancy/actors/organisation/types";
 import type { OrganisationCommerce } from "../actors/organisation/organisation-commerce";
 import {
   COMMERCE_PROJECTION_STALE_AFTER_MS,
@@ -52,18 +52,18 @@ import type {
   CommerceEntityRelationRow,
   CommerceQueryPlanReadError,
   CommerceRelationshipRelationRow,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 import { materializeCommerceRelationText } from "../actors/commerce-query-schema";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { encodeCommerceCursor } from "../commerce-wasm";
 import type {
   CommerceGraphRelationshipStepResult,
   CommerceGraphSourceQueryOptions,
   CommerceGraphSourceResult,
   CommerceGraphSourceValue,
-} from "@purin-labs/area-commerce-contract/server/graph-reads";
-import type { CommerceGraphSourceError } from "@purin-labs/area-commerce-contract/server/read-errors";
-import { assertNever, errorMessage, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
+import type { CommerceGraphSourceError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
+import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
 export type BlotterOrganisationReader = Pick<
   OrganisationCommerce,
   | "readCommerceQueryPlan"
@@ -80,8 +80,8 @@ type BlotterQueryPlanError =
     }>
   | Readonly<{
       readonly code: "query_stale";
-      readonly expected: import("@purin-labs/commerce-contracts").CommerceReadWatermark;
-      readonly received: import("@purin-labs/commerce-contracts").CommerceReadWatermark;
+      readonly expected: import("@kiji-kinetics/commerce-contracts").CommerceReadWatermark;
+      readonly received: import("@kiji-kinetics/commerce-contracts").CommerceReadWatermark;
     }>;
 
 export type BlotterQueryPlanResult = Result<
@@ -90,9 +90,9 @@ export type BlotterQueryPlanResult = Result<
 >;
 
 type BlotterSourceOptions = Readonly<{
-  organisationId: import("@purin-labs/kernel/ids").OrganisationId;
+  organisationId: import("@kiji-kinetics/kernel/ids").OrganisationId;
   merchantId: string;
-  integrationAccountId: import("@purin-labs/kernel/ids").IntegrationAccountId;
+  integrationAccountId: import("@kiji-kinetics/kernel/ids").IntegrationAccountId;
   organisation: BlotterOrganisationReader;
   now?: () => number;
 }>;
@@ -182,7 +182,7 @@ export class BlotterSource {
 
   async readSnapshotRevision(): Promise<
     Result<
-      import("@purin-labs/commerce-contracts").CommerceSnapshotRevision,
+      import("@kiji-kinetics/commerce-contracts").CommerceSnapshotRevision,
       CommerceGraphSourceError
     >
   > {

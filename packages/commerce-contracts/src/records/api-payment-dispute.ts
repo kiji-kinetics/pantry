@@ -5,7 +5,7 @@
 // the dispute was observed, compared to the nanosecond.
 import { Type, type Static } from "typebox";
 import { boundedTextSchema } from "./fields.ts";
-import { PositiveInteger } from "@purin-labs/contract-schema";
+import { PositiveInteger } from "@kiji-kinetics/contract-schema";
 import type {
   PaymentDispute,
   PaymentDisputeLifecycle,
@@ -149,7 +149,25 @@ const wirePaymentDisputeSchema = Type.Unsafe<PaymentDispute>(
   }),
 );
 
+/**
+ * The merchant's disputes (Plan 98): those that need an answer or wait for
+ * the card network first, then the closed ones, the newest first.
+ */
+const commercePaymentDisputesV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.payment-disputes.v1"),
+  merchantId: text,
+  /** True when the merchant has more disputes than this read returns. */
+  truncated: Type.Boolean(),
+  disputes: ImmutableArray(wirePaymentDisputeSchema),
+});
+export type CommercePaymentDisputesV1 = Static<
+  typeof commercePaymentDisputesV1Schema
+>;
+
 // Parsers of the client API types (Plan 78 step 2).
+export const parseCommercePaymentDisputesV1 = wireRecordParser(
+  commercePaymentDisputesV1Schema,
+);
 export const parseObserveCommercePaymentDisputeV1 = wireRecordParser(
   observePaymentDisputeSchema,
 );

@@ -13,8 +13,8 @@ import { expect, it, type TestContext } from "vitest";
 import {
   type MenuBoardElement,
   type MenuBoardSnapshot,
-} from "@purin-labs/menu-board-crdt";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/menu-board-crdt";
+import { isRecord } from "@kiji-kinetics/std";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
   BASE,
@@ -259,7 +259,7 @@ it(
       // Only the owner's approval moves the price; the TV reads it live.
       await click(nonce, card.ts ?? "");
       await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(1);
-      expect(answers[0]?.text).toContain("Purin Pantry made the change.");
+      expect(answers[0]?.text).toContain("Kiji Pantry made the change.");
       expect(await actionState(nonce)).toBe("confirmed");
       expect((await offer(matchaId)).price.amountMinor).toBe(550);
       await expect

@@ -76,3 +76,19 @@
 .agent-library-heading {
   justify-content: flex-end;
 }
+
+/* The contents of a skill open under its name, with no box of their own. */
+.agent-row .support-details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+}
+
+/* No work yet: one plain line under the heading, with no card. */
+.agent-work-empty {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}

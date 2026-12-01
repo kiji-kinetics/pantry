@@ -8,27 +8,27 @@ import {
   mailboxModelConsentRequest,
   type MailboxModelReview,
   type MailboxSetupPlan,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { compileTurnAuthority } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { readAgentMailboxBinding } from "@purin-labs/area-inbox/server/data/email-mailbox";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { compileTurnAuthority } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { readAgentMailboxBinding } from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
 import {
   readActiveOrganisationMembership,
   readActiveOrganisationMembershipRevision,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/kernel/ids";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   buildAgentMailboxAuthority,
   buildControlAuthority,
-} from "@purin-labs/authority/request-authority/index";
-import { setUpMailbox } from "@purin-labs/area-inbox/ui/features/mail-setup/turn-on";
+} from "@kiji-kinetics/authority/request-authority/index";
+import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceHeaders } from "./commerce-support";
 import { installMemoryFixture, type Member } from "./memory-support";
@@ -106,7 +106,7 @@ async function mailboxTurnOnJourney({
     );
 
   // 1. Nothing is ready. The plan settles on the mail agent that Pantry
-  //    creates, because the workspace has no agent. Purin reviewed the
+  //    creates, because the workspace has no agent. Kiji reviewed the
   //    workspace's model for email, and nobody accepted its data terms yet.
   //    The read changes nothing. A member below the admin role gets the
   //    answer of an absent record.
@@ -200,14 +200,14 @@ async function mailboxTurnOnJourney({
   expect(Object.values(states(done.plan))).toEqual(
     Array.from({ length: 5 }, () => "met"),
   );
-  // The acceptance copies Purin's review and names the owner and the
+  // The acceptance copies Kiji's review and names the owner and the
   // receipt of the press.
   const accepted = await acceptances(organisationId);
   expect(accepted).toEqual([
     {
       model: PAID_DEFAULT,
       evidenceReference: review.termsUrl,
-      evidenceOwner: "Purin",
+      evidenceOwner: "Kiji",
       disclosedRecipients: review.recipients,
       reviewExpiresAt: review.reviewExpiresAt,
       consentedBy: owner.userId,

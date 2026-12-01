@@ -5,9 +5,9 @@ import type {
   QueueView,
   ResourceView,
   TaskView,
-} from "@purin-labs/production-simulation";
-import type { ApplianceTaskRisk } from "@purin-labs/production-simulation/recipes/bakery/appliance-execution";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation";
+import type { ApplianceTaskRisk } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
+import { assertNever } from "@kiji-kinetics/std";
 import type React from "react";
 
 export type TaskSelection = Readonly<{

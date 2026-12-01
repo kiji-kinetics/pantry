@@ -4,24 +4,24 @@
  * The person who asked confirms it on a card, through the same store that a
  * Slack reply uses, so one draft applies one time on either surface.
  */
-import { isConversationId } from "@purin-labs/control-api";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
-import { organisationServices } from "@purin-labs/area-organisation-contract/server/organisation-services";
+import { isConversationId } from "@kiji-kinetics/control-api";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
+import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
 import {
   isStaffDraft,
   type OperatorConfigurationDraft,
-} from "@purin-labs/area-organisation-contract/server/operator-drafts";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   presentConfigurationCommand,
   previewCode,
-} from "@purin-labs/surface-slack/server/configuration-presentation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import { roleMayConfigure } from "@purin-labs/tenancy/data/control-plane";
-import { conversationCase } from "@purin-labs/surface-slack/server/control/routes/chat-slack-messages";
+} from "@kiji-kinetics/surface-slack/server/configuration-presentation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
+import { conversationCase } from "@kiji-kinetics/surface-slack/server/control/routes/chat-slack-messages";
 
 export type ConfigurationDraftAction = "confirm" | "cancel";
 

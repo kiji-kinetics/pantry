@@ -19,8 +19,8 @@ import {
   readDamagedSurfaceEffects,
   seedDamagedSurfaceEffects,
 } from "./case-execution-support";
-import { createBakerySurfaceEffect } from "@purin-labs/bakery-model/bakery-surface";
-import { listBakerySurfaceTimelineEvents } from "@purin-labs/area-kitchen/server/actors/bakery-surface-effect";
+import { createBakerySurfaceEffect } from "@kiji-kinetics/bakery-model/bakery-surface";
+import { listBakerySurfaceTimelineEvents } from "@kiji-kinetics/area-kitchen/server/actors/bakery-surface-effect";
 import { requireOrganisationId } from "../test-ids";
 import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
 

@@ -1,4 +1,4 @@
-import { isInvoiceRegistrationNumber } from "@purin-labs/control-api";
+import { isInvoiceRegistrationNumber } from "@kiji-kinetics/control-api";
 
 import {
   printCounterSaleReceipt,
@@ -7,13 +7,13 @@ import {
   writeCounterReceiptSettings,
 } from "../../counter-printing";
 import { isTimeZone } from "../../counter-receipt";
-import type { Env } from "@purin-labs/kernel/env";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   beginMutation,
   beginRead,

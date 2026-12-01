@@ -1,39 +1,39 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readIntegrationAccountIdField,
   readStringField,
   readOrganisationIdField,
-} from "@purin-labs/contracts/boundary";
+} from "@kiji-kinetics/contracts/boundary";
 import {
   requireConnectionCredentialAuthority,
   resolveActiveProviderAccountContext,
-} from "@purin-labs/connections/data/integration-account";
-import { resolveOrganisationProvisioningActor } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { resolveOrganisationProvisioningActor } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
   readJsonObject,
-} from "@purin-labs/kernel/http";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/http";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   parseExternalRecordsRead,
   readExternalRecords,
   type ExternalRecordsProvider,
 } from "../external-records/records";
-import { resolveActiveProviderConnectionCredential } from "@purin-labs/authority/credential-vault/provider-connection-resolution";
+import { resolveActiveProviderConnectionCredential } from "@kiji-kinetics/authority/credential-vault/provider-connection-resolution";
 import { connectExternalRecordsIntegration } from "../external-records/connection";
 import { resolveExternalRecordsAccessToken } from "../external-records/oauth";
-import { requireOrganisationEnvironment } from "@purin-labs/area-integrations-contract/server/admin-integration";
+import { requireOrganisationEnvironment } from "@kiji-kinetics/area-integrations-contract/server/admin-integration";
 import {
   fieldErrorResponse,
   isAuthorizedOrganisationAdminRequest,
   jsonBodyErrorResponse,
-} from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleConfigureExternalRecordsCredential(
   request: Request,

@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
   PlaybackCursor,
@@ -6,8 +6,6 @@ import {
   PlaybackTimeText,
 } from "../playback-cursor";
 import { Tooltip } from "@base-ui/react/tooltip";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
 import { PlaybackToggle } from "../playback-toggle";
 import {
   StepForward,
@@ -17,7 +15,6 @@ import {
   ChevronDown,
   Minimize2,
   Maximize2,
-  Check,
 } from "lucide-react";
 
 import {
@@ -39,15 +36,19 @@ import {
   type Batch,
   type HumanResource,
   type Run,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
-import { selectionContext } from "@purin-labs/production-simulation/simulator/selection";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { selectionContext } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { PlaybackView } from "../simulator-state";
 import { TimelineTrack, WorkerTimelineTrack } from "../timeline";
 import { EquipmentLanes } from "../equipment-lanes";
-import { equipmentAt, equipmentSummary } from "@purin-labs/production-simulation/simulator/equipment-timeline";
+import {
+  equipmentAt,
+  equipmentSummary,
+} from "@kiji-kinetics/production-simulation/simulator/equipment-timeline";
 import { SegmentedControl } from "./shared";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
+import { ActionMenu } from "@kiji-kinetics/ui/index";
 
 type PlaybackState = Pick<
   PlaybackView,
@@ -153,32 +154,29 @@ export function PlaybackDock(props: Props): React.ReactNode {
               >
                 <RotateCcw aria-hidden="true" />
               </button>
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger asChild>
+              <ActionMenu
+                label="Playback speed"
+                side="top"
+                align="end"
+                trigger={
                   <button type="button" className="workflow-playback-speed">
                     <span>Speed</span>
                     <span>{state.speed}×</span>
                     <ChevronDown aria-hidden="true" />
                   </button>
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content
-                    className="workflow-more-menu workflow-speed-menu"
-                    side="top"
-                    align="end"
-                    sideOffset={8}
-                    collisionPadding={12}
-                    aria-label="Playback speed"
-                  >
-                    <GlideHighlight target="[data-highlighted]" />
-                    <DropdownMenu.RadioGroup value={String(state.speed)}>
-                      {[30, 120].map(
-                        renderSpeedOption.bind(null, props.actions),
-                      )}
-                    </DropdownMenu.RadioGroup>
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
+                }
+                sections={[
+                  {
+                    id: "speed",
+                    choice: String(state.speed),
+                    items: [30, 120].map((speed) => ({
+                      id: String(speed),
+                      label: `${speed}×`,
+                      onSelect: props.actions.changeSpeed.bind(null, speed),
+                    })),
+                  },
+                ]}
+              />
             </>
           )}
         </div>
@@ -339,26 +337,6 @@ export function PlaybackDock(props: Props): React.ReactNode {
         )}
       </section>
     </footer>
-  );
-}
-
-function renderSpeedOption(
-  actions: PlaybackActions,
-  speed: number,
-): React.ReactNode {
-  return (
-    <DropdownMenu.RadioItem
-      key={speed}
-      value={String(speed)}
-      onSelect={actions.changeSpeed.bind(null, speed)}
-    >
-      <span className="workflow-speed-indicator">
-        <DropdownMenu.ItemIndicator>
-          <Check size={16} aria-hidden="true" />
-        </DropdownMenu.ItemIndicator>
-      </span>
-      {speed}×
-    </DropdownMenu.RadioItem>
   );
 }
 

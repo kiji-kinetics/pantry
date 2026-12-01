@@ -3,7 +3,7 @@
 // exact keys, 1 to 100 lines with different ids and variants, different tags,
 // and a buyer email of at most 320 characters.
 import { Type, type Static } from "typebox";
-import { PositiveInteger } from "@purin-labs/contract-schema";
+import { PositiveInteger } from "@kiji-kinetics/contract-schema";
 import {
   boundedTextSchema,
   normalizedTextSchema,

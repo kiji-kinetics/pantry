@@ -9,7 +9,7 @@ import {
   isGiftCardCode,
   normalizeGiftCardCode as normalizeGiftCardCodeText,
   parseCommerceStoredValueAccountsV1,
-} from "@purin-labs/commerce-contracts/records/api-stored-value";
+} from "@kiji-kinetics/commerce-contracts/records/api-stored-value";
 
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
 import { requireString } from "./wire-readers.ts";
@@ -19,7 +19,7 @@ import {
   parseIssueCommerceGiftCardV1 as parseIssueCommerceGiftCardV1Record,
   parseCommerceGiftCardBalanceV1 as parseCommerceGiftCardBalanceV1Record,
   parseCommerceStoredValueLiabilityV1 as parseCommerceStoredValueLiabilityV1Record,
-} from "@purin-labs/commerce-contracts/records/api-stored-value";
+} from "@kiji-kinetics/commerce-contracts/records/api-stored-value";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;

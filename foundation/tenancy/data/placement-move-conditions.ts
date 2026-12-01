@@ -7,7 +7,7 @@
  * statement stays one statement. The Worker registers the conditions
  * (`worker-ports.ts`).
  */
-import { definePort } from "@purin-labs/kernel/port";
+import { definePort } from "@kiji-kinetics/kernel/port";
 
 export type PlacementMoveConditions = Readonly<{
   /**

@@ -1,13 +1,13 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import {
   parseWorkflowCanvasMoveArgs,
   parseWorkflowCanvasReadArgs,
 } from "../../actors/workflow-canvas-tools";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { CANVAS_BOUNDS } from "@purin-labs/workflow-canvas-crdt";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { STORED_ACCESS_ENDED_NOTE } from "@purin-labs/agent-tools/tool-effect";
-import { defineKitchenTool } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { CANVAS_BOUNDS } from "@kiji-kinetics/workflow-canvas-crdt";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
+import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 export const workflowCanvasRead = defineKitchenTool({
   name: "workflow_canvas_read",

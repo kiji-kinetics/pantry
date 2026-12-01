@@ -1,7 +1,7 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   DEVICE_GATEWAY_CODE_TTL_MS,
   type DeviceAlertSetting,
@@ -11,12 +11,12 @@ import {
   type DeviceHealthReport,
   type DeviceStationId,
   type FoundDevice,
-} from "@purin-labs/control-api";
-import { encodeBase64Url, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { encodeBase64Url, sha256Hex } from "@kiji-kinetics/std";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { DeviceEnrollmentState, DeviceWorkState } from "./readiness";
-import type { DeviceActorRef } from "@purin-labs/area-devices-contract/server/device-commands";
+import type { DeviceActorRef } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 
 /**
  * The records of shop gateways and the devices behind them (Plan 85). A found

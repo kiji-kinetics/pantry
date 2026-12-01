@@ -1,9 +1,9 @@
 import React from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import { workspacePageDescriptor } from "@purin-labs/ui/route";
+import { workspacePageDescriptor } from "@kiji-kinetics/ui/route";
 import { ProductDescriptionDraftControl } from "../description-draft/control";
 import { ProductSaleDetails } from "./product-sale-details";
-import type { ProductDescriptionActionTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/description-draft/action";
+import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
 import { Link } from "react-router";
 import type {
   CommerceEntity,
@@ -11,9 +11,13 @@ import type {
   CommerceGraphQueryResult,
   CommerceListEntry,
   CommerceRelationship,
-} from "@purin-labs/commerce-contracts";
-import { SUPPLIER_ENTITY_TYPE_ID } from "@purin-labs/commerce-client";
-import { EmptyState, Notice, StatusChip } from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/commerce-contracts";
+import { SUPPLIER_ENTITY_TYPE_ID } from "@kiji-kinetics/commerce-client";
+import {
+  EmptyState,
+  Notice,
+  StatusChip,
+} from "@kiji-kinetics/ui/page-components";
 import {
   commerceAttributeLabel,
   commerceRelationshipLabel,
@@ -27,11 +31,11 @@ import {
   buildCommerceEntityDossierModel,
   type CommerceEntityDossierModel,
 } from "./models";
-import type { CommerceGraphFetch } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type { CommerceGraphFetch } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { SupplierRecordDetails } from "./supplier-directory";
-import type { CommerceOperationsTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
-import type { CommerceActionRecord } from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { assertNever } from "@purin-labs/std";
+import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
+import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { assertNever } from "@kiji-kinetics/std";
 import { useDossierSurface } from "./dossier-surface";
 import {
   CommerceActivityPanel,
@@ -43,6 +47,7 @@ import {
   commerceEntityName,
 } from "./entity-plane-shared";
 import { OrderCancellationControl } from "./order-cancellation";
+import { OrderPaymentsSection } from "./order-payments";
 
 export function CommerceEntityDossier(
   props: Readonly<{
@@ -108,6 +113,7 @@ export function CommerceEntityDossier(
       organisationId={props.props.organisationId}
       fetcher={props.props.fetcher}
       canPropose={props.props.canManage === true}
+      canOperate={props.props.canOperate === true}
       commerceOperations={props.props.commerceOperations}
       descriptionDraftActions={props.props.descriptionDraftActions}
       onActionProposed={props.props.onActionProposed}
@@ -126,6 +132,8 @@ function CommerceEntityDossierView(
     organisationId: string;
     fetcher: CommerceGraphFetch | undefined;
     canPropose: boolean;
+    /** Staff who work the orders read an order's payments. */
+    canOperate: boolean;
     commerceOperations: CommerceOperationsTransport | undefined;
     descriptionDraftActions: ProductDescriptionActionTransport | undefined;
     onActionProposed: ((action: CommerceActionRecord) => void) | undefined;
@@ -247,6 +255,17 @@ function CommerceEntityDossierView(
               </dl>
             )}
           </section>
+          {props.page === "orders" &&
+          props.canOperate &&
+          "provenance" in props.model.entity &&
+          props.model.entity.provenance?.source === "commerce" ? (
+            <OrderPaymentsSection
+              organisationId={props.organisationId}
+              orderId={props.model.entity.provenance.resourceId}
+              canRecord={props.canPropose}
+              onActionProposed={props.onActionProposed}
+            />
+          ) : null}
           <ProductDescriptionDraftControl
             key={`${props.organisationId}:${props.model.entity.reference.entityId}`}
             organisationId={props.organisationId}
@@ -284,7 +303,7 @@ function DossierFreshnessNotice(props: {
     case "unavailable":
       return (
         <Notice tone="warning" announcement="none">
-          Purin Pantry cannot confirm that this record is current.
+          Kiji Pantry cannot confirm that this record is current.
         </Notice>
       );
     default:
@@ -444,7 +463,9 @@ function seedIncidentRelationships(
 }
 
 /** Where the record's facts come from, or null when nothing says. */
-function commerceDossierSource(model: CommerceEntityDossierModel): string | null {
+function commerceDossierSource(
+  model: CommerceEntityDossierModel,
+): string | null {
   const provenance = model.provenance[0];
   return provenance === undefined
     ? null

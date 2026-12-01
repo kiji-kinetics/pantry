@@ -2,8 +2,8 @@ import type {
   CommerceEntityRef,
   CustomCommerceRelationshipRef,
   CommerceListEntryRef,
-} from "@purin-labs/commerce-contracts";
-import type { TrackingActionTarget } from "@purin-labs/control-api";
+} from "@kiji-kinetics/commerce-contracts";
+import type { TrackingActionTarget } from "@kiji-kinetics/control-api";
 
 export type CommerceBoardPresenceSelection =
   | Readonly<{ kind: "none" }>

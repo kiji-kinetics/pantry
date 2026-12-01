@@ -21,9 +21,9 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const worker = join(root, "services/commerce");
 const output = resolve(root, process.argv[2] ?? "docs/evidence/plan-76-phase-1/standalone-commerce.json");
-const COMMERCE_ENGINE = ["services/commerce/", "apps/storefront/", "packages/commerce-contracts/", "packages/commerce-client/", "packages/commerce-query-sqlite/"];
+const COMMERCE_ENGINE = ["services/commerce/", "apps/storefront/", "packages/checkout/", "packages/commerce-contracts/", "packages/commerce-client/", "packages/commerce-query-sqlite/"];
 const NEUTRAL = ["packages/std/", "packages/type-utils/", "packages/contract-schema/"];
-const ALLOWED_WORKSPACE = /^@purin-labs\/(commerce-[\w-]+|storefront|std|type-utils|contract-schema)$/;
+const ALLOWED_WORKSPACE = /^@kiji-kinetics\/(checkout|commerce-[\w-]+|storefront|std|type-utils|contract-schema)$/;
 
 const startedAt = new Date().toISOString();
 const evidence = {
@@ -35,7 +35,7 @@ const evidence = {
 
 // 1. Dependency graph.
 const graph = JSON.parse(
-  execFileSync("pnpm", ["list", "--filter", "@purin-labs/commerce-worker", "--filter", "@purin-labs/storefront", "--depth", "Infinity", "--json"], {
+  execFileSync("pnpm", ["list", "--filter", "@kiji-kinetics/commerce-worker", "--filter", "@kiji-kinetics/storefront", "--depth", "Infinity", "--json"], {
     cwd: root,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
@@ -109,7 +109,7 @@ const check = spawnSync(process.execPath, ["scripts/check-runtime-boundary.mjs"]
 const probe = join(worker, "src/boundary-probe.ts");
 let refusal;
 try {
-  writeFileSync(probe, 'import { isRecord } from "@purin-labs/std";\n\nexport const boundaryProbe = isRecord;\n');
+  writeFileSync(probe, 'import * as pantry from "@kiji-kinetics/control-api";\n\nexport const boundaryProbe = pantry;\n');
   refusal = spawnSync(process.execPath, ["scripts/check-runtime-boundary.mjs"], { cwd: root, encoding: "utf8" });
 } finally {
   rmSync(probe, { force: true });
@@ -119,14 +119,14 @@ evidence.boundaryCheck = {
   summary: check.stdout.trim(),
   deliberateCrossing: {
     file: "services/commerce/src/boundary-probe.ts",
-    import: "@purin-labs/std",
+    import: "@kiji-kinetics/control-api",
     status: refusal.status,
     refusal: refusal.stderr.trim(),
   },
   passed:
     check.status === 0 &&
     refusal.status === 1 &&
-    refusal.stderr.includes("services/commerce/src/boundary-probe.ts:1 imports @purin-labs/std"),
+    refusal.stderr.includes("services/commerce/src/boundary-probe.ts:1 imports @kiji-kinetics/control-api"),
 };
 
 // 4. The Commerce suite.

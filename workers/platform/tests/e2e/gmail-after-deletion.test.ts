@@ -1,15 +1,15 @@
 import { env, exports } from "cloudflare:workers";
 import { HttpResponse, http } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { registerEmailMailboxAccount } from "@purin-labs/area-inbox/server/data/email-mailbox";
-import { registerEmailSenderAccount } from "@purin-labs/area-inbox/server/data/email-operational";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { registerEmailMailboxAccount } from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
+import { registerEmailSenderAccount } from "@kiji-kinetics/area-inbox/server/data/email-operational";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceClient, commerceWorkspace } from "./commerce-support";
 import { network } from "./network";

@@ -1,4 +1,4 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import type {
   CompiledScenario,
   Sha256Hex,
@@ -6,10 +6,10 @@ import type {
   TaskKey,
   WorkflowDefinition,
   WorkflowId,
-} from "@purin-labs/production-simulation";
-import { readScenario } from "@purin-labs/production-simulation/scenario-document";
-import { resolveApplianceTaskKind } from "@purin-labs/production-simulation/recipes/bakery/appliance-task-table";
-import type { ApplianceTaskKind } from "@purin-labs/production-simulation/recipes/bakery/appliance-execution";
+} from "@kiji-kinetics/production-simulation";
+import { readScenario } from "@kiji-kinetics/production-simulation/scenario-document";
+import { resolveApplianceTaskKind } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-task-table";
+import type { ApplianceTaskKind } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 

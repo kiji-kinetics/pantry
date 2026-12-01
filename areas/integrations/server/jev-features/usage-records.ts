@@ -1,13 +1,13 @@
-import { backoffDelay, canonicalJson, sha256Hex } from "@purin-labs/std";
+import { backoffDelay, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import {
   sendStripeJevMeterEvent,
   stripeBillingConfig,
   type StripeBillingBindings,
-} from "@purin-labs/area-organisation-contract/server/billing/stripe-client";
+} from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   JEV_FEATURE_OF_PURPOSE,
   JEV_PRICE,
@@ -18,7 +18,7 @@ import {
 import {
   typeSafeMonth,
   type TypeSafePurpose,
-} from "@purin-labs/agent/typesafe/usage-store";
+} from "@kiji-kinetics/agent/typesafe/usage-store";
 
 /**
  * Plan 88 section 3: each closed UTC hour of Jev use on Pantry's key becomes one

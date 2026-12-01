@@ -1,24 +1,13 @@
-// The pâtisserie menu of shop.purin.io: a flavour chart of financiers, the
+// The pâtisserie menu of shop.kiji.sh: a flavour chart of financiers, the
 // hotcake financier, savoury pies with their cross-section, fruit pastries
 // and a board of drinks. Commerce owns the items, prices and stock; this module owns
 // how they look. Items are drawn in CSS until the shop has photographs.
 import React from "react";
-
-const FONT_STYLESHEET_ID = "patisserie-fonts";
-const FONT_STYLESHEET =
-  "https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+JP:wght@400;500&display=swap";
-
-/** The fonts load only on the pâtisserie site, not on the Nuki demo. */
-function usePatisserieFonts(): void {
-  React.useEffect(() => {
-    if (document.getElementById(FONT_STYLESHEET_ID) !== null) return;
-    const link = document.createElement("link");
-    link.id = FONT_STYLESHEET_ID;
-    link.rel = "stylesheet";
-    link.href = FONT_STYLESHEET;
-    document.head.append(link);
-  }, []);
-}
+import {
+  SectionBar,
+  useShopFonts,
+  type SectionBarLink,
+} from "./shop-parts.tsx";
 
 export function patisserieMastheadDetail(language: PatisserieLanguage): string {
   return language === "ja"
@@ -559,7 +548,7 @@ type PatisserieMenuProps = Readonly<{
 type Entry = Readonly<{ product: PatisserieProduct; item: PatisserieMenuItem }>;
 
 export function PatisserieMenu(props: PatisserieMenuProps): React.ReactNode {
-  usePatisserieFonts();
+  useShopFonts();
   const copy = MENU_COPY[props.language];
   const entries: Entry[] = [];
   for (const item of props.items) {
@@ -586,11 +575,21 @@ export function PatisserieMenu(props: PatisserieMenuProps): React.ReactNode {
       ),
     }))
     .filter((group) => group.drinks.length > 0);
-  const sectionLinks = useScrollEdges<HTMLDivElement>(
-    [financiers, pies, pastries, drinkGroups].filter(
-      (section) => section.length > 0,
-    ).length,
-  );
+  const links: SectionBarLink[] = [
+    ...(financiers.length === 0
+      ? []
+      : [{ href: "#patisserie-financiers", label: "Financiers" }]),
+    ...(pies.length === 0 ? [] : [{ href: "#patisserie-pies", label: "Pies" }]),
+    ...(pastries.length === 0
+      ? []
+      : [{ href: "#patisserie-pastries", label: "Pastries" }]),
+    ...(drinkGroups.length === 0
+      ? []
+      : [{ href: "#patisserie-drinks", label: "Drinks" }]),
+    ...(props.shopNav.orderStatus === undefined
+      ? []
+      : [props.shopNav.orderStatus]),
+  ];
   const control = (
     entry: Entry,
     variant: "outline" | "solid",
@@ -611,36 +610,14 @@ export function PatisserieMenu(props: PatisserieMenuProps): React.ReactNode {
   );
   return (
     <div className="patisserie-menu">
-      {/* The section bar stays at the top of the screen once the masthead
-          scrolls away, with the cart at its end. */}
-      <nav className="patisserie-sections" aria-label={copy.sections}>
-        <div className="patisserie-sections-links" ref={sectionLinks}>
-          {financiers.length === 0 ? null : (
-            <a href="#patisserie-financiers">Financiers</a>
-          )}
-          {pies.length === 0 ? null : <a href="#patisserie-pies">Pies</a>}
-          {pastries.length === 0 ? null : (
-            <a href="#patisserie-pastries">Pastries</a>
-          )}
-          {drinkGroups.length === 0 ? null : (
-            <a href="#patisserie-drinks">Drinks</a>
-          )}
-          {props.shopNav.orderStatus === undefined ? null : (
-            <a href={props.shopNav.orderStatus.href}>
-              {props.shopNav.orderStatus.label}
-            </a>
-          )}
-        </div>
-        <button
-          type="button"
-          className="patisserie-sections-cart"
-          aria-haspopup="dialog"
-          aria-expanded={props.shopNav.cartOpen}
-          onClick={props.shopNav.onOpenCart}
-        >
-          {`${props.shopNav.cartLabel} (${props.shopNav.cartCount})`}
-        </button>
-      </nav>
+      <SectionBar
+        label={copy.sections}
+        links={links}
+        cartOpen={props.shopNav.cartOpen}
+        onOpenCart={props.shopNav.onOpenCart}
+      >
+        {`${props.shopNav.cartLabel} (${props.shopNav.cartCount})`}
+      </SectionBar>
 
       {financiers.length === 0 ? null : (
         <section
@@ -847,37 +824,6 @@ export function PatisserieMenu(props: PatisserieMenuProps): React.ReactNode {
   );
 }
 
-/**
- * Marks a scrolling row with `data-more-before` and `data-more-after` while
- * content lies past that edge. On a phone the section links scroll under the
- * cart button, and the stylesheet fades each marked edge, so a link that is
- * out of view still shows that it is there. `itemCount` re-measures the row
- * when a section appears or goes.
- */
-function useScrollEdges<T extends HTMLElement>(
-  itemCount: number,
-): React.RefObject<T | null> {
-  const row = React.useRef<T>(null);
-  React.useEffect(() => {
-    const element = row.current;
-    if (element === null) return;
-    const mark = (): void => {
-      const end = element.scrollWidth - element.clientWidth;
-      element.toggleAttribute("data-more-before", element.scrollLeft > 1);
-      element.toggleAttribute("data-more-after", element.scrollLeft < end - 1);
-    };
-    mark();
-    element.addEventListener("scroll", mark, { passive: true });
-    const resize = new ResizeObserver(mark);
-    resize.observe(element);
-    return () => {
-      element.removeEventListener("scroll", mark);
-      resize.disconnect();
-    };
-  }, [itemCount]);
-  return row;
-}
-
 function PatisserieAddControl(
   props: Readonly<{
     entry: Entry;
@@ -1003,117 +949,4 @@ export function patisserieThumbnail(slug: PatisserieSlug): string {
 /** Bakes are made ahead; drinks are made when the order comes in. */
 export function patisserieIsMadeToOrder(slug: PatisserieSlug): boolean {
   return slug.startsWith("drink_");
-}
-
-type CartDrawerProps = Readonly<{
-  open: boolean;
-  label: string;
-  closeLabel: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}>;
-
-/**
- * The cart as a drawer (in the manner of shadcn/ui's Drawer): it slides in
- * from the right on a wide screen and up from the bottom on a phone. Escape,
- * the close button or a click on the shade closes it, and focus goes back
- * to the control that opened it.
- */
-/**
- * Makes everything outside `element` inert: each sibling of `element` and of
- * each of its ancestors up to <body>. Live regions stay as they are, so a
- * status message still reaches a screen reader. Returns the undo.
- */
-function inertOutside(element: HTMLElement): () => void {
-  const made: HTMLElement[] = [];
-  for (
-    let node: HTMLElement | null = element;
-    node !== null && node !== document.body;
-    node = node.parentElement
-  ) {
-    for (const sibling of node.parentElement?.children ?? []) {
-      if (
-        sibling === node ||
-        !(sibling instanceof HTMLElement) ||
-        sibling.inert ||
-        sibling.matches("[role='status'], [aria-live]")
-      ) {
-        continue;
-      }
-      sibling.inert = true;
-      made.push(sibling);
-    }
-  }
-  return () => {
-    for (const sibling of made) sibling.inert = false;
-  };
-}
-
-export function CartDrawer(props: CartDrawerProps): React.ReactNode {
-  const panel = React.useRef<HTMLDivElement>(null);
-  const { open, onClose } = props;
-  React.useEffect(() => {
-    if (!open) return;
-    const opener =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    panel.current?.focus();
-    // aria-modal alone leaves the page focusable: Tab walked out of the
-    // drawer to the links behind the shade. The page goes inert instead.
-    // The drawer's own root holds the shade, which must stay clickable.
-    const drawer = panel.current?.parentElement ?? null;
-    const restorePage = drawer === null ? () => {} : inertOutside(drawer);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-      restorePage();
-      opener?.focus();
-    };
-  }, [open, onClose]);
-  return (
-    <div
-      className="patisserie-drawer"
-      data-state={open ? "open" : "closed"}
-      inert={!open}
-    >
-      <div
-        className="patisserie-drawer-shade"
-        aria-hidden="true"
-        onClick={onClose}
-      />
-      <div
-        ref={panel}
-        className="patisserie-drawer-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-label={props.label}
-        tabIndex={-1}
-      >
-        <span className="patisserie-drawer-handle" aria-hidden="true" />
-        <button
-          type="button"
-          className="patisserie-drawer-close"
-          aria-label={props.closeLabel}
-          onClick={onClose}
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-            <path
-              d="M2 2l10 10M12 2 2 12"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-        {props.children}
-      </div>
-    </div>
-  );
 }

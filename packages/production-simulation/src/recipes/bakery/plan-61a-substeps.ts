@@ -1,4 +1,4 @@
-import type { Operation } from "@purin-labs/bakery-model/bakery";
+import type { Operation } from "@kiji-kinetics/bakery-model/bakery";
 import type { Process } from "./schedule-types.ts";
 
 type Plan61ASubstepId =

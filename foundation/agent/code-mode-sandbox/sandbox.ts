@@ -48,7 +48,7 @@ function isDisposable(value: object): value is Disposable {
   return Symbol.dispose in value && typeof value[Symbol.dispose] === "function";
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     /**
      * The sandbox Worker that runs the VM of a Pi Code Mode script. Absent in a

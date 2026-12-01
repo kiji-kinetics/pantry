@@ -3,7 +3,7 @@ import {
   parseLotCostWrite,
   parseSupplyCostWrite,
   type CostsSheetSaved,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   saveLotCost,
   saveSupplyCost,
@@ -18,15 +18,15 @@ import {
   type CostsGoogleSheetSyncError,
 } from "../../costs-google-sheets/sync";
 import { controlSessionCostsSheetSettlement } from "../../costs-sheet-settlement";
-import type { Env } from "@purin-labs/kernel/env";
-import { createCommerceEntityPlaneClient } from "@purin-labs/area-commerce-contract/server/client";
-import { controlError, controlJson, readJsonRecord } from "@purin-labs/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { createCommerceEntityPlaneClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { controlError, controlJson, readJsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   finishInventoryOperation,
   resolveInventoryAccess,
   resolveInventoryMutation,
   type InventoryControlMutation,
-} from "@purin-labs/area-kitchen-contract/server/inventory-control";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 
 export async function handleCosts(
   request: Request,

@@ -1,5 +1,5 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { prepareInitialOrganisationPlacementInsert } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { prepareInitialOrganisationPlacementInsert } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import { createMigratedDatabase } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 import {
@@ -7,24 +7,24 @@ import {
   TEST_ORGANISATION_PLACEMENT_PROFILE,
 } from "./fixtures/organisation-placement";
 import { describe, expect, test, vi } from "vitest";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const organisationCredentialMock = vi.hoisted(() => ({
   resolveOrganisationModelCredentialForRoute: vi.fn(),
 }));
 
 vi.mock(
-  "@purin-labs/authority/credential-vault/index",
+  "@kiji-kinetics/authority/credential-vault/index",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/authority/credential-vault/index")
+      typeof import("@kiji-kinetics/authority/credential-vault/index")
     >()),
     resolveOrganisationModelCredentialForRoute:
       organisationCredentialMock.resolveOrganisationModelCredentialForRoute,
   }),
 );
 
-import { createEmbeddedHarnessModelRouteLease } from "@purin-labs/agent/actors/session/model-route";
+import { createEmbeddedHarnessModelRouteLease } from "@kiji-kinetics/agent/actors/session/model-route";
 import { requireSessionId, requireOrganisationId } from "./test-ids";
 
 const organisationId = requireOrganisationId("organisation_route_lease");

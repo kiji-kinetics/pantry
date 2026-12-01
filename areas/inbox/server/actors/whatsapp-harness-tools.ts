@@ -1,22 +1,22 @@
 import type {
   AuthorizedHarnessToolResult,
   HarnessToolOutput,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import { digestCanonical } from "@purin-labs/authority/policy/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
 import {
   type CatalogToolAuthority,
   executeCatalogTool,
-} from "@purin-labs/agent-tools/catalog/execute";
-import type { HarnessCapabilityClaim } from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/agent-tools/catalog/execute";
+import type { HarnessCapabilityClaim } from "@kiji-kinetics/agent-tools/catalog/types";
 import {
   WHATSAPP_AGENT_TOOL_REGISTRY,
   type WhatsAppAgentToolServices,
 } from "../agent-tools/channels/whatsapp-agent";
-import { modelToolDefinition } from "@purin-labs/agent-tools/define-tool";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { HarnessToolHost } from "@purin-labs/agent/actors/embedded-harness";
-import type { Variant } from "@purin-labs/type-utils";
+import { modelToolDefinition } from "@kiji-kinetics/agent-tools/define-tool";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { HarnessToolHost } from "@kiji-kinetics/agent/actors/embedded-harness";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The complete WhatsApp agent authority: read the exact admitted Case, return

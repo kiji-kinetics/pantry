@@ -1,8 +1,8 @@
 import type {
   AuthorizedHarnessToolResult,
   HarnessToolOutput,
-} from "@purin-labs/contracts";
-import { errorMessage, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts";
+import { errorMessage, sha256Hex } from "@kiji-kinetics/std";
 import type { AnyRegisteredTool, ToolResultEnvelope } from "../define-tool";
 import { ToolRequestError } from "../errors";
 import {

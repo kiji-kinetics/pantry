@@ -1,11 +1,11 @@
-import type { DecidePendingDecision } from "@purin-labs/control/worker/decide-pending-decision";
+import type { DecidePendingDecision } from "@kiji-kinetics/control/worker/decide-pending-decision";
 import {
   decodeCapture,
   organisationPath,
   pathCaptures,
-} from "@purin-labs/control/worker/path-match";
-import type { Env } from "@purin-labs/kernel/env";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/path-match";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   handleProductCatalogAction,
   type ProductCatalogAction,

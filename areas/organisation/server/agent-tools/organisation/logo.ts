@@ -1,6 +1,6 @@
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   defineOrganisationTool,
   LogoRequestError,

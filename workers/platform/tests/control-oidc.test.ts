@@ -7,18 +7,18 @@ import {
   issueGoogleApprovalGrant,
   verifyGoogleApprovalGrant,
   type GoogleOidcFetcher,
-} from "@purin-labs/control/worker/oidc";
+} from "@kiji-kinetics/control/worker/oidc";
 import {
   approvalActionBindingMatches,
   parseApprovalEvidence,
   parseApprovalProofDigest,
-} from "@purin-labs/authority/approval-authentication";
+} from "@kiji-kinetics/authority/approval-authentication";
 import {
   parseIntegrationAccountId,
   parseSessionId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { createMigratedDatabase } from "./sqlite-d1";
 
 const NOW = 1_783_987_896_426;

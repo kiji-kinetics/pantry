@@ -3,8 +3,8 @@ import {
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
   checkoutOnlineSource,
-} from "@purin-labs/commerce-client";
-import type { Checkout } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { Checkout } from "@kiji-kinetics/commerce-contracts";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import {
   readCart,
@@ -160,9 +160,12 @@ export abstract class BuyerQuoteStage extends BuyerCartStage {
             claims.merchantId,
             checkout.checkoutId,
           );
+    // A checkout that expired quoted: it had no payment, or the buyer ended
+    // one before and then let the quote lapse.
     if (
-      paymentAttempt === undefined &&
-      checkout.lifecycle.state === "expired"
+      checkout.lifecycle.state === "expired" &&
+      paymentAttempt?.binding.quoteDigest !==
+        checkout.lifecycle.quote.quoteDigest
     ) {
       return {
         schemaVersion: "commerce.buyer-checkout-recovery.v1",

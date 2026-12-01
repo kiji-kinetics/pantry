@@ -1,8 +1,8 @@
 import {
   parsePhysicsReplay,
   type PhysicsReplay,
-} from "@purin-labs/bakery-model/bakery-physics";
-import type { ReadExample } from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { ReadExample } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 
 import { readExample } from "./rehearsal-examples.ts";
 

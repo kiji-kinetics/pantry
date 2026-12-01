@@ -4,15 +4,15 @@ import {
   createStripeBillingPortal,
   stripeBillingConfig,
   type StripeBillingBindings,
-} from "@purin-labs/area-organisation-contract/server/billing/stripe-client";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   createBillingAccount,
   readBillingAccount,
   readOrganisationBillingProfile,
 } from "./billing-account";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
 /**
  * Payment setup of an Organisation in Pantry's own Stripe account (Plan 95

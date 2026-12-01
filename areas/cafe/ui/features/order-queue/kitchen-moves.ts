@@ -1,5 +1,5 @@
 import React from "react";
-import type { OrderQueueEntry } from "@purin-labs/control-api";
+import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
 import { moveRefusal, type OrderQueue } from "./use-order-queue";
 
 /** A move that a person made and can still undo. Nothing is sent yet. */

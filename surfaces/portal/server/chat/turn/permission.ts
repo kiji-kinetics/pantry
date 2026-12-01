@@ -1,41 +1,41 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { missingChatPermissionItems } from "../permission-items";
-import type { AgentPermissionRequest } from "@purin-labs/authority/data/agent-permission-request";
+import type { AgentPermissionRequest } from "@kiji-kinetics/authority/data/agent-permission-request";
 import {
   ENTITY_TYPE_READ_CAPABILITY,
   entityTypeReadDescription,
   entityTypeReadLabel,
   permissionLabels,
-} from "@purin-labs/authority/authorization/requestable-capabilities";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/authority/authorization/requestable-capabilities";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   ChatPermissionDecision,
   ChatPermissionItem,
   ChatPermissionRequest,
   ConversationId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   FlowDecision,
   FlowSink,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { capabilityDefinitionById } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { capabilityDefinitionById } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   parseActiveCapabilityId,
   readOrganisationCapabilityPolicies,
-} from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/authority/data/capability-policy";
 import {
   parseChatModelAction,
   conversationTimeline,
   normalizeConversationTimeline,
   type ChatModelAction,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/conversation/chat/conversation";
 import {
   readConversation,
   saveConversation,
   type ConversationScope,
   type StoredConversation,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import { conversationStreamIdentity } from "./run";
 import { nextTimelineSequence } from "./timeline";
 

@@ -1,8 +1,8 @@
-import { errorMessage } from "@purin-labs/std";
+import { errorMessage } from "@kiji-kinetics/std";
 
-import { errorResponse, jsonResponse } from "@purin-labs/kernel/http";
-import { newRequestId, type RequestId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+import { errorResponse, jsonResponse } from "@kiji-kinetics/kernel/http";
+import { newRequestId, type RequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { setSlackThreadStatus } from "../messages";
 import { SLACK_INTERACTIONS_PATH } from "../gateway-routing/slack";
 import { isSlackCaseRoutingCandidate } from "../case-routing";
@@ -22,7 +22,7 @@ import {
 import {
   resolveConfiguredSlackInstallationIdentity,
   type SlackInstallationIdentity,
-} from "@purin-labs/connections/slack/installation-identity";
+} from "@kiji-kinetics/connections/slack/installation-identity";
 import type { ResolvedSlackThreadRoute } from "../organisation-routing";
 import { verifySlackSignature } from "../signature";
 import { isSlackStopCommand } from "../stop-command";

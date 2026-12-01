@@ -7,11 +7,11 @@ import {
   type CounterPrinterJob,
   type GatewayMessage,
   type PlatformGatewayMessage,
-} from "@purin-labs/control-api";
-import { parseEnvelope as parseCounterSaleEnvelope } from "@purin-labs/control-api/portal/counter-sale";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { parseEnvelope as parseCounterSaleEnvelope } from "@kiji-kinetics/control-api/portal/counter-sale";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   COOKIE_ENTRY,
   DRINK_ENTRY,
@@ -197,7 +197,7 @@ async function receiptPrinterJourney(): Promise<void> {
   expect(count(receipt, RECEIPT_END)).toBe(1);
   const total = quote.amount.amountMinor;
   for (const expected of [
-    "Purin Patisserie",
+    "Kiji Patisserie",
     `登録番号 ${REGISTRATION}`,
     spaced(sale.pickupCode!),
     "Taro Cookie x2",

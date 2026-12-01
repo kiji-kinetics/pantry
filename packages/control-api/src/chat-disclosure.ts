@@ -1,4 +1,4 @@
-import { assertNever, hasExactKeys, isRecord } from "@purin-labs/std";
+import { assertNever, hasExactKeys, isRecord } from "@kiji-kinetics/std";
 
 type ChatDisclosureReason =
   | "source_policy_denied"

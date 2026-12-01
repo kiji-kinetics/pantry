@@ -47,7 +47,7 @@ def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="shop-voice-safari-")).resolve()
     voice_home = work / "home"
-    label = f"io.purin.pantry.shop-voice.journey-{uuid.uuid4().hex[:8]}"
+    label = f"sh.kiji.pantry.shop-voice.journey-{uuid.uuid4().hex[:8]}"
     domain_job = f"gui/{os.getuid()}/{label}"
     plist = Path.home() / "Library/LaunchAgents" / f"{label}.plist"
     mirror = journey.Mirror(("127.0.0.1", journey.MIRROR_PORT), journey.MirrorHandler)
@@ -64,7 +64,7 @@ def main() -> None:
                        check=True, capture_output=True)
         config = ROOT / "scripts/shop-voice/wrangler.jsonc"
         persistence = work / "worker"
-        wrangler = ["pnpm", "--filter", "@purin-labs/platform", "exec", "wrangler"]
+        wrangler = ["pnpm", "--filter", "@kiji-kinetics/platform", "exec", "wrangler"]
         with (ARTIFACTS / "safari-schema.log").open("w") as log:
             subprocess.run([*wrangler, "d1", "execute", "DB", "--config", str(config), "--local", "--persist-to", str(persistence),
                             "--file", str(single_database_schema_file())],
@@ -79,7 +79,7 @@ def main() -> None:
                                        env={**os.environ, "SHOP_VOICE_PUBLIC_ORIGIN": PORTAL},
                                        cwd=ROOT, start_new_session=True, stdout=log, stderr=subprocess.STDOUT)
         with (ARTIFACTS / "safari-vite.log").open("w") as log:
-            portal = subprocess.Popen(["pnpm", "--filter", "@purin-labs/portal", "exec", "vite", "--config",
+            portal = subprocess.Popen(["pnpm", "--filter", "@kiji-kinetics/portal", "exec", "vite", "--config",
                                        str(ROOT / "scripts/shop-voice/vite.config.ts")],
                                       env={**os.environ, "SHOP_VOICE_SAFARI": "1"},
                                       cwd=ROOT, start_new_session=True, stdout=log, stderr=subprocess.STDOUT)

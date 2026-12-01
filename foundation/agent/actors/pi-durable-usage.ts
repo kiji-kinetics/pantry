@@ -1,8 +1,8 @@
 import type {
   EmbeddedHarnessModelUsage,
   HarnessTurnLease,
-} from "@purin-labs/contracts";
-import { parseJsonOrNull } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts";
+import { parseJsonOrNull } from "@kiji-kinetics/std";
 import { parseModelUsage } from "./harness-history";
 
 export function createPiUsageSchema(sql: SqlStorage): void {

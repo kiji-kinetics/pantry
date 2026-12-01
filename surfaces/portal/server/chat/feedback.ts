@@ -1,14 +1,14 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ConversationId } from "@purin-labs/control-api";
-import { isChatId } from "@purin-labs/conversation/chat/conversation";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import { isChatId } from "@kiji-kinetics/conversation/chat/conversation";
 import {
   readConversation,
   reconcileRevokedConversationRun,
   saveConversation,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
-import type { ChatTimelineEvent } from "@purin-labs/conversation/chat/timeline";
+} from "@kiji-kinetics/conversation/chat/store";
+import type { ChatTimelineEvent } from "@kiji-kinetics/conversation/chat/timeline";
 
 type ResponseFeedback = {
   readonly eventId: string;

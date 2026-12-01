@@ -1,5 +1,5 @@
 import { Type, type Static } from "typebox";
-import { PositiveInteger, textLimit } from "@purin-labs/contract-schema";
+import { PositiveInteger, textLimit } from "@kiji-kinetics/contract-schema";
 import { Value } from "typebox/value";
 
 import {

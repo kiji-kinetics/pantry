@@ -1,4 +1,4 @@
-import type { OrganisationDatabaseSession } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabaseSession } from "@kiji-kinetics/kernel/database-handles";
 import { airtableCleanupAdapter, airtableOnboardingAdapter } from "./airtable";
 import {
   gmailAuthorizationClientId,
@@ -29,9 +29,9 @@ import {
   readWhatsAppCleanupContext,
   type ProviderCleanupBaseInput,
 } from "../provider-workflows/cleanup-context";
-import type { ProviderManifestEvidence } from "@purin-labs/connections/data/provider-attempt";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { VaultHandle } from "@purin-labs/authority/credential-vault/index";
+import type { ProviderManifestEvidence } from "@kiji-kinetics/connections/data/provider-attempt";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import type { VaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import { connectExternalRecordsOAuth } from "../provider-workflows/external-records-connection";
 import { connectGmail } from "../provider-workflows/gmail-connection";
 import {
@@ -53,15 +53,15 @@ import {
 } from "../provider-workflows/square-connection";
 import { connectStripe } from "../provider-workflows/stripe-connection";
 import { connectWhatsApp } from "../provider-workflows/whatsapp-connection";
-import type { ProvisioningProviderConnectionAttempt } from "@purin-labs/connections/data/provider-attempt";
+import type { ProvisioningProviderConnectionAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
 import type {
   CompleteProviderInput,
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
-import type { Result } from "@purin-labs/kernel/result";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   type ProviderAuthorizationInput,
   type ProviderAuthorizationConfigurationByProvider,
@@ -74,13 +74,13 @@ import {
   type ProviderManualActionInstruction,
   type ProviderStartContext,
   type ProviderStartContextByProvider,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import { providerModules } from "../contract/provider-modules";
 import {
   PROVIDER_DATA_CLASSES,
   type ActiveIntegrationProvider,
-} from "@purin-labs/connections/data/integration-provider-directory";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/connections/data/integration-provider-directory";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 export const PROVIDER_ADAPTERS = {
   airtable: {

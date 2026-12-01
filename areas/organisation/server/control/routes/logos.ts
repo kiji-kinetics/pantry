@@ -1,16 +1,16 @@
-import { parseWorkspaceId } from "@purin-labs/kernel/ids";
-import type { Env } from "@purin-labs/kernel/env";
-import { assertNever } from "@purin-labs/std";
+import { parseWorkspaceId } from "@kiji-kinetics/kernel/ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   admitControlMutation,
   recordSessionMutationReceipt,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import { readImageForm } from "@purin-labs/control/worker/image-form";
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { readImageForm } from "@kiji-kinetics/control/worker/image-form";
 import {
   LOGO_CONTENT_TYPES,
   LOGO_MAX_BYTES,
@@ -19,7 +19,7 @@ import {
   setLogo,
   type LogoError,
   type LogoSubject,
-} from "@purin-labs/agent/data/organisation-logos";
+} from "@kiji-kinetics/agent/data/organisation-logos";
 
 export type OrganisationLogoRoute = Readonly<{
   kind: "organisationLogo";

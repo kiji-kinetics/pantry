@@ -10,7 +10,7 @@ import type { PointOfSaleBuyer } from "./commerce-records.ts";
 import {
   NonNegativeInteger,
   PositiveInteger,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import {
   parseInPersonPaymentBinding,
   parseOnlinePaymentBinding,

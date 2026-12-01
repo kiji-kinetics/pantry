@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { parseCommandAuthorizationInput } from "./command-authorization-input.ts";
 import { parseCommerceEntityAuthority } from "./command-authority.ts";
 import { validateEntityCommandAuthority } from "./entity-command-authority.ts";
@@ -6,7 +6,7 @@ import { parseCommerceEntityPlaneCommand } from "./entity-plane-commands.ts";
 import { validateListViewCommandAuthority } from "./list-view-command-authority.ts";
 import { validateRelationshipCommandAuthority } from "./relationship-authority.ts";
 import { cursorRefusal } from "./cursor-values.ts";
-import type { ContractDecodeResult } from "@purin-labs/contract-schema";
+import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
 
 const RELATIONSHIP_COMMANDS: ReadonlySet<unknown> = new Set([
   "create_custom_relationship_definition",

@@ -2,18 +2,17 @@ import React from "react";
 import type {
   CommerceEntity,
   CommerceGraphQueryResult,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   openOrdersPageQuery,
   readCommerceGraph,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 
 import {
-  WorkList,
+  WorkRows,
   useLatestRead,
   type WorkListContent,
-  type WorkListRow,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import {
   commerceEntityAttributeValue,
   findEntityAttribute,
@@ -21,21 +20,20 @@ import {
 import { commerceEntityName } from "./entity-plane/entity-plane-shared";
 
 /**
- * The Pack and ship block of the Today page: the customer orders that are not
- * fulfilled and not cancelled. The oldest order comes first, because it waited
- * longest. A row opens the order. With more orders than the block shows, the
- * last row opens Orders.
+ * The Pack row of the To do list of Today: the customer orders that are not
+ * fulfilled and not cancelled, as one row with their number. The note names
+ * the order that waited longest. With one order the row opens that order;
+ * with more it opens Orders.
  *
  * A page of the list comes newest first, and only the engine can sort it by
- * the placed time (Shopify cannot). So the block reads one page and sorts it
+ * the placed time (Shopify cannot). So the source reads one page and sorts it
  * here: with more than 50 open orders, the oldest are only on Orders.
  *
- * The block reads again each minute while the page is on screen.
+ * The source reads again each minute while the page is on screen.
  */
 
 const REFRESH_MS = 60_000;
 const READ_ORDERS = 50;
-const SHOWN_ORDERS = 8;
 
 export function TodayOrders(
   props: Readonly<{
@@ -58,10 +56,10 @@ export function TodayOrders(
     pauseWhenHidden: true,
   });
   return (
-    <WorkList
-      title="Pack and ship"
+    <WorkRows
+      kind="Pack"
+      name="Open orders"
       content={ordersContent(loaded, props.ordersHref, props.orderHref)}
-      empty="No open orders."
     />
   );
 }
@@ -74,20 +72,38 @@ function ordersContent(
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
   const orders = [...loaded.value.entities].sort(byPlacedTime);
-  const rows = orders
-    .slice(0, SHOWN_ORDERS)
-    .map(orderRow.bind(null, orderHref));
-  if (orders.length > SHOWN_ORDERS || loaded.value.nextCursor !== null)
-    rows.push({
-      id: "more",
-      title: "More open orders",
-      note: null,
-      amount: null,
-      quiet: false,
-      action: { kind: "open", label: "Open", to: ordersHref },
-      problem: null,
-    });
-  return { kind: "ready", rows };
+  const oldest = orders[0];
+  if (oldest === undefined) return { kind: "ready", rows: [] };
+  const more = loaded.value.nextCursor !== null;
+  const placed = commerceEntityAttributeValue("placed_at", oldest);
+  const name = commerceEntityName(oldest);
+  return {
+    kind: "ready",
+    rows: [
+      {
+        id: "orders",
+        title:
+          orders.length === 1 && !more
+            ? "1 order to pack"
+            : `${more ? "More than " : ""}${orders.length} orders to pack`,
+        note:
+          orders.length === 1 && !more
+            ? orderNote(oldest, name)
+            : `The oldest is ${name}${placed === null ? "" : `, from ${placed}`}`,
+        amount: null,
+        quiet: false,
+        action: {
+          kind: "open",
+          label: "Open",
+          to:
+            orders.length === 1 && !more
+              ? orderHref(String(oldest.reference.entityId))
+              : ordersHref,
+        },
+        problem: null,
+      },
+    ],
+  };
 }
 
 /** Oldest first. An order with no placed time comes after the others. */
@@ -102,28 +118,12 @@ function placedTime(entity: CommerceEntity): number {
     : Number.MAX_SAFE_INTEGER;
 }
 
-function orderRow(
-  orderHref: (orderId: string) => string,
-  entity: CommerceEntity,
-): WorkListRow {
-  const orderId = String(entity.reference.entityId);
-  return {
-    id: orderId,
-    title: commerceEntityName(entity),
-    note: orderNote(entity),
-    amount: null,
-    quiet: false,
-    action: { kind: "open", label: "Open", to: orderHref(orderId) },
-    problem: null,
-  };
-}
-
-/** The state, the total and the time of the order, as the Orders page words them. */
-function orderNote(entity: CommerceEntity): string | null {
-  const facts: string[] = [];
-  for (const attributeId of ["lifecycle", "total", "placed_at"]) {
+/** The name, the total and the time of the one open order. */
+function orderNote(entity: CommerceEntity, name: string): string {
+  const facts = [name];
+  for (const attributeId of ["total", "placed_at"]) {
     const value = commerceEntityAttributeValue(attributeId, entity);
     if (value !== null) facts.push(value);
   }
-  return facts.length === 0 ? null : facts.join(", ");
+  return facts.join(", ");
 }

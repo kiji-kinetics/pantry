@@ -3,9 +3,9 @@ import {
   parseInventoryReceiptContext,
   type InventoryProductionContext,
   type InventoryReceiptContext,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
-import { controlRead } from "@purin-labs/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 
 /** The inventory pages' reads of the Platform, and the paths they change. */
 

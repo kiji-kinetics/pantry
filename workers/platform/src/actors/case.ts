@@ -1,24 +1,24 @@
-import { caseCommercePart } from "@purin-labs/area-commerce/server/case-proposals";
+import { caseCommercePart } from "@kiji-kinetics/area-commerce/server/case-proposals";
 import type {
   CaseExecutionCaseRecords,
   CaseExecutionContentTarget,
   CaseExecutionStoredContent,
-} from "@purin-labs/agent/case-execution/records";
+} from "@kiji-kinetics/agent/case-execution/records";
 import {
   readCaseExecutionContent,
   readCaseExecutionRecords,
-} from "@purin-labs/area-brain/server/actors/case-execution-records";
+} from "@kiji-kinetics/area-brain/server/actors/case-execution-records";
 import {
   acceptCaseEmailProposal,
   readCaseEmailProposals,
   readCaseMailWork,
   transitionCaseEmailProposal,
-} from "@purin-labs/area-inbox/server/actors/case-inbox/email-proposals";
-import { caseInboxPart } from "@purin-labs/area-inbox/server/actors/case-inbox/part";
-import type { CaseInboxRpc } from "@purin-labs/area-inbox/server/actors/case-inbox/rpc";
+} from "@kiji-kinetics/area-inbox/server/actors/case-inbox/email-proposals";
+import { caseInboxPart } from "@kiji-kinetics/area-inbox/server/actors/case-inbox/part";
+import type { CaseInboxRpc } from "@kiji-kinetics/area-inbox/server/actors/case-inbox/rpc";
 import { ACTOR_MACHINES } from "./actor-machines";
-import { CaseActor } from "@purin-labs/conversation/actors/case/case-actor";
-import type { CaseParts } from "@purin-labs/conversation/actors/case/parts";
+import { CaseActor } from "@kiji-kinetics/conversation/actors/case/case-actor";
+import type { CaseParts } from "@kiji-kinetics/conversation/actors/case/parts";
 
 const CASE_PARTS: CaseParts = {
   commerce: caseCommercePart,
@@ -28,7 +28,7 @@ const CASE_PARTS: CaseParts = {
     // part, so the Worker start does not load the chat run.
     async resumeExecution(env, scope, execution, caseActor) {
       const { resumeConversationExecution } = await import(
-        "@purin-labs/surface-portal/server/chat/application"
+        "@kiji-kinetics/surface-portal/server/chat/application"
       );
       return resumeConversationExecution(env, scope, execution, caseActor);
     },
@@ -91,7 +91,7 @@ export class CaseDO extends CaseActor implements CaseInboxRpc {
   }
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     CASE: DurableObjectNamespace<CaseDO>;
   }

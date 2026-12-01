@@ -5,8 +5,8 @@ import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@purin-labs/actor-runtime/actors/actor-router", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/actor-runtime/actors/actor-router")>()),
+vi.mock("@kiji-kinetics/actor-runtime/actors/actor-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/actor-runtime/actors/actor-router")>()),
   requireActiveOrganisationActorAtPlacement: vi.fn().mockResolvedValue({
     invalidateCaseContextCollectionVerification: vi
       .fn()
@@ -18,36 +18,36 @@ import { OrganisationDO } from "../src/actors/organisation";
 import { activateOrganisationFixture } from "./fixtures/organisation-activation";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
-import { issueControlSession, upsertUser } from "@purin-labs/tenancy/data/control-plane";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
+import { issueControlSession, upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseContactVerificationCommand,
   publishContactVerification,
   resolveVerifiedContactEndpoint,
   type ContactVerificationCommand,
-} from "@purin-labs/area-inbox/server/data/contact-verification";
+} from "@kiji-kinetics/area-inbox/server/data/contact-verification";
 import {
   registerOperationalEmailContact,
   type OperationalEmailTarget,
-} from "@purin-labs/area-inbox/server/data/email-operational";
+} from "@kiji-kinetics/area-inbox/server/data/email-operational";
 import {
   createConnectedIntegration,
   setIntegrationAccountLifecycle,
-} from "@purin-labs/connections/data/integration-account";
-import { removeIntegrationAccount } from "@purin-labs/area-organisation/server/data/account-removal";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
-import { bindCommerceMerchant } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { handleContactVerification } from "@purin-labs/area-inbox/server/control/routes/contact-verification";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { removeIntegrationAccount } from "@kiji-kinetics/area-organisation/server/data/account-removal";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { bindCommerceMerchant } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { handleContactVerification } from "@kiji-kinetics/area-inbox/server/control/routes/contact-verification";
 import {
   recordCaseContextCollectionSuggestion,
   type CaseContextCollectionScope,
-} from "@purin-labs/agent/case-context-discovery/relationships";
-import { matchInboxAgentControlRoute } from "@purin-labs/area-inbox/server/control/routes/agent-mail";
+} from "@kiji-kinetics/agent/case-context-discovery/relationships";
+import { matchInboxAgentControlRoute } from "@kiji-kinetics/area-inbox/server/control/routes/agent-mail";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import { d1Database } from "./sqlite-d1";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 describe("verified contact endpoint boundary", suite);
 

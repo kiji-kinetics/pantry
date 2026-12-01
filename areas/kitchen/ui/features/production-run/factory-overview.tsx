@@ -1,12 +1,12 @@
 import type React from "react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   CarrierStoreView,
   CompiledScenario,
   HostView,
   ResourceView,
   TaskView,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import { seconds, type TaskSelection } from "./oven-logistics";
 
 type Props = TaskSelection &

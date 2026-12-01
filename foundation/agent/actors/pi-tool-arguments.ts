@@ -1,5 +1,5 @@
 import { compile, type CoercingValidator } from "@earendil-works/pi-schema";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 const validators = new WeakMap<object, CoercingValidator>();
 

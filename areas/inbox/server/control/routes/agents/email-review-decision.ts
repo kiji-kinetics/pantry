@@ -1,9 +1,9 @@
 import type {
   PendingDecisionCall,
   PendingDecisionProof,
-} from "@purin-labs/control/worker/decide-pending-decision";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control/worker/decide-pending-decision";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { handleEmailOperational } from "./email-operational";
 import { handleEmailReply } from "./email-reply";
 

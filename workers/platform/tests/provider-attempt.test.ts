@@ -7,17 +7,17 @@ import {
   hashOpaqueSecret,
   issueControlSession,
   upsertUser,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   newControlMutationIdentity,
   readControlMutationReplay,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   createActiveConnectedIntegration,
   type ConnectedIntegrationSeed,
-} from "@purin-labs/connections/data/integration-account";
-import type { IntegrationAccountId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { IntegrationAccountId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   cancelProviderAttempt,
   beginProviderProvisioning,
@@ -28,12 +28,12 @@ import {
   readProviderAttempt,
   readResumableProviderAuthorization,
   type ConnectionProvider,
-} from "@purin-labs/connections/data/provider-attempt";
+} from "@kiji-kinetics/connections/data/provider-attempt";
 import {
   beginProviderOAuth,
   providerAuthorizationUrlForMutation,
   type ProviderOAuthStartEnv,
-} from "@purin-labs/area-integrations/server/provider-lifecycle/authorization";
+} from "@kiji-kinetics/area-integrations/server/provider-lifecycle/authorization";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import { requireVaultHandle } from "./test-ids";

@@ -2,7 +2,7 @@ import {
   parseHandBakeInput,
   type BakeHandRecordView,
   type HandBakeInput,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
 /*
  * The Bakes page of a shop with no robots, for the Kitchen preview:

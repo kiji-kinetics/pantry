@@ -2,9 +2,9 @@ import {
   COLLABORATION_AGENT_ACTION_ELEMENTS,
   COLLABORATION_AGENT_DRAFT_TEXT_LIMIT,
   type CollaborationAgentAction,
-} from "@purin-labs/collaboration";
-import type { MenuBoardRect } from "@purin-labs/menu-board-crdt/board";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import type { MenuBoardRect } from "@kiji-kinetics/menu-board-crdt/board";
+import { assertNever } from "@kiji-kinetics/std";
 import type { MenuBoardEdit } from "./menu-boards";
 
 /**
@@ -58,6 +58,7 @@ export function boardEditAction(
     case "move_element":
     case "move_in_stack":
     case "unstack":
+    case "set_layer":
       return action("move", [edit.elementId], null, null);
     case "set_text":
       return action("text", [edit.elementId], null, edit.prop);
@@ -67,6 +68,7 @@ export function boardEditAction(
     case "set_row":
     case "set_look":
     case "set_fit":
+    case "set_image_style":
     case "set_stack":
       return action("style", [edit.elementId], null, null);
     case "set_style":

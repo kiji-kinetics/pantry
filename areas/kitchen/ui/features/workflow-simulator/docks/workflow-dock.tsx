@@ -1,4 +1,4 @@
-import { financierOperations } from "@purin-labs/bakery-model/bakery";
+import { financierOperations } from "@kiji-kinetics/bakery-model/bakery";
 import React from "react";
 import {
   PLAN_61A_MASS_BALANCE,
@@ -14,11 +14,11 @@ import {
   taskAt,
   vitrineStockAt,
   type Run,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
   operationTask,
   selectionContext,
-} from "@purin-labs/production-simulation/simulator/selection";
+} from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type {
   SimulatorConnection,

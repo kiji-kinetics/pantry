@@ -3,6 +3,7 @@ export { Attachment } from "./attachment";
 export { Button, ButtonLink } from "./button";
 export { ConfirmInPlace, type ConfirmInPlaceProps } from "./confirm-in-place";
 export { EmptyState } from "./empty-state";
+export { ShownOnceSecret } from "./shown-once-secret";
 export { ProductThumb } from "./product-thumb";
 export { IdentityTile } from "./identity-tile";
 export { CrmTable, type CrmColumn, type CrmRowAction } from "./crm-table";
@@ -56,9 +57,10 @@ export {
   type PermissionRequestItem,
 } from "./permission-request";
 export { PageTabs, type PageTab } from "./page-tabs";
+export { SegmentedChoice } from "./segmented-choice";
 export { ViewTabs, type ViewTab } from "./view-tabs";
 export { PantryMark } from "./pantry-mark";
-export { PurinIcon, PurinMark, type PurinMarkProps } from "./purin-mark";
+export { KijiIcon, KijiMark, type KijiMarkProps } from "./kiji-mark";
 export { Popover } from "./popover";
 export { Select } from "./select";
 export { GrainField } from "./grain-field";
@@ -68,6 +70,7 @@ export { SideDrawer } from "./side-drawer";
 export { Switch } from "./switch";
 export {
   WorkList,
+  WorkRows,
   type WorkListAction,
   type WorkListContent,
   type WorkListRow,

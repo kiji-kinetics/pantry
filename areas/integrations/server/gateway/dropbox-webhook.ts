@@ -1,19 +1,19 @@
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   methodNotAllowed,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { scheduleFileReconciliationHint } from "@purin-labs/agent/context/files/index";
-import { verifyDropboxWebhookSignature } from "@purin-labs/agent/provider-adapters/dropbox";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import { scheduleFileReconciliationHint } from "@kiji-kinetics/agent/context/files/index";
+import { verifyDropboxWebhookSignature } from "@kiji-kinetics/agent/provider-adapters/dropbox";
+import { isRecord } from "@kiji-kinetics/std";
 
 export async function handleDropboxWebhook(
   request: Request,

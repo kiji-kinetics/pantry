@@ -1,6 +1,6 @@
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   sameTypeSafeAuthority,
   typeSafeAuthorityFromStored,
@@ -15,8 +15,11 @@ import {
   readTypeSafeInFlightCount,
   type TypeSafePurpose,
 } from "./usage-store";
-import { isRecord } from "@purin-labs/std";
-import { DEFAULT_PLAN_ID, organisationPlan } from "@purin-labs/tenancy/plans";
+import { isRecord } from "@kiji-kinetics/std";
+import {
+  DEFAULT_PLAN_ID,
+  organisationPlan,
+} from "@kiji-kinetics/tenancy/plans";
 
 /**
  * Plan 88 D3: $1.00 of TypeSafe cost on Pantry's key each UTC month. The plan

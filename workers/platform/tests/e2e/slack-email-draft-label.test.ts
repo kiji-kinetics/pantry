@@ -2,12 +2,12 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { SLACK_PERMISSION_RESUME_TEXT } from "@purin-labs/surface-slack/server/actors/connector-slack-case-work";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import type { FlowPolicyInput } from "@purin-labs/authority/policy/information-flow/index";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { SLACK_PERMISSION_RESUME_TEXT } from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { FlowPolicyInput } from "@kiji-kinetics/authority/policy/information-flow/index";
 import { lastCalledTool } from "./chat-permission-support";
 import { commerceHeaders } from "./commerce-support";
 import { raiseLabel } from "./held-exit-support";
@@ -68,7 +68,7 @@ const PRIVATE_WORDS = "the private words of the operator";
 const SUBJECT_QUESTION = `set the email draft subject to "${SUBJECT}"`;
 const BODY_QUESTION = `put the praline description (${PRODUCT_ID}) into the email draft body`;
 const PRIVATE_QUESTION = "add what I told you in private to the email draft";
-const STOPPED = "Purin Pantry stopped this step";
+const STOPPED = "Kiji Pantry stopped this step";
 const ANSWERS = {
   asked: "I asked an owner for permission to edit the email draft.",
   edited: "I changed the email draft.",

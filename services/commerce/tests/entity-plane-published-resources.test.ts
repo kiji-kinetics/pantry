@@ -5,7 +5,7 @@ import {
   parseEntityPlanePublishedResourceMetadataRequest,
   parseEntityPlanePublishedResourceMetadataResponse,
   parsePublishedCommerceSelector,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { NodeCommerceDatabase } from "../src/node-database.ts";
 import { initializeCommerceSchema } from "../src/schema.ts";

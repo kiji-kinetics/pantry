@@ -3,14 +3,14 @@ import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it, vi, type TestContext } from "vitest";
 import { BindingObservation } from "./binding-observation";
-import * as placementData from "@purin-labs/tenancy/data/organisation-placement";
-import * as policy from "@purin-labs/authority/policy-snapshot";
+import * as placementData from "@kiji-kinetics/tenancy/data/organisation-placement";
+import * as policy from "@kiji-kinetics/authority/policy-snapshot";
 import {
   startActorRelocation,
   resumeActorRelocation,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
 import {
   installSlackActorFixture,

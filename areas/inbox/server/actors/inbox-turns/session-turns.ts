@@ -1,37 +1,37 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { createTransientGoalExecution } from "@purin-labs/agent/actors/session-goal-usage";
-import type { HarnessToolHost } from "@purin-labs/agent/actors/embedded-harness";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { createTransientGoalExecution } from "@kiji-kinetics/agent/actors/session-goal-usage";
+import type { HarnessToolHost } from "@kiji-kinetics/agent/actors/embedded-harness";
 import {
   parseMailAssistantResult,
   type MailAssistantResult,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { authorizeMailAssistant } from "../../mail-inbox/assistant-eligibility";
 import {
   decideAutomaticContextAdmission,
   FlowLabel as StoredFlowLabel,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { recordTransientTurnContext } from "@purin-labs/agent/actors/actor-journal/transactions";
-import { runTaskBeforeDeadline } from "@purin-labs/async-control/deadline";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { recordTransientTurnContext } from "@kiji-kinetics/agent/actors/actor-journal/transactions";
+import { runTaskBeforeDeadline } from "@kiji-kinetics/async-control/deadline";
 import type {
   AcceptedInputRef,
   SessionIdentity,
   SessionContract,
   HarnessTurnLease,
-} from "@purin-labs/contracts";
-import { parseSessionId, newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import { parseSessionId, newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   SessionExecutionAdmission,
   admittedSessionModelRoute,
   admittedSessionToolHost,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { readCanonicalSessionForPersistence } from "@purin-labs/agent/actors/agent-session-canonical";
-import { readCaseSessionAssignment } from "@purin-labs/agent/actors/actor-journal/transactions";
-import { restoreSessionTurnContext } from "@purin-labs/agent/actors/actor-journal";
-import { renderModelContext } from "@purin-labs/agent/actors/model-context-prompt";
-import { digestModelRoute } from "@purin-labs/agent/models/route";
-import type { EmbeddedHarnessModelUsage } from "@purin-labs/agent/actors/embedded-harness";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { readCanonicalSessionForPersistence } from "@kiji-kinetics/agent/actors/agent-session-canonical";
+import { readCaseSessionAssignment } from "@kiji-kinetics/agent/actors/actor-journal/transactions";
+import { restoreSessionTurnContext } from "@kiji-kinetics/agent/actors/actor-journal";
+import { renderModelContext } from "@kiji-kinetics/agent/actors/model-context-prompt";
+import { digestModelRoute } from "@kiji-kinetics/agent/models/route";
+import type { EmbeddedHarnessModelUsage } from "@kiji-kinetics/agent/actors/embedded-harness";
 import { createEmailHarnessToolHost } from "../email-harness-tools";
 import { verifyTransientReplySources } from "../email-reply-source-verification";
 import { NO_REPLY_SOURCES } from "../../mail-inbox/reply-sources";
@@ -39,21 +39,21 @@ import { EmailTurnInformationFlow } from "../email-case-context-collection-evide
 import {
   parseCaseContextCollectionEvidenceDependency,
   caseContextCollectionEvidenceDependency,
-} from "@purin-labs/agent/case-context-discovery/evidence";
+} from "@kiji-kinetics/agent/case-context-discovery/evidence";
 import { readGmailInferenceEligibility } from "../../mail-inbox/contract/gmail-inference-eligibility";
-import { runTransientTurn } from "@purin-labs/agent/actors/transient-turn";
+import { runTransientTurn } from "@kiji-kinetics/agent/actors/transient-turn";
 import { createWhatsAppHarnessToolHost } from "../whatsapp-harness-tools";
-import { selectEmbeddedHarnessAdapterForModelRoute } from "@purin-labs/agent/actors/embedded-harness-adapter";
-import { authorityPartitionKeyMatchesRequest } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { ObservationEvidence } from "@purin-labs/authority/policy/index";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import { memoryModelContext } from "@purin-labs/agent/actors/session/model-context";
-import { createEmbeddedHarnessModelRouteLease } from "@purin-labs/agent/actors/session/model-route";
-import { type TransientSessionExecution } from "@purin-labs/agent/actors/session/support";
+import { selectEmbeddedHarnessAdapterForModelRoute } from "@kiji-kinetics/agent/actors/embedded-harness-adapter";
+import { authorityPartitionKeyMatchesRequest } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { ObservationEvidence } from "@kiji-kinetics/authority/policy/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import { memoryModelContext } from "@kiji-kinetics/agent/actors/session/model-context";
+import { createEmbeddedHarnessModelRouteLease } from "@kiji-kinetics/agent/actors/session/model-route";
+import { type TransientSessionExecution } from "@kiji-kinetics/agent/actors/session/support";
 import {
   KNOWN_ZERO_MODEL_USAGE,
   transientModelAdmissionError,
-} from "@purin-labs/agent/actors/session/transient-turns";
+} from "@kiji-kinetics/agent/actors/session/transient-turns";
 import { runTransientMailHarness } from "./transient-mail-harness";
 import {
   admitTransientHarnessTurn,
@@ -63,9 +63,9 @@ import {
   startNoTransientTeardown,
   transientPlacementFailure,
   transientResultModelUsage,
-} from "@purin-labs/agent/actors/session/turn-completion";
-import type { TransientModelTurnError } from "@purin-labs/agent/actors/session/types";
-import type { SessionTransientHost } from "@purin-labs/agent/actors/session/transient-host";
+} from "@kiji-kinetics/agent/actors/session/turn-completion";
+import type { TransientModelTurnError } from "@kiji-kinetics/agent/actors/session/types";
+import type { SessionTransientHost } from "@kiji-kinetics/agent/actors/session/transient-host";
 import {
   TRANSIENT_EMAIL_PROMPT_BYTES,
   completeTransientWhatsAppTurn,

@@ -3,27 +3,27 @@ import {
   lastControlRead,
   controlMutation,
   controlSecretMutation,
-} from "@purin-labs/control/portal/control-client";
-import { accountInvitationHref } from "@purin-labs/area-organisation/ui/pages/account-invitation-link";
-import { setUpMailbox } from "@purin-labs/area-inbox/ui/features/mail-setup/turn-on";
-import type { IntegrationDetailReadContext, IntegrationDetailRouteData, IntegrationsCommand, IntegrationsCommandResult, IntegrationsRouteData, WorkspaceSettingsCommand, WorkspaceSettingsRouteData, WorkspaceSettingsCommandResult } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { OrganisationCodexConnection, OrganisationInferenceSelection } from "@purin-labs/control-api/portal/settings";
+} from "@kiji-kinetics/control/portal/control-client";
+import { accountInvitationHref } from "@kiji-kinetics/area-organisation/ui/pages/account-invitation-link";
+import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
+import type { IntegrationDetailReadContext, IntegrationDetailRouteData, IntegrationsCommand, IntegrationsCommandResult, IntegrationsRouteData, WorkspaceSettingsCommand, WorkspaceSettingsRouteData, WorkspaceSettingsCommandResult } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { OrganisationCodexConnection, OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
 import {
   codexConnectionPath,
   commerceSystemPath,
   inferencePath,
   organisationRecordPath,
-} from "@purin-labs/control/portal/control-paths";
-import { parseWhatsAppSurface, type WhatsAppSurface } from "@purin-labs/control-api/portal/whatsapp";
-import { whatsappAccountActionPath, whatsappAccountsPath } from "@purin-labs/area-inbox-contract/ui/whatsapp";
-import { parseCredentialRotationReceiptResponse } from "@purin-labs/control-api/portal/credential-inventory";
+} from "@kiji-kinetics/control/portal/control-paths";
+import { parseWhatsAppSurface, type WhatsAppSurface } from "@kiji-kinetics/control-api/portal/whatsapp";
+import { whatsappAccountActionPath, whatsappAccountsPath } from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
+import { parseCredentialRotationReceiptResponse } from "@kiji-kinetics/control-api/portal/credential-inventory";
 import {
   assertNever,
   isNonEmptyString,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { codexAuthorizationResult, fetchCredentialInventory, fetchOrganisationCodexConnection, fetchOrganisationInferenceSelection, isOrganisationApiKeyInferenceCommand } from "./codex-transport";
-import { parseOrganisationCodexConnectionResponse, parseOrganisationInferenceSelectionResponse } from "@purin-labs/control-api/portal/codex";
+import { parseOrganisationCodexConnectionResponse, parseOrganisationInferenceSelectionResponse } from "@kiji-kinetics/control-api/portal/codex";
 import {
   agentMailboxPath,
   emailOperationalPath,
@@ -32,9 +32,9 @@ import {
 } from "./mailbox-transport";
 import { setupFormDefaults } from "../../portal-projection";
 import { beginExistingProviderConnection, beginProviderConnection, bindSetupChannel, fetchCommerceSystem, fetchOrganisationInvitations, fetchOrganisationMembers, fetchOrganisationSnapshot, fetchSlackDestinations, fetchSlackRouting, fetchSupportDiagnostics, provisionPantryCommerceDemo, publishExportCoordination, queueCommerceSystemSync, readConfigurationVersionFromMutation, selectShopifyCommerceSystem } from "../../portal-reads";
-import { parseCommerceSystemResponse, parseOrganisationSnapshot } from "@purin-labs/control-api/portal/portal-reads";
+import { parseCommerceSystemResponse, parseOrganisationSnapshot } from "@kiji-kinetics/control-api/portal/portal-reads";
 import { MAILBOX_SETUP_TRANSPORT } from "../../portal-support";
-import type { CommerceSystemView, OrganisationSnapshot } from "@purin-labs/control-api/portal/portal-types";
+import type { CommerceSystemView, OrganisationSnapshot } from "@kiji-kinetics/control-api/portal/portal-types";
 
 export async function readIntegrationsOverview(
   organisationId: string,

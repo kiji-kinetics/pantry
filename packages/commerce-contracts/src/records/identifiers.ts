@@ -1,7 +1,7 @@
 // Plan 78: generated once from the ts-rs bindings of the Rust contracts.
 // TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
-import { OpenObject, SafeInteger } from "@purin-labs/contract-schema";
+import { OpenObject, SafeInteger } from "@kiji-kinetics/contract-schema";
 import { moneySchema } from "./money.ts";
 
 const attributeDefinitionIdSchema = Type.Unsafe<
@@ -81,7 +81,7 @@ const fulfillmentEntityIdSchema = Type.Unsafe<
 >(Type.String());
 export type FulfillmentEntityId = Static<typeof fulfillmentEntityIdSchema>;
 
-export { integrationAccountIdSchema } from "@purin-labs/contract-schema";
+export { integrationAccountIdSchema } from "@kiji-kinetics/contract-schema";
 
 const inventoryConsumptionPlanEntityIdSchema = Type.Unsafe<
   string & { readonly __brand: "InventoryConsumptionPlanEntityId" }
@@ -163,7 +163,7 @@ export type OrderEntityId = Static<typeof orderEntityIdSchema>;
 export {
   organisationIdSchema,
   type OrganisationId,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 
 const paymentEntityIdSchema = Type.Unsafe<
   string & { readonly __brand: "PaymentEntityId" }

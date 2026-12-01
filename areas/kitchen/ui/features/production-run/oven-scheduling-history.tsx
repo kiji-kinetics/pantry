@@ -5,7 +5,7 @@ import {
   type SchedulingHistoryView,
   type WaitInterval,
   type Blocker,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import type React from "react";
 import {
   blockerDescription,

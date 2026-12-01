@@ -3,26 +3,26 @@ import {
   isVoiceEngineId,
   type ChatTranscriptionPath,
   type VoiceEngineId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   parseSurfaceObservation,
   type SurfaceObservationV2,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   restoreStoredProjectSnapshot,
   type ProjectSnapshot,
   parseChatContextDetails,
   type ChatContextDetails,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   parsePageBrowserContext,
   type PageBrowserContext,
-} from "@purin-labs/contracts";
-import type { JsonRecord } from "@purin-labs/control/worker/http";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { ConnectorCardTarget as ConversationCardTarget } from "./conversation";
-import { parseCustomConnectorId } from "@purin-labs/connections/custom-connectors/identity";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import { parseCustomConnectorId } from "@kiji-kinetics/connections/custom-connectors/identity";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
   type ChatApproval,
   type ChatQuestion,
@@ -31,8 +31,8 @@ import {
   type ChatToolView,
   type ChatTurnUsage,
   parseChatQuestion,
-} from "@purin-labs/control-api";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 type ConnectorCardTarget = ConversationCardTarget;
 
 /** The provider-neutral content that can be accepted into a conversation. */

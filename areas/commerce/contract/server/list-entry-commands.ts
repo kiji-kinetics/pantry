@@ -4,8 +4,8 @@ import {
   parseEntityPlaneCommand,
   productionRequestAttributes,
   type ProductionRequestFields,
-} from "@purin-labs/commerce-client";
-import type { ListEntryAttributeValue } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { ListEntryAttributeValue } from "@kiji-kinetics/commerce-contracts";
 
 type CommandScope = Readonly<{
   organisationId: string;

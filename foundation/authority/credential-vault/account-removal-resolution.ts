@@ -1,8 +1,8 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import type { IntegrationProvider } from "@purin-labs/connections/data/integration-account";
-import type { IntegrationAccountId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { IntegrationProvider } from "@kiji-kinetics/connections/data/integration-account";
+import type { IntegrationAccountId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { VaultHandle, VaultResolveError, VaultSecret } from "./domain";
 import type { CredentialVaultBindings } from "./keyring";
 import { integrationCredentialReads } from "./integration-reads";

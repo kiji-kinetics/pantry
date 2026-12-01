@@ -4,7 +4,7 @@ import type {
   EmbeddedHarnessManifest,
   EmbeddedHarnessRuntime,
   EmbeddedHarnessUserInput,
-} from "@purin-labs/agent/actors/embedded-harness";
+} from "@kiji-kinetics/agent/actors/embedded-harness";
 
 declare const manifest: EmbeddedHarnessManifest;
 declare const runtime: EmbeddedHarnessRuntime;

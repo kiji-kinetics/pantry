@@ -1,16 +1,16 @@
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { bootstrapOrganisation, type User } from "../data/control-plane";
 import {
   hashPortalSubject,
   newControlMutationIdentity,
 } from "../data/control-mutation";
 import { readControlMutationReplay } from "../data/shared-rows/mutation-receipt";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { configuredOrganisationDatabases } from "../organisation-execution-scope";
 import type { InitialOrganisationPlacement } from "../placement";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationCreationRequest } from "@purin-labs/control-api";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationCreationRequest } from "@kiji-kinetics/control-api";
 
 /**
  * Plan 95 step 2: a signed-in person makes an organisation in Pantry, with no

@@ -1,8 +1,8 @@
 import type {
   PayoutIndeterminateOperation,
   SupplierPayoutExecutionPlan,
-} from "@purin-labs/commerce-contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** Funding acknowledgement is not evidence of delivery to the supplier. */
 export type PayoutProviderOutcome =

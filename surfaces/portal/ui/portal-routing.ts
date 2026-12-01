@@ -4,22 +4,22 @@ import {
   brainViewSection,
   readBrainAddress,
   type BrainView,
-} from "@purin-labs/area-brain-contract/ui/features/brain/address";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import {
   workspaceResourcePath,
   type AccessSubview,
   type PortalRoute,
   type WorkspaceDetailPage,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 import {
   MutationLedger,
   type OrganisationMutation,
-} from "@purin-labs/control/portal/mutation-state";
+} from "@kiji-kinetics/control/portal/mutation-state";
 import type {
   CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type WorkspaceRouteSelection = {
   readonly organisationId: string;

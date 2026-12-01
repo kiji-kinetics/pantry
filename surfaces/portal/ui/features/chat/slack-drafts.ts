@@ -1,12 +1,12 @@
-import type { ConversationId } from "@purin-labs/control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
   controlRead,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
-import { isRecord } from "@purin-labs/std";
-import { type SlackChannelView, type SlackDraftView, parseChannel, parseSlackDraft } from "@purin-labs/control-api/portal/slack-drafts";
+} from "@kiji-kinetics/control/portal/control-client";
+import { isRecord } from "@kiji-kinetics/std";
+import { type SlackChannelView, type SlackDraftView, parseChannel, parseSlackDraft } from "@kiji-kinetics/control-api/portal/slack-drafts";
 
 export type SlackDraftActions = Readonly<{
   read: (

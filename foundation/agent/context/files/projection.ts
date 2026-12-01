@@ -1,27 +1,27 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { ProviderFileRevision } from "@purin-labs/contracts";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { ProviderFileRevision } from "@kiji-kinetics/contracts";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { fileProjectionFence } from "./authority-sql";
 
-import { encodeContextVisibility } from "@purin-labs/authority/authorization/access-grants/visibility";
+import { encodeContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/visibility";
 import type {
   AccessGrant,
   ContextVisibility,
-} from "@purin-labs/authority/authorization/access-grants/types";
-import { readAccessGrant } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { readAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import {
   createCurrentSourceFlowLabel,
   integrationResourceScopeForGrant,
   visibilityForGrantSubject,
-} from "@purin-labs/authority/policy/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   FILE_EXTRACTED_TEXT_MAX_BYTES,
   FILE_SOURCE_MAX_BYTES,
   type FileProjectionCommand,
 } from "./domain";
 import { reserveFileExtractionBudget } from "./persistence";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 const FILE_SEGMENT_CHARS = 4_096;
 

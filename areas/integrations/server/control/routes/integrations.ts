@@ -1,10 +1,10 @@
 import {
   organisationPath,
   organisationPathPair,
-} from "@purin-labs/control/worker/path-match";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OnboardingProvider } from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/path-match";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OnboardingProvider } from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   handleAccounts,
   handleDefaultAccount,

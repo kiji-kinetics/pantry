@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   COMMERCE_CANCELLATION_REASONS,
   COMMERCE_CANCELLATION_REFUNDS,
@@ -9,22 +9,26 @@ import { toast } from "sonner";
 import type {
   CommerceEntity,
   SourceProvenance,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-required-prompt";
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
-import { Notice } from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
+import { Notice } from "@kiji-kinetics/ui/page-components";
 import type {
   CommerceOperationsTransport,
   OrderCancellationAction,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
 import {
   parseCommerceActionRecordResponse,
   type CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { assertNever } from "@kiji-kinetics/std";
 import { findEntityAttribute } from "./entity-attribute-columns";
 import type {
   CancellableOrderEntity,

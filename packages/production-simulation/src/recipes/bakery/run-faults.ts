@@ -1,11 +1,11 @@
-import type { Settings } from "@purin-labs/bakery-model/bakery";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
 import type { WorkcellResourceId } from "./workcell-input.ts";
 import {
   RESOURCE_INSTANCES,
   resourceInstance,
   type ResourceInstance,
 } from "./workcell-instances.ts";
-import { hasExactKeys } from "@purin-labs/std";
+import { hasExactKeys } from "@kiji-kinetics/std";
 
 // Assumptions compared against a pinned baseline. An outage postpones new
 // dispatches that need its resource; running work continues. An injected

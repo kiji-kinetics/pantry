@@ -1,4 +1,4 @@
-import type { ConnectorDeliveryReceipt } from "@purin-labs/contracts";
+import type { ConnectorDeliveryReceipt } from "@kiji-kinetics/contracts";
 import {
   fixtureDatabase,
   organisationDatabase,
@@ -8,42 +8,42 @@ import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { encodeContextVisibility } from "@purin-labs/authority/authorization/access-grants/visibility";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { CaseSnapshot } from "@purin-labs/conversation/actors/case/types";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { encodeContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/visibility";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { CaseSnapshot } from "@kiji-kinetics/conversation/actors/case/types";
 import {
   applyFileProjectionCommand,
   createFileProjectionCommand,
   replaceFileGrantAdmissions,
   upsertFileResourceSource,
   type FileProjectionSourceReader,
-} from "@purin-labs/agent/context/files/index";
+} from "@kiji-kinetics/agent/context/files/index";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
-import { createOrganisationInstall } from "@purin-labs/tenancy/data/organisation";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
+import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
 import {
   issueControlSession,
   upsertUser,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseSessionId,
   parseOrganisationId,
   parseWorkspaceId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { isRecord } from "@kiji-kinetics/std";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 export const SLACK_SIGNING_SECRET = "slack-signing-e2e-secret";
 export const ORGANISATION_ID = requiredOrganisationId(
   "organisation_e2e_slack_actor",

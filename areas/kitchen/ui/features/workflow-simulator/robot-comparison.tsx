@@ -1,32 +1,32 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   parseIngredientLoad,
   sameIngredientLoad,
   type IngredientLoad,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import React from "react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   assessRobotLoad,
   robotLoadLabel,
   UR5E_PAYLOAD_SOURCE,
   type RobotLoadAssessment,
-} from "@purin-labs/bakery-model/bakery-load-assessment";
+} from "@kiji-kinetics/bakery-model/bakery-load-assessment";
 import {
   ROBOT_IDS,
   ROBOTS,
   parseRobotModel,
   type RobotModel,
-} from "@purin-labs/bakery-model/bakery-robots";
+} from "@kiji-kinetics/bakery-model/bakery-robots";
 import type {
   PhysicsRecording,
   PhysicsRequest,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import { EngineJobs } from "../production-run/engine-jobs";
 import { jobStepLabel, type JobProgress } from "../production-run/job-progress";
 import { downloadBakeryFile } from "./file-download";
 import { RobotLimits } from "./robot-limits";
-import { summarizeMargins } from "@purin-labs/bakery-model/bakery-margins";
+import { summarizeMargins } from "@kiji-kinetics/bakery-model/bakery-margins";
 import {
   SPANNER_ROBOT_IDS,
   SPANNER_ROBOT_ITEMS,

@@ -1,9 +1,9 @@
 // The Shopify provider module (Refactor 17, step A2.5): its entry of the
 // provider catalogue, its check of a replacement credential and its messages
 // of the event queue. The Worker registers it (`worker-ports.ts`).
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { PROVIDER_DATA_CLASSES } from "@purin-labs/connections/data/integration-provider-directory";
-import type { ProviderModule } from "@purin-labs/area-integrations/server/contract/provider-modules";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { PROVIDER_DATA_CLASSES } from "@kiji-kinetics/connections/data/integration-provider-directory";
+import type { ProviderModule } from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
 import { observeShopifyConnection } from "./connection-observation";
 import { connectShopify } from "./connection-workflow";
 import { validateShopifyReplacementCredential } from "./credential-replacement";

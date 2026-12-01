@@ -1,19 +1,19 @@
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { OrganisationUserAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { CONNECTOR_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
-import { actorPhysicalName } from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { OrganisationUserAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { CONNECTOR_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
+import { actorPhysicalName } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
 import {
   resolveVaultSecretRow,
   type VaultSecretRow,
-} from "@purin-labs/authority/credential-vault/service";
+} from "@kiji-kinetics/authority/credential-vault/service";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
@@ -28,12 +28,12 @@ import {
   type OrganisationId,
   parseStrictPersonId,
   type PersonId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseOrganisationPlacement,
   type OrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/tenancy/placement";
 import type { SlackMessageEvent } from "./events";
 import {
   deriveSlackCaseId,
@@ -47,9 +47,9 @@ import {
 import {
   parseControlRole,
   type OrganisationEnvironment,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Variant } from "@purin-labs/type-utils";
-import { isPositiveInteger } from "@purin-labs/std";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isPositiveInteger } from "@kiji-kinetics/std";
 
 export type SlackIngressCredential =
   | { readonly kind: "ready"; readonly token: string }

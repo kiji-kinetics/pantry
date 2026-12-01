@@ -1,4 +1,4 @@
-import { readEspressoRun } from "@purin-labs/bakery-model/espresso-rehearsal-file";
+import { readEspressoRun } from "@kiji-kinetics/bakery-model/espresso-rehearsal-file";
 import {
   isRunSnapshotId,
   parseRunSnapshot,
@@ -8,38 +8,38 @@ import {
   type RunSnapshotPage,
   type RunSnapshotKind,
   type RunSnapshotSummary,
-} from "@purin-labs/bakery-model/bakery-run-snapshot";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   exportProductionWorkcells,
   exportRehearsalWorkcells,
   parseProductionWorkcells,
   parseRehearsalWorkcells,
   type ProductionWorkcells,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import {
   openRehearsalDocument,
   type RehearsalConversion,
-} from "@purin-labs/production-simulation/simulator/rehearsal-conversion";
-import type { Settings } from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/production-simulation/simulator/rehearsal-conversion";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
 import type { ProductionScenarioRead } from "./production-scenario-api";
-import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
-import { assertNever, isRecord, parseJsonOrNull, sha256Hex } from "@purin-labs/std";
+import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
+import { assertNever, isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
 import {
   readOvenSave,
   savedCellDefinitions,
   type OvenSave,
   type OvenRunSource,
-} from "@purin-labs/production-simulation/runs/oven-run-file";
-import { RunArtifactFile } from "@purin-labs/production-simulation/runs/run-artifact-file";
+} from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+import { RunArtifactFile } from "@kiji-kinetics/production-simulation/runs/run-artifact-file";
 import {
   openSaved,
   type ResumableDocument,
-} from "@purin-labs/production-simulation";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
-import { visitSharedArtifacts } from "@purin-labs/production-simulation/simulator/shared-artifact-batches";
-import { parseApplianceWorkflow } from "@purin-labs/bakery-model/bakery-appliance-workflow";
+} from "@kiji-kinetics/production-simulation";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
+import { visitSharedArtifacts } from "@kiji-kinetics/production-simulation/simulator/shared-artifact-batches";
+import { parseApplianceWorkflow } from "@kiji-kinetics/bakery-model/bakery-appliance-workflow";
 
 type Read = (path: string) => Promise<unknown>;
 
@@ -203,7 +203,7 @@ async function persistSnapshot(
     return {
       kind: "outcome-unknown",
       id: prepared.id,
-      message: `The save response is uncertain. Check saved run ${prepared.id} before trying again.`,
+      message: `The save response is uncertain. Check the saved run “${prepared.snapshot.name}” before you try again.`,
     };
   }
   const result =
@@ -220,7 +220,7 @@ async function persistSnapshot(
     return {
       kind: "outcome-unknown",
       id: prepared.id,
-      message: `The save receipt could not be verified. Check saved run ${prepared.id} before trying again.`,
+      message: `The save receipt could not be verified. Check the saved run “${prepared.snapshot.name}” before you try again.`,
     };
   try {
     const saved = parseRunSnapshot(

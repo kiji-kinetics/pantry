@@ -1,6 +1,6 @@
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 
 /** One database step of a thread read: start and duration in ms, and its label. */
 type TimedStep = readonly [startMs: number, durationMs: number, label: string];

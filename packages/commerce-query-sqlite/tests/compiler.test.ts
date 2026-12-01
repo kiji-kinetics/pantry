@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { CommerceQueryPlan } from "@purin-labs/commerce-contracts";
-import { planCommerceGraphQuery } from "@purin-labs/commerce-contracts/query-planner";
-import type { ContractDecodeResult } from "@purin-labs/contract-schema";
+import type { CommerceQueryPlan } from "@kiji-kinetics/commerce-contracts";
+import { planCommerceGraphQuery } from "@kiji-kinetics/commerce-contracts/query-planner";
+import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
 import { compileCommerceQuerySql } from "../src/index";
-import { parseCommerceQueryPlanOutcome } from "@purin-labs/commerce-client";
+import { parseCommerceQueryPlanOutcome } from "@kiji-kinetics/commerce-client";
 
 describe("commerce SQLite query compiler", () => {
   it("rejects Commerce List count search plans defensively", () => {

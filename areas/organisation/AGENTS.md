@@ -1,16 +1,16 @@
 # Organisation — area guide
 
 Onboarding and the lifecycle of an Organisation, the access pages, billing, operators and Jev
-from Purin. Read [the root guide](../../AGENTS.md) first; this file adds only what is
+from Kiji. Read [the root guide](../../AGENTS.md) first; this file adds only what is
 particular to this area.
 
 - **Specs:** [ORG-01](../../docs/specs/areas/organisation/01-onboarding-and-lifecycle.md)
   (Onboarding and lifecycle),
-  [ORG-02](../../docs/specs/areas/organisation/02-jev-from-purin.md) (Jev from Purin). A spec
+  [ORG-02](../../docs/specs/areas/organisation/02-jev-from-kiji.md) (Jev from Kiji). A spec
   says what is built; change it in the same commit as the behavior.
-- **Packages:** `@purin-labs/area-organisation` (`server/` for the Worker, `ui/` for the
+- **Packages:** `@kiji-kinetics/area-organisation` (`server/` for the Worker, `ui/` for the
   Portal) and
-  `@purin-labs/area-organisation-contract` (`contract/`).
+  `@kiji-kinetics/area-organisation-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `organisation`.
 - **Portal features** (`ui/features/`): `access`, `agent-schedules`, `billing`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas organisation`, or
@@ -33,5 +33,5 @@ particular to this area.
   `foundation/tenancy`. A table owner gives its statements to a lifecycle batch through the
   lifecycle port; do not write a table of another owner here.
 - The onboarding activation is its own module of `OrganisationDO`.
-- After a change to onboarding or to a lifecycle, run `pnpm --filter @purin-labs/platform
+- After a change to onboarding or to a lifecycle, run `pnpm --filter @kiji-kinetics/platform
 test:onboarding-closure`.

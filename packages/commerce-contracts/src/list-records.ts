@@ -4,10 +4,10 @@ import {
   parseContract,
   type ContractDecodeResult,
   NonNegativeInteger as revisionWire,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static, type StaticDecode } from "typebox";
 import { Value } from "typebox/value";
-import { compareCodePoints } from "@purin-labs/std";
+import { compareCodePoints } from "@kiji-kinetics/std";
 import {
   attributeDefinitionSchema,
   parseAttributeDefinition,

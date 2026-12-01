@@ -1,10 +1,10 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import { type SingleDatabase } from "@purin-labs/kernel/database-handles";
+import { type SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { DatabaseSync } from "node:sqlite";
 
 import { describe, expect, it } from "vitest";
@@ -25,8 +25,8 @@ import {
   reserveFileExtractionBudget,
   scheduleFileReconciliationHint,
   settleFileGrantReady,
-} from "@purin-labs/agent/context/files/index";
-import { revokeVersionedAccessGrant } from "@purin-labs/authority/access-control/grant-mutations";
+} from "@kiji-kinetics/agent/context/files/index";
+import { revokeVersionedAccessGrant } from "@kiji-kinetics/authority/access-control/grant-mutations";
 import { d1Database } from "./sqlite-d1";
 import {
   requireUserId,

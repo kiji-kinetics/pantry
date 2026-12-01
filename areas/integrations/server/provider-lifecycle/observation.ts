@@ -1,25 +1,25 @@
 import {
   OrganisationExecutionScope,
   fetchWithOrganisationPlacement,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseVaultHandle, type VaultHandle } from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseVaultHandle, type VaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   recordProviderManifestObservation,
   type ProviderManifestEvidence,
-} from "@purin-labs/connections/data/provider-attempt";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/provider-attempt";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { observeProviderConnection } from "../provider-adapters/catalogue";
-import { parseActiveIntegrationProvider } from "@purin-labs/connections/data/integration-provider-directory";
-import { prepareObservedAccountLifecycle } from "@purin-labs/connections/data/integration-account-writes";
-import type { ActiveIntegrationProvider } from "@purin-labs/connections/data/integration-provider-directory";
+import { parseActiveIntegrationProvider } from "@kiji-kinetics/connections/data/integration-provider-directory";
+import { prepareObservedAccountLifecycle } from "@kiji-kinetics/connections/data/integration-account-writes";
+import type { ActiveIntegrationProvider } from "@kiji-kinetics/connections/data/integration-provider-directory";
 import {
   prepareConfigurationVersionBump,
-} from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export async function reconcileProviderManifestObservations(input: {
   readonly env: Env;

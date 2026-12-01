@@ -5,8 +5,8 @@ import type {
   CommerceOrderBalanceV1,
   CommerceOrderV1,
   CommercePaymentV1,
-} from "@purin-labs/commerce-client";
-import type { RefundAttempt } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { RefundAttempt } from "@kiji-kinetics/commerce-contracts";
 
 import { listRefundAttemptsForOrder } from "./payment-records.ts";
 import type { CommerceDatabase } from "../database.ts";

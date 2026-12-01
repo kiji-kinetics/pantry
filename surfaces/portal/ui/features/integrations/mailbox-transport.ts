@@ -1,13 +1,13 @@
-import { controlRead } from "@purin-labs/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import {
   parseAgentOperationsResponse,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import type { AgentMailboxView, EmailReplyPreviewResult, EmailReplyQueueItem, EmailOperationalPreviewResult, EmailOperationalQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
-import type { MailboxInstallationOption } from "@purin-labs/area-inbox-contract/ui/pages/agent-mailbox";
-import type { IntegrationAccount } from "@purin-labs/control-api/portal/settings";
-import { parseEmailOperationalPreviewResponse, parseEmailReplyPreviewResponse, parseEmailReviewQueue } from "@purin-labs/control-api/portal/email-review";
-import { isRecord } from "@purin-labs/std";
-import { parseAgentMailboxResponse } from "@purin-labs/control-api/portal/mailbox";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { AgentMailboxView, EmailReplyPreviewResult, EmailReplyQueueItem, EmailOperationalPreviewResult, EmailOperationalQueueItem } from "@kiji-kinetics/control-api/portal/agent-mailbox";
+import type { MailboxInstallationOption } from "@kiji-kinetics/area-inbox-contract/ui/pages/agent-mailbox";
+import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
+import { parseEmailOperationalPreviewResponse, parseEmailReplyPreviewResponse, parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
+import { isRecord } from "@kiji-kinetics/std";
+import { parseAgentMailboxResponse } from "@kiji-kinetics/control-api/portal/mailbox";
 
 export function agentMailboxPath(
   organisationId: string,

@@ -1,7 +1,11 @@
-import { parseCaseId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import { parseCaseId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { ContextVisibility } from "./types";
-import { assertNever, isRecord, positiveIntegerOrNull } from "@purin-labs/std";
+import {
+  assertNever,
+  isRecord,
+  positiveIntegerOrNull,
+} from "@kiji-kinetics/std";
 
 export type ContextVisibilityParseError = {
   readonly code: "invalid_context_visibility";

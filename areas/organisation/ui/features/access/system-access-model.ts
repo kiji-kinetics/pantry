@@ -1,15 +1,15 @@
-import type { AccessControlAvailability } from "@purin-labs/control-api";
+import type { AccessControlAvailability } from "@kiji-kinetics/control-api";
 
 import {
   providerLabel,
   providerPresentation,
-} from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
+} from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import type {
   AccessControlCapabilityView,
   AccessControlGrantView,
   AccessControlSubjectView,
   AccessControlView,
-} from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/control-api/portal/access-models";
 
 /**
  * The strongest thing a recipient can do in one system, derived from its
@@ -187,7 +187,7 @@ export function systemActionSearch(
     case "commerce":
       return "commerce";
     case "workspace":
-      return "Purin Pantry";
+      return "Kiji Pantry";
   }
 }
 
@@ -243,7 +243,7 @@ function draftForGrant(
                 : "integration",
           label:
             key === WORKSPACE_KEY
-              ? "Purin Pantry workspace"
+              ? "Kiji Pantry workspace"
               : key === COMMERCE_KEY
                 ? "Commerce records"
                 : grant.resource.label,

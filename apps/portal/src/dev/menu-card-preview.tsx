@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { CafeMenuPublicationDetails } from "@purin-labs/area-commerce/ui/features/governed-actions/cafe-menu-details";
-import { commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
-import { MenuPriceChangeDetails } from "@purin-labs/area-commerce/ui/features/governed-actions/menu-price-card";
-import { ScaledBoard } from "@purin-labs/area-cafe/ui/features/menu-boards/board-view";
-import "@purin-labs/area-cafe/ui/features/menu-boards/board-view.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { CafeMenuPublicationDetails } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/cafe-menu-details";
+import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
+import { MenuPriceChangeDetails } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/menu-price-card";
+import { ScaledBoard } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view";
+import "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view.css";
 
 // The owner's approval card for a menu publication, with sample facts, so a
 // browser journey can see it without a step-up sign-in. The server's record

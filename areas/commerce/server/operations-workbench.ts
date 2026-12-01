@@ -1,31 +1,31 @@
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   CommerceCursor,
   CommerceEntity,
   CommerceGraphQuery,
-} from "@purin-labs/commerce-contracts";
-import { CommerceEntityPlaneClient } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 
 import { assertCommerceGraphQueryWithLexicon } from "./commerce-wasm";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { buildSavedSelectorCommerceReadAuthority } from "./entity-plane/authority";
 import { CommerceGraphReader } from "./entity-plane/graph-reader";
 import { CommerceEngineSource } from "./entity-plane/commerce-source";
-import { isRecord, sha256Hex } from "@purin-labs/std";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type {
   TrackingBatchPreview,
   TrackingBatchPreviewItem,
-} from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/commerce-control-api";
 import type {
   CommerceExceptionInbox,
   MissingTrackingException,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 const INBOX_PAGE_LIMIT = 100;
 const INBOX_RESULT_LIMIT = 500;

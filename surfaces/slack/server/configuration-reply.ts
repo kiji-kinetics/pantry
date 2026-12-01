@@ -1,11 +1,11 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlRole } from "@purin-labs/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OperatorConfigurationDraft } from "@purin-labs/area-organisation-contract/server/operator-drafts";
-import { organisationServices } from "@purin-labs/area-organisation-contract/server/organisation-services";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OperatorConfigurationDraft } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
+import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
 import {
   renderConfigurationReceipt,
   replyAcceptsDraft,

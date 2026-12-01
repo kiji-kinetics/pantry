@@ -17,7 +17,7 @@ import {
   isSha256Hex,
   nonNegativeIntegerOrNull,
   positiveIntegerOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export type EmailReviewQueue = Readonly<{
   replies: readonly EmailReplyQueueItem[];

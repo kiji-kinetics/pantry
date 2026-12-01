@@ -2,6 +2,8 @@
 // pâtisserie: its supplies, recipes, products, cost plan, stock, production
 // requests and bakes. Every value is sample data.
 
+import { shopPhoto } from "./shop-photos";
+
 const OBSERVED_AT = "2026-11-23T03:00:00.000Z";
 const DAY = 86_400_000;
 const NOW = Date.parse(OBSERVED_AT);
@@ -89,13 +91,6 @@ type Product = Readonly<{
 }>;
 
 /** A photo of the shop's menu, served from the storefront's own files. */
-function shopPhoto(name: string): string {
-  return new URL(
-    `../../../storefront/public/products/patisserie/${name}-320.webp`,
-    import.meta.url,
-  ).href;
-}
-
 const PRODUCTS: readonly Product[] = [
   {
     id: "product_financier",

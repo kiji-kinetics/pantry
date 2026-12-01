@@ -1,13 +1,13 @@
 import type {
   CanonicalCommerceDelivery,
   CommerceCueFact,
-} from "@purin-labs/commerce-contracts";
-import type { CommerceBoundaryResponse } from "@purin-labs/commerce-contracts/commerce-boundary";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { definePort } from "@purin-labs/kernel/port";
+} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceBoundaryResponse } from "@kiji-kinetics/commerce-contracts/commerce-boundary";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { definePort } from "@kiji-kinetics/kernel/port";
 import type { CommerceOutboxReconcileQueueMessage } from "./queue-messages";
 import type {
   AppliedCommerceDeliveryResult,

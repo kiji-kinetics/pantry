@@ -1,6 +1,6 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -13,30 +13,30 @@ import {
   storeVaultSecret,
   type VaultHandle,
   type VaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
 import {
   parseDiscordApplicationId,
   parseDiscordGuildId,
   type DiscordApplicationId,
   type DiscordGuildId,
   type DiscordInteractionInstall,
-} from "@purin-labs/area-integrations/server/data/discord-install";
+} from "@kiji-kinetics/area-integrations/server/data/discord-install";
 import {
   resolveActiveProviderAccountContext,
   type ActiveProviderAccountContext,
   type IntegrationProvider,
   type LiveProviderWebhookContext,
-} from "@purin-labs/connections/data/integration-account";
-import type { OrganisationInstallRecord } from "@purin-labs/tenancy/data/organisation";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationInstallRecord } from "@kiji-kinetics/tenancy/data/organisation";
 import {
   parseProviderConnectionId,
   type IntegrationAccountId,
   type ProviderConnectionId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { createMigratedDatabase } from "./sqlite-d1";
 import {
   requireIntegrationAccountId,

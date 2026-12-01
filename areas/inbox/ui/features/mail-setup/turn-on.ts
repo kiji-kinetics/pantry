@@ -4,11 +4,11 @@ import {
   type MailboxSetupAgentChoice,
   type MailboxSetupPlan,
   type MailboxSetupRequirement,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import { sameModelReview } from "@purin-labs/area-inbox-contract/ui/features/mail-setup/model";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { sameModelReview } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model";
 import {
   agentMailboxPath,
   runMailboxSetup,

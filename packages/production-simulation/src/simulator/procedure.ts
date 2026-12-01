@@ -1,8 +1,8 @@
 import type {
   CompiledProcedure,
   ProcedureOperation,
-} from "@purin-labs/bakery-model/bakery-procedure";
-import type { Operation } from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery-procedure";
+import type { Operation } from "@kiji-kinetics/bakery-model/bakery";
 import {
   simulate,
   type Run,

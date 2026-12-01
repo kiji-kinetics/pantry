@@ -1,57 +1,57 @@
 import { expect, it, type TestContext } from "vitest";
-import { isCustomCommerceEntity } from "@purin-labs/commerce-contracts";
+import { isCustomCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceGraphQuery,
   parseCommerceSnapshotRevision,
   parseEntityPlaneCommand,
   CommerceAdminClient,
   CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   CommerceGraphQuery,
   CommerceGraphQueryResult,
   CustomCommerceEntityRef,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   createFinancierSample,
   entityType,
   FINANCIER_SAMPLE_ID,
-} from "@purin-labs/area-kitchen/server/bakery/sample";
+} from "@kiji-kinetics/area-kitchen/server/bakery/sample";
 import {
   parseOperationEdit,
   saveOperationDuration,
-} from "@purin-labs/area-kitchen/server/bakery/operation";
-import { commerceGraphResponseBody } from "@purin-labs/area-commerce/server/entity-plane/routes";
+} from "@kiji-kinetics/area-kitchen/server/bakery/operation";
+import { commerceGraphResponseBody } from "@kiji-kinetics/area-commerce/server/entity-plane/routes";
 import {
   parseCommerceGraphQueryResult,
-} from "@purin-labs/commerce-control-api/portal/entity-plane-boundary";
+} from "@kiji-kinetics/commerce-control-api/portal/entity-plane-boundary";
 import {
   bakeryFingerprint,
   fields,
   sampleSettings,
   parseSettings,
-} from "@purin-labs/bakery-model/bakery";
-import { parsePersistentCell } from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery";
+import { parsePersistentCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 import pinnedOvenCell from "./fixtures/persistent-oven-cell.json";
 import { compileSavedOvenFinancier } from "../../../packages/production-simulation/src/recipes/bakery/financier.ts";
 import {
   compileBakeryGraph,
   readBakeryProcedure,
   type CompiledProcedure,
-} from "@purin-labs/bakery-model/bakery-procedure";
+} from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
   parseScenarioCopy,
   scenarioFromEntity,
-} from "@purin-labs/bakery-model/bakery-scenario";
-import { saveScenarioCopy } from "@purin-labs/area-kitchen/server/bakery/scenario";
+} from "@kiji-kinetics/bakery-model/bakery-scenario";
+import { saveScenarioCopy } from "@kiji-kinetics/area-kitchen/server/bakery/scenario";
 import {
   parseProductionScenario,
   productionDefinitionFingerprint,
   productionScenarioFromGraph,
   type ProductionAssignment,
   type ProductionScenario,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
-import { saveProductionScenario } from "@purin-labs/area-kitchen/server/bakery/production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import { saveProductionScenario } from "@kiji-kinetics/area-kitchen/server/bakery/production-scenario";
 import {
   startCommerceWorker,
   type CommerceWorker,
@@ -59,10 +59,10 @@ import {
 import {
   saveProductionScenario as saveProductionScenarioFromPortal,
   type ProductionScenarioRead,
-} from "@purin-labs/area-kitchen/ui/features/workflow-simulator/production-scenario-api";
-import { readScenarioPage } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/scenario-api";
-import type { CommerceGraphFetch } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import { customEntityRef } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/production-scenario-api";
+import { readScenarioPage } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/scenario-api";
+import type { CommerceGraphFetch } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { customEntityRef } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 
 const NOW = "2026-09-08T00:00:00.000Z";
 const ORGANISATION = "organisation_bakery_sample",
@@ -1117,7 +1117,7 @@ async function readChangedProcedureGraph(
   return graph;
 }
 function isScenario(
-  entity: import("@purin-labs/commerce-contracts").CommerceEntity,
+  entity: import("@kiji-kinetics/commerce-contracts").CommerceEntity,
 ): boolean {
   return (
     entity.reference.origin === "custom" &&
@@ -1125,7 +1125,7 @@ function isScenario(
   );
 }
 function isBake(
-  operation: import("@purin-labs/bakery-model/bakery-procedure").ProcedureOperation,
+  operation: import("@kiji-kinetics/bakery-model/bakery-procedure").ProcedureOperation,
 ): boolean {
   return operation.operation === "bake";
 }

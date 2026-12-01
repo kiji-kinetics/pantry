@@ -1,7 +1,7 @@
-import { ROBOTS } from "@purin-labs/bakery-model/bakery-robots";
-import type { StationId } from "@purin-labs/bakery-model/bakery";
+import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import type { ProductionWorkcell } from "./production-workcells.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import { along, station, stationLabel, type Point } from "./schedule-layout.ts";
 import type {
   BakeryTask,

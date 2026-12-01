@@ -1,6 +1,6 @@
-import type { EvalContent, EvalRevisionView } from "@purin-labs/control-api";
+import type { EvalContent, EvalRevisionView } from "@kiji-kinetics/control-api";
 
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
 import type { EvalRevision, EvalStoreCommand } from "./store";
 
 declare const view: EvalRevisionView;

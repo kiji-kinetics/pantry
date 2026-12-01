@@ -1,8 +1,8 @@
-import { encodeBase64Url, isRecord, parseJsonOrNull } from "@purin-labs/std";
-import { jwtClaims } from "@purin-labs/kernel/lenient-base64";
-import { pkceChallenge } from "@purin-labs/connections/provider-adapters/authorization";
-import type { Result } from "@purin-labs/kernel/result";
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
+import { encodeBase64Url, isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
+import { jwtClaims } from "@kiji-kinetics/kernel/lenient-base64";
+import { pkceChallenge } from "@kiji-kinetics/connections/provider-adapters/authorization";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 
 // "Sign in with ChatGPT" for agents of other companies (Plan 74B): OpenAI's
 // public route that lets the ChatGPT plan pay for requests to
@@ -14,7 +14,7 @@ const TOKEN_URL = "https://auth.openai.com/api/accounts/oauth/token";
 const RESOURCE = "https://api.openai.com/v1";
 /** The first sign-in registers a client; OpenAI returns its issued id. */
 const DYNAMIC_CLIENT_ID = "dynamic_agent_client";
-const AGENT_NAME = "Purin Sous Chef";
+const AGENT_NAME = "Kiji Sous Chef";
 const DIRECT_TOKEN_SCOPE = "chatgpt.tokens.use.direct";
 const SCOPE = `openid profile email offline_access resource.invoke ${DIRECT_TOKEN_SCOPE}`;
 /**

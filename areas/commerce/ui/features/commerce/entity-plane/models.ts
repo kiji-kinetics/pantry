@@ -16,14 +16,14 @@ import type {
   CommerceViewPresentation,
   SavedCommerceView,
   ListEntryAttributeValue,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type {
   CommerceCollectionSelection,
   CommercePublishedResourceMetadata,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 type CommerceEntityTableRow = Readonly<{
   entity: CommerceEntity;

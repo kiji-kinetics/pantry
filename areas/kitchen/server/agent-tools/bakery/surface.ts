@@ -1,11 +1,13 @@
-import { textLimit } from "@purin-labs/contract-schema";
-import { parseBakeryProductionControl } from "@purin-labs/bakery-model/bakery-surface";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import { parseBakeryProductionControl } from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
+  BAKERY_FLOOR_PLAN_ORDER,
+  floorPlanId,
   isBakeryFloorPlanResetAction,
   normalizeYawDegrees,
   parseBakeryFileAction,
   parseBakeryStoreInteriorAction,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   parseBakerySurfaceCommand,
   parseBakeryPlaybackAction,
@@ -13,16 +15,16 @@ import {
   parseBakeryWorkspaceViewAction,
   parseBakeryWorkcellPreparation,
   parseRecordingAcceptanceReference,
-} from "@purin-labs/bakery-model/bakery-surface";
-import { KITCHEN_SURFACE } from "@purin-labs/control-api";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
-import type { HarnessBakerySurfaceToolRequest } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import { KITCHEN_SURFACE } from "@kiji-kinetics/control-api";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import type { HarnessBakerySurfaceToolRequest } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import {
   bakerySurfaceToolSucceeded,
   readBakerySurfaceReceiptId,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/bakery/surface-result";
-import { defineKitchenTool } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 const BAKERY_DIRECT_CALL_GUIDANCE =
   "Call Kitchen browser tools directly after tool discovery, outside Code Mode. Their accepted call owns durable preparation and recovery.";
@@ -1712,19 +1714,13 @@ const surfaceSelectFloorPlan = defineKitchenTool({
   modelOnly: true,
   name: "bakery_surface_select_floor_plan",
   description:
-    "Switch the active room floor plan in the attached Kitchen shift ('asakusabashi-t101940', 'kinshicho-6992842011', 'machiya-sun-reve', 'hongo-8257562' or 'reference'). Walk times and the shift schedule recalculate for the selected room.",
+    "Switch the active room floor plan in the attached Kitchen shift ('asakusabashi-t101940', 'kinshicho-6992842011' or 'machiya-sun-reve'). Walk times and the shift schedule recalculate for the selected room.",
   input: jsonSchema({
     type: "object",
     properties: {
       floorPlan: {
         type: "string",
-        enum: [
-          "asakusabashi-t101940",
-          "kinshicho-6992842011",
-          "machiya-sun-reve",
-          "hongo-8257562",
-          "reference",
-        ],
+        enum: [...BAKERY_FLOOR_PLAN_ORDER],
       },
     },
     required: ["floorPlan"],
@@ -2138,7 +2134,7 @@ const surfaceInspectRunSave = defineKitchenTool({
   modelOnly: true,
   name: "bakery_surface_inspect_run_save",
   description:
-    "Inspect this browser workspace's latest save attempt for the given run kind. Uncertain attempts are checked by exact content readback. Inspection never writes, approves, retries or clears a recovery fence. A verified readback with an uncertain agent save still needs the operator's Check saved run action to repair its approval receipt. Idle means no attempt is tracked in this browser; use list_saved_runs for the catalogue.",
+    "Inspect this browser workspace's latest save attempt for the given run kind. Uncertain attempts are checked by exact content readback. Inspection never writes, approves, retries or clears a recovery fence. A verified readback with an uncertain agent save still needs the operator's “Check the saved run” action to repair its approval receipt. Idle means no attempt is tracked in this browser; use list_saved_runs for the catalogue.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -2457,14 +2453,7 @@ function parseBakerySurfaceToolRequest(
   if (name === "bakery_surface_select_floor_plan") {
     if (
       !hasExactKeys(input, ["floorPlan"]) ||
-      typeof input.floorPlan !== "string" ||
-      ![
-        "asakusabashi-t101940",
-        "kinshicho-6992842011",
-        "machiya-sun-reve",
-        "hongo-8257562",
-        "reference",
-      ].includes(input.floorPlan)
+      !floorPlanId(input.floorPlan)
     ) {
       throw new TypeError("Kitchen floor plan selection is invalid");
     }

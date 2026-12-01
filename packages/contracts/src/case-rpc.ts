@@ -1,4 +1,4 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import { commerceSystemKindSchema } from "./commerce-system.ts";
 import { Type } from "typebox";
 import {

@@ -1,4 +1,4 @@
-import { canonicalJson } from "@purin-labs/std";
+import { canonicalJson } from "@kiji-kinetics/std";
 import type { TaskId } from "../identity.ts";
 import type { BakeStep, CompiledBakeRun } from "./compile.ts";
 import {

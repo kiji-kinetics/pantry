@@ -11,14 +11,14 @@ import {
   type SurfaceObservationV2,
   parseOrderQueueEntries,
   type PlatformGatewayMessage,
-} from "@purin-labs/control-api";
-import { parseEnvelope as parseCounterSaleEnvelope } from "@purin-labs/control-api/portal/counter-sale";
-import { parseTerminalAssignment } from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { parseEnvelope as parseCounterSaleEnvelope } from "@kiji-kinetics/control-api/portal/counter-sale";
+import { parseTerminalAssignment } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { activateTerminalAssignment } from "@purin-labs/area-cafe/server/data/terminal-assignment-store";
-import type { ModelRoute } from "@purin-labs/contracts";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { activateTerminalAssignment } from "@kiji-kinetics/area-cafe/server/data/terminal-assignment-store";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { TOOLS } from "../../src/agent-tools/registry";
 import {
   COOKIE_ENTRY,
@@ -40,7 +40,7 @@ import {
   send,
 } from "./device-fleet-support";
 import { organisationDatabase } from "./organisation-database";
-import { createBakerySurfaceReceipt } from "@purin-labs/bakery-model/bakery-surface";
+import { createBakerySurfaceReceipt } from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   finished,
   lastToolCallName,

@@ -1,6 +1,9 @@
-import { isRecord } from "@purin-labs/std";
-import { parseCaseGoalSnapshot } from "@purin-labs/contracts";
-import type { CaseGoalCommand, CaseGoalSnapshot } from "@purin-labs/contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import { parseCaseGoalSnapshot } from "@kiji-kinetics/contracts";
+import type {
+  CaseGoalCommand,
+  CaseGoalSnapshot,
+} from "@kiji-kinetics/contracts";
 
 export type ChatGoalCommand = Readonly<{
   commandId: string;

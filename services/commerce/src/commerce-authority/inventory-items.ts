@@ -1,4 +1,4 @@
-import type { CommerceInventoryItemV1 } from "@purin-labs/commerce-client";
+import type { CommerceInventoryItemV1 } from "@kiji-kinetics/commerce-client";
 
 export function inventoryItemWithId(
   id: string,

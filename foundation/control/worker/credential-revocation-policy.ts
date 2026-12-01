@@ -1,11 +1,11 @@
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   activateCredentialRevocationPolicy,
   type CredentialRevocationCommit,
-} from "@purin-labs/authority/credential-vault/index";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 
 export async function activateRevocationPolicy(
   env: Env,

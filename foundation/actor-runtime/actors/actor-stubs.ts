@@ -1,5 +1,5 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationPlacement } from "@purin-labs/tenancy/placement";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import type { PlacedActor } from "./lifecycle/placed-actor";
 
 /**

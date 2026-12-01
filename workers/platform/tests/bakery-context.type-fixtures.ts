@@ -1,13 +1,13 @@
 import type {
   BakeryBrowserContext,
   BakeryContextPreparationCommand,
-} from "@purin-labs/bakery-model/bakery-context";
+} from "@kiji-kinetics/bakery-model/bakery-context";
 import type {
   BakerySurfaceEffectOutcomeV1,
   ExecutableBakerySurfaceEffectV1,
   BakerySurfaceAttachmentV1,
-} from "@purin-labs/bakery-model/bakery-surface";
-import type { EmbeddedHarnessSource } from "@purin-labs/agent/actors/embedded-harness";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { EmbeddedHarnessSource } from "@kiji-kinetics/agent/actors/embedded-harness";
 
 declare const surface: BakerySurfaceAttachmentV1;
 declare const executable: ExecutableBakerySurfaceEffectV1;

@@ -1,4 +1,4 @@
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   jevInputCostMicrousd,
   type JevError,
@@ -7,11 +7,11 @@ import {
   TypeSafeDisclosure,
   type TypeSafeDisclosureDenied,
 } from "../typesafe/disclosure";
-import type { TypeSafeInferenceSink } from "@purin-labs/authority/policy/information-flow/types";
-import type { SerializedFlowLabel } from "@purin-labs/authority/policy/information-flow/types";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/labels";
+import type { TypeSafeInferenceSink } from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { SerializedFlowLabel } from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/labels";
 import type { TypeSafeCredential } from "../typesafe/credential";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 export const CASE_CONTEXT_DISCOVERY_JEV_MODEL = "jev-1.13.0";
 // Full pinned-model context reservation; no tokenizer estimate is treated as a hard bound.

@@ -3,41 +3,41 @@
 // `parseIngressQueueMessage` reads the type and calls the parser of its owner.
 // Each message type, its constructor and its parser live with the owner module.
 
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   parseCommerceEventQueuePayload,
   parseCommerceOutboxReconcileQueuePayload,
   type CommerceDeliveryQueueMessage,
   type CommerceOutboxReconcileQueueMessage,
-} from "@purin-labs/area-commerce-contract/server/queue-messages";
+} from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   FILE_PROJECTION_COMMAND_TYPE,
   parseFileProjectionCommand,
   type FileProjectionCommand,
-} from "@purin-labs/agent/context/files/index";
-import type { ContextProjectionCommand } from "@purin-labs/agent/context/projection/index";
-import { parseContextProjectionCommand } from "@purin-labs/agent/context/projection/index";
-import type { JsonObject } from "@purin-labs/kernel/http";
-import { parseCaseId, parseOrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/context/files/index";
+import type { ContextProjectionCommand } from "@kiji-kinetics/agent/context/projection/index";
+import { parseContextProjectionCommand } from "@kiji-kinetics/agent/context/projection/index";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
+import { parseCaseId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   parseEmailChangeQueuePayload,
   type EmailChangeQueueMessage,
-} from "@purin-labs/surface-email/server/mail/queue-messages";
+} from "@kiji-kinetics/surface-email/server/mail/queue-messages";
 import {
   readRequiredString,
   type IngressQueueMessageError,
-} from "@purin-labs/kernel/queue-fields";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/queue-fields";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseAgentScheduleDispatchQueuePayload,
   type AgentScheduleDispatchQueueMessage,
-} from "@purin-labs/agent/schedules/queue-messages";
+} from "@kiji-kinetics/agent/schedules/queue-messages";
 import {
   providerModules,
   type ProviderQueueMessage,
   type ProviderQueueWork,
-} from "@purin-labs/area-integrations/server/contract/provider-modules";
+} from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
 
 export type IngressQueueMessage =
   | CommerceDeliveryQueueMessage
@@ -138,7 +138,7 @@ function parseContextProjectionQueuePayload(
       };
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     EVENT_Q: Queue<IngressQueueMessage>;
   }

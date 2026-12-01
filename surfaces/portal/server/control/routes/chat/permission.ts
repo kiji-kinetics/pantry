@@ -1,19 +1,19 @@
 import {
   isConversationId,
   parseChatPermissionDecision,
-} from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { isChatId } from "@purin-labs/conversation/chat/conversation";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/control/worker/http";
+import { isChatId } from "@kiji-kinetics/conversation/chat/conversation";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 import { scheduleConversationExecution } from "../../../chat/application";
 import { decideConversationPermission } from "../../../chat/turn/permission";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import { publicConversation } from "../../../chat/public-conversation";
 import { chatError } from "./errors";
 

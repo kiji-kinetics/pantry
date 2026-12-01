@@ -285,6 +285,37 @@
   border-color: var(--danger-text);
 }
 
+.vault-checks {
+  display: grid;
+  gap: 4px;
+}
+
+.vault-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* The label is the target, so the box takes no field height of its own. */
+.vault-check input {
+  min-block-size: 0;
+  block-size: 16px;
+}
+
+.vault-check:hover {
+  background: var(--surface);
+}
+
+.vault-check:has(input:disabled) {
+  color: var(--ink-3);
+  cursor: default;
+}
+
 .vault-field-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -507,6 +538,11 @@
   padding: 16px 24px max(16px, env(safe-area-inset-bottom));
   border-block-start: 1px solid var(--hairline);
   background: var(--ground);
+}
+
+/* A failure takes the row above the buttons. */
+.vault-form-footer > .vault-failure {
+  flex-basis: 100%;
 }
 
 @media (max-width: 520px) {

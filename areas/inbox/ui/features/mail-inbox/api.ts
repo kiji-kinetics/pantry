@@ -12,29 +12,29 @@ import {
   type MailInboxResult,
   type MailSenderLink,
   type MailSenderLinkRequest,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   SUPPLIER_DIRECTORY_LIST_ID,
   SUPPLIER_ENTITY_TYPE_ID,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
   controlSignal,
   controlWrite,
-} from "@purin-labs/control/portal/control-client";
-import { parseEmailReviewQueue } from "@purin-labs/control-api/portal/email-review";
-import type { EmailReplyQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
+} from "@kiji-kinetics/control/portal/control-client";
+import { parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
+import type { EmailReplyQueueItem } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import {
   commerceCollectionQuery,
   readCommerceGraph,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
   type MailAgentState,
   parseMailAgentState,
-} from "@purin-labs/control-api/portal/mail-agent";
+} from "@kiji-kinetics/control-api/portal/mail-agent";
 
 export async function readMailAgent(
   organisationId: string,
@@ -353,7 +353,7 @@ export async function mailOrganizationRequest(
   organisationId: string,
   accountId: string,
   command:
-    | import("@purin-labs/control-api").MailOrganizationCommand
+    | import("@kiji-kinetics/control-api").MailOrganizationCommand
     | Readonly<{ kind: "read"; messageIds: readonly string[] }>,
   signal: AbortSignal,
 ): Promise<unknown> {
@@ -397,7 +397,7 @@ export async function mailOrganizationRequest(
 export async function mailAssistantRequest(
   organisationId: string,
   accountId: string,
-  command: import("@purin-labs/control-api").MailAssistantCommand | null,
+  command: import("@kiji-kinetics/control-api").MailAssistantCommand | null,
   signal: AbortSignal,
 ): Promise<unknown> {
   if (command !== null) requireSession();

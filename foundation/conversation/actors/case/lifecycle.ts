@@ -7,19 +7,23 @@ import {
 import {
   readCaseGoal,
   applyCaseGoalCommand,
-} from "@purin-labs/agent/actors/case-goals";
+} from "@kiji-kinetics/agent/actors/case-goals";
 import type {
   CaseAssignment,
   CaseAssignmentLifecycle,
   CaseBinding,
   CaseContent,
   RequestAuthority,
-} from "@purin-labs/contracts";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import { FlowBinding, FlowLabel } from "@purin-labs/authority/policy/index";
-import { sourceReaderForAuthority } from "@purin-labs/authority/policy/information-flow/source-readers";
-import type { Variant } from "@purin-labs/type-utils";
-import { isNonBlankString, isRecord, parseJsonOrNull } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { FlowBinding, FlowLabel } from "@kiji-kinetics/authority/policy/index";
+import { sourceReaderForAuthority } from "@kiji-kinetics/authority/policy/information-flow/source-readers";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import {
+  isNonBlankString,
+  isRecord,
+  parseJsonOrNull,
+} from "@kiji-kinetics/std";
 import {
   acceptedProposalBelongsTo,
   assignmentMatches,
@@ -32,8 +36,8 @@ import {
   replayAuthorityForFlowBinding,
   triggerAuthorityMatchesSource,
 } from "./context-source";
-import { machineTransition } from "@purin-labs/std/state-machine";
-import { writeActorTransition } from "@purin-labs/actor-runtime/actors/lifecycle/state-transition";
+import { machineTransition } from "@kiji-kinetics/std/state-machine";
+import { writeActorTransition } from "@kiji-kinetics/actor-runtime/actors/lifecycle/state-transition";
 import { CASE_ASSIGNMENT_MACHINE } from "./assignment.machine";
 import {
   appendJournal,

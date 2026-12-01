@@ -8,7 +8,7 @@ import washSinkUrl from "../models/wash-sink.glb?url";
 import type {
   GingerTeaCobotSample,
   GingerTeaHobModel,
-} from "@purin-labs/production-simulation/recipes/ginger-tea/model";
+} from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
 import {
   addWorkcellBench,
   addWorkcellLights,

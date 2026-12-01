@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { StoredMessageAttachment } from "@purin-labs/contracts";
+import type { StoredMessageAttachment } from "@kiji-kinetics/contracts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, URL as NodeUrl } from "node:url";
 
@@ -10,10 +10,10 @@ import {
   ATTACHMENT_TEXT_LIMITS,
   FRAME_SAMPLING_POLICY_REVISION,
   inspectMessageAttachment,
-} from "@purin-labs/agent/messages/attachment-inspection";
-import { persistDerivedStills } from "@purin-labs/agent/messages/derived-stills";
+} from "@kiji-kinetics/agent/messages/attachment-inspection";
+import { persistDerivedStills } from "@kiji-kinetics/agent/messages/derived-stills";
 import { h264Fixture, waveHeader } from "./media-fixtures";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 const ORGANISATION = "organisation_fixture";
 

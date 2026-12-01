@@ -1,21 +1,24 @@
-import { signalChat } from "@purin-labs/conversation/chat/signals";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isConversationId, isProjectIdentifier } from "@purin-labs/control-api";
-import { forkChat } from "@purin-labs/conversation/chat/forks";
+import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import {
+  isConversationId,
+  isProjectIdentifier,
+} from "@kiji-kinetics/control-api";
+import { forkChat } from "@kiji-kinetics/conversation/chat/forks";
 import {
   parseResponseFeedback,
   saveResponseFeedback,
 } from "../../../chat/feedback";
-import type { Env } from "@purin-labs/kernel/env";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { isChatId } from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/control/worker/http";
+import { isChatId } from "@kiji-kinetics/conversation/chat/conversation";
 import {
   updateConversationMetadata,
   updateConversationDraft,
@@ -23,8 +26,8 @@ import {
   renameConversation,
   type ConversationMetadataAction,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
-import { deleteArchivedChat } from "@purin-labs/conversation/chat/deletion";
+} from "@kiji-kinetics/conversation/chat/store";
+import { deleteArchivedChat } from "@kiji-kinetics/conversation/chat/deletion";
 import { chatError } from "./errors";
 
 export async function handlePortalChatConversation(

@@ -1,12 +1,12 @@
 import React from "react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import { runIntegrationsCommand } from "./page-actions";
 import type {
   IntegrationsRouteMutationContext,
   SignedInInferenceSelection,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { OrganisationInferenceSelection } from "@purin-labs/control-api/portal/settings";
-import { parseInferenceSelectionCommand } from "@purin-labs/control-api/portal/inference";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
+import { parseInferenceSelectionCommand } from "@kiji-kinetics/control-api/portal/inference";
 
 export async function saveInferenceSelection(
   context: IntegrationsRouteMutationContext,
@@ -64,7 +64,7 @@ function inferenceSelectionSuccessMessage(
     case "codex_subscription":
       return "New agent conversations will use ChatGPT.";
     case "pantry_platform":
-      return "New agent conversations will use Purin AI.";
+      return "New agent conversations will use Kiji AI.";
     case "organisation_openai_api_key":
       return "New agent conversations will use your OpenAI API key.";
     case "organisation_anthropic_api_key":

@@ -8,13 +8,13 @@ import { ARCHIVE_PURGE_DELAY_MS } from "./organisation-lifecycle.machine";
 import type {
   GlobalDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   prepareControlMutationReceiptAfterWrite,
   prepareOnboardingAuditEventAfterWrite,
@@ -25,9 +25,9 @@ import {
   type ControlMutationReceiptScope,
 } from "./control-mutation";
 import type { OrganisationEnvironment } from "./control-plane";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { OrganisationExecutionScope } from "../organisation-execution-scope";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import { organisationLifecycleParts } from "./organisation-lifecycle-port";
 import {
   prepareOrganisationLifecycleMove,

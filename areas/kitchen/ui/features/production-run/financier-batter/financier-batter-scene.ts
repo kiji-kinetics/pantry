@@ -10,7 +10,7 @@ import type {
   FinancierBatterSample,
   FinancierHobModel,
   FinancierMixerTool,
-} from "@purin-labs/production-simulation/recipes/financier-batter/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import {
   addPatisserieBench,
   enableSceneShadows as enableShadows,

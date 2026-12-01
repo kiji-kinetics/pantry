@@ -1,14 +1,14 @@
 import type {
   MenuBoardCommentThread,
   MenuBoardVersionSummary,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   MenuBoardPicture,
   MenuBoardRelease,
   MenuBoardReleaseItem,
   MenuBoardReleaseSection,
   MenuBoardSummary,
-} from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/cafe-control-api";
 import {
   MENU_BOARD_DEFAULT_CONSTRAINTS,
   MENU_BOARD_LAYOUTS,
@@ -16,6 +16,7 @@ import {
   MENU_BOARD_SCHEMA,
   MenuBoardDoc,
   isMenuBoardId,
+  isMenuBoardOptionalValue,
   isMenuBoardMediaId,
   isMenuBoardText,
   parseMenuBoardState,
@@ -45,7 +46,7 @@ import {
   type MenuBoardStyleToken,
   type MenuBoardStateVector,
   type MenuBoardUpdate,
-} from "@purin-labs/menu-board-crdt";
+} from "@kiji-kinetics/menu-board-crdt";
 import {
   encodeMenuBoardServerMessage,
   FRAME_LIMIT,
@@ -53,29 +54,29 @@ import {
   type MenuBoardClientMessage,
   type MenuBoardFailureCode,
   type MenuBoardRoomMetadata,
-} from "@purin-labs/menu-board-crdt/protocol";
+} from "@kiji-kinetics/menu-board-crdt/protocol";
 import {
   isCollaborationAgentAction,
   type CollaborationAgent,
   type CollaborationAgentAction,
   type CollaborationAgentActivity,
-} from "@purin-labs/collaboration";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
-import { assertNever, canonicalJson, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
-import { resolveUser } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { templateElements } from "@purin-labs/menu-board-crdt/templates";
-import type { OrganisationCommandFailure } from "@purin-labs/tenancy/actors/organisation/types";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ControlSessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
+import type { OrganisationCommandFailure } from "@kiji-kinetics/tenancy/actors/organisation/types";
 import {
   boardDraftAction,
   boardEditAction,
@@ -109,14 +110,14 @@ import {
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   ArchivedMenuBoard,
   MenuBoardArchiveResult,
   MenuBoardEditError,
   MenuBoardPublication,
-} from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 
 /**
  * The menu boards of an Organisation (Plan 40B phase 1). Each board is a
@@ -196,6 +197,22 @@ export type MenuBoardEdit =
       kind: "set_fit";
       elementId: string;
       fit: MenuBoardImageFit;
+    }>
+  | Readonly<{
+      /**
+       * How much of an image shows over what is under it, or the radius of
+       * its corners. An empty value goes back to the default.
+       */
+      kind: "set_image_style";
+      elementId: string;
+      prop: "opacity" | "radius";
+      value: string;
+    }>
+  | Readonly<{
+      /** Puts a canvas element in front of the others, or behind them. */
+      kind: "set_layer";
+      elementId: string;
+      layer: "front" | "back";
     }>
   | Readonly<{
       kind: "move_element";
@@ -1475,6 +1492,8 @@ function boardEditTarget(edit: MenuBoardEdit): string {
     case "set_row":
     case "set_look":
     case "set_fit":
+    case "set_image_style":
+    case "set_layer":
     case "remove_element":
       return edit.elementId;
     default:
@@ -2120,6 +2139,55 @@ function boardEditUpdate(
         };
       update = document.updateElement(element.id, { fit: edit.fit });
       break;
+    case "set_image_style":
+      if (
+        element.kind !== "image" ||
+        (edit.value !== "" && !isMenuBoardOptionalValue(edit.prop, edit.value))
+      )
+        return { ok: false, error: { code: "menu_board_edit_invalid" } };
+      if ((element[edit.prop] ?? "") === edit.value)
+        return {
+          ok: true,
+          value: {
+            value: { elementId: element.id, before, after: before },
+            update: null,
+          },
+        };
+      update = document.updateElement(element.id, { [edit.prop]: edit.value });
+      break;
+    case "set_layer": {
+      if (element.placement.frameId !== "canvas")
+        return { ok: false, error: { code: "menu_board_edit_invalid" } };
+      // The canvas elements from the back to the front, with this one at
+      // its new end. Each element whose order changes is placed again.
+      const others = [...snapshot.elements, ...snapshot.unplaced]
+        .filter(
+          (other) =>
+            other.placement.frameId === "canvas" && other.id !== element.id,
+        )
+        .sort(
+          (first, second) =>
+            first.placement.order - second.placement.order ||
+            first.id.localeCompare(second.id),
+        );
+      const stacked =
+        edit.layer === "front" ? [...others, element] : [element, ...others];
+      const placements = stacked.flatMap((other, order) =>
+        other.placement.frameId === "canvas" && other.placement.order !== order
+          ? [{ elementId: other.id, placement: { ...other.placement, order } }]
+          : [],
+      );
+      if (placements.length === 0)
+        return {
+          ok: true,
+          value: {
+            value: { elementId: element.id, before, after: before },
+            update: null,
+          },
+        };
+      update = document.placeElements(placements);
+      break;
+    }
     case "place_on_canvas":
       if (!MENU_BOARD_LAYOUTS[snapshot.layout].canvas)
         return { ok: false, error: { code: "menu_board_edit_invalid" } };

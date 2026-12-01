@@ -1,4 +1,8 @@
-import { hasExactKeys, isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import {
+  hasExactKeys,
+  isNonNegativeInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 
 /**
  * The reads that a permission request can include: every record of a system

@@ -6,11 +6,11 @@ import { join } from "node:path";
 import type {
   CheckoutProfileConfiguration,
   OnlinePaymentBinding,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import { BuyerSessionAuthority } from "../src/buyer-session.ts";

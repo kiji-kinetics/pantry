@@ -1,5 +1,5 @@
 import { isConversationId, type ConversationId } from "./ids.ts";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { isSideCaseProposalId } from "./chat-side-cases.ts";
 
 export type ChatThreadLineage =

@@ -3,8 +3,8 @@ import {
   type AuthorityPartition,
   type CanonicalAction,
   type RequestAuthority,
-} from "@purin-labs/contracts";
-import type { CommerceTypeParts } from "@purin-labs/kernel/commerce-type-parts";
+} from "@kiji-kinetics/contracts";
+import type { CommerceTypeParts } from "@kiji-kinetics/kernel/commerce-type-parts";
 
 type CommerceEntityPlaneEffect = CommerceTypeParts["entityPlaneEffect"];
 
@@ -17,13 +17,13 @@ import {
   type IntegrationAccountId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseCommerceSystemRevision,
   type CommerceSystem,
   type CommerceSystemRevision,
-} from "@purin-labs/connections/data/organisation-commerce-system";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   parseApprovalEvidence,
   parseMerchantActionRejectionEvidence,
@@ -41,10 +41,14 @@ import {
 } from "../authorization/access-grants/turn-authority";
 import type { SerializedFlowBinding } from "../policy";
 import { flowBindingMatchesIdentity } from "../policy";
-import { definePort } from "@purin-labs/kernel/port";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { isNonNegativeInteger, isRecord, isSha256Hex } from "@purin-labs/std";
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import {
+  isNonNegativeInteger,
+  isRecord,
+  isSha256Hex,
+} from "@kiji-kinetics/std";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 
 export type CanonicalActionDraft = {
   host: string;

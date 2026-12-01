@@ -2,29 +2,40 @@ import {
   isCommerceSystemKind,
   type CommerceSystemKind,
   type ActionState,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   parseStockOperationDetails,
   type StockOperationDetails,
-} from "@purin-labs/control-api/portal/stock-operation";
-import { DESCRIPTION_LIMIT } from "@purin-labs/product-description-crdt/limits";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api/portal/stock-operation";
+import { DESCRIPTION_LIMIT } from "@kiji-kinetics/product-description-crdt/limits";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
-import type {
-  CommerceProviderReceipt,
-  CommerceShopifyProviderReceipt,
-  CommerceEngineProviderReceipt,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/std";
+import {
+  isEngineRecordKind,
+  type CommerceProviderReceipt,
+  type CommerceShopifyProviderReceipt,
+  type CommerceEngineProviderReceipt,
+} from "@kiji-kinetics/control-api";
 import {
   parseMenuPriceDetails,
   type MenuPriceDetails,
-} from "@purin-labs/control-api/portal/menu-price-details";
+} from "@kiji-kinetics/control-api/portal/menu-price-details";
+import {
+  parseSiteOriginsChangeDetails,
+  type SiteOriginsChangeDetails,
+} from "@kiji-kinetics/control-api/portal/site-origins-change";
+import {
+  parseWebhookChangeDetails,
+  type WebhookChangeDetails,
+} from "@kiji-kinetics/control-api/portal/webhook-change";
+import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
+import { isPaymentMethod } from "./checkout-payment-routes.ts";
 
 type CommerceActionAuthority =
   | {
@@ -140,9 +151,32 @@ export type CommerceActionDetails =
         readonly amountMinor: number;
       }[];
       readonly shippingMinor: number;
+      /** KOMOJU's refund id: the approval records a refund made there. */
+      readonly providerRefundReference: string | null;
+    }
+  | {
+      readonly kind: "resolve_unplaced_capture";
+      readonly paymentAttemptId: string;
+      readonly expectedRevision: number;
+      readonly resolution: "refunded" | "placed_by_hand";
+      readonly note: string | null;
+      readonly amountMinor: number;
+      readonly currency: string;
+      readonly providerPaymentReference: string;
+    }
+  | {
+      readonly kind: "change_checkout_payment_routes";
+      readonly storefrontId: string;
+      readonly checkoutProfileId: string;
+      readonly checkoutProfileRevision: number;
+      readonly profileName: string;
+      readonly before: readonly CheckoutPaymentMethodRoute[];
+      readonly after: readonly CheckoutPaymentMethodRoute[];
     }
   | StockOperationDetails
   | MenuPriceDetails
+  | WebhookChangeDetails
+  | SiteOriginsChangeDetails
   | {
       readonly kind: "publish_cafe_menu";
       readonly documentRevision: number;
@@ -492,8 +526,56 @@ function parseCommerceActionDetails(raw: unknown): CommerceActionDetails {
       return parseMenuPriceDetails(raw);
     case "refund_order":
       return parseOrderRefundDetails(raw);
+    case "resolve_unplaced_capture":
+      if (
+        !nonEmptyText(raw.paymentAttemptId) ||
+        !isPositiveInteger(raw.expectedRevision) ||
+        (raw.resolution !== "refunded" &&
+          raw.resolution !== "placed_by_hand") ||
+        (raw.note !== null && typeof raw.note !== "string") ||
+        typeof raw.amountMinor !== "number" ||
+        !nonEmptyText(raw.currency) ||
+        !nonEmptyText(raw.providerPaymentReference)
+      )
+        throw new Error("Capture resolution details are invalid.");
+      return {
+        kind: raw.kind,
+        paymentAttemptId: raw.paymentAttemptId,
+        expectedRevision: raw.expectedRevision,
+        resolution: raw.resolution,
+        note: raw.note,
+        amountMinor: raw.amountMinor,
+        currency: raw.currency,
+        providerPaymentReference: raw.providerPaymentReference,
+      };
+    case "change_checkout_payment_routes": {
+      const before = parseRouteDetails(raw.before);
+      const after = parseRouteDetails(raw.after);
+      if (
+        !nonEmptyText(raw.storefrontId) ||
+        !nonEmptyText(raw.checkoutProfileId) ||
+        !isPositiveInteger(raw.checkoutProfileRevision) ||
+        !nonEmptyText(raw.profileName) ||
+        before === null ||
+        after === null
+      )
+        throw new Error("Checkout payment route details are invalid.");
+      return {
+        kind: raw.kind,
+        storefrontId: raw.storefrontId,
+        checkoutProfileId: raw.checkoutProfileId,
+        checkoutProfileRevision: raw.checkoutProfileRevision,
+        profileName: raw.profileName,
+        before,
+        after,
+      };
+    }
     case "stock_operation":
       return parseStockOperationDetails(raw);
+    case "change_webhook_subscription":
+      return parseWebhookChangeDetails(raw);
+    case "change_storefront_site_origins":
+      return parseSiteOriginsChangeDetails(raw);
     case "install_merchant_plugin": {
       if (
         !hasExactKeys(raw, [
@@ -550,6 +632,24 @@ function parseCommerceActionDetails(raw: unknown): CommerceActionDetails {
   }
 }
 
+function parseRouteDetails(raw: unknown): CheckoutPaymentMethodRoute[] | null {
+  if (!Array.isArray(raw)) return null;
+  const routes: CheckoutPaymentMethodRoute[] = [];
+  for (const route of raw as unknown[]) {
+    if (
+      !isRecord(route) ||
+      !isPaymentMethod(route.method) ||
+      !nonEmptyText(route.paymentProviderBindingId)
+    )
+      return null;
+    routes.push({
+      method: route.method,
+      paymentProviderBindingId: route.paymentProviderBindingId,
+    });
+  }
+  return routes;
+}
+
 function parseOrderRefundDetails(
   raw: Record<string, unknown>,
 ): Variant<CommerceActionDetails, "refund_order"> {
@@ -561,7 +661,9 @@ function parseOrderRefundDetails(
     typeof raw.wholeOrder !== "boolean" ||
     typeof raw.shippingMinor !== "number" ||
     !Array.isArray(raw.lines) ||
-    !Array.isArray(raw.taxes)
+    !Array.isArray(raw.taxes) ||
+    (raw.providerRefundReference !== undefined &&
+      !nonEmptyText(raw.providerRefundReference))
   )
     throw new Error("Refund details are invalid.");
   return {
@@ -572,6 +674,10 @@ function parseOrderRefundDetails(
     currency: raw.currency,
     wholeOrder: raw.wholeOrder,
     shippingMinor: raw.shippingMinor,
+    providerRefundReference:
+      typeof raw.providerRefundReference === "string"
+        ? raw.providerRefundReference
+        : null,
     lines: raw.lines.map((line: unknown) => {
       if (
         !isRecord(line) ||
@@ -1110,11 +1216,7 @@ function parseCommerceProviderReceipt(
     typeof decoded.eventId === "string" &&
     (decoded.projectionKind === "offer" ||
       decoded.projectionKind === "fulfillment" ||
-      decoded.projectionKind === "product" ||
-      decoded.projectionKind === "merchant_plugin" ||
-      decoded.projectionKind === "cafe_menu" ||
-      decoded.projectionKind === "order_refund" ||
-      decoded.projectionKind === "stock_operation") &&
+      isEngineRecordKind(decoded.projectionKind)) &&
     decoded.status === "accepted" &&
     typeof decoded.merchantId === "string" &&
     typeof decoded.merchantRevision === "number" &&

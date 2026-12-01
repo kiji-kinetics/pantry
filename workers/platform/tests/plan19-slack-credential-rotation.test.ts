@@ -1,6 +1,6 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 /// <reference types="@cloudflare/workers-types" />
 
@@ -8,38 +8,38 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 
 import { ConnectorDO } from "../src/actors/connector";
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   connectionCredentialAuthority,
   createConnectedIntegration,
   setIntegrationAccountLifecycle,
   upsertSurfaceInstallation,
   type ConnectedIntegrationSeed,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   storeVaultSecret,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import type {
   IntegrationAccountId,
   ProviderConnectionId,
   SlackInstallationId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   newSlackInstallationId,
   newSlackOrganisationConnectionId,
   parseChannelId,
   parseSlackAppId,
   parseWorkspaceId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   activateSlackInstallation,
   configureSlackChannelDefault,
   createSlackInstallation,
   createSlackOrganisationConnection,
-} from "@purin-labs/authority/slack/installation-store";
+} from "@kiji-kinetics/authority/slack/installation-store";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,

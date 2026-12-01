@@ -2,15 +2,15 @@ import type {
   MessageAttachmentPreparationIdentity,
   MessageAttachmentPreparationReceipt,
   MessageAttachmentPreparationState,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   validateMessageAttachmentPreparationReceipt,
   validateMessageAttachmentPreparationState,
 } from "../messages/message-contract";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 
 type MessagePreparationPending = Variant<
   MessageAttachmentPreparationState,

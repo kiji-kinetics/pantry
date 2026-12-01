@@ -5,15 +5,15 @@ import {
   type UserId,
   type UserPreferenceDocument,
   type UserPreferenceEdit,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   ControlApiError,
   controlRead,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
-import { parsePreferenceResponse } from "@purin-labs/control-api/portal/preferences";
+} from "@kiji-kinetics/control/portal/control-client";
+import { parsePreferenceResponse } from "@kiji-kinetics/control-api/portal/preferences";
 
 type PendingEdit = Readonly<{
   edit: UserPreferenceEdit;

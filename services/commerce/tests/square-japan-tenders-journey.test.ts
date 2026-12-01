@@ -12,13 +12,13 @@ import type {
   CommerceCounterSaleV1,
   CommerceOrderV1,
   CommercePaymentV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   InPersonPaymentBinding,
   InPersonPaymentMethod,
-} from "@purin-labs/commerce-contracts";
-import type { CommerceCounterSaleHandoffResultV1 } from "@purin-labs/commerce-contracts/records/api-admin";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceCounterSaleHandoffResultV1 } from "@kiji-kinetics/commerce-contracts/records/api-admin";
+import { isRecord } from "@kiji-kinetics/std";
 import { expect, it } from "vitest";
 
 import {
@@ -486,7 +486,7 @@ class JapanTerminalDesk extends StaffDesk {
           },
           presentationPolicy: {
             locale: "ja-JP",
-            merchantDisplayName: "Purin Patisserie",
+            merchantDisplayName: "Kiji Patisserie",
             termsPolicyId: "terms_counter",
             privacyPolicyId: "privacy_counter",
             supportContact: "support@example.test",
@@ -771,7 +771,7 @@ class FakeJapanSquare {
       return json({
         merchant: {
           id: SELLER,
-          business_name: "Purin Patisserie Tokyo",
+          business_name: "Kiji Patisserie Tokyo",
           country: "JP",
           currency: "JPY",
         },

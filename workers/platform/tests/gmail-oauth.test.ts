@@ -3,7 +3,7 @@ import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
 } from "./fixtures/organisation-placement";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import type { SecretsStoreSecret } from "@cloudflare/workers-types";
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,9 +11,9 @@ import {
   exchangeGmailOAuthCode,
   resolveGmailAccessToken,
   type GmailOAuthClientEnv,
-} from "@purin-labs/area-integrations-contract/server/mail/gmail-oauth";
-import { type VaultOAuthTokens } from "@purin-labs/authority/credential-vault/index";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
+} from "@kiji-kinetics/area-integrations-contract/server/mail/gmail-oauth";
+import { type VaultOAuthTokens } from "@kiji-kinetics/authority/credential-vault/index";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
 import { requireOrganisationId, requireVaultHandle } from "./test-ids";
 import { createMigratedDatabase } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";

@@ -1,6 +1,6 @@
 import { ROBOTS, parseRobotModel, type RobotModel } from "./bakery-robots.ts";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { assertNever, sha256Hex } from "@purin-labs/std";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import {
   parseOperationMargins,
   type OperationMargins,

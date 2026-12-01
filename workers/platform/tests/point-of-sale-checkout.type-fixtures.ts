@@ -1,7 +1,7 @@
 import type {
   CheckoutSource,
   PointOfSaleBuyer,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 const buyerContact = { kind: "email", emailDigest: "cd".repeat(32) } as const;
 

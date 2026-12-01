@@ -1,7 +1,7 @@
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
-import type { ChannelId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { errorMessage, isRecord, retryAfterMs } from "@purin-labs/std";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
+import type { ChannelId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { errorMessage, isRecord, retryAfterMs } from "@kiji-kinetics/std";
 
 const SLACK_THREAD_STATUS_TIMEOUT_MS = 2_000;
 

@@ -7,7 +7,7 @@ import { OrganisationDO } from "../src/actors/organisation";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   emptySqliteFixture,
   sqlStorage,
@@ -22,13 +22,13 @@ import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
 } from "./fixtures/organisation-placement";
-import { prepareInitialOrganisationPlacementInsert } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { prepareInitialOrganisationPlacementInsert } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   reserveActor,
   actorActivationRequest,
   activateActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { ORGANISATION_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { ORGANISATION_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 
 describe("OrganisationActor cutover quiescence", function organisationCutoverQuiescenceSuite() {
   it(

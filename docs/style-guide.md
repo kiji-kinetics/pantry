@@ -427,13 +427,34 @@ their visible labels collapse. Incomplete workspaces may show their setup checkl
 
 ### Today
 
-Today is the first page of a workspace. Its order is fixed: **Bake**, **Order**, **Pack
-and ship**, then **Problems**: the work of the day in the order of the day, then what went
-wrong. Each block is a `WorkList`: a row has a title, one note, one number at most and one
-action at most. A second number or a second action belongs on the page that the row opens.
+Today is the first page of a workspace. Its order is fixed: what needs the person, then
+how the shop does. **To do** is one `WorkList`; its rows come in the order **Approve**,
+**Bake**, **Order**, **Pack**, **Problem**, and each row starts with its kind. A row is one
+line: a title, one note, one number at most and one action at most. Work of one kind with
+no action on this page is one row with its number, so the list stays short. A second number or a second
+action belongs on the page that the row opens. A row with nothing to do is not in the
+list.
+
+**The board** below it is one `ChartCard` for each part of the business: Sales today, On
+the counter, Stock to watch, Money, What sold today, Busy hours. A card says its facts in one line of words above its
+chart, and a number in a card has the size of the text beside it: no large number. A new
+card needs a read that exists, runs only while the page is open and writes nothing.
+
 The attention items and the blockers come from the server-owned Home view, and the page
 never merges raw provider responses in the browser. A block whose read fails says so; it
 does not display invented zeroes.
+
+### Charts
+
+Charts are in `foundation/ui/charts.tsx`, drawn with [visx](https://visx.airbnb.tech/):
+`PaceChart`, `Ring`, `LevelBar`, `ShareBar`, `DayBars`, `MixChart` and `HeatGrid`, inside a
+`ChartCard`. Import
+them from `@kiji-kinetics/ui/charts`. A chart takes numbers that the page calculated; it
+reads nothing. The accent color is the value that the chart is about, green
+(`--pantry-chart-ok`, a matcha green that is lighter than the green of text) is "ahead" or
+"enough", red is "behind" or "out", and gray is the comparison. Colors come from the
+Portal tokens and mix in `oklab`. Add a new chart there, on visx; do not add a second
+chart library.
 
 ### Sign-in
 

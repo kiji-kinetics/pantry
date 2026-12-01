@@ -1,14 +1,27 @@
 import {
   ProductPhotosIndexProvider,
   type ProductPhotoIndex,
-} from "@purin-labs/ui/product-photos";
+} from "@kiji-kinetics/ui/product-photos";
 import React from "react";
 import {
   HomePage,
+  TodayBakeBoard,
   TodayBakes,
+  TodayBusyHours,
+  TodayCounter,
+  TodayInventory,
+  TodayMoney,
   TodayOrders,
+  TodayProductMix,
+  TodaySales,
+  TodaySalesRead,
   TodayStock,
-} from "@purin-labs/surface-portal/ui/page-code";
+  TodayStockCard,
+} from "@kiji-kinetics/surface-portal/ui/page-code";
+import { HOUR, startOfLocalDay } from "../demo/clock";
+import { salesTimeline } from "../demo/sales";
+import { costsOverview } from "./kitchen-preview-data";
+import { shopPhoto } from "./shop-photos";
 
 /*
  * Today with example data, for the Today preview and the frame preview.
@@ -18,6 +31,8 @@ import {
  *           for a review, two payments failed, and the commerce source is late
  *   shadow  as late, and the kitchen is in shadow mode
  *   hand    as late, in a shop with no robots: a person bakes each product
+ * Each scenario has the sales of today up to now and of the four weeks
+ * before, the costs of the Kitchen preview, and two payouts on their way.
  * The fetch answers each read of Today, and the one write: a started bake.
  */
 type TodayScenario = "quiet" | "late" | "shadow" | "hand";
@@ -224,6 +239,139 @@ function supply(
   };
 }
 
+/** Orders for each hour from 7:00, and the amounts that they cycle through. */
+const HOUR_ORDERS = [2, 6, 8, 7, 6, 10, 9, 7, 6, 5, 6, 4, 2];
+const AMOUNTS = [680, 1140, 760, 1520, 420, 980, 1900, 640];
+/** What the example shop sells, the best seller first. */
+const SOLD = [
+  "Houjicha financier",
+  "Maple financier",
+  "Caffè latte",
+  "Matcha financier",
+  "Pear pastry",
+  "Hazelnut financier",
+  "Pour over",
+  "Apple pastry",
+  "Houjicha latte",
+];
+
+type PreviewOrder = Readonly<{
+  at: number;
+  amountMinor: number;
+  online: boolean;
+  lines: readonly Readonly<{ title: string; quantity: number }>[];
+}>;
+
+/**
+ * The orders of the day that starts at `dayStart`, up to `until`. Today is
+ * slow in the morning and busy from noon, so the chart shows both colors. A
+ * weekend is quiet in the morning and busy at tea time.
+ */
+function dayOrders(dayStart: number, until: number): readonly PreviewOrder[] {
+  const today = dayStart === startOfLocalDay(Date.now());
+  const weekend = [0, 6].includes(new Date(dayStart).getDay());
+  const orders: PreviewOrder[] = [];
+  HOUR_ORDERS.forEach((base, index) => {
+    const hour = 7 + index;
+    const count = !weekend
+      ? base
+      : hour < 11
+        ? Math.ceil(base / 2)
+        : hour >= 14 && hour <= 16
+          ? base * 2
+          : base;
+    const scale = !today ? 1 : hour < 11 ? 0.78 : 1.32;
+    for (let order = 0; order < count; order += 1) {
+      const at = dayStart + (hour + (order + 0.5) / count) * HOUR;
+      if (at > until) return;
+      const amount = AMOUNTS[(hour * 7 + order * 3) % AMOUNTS.length] ?? 680;
+      // The first products come up most: a power of a cycle from 0 to 1.
+      const pick = (seed: number): string =>
+        SOLD[Math.floor(((seed % 10) / 10) ** 1.5 * SOLD.length)] ??
+        "Pour over";
+      orders.push({
+        at,
+        amountMinor: Math.round((amount * scale) / 10) * 10,
+        online: order % 4 === 0,
+        lines: [
+          { title: pick(hour * 3 + order * 7), quantity: 1 + (order % 3) },
+          ...(order % 2 === 0
+            ? [{ title: pick(hour + order * 5 + 4), quantity: 1 }]
+            : []),
+        ],
+      });
+    }
+  });
+  return orders;
+}
+
+function orderTimesResponse(dayStart: number, until: number): unknown {
+  return {
+    ok: true,
+    truncated: false,
+    orders: dayOrders(dayStart, until).map((order, index) => ({
+      orderId: `ord_${dayStart}_${index}`,
+      code: String(100 + index),
+      channel: order.online ? "online" : "counter",
+      amount: { amountMinor: order.amountMinor, currency: "JPY" },
+      placedAt: new Date(order.at).toISOString(),
+      expectedBy: null,
+      stage: "finished",
+      stageAt: null,
+      lines: order.lines.map((line) => ({ ...line, image: null })),
+    })),
+  };
+}
+
+/** The sales of each half hour from `from` to `to`, up to now. */
+function salesTimelineResponse(from: number, to: number): unknown {
+  const orders: PreviewOrder[] = [];
+  for (
+    let day = startOfLocalDay(from);
+    day < to;
+    day = startOfLocalDay(day + 36 * HOUR)
+  )
+    orders.push(...dayOrders(day, Date.now()));
+  return {
+    ok: true,
+    ...salesTimeline(
+      orders.filter((order) => order.at >= from && order.at < to),
+    ),
+  };
+}
+
+function payout(
+  provider: "stripe" | "square",
+  days: number,
+  amountMinor: number,
+): unknown {
+  const sentAt = new Date().toISOString();
+  return {
+    provider,
+    payoutId: `payout_${provider}`,
+    amount: { amountMinor, currency: "JPY" },
+    status: "on_its_way",
+    // The Canadian English date is the local day as `YYYY-MM-DD`.
+    arrivalDate: new Date(
+      startOfLocalDay(Date.now()) + days * 24 * HOUR,
+    ).toLocaleDateString("en-CA"),
+    sentAt,
+    sales: null,
+  };
+}
+
+function bankPayoutsResponse(): unknown {
+  return {
+    ok: true,
+    sources: [
+      { provider: "stripe", state: "read" },
+      { provider: "square", state: "read" },
+    ],
+    truncated: false,
+    payouts: [payout("stripe", 2, 212_400), payout("square", 4, 38_900)],
+  };
+}
+
 function inventoryResponse(): unknown {
   return {
     ok: true,
@@ -239,6 +387,24 @@ function inventoryResponse(): unknown {
         reorderPoint: "3",
         target: "5",
         status: state.scenario !== "quiet" ? "out" : "healthy",
+      }),
+      supply("sugar", "Cane sugar (kg)", {
+        available: "6",
+        reorderPoint: "4",
+        target: "10",
+        status: "healthy",
+      }),
+      supply("flour", "Cake flour (kg)", {
+        available: "12",
+        reorderPoint: "5",
+        target: "15",
+        status: "healthy",
+      }),
+      supply("eggs", "Eggs", {
+        available: "90",
+        reorderPoint: "40",
+        target: "120",
+        status: "healthy",
       }),
     ],
     untrackedProducts: [],
@@ -299,7 +465,7 @@ function bakeProposal(
     stockLocationId: "location_shop",
     stockAvailable,
     stockLevel,
-    proposedBy: "Purin Pantry",
+    proposedBy: "Kiji Pantry",
     proposedAt: BAKE_TIME,
     openedAt: BAKE_TIME,
     announcedAt: null,
@@ -345,6 +511,9 @@ function bakesResponse(): unknown {
         state.scenario !== "quiet" ? 4 : 30,
       ),
       bakeLevel("item_pineapple", "Pineapple financier", 24, 30),
+      bakeLevel("item_matcha", "Matcha financier", 24, 24),
+      bakeLevel("item_apple", "Apple cinnamon financier", 24, 26),
+      bakeLevel("item_pear", "Pear pastry", 12, 12),
       bakeLevel(
         "item_sesame",
         "Sesame financier",
@@ -416,22 +585,65 @@ async function previewFetch(
     return json({ ok: true });
   }
   if (url.endsWith("/commerce/inventory")) return json(inventoryResponse());
+  if (url.includes("/commerce/order-times")) {
+    const from = Number(
+      new URL(url, window.location.href).searchParams.get("from"),
+    );
+    return json(orderTimesResponse(from, Date.now()));
+  }
+  if (url.includes("/commerce/sales-timeline")) {
+    const query = new URL(url, window.location.href).searchParams;
+    return json(
+      salesTimelineResponse(Number(query.get("from")), Number(query.get("to"))),
+    );
+  }
+  if (url.endsWith("/commerce/costs")) return json(costsOverview());
+  if (url.includes("/commerce/bank-payouts"))
+    return json(bankPayoutsResponse());
   if (url.endsWith("/commerce/graph")) {
     const body = await requestBody(input, init);
-    // One query is the open orders; a list of queries is the problem counts.
-    return body.includes('"queries"')
-      ? json({
-          results: [count(state.scenario !== "quiet" ? "2" : "0"), count("0")],
-        })
+    // Today asks for the open orders and for the count of late shipments.
+    return body.includes('"kind":"aggregation"')
+      ? json(count("0"))
       : json(graphAnswer(openOrders(), []));
   }
+  if (url.includes("/commerce/failed-payments"))
+    return json(failedPaymentsResponse());
   return json({ ok: false, error: "not_in_preview" }, 404);
 }
 
-/** The pages that the rows of Today open. */
-type TodayPage = "bakes" | "suppliers" | "products" | "orders";
+/** The declined attempts of today, as the Payments page reads them. */
+function failedPaymentsResponse(): unknown {
+  const declined = (paymentAttemptId: string, title: string): unknown => ({
+    paymentAttemptId,
+    follows: null,
+    channel: "online",
+    amount: { amountMinor: 1520, currency: "JPY" },
+    at: OBSERVED_AT,
+    state: "declined",
+    method: "card",
+    reasonCode: "insufficient_funds",
+    orderCode: null,
+    lines: [{ title, quantity: 2 }],
+  });
+  return {
+    ok: true,
+    truncated: false,
+    steps:
+      state.scenario !== "quiet"
+        ? [
+            declined("attempt_1", "Matcha financier"),
+            declined("attempt_2", "Maple financier"),
+          ]
+        : [],
+  };
+}
 
-/** The Today page with its three area blocks, as `pages.tsx` mounts it. */
+/** The pages that the rows of Today open. */
+type TodayPage =
+  "bakes" | "suppliers" | "products" | "orders" | "inventory" | "costs";
+
+/** The Today page with the blocks of the areas, as `pages.tsx` mounts it. */
 export function TodayPreviewPage(props: {
   readonly organisationHandle: string;
   readonly workspaceHandle: string;
@@ -448,17 +660,20 @@ export function TodayPreviewPage(props: {
         workspaceHandle={props.workspaceHandle}
         operationsOnPage={true}
         blocks={{
-          bake: (
+          frame: (content) => (
             <ProductPhotosIndexProvider value={PREVIEW_PHOTOS}>
-              <TodayBakes
-                organisationId={organisationId}
-                bakesHref={pageHref("bakes")}
-              />
+              <TodayBakeBoard organisationId={organisationId}>
+                <TodayInventory organisationId={organisationId}>
+                  <TodaySalesRead organisationId={organisationId}>
+                    {content}
+                  </TodaySalesRead>
+                </TodayInventory>
+              </TodayBakeBoard>
             </ProductPhotosIndexProvider>
           ),
+          bake: <TodayBakes bakesHref={pageHref("bakes")} />,
           order: (
             <TodayStock
-              organisationId={organisationId}
               purchasingHref={pageHref("suppliers")}
               productsHref={pageHref("products")}
             />
@@ -470,26 +685,36 @@ export function TodayPreviewPage(props: {
               orderHref={(orderId) => `${pageHref("orders")}/${orderId}`}
             />
           ),
+          sales: <TodaySales />,
+          mix: <TodayProductMix organisationId={organisationId} />,
+          hours: <TodayBusyHours />,
+          counter: <TodayCounter bakesHref={pageHref("bakes")} />,
+          stock: <TodayStockCard stockHref={pageHref("inventory")} />,
+          money: (
+            <TodayMoney
+              organisationId={organisationId}
+              costsHref={pageHref("costs")}
+            />
+          ),
         }}
       />
     </React.Suspense>
   );
 }
 
-function previewPhoto(name: string): string {
-  return new URL(
-    `../../../storefront/public/products/patisserie/${name}-320.webp`,
-    import.meta.url,
-  ).href;
-}
-
 /** Shop photos for some of the preview's bakes; the others have none. */
 const PREVIEW_PHOTOS: ProductPhotoIndex = {
   byProduct: new Map(),
   byInventoryItem: new Map([
-    ["item_oolong", previewPhoto("financier_houjicha")],
-    ["item_pineapple", previewPhoto("financier_maple")],
-    ["item_financier", previewPhoto("financier_hazelnut")],
-    ["item_canele", previewPhoto("pastry_pear")],
+    ["item_brown_butter", shopPhoto("financier_hazelnut")],
+    ["item_oolong", shopPhoto("financier_houjicha")],
+    ["item_pineapple", shopPhoto("financier_maple")],
+    ["item_sesame", shopPhoto("financier_black_sesame")],
+    ["item_matcha", shopPhoto("financier_matcha")],
+    ["item_apple", shopPhoto("financier_apple_cinnamon")],
+    ["item_pear", shopPhoto("pastry_pear")],
+    ["item_financier", shopPhoto("financier_hazelnut")],
+    ["item_canele", shopPhoto("pastry_pear")],
   ]),
+  byName: new Map(),
 };

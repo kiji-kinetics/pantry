@@ -1,18 +1,18 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
-import { readAgentOperations } from "@purin-labs/agent/data/agent-operations";
+import { readAgentOperations } from "@kiji-kinetics/agent/data/agent-operations";
 import {
   createOperatorConfigurationDraft,
   readPendingOperatorDraft,
-} from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
-import { renderConfigurationPreview } from "@purin-labs/surface-slack/server/configuration-presentation";
+} from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
+import { renderConfigurationPreview } from "@kiji-kinetics/surface-slack/server/configuration-presentation";
 import {
   resolveSlackConfigurationReply,
   type SlackOperatorIdentity,
-} from "@purin-labs/surface-slack/server/configuration-reply";
+} from "@kiji-kinetics/surface-slack/server/configuration-reply";
 import {
   createAgentOperationsDatabase,
   proposalFixtureAuthority,
@@ -214,7 +214,7 @@ function resolve(
 ) {
   return resolveSlackConfigurationReply({
     db,
-    env: { DB: db, PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({ databaseBinding: "DB", kind: "affinity", placementCellId: "test", locationHint: "wnam" }) } as unknown as import("@purin-labs/kernel/env").Env,
+    env: { DB: db, PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({ databaseBinding: "DB", kind: "affinity", placementCellId: "test", locationHint: "wnam" }) } as unknown as import("@kiji-kinetics/kernel/env").Env,
     organisationId: ORGANISATION,
     caseId: CASE,
     operator,

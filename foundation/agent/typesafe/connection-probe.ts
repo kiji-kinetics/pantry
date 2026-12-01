@@ -1,6 +1,6 @@
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { postSystemOne, type JevError } from "./system-one-client";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 const PROBE_MODEL = "jev-1.13.0";
 const PROBE_BODY = JSON.stringify({

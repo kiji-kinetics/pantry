@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/menu-board-crdt",
+  "name": "@kiji-kinetics/menu-board-crdt",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,9 +13,9 @@
     "check:types": "tsrs --noEmit"
   },
   "dependencies": {
-    "@purin-labs/collaboration": "workspace:*",
-    "@purin-labs/menu-draft-crdt": "workspace:*",
-    "@purin-labs/std": "workspace:*",
+    "@kiji-kinetics/collaboration": "workspace:*",
+    "@kiji-kinetics/menu-draft-crdt": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
     "yjs": "13.6.32"
   },
   "devDependencies": {

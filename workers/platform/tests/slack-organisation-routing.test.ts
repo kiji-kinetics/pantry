@@ -1,9 +1,9 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { describe, expect, it } from "vitest";
 
-import { createOrganisationInstall } from "@purin-labs/tenancy/data/organisation";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/domain";
+import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
 import {
   parseCaseId,
   parseChannelId,
@@ -21,14 +21,14 @@ import {
   type SlackOrganisationConnectionId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import { parseSlackUserId } from "@purin-labs/surface-slack/server/events";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import { parseSlackUserId } from "@kiji-kinetics/surface-slack/server/events";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import {
   resolveOrClaimSlackThreadRoute,
   selectSlackDmOrganisation,
-} from "@purin-labs/surface-slack/server/organisation-routing";
+} from "@kiji-kinetics/surface-slack/server/organisation-routing";
 import {
   configureSlackChannelDefault,
   userMayDisconnectSlackInstallation,
@@ -36,7 +36,7 @@ import {
   createSlackOrganisationConnection,
   disconnectSlackInstallation,
   listSlackOrganisationRouting,
-} from "@purin-labs/authority/slack/installation-store";
+} from "@kiji-kinetics/authority/slack/installation-store";
 import { createMigratedDatabase } from "./sqlite-d1";
 import "./provide-organisation-lifecycle-parts";
 

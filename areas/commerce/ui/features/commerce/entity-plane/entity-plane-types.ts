@@ -1,6 +1,6 @@
 import React from "react";
-import type { ProductDescriptionActionTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/description-draft/action";
-import type { OfferPriceAllowanceInteraction } from "@purin-labs/area-commerce-contract/ui/features/commerce/price-allowance-transport";
+import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
+import type { OfferPriceAllowanceInteraction } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/price-allowance-transport";
 import type {
   AttributeDefinitionId,
   CommerceEntity,
@@ -10,7 +10,7 @@ import type {
   CommerceSnapshotRevision,
   CommerceViewPresentation,
   SourceProvenance,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommercePublishedCollectionModel } from "./models";
 import type {
   CommerceGraphFetch,
@@ -18,12 +18,12 @@ import type {
   CommercePresenceTransport,
   CommerceCollectionSelection,
   CommercePublishedResourceMetadata,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import type { CommerceListEntryPatchApprovalAction } from "@purin-labs/commerce-control-api/portal/entity-plane";
-import type { CommerceOperationsTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
-import type { CommerceActionRecord } from "@purin-labs/commerce-control-api/portal/commerce-actions";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type { CommerceListEntryPatchApprovalAction } from "@kiji-kinetics/commerce-control-api/portal/entity-plane";
+import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
+import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import type { CommerceActivityRouteState } from "./activity-panel";
-import type { PermissionRequired } from "@purin-labs/control-api";
+import type { PermissionRequired } from "@kiji-kinetics/control-api";
 import type { CommerceGraphPage } from "./route";
 
 export type CommerceEntityPlaneRouteProps = Readonly<{

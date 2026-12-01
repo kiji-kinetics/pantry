@@ -9,13 +9,14 @@ import {
   type CommerceOrderMarketV1,
 } from "./api-markets.ts";
 import type { OrderLineInventory } from "../commerce-domain.ts";
+import { commercePaymentMethodSchema } from "./payment-bindings.ts";
 import {
   NonNegativeInteger,
   PositiveInteger,
   SafeInteger,
   recordParser,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import {
   wireBuyerSchema,
   wireInventoryLotExpirySchema,
@@ -233,9 +234,7 @@ const commerceOrderOriginV1Schema = Type.Union([
     externalReference: text,
   }),
 ]);
-export type CommerceOrderOriginV1 = Static<
-  typeof commerceOrderOriginV1Schema
->;
+export type CommerceOrderOriginV1 = Static<typeof commerceOrderOriginV1Schema>;
 
 /** `parseOrderLineSource`. */
 const commerceOrderLineSourceV1Schema = Type.Union([
@@ -316,9 +315,7 @@ const commerceOrderTotalsV1Schema = ReadonlyOpenObject({
   /** The listed prices include the tax, so the total does not add it. */
   taxIncluded: Type.Optional(Type.Literal(true)),
 });
-export type CommerceOrderTotalsV1 = Static<
-  typeof commerceOrderTotalsV1Schema
->;
+export type CommerceOrderTotalsV1 = Static<typeof commerceOrderTotalsV1Schema>;
 
 /** `parseOrderLifecycle`. */
 const commerceOrderLifecycleV1Schema = Type.Union([
@@ -431,6 +428,12 @@ export const commercePaymentV1Schema = ReadonlyOpenObject({
   amount: wireMoneySchema,
   lifecycle: commercePaymentLifecycleV1Schema,
   occurredAt: utcTimestampSchema,
+  /**
+   * The online method that the buyer paid with (Plan 98): `card`, `konbini`,
+   * `paypay`, …. A payment that no online checkout took (cash, an invoice, a
+   * gift card, a card reader) and a payment placed before Plan 98 have none.
+   */
+  method: Type.Optional(commercePaymentMethodSchema),
 });
 export type CommercePaymentV1 = Static<typeof commercePaymentV1Schema>;
 
@@ -502,8 +505,10 @@ export type CommerceOnPremiseFulfillmentLifecycleV1 =
   CommerceLocalDeliveryFulfillmentLifecycleV1;
 
 /** `parseImmediateHandoffFulfillmentLifecycle`. */
-const commerceImmediateHandoffFulfillmentLifecycleV1Schema =
-  Type.Union([...requestedFulfillmentStates, completedFulfillmentState]);
+const commerceImmediateHandoffFulfillmentLifecycleV1Schema = Type.Union([
+  ...requestedFulfillmentStates,
+  completedFulfillmentState,
+]);
 export type CommerceImmediateHandoffFulfillmentLifecycleV1 = Static<
   typeof commerceImmediateHandoffFulfillmentLifecycleV1Schema
 >;
@@ -566,9 +571,7 @@ export const commerceFulfillmentV1Schema = Type.Union([
     }),
   ]),
 ]);
-export type CommerceFulfillmentV1 = Static<
-  typeof commerceFulfillmentV1Schema
->;
+export type CommerceFulfillmentV1 = Static<typeof commerceFulfillmentV1Schema>;
 
 /** `parseTrackingEventKind`. */
 const commerceTrackingEventKindV1Schema = Type.Union([
@@ -642,9 +645,7 @@ const commerceResourcesV1Schema = ReadonlyOpenObject({
   fulfillments: ImmutableArray(commerceFulfillmentV1Schema, { default: [] }),
   shipments: ImmutableArray(commerceShipmentV1Schema, { default: [] }),
 });
-export type CommerceResourcesV1 = Static<
-  typeof commerceResourcesV1Schema
->;
+export type CommerceResourcesV1 = Static<typeof commerceResourcesV1Schema>;
 
 /** `parseMerchantSnapshot`. */
 export const commerceMerchantSnapshotV1Schema = ReadonlyOpenObject({

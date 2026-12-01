@@ -1,14 +1,14 @@
-import type { Env } from "@purin-labs/kernel/env";
-import { jwtClaims } from "@purin-labs/kernel/lenient-base64";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import type { GmailAuthorizationProduct } from "@purin-labs/connections/mail/gmail-authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { jwtClaims } from "@kiji-kinetics/kernel/lenient-base64";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { GmailAuthorizationProduct } from "@kiji-kinetics/connections/mail/gmail-authorization";
 import {
   storeVaultSecret,
   type VaultHandle,
   type VaultOAuthTokens,
-} from "@purin-labs/authority/credential-vault/index";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { isRecord } from "@kiji-kinetics/std";
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_ISSUERS = new Set([

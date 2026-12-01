@@ -1,6 +1,6 @@
 import React from "react";
-import { commercePickupCode } from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
+import { commercePickupCode } from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { StorefrontApp } from "./storefront.tsx";
 import { readOrderReceipt, readOrderStatusUrl } from "./checkout-recovery.ts";
 import type { StorefrontState } from "./storefront-types.ts";

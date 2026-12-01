@@ -19,7 +19,7 @@ import {
   type CommerceGiftCardBalanceV1,
   type CommerceMutationResultV1,
   type CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import { FakeStripe } from "./fake-stripe.ts";

@@ -8,7 +8,7 @@ import {
   SafeInteger,
   StrictObject,
   recordParser,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { checkoutProfileReferenceSchema } from "./checkout-profile.ts";
 import {
   hasUniqueValues,
@@ -43,15 +43,20 @@ import {
 import { moneySchema } from "./money.ts";
 import {
   checkoutPaymentProviderBindingSchema,
+  commercePaymentMethodSchema,
   inPersonPaymentMethodSchema,
 } from "./payment-bindings.ts";
 export {
+  COMMERCE_PAYMENT_METHODS,
+  commercePaymentMethodSchema,
   inPersonPaymentBindingSchema,
   inPersonPaymentMethodSchema,
   inPersonTerminalTransportSchema,
   onlinePaymentBindingSchema,
   paymentProviderAccountBindingSchema,
   type CheckoutPaymentProviderBinding,
+  type CommerceKonbiniStoreV1,
+  type CommercePaymentMethodV1,
   type GmoSteraTransport,
   type InPersonPaymentBinding,
   type InPersonPaymentMethod,
@@ -62,9 +67,7 @@ export {
   type SquareTerminalTransport,
 } from "./payment-bindings.ts";
 import { preparationTicketLifecycleSchema } from "./preparation-ticket-lifecycle.ts";
-export {
-  type PreparationTicketLifecycle,
-} from "./preparation-ticket-lifecycle.ts";
+export { type PreparationTicketLifecycle } from "./preparation-ticket-lifecycle.ts";
 import {
   commerceTimestampSchema,
   sourceProvenanceSchema,
@@ -1010,27 +1013,27 @@ export type ShippingFulfillmentBinding = Static<
 
 // The states that the fulfillment lifecycles share.
 const fulfillmentRequestedState = OpenObject({
-    state: Type.Literal("requested"),
-    requestedAt: commerceTimestampSchema,
-  });
+  state: Type.Literal("requested"),
+  requestedAt: commerceTimestampSchema,
+});
 const fulfillmentPreparingState = OpenObject({
-    state: Type.Literal("preparing"),
-    startedAt: commerceTimestampSchema,
-  });
+  state: Type.Literal("preparing"),
+  startedAt: commerceTimestampSchema,
+});
 const fulfillmentBlockedState = OpenObject({
-    state: Type.Literal("blocked"),
-    blockedAt: commerceTimestampSchema,
-    reason: Type.String(),
-  });
+  state: Type.Literal("blocked"),
+  blockedAt: commerceTimestampSchema,
+  reason: Type.String(),
+});
 const fulfillmentCompletedState = OpenObject({
-    state: Type.Literal("completed"),
-    completedAt: commerceTimestampSchema,
-  });
+  state: Type.Literal("completed"),
+  completedAt: commerceTimestampSchema,
+});
 const fulfillmentCancelledState = OpenObject({
-    state: Type.Literal("cancelled"),
-    cancelledAt: commerceTimestampSchema,
-    reason: Type.String(),
-  });
+  state: Type.Literal("cancelled"),
+  cancelledAt: commerceTimestampSchema,
+  reason: Type.String(),
+});
 
 const shippingFulfillmentLifecycleSchema = Type.Union([
   fulfillmentRequestedState,
@@ -1266,7 +1269,13 @@ const menuValiditySchema = Type.Union([
       OpenObject({
         days: Type.Array(
           Type.Union([
-            Type.Literal("mon"), Type.Literal("tue"), Type.Literal("wed"), Type.Literal("thu"), Type.Literal("fri"), Type.Literal("sat"), Type.Literal("sun"),
+            Type.Literal("mon"),
+            Type.Literal("tue"),
+            Type.Literal("wed"),
+            Type.Literal("thu"),
+            Type.Literal("fri"),
+            Type.Literal("sat"),
+            Type.Literal("sun"),
           ]),
         ),
         startsAt: Type.String(),
@@ -2029,10 +2038,23 @@ const checkoutPaymentBindingSchema = StrictObject({
   paymentBinding: checkoutPaymentProviderBindingSchema,
   providerRequestId: recordTextSchema,
   idempotencyKey: recordTextSchema,
+  /**
+   * The online method that the buyer chose (Plan 98). An attempt from before
+   * it, and every counter attempt, has none: a card.
+   */
+  method: Type.Optional(commercePaymentMethodSchema),
 });
 export type CheckoutPaymentBinding = Static<
   typeof checkoutPaymentBindingSchema
 >;
+
+/** The times of a payment that is due and that its provider keeps open. */
+const dueTimes = {
+  /** Since when the payment is due. */
+  dueSince: Type.Optional(utcTimestampSchema),
+  /** When the provider was first asked to end it, and did not. */
+  endAskedAt: Type.Optional(utcTimestampSchema),
+};
 
 const checkoutPaymentAttemptLifecycleSchema = Type.Union([
   OpenObject({
@@ -2043,6 +2065,7 @@ const checkoutPaymentAttemptLifecycleSchema = Type.Union([
     state: Type.Literal("processing"),
     reasonCode: recordTextSchema,
     reconcileAfter: utcTimestampSchema,
+    ...dueTimes,
   }),
   OpenObject({
     state: Type.Literal("captured"),
@@ -2061,6 +2084,7 @@ const checkoutPaymentAttemptLifecycleSchema = Type.Union([
     state: Type.Literal("indeterminate"),
     reasonCode: recordTextSchema,
     reconcileAfter: utcTimestampSchema,
+    ...dueTimes,
   }),
 ]);
 export type CheckoutPaymentAttemptLifecycle = Static<

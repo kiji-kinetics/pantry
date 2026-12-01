@@ -1,32 +1,32 @@
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   hashOpaqueSecret,
   resolveUser,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   hashPortalSubject,
   newControlMutationIdentity,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { archiveOrganisation } from "@purin-labs/tenancy/data/organisation-lifecycle";
-import { publishOrganisationDirectoryRow } from "@purin-labs/tenancy/data/shared-rows/organisation-row";
-import { publishStoppedInitialPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { hasActiveOrganisationOnboarding } from "@purin-labs/tenancy/data/organisation-onboarding-row";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { archiveOrganisation } from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
+import { publishOrganisationDirectoryRow } from "@kiji-kinetics/tenancy/data/shared-rows/organisation-row";
+import { publishStoppedInitialPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { hasActiveOrganisationOnboarding } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { reconcileInterruptedProviderCredentialCutovers } from "@purin-labs/area-integrations-contract/server/credential-cutover";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { reconcileInterruptedProviderCredentialCutovers } from "@kiji-kinetics/area-integrations-contract/server/credential-cutover";
 import {
   holdOrganisationPolicyDistribution,
   reconcileOrganisationPolicyPublication,
-} from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy-snapshot";
 import {
   listOnboardingReconciliationOrganisationIds,
   reconcileOrganisationOnboarding,

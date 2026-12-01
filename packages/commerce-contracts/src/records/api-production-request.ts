@@ -2,7 +2,7 @@
 // declared by hand in src/production-request.ts. Generated once from the client
 // types; the type fixtures in the client prove them equal.
 import { Type, type Static } from "typebox";
-import { OpenObject, SafeInteger } from "@purin-labs/contract-schema";
+import { OpenObject, SafeInteger } from "@kiji-kinetics/contract-schema";
 import { quantitySchema } from "./commerce-records.ts";
 
 const productionRequestFieldsSchema = OpenObject({

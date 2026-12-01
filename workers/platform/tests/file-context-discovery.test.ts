@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { discoverFileResources } from "@purin-labs/agent/context/files/index";
+import { discoverFileResources } from "@kiji-kinetics/agent/context/files/index";
 
 describe("file resource discovery", () => {
   it("lists one bounded Dropbox folder page and filters its entries", async () => {

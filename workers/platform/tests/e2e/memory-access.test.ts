@@ -4,11 +4,11 @@ import {
   newProjectId,
   type MemoryCommand,
   type MemoryContent,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   parseEntityRef,
   SUPPLIER_ENTITY_TYPE_ID,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   brainSummary,
   caseEntry,

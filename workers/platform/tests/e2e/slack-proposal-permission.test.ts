@@ -2,10 +2,10 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { network } from "./network";
 import {
   allowAsPortal,
@@ -229,7 +229,7 @@ async function proposalPermissionJourney({ task }: TestContext): Promise<void> {
         capabilityId: "commerce.action.propose",
         granted: false,
         description: expect.stringContaining(
-          "Purin Pantry makes no change until an owner or admin approves it",
+          "Kiji Pantry makes no change until an owner or admin approves it",
         ),
         grant: {
           subjectLabel: "Owners",

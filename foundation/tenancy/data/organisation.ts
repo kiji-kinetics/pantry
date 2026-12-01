@@ -7,8 +7,8 @@ import type {
   GlobalDatabase,
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { InstallModel, SurfaceKind } from "@purin-labs/contracts";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { InstallModel, SurfaceKind } from "@kiji-kinetics/contracts";
 
 import {
   newIntegrationAccountId,
@@ -21,18 +21,18 @@ import {
   type WorkspaceId,
   parseVaultHandle,
   type VaultHandle,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   newUserId,
   parseUserId,
   type UserId,
-} from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/control-api/ids";
 import {
   parseOrganisationPlacement,
   type InitialOrganisationPlacement,
   type OrganisationPlacement,
 } from "../placement";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   organisationLifecycleParts,
   type OrganisationCreationParts,
@@ -42,7 +42,7 @@ import {
   prepareInitialOrganisationPlacementInsert,
 } from "./shared-rows/placement-row";
 import type { OrganisationQuerySource } from "./query-source";
-import { assertNever, isString } from "@purin-labs/std";
+import { assertNever, isString } from "@kiji-kinetics/std";
 import { resolveActiveOrganisationPlacementRecord } from "./organisation-placement";
 import {
   liveOrganisationGuard,
@@ -654,7 +654,7 @@ async function ensureSystemUserId(
     .prepare(
       `INSERT INTO app_user
     (user_id, issuer, subject, email, display_name, email_verified, created_at, last_authenticated_at)
-    VALUES (?, 'urn:pantry:system', ?, ?, 'Purin Pantry system', 0, ?, ?)
+    VALUES (?, 'urn:pantry:system', ?, ?, 'Kiji Pantry system', 0, ?, ?)
     ON CONFLICT (issuer, subject) DO UPDATE SET last_authenticated_at = excluded.last_authenticated_at
     RETURNING user_id AS userId`,
     )

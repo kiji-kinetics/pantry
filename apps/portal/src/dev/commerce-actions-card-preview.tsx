@@ -1,12 +1,18 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { configurationDraftInserts } from "@purin-labs/surface-portal/ui/features/chat/configuration-draft-cards";
-import type { ConfigurationDraftView } from "@purin-labs/control-api/portal/configuration-drafts";
-import { commerceActionTitle } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
-import { OrderRefundDetails } from "@purin-labs/area-commerce/ui/features/governed-actions/order-refund-details";
-import { StockOperationCard } from "@purin-labs/area-commerce/ui/features/governed-actions/stock-operation-details";
-import type { StockOperationView } from "@purin-labs/control-api/portal/stock-operation";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { configurationDraftInserts } from "@kiji-kinetics/surface-portal/ui/features/chat/configuration-draft-cards";
+import type { ConfigurationDraftView } from "@kiji-kinetics/control-api/portal/configuration-drafts";
+import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
+import { OrderRefundDetails } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/order-refund-details";
+import { StockOperationCard } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/stock-operation-details";
+import {
+  SiteOriginsDetails,
+  WebhookChangeDetails,
+} from "@kiji-kinetics/area-commerce/ui/features/governed-actions/engine-setting-details";
+import type { SiteOriginsChangeDetails } from "@kiji-kinetics/control-api/portal/site-origins-change";
+import type { WebhookChangeDetails as WebhookChange } from "@kiji-kinetics/control-api/portal/webhook-change";
+import type { StockOperationView } from "@kiji-kinetics/control-api/portal/stock-operation";
 
 // The refund and stock approval cards and the chat's setup card, with sample
 // facts. The server's records run in tests/e2e/pi-commerce-actions.test.ts and
@@ -46,6 +52,47 @@ const stockCards: readonly (readonly [string, string, StockOperationView])[] = [
       purchaseRequestEntryId: null,
       receivedAt: null,
     },
+  ],
+];
+
+const ADDRESS = "https://hooks.shop.example/kiji";
+
+/** The webhook and site cards (Plan 98), as `pi-webhooks.test.ts` proposes them. */
+const newSecret: WebhookChange = {
+  kind: "change_webhook_subscription",
+  change: {
+    operation: "rotate_secret",
+    subscriptionId: "webhook_preview",
+    expectedRevision: 1,
+    url: ADDRESS,
+    topics: ["order.*", "refund.succeeded"],
+    keepPreviousSecretHours: 2,
+  },
+};
+const newSites: SiteOriginsChangeDetails = {
+  kind: "change_storefront_site_origins",
+  storefrontId: "storefront_cafe",
+  expectedRevision: 1,
+  before: ["https://old.shop.example"],
+  after: ["https://shop.example", "https://www.shop.example"],
+};
+const approvalCards: readonly (readonly [string, React.ReactNode])[] = [
+  ...stockCards.map(
+    ([verb, reason, operation]) =>
+      [
+        verb,
+        <StockOperationCard
+          details={{ kind: "stock_operation", reason, operation }}
+        />,
+      ] as const,
+  ),
+  [
+    "commerce.webhook.rotate_secret",
+    <WebhookChangeDetails details={newSecret} />,
+  ],
+  [
+    "commerce.storefront.change_site_origins",
+    <SiteOriginsDetails details={newSites} />,
   ],
 ];
 
@@ -101,10 +148,11 @@ createRoot(root).render(
           ],
           taxes: [],
           shippingMinor: 0,
+          providerRefundReference: null,
         }}
       />
     </section>
-    {stockCards.map(([verb, reason, operation]) => (
+    {approvalCards.map(([verb, details]) => (
       <section
         className="portal-band commerce-action-status"
         key={verb}
@@ -118,9 +166,7 @@ createRoot(root).render(
             Waiting for approval
           </span>
         </div>
-        <StockOperationCard
-          details={{ kind: "stock_operation", reason, operation }}
-        />
+        {details}
       </section>
     ))}
     <div style={{ marginTop: 24 }}>

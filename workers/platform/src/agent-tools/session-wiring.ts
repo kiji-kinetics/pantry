@@ -1,46 +1,46 @@
-import type { SessionOwnToolServices } from "@purin-labs/tool-handlers/actors/session/own-tool-services";
-import type { SessionToolWiring } from "@purin-labs/agent/actors/session/tool-wiring";
+import type { SessionOwnToolServices } from "@kiji-kinetics/tool-handlers/actors/session/own-tool-services";
+import type { SessionToolWiring } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import {
   presentConfigurationCommand,
   previewCode,
-} from "@purin-labs/surface-slack/server/configuration-presentation";
-import { KITCHEN_PAGE_EFFECTS } from "@purin-labs/area-kitchen/server/agent-tools/bakery/page-effects";
-import { channelToolServices } from "@purin-labs/area-inbox/server/agent-tools/channels/turn-services";
+} from "@kiji-kinetics/surface-slack/server/configuration-presentation";
+import { KITCHEN_PAGE_EFFECTS } from "@kiji-kinetics/area-kitchen/server/agent-tools/bakery/page-effects";
+import { channelToolServices } from "@kiji-kinetics/area-inbox/server/agent-tools/channels/turn-services";
 import {
   bindAllowanceReference,
   commerceToolServices,
-} from "@purin-labs/area-commerce/server/agent-tools/commerce/turn-services";
-import { deviceToolServices } from "@purin-labs/area-devices/server/agent-tools/devices/turn-services";
-import { createMenuBoardDraftPreview } from "@purin-labs/area-cafe/server/agent-tools/drafts/board-draft-preview";
-import { menuToolServices } from "@purin-labs/area-cafe/server/agent-tools/drafts/turn-services";
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/turn-services";
+import { deviceToolServices } from "@kiji-kinetics/area-devices/server/agent-tools/devices/turn-services";
+import { createMenuBoardDraftPreview } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/board-draft-preview";
+import { menuToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/turn-services";
 import {
   customConnectorTurnTools,
   integrationToolServices,
-} from "@purin-labs/area-integrations/server/agent-tools/integrations/turn-services";
-import { jevToolServices } from "@purin-labs/area-integrations/server/agent-tools/jev/turn-services";
+} from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/turn-services";
+import { jevToolServices } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/turn-services";
 import {
   kitchenToolServices,
   pageViewCommandExecutor,
-} from "@purin-labs/area-kitchen/server/agent-tools/kitchen/turn-services";
-import { stageConfigurationDraft } from "@purin-labs/area-organisation/server/agent-tools/organisation/configuration-draft";
-import { organisationToolServices } from "@purin-labs/area-organisation/server/agent-tools/organisation/turn-services";
+} from "@kiji-kinetics/area-kitchen/server/agent-tools/kitchen/turn-services";
+import { stageConfigurationDraft } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/configuration-draft";
+import { organisationToolServices } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/turn-services";
 import { TOOL_REGISTRY, type ToolServices } from "./registry";
-import { slackThreadSideCase } from "@purin-labs/surface-slack/server/side-cases";
-import { sessionConversation } from "@purin-labs/conversation/chat/session-conversation";
-import { proposeSlackSideCaseForHarness } from "@purin-labs/surface-slack/server/agent-tools/slack/side-case-proposal";
-import { proposeMemoryFromInstruction } from "@purin-labs/area-brain/server/memory/access";
-import { slackToolServices } from "@purin-labs/surface-slack/server/agent-tools/slack/turn-services";
-import { sessionOwnToolServices } from "@purin-labs/tool-handlers/actors/session/own-tool-services";
+import { slackThreadSideCase } from "@kiji-kinetics/surface-slack/server/side-cases";
+import { sessionConversation } from "@kiji-kinetics/conversation/chat/session-conversation";
+import { proposeSlackSideCaseForHarness } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/side-case-proposal";
+import { proposeMemoryFromInstruction } from "@kiji-kinetics/area-brain/server/memory/access";
+import { slackToolServices } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/turn-services";
+import { sessionOwnToolServices } from "@kiji-kinetics/tool-handlers/actors/session/own-tool-services";
 import {
   requestPermissionForHarness,
   turnMayRequestPermission,
-} from "@purin-labs/tool-handlers/actors/harness-follow-up";
+} from "@kiji-kinetics/tool-handlers/actors/harness-follow-up";
 import {
   settleToolEffect,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import { readPendingDecisionsForEmbeddedHarness } from "@purin-labs/tool-handlers/agent-tools/pending-decisions";
-import { withToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import { readPendingDecisionsForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/pending-decisions";
+import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { pendingDecisionSources } from "../control/pending-decision-parts";
 
 /**

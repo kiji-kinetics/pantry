@@ -1,8 +1,8 @@
-import type { AgentSessionLifecycle, SessionCommand } from "@purin-labs/contracts";
+import type { AgentSessionLifecycle, SessionCommand } from "@kiji-kinetics/contracts";
 import { validateCanonicalSessionAdvance } from "../../actor-wasm";
 import { readCanonicalSessionProjection } from "../agent-session-canonical";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   CancellationResolvedSessionCommit,
   CancellationResolvedTransition,

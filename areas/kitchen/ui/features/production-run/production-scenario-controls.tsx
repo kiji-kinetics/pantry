@@ -1,7 +1,10 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
-import type { HostRequest, HostView } from "@purin-labs/production-simulation";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
+import type {
+  HostRequest,
+  HostView,
+} from "@kiji-kinetics/production-simulation";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import { seconds } from "./oven-logistics";
 
 export type ReviewedScenarioControl = Variant<

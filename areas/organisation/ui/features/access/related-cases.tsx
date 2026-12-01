@@ -3,8 +3,8 @@ import type {
   CaseContextCollectionMetadataView,
   CaseContextCollectionRelationshipDecision,
   CaseContextCollectionRelationshipView,
-} from "@purin-labs/control-api";
-import type { AccessControlOption, AccessRouteTransport } from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/control-api";
+import type { AccessControlOption, AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { CaseSelect } from "./case-select";
 
 type Props = Readonly<{

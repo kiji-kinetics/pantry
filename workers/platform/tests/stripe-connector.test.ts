@@ -5,13 +5,13 @@ import { describe, expect, it } from "vitest";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseStripeConnectAccountId,
   parseStripeCueEvent,
   registerStripeWebhook,
-} from "@purin-labs/area-commerce/server/stripe/connector";
-import { verifyStripeWebhookSignature } from "@purin-labs/area-commerce-contract/server/stripe-webhook-signature";
+} from "@kiji-kinetics/area-commerce/server/stripe/connector";
+import { verifyStripeWebhookSignature } from "@kiji-kinetics/area-commerce-contract/server/stripe-webhook-signature";
 
 type CapturedStripeRequest = {
   url: string;

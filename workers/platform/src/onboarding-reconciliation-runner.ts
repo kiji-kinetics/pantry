@@ -1,8 +1,8 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { reconcileHeldOutputRequests } from "@purin-labs/surface-slack/server/held-output-release";
-import { reconcileHeldPermissionDecisions } from "@purin-labs/surface-slack/server/permission-request-release";
-import { deleteEndedControlSessions } from "@purin-labs/tenancy/data/control-plane";
-import { deleteEndedGoogleOidcStates } from "@purin-labs/control/worker/oidc";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { reconcileHeldOutputRequests } from "@kiji-kinetics/surface-slack/server/held-output-release";
+import { reconcileHeldPermissionDecisions } from "@kiji-kinetics/surface-slack/server/permission-request-release";
+import { deleteEndedControlSessions } from "@kiji-kinetics/tenancy/data/control-plane";
+import { deleteEndedGoogleOidcStates } from "@kiji-kinetics/control/worker/oidc";
 import {
   publishOnboardingPolicy,
   reconcileCredentialCutovers,
@@ -10,13 +10,13 @@ import {
   reconcileOrganisations,
   resumeStalledActivation,
   type OrganisationReconciliationStep,
-} from "@purin-labs/area-organisation/server/data/scheduled-reconciliation";
-import { reconcileProviderAccountCleanup } from "@purin-labs/area-integrations/server/provider-lifecycle/cleanup-reconciliation";
-import { deleteExpiredMutationReceipts } from "@purin-labs/tenancy/data/shared-rows/mutation-receipt";
-import type { Env } from "@purin-labs/kernel/env";
-import { reconcileProviderManifestObservations } from "@purin-labs/area-integrations/server/provider-lifecycle/observation";
-import { sweepVaultAlerts } from "@purin-labs/authority/credential-vault/alerts";
-import { reconcileOrganisationEmailWatches } from "@purin-labs/area-inbox/server/mail-inbox/watch-reconciliation";
+} from "@kiji-kinetics/area-organisation/server/data/scheduled-reconciliation";
+import { reconcileProviderAccountCleanup } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/cleanup-reconciliation";
+import { deleteExpiredMutationReceipts } from "@kiji-kinetics/tenancy/data/shared-rows/mutation-receipt";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { reconcileProviderManifestObservations } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/observation";
+import { sweepVaultAlerts } from "@kiji-kinetics/authority/credential-vault/alerts";
+import { reconcileOrganisationEmailWatches } from "@kiji-kinetics/area-inbox/server/mail-inbox/watch-reconciliation";
 
 /**
  * The steps of the scheduled run for each Organisation, in their order. The

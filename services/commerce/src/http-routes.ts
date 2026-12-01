@@ -1,8 +1,8 @@
 import {
   parseCommerceDemoProfile,
   type CommerceDemoProfile,
-} from "@purin-labs/commerce-client";
-import type { BuiltInPluginId } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { BuiltInPluginId } from "@kiji-kinetics/commerce-contracts";
 
 import {
   decodePathSegment,
@@ -70,7 +70,7 @@ import {
   COMPANIES_ROUTES,
   type CompaniesRoute,
 } from "./plugins/companies/index.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type CheckoutProfileRoute =
   | Readonly<{ kind: "list_checkout_profiles"; merchantId: string }>
@@ -210,6 +210,24 @@ export type CommerceRoute =
       checkoutId: string;
     }>
   | Readonly<{
+      kind: "cancel_buyer_payment";
+      merchantId: string;
+      storefrontId: string;
+      checkoutId: string;
+    }>
+  | Readonly<{
+      kind: "read_buyer_checkout_payment";
+      merchantId: string;
+      storefrontId: string;
+      checkoutId: string;
+    }>
+  | Readonly<{
+      kind: "refresh_buyer_payment";
+      merchantId: string;
+      storefrontId: string;
+      checkoutId: string;
+    }>
+  | Readonly<{
       kind: "reconcile_buyer_payment";
       merchantId: string;
       storefrontId: string;
@@ -238,12 +256,14 @@ export type CommerceRoute =
   | Readonly<{ kind: "read_failed_payments"; merchantId: string }>
   | Readonly<{ kind: "read_payments"; merchantId: string }>
   | Readonly<{ kind: "list_unplaced_captures"; merchantId: string }>
+  | Readonly<{ kind: "list_payment_disputes"; merchantId: string }>
   | Readonly<{
       kind: "resolve_unplaced_capture";
       merchantId: string;
       paymentAttemptId: string;
     }>
   | Readonly<{ kind: "read_order_times"; merchantId: string }>
+  | Readonly<{ kind: "read_sales_timeline"; merchantId: string }>
   | Readonly<{ kind: "read_bank_payouts"; merchantId: string }>
   | Readonly<{ kind: "read_migration_inventory"; merchantId: string }>
   | Readonly<{ kind: "read_stock_snapshot"; merchantId: string }>
@@ -279,6 +299,12 @@ export type CommerceRoute =
   | Readonly<{ kind: "list_payment_accounts"; merchantId: string }>
   | Readonly<{ kind: "link_stripe_account"; merchantId: string }>
   | Readonly<{ kind: "link_square_account"; merchantId: string }>
+  | Readonly<{ kind: "link_komoju_account"; merchantId: string }>
+  | Readonly<{
+      kind: "receive_komoju_webhook";
+      merchantId: string;
+      paymentProviderBindingId: string;
+    }>
   | Readonly<{ kind: "connect_square"; merchantId: string }>
   | Readonly<{ kind: "read_square_connection"; merchantId: string }>
   | Readonly<{ kind: "disconnect_square"; merchantId: string }>
@@ -298,6 +324,11 @@ export type CommerceRoute =
     }>
   | Readonly<{
       kind: "read_catalog_snapshot";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "read_frame_ancestors";
       merchantId: string;
       storefrontId: string;
     }>
@@ -329,6 +360,11 @@ export type CommerceRoute =
       subscriptionId: string;
     }>
   | Readonly<{
+      kind: "show_webhook_secret";
+      merchantId: string;
+      subscriptionId: string;
+    }>
+  | Readonly<{
       kind: "rotate_webhook_secret";
       merchantId: string;
       subscriptionId: string;
@@ -338,7 +374,11 @@ export type CommerceRoute =
       merchantId: string;
       subscriptionId: string;
     }>
-  | Readonly<{ kind: "read_order_changes"; merchantId: string; orderId: string }>
+  | Readonly<{
+      kind: "read_order_changes";
+      merchantId: string;
+      orderId: string;
+    }>
   | Readonly<{
       kind: "open_buyer_order_balance";
       merchantId: string;
@@ -382,6 +422,16 @@ export type CommerceRoute =
     }>
   | Readonly<{
       kind: "read_storefront_shop_name";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "read_storefront_site_origins";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "set_storefront_site_origins";
       merchantId: string;
       storefrontId: string;
     }>
@@ -454,6 +504,11 @@ export type CommerceRoute =
     }>
   | Readonly<{
       kind: "record_counter_manual_cash_refund";
+      merchantId: string;
+      orderId: string;
+    }>
+  | Readonly<{
+      kind: "record_provider_refund";
       merchantId: string;
       orderId: string;
     }>
@@ -560,6 +615,9 @@ const BUYER_ROUTE_KINDS = [
   "create_buyer_checkout",
   "read_buyer_checkout",
   "create_buyer_payment_session",
+  "cancel_buyer_payment",
+  "read_buyer_checkout_payment",
+  "refresh_buyer_payment",
   "reconcile_buyer_payment",
   "refresh_buyer_checkout",
   "read_buyer_order",
@@ -579,7 +637,10 @@ const BUYER_ROUTE_KINDS = [
 ] as const satisfies readonly CommerceRoute["kind"][];
 
 /** Routes a storefront buyer calls without the service token. */
-export type BuyerRoute = Variant<CommerceRoute, (typeof BUYER_ROUTE_KINDS)[number]>;
+export type BuyerRoute = Variant<
+  CommerceRoute,
+  (typeof BUYER_ROUTE_KINDS)[number]
+>;
 
 export function isBuyerRoute(route: CommerceRoute): route is BuyerRoute {
   return BUYER_ROUTE_KINDS.some((kind) => kind === route.kind);
@@ -641,6 +702,21 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "POST",
     "/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-sessions",
     "create_buyer_payment_session",
+  ),
+  route(
+    "POST",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-cancellations",
+    "cancel_buyer_payment",
+  ),
+  route(
+    "GET",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment",
+    "read_buyer_checkout_payment",
+  ),
+  route(
+    "POST",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-refreshes",
+    "refresh_buyer_payment",
   ),
   route(
     "POST",
@@ -726,6 +802,16 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "PUT",
     "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name",
     "set_storefront_shop_name",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins",
+    "read_storefront_site_origins",
+  ),
+  route(
+    "PUT",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins",
+    "set_storefront_site_origins",
   ),
   {
     method: "GET",
@@ -859,6 +945,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "list_unplaced_captures",
   ),
   route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/payment-disputes",
+    "list_payment_disputes",
+  ),
+  route(
     "POST",
     "/v1/admin/merchants/:merchantId/unplaced-captures/:paymentAttemptId/resolution",
     "resolve_unplaced_capture",
@@ -867,6 +958,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "GET",
     "/v1/admin/merchants/:merchantId/reports/order-times",
     "read_order_times",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/reports/sales-timeline",
+    "read_sales_timeline",
   ),
   route(
     "GET",
@@ -977,6 +1073,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   ),
   route(
     "PUT",
+    "/v1/admin/merchants/:merchantId/payment-accounts/komoju",
+    "link_komoju_account",
+  ),
+  route(
+    "PUT",
     "/v1/admin/merchants/:merchantId/square/connection",
     "connect_square",
   ),
@@ -1021,9 +1122,19 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "observe_stripe_dispute",
   ),
   route(
+    "POST",
+    "/v1/internal/merchants/:merchantId/komoju-webhooks/:paymentProviderBindingId",
+    "receive_komoju_webhook",
+  ),
+  route(
     "GET",
     "/v1/internal/merchants/:merchantId/storefronts/:storefrontId/catalog-snapshot",
     "read_catalog_snapshot",
+  ),
+  route(
+    "GET",
+    "/v1/internal/merchants/:merchantId/storefronts/:storefrontId/frame-ancestors",
+    "read_frame_ancestors",
   ),
   route("POST", "/v1/admin/merchants/:merchantId/api-keys", "issue_api_key"),
   route("POST", "/v1/admin/merchants/:merchantId/closure", "close_merchant"),
@@ -1074,6 +1185,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/restart",
     "restart_webhook_subscription",
     "commerce.restart-webhook-subscription.v1",
+  ),
+  route(
+    "POST",
+    "/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/secret-display",
+    "show_webhook_secret",
   ),
   route(
     "POST",
@@ -1254,6 +1370,12 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/admin/merchants/:merchantId/orders/:orderId/manual-cash-refunds",
     "record_counter_manual_cash_refund",
     "commerce.record-counter-manual-cash-refund.v1",
+  ),
+  route(
+    "POST",
+    "/v1/admin/merchants/:merchantId/orders/:orderId/provider-refunds",
+    "record_provider_refund",
+    "commerce.record-provider-refund.v1",
   ),
   route(
     "POST",

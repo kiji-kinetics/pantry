@@ -2,10 +2,10 @@ import {
   parseCheckoutProfileConfiguration,
   type CheckoutProfile,
   type CheckoutProfileLifecycle,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "./database.ts";
-import { hasExactKeys, isPositiveInteger, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 export type CheckoutProfileActivation = Readonly<{
   merchantId: string;
@@ -239,17 +239,6 @@ export function writeActivation(
       activation.activatedAt,
       activation.activatedBy,
     );
-}
-
-export function merchantExists(
-  database: CommerceDatabase,
-  merchantId: string,
-): boolean {
-  return (
-    database
-      .prepare("SELECT 1 AS present FROM merchant WHERE merchant_id = ?")
-      .get<ExistsRow>(merchantId)?.present === 1
-  );
 }
 
 export function profileExists(

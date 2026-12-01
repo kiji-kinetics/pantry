@@ -1,4 +1,4 @@
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   batchClearGoogleSheetRanges,
   batchReadGoogleSheetValues,
@@ -9,23 +9,23 @@ import {
   readGoogleSpreadsheetMetadata,
   type GoogleSheetsProtocolError,
   type GoogleSpreadsheetMetadata,
-} from "@purin-labs/agent/provider-adapters/google-sheets";
+} from "@kiji-kinetics/agent/provider-adapters/google-sheets";
 import {
   readActiveGoogleDriveAccount,
   resolveOrganisationGoogleDriveAccess,
-} from "@purin-labs/agent/provider-workflows/file-context-credential";
+} from "@kiji-kinetics/agent/provider-workflows/file-context-credential";
 import type {
   CostsGoogleSheetLink,
   CostsOverview,
-} from "@purin-labs/kitchen-control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kitchen-control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   CostsGoogleSheetLinkRecord,
   CostsSheetChangeOrigin,
@@ -42,7 +42,25 @@ import {
   type CostsGoogleSheetWorkbook,
 } from "./workbook";
 
-/** The tabs that a pull reads. BOM is a read-only view of the recipes. */
+/**
+ * Write tabs in dependency order so wider data tabs (Menu has 30 columns,
+ * A..AD) expand past Google Sheets' 26-column default before summary tabs
+ * parse formulas referencing Menu!AA..AD.
+ */
+const TAB_WRITE_ORDER: readonly CostsGoogleSheetTab[] = [
+  "Supplies",
+  "Weekly",
+  "BOM",
+  "Menu",
+  "Forecast_12w",
+  "Assumptions",
+  "Income_Statement",
+];
+
+/**
+ * The tabs that a pull reads. Income_Statement and BOM are read-only outputs
+ * computed from the five editable tabs.
+ */
 const EDITABLE_PULL_TABS: readonly CostsGoogleSheetTab[] = [
   "Assumptions",
   "Menu",
@@ -491,15 +509,20 @@ async function writeWorkbook(
     const cleared = await batchClearGoogleSheetRanges({
       accessToken,
       spreadsheetId,
-      ranges: COSTS_GOOGLE_SHEET_TABS.map((tab) => `${tab}!A1:Z1000`),
+      ranges: COSTS_GOOGLE_SHEET_TABS.map((tab) => `${tab}!A1:AE1000`),
       fetcher,
     });
     if (!cleared.ok) return sheetsFailure(cleared.error);
   }
+  const tabsByTitle = new Map(workbook.tabs.map((tab) => [tab.title, tab]));
+  const orderedTabs = TAB_WRITE_ORDER.flatMap((title) => {
+    const tab = tabsByTitle.get(title);
+    return tab !== undefined ? [tab] : [];
+  });
   const written = await batchWriteGoogleSheetValues({
     accessToken,
     spreadsheetId,
-    data: workbook.tabs.map((tab) => ({
+    data: orderedTabs.map((tab) => ({
       range: `${tab.title}!A1`,
       values: tab.rows,
     })),

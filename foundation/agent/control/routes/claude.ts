@@ -1,9 +1,9 @@
-import { hasExactKeys } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
+import { hasExactKeys } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   completeClaudeAuthorization,
   disconnectClaude,
@@ -12,13 +12,13 @@ import {
   startClaudeAuthorization,
 } from "../../models/claude-connection";
 import { parseClaudeAuthorizationCode } from "../../models/claude-oauth";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { readOnboardingRow } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/control/worker/http";
+import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export type ClaudeConnectionRoute = Readonly<{
   kind: "claudeConnection";

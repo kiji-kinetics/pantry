@@ -1,8 +1,8 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import "@purin-labs/surface-portal/ui/styles.css";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./theme-preview.css";
 
 const SHADES = [
@@ -206,7 +206,7 @@ function ThemePreview(): React.ReactNode {
     <main className="theme-preview">
       <header className="theme-preview-heading">
         <div>
-          <p className="theme-eyebrow">Purin Pantry / Design system</p>
+          <p className="theme-eyebrow">Kiji Pantry / Design system</p>
           <h1>{spec.title}</h1>
           <p>{spec.summary}</p>
         </div>
@@ -230,7 +230,7 @@ function ThemePreview(): React.ReactNode {
 
       <section className="theme-specimen" aria-label="Component examples">
         <div className="theme-sample-sidebar">
-          <strong>Purin Pantry</strong>
+          <strong>Kiji Pantry</strong>
           <span className="theme-sample-selected">Menu draft</span>
           <span>Products</span>
           <span>Orders</span>

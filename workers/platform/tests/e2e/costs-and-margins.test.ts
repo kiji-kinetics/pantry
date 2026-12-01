@@ -1,6 +1,6 @@
 // Kitchen Costs & margins (Plan 86): supplier pack prices and 7-day bulk
 // tiers in Commerce's purchasing preset, deterministic batch and margin math
-// across the 24 shop.purin.io products, 30-day measured waste comparison,
+// across the 24 shop.kiji.sh products, 30-day measured waste comparison,
 // HTTP control plane role and revision fencing, and Portal chat agent parity.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
@@ -23,7 +23,7 @@ import {
   productSpoilCellKey,
   productWasteCellKey,
   supplyFieldCellKey,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import {
   backSolveDailyUnitsForNetDay,
   backSolveGrossPriceMinorForMargin,
@@ -39,9 +39,9 @@ import {
   type CostsOverview,
   type CostsSheetWrite,
   type ProductCostPlanEntry,
-} from "@purin-labs/kitchen-control-api";
-import { newConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kitchen-control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   PATISSERIE_ITEMS,
   PATISSERIE_SUPPLIES,
@@ -50,7 +50,7 @@ import {
   configurePatisserieMenu,
   includeStorefrontTax,
   patisserieRecipeId,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { publishCafeMenu } from "./cafe-order-support";
 import {
@@ -99,7 +99,7 @@ declare module "vitest" {
 }
 
 const MERCHANT_ID = "merchant_costs_margins";
-const STOPPED = "Purin Pantry stopped this step";
+const STOPPED = "Kiji Pantry stopped this step";
 
 type SupplyCostArgs = Readonly<{
   inventoryItemId: string;
@@ -306,7 +306,7 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
 }
 
 it(
-  "models 24 shop.purin.io recipes, batch yields, 7-day bulk tiers, measured waste and margins across Portal HTTP and the chat agent",
+  "models 24 shop.kiji.sh recipes, batch yields, 7-day bulk tiers, measured waste and margins across Portal HTTP and the chat agent",
   { timeout: 480_000 },
   async ({ task }: TestContext): Promise<void> => {
     const fixture = await installMemoryFixture();

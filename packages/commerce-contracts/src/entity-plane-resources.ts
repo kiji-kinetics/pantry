@@ -9,10 +9,10 @@ import {
   parseContract,
   parseContractArray,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static, type StaticDecode } from "typebox";
-import { assertNever } from "@purin-labs/std";
-import { type StrictUnion } from "@purin-labs/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { type StrictUnion } from "@kiji-kinetics/type-utils";
 import { javascriptTrimmedTextSchema } from "./identity-text.ts";
 import { commerceSnapshotRevisionSchema } from "./query-metadata.ts";
 import { merchantRevisionSchema } from "./entity-plane-receipts.ts";

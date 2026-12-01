@@ -1,6 +1,6 @@
-import { CanvasLayout } from "@purin-labs/workflow-canvas-crdt";
-import { assertNever, isRecord, hasExactKeys } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import { CanvasLayout } from "@kiji-kinetics/workflow-canvas-crdt";
+import { assertNever, isRecord, hasExactKeys } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import {
   freshApplianceRequest,
   parseApplianceResult,

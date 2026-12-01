@@ -7,7 +7,7 @@ import {
   schedulingHistory,
   type SchedulingHistoryView,
 } from "./scheduling-history.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   DestinationId,
   ProductId,

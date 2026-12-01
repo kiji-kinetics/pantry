@@ -3,7 +3,7 @@ import {
   recordParser,
   NonNegativeInteger,
   PositiveInteger,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 
 /**
  * Plan 24 S4: one approved bake run with two cobots and the oven, as the

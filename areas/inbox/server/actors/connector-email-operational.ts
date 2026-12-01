@@ -1,22 +1,22 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   fetchConnectorMail,
   isSessionMailExecutionActive,
 } from "../mail-inbox/execution";
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { gmailMailAdapter } from "../mail/gmail-mail-adapter";
 import type { SqlStorage, SqlStorageValue } from "@cloudflare/workers-types";
 
 import {
   resolveActiveProviderConnectionCredential,
   resolveActiveProviderConnectionBinding,
-} from "@purin-labs/authority/credential-vault/provider-connection-resolution";
+} from "@kiji-kinetics/authority/credential-vault/provider-connection-resolution";
 import {
   connectionCredentialAuthority,
   resolveActiveProviderAccountContext,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   resolveEmailSenderAccount,
   parseEmailProposalTarget,
@@ -33,13 +33,13 @@ import {
   normalizeOperationalSubject,
 } from "../mail-inbox/operational-message";
 import type { GmailApiError } from "../mail/gmail-adapter";
-import { resolveGmailAccessToken } from "@purin-labs/area-integrations-contract/server/mail/gmail-oauth";
-import type { Env } from "@purin-labs/kernel/env";
+import { resolveGmailAccessToken } from "@kiji-kinetics/area-integrations-contract/server/mail/gmail-oauth";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   createEmailContentCipher,
   type EmailContentCipher,
@@ -47,8 +47,12 @@ import {
 import {
   CAPABILITY_KEYS,
   capabilityDefinitionById,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { isNonNegativeInteger, isSha256Hex, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import {
+  isNonNegativeInteger,
+  isSha256Hex,
+  sha256Hex,
+} from "@kiji-kinetics/std";
 
 const OPERATIONAL_EMAIL_PROJECTION_BATCH_SIZE = 100;
 const OPERATIONAL_EMAIL_PROJECTION_RETRY_MS = 60_000;

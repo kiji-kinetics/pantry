@@ -1,6 +1,6 @@
 import React from "react";
-import { parseOrderQueueSignal } from "@purin-labs/control-api";
-import { SignalSocket } from "@purin-labs/collaboration/portal/signal-socket";
+import { parseOrderQueueSignal } from "@kiji-kinetics/control-api";
+import { SignalSocket } from "@kiji-kinetics/collaboration/portal/signal-socket";
 import { orderQueueSocketPath } from "./requests";
 
 /** A sale sends several signals: the page reads at most once in this time. */

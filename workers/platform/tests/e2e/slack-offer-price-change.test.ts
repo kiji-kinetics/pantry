@@ -2,12 +2,12 @@ import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import type { CommerceProjection } from "@purin-labs/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { mutationHeaders } from "./access-route-support";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
@@ -169,7 +169,7 @@ async function offerPriceChangeJourney({ task }: TestContext): Promise<void> {
   // The decision updates the one card: no new message, and no internal ids.
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })
-    .toContain("Purin Pantry made the change.");
+    .toContain("Kiji Pantry made the change.");
   expect(slack.messages[0]?.text).toContain("2,400 JPY → 2,600 JPY");
   expect(slack.messages[0]?.text).not.toMatch(/receipt_|commerce:/u);
   expect(cardButtons(slack.messages[0])).toEqual(["commerce_action_details"]);

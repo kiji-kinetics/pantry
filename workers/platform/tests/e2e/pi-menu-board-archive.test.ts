@@ -8,8 +8,8 @@
 // public image. An image that no board shows is deleted for good.
 import { exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { isRecord } from "@kiji-kinetics/std";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   BASE,
   ORIGIN,

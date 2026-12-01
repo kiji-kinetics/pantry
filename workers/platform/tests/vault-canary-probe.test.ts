@@ -1,6 +1,6 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -22,24 +22,24 @@ import {
   type AuthorizedProviderAction,
   type VaultHandle,
   type VaultStoredSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
 import {
   parseApprovalProofDigest,
   type ApprovalEvidence,
-} from "@purin-labs/authority/approval-authentication";
+} from "@kiji-kinetics/authority/approval-authentication";
 import {
   parseDiscordApplicationId,
   parseDiscordGuildId,
   type DiscordInteractionInstall,
-} from "@purin-labs/area-integrations/server/data/discord-install";
+} from "@kiji-kinetics/area-integrations/server/data/discord-install";
 import {
   resolveActiveProviderAccountContext,
   type ActiveProviderAccountContext,
   type IntegrationProvider,
   type LiveProviderWebhookContext,
-} from "@purin-labs/connections/data/integration-account";
-import type { OrganisationInstallRecord } from "@purin-labs/tenancy/data/organisation";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationInstallRecord } from "@kiji-kinetics/tenancy/data/organisation";
 import {
   parseCaseId,
   parseControlSessionId,
@@ -54,10 +54,10 @@ import {
   type SessionId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { d1Database } from "./sqlite-d1";
 import {
   fixtureFlowBinding,

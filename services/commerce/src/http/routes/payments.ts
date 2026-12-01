@@ -1,10 +1,12 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import type { SquareResult } from "../../payments/square/square-connection.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
 import { readJsonBody } from "../request-body.ts";
+import { receiveKomojuWebhook } from "../../payments/komoju/komoju-webhooks.ts";
 import { jsonResponse } from "../responses.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CommercePaymentMethodV1 } from "@kiji-kinetics/commerce-contracts";
 
 /** A merchant's Square connection and what it reads (Plan 80 step 4). */
 export async function squareConnectionRoute(
@@ -86,14 +88,66 @@ export async function squareConnectionRoute(
 
 export async function listPaymentAccountsRoute(
   ctx: HttpRouteContext,
+  url: URL,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "list_payment_accounts">,
 ): Promise<Response> {
   return jsonResponse(200, {
     accounts: [
       ...(ctx.paymentAccounts?.list(route.merchantId) ?? []),
       ...(ctx.squareAccounts?.list(route.merchantId) ?? []),
+      ...(ctx.komojuAccounts?.list(route.merchantId, url.origin) ?? []),
     ],
   });
+}
+
+/**
+ * A merchant's own KOMOJU account (Plan 98). The answer has the webhook URL
+ * that the merchant enters in KOMOJU's dashboard, and no secret.
+ */
+export async function linkKomojuAccountRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "link_komoju_account">,
+): Promise<Response> {
+  const accounts = ctx.komojuAccounts;
+  if (accounts === undefined)
+    return jsonResponse(409, { message: "KOMOJU is not configured" });
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+  const result = accounts.link(
+    route.merchantId,
+    body.value,
+    new URL(request.url).origin,
+  );
+  if (result.kind !== "ok")
+    return jsonResponse(result.status, { message: result.message });
+  followLinkedAccount(ctx, route.merchantId, result.value);
+  return jsonResponse(200, result.value);
+}
+
+/** KOMOJU's webhook of one binding, which the Worker forwards unchanged. */
+export async function receiveKomojuWebhookRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "receive_komoju_webhook">,
+): Promise<Response> {
+  const accounts = ctx.komojuAccounts;
+  if (accounts === undefined)
+    return jsonResponse(404, { message: "Route not found" });
+  const result = await receiveKomojuWebhook(
+    {
+      accounts,
+      settle: (merchantId, paymentAttemptId) =>
+        ctx.authority.settleOnlineCheckoutPayment(merchantId, paymentAttemptId),
+      observeDispute: (merchantId, dispute) =>
+        ctx.authority.observeKomojuDispute(merchantId, dispute),
+    },
+    route.merchantId,
+    route.paymentProviderBindingId,
+    await request.text(),
+    request.headers.get("x-komoju-signature"),
+  );
+  return jsonResponse(result.status, result.body);
 }
 
 export async function linkSquareAccountRoute(
@@ -141,12 +195,18 @@ export async function stripeAccountRoute(
 function followLinkedAccount(
   ctx: HttpRouteContext,
   merchantId: string,
-  account: Readonly<{ paymentProviderBindingId: string; state: string }>,
+  account: Readonly<{
+    paymentProviderBindingId: string;
+    state: string;
+    /** A KOMOJU account names its methods; Stripe and Square take cards. */
+    methods?: readonly CommercePaymentMethodV1[];
+  }>,
 ): void {
   if (account.state === "active")
     ctx.authority.followWorkingPaymentBinding(
       merchantId,
       account.paymentProviderBindingId,
+      account.methods ?? ["card"],
     );
 }
 
@@ -154,13 +214,11 @@ export async function settleOnlinePaymentRoute(
   ctx: HttpRouteContext,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "settle_online_payment">,
 ): Promise<Response> {
-  return jsonResponse(
-    200,
-    await ctx.authority.settleOnlineCheckoutPayment(
-      route.merchantId,
-      route.paymentAttemptId,
-    ),
+  const { state } = await ctx.authority.settleOnlineCheckoutPayment(
+    route.merchantId,
+    route.paymentAttemptId,
   );
+  return jsonResponse(200, { state });
 }
 
 export async function listUnplacedCapturesRoute(
@@ -171,6 +229,16 @@ export async function listUnplacedCapturesRoute(
   return captures === undefined
     ? jsonResponse(404, { message: "Merchant not found" })
     : jsonResponse(200, captures);
+}
+
+export async function listPaymentDisputesRoute(
+  ctx: HttpRouteContext,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "list_payment_disputes">,
+): Promise<Response> {
+  const disputes = ctx.authority.listPaymentDisputes(route.merchantId);
+  return disputes === undefined
+    ? jsonResponse(404, { message: "Merchant not found" })
+    : jsonResponse(200, disputes);
 }
 
 export async function resolveUnplacedCaptureRoute(

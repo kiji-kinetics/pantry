@@ -1,18 +1,18 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import {
   parseBakeStockLevelInput,
   parseHandBakeInput,
-} from "@purin-labs/kitchen-control-api";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
+} from "@kiji-kinetics/kitchen-control-api";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 import {
   defineKitchenTool,
   type BakeProposeRequest,
   type BakeRunRequest,
   type HandBakeProposeRequest,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 /**
  * Plan 24 S1: the Bakes page for the Portal chat agent. The agent reads the

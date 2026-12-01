@@ -1,4 +1,4 @@
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { TaskId } from "../identity.ts";
 import type { RunState } from "../state.ts";
 import type { BakeStep, BakeStepKind } from "./compile.ts";

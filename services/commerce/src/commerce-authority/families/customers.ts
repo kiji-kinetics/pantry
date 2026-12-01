@@ -8,7 +8,7 @@ import {
   type CommerceNotificationV1,
   type CommerceMarketV1,
   type CommerceCompanyV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   CustomerAuthority,
   type SignInVerification,

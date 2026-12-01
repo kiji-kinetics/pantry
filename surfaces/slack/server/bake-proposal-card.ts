@@ -1,5 +1,5 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { BakeProposal } from "@purin-labs/area-kitchen-contract/server/bake-proposals";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { BakeProposal } from "@kiji-kinetics/area-kitchen-contract/server/bake-proposals";
 import { cardDeliveryIds } from "./card-delivery-ids";
 import {
   workspacePortalUrl,

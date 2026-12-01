@@ -1,5 +1,5 @@
 import { customConnectorFetchOf } from "../../../custom-connectors/egress";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   attachCustomConnectorCandidateCredential,
   authorizeCustomConnectorSetupCommit,
@@ -17,21 +17,21 @@ import {
   type CustomConnectorSetupAttemptId,
   type CustomConnectorSetupTarget,
 } from "../../../custom-connectors";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control/worker/http";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type { CustomConnectorControlRoute } from "../custom-connectors";
 import {
   type MutationContext,

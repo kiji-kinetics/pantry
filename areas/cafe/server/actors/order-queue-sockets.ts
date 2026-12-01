@@ -1,4 +1,4 @@
-import { SessionSignalSockets } from "@purin-labs/agent/actors/session-signal-sockets";
+import { SessionSignalSockets } from "@kiji-kinetics/agent/actors/session-signal-sockets";
 
 /**
  * The order queue pages of an Organisation (Plan 97 phase 2): one socket for

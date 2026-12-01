@@ -3,7 +3,7 @@ import {
   recordParser,
   NonNegativeInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { portalPageViewSectionSchema } from "./portal-page-view.ts";
 
 /**
@@ -73,7 +73,7 @@ const surfaceInstanceSchema = Type.Object({
 /**
  * The typed state of a page with commands. Its `kind` names the state type,
  * and the package that owns the surface parses the rest: the Kitchen
- * state is a `BakerySurfaceContextV1` (`@purin-labs/bakery-model`). A record
+ * state is a `BakerySurfaceContextV1` (`@kiji-kinetics/bakery-model`). A record
  * schema keeps every field, so the owner's parser sees the whole state.
  */
 const surfaceStateSchema = Type.Record(Type.String(), Type.Unknown());

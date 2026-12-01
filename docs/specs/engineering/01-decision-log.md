@@ -1,6 +1,6 @@
 # ENG-01 — Decision log
 
-This log records the 48 architecture decisions of Purin Pantry, AD-001 to AD-048. Each
+This log records the 49 architecture decisions of Kiji Pantry, AD-001 to AD-049. Each
 entry keeps its number and its date, because a decision log is a record of decisions.
 Each entry gives the decision and its reason in the current names, and a state that
 comes from a check against the code. Where the original text and the code differ, the
@@ -18,7 +18,7 @@ reason. A later note in the same entry describes the code today.
 | State         | Meaning                                                                      | Decisions |
 | ------------- | ---------------------------------------------------------------------------- | --------: |
 | Holds         | The code follows the decision                                                |        13 |
-| Holds in part | The code follows the named part. The entry says what changed or is not built |        22 |
+| Holds in part | The code follows the named part. The entry says what changed or is not built |        23 |
 | Superseded    | The code does not follow the decision. The entry names the replacement       |        10 |
 | Not built     | The decision stands, and no code implements it                               |         2 |
 | Closed        | The decision was a one-time action, and the action is complete               |         1 |
@@ -111,7 +111,7 @@ reason. A later note in the same entry describes the code today.
 
 | `keySource`                 | Provider                        | Authority                                                    |
 | --------------------------- | ------------------------------- | ------------------------------------------------------------ |
-| `platform`                  | `openai-compatible`             | The Purin `OPENROUTER_API_KEY`                               |
+| `platform`                  | `openai-compatible`             | The Kiji `OPENROUTER_API_KEY`                                |
 | `organisation_byo`          | `openai`, `anthropic`, `google` | A purpose-bound key of the Organisation in the Vault         |
 | `organisation_oauth`        | `anthropic`                     | The Claude account of the Organisation                       |
 | `organisation_subscription` | `openai`                        | The ChatGPT sign-in, through pi-ai's `openai-codex` provider |
@@ -207,7 +207,7 @@ reason. A later note in the same entry describes the code today.
   external resource behind it. One connection can expose many accounts, and provider
   resource ids are never treated as globally unique.
 - **AD-029, 2026-07-15, Holds: shared Pantry provider applications.** Small businesses
-  connect through provider applications that Purin owns. `auth_mode` is
+  connect through provider applications that Kiji owns. `auth_mode` is
   `shared_pantry_app`, `api_key` or `webhook_secret`. `provider_authorization_state`
   binds a hashed single-use state to the Organisation, the user, the provider and the
   expiry. Applications for each Organisation are deferred.
@@ -286,8 +286,30 @@ reason. A later note in the same entry describes the code today.
   (one export route) with a cobot bake in the first café kitchen, in simulation.
 - **AD-048, 2026-09-08, Holds in part: feature-scoped collaborative authoring.** Shared
   application drafts are the authority, and publication is a separate governed action.
-  Purin builds no merchant websites. Agents edit a draft through typed tools in its
+  Kiji builds no merchant websites. Agents edit a draft through typed tools in its
   shared room.
+- **AD-049, 2026-12-01, Holds in part: the hosts, the account and the name move to Kiji in
+  one cutover.** Plan 99 decides the hosts and the account. The public hosts are on
+  `kiji.sh`, and `kijikinetics.com` forwards to it (D3). The production stack and the
+  company site run in the Kiji Cloudflare account (D1). The GitHub organisation is
+  `kiji-kinetics`. The new stack starts with no data (D2): Durable Objects cannot move
+  between accounts, and a copy of D1 alone would name objects that do not exist. A rule of
+  the old zone redirects the old hosts, and no code accepts one (D4). The old stack goes
+  only after the cutover checks and a separate yes (D5). Plan 100 decides the name. The
+  company is Kiji Kinetics, in short Kiji. The products are Kiji Pantry, Kiji Checkout,
+  Kiji Vault, Kiji Gantry, Kiji AI and Jev from Kiji. Sous Chef and the area names stay.
+  "Kiji Kinetics Pantry" is too long for buttons and provider fields (N1). The package
+  scope is `@kiji-kinetics/*` (N3). The shop Worker is `kiji-shop`, and the Pages projects
+  are `kiji-site*`. The `pantry-*` names stay, because they name the product (N5). Text
+  says "Kiji Kinetics" at the first use on a page and in legal text, and "Kiji" after that
+  (N6). With one cutover, people get the new address and the new name at the same time.
+  Each provider field with one value then changes one time. Two accounts hold
+  Workers with the same names during the move. So `requireReleaseTarget` refuses a profile
+  whose account is not `PRODUCTION_ACCOUNT_ID`. The legal name is not decided (N2): the
+  docs footer keeps Purin Heavy Industries, and the legal pages say Kiji Kinetics. The cat
+  mark loses the pudding until the owner chooses a new mark (N4), but the code still draws
+  it. The Portal says "Kiji" also at the first use. The Google
+  project id `purin-pantry` cannot change. ENG-03 lists where each old name stays.
 
 ## Contracts
 
@@ -311,13 +333,14 @@ these records and files, under `workers/platform/src/` unless a path has another
 | WhatsApp      | `whatsapp_ingress_policy`, `whatsapp_ingress_policy_revision`                                                            | `whatsapp/`, `actors/connector-whatsapp.ts`                                                           |
 | Commerce      | `CanonicalCommerceDelivery`; engine stock tables                                                                         | `actors/commerce-projection.ts`, `services/commerce/src/`, `packages/commerce-contracts/`             |
 | Drafts        | Yjs documents in the `*-crdt` packages                                                                                   | `packages/collaboration/`, `actors/workflow-draft.ts`                                                 |
+| Names, hosts  | `WORKER_NAMES`, `WORKER_DOMAINS`, `PRODUCTION_ACCOUNT_ID`                                                                | `scripts/worker-environment.mjs`                                                                      |
 
 ## Rules and limits
 
 ### Rules of the log
 
 - A decision keeps its number and its date. A number is never used again.
-- A new decision takes the next number, AD-049.
+- A new decision takes the next number, AD-050.
 - To reverse a decision, add a new one, and mark the old one superseded.
 - If the code stops following a decision, correct its state in the same change.
 
@@ -375,6 +398,7 @@ text, with its status and milestones, stays in the source document.
 | AD-030                         | INB-01, INT-01                                                                                              |
 | AD-036, AD-043, AD-044         | [COM-01](../areas/commerce/01-commerce-domain.md), COM-02, COM-03                                           |
 | AD-046                         | KIT-01, [DEV-01](../areas/devices/01-devices.md), Plan 24                                                   |
+| AD-049                         | [ENG-03](03-names.md), [ENG-02](02-code-and-repository.md)                                                  |
 
 ## Open work
 
@@ -408,7 +432,8 @@ These questions from the original log stay undecided:
 ## Sources
 
 - [Plan 3](../../history/plan-3-decisions.md). Where it differs from the code, this spec follows
-  the code.
+  the code. AD-049 comes from [Plan 99](../../plan-99-kiji-migration.md) and
+  [Plan 100](../../plan-100-kiji-rename.md).
 - Evidence in the archive:
   [Plan 32](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-32-whatsapp-customer-support.md),
   [Plan 42 release ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md),

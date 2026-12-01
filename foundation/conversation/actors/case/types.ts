@@ -17,16 +17,16 @@ import type {
   RequestAuthority,
   SessionProposal,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   MerchantActionDecision,
   MerchantActionRejectionEvidence,
-} from "@purin-labs/authority/approval-authentication";
-import type { CaseContextReplayAuthority } from "@purin-labs/agent/context/projection/index";
-import { FlowBinding } from "@purin-labs/authority/policy/index";
-import type { SerializedFlowBinding } from "@purin-labs/authority/policy/index";
-import type { Variant } from "@purin-labs/type-utils";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
+} from "@kiji-kinetics/authority/approval-authentication";
+import type { CaseContextReplayAuthority } from "@kiji-kinetics/agent/context/projection/index";
+import { FlowBinding } from "@kiji-kinetics/authority/policy/index";
+import type { SerializedFlowBinding } from "@kiji-kinetics/authority/policy/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import type { CaseSourceProvenance } from "./source-provenance";
 
 export type QuarantinedCaseDiscardResult =

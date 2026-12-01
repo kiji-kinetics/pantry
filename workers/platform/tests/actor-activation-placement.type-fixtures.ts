@@ -1,9 +1,9 @@
-import type { ActorRestoreManifest } from "@purin-labs/actor-runtime/actors/actor-restore-manifest";
-import type { ActorPlacementAdmission } from "@purin-labs/actor-runtime/actors/actor-placement-admission";
+import type { ActorRestoreManifest } from "@kiji-kinetics/actor-runtime/actors/actor-restore-manifest";
+import type { ActorPlacementAdmission } from "@kiji-kinetics/actor-runtime/actors/actor-placement-admission";
 import type {
   ActorActivationIdentity,
   ActorActivationRequest,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 
 declare const identity: ActorActivationIdentity;
 declare const execution: Extract<

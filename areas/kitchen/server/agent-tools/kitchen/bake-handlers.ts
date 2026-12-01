@@ -1,20 +1,20 @@
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import type { StaffPageToolReceipt } from "@purin-labs/agent-tools/catalog/types";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import { readMemberRecord } from "@purin-labs/tool-handlers/agent-tools/member-record-read";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 import {
   liveDeviceMember,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import {
   BakeRequestError,
   type BakeProposeRequest,
   type BakeRunRequest,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 /**
  * Plan 24 S1: the Bakes page for the Portal chat agent. The read admits the
@@ -90,7 +90,7 @@ export async function proposeBakeForEmbeddedHarness(
     throw new BakeRequestError(
       "message" in proposed.error && typeof proposed.error.message === "string"
         ? proposed.error.message
-        : "Purin Pantry could not store the proposal now. Nothing was stored.",
+        : "Kiji Pantry could not store the proposal now. Nothing was stored.",
     );
   if (proposed.value.kind !== "proposed")
     throw new Error("A bake proposal returned another outcome.");
@@ -203,7 +203,7 @@ export async function pauseBakeRunForEmbeddedHarness(
         throw new BakeRequestError(
           "message" in paused.error && typeof paused.error.message === "string"
             ? `${paused.error.message} Nothing changed. Tell the person; do not retry.`
-            : "Purin Pantry could not pause the run now. Nothing changed.",
+            : "Kiji Pantry could not pause the run now. Nothing changed.",
         );
       const digest = await digestCanonical({
         sessionId: lease.session.sessionId,

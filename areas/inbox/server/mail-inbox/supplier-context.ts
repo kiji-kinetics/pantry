@@ -1,38 +1,38 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceGraphQuery,
   CommerceGraphQueryResult,
   AttributeValue,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   CommerceEntityPlaneClient,
   SUPPLIER_DIRECTORY_LIST_ID,
   SUPPLIER_ENTITY_TYPE_ID,
   REPLENISHMENT_QUEUE_LIST_ID,
   parseCommerceGraphQuery,
-} from "@purin-labs/commerce-client";
-import { assertNever, isPositiveInteger, isRecord, isSha256Hex } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseOrganisationId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { selectActiveGrants } from "@purin-labs/authority/authorization/access-grants/compiler";
-import { resolveCurrentOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { commerceGraphReads } from "@purin-labs/area-commerce-contract/server/graph-reads";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/commerce-client";
+import { assertNever, isPositiveInteger, isRecord, isSha256Hex } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
+import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { commerceGraphReads } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   validateLiveRequestAuthority,
   validateLiveAutomationAuthority,
   validateNativeRequestAuthority,
-} from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/request-authority/index";
 import { extractMailbox, type GmailMessageContent } from "../mail/gmail-adapter";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   createCurrentSourceFlowLabel,
   currentFlowSinkCheck,
@@ -40,16 +40,16 @@ import {
   evaluateFlowLabelSink,
   integrationResourceScopeForGrant,
   type FlowLabel,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import {
   digestCanonical,
-} from "@purin-labs/authority/policy/information-flow/digest";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/digest";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   MailRelationshipLookup,
   MailSupplierCandidate,
-} from "@purin-labs/control-api";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type MailboxAuthority = Variant<RequestAuthority, "agent_mailbox">;
 export type EmailCommerceEvidence = Readonly<{

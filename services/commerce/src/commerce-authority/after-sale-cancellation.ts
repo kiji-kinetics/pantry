@@ -4,6 +4,7 @@ import {
   checkoutProfileOf,
   parseCancelOrderCommand,
   parseRecordCounterManualCashRefundCommand,
+  parseRecordProviderRefundCommand,
   parseRefundOrderCommand,
   parseFulfillment,
   parseInventoryAllocation,
@@ -13,6 +14,7 @@ import {
   parseRefundOrderTendersCommand,
   type CancelCommerceOrderV1,
   type RecordCommerceCounterManualCashRefundV1,
+  type RecordCommerceProviderRefundV1,
   type RefundCommerceOrderTendersV1,
   type RefundCommerceOrderV1,
   type CommerceTenderRefundPartV1,
@@ -29,7 +31,7 @@ import {
   type CommercePaymentV1,
   type CommercePreparationTicketV1,
   orderOriginCheckoutId,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { planOrderTicketCancellation } from "../plugins/food-service/index.ts";
 import {
   commerceTransition,
@@ -42,7 +44,7 @@ import {
   type RefundAttempt,
   type RefundAttemptLifecycle,
   type RefundAllocation,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   refundAttemptMoney,
@@ -53,10 +55,12 @@ import {
 
 import {
   listPendingRefunds,
+  readProviderRefundCommand,
   readRefundAttempt,
   readRefundCommand,
   type StoredRefundAttempt,
 } from "../payments/payment-records.ts";
+import { OFFLINE_PAYMENT_METHODS } from "../payments/payment-methods.ts";
 import {
   planTenderRefund,
   type TenderRefundPart,
@@ -87,10 +91,10 @@ import {
   sha256,
   timestampAtOrBefore,
 } from "./checkout-shared.ts";
-import { errorMessage, isRecord } from "@purin-labs/std";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import { storedValueRedemption } from "../plugins/stored-value/index.ts";
 import { readManualTender } from "../payments/manual-tender.ts";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import type { MerchantRow } from "./ledger.ts";
 import {
   beginMerchantCommand,
@@ -169,7 +173,8 @@ export type RefundResolutionPlan = RefundResolutionBase &
 
 export type RefundCommand =
   | RefundCommerceOrderV1
-  | RecordCommerceCounterManualCashRefundV1;
+  | RecordCommerceCounterManualCashRefundV1
+  | RecordCommerceProviderRefundV1;
 
 type AfterSaleMutationCommand = CancelCommerceOrderV1 | RefundCommand;
 
@@ -209,6 +214,11 @@ type AfterSaleCommandAuthorityOptions =
         merchant: MerchantRow,
         plan: RefundResolutionPlan,
       ) => CommerceMutationResultV1;
+      /** The answer that a command key keeps, whatever the command. */
+      readReceiptOfKey: (
+        merchantId: string,
+        idempotencyKey: string,
+      ) => CommerceMutationResultV1 | undefined;
       /** The customer an order belongs to, for a refund to store credit. */
       customerIdForOrder: (
         merchantId: string,
@@ -473,7 +483,48 @@ export class AfterSaleCommandAuthority {
     if (start.kind !== "ready") {
       return start.result;
     }
-    const { command, merchant } = start;
+    return this.#recordRefundWithoutProvider(start.command, start.merchant);
+  }
+
+  /**
+   * Records a refund that staff made on the provider's dashboard (Plan 98):
+   * KOMOJU refunds a konbini, bank transfer or Pay-easy payment only there.
+   * Commerce calls no provider. The provider's refund id is one refund: a
+   * second record of it, under any key, answers the first record's result.
+   */
+  recordProviderRefund(rawCommand: unknown): CommerceMutationResultV1 {
+    const start = beginMerchantCommand(
+      this.#options,
+      rawCommand,
+      parseRecordProviderRefundCommand,
+    );
+    if (start.kind !== "ready") return start.result;
+    const { command } = start;
+    const first = readProviderRefundCommand(
+      this.#options.database,
+      command.merchantId,
+      command.providerRefundReference,
+    );
+    if (first !== undefined) {
+      const key = parseRecordProviderRefundCommand(first).idempotencyKey;
+      return (
+        this.#options.readReceiptOfKey(command.merchantId, key) ??
+        this.#options.rejected({
+          code: "idempotency_conflict",
+          idempotencyKey: command.idempotencyKey,
+        })
+      );
+    }
+    return this.#recordRefundWithoutProvider(command, start.merchant);
+  }
+
+  // A refund that no provider makes: reserved, then resolved at once as
+  // succeeded.
+  #recordRefundWithoutProvider(
+    command:
+      RecordCommerceCounterManualCashRefundV1 | RecordCommerceProviderRefundV1,
+    merchant: MerchantRow,
+  ): CommerceMutationResultV1 {
     const digest = this.#options.commandDigest(command);
     const stored = readRefundAttempt(
       this.#options.database,
@@ -485,11 +536,14 @@ export class AfterSaleCommandAuthority {
         ? this.#reserveNewRefund(command, merchant, digest)
         : this.#resumeRefund(command, stored, digest);
     if (isMutationResult(attempt)) return attempt;
-    const executionResult = internalRefundResult(
-      "manual_cash",
-      attempt,
-      this.#options.now(),
-    );
+    const provider =
+      command.schemaVersion === "commerce.record-provider-refund.v1";
+    const executionResult = provider
+      ? {
+          ...internalRefundResult("manual_cash", attempt, this.#options.now()),
+          providerRefundReference: `provider:${command.providerRefundReference}`,
+        }
+      : internalRefundResult("manual_cash", attempt, this.#options.now());
     const currentMerchant = this.#options.readMerchant(command.merchantId);
     if (currentMerchant === undefined) {
       throw new Error("Refund merchant disappeared before resolution");
@@ -509,10 +563,13 @@ export class AfterSaleCommandAuthority {
     if (resolution.kind === "rejected") {
       return this.#options.rejected(resolution.error);
     }
-    return this.#options.resolveRefund(command, currentMerchant, {
-      ...resolution.value,
-      manualCashRefund: true,
-    });
+    return this.#options.resolveRefund(
+      command,
+      currentMerchant,
+      provider
+        ? resolution.value
+        : { ...resolution.value, manualCashRefund: true },
+    );
   }
 
   /**
@@ -1147,6 +1204,17 @@ function planRefundReservation(
     ) {
       return cancellationRejected("payment.providerRefundable");
     }
+  } else if (command.schemaVersion === "commerce.record-provider-refund.v1") {
+    // Only a payment that the provider refunds by hand: a KOMOJU konbini,
+    // bank transfer or Pay-easy payment.
+    const attempt = capturedContext?.paymentAttempt;
+    const method = attempt?.binding.method;
+    if (
+      attempt?.binding.paymentBinding.provider !== "komoju_online" ||
+      method === undefined ||
+      !OFFLINE_PAYMENT_METHODS.has(method)
+    )
+      return cancellationRejected("payment.providerRefund");
   } else {
     const manual = readManualTender(database, command.merchantId, payment.id);
     if (
@@ -2342,6 +2410,7 @@ function refundedPayment(
       },
     },
     occurredAt: result.refundedAt,
+    ...(payment.method === undefined ? {} : { method: payment.method }),
   });
 }
 

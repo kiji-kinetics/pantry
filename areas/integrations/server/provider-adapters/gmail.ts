@@ -3,21 +3,21 @@ import {
   exactScopeIsGranted,
   pkceChallenge,
   SHORT_PROVIDER_STATE_TTL_MS,
-} from "@purin-labs/connections/provider-adapters/authorization";
+} from "@kiji-kinetics/connections/provider-adapters/authorization";
 import {
   type ProviderCleanupAdapter,
   type ProviderCleanupResult,
   type ProviderOnboardingAdapter,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import {
   gmailScopesForProduct,
   parseGmailAuthorizationProduct,
   type GmailAuthorizationProduct,
-} from "@purin-labs/connections/mail/gmail-authorization";
+} from "@kiji-kinetics/connections/mail/gmail-authorization";
 import {
   GMAIL_MANUAL_INSTRUCTION as MANUAL_INSTRUCTION,
   revokeGoogleOAuthToken,
-} from "@purin-labs/area-integrations-contract/server/google-oauth-revocation";
+} from "@kiji-kinetics/area-integrations-contract/server/google-oauth-revocation";
 // Google grants the OpenID shorthand "email" under its canonical identifier
 // (".../auth/userinfo.email"), so the shorthand never appears in the token
 // response's scope field and an exact granted-scope comparison against it

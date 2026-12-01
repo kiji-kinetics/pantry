@@ -1,24 +1,28 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
   parseInventoryQuantityText,
   type InventoryReceiptContext,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   parseMutationResult,
   type CommerceInventoryLotInputV1,
-} from "@purin-labs/commerce-client";
-import { errorMessage, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import { readReceiptContext, receiptPath } from "./requests";
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
   StockDialogCancel,
   StockDialogContext,
   StockDialogDone,
   StockDialogRetry,
 } from "./stock-dialog";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Props = Readonly<{
   organisationId: string;
@@ -501,7 +505,7 @@ function purchaseOption(entry: PurchaseEntry) {
 function receiptPurchase(
   context: InventoryReceiptContext,
   form: FormData,
-): import("@purin-labs/commerce-client").CommerceInventoryReceiptPurchase {
+): import("@kiji-kinetics/commerce-client").CommerceInventoryReceiptPurchase {
   const id = form.get("purchase");
   if (id === "" || id === null) {
     return { kind: "unlinked" };

@@ -5,9 +5,12 @@
  * Response. A route keeps the order of the steps where the order decides
  * which error a request gets.
  */
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
-import { resolveUser, type User } from "@purin-labs/tenancy/data/control-plane";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
+import {
+  resolveUser,
+  type User,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   hashPortalSubject,
   newControlMutationIdentity,
@@ -18,14 +21,14 @@ import {
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
   type StoredControlMutationReceipt,
-} from "@purin-labs/tenancy/data/control-mutation";
-import type { OnboardingProjectionV1 } from "@purin-labs/contracts";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { definePort } from "@purin-labs/kernel/port";
-import type { QuerySource } from "@purin-labs/tenancy/data/query-source";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { OnboardingProjectionV1 } from "@kiji-kinetics/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { QuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { AuthorizedOrganisationRequest } from "../authorization";
 import { controlError, controlJson } from "../http";
 import { controlCausationId } from "../mutation";

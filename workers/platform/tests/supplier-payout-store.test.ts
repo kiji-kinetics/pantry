@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -14,8 +14,8 @@ import {
   readSupplierPayout,
   readSupplierPayoutByIdempotencyKey,
   type SupplierPayoutRow,
-} from "@purin-labs/area-commerce/server/data/supplier-payout-store";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 const ORGANISATION = "organisation_payout" as OrganisationId;
 const DIGEST = "ab".repeat(32);

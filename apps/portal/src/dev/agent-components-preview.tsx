@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -12,14 +12,14 @@ import {
   type QuestionSubmitResult,
   type ReasoningStep,
   type QuestionAvailability,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { ActionMenuPreview } from "./action-menu-preview";
 import { ResponseActionsPreview } from "./response-actions-preview";
 import { TextComponentsPreview } from "./text-components-preview";
 import { CrmTablePreview } from "./crm-table-preview";
 import { SelectPreview } from "./select-preview";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import "@purin-labs/surface-portal/ui/styles.css";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./agent-components-preview.css";
 
 const MOTIONS = [
@@ -198,7 +198,7 @@ class AgentComponentsScenario extends React.Component<object, State> {
         <header>
           <div>
             <p className="agent-preview-eyebrow">
-              Purin Pantry · Component preview
+              Kiji Pantry · Component preview
             </p>
             <h1>A bakery export, from request to handoff</h1>
           </div>

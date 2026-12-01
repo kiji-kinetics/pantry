@@ -1,6 +1,6 @@
 import React from "react";
 import { Circle, ShieldCheck } from "lucide-react";
-import type { ChatPageData } from "@purin-labs/control-api/portal/chat";
+import type { ChatPageData } from "@kiji-kinetics/control-api/portal/chat";
 
 /** The composer's access menu: the workspace rules apply to this chat. */
 export function WorkspaceAccessMenu(props: {

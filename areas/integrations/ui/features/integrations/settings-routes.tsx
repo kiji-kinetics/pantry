@@ -1,25 +1,25 @@
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
-import {
-  useLocation,
-  useNavigate,
-} from "react-router";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+import { Button } from "@kiji-kinetics/ui/index";
+import { useLocation, useNavigate } from "react-router";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   EmptyState,
   Notice,
   PageSkeleton,
   RecoverableError,
-} from "@purin-labs/ui/page-components";
-import type { WhatsAppPolicyDraft, WhatsAppSurface } from "@purin-labs/control-api/portal/whatsapp";
-import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
+} from "@kiji-kinetics/ui/page-components";
+import type {
+  WhatsAppPolicyDraft,
+  WhatsAppSurface,
+} from "@kiji-kinetics/control-api/portal/whatsapp";
+import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import {
   parseIntegrationRouteSelection,
   type IntegrationRouteSelection,
 } from "./model";
-import type { IntegrationRouteId } from "@purin-labs/area-integrations-contract/ui/features/integrations/route-id";
+import type { IntegrationRouteId } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/route-id";
 import { ConnectConsentDialog } from "./connect-consent-dialog";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   type GmailIntegrationPanelProps,
   gmailMailboxEntries,
@@ -73,19 +73,34 @@ import type {
   WorkspaceSettingsPageActions,
   WorkspaceSettingsRouteData,
   WorkspaceSettingsRouteProps,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import { providerAttemptDiagnostics } from "./setup";
 import { WorkspaceSettingsPage } from "./workspace";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 // The platform tests import these through this JSX module.
 export { autoSyncCommerce } from "./commerce-system";
 export { IntegrationsPage } from "./integrations-page";
 export { executeIntegrationsCommand } from "./page-actions";
-export { beginProviderAuthorizationWatch, beginProviderCompletionListener, navigateProviderAuthorizationSurface, openProviderAuthorizationSurface, providerAuthorizationInterruptedMessage, providerAuthorizationOutcome } from "./provider-authorization";
-export { integrationsRouteRefreshFailure, readySettingsRouteContent, refreshingSettingsRouteContent, settingsRouteFailureContent } from "./route-loading";
+export {
+  beginProviderAuthorizationWatch,
+  beginProviderCompletionListener,
+  navigateProviderAuthorizationSurface,
+  openProviderAuthorizationSurface,
+  providerAuthorizationInterruptedMessage,
+  providerAuthorizationOutcome,
+} from "./provider-authorization";
+export {
+  integrationsRouteRefreshFailure,
+  readySettingsRouteContent,
+  refreshingSettingsRouteContent,
+  settingsRouteFailureContent,
+} from "./route-loading";
 export { providerConnectionState } from "./settings-support";
-export type { IntegrationsPageActions, WorkspaceSettingsPageActions } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+export type {
+  IntegrationsPageActions,
+  WorkspaceSettingsPageActions,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 /**
  * The state, loads and mutations of the Integrations route. The Integrations
@@ -335,11 +350,7 @@ export function MailboxSettingsRoute(
       body = (
         <RecoverableError
           message={route.content.problem}
-          action={
-            <Button onClick={route.retry}>
-              Try again
-            </Button>
-          }
+          action={<Button onClick={route.retry}>Try again</Button>}
         />
       );
       break;
@@ -398,11 +409,7 @@ function mailboxSettingsBody(
     return (
       <RecoverableError
         message={detail.problem}
-        action={
-          <Button onClick={route.retryDetail}>
-            Try again
-          </Button>
-        }
+        action={<Button onClick={route.retryDetail}>Try again</Button>}
       />
     );
   const data = content.data;
@@ -432,7 +439,7 @@ function mailboxSettingsBody(
     return (
       <EmptyState
         title="This mailbox is not connected"
-        detail="Purin Pantry has no Gmail connection for this mailbox now. Connect it again on the Integrations page."
+        detail="Kiji Pantry has no Gmail connection for this mailbox now. Connect it again on the Integrations page."
       />
     );
   return (
@@ -688,15 +695,14 @@ export function IntegrationsRouteView(props: {
             <RecoverableError
               message={props.content.freshness.explanation}
               action={
-                <Button onClick={props.retry}>
-                  Refresh connected systems
-                </Button>
+                <Button onClick={props.retry}>Refresh connected systems</Button>
               }
             />
           ) : null}
           <IntegrationsPage
             organisationId={props.props.organisationId}
             stripeSetup={props.props.transport.stripeSetup}
+            komojuSetup={props.props.transport.komojuSetup}
             initialIntegrationId={
               props.requestedIntegration.kind === "detail"
                 ? props.requestedIntegration.integrationId
@@ -926,11 +932,7 @@ function SettingsRouteError(props: {
   return (
     <RecoverableError
       message={props.problem}
-      action={
-        <Button onClick={props.retry}>
-          Try again
-        </Button>
-      }
+      action={<Button onClick={props.retry}>Try again</Button>}
     />
   );
 }

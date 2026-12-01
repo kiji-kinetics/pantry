@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { AgentOperationInput } from "@purin-labs/agent/data/agent-operations";
-import type { OperatorDraftCommand } from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
+import type { AgentOperationInput } from "@kiji-kinetics/agent/data/agent-operations";
+import type { OperatorDraftCommand } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import {
   presentConfigurationCommand,
   previewCode,
@@ -9,8 +9,8 @@ import {
   renderConfigurationSummary,
   replyAcceptsDraft,
   replyCancelsDraft,
-} from "@purin-labs/surface-slack/server/configuration-presentation";
-import type { OperatorConfigurationDraft } from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
+} from "@kiji-kinetics/surface-slack/server/configuration-presentation";
+import type { OperatorConfigurationDraft } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import { requireOrganisationId } from "./test-ids";
 
 const ORGANISATION = requireOrganisationId("organisation_parity");

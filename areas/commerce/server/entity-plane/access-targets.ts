@@ -1,8 +1,8 @@
 // The commerce parts of the access-control routes (Refactor 17). The port
 // is access-control/commerce-access-targets.ts, and the Worker registers
 // this implementation.
-import { parseEntityTypeId } from "@purin-labs/commerce-client";
-import type { CommerceAccessTargets } from "@purin-labs/authority/access-control/commerce-access-targets";
+import { parseEntityTypeId } from "@kiji-kinetics/commerce-client";
+import type { CommerceAccessTargets } from "@kiji-kinetics/authority/access-control/commerce-access-targets";
 import {
   listPublishedCommerceTargets,
   resolvePublishedCommerceTarget,

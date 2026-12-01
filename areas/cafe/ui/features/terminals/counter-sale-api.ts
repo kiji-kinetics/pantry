@@ -1,15 +1,15 @@
-import { controlMutation, controlRead } from "@purin-labs/control/portal/control-client";
+import { controlMutation, controlRead } from "@kiji-kinetics/control/portal/control-client";
 import type {
   CounterRegisterPaymentMethod,
   CounterRegisterSnapshot,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   type CounterSale,
   parseEnvelope,
   requireExactKeys,
   requireObject,
-} from "@purin-labs/control-api/portal/counter-sale";
-import type { SquarePosHandoffAnswer } from "@purin-labs/area-cafe-contract/ui/features/register/square-pos-handoff";
+} from "@kiji-kinetics/control-api/portal/counter-sale";
+import type { SquarePosHandoffAnswer } from "@kiji-kinetics/area-cafe-contract/ui/features/register/square-pos-handoff";
 
 export type CounterSaleMutationTransport = (
   path: string,
@@ -82,7 +82,7 @@ export async function collectCounterSale(
 }
 
 /**
- * Send the Square Point of Sale app's answer for the sale. Purin Pantry reads
+ * Send the Square Point of Sale app's answer for the sale. Kiji Pantry reads
  * the payment from Square before it places the order.
  */
 export async function recordCounterSaleHandoffResult(
@@ -377,7 +377,7 @@ export function counterSaleGuidance(sale: CounterSale): string {
       return "The terminal is waiting for the card. Do not start another payment.";
     case "submission_unknown":
       return (
-        "Purin Checkout does not yet know whether this payment went through. " +
+        "Kiji Checkout does not yet know whether this payment went through. " +
         "Reconcile it before taking payment again."
       );
     case "declined":

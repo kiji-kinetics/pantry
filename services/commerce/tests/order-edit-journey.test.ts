@@ -7,7 +7,7 @@ import type {
   EditCommerceOrderV1,
   CommerceAdminClient,
   CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import {

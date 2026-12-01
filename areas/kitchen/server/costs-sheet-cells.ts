@@ -21,8 +21,8 @@ import {
   productSpoilCellKey,
   productWasteCellKey,
   supplyFieldCellKey,
-} from "@purin-labs/costs-sheet-crdt";
-import { COST_FORMULA_COLUMNS } from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/costs-sheet-crdt";
+import { COST_FORMULA_COLUMNS } from "@kiji-kinetics/kitchen-control-api";
 
 /** The pack and bulk tier cells of one stock item. */
 export function supplyItemCellKeys(inventoryItemId: string): string[] {

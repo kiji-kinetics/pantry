@@ -1,4 +1,4 @@
-import type { ProductionRequestFields } from "@purin-labs/commerce-client";
+import type { ProductionRequestFields } from "@kiji-kinetics/commerce-client";
 import type {
   CommerceCommandResult,
   CommerceEntityPlaneError,
@@ -12,7 +12,7 @@ import type {
   ListEntryAttributeValue,
   MerchantRevision,
   CommerceEntityPlaneObservationV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceDatabase } from "../database.ts";
 import {
   entityTypeExists,
@@ -32,7 +32,7 @@ import {
   parsePositiveRevision,
   parsePositiveText,
 } from "./parsers.ts";
-import { parseEntityTypeId } from "@purin-labs/commerce-client";
+import { parseEntityTypeId } from "@kiji-kinetics/commerce-client";
 import {
   commandJson,
   EntityPlaneSettlement,
@@ -722,7 +722,7 @@ function listEntryReference(
 }
 
 function listEntryObservation(
-  observationId: import("@purin-labs/commerce-contracts").CommerceCommandId,
+  observationId: import("@kiji-kinetics/commerce-contracts").CommerceCommandId,
   entry: CommerceListEntryRef,
   entityRef: CommerceEntityRef,
   merchantRevision: MerchantRevision,

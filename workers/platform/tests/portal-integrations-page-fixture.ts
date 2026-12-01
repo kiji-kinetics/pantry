@@ -4,11 +4,11 @@ import React from "../../../apps/portal/node_modules/react";
 // @ts-expect-error React DOM runtime declarations are scoped to apps/portal.
 import { renderToStaticMarkup as renderStaticMarkup } from "../../../apps/portal/node_modules/react-dom/server";
 import { StaticRouter } from "../../../apps/portal/node_modules/react-router";
-import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
+import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import {
   IntegrationsPage,
   // @ts-expect-error The portal build type-checks this JSX module.
-} from "@purin-labs/area-integrations/ui/features/integrations/settings-routes";
+} from "@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes";
 
 const noOp = async (): Promise<void> => {};
 

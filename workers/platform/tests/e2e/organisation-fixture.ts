@@ -2,25 +2,25 @@
 // (Plan 95), so a member joins through the same invitation routes that a
 // person uses in the Portal.
 import { env, exports } from "cloudflare:workers";
-import { isRecord } from "@purin-labs/std";
-import type { ModelRoute } from "@purin-labs/contracts";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { isRecord } from "@kiji-kinetics/std";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   parseModelApiKey,
   storeOrganisationModelCredential,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   readOrganisationInferenceSelection,
   selectOrganisationInferenceSelection,
-} from "@purin-labs/agent/data/organisation-inference-selection";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { resolveOrganisationModelRouteForSelection } from "@purin-labs/agent/models/route";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/agent/data/organisation-inference-selection";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { resolveOrganisationModelRouteForSelection } from "@kiji-kinetics/agent/models/route";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceHeaders, type commerceClient } from "./commerce-support";
 

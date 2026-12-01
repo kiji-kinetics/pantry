@@ -1,9 +1,9 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 
-import type { EvalSenderChoice } from "@purin-labs/control-api";
+import type { EvalSenderChoice } from "@kiji-kinetics/control-api";
 
-import { Notice } from "@purin-labs/ui/page-components";
+import { Notice } from "@kiji-kinetics/ui/page-components";
 import {
   canAddCriterion,
   canAddScenario,

@@ -1,33 +1,33 @@
-import { prepareSlackInstallOrganisationRow } from "@purin-labs/tenancy/data/shared-rows/organisation-row";
+import { prepareSlackInstallOrganisationRow } from "@kiji-kinetics/tenancy/data/shared-rows/organisation-row";
 import {
   prepareInitialPlacementActivation,
   prepareSlackInstallPlacementReservation,
   prepareSlackInstallRegionalPlacement,
-} from "@purin-labs/tenancy/data/shared-rows/placement-row";
+} from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   type GlobalDatabase,
   type OrganisationDatabase,
   sameBinding,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   selectOrganisationPlacementDatabase,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readPlacementByEpoch,
   type OrganisationPlacementFenceToken,
-} from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   parseInitialOrganisationPlacement,
   type InitialOrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/tenancy/placement";
 import {
   parseOrganisationId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { SlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { SlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 
 type SlackInstallOrganisationResolution =
   | { readonly kind: "existing" }

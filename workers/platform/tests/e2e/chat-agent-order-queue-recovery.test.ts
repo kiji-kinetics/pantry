@@ -6,10 +6,10 @@ import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { OrganisationDO } from "../../src/actors/organisation";
-import { advanceOrderQueueEntry } from "@purin-labs/area-cafe-contract/server/order-queue-commands";
+import { advanceOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { enableCapability } from "./access-route-support";
 import {

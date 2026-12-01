@@ -1,7 +1,7 @@
 import type { SimulatorState } from "./simulator-state";
-import type { ProductionScenario } from "@purin-labs/bakery-model/bakery-production-scenario";
-import type { PhysicsReplay } from "@purin-labs/bakery-model/bakery-physics";
-import type { ProductionWorkcells } from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+import type { ProductionScenario } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { ProductionWorkcells } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type {
   ProductionData,
   ProductionDraftIdentity,

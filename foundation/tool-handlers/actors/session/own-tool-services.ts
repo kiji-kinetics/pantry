@@ -3,29 +3,29 @@ import {
   readFileForEmbeddedHarness,
   searchFilesForEmbeddedHarness,
 } from "../../agent-tools/files/handlers";
-import type { FileToolServices } from "@purin-labs/agent-tools/files/files";
-import type { MessageToolServices } from "@purin-labs/agent-tools/messages/messages";
-import type { TurnToolServices } from "@purin-labs/agent-tools/turn/turn";
-import { withToolContext } from "@purin-labs/agent/agent-tools/context";
+import type { FileToolServices } from "@kiji-kinetics/agent-tools/files/files";
+import type { MessageToolServices } from "@kiji-kinetics/agent-tools/messages/messages";
+import type { TurnToolServices } from "@kiji-kinetics/agent-tools/turn/turn";
+import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { scheduleFollowUpForHarness } from "../harness-follow-up";
 import { proposeMemoryForHarness } from "../harness-memory-proposal";
 import { proposeSideCaseForHarness } from "../harness-side-case-proposal";
 import {
   createAttachmentInspectionTool,
   createMessageLinkTool,
-} from "@purin-labs/agent/actors/message-tools";
-import { admittedSessionOperation } from "@purin-labs/agent/actors/session-execution-admission";
-import { readPreparedInspection } from "@purin-labs/agent/actors/session/attachments";
-import { admittedMessageLinkEgress } from "@purin-labs/agent/actors/session/model-route";
+} from "@kiji-kinetics/agent/actors/message-tools";
+import { admittedSessionOperation } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { readPreparedInspection } from "@kiji-kinetics/agent/actors/session/attachments";
+import { admittedMessageLinkEgress } from "@kiji-kinetics/agent/actors/session/model-route";
 import {
   recordMessageAttachmentObservation,
   recordMessageLinkObservation,
   type MessageObservationContext,
-} from "@purin-labs/agent/actors/session/message-observations";
+} from "@kiji-kinetics/agent/actors/session/message-observations";
 import type {
   OwnToolServicesSession,
   ToolTurnContext,
-} from "@purin-labs/agent/actors/session/tool-wiring";
+} from "@kiji-kinetics/agent/actors/session/tool-wiring";
 
 /**
  * The services of the tool families that the foundation owns: files, the

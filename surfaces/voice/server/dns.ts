@@ -1,6 +1,6 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { configuredOrganisationDatabases } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { configuredOrganisationDatabases } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   forgetRevokedVoiceMacAddress,
   listRevokedVoiceMacNames,

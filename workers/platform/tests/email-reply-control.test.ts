@@ -1,23 +1,23 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { describe, expect, it } from "vitest";
 
 import { handleControlRequest } from "../src/control-router";
-import { issueControlSession, upsertUser } from "@purin-labs/tenancy/data/control-plane";
+import { issueControlSession, upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   projectEmailReplyProposal,
   readEmailReplyProposalProjection,
   registerEmailMailboxAccount,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
-import { projectEmailOperationalProposal } from "@purin-labs/area-inbox/server/data/email-operational";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
+import { projectEmailOperationalProposal } from "@kiji-kinetics/area-inbox/server/data/email-operational";
 import {
   createConnectedIntegration,
   setIntegrationAccountLifecycle,
   type ConnectedIntegrationSeed,
-} from "@purin-labs/connections/data/integration-account";
-import type { IntegrationAccountId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { IntegrationAccountId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
@@ -26,10 +26,10 @@ import {
 import { requireVaultHandle } from "./test-ids";
 import { createMigratedDatabase } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { GMAIL_FULL_MAILBOX_SCOPES } from "@purin-labs/connections/mail/gmail-authorization";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { GMAIL_FULL_MAILBOX_SCOPES } from "@kiji-kinetics/connections/mail/gmail-authorization";
 
 const NOW = 1_784_016_325_277;
 const ORIGIN = "https://pantry.example";

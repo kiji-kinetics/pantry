@@ -1,8 +1,8 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseInstallModel,
   parseSurfaceKind,
@@ -12,19 +12,19 @@ import {
   readOrganisationIdField,
   readWorkspaceIdField,
   type FieldError,
-} from "@purin-labs/contracts/boundary";
+} from "@kiji-kinetics/contracts/boundary";
 import {
   createOrganisationInstallPreservingExistingInstallModel,
   resolveInstallOrganisation,
   type OrganisationInstallSeed,
-} from "@purin-labs/tenancy/data/organisation";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/organisation";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   requireActiveOrganisationActor,
   requireActiveOrganisationActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   errorResponse,
   jsonResponse,
@@ -32,15 +32,15 @@ import {
   notFound,
   readJsonObject,
   type JsonObject,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   newRequestId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertNever } from "@purin-labs/std";
-import { fieldErrorResponse, isAuthorizedFaultInjectionRequest, isLocalDebugRequest, jsonBodyErrorResponse, parseOrganisationPath, parseSurfaceKindPath, parseWorkspacePath, routeParamErrorResponse } from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/kernel/ids";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
+import { fieldErrorResponse, isAuthorizedFaultInjectionRequest, isLocalDebugRequest, jsonBodyErrorResponse, parseOrganisationPath, parseSurfaceKindPath, parseWorkspacePath, routeParamErrorResponse } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleCreateOrganisationInstall(
   request: Request,

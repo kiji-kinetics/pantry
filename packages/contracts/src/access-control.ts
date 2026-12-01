@@ -4,8 +4,8 @@ import { commerceSystemKindSchema } from "./commerce-system.ts";
 import {
   jsonSafeInteger,
   UnsafeJsonIntegerError,
-} from "@purin-labs/contract-schema";
-import { hasLoneSurrogate, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/contract-schema";
+import { hasLoneSurrogate, isRecord } from "@kiji-kinetics/std";
 
 // Plan 78: TypeScript port of access_control.rs. Rust validates these values
 // with serde alone, so each schema is the derived serde shape: every listed

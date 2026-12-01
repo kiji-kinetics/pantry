@@ -1,25 +1,25 @@
-import { countOpenProviderAccountCleanups } from "@purin-labs/area-integrations-contract/server/provider-account-cleanup";
-import { purgeArchivedOrganisation } from "@purin-labs/tenancy/data/organisation-purge";
+import { countOpenProviderAccountCleanups } from "@kiji-kinetics/area-integrations-contract/server/provider-account-cleanup";
+import { purgeArchivedOrganisation } from "@kiji-kinetics/tenancy/data/organisation-purge";
 import {
   PURGE_R2_PREFIXES,
   purgeR2Prefix,
-} from "@purin-labs/tenancy/data/purge-catalogue";
+} from "@kiji-kinetics/tenancy/data/purge-catalogue";
 import {
   prepareArchiveCleanupAwaitsPurge,
   prepareOrganisationLifecycleMove,
   ARCHIVE_CLEANUP_PLACEMENT_STATUSES,
   type LifecycleFence,
-} from "@purin-labs/tenancy/data/organisation-lifecycle-moves";
-import { releaseSlackInstallationCredentials } from "@purin-labs/authority/credential-vault/slack-installation-credential";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle-moves";
+import { releaseSlackInstallationCredentials } from "@kiji-kinetics/authority/credential-vault/slack-installation-credential";
 import type {
   GlobalDatabase,
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import type {
   OrganisationExecutionScope,
   OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   newRequestId,
   parseProviderConnectionAttemptId,
@@ -27,60 +27,60 @@ import {
   parseOrganisationId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   listOrganisationActorRegistryEntries,
   parseActorRegistryId,
   type ActorRegistryEntry,
   type ActorRegistryId,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { resolveActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { resolveActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   actorStub,
   type PlacedActorRpc,
-} from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type {
   AdmittedOrganisationArchiveCleanup,
   OrganisationArchiveCleanupError,
   OrganisationArchiveCleanupRequest,
-} from "@purin-labs/actor-runtime/actors/organisation-archive-cleanup";
-import { resolveActiveOrganisationPlacementRecord } from "@purin-labs/tenancy/data/organisation-placement";
-import type { Env } from "@purin-labs/kernel/env";
-import type { SessionActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { closeOrganisationCommerceMerchants } from "@purin-labs/area-commerce-contract/server/merchant-closure";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/actor-runtime/actors/organisation-archive-cleanup";
+import { resolveActiveOrganisationPlacementRecord } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { closeOrganisationCommerceMerchants } from "@kiji-kinetics/area-commerce-contract/server/merchant-closure";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   hashOpaqueSecret,
   type OrganisationEnvironment,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   newControlMutationIdentity,
   prepareOnboardingEvent,
   type ControlMutationIdentity,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   ensureCurrentReadiness,
   parsePersistedReadinessBlockers,
   prepareReadinessAssessmentDeletion,
 } from "./onboarding";
-import { expireProviderAttemptIfDue } from "@purin-labs/connections/data/provider-attempt";
-import { assertNever, isNonNegativeInteger } from "@purin-labs/std";
+import { expireProviderAttemptIfDue } from "@kiji-kinetics/connections/data/provider-attempt";
+import { assertNever, isNonNegativeInteger } from "@kiji-kinetics/std";
 import {
   prepareInvalidAccountsDegradation,
   prepareMissingAccountDefaults,
-} from "@purin-labs/connections/data/integration-account-writes";
-import { prepareArchivedOrganisationConnectionsRevocation } from "@purin-labs/connections/data/provider-connection-writes";
-import { prepareArchivedOrganisationGenerationsRevocation } from "@purin-labs/connections/data/provider-credential-generation";
+} from "@kiji-kinetics/connections/data/integration-account-writes";
+import { prepareArchivedOrganisationConnectionsRevocation } from "@kiji-kinetics/connections/data/provider-connection-writes";
+import { prepareArchivedOrganisationGenerationsRevocation } from "@kiji-kinetics/connections/data/provider-credential-generation";
 import {
   prepareArchivedOrganisationCredentialRefsRevocation,
   prepareArchivedOrganisationSecretsRevocation,
-} from "@purin-labs/authority/credential-vault/secret-revocation";
+} from "@kiji-kinetics/authority/credential-vault/secret-revocation";
 import {
   prepareProjectionRevisionBump,
   prepareRepairConfigurationBump,
-} from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 /**
  * The RPC method of the Organisation Actor that the archived Organisation

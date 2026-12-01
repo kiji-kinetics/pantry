@@ -3,17 +3,17 @@ import { expect, it, type TestContext } from "vitest";
 import {
   ProductDescriptionDoc,
   type ProductDescriptionUpdate,
-} from "@purin-labs/product-description-crdt";
+} from "@kiji-kinetics/product-description-crdt";
 import {
   encodeDraftClientMessage,
   parseDraftServerMessage,
   type DraftServerMessage,
-} from "@purin-labs/product-description-crdt/protocol";
+} from "@kiji-kinetics/product-description-crdt/protocol";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { opaqueSubjectReference } from "@purin-labs/authority/access-control/references";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { createGrant, enableCapability } from "./access-route-support";
 import { installMemoryFixture, type Member } from "./memory-support";
 import { installProductSource } from "./product-source-support";

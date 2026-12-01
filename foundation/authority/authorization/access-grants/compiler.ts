@@ -1,13 +1,13 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { AccessGrant, GrantSubject } from "./types";
 import {
   encodeCapabilityKey,
   type CapabilityDefinition,
   type FileCapabilityDefinition,
 } from "./capability-key";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type ImmutableCapabilityDefinition = CapabilityDefinition;
 

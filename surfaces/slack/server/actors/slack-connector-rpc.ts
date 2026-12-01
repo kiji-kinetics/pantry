@@ -1,8 +1,8 @@
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type {
   ConnectorDeliveryResult,
   ConnectorResult,
-} from "@purin-labs/conversation/actors/connector/types";
+} from "@kiji-kinetics/conversation/actors/connector/types";
 import type { SlackSideCaseStartOutcome } from "./connector-side-case";
 import type { SlackSideCaseParked } from "./connector-slack-case-work";
 import type { ConnectorSlackIngressOutcome } from "./connector-slack-ingress";

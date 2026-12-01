@@ -1,7 +1,7 @@
-import type { InventoryReceiptContext } from "@purin-labs/kitchen-control-api";
+import type { InventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
 import type { ReconciliationState } from "./inventory-reconciliation";
 import type { ReconciliationSubmission } from "./inventory-reconciliation-submission";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 declare const context: InventoryReceiptContext;
 declare const submission: ReconciliationSubmission;

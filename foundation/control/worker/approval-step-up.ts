@@ -1,12 +1,12 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { APPROVAL_GRANT_COOKIE, parseCookies } from "./authorization";
 import { googleConfig } from "./google-oidc-config";
 import { controlError } from "./http";
 import { verifyGoogleApprovalGrant, type GoogleApprovalGrant } from "./oidc";
-import type { ActiveControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { APPROVAL_STEP_UP_MAX_AGE_MS } from "@purin-labs/authority/approval-authentication";
+import type { ActiveControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { APPROVAL_STEP_UP_MAX_AGE_MS } from "@kiji-kinetics/authority/approval-authentication";
 
 /**
  * The step-up check of an approval route: a control session that signed in

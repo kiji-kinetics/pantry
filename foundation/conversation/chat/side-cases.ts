@@ -10,7 +10,7 @@
  * stays with the new chat. A started proposal is the evidence of its side
  * Case and outlives the source chat.
  */
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isConversationId,
   isSideCaseProposalId,
@@ -22,23 +22,26 @@ import {
   type ChatSideCaseView,
   type ConversationId,
   type UserId,
-} from "@purin-labs/control-api";
-import type { HarnessTurnLease, RequestAuthority } from "@purin-labs/contracts";
+} from "@kiji-kinetics/control-api";
+import type {
+  HarnessTurnLease,
+  RequestAuthority,
+} from "@kiji-kinetics/contracts";
 import {
   canonicalJson,
   isNonNegativeInteger,
   isString,
   sha256Hex,
-} from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import { deriveDirectCaseIdentities } from "../actors/case-direct-processing";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   FlowBinding,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import type { Conversation } from "./conversation";
 import { conversationCaseIdentity } from "./conversation-access";
 import type { DisclosureDestination } from "./disclosure-evidence";

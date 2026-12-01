@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { proposalFixtureAuthority } from "./agent-operations-database";
 import { describe, expect, it } from "vitest";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -7,18 +7,18 @@ import { resolve } from "node:path";
 import {
   applyAgentOperation,
   type AgentOperationCommand,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   composeAgentInstructions,
   parseAgentProfileSelection,
   resolveCaseTurnAgentProfile,
   resolvePinnedAgentProfile,
-} from "@purin-labs/agent/data/pinned-agent-profile";
+} from "@kiji-kinetics/agent/data/pinned-agent-profile";
 import { createAgentOperationsDatabase } from "./agent-operations-database";
 import { requireOrganisationId } from "./test-ids";
 
 const ORGANISATION = requireOrganisationId("organisation_urk");
-const HARNESS = "You are Sous Chef, a governed commerce agent in Purin Pantry.";
+const HARNESS = "You are Sous Chef, a governed commerce agent in Kiji Pantry.";
 
 describe("pinned agent profile", () => {
   it("composes the harness rules, published instructions, and pinned skills", async () => {

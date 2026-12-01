@@ -1,13 +1,13 @@
 import { isShopifyAdminDomain } from "./auth";
-import type { Result } from "@purin-labs/kernel/result";
-import { configuredValue, SHORT_PROVIDER_STATE_TTL_MS } from "@purin-labs/connections/provider-adapters/authorization";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { configuredValue, SHORT_PROVIDER_STATE_TTL_MS } from "@kiji-kinetics/connections/provider-adapters/authorization";
 import {
   providerHttpFailure,
   type ProviderCleanupAdapter,
   type ProviderCleanupResult,
   type ProviderOnboardingAdapter,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import { bytesToHex, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import { bytesToHex, isRecord } from "@kiji-kinetics/std";
 
 const MANUAL_INSTRUCTION = "remove_shopify_app_in_shopify" as const;
 const SHOPIFY_SCOPES = [

@@ -6,8 +6,8 @@ import {
   isCompletedLoading,
   type PhysicsReplay,
   type PhysicsSequence,
-} from "@purin-labs/bakery-model/bakery-physics";
-import { bakeryFingerprint } from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import { bakeryFingerprint } from "@kiji-kinetics/bakery-model/bakery";
 import {
   compileCycleInput,
   compileRackCycleInput,

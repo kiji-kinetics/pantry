@@ -21,12 +21,12 @@ import {
   settleCodeModeOrganisationBudget,
   type CodeModeOrganisationReservation,
   type CodeModeOrganisationReserveInput,
-} from "@purin-labs/agent/actors/code-mode-budget";
+} from "@kiji-kinetics/agent/actors/code-mode-budget";
 import {
   parseRequestId,
   parseSessionId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 const DIGEST = "a".repeat(64);
@@ -590,7 +590,7 @@ function requireCounter(
   result:
     | {
         readonly ok: true;
-        readonly value: import("@purin-labs/agent/actors/code-mode-budget").CodeModeCapabilityCounter;
+        readonly value: import("@kiji-kinetics/agent/actors/code-mode-budget").CodeModeCapabilityCounter;
       }
     | {
         readonly ok: false;

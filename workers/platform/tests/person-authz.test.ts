@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -6,11 +6,11 @@ import {
   parseApprovalRole,
   parsePersonRoleOperation,
   parsePersonRoleRecords,
-} from "@purin-labs/authority/data/person-authz";
+} from "@kiji-kinetics/authority/data/person-authz";
 import {
   parseRequestId,
   parseStrictPersonId as parsePersonId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationId } from "./test-ids";
 
 describe("person role administration boundary", function personRoleAdminSuite() {

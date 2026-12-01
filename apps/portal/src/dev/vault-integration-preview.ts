@@ -1,4 +1,4 @@
-import type { VaultEvent, VaultStoreView } from "@purin-labs/control-api";
+import type { VaultEvent, VaultStoreView } from "@kiji-kinetics/control-api";
 
 /**
  * The Vault store routes for the integrations preview (Plan 79). The token
@@ -63,7 +63,7 @@ export function installVaultIntegrationPreview(organisationId: string): void {
           vaults: [
             {
               vaultId: "previewvaultpantry00000000",
-              title: "Purin",
+              title: "Kiji",
               itemCount: 0,
             },
             {
@@ -76,9 +76,7 @@ export function installVaultIntegrationPreview(organisationId: string): void {
       store = {
         kind: "onepassword",
         vaultTitle:
-          command.vaultId === "previewvaultprivate0000000"
-            ? "Private"
-            : "Purin",
+          command.vaultId === "previewvaultprivate0000000" ? "Private" : "Kiji",
         connectedAt: Date.now(),
         reachable: true,
       };

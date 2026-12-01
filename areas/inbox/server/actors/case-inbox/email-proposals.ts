@@ -2,18 +2,18 @@ import type {
   MailInboxWork,
   MailWorkAssignment,
   MailWorkReply,
-} from "@purin-labs/control-api";
-import { checked } from "@purin-labs/contracts/connector-rpc";
+} from "@kiji-kinetics/control-api";
+import { checked } from "@kiji-kinetics/contracts/connector-rpc";
 import {
   emailProposalEvidenceSchema,
   operationalEmailProposalSchema,
   replyEmailProposalSchema,
-} from "@purin-labs/contracts/case-rpc";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/contracts/case-rpc";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   parseCaseEvidenceDependency,
   type CaseContextCollectionProposalEvidence,
-} from "@purin-labs/agent/case-context-discovery/evidence";
+} from "@kiji-kinetics/agent/case-context-discovery/evidence";
 import {
   parseEmailReplyProposalLifecycle,
   type EmailReplyProposalLifecycle,
@@ -23,20 +23,20 @@ import {
   type EmailProposalTarget,
 } from "../../data/email-operational";
 import { emailReplyProposalTransition } from "../../data/email-reply-proposal-lifecycle";
-import type { CaseId, OrganisationId } from "@purin-labs/kernel/ids";
+import type { CaseId, OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   mailWorkAssignment,
   mailWorkCaseState,
   mailWorkReply,
 } from "../../mail-inbox/work-projection";
-import { readMeta } from "@purin-labs/conversation/actors/case/context-source";
+import { readMeta } from "@kiji-kinetics/conversation/actors/case/context-source";
 import {
   invalid,
   parseAssignmentLifecycleJson,
   parseLifecycle,
-} from "@purin-labs/conversation/actors/case/record-parsers";
-import { readCaseMetaId } from "@purin-labs/conversation/actors/case/request-parsers";
-import type { CaseResult, JsonRow, LifecycleRow } from "@purin-labs/conversation/actors/case/types";
+} from "@kiji-kinetics/conversation/actors/case/record-parsers";
+import { readCaseMetaId } from "@kiji-kinetics/conversation/actors/case/request-parsers";
+import type { CaseResult, JsonRow, LifecycleRow } from "@kiji-kinetics/conversation/actors/case/types";
 
 /*
  * The Inbox part of the Case (Refactor 17, steps A1.6 and A1.9): the email

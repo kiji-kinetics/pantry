@@ -1,14 +1,14 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { Package, RotateCcw, Workflow } from "lucide-react";
-import { CommerceActionTrace } from "@purin-labs/area-commerce/ui/features/governed-actions/commerce-trace";
+import { CommerceActionTrace } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/commerce-trace";
 import {
   parseCommerceActionExecutionResponse,
   type CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import "@purin-labs/surface-portal/ui/styles.css";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./operations-trace-preview.css";
 
 type ExampleState =
@@ -144,7 +144,7 @@ class OperationsPreview extends React.Component<object, State> {
       <main className="ops-preview">
         <header className="ops-header">
           <div>
-            <div className="ops-eyebrow">PURIN PANTRY / OPERATIONS</div>
+            <div className="ops-eyebrow">KIJI PANTRY / OPERATIONS</div>
             <h1>From request to receipt.</h1>
             <p>The production components, with local example data.</p>
           </div>

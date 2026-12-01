@@ -1,8 +1,8 @@
 import { jobStepLabel } from "../production-run/job-progress";
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import { EspressoRecipeAuthor } from "../production-run/linea/espresso-recipe-author";
 import { FinancierBakeRecipeAuthor } from "../production-run/financier-bake/financier-bake-recipe-author";
-import type { FinancierHandoffRecoveryPreset } from "@purin-labs/production-simulation/recipes/financier-bake/model";
+import type { FinancierHandoffRecoveryPreset } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import { FinancierBatterRecipeAuthor } from "../production-run/financier-batter/financier-batter-recipe-author";
 import { FinancierPackRecipeAuthor } from "../production-run/financier-pack/financier-pack-recipe-author";
 import { CafeShiftRecipeAuthor } from "../production-run/cafe-shift/cafe-shift-recipe-author";
@@ -33,7 +33,7 @@ import React from "react";
 import type {
   PlannedProductionWorkcell,
   ProductionWorkcell,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import {
   humanResource,
   taskAt,
@@ -41,12 +41,12 @@ import {
   type Run,
   type Interval,
   type Batch,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { NativeTimelineTrack } from "./timeline";
 import {
   canRerunProductionInBrowser,
   nextProductionExecution,
-} from "@purin-labs/production-simulation/simulator/production-execution";
+} from "@kiji-kinetics/production-simulation/simulator/production-execution";
 import type { ProductionReady as Ready } from "./production-session";
 import { WorkspaceRunsPanel } from "./workspace-runs-panel";
 import { RecordingCandidatePreview } from "./recording-candidate-preview";

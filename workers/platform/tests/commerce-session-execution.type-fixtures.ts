@@ -1,12 +1,12 @@
 import {
   readWorkflowCanvasForEmbeddedHarness,
   moveWorkflowCanvasForEmbeddedHarness,
-} from "@purin-labs/area-kitchen/server/agent-tools/kitchen/workflow-canvas-handlers";
+} from "@kiji-kinetics/area-kitchen/server/agent-tools/kitchen/workflow-canvas-handlers";
 import {
   readProductDescriptionDraftForEmbeddedHarness,
   editProductDescriptionDraftForEmbeddedHarness,
-} from "@purin-labs/area-commerce/server/agent-tools/commerce/description-draft-handlers";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/description-draft-handlers";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 type WorkflowReadAdmission = Parameters<
   typeof readWorkflowCanvasForEmbeddedHarness

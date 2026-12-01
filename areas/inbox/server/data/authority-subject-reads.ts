@@ -1,6 +1,6 @@
-import type { InboxSubjectReads } from "@purin-labs/authority/access-control/subject-reads";
-import type { InboxAutomationRecords } from "@purin-labs/tenancy/organisation-access/automation-records";
-import { isPositiveInteger } from "@purin-labs/std";
+import type { InboxSubjectReads } from "@kiji-kinetics/authority/access-control/subject-reads";
+import type { InboxAutomationRecords } from "@kiji-kinetics/tenancy/organisation-access/automation-records";
+import { isPositiveInteger } from "@kiji-kinetics/std";
 
 // The reads of the Inbox records that an access decision of the authority
 // module makes (Refactor 17). The Worker registers them

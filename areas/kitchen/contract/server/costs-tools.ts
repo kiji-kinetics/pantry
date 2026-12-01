@@ -1,7 +1,7 @@
 import type {
   CostsSheetCell,
   CostsSheetCellChange,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import type {
   ActualsWindowDays,
   BakeryCostCalculation,
@@ -22,9 +22,9 @@ import type {
   SupplyCostItem,
   SupplyLotCost,
   WeekUnits,
-} from "@purin-labs/kitchen-control-api";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+} from "@kiji-kinetics/kitchen-control-api";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 // The requests and the reads of the Kitchen Costs & margins tools, as the
 // Kitchen tool services name them. A part of the Kitchen contract.

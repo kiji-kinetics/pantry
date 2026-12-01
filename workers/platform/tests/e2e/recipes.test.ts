@@ -5,11 +5,11 @@ import {
   parseRecipeCollection,
   type RecipeCollection,
   type RecipeWrite,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   CommerceAdminClient,
   type CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   commerceClient,
   commerceWorkspace,

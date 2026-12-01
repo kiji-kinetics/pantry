@@ -1,4 +1,4 @@
-import { assertNever, isPositiveInteger, isRecord } from "@purin-labs/std";
+import { assertNever, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import {
   isCollaborationAgentActivities,
   type CollaborationAgentActivity,

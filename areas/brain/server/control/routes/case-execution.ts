@@ -1,30 +1,30 @@
-import { authenticatedConversationScope } from "@purin-labs/tenancy/organisation-access/access";
+import { authenticatedConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   MAX_CASE_EXECUTION_PAGE,
   MAX_CASE_TIMELINE_WINDOW,
   isConversationId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { readConversationCaseId } from "@purin-labs/conversation/chat/conversation-access";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { readConversationCaseId } from "@kiji-kinetics/conversation/chat/conversation-access";
+import { assertNever } from "@kiji-kinetics/std";
 
 import {
-  listCaseExecutionCases,
   readCaseExecutionNodeDetail,
   readCaseExecutionPage,
   type CaseExecutionReadError,
 } from "../../case-execution/access";
+import { listNamedCaseExecutionCases } from "../../case-execution/case-names";
 import {
   readCaseTimelineDay,
   readScheduleRunsDay,
 } from "../../case-execution/timeline";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/kernel/ids";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
 export type CaseExecutionRoute = Readonly<{
   kind: "case_execution";
@@ -159,7 +159,7 @@ export async function handleCaseExecutionRoute(
   try {
     switch (route.operation) {
       case "cases": {
-        const cases = await listCaseExecutionCases(env, scope);
+        const cases = await listNamedCaseExecutionCases(env, scope);
         return cases.ok
           ? controlJson({ ok: true, cases: cases.value })
           : readError(cases.error);

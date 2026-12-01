@@ -14,7 +14,7 @@ import {
   type CommerceMutationErrorV1,
   type CommerceMutationResultV1,
   type CommerceProductV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   listOffers,

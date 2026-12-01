@@ -15,7 +15,7 @@ import type {
   InPersonPaymentBinding,
   OnlinePaymentBinding,
   Storefront,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
@@ -30,7 +30,7 @@ import {
   type CommerceMutationResultV1,
   type CommerceInventoryMovementV1,
   type RefundCommerceOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import { CommerceAuthority } from "../src/commerce-authority.ts";
@@ -80,8 +80,8 @@ import type {
   CommercePaymentCaptureResultV1,
   CommercePaymentRefundResultV1,
   CommercePaymentSessionResultV1,
-} from "@purin-labs/commerce-client";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 
 const AT = "2026-08-14T09:30:00.000Z";
 const READY_AT = "2026-08-14T09:45:00.000Z";
@@ -1366,7 +1366,7 @@ it("round-trips one normalized quote-bound pickup cohort", async () => {
       }),
     ).toMatchObject({ ok: true, value: { revision: 2 } });
     expect(
-      authority.publishCheckoutProfile({
+      await authority.publishCheckoutProfile({
         merchantId: "merchant_cookie",
         checkoutProfileId: "checkout_profile_storefront_cafe_replacement",
         expectedRevision: 2,
@@ -1375,7 +1375,7 @@ it("round-trips one normalized quote-bound pickup cohort", async () => {
       }),
     ).toMatchObject({ ok: true, value: { lifecycle: { state: "published" } } });
     expect(
-      authority.activateCheckoutProfile({
+      await authority.activateCheckoutProfile({
         merchantId: "merchant_cookie",
         storefrontId: "storefront_cafe",
         checkoutProfileId: "checkout_profile_storefront_cafe_replacement",
@@ -1497,6 +1497,7 @@ it("round-trips one normalized quote-bound pickup cohort", async () => {
       value: {
         schemaVersion: "commerce.buyer-checkout-recovery.v1",
         checkout: publicCheckout.value,
+        paymentMethods: ["card"],
         progress: {
           state: "payment_pending",
           payment: {
@@ -2927,6 +2928,7 @@ it("refreshes an expired buyer quote under the same checkout revision chain", as
       value: {
         schemaVersion: "commerce.buyer-checkout-recovery.v1",
         checkout: quoted.value,
+        paymentMethods: ["card"],
         progress: { state: "quoted" },
       },
     });
@@ -3696,6 +3698,7 @@ it("quotes a prepared sesame latte beside a catalog sesame cookie with exact sna
       value: {
         schemaVersion: "commerce.buyer-checkout-recovery.v1",
         checkout: quoted.value,
+        paymentMethods: ["card"],
         progress: { state: "quoted" },
       },
     });
@@ -5838,7 +5841,8 @@ function capturedPaymentAttempt(): CheckoutPaymentAttempt {
   return {
     paymentAttemptId: "payment_attempt_cookie",
     revision: 2,
-    binding: paymentAttempt().binding,
+    // A buyer's online payment names its method (Plan 98).
+    binding: { ...paymentAttempt().binding, method: "card" },
     lifecycle: {
       state: "captured",
       providerPaymentReference: "pi_cookie_captured",

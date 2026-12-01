@@ -1,6 +1,6 @@
-import { OpenObject, StrictObject } from "@purin-labs/contract-schema";
+import { OpenObject, StrictObject } from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 // These Rust records accept extra input fields. Keep that boundary behavior
 // until the complete query parser performs its existing normalization.

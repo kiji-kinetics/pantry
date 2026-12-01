@@ -6,28 +6,28 @@ import type {
   GrantProvenance,
   GrantSubject,
   OrganisationCapabilityPolicy,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import type {
   AccessGrant,
   ContextVisibility,
 } from "../authorization/access-grants/types";
 import { CAPABILITY_KEYS } from "../authorization/capability-catalogue";
-import type { IntegrationAccountId, PersonId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+import type { IntegrationAccountId, PersonId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { FlowLabel } from "../policy";
-import type { Result } from "@purin-labs/kernel/result";
-import type { ControlRole } from "@purin-labs/tenancy/data/control-plane";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   isNonNegativeInteger,
   isPositiveInteger,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type {
   AccessControlAvailability,
   AccessControlBoundedPage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 export const ACCESS_CONTROL_PAGE_LIMIT = 100;
 

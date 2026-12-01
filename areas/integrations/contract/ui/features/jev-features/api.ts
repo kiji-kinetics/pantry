@@ -1,15 +1,15 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   type JevFeatureCommand,
   type JevFeaturesView,
   type JevPaidUseCommand,
   parseJevFeaturesView,
-} from "@purin-labs/control-api/portal/jev-features";
+} from "@kiji-kinetics/control-api/portal/jev-features";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 
 function jevFeaturesPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/jev-features`;

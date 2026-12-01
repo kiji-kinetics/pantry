@@ -1,14 +1,14 @@
 import { env, exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { saveConversation } from "@purin-labs/conversation/chat/store";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { newConversationId, newProjectId } from "@purin-labs/control-api";
-import type { UserId } from "@purin-labs/control-api/ids";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { saveConversation } from "@kiji-kinetics/conversation/chat/store";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { newConversationId, newProjectId } from "@kiji-kinetics/control-api";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { requireDefaultProjectId } from "../fixtures/default-project";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { platformConversation } from "./chat-journey-support";
@@ -26,7 +26,7 @@ import {
   installSlackActorFixture,
   openRouterText,
 } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 declare module "vitest" {
   interface TaskMeta {

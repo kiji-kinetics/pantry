@@ -4,7 +4,7 @@ type Equal<A, B> =
     ? true
     : false;
 type Assert<T extends true> = T;
-import type * as apiPaymentSession from "@purin-labs/commerce-contracts/records/api-payment-session";
+import type * as apiPaymentSession from "@kiji-kinetics/commerce-contracts/records/api-payment-session";
 import type {
   CreateCommerceBuyerPaymentSessionV1,
   CommercePaymentClientConfirmationV1,
@@ -17,6 +17,7 @@ import type {
   CommerceInPersonCollectionResultV1,
   CommercePaymentRefundResultV1,
   CommercePaymentSessionResultV1,
+  CommerceBuyerPayerV1,
 } from "./payment-session.ts";
 export type CreateCommerceBuyerPaymentSessionV1Parity = Assert<
   Equal<
@@ -80,4 +81,7 @@ export type CommercePaymentSessionResultV1Parity = Assert<
     CommercePaymentSessionResultV1,
     apiPaymentSession.CommercePaymentSessionResultV1
   >
+>;
+export type CommerceBuyerPayerV1Parity = Assert<
+  Equal<CommerceBuyerPayerV1, apiPaymentSession.CommerceBuyerPayerV1>
 >;

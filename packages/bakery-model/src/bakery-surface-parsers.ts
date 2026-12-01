@@ -21,9 +21,9 @@ import {
   parseRunSnapshotPage,
 } from "./bakery-run-snapshot.ts";
 import { parseSimulationOutput } from "./bakery-simulation-output.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { parseSurfaceObservation } from "@purin-labs/control-api";
-import { hasExactKeys, isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { parseSurfaceObservation } from "@kiji-kinetics/control-api";
+import { hasExactKeys, isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import type {
   BakeryFileManifest,
   BakeryProductionPanel,

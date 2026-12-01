@@ -6,11 +6,11 @@ import type {
   EventEnvelope,
   SessionCommand,
   SessionTransition,
-} from "@purin-labs/contracts";
-import { isAgentRole } from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
+import { isAgentRole } from "@kiji-kinetics/contracts";
 import { validateCanonicalSessionAdvance } from "../../actor-wasm";
-import { parseStoredAuthorityPartition } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { Result } from "@purin-labs/kernel/result";
+import { parseStoredAuthorityPartition } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   readCanonicalSessionProjection,
   readImportedCanonicalSession,
@@ -45,13 +45,13 @@ import {
   type ContextBundle,
   type ModelContextBundle,
 } from "../../context/assembly";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
   isNonEmptyString,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   type AcceptedActorCommand,
   type AcceptedSessionInputCommit,

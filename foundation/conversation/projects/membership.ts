@@ -1,11 +1,11 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   validStoredDisclosureState,
   verifyStoredDisclosureProof,
 } from "../chat/disclosure-evidence";
-import { isRecord, hasExactKeys } from "@purin-labs/std";
-import { isProjectId, isUserId } from "@purin-labs/control-api";
+import { isRecord, hasExactKeys } from "@kiji-kinetics/std";
+import { isProjectId, isUserId } from "@kiji-kinetics/control-api";
 import {
   DISCLOSURE_STATE_FENCE_SQL,
   disclosureStateFenceBindings,
@@ -14,7 +14,7 @@ import {
   type DisclosureProof,
   ProjectAudienceProposal,
 } from "../chat/disclosure-evidence";
-import type { ChatDisclosureFailure } from "@purin-labs/control-api";
+import type { ChatDisclosureFailure } from "@kiji-kinetics/control-api";
 import { checkProjectHistoryDisclosure } from "../chat/conversation-sharing";
 import { listProjectMembers } from "./access";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
@@ -23,14 +23,14 @@ import type {
   ProjectId,
   ProjectRole,
   UserId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   assertNever,
   canonicalJson,
   isNonNegativeInteger,
   sha256Hex,
-} from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { authorizeProject, type ProjectAccessScope } from "./access";
 import { prepareReturnPrivateChatsToDefault } from "./case-project";
 import { readProject } from "./records";

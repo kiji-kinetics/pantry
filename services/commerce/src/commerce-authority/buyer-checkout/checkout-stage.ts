@@ -7,8 +7,8 @@ import {
 import type {
   CommerceDraftOrderV1,
   CommerceMutationErrorV1,
-} from "@purin-labs/commerce-client";
-import type { Cart } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { Cart } from "@kiji-kinetics/commerce-contracts";
 import { sha256, timestampBefore } from "../checkout-shared.ts";
 import { buyerIdentityRejected } from "./placements.ts";
 import {

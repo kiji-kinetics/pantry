@@ -1,6 +1,6 @@
 // The presence on a commerce board of the Organisation actor: who looks at
 // which resource now. The Actor holds the entries in memory only.
-import type { CommerceBoardPresenceEntry } from "@purin-labs/commerce-control-api";
+import type { CommerceBoardPresenceEntry } from "@kiji-kinetics/commerce-control-api";
 
 const COMMERCE_BOARD_PRESENCE_TTL_MS = 30_000;
 

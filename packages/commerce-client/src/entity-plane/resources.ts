@@ -1,28 +1,28 @@
 import type {
   CommerceEntityPlanePlannedQueryResponse,
   CommerceEntityPlaneRelationshipTraversalStepResponse,
-} from "@purin-labs/commerce-contracts/entity-plane-query-results";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-query-results";
 export type {
   CommerceEntityPlanePlannedQueryResponse,
   CommerceEntityPlaneRelationshipTraversalStepResponse,
-} from "@purin-labs/commerce-contracts/entity-plane-query-results";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-query-results";
 import type {
   CommerceEntityPlanePublishedResourceMetadataRequest,
   CommerceEntityPlanePublishedResourceMetadataResponse,
-} from "@purin-labs/commerce-contracts/entity-plane-metadata";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-metadata";
 export type {
   CommerceEntityPlanePublishedResourceReference,
   CommerceEntityPlanePublishedResourceMetadataRequest,
   CommerceEntityPlanePublishedResource,
   CommerceEntityPlanePublishedResourceMetadataResponse,
-} from "@purin-labs/commerce-contracts/entity-plane-metadata";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-metadata";
 import type {
   CommerceEntityPlaneChanges,
   CommerceEntityPlaneSystemExtensionRequest,
   CommerceEntityPlaneSystemExtensionResponse,
   CommerceListEntryReadRequest,
   CommerceListEntryReadResult,
-} from "@purin-labs/commerce-contracts/entity-plane-resources";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-resources";
 export type {
   CommerceEntityPlaneChangeResource,
   CommerceEntityPlaneChange,
@@ -32,7 +32,7 @@ export type {
   CommerceEntityPlaneSystemExtensionResponse,
   CommerceListEntryReadRequest,
   CommerceListEntryReadResult,
-} from "@purin-labs/commerce-contracts/entity-plane-resources";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-resources";
 import type {
   AttributeDefinitionId,
   CommerceGraphQueryResult,
@@ -42,8 +42,8 @@ import type {
   CommerceListId,
   CommerceRelationship,
   CommerceViewPresentation,
-} from "@purin-labs/commerce-contracts";
-import { validateCommerceRelationshipShape } from "@purin-labs/commerce-contracts/browser-validators";
+} from "@kiji-kinetics/commerce-contracts";
+import { validateCommerceRelationshipShape } from "@kiji-kinetics/commerce-contracts/browser-validators";
 
 import {
   requireUniqueValues,
@@ -55,22 +55,22 @@ import {
   brandRevision,
   enumValue,
 } from "./primitives.ts";
-import * as metadataContracts from "@purin-labs/commerce-contracts/entity-plane-metadata";
-import * as resourceContracts from "@purin-labs/commerce-contracts/entity-plane-resources";
+import * as metadataContracts from "@kiji-kinetics/commerce-contracts/entity-plane-metadata";
+import * as resourceContracts from "@kiji-kinetics/commerce-contracts/entity-plane-resources";
 import { decodeRecord } from "./record-decoding.ts";
-import * as queryResultContracts from "@purin-labs/commerce-contracts/entity-plane-query-results";
-import * as exportContracts from "@purin-labs/commerce-contracts/entity-plane-export";
+import * as queryResultContracts from "@kiji-kinetics/commerce-contracts/entity-plane-query-results";
+import * as exportContracts from "@kiji-kinetics/commerce-contracts/entity-plane-export";
 import type {
   CommerceEntityPlaneExportPresetPublishRequest,
   CommerceEntityPlaneExportPresetPublishResponse,
-} from "@purin-labs/commerce-contracts/entity-plane-export";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-export";
 export {
   EXPORT_COORDINATION_PRESET_ID,
   EXPORT_COORDINATION_PRESET_VERSION,
   type CommerceEntityPlaneExportPresetPublishRequest,
   type CommerceEntityPlaneExportPresetEvidence,
   type CommerceEntityPlaneExportPresetPublishResponse,
-} from "@purin-labs/commerce-contracts/entity-plane-export";
+} from "@kiji-kinetics/commerce-contracts/entity-plane-export";
 
 export function parseEntityPlaneExportPresetPublishRequest(
   value: unknown,

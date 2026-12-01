@@ -2,16 +2,16 @@ import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { parseInventoryReceiptContext } from "@purin-labs/kitchen-control-api";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
+import { isRecord } from "@kiji-kinetics/std";
+import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   parseRequestId,
-} from "@purin-labs/kernel/ids";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { reconcileCommerceOutbox } from "@purin-labs/area-commerce/server/outbox-worker";
+} from "@kiji-kinetics/kernel/ids";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import {
   commerceClient,
   commerceOrganisationActor,

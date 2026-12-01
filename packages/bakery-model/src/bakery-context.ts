@@ -2,7 +2,7 @@ import {
   parsePageBrowserBinding,
   type PageBrowserBinding,
   type PageBrowserContext,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type { BakerySurfaceToolCommandName } from "./bakery-surface.ts";
 
 /**

@@ -1,5 +1,5 @@
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger } from "@purin-labs/contract-schema";
+import { NonNegativeInteger } from "@kiji-kinetics/contract-schema";
 import {
   calculateBakeryCostsAndMargins,
   currencyMinorDigits,

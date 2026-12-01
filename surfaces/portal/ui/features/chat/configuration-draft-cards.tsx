@@ -5,12 +5,12 @@
  */
 import React from "react";
 import { SlidersHorizontal } from "lucide-react";
-import { assertNever } from "@purin-labs/std";
-import { VoiceApprovalLine } from "@purin-labs/surface-voice/ui/features/voice/approvals";
+import { assertNever } from "@kiji-kinetics/std";
+import { VoiceApprovalLine } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import type { ChatTimelineInsert } from "./activity";
 import type { ConfigurationDraftActions } from "./configuration-drafts";
-import type { ConfigurationDraftView } from "@purin-labs/control-api/portal/configuration-drafts";
-import "@purin-labs/ui/draft-message-card.css";
+import type { ConfigurationDraftView } from "@kiji-kinetics/control-api/portal/configuration-drafts";
+import "@kiji-kinetics/ui/draft-message-card.css";
 import "./side-case-card.css";
 
 type ConfigurationDraftContext = Readonly<{

@@ -3,13 +3,13 @@ import {
   exactScopeIsGranted,
   parseProviderOnlyStartContext,
   SHORT_PROVIDER_STATE_TTL_MS,
-} from "@purin-labs/connections/provider-adapters/authorization";
+} from "@kiji-kinetics/connections/provider-adapters/authorization";
 import {
   providerHttpFailure,
   type ProviderCleanupAdapter,
   type ProviderCleanupResult,
   type ProviderOnboardingAdapter,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import {
   newRequestId,
   parseSlackAppId,
@@ -17,12 +17,12 @@ import {
   parseWorkspaceId,
   type SlackAppId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { DiscoveredProviderResource } from "@purin-labs/connections/data/provider-resource";
-import type { Result } from "@purin-labs/kernel/result";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { DiscoveredProviderResource } from "@kiji-kinetics/connections/data/provider-resource";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 
 const MANUAL_INSTRUCTION = "remove_slack_app_in_slack" as const;
 export const SLACK_SCOPES = [

@@ -1,31 +1,31 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type CaseId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { isSha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isSha256Hex } from "@kiji-kinetics/std";
 import type {
   EmailAccountRegistration,
   EmailIdentityClaimant,
   EmailIdentityClaimQuery,
   EmailOperationalDirectoryError,
-} from "@purin-labs/area-inbox-contract/server/connection-parts";
-import type { SupplierEmailContactRegistration } from "@purin-labs/area-inbox-contract/server/inbox-services";
-import type { OperationalEmailTarget } from "@purin-labs/area-inbox-contract/server/verified-contacts";
+} from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
+import type { SupplierEmailContactRegistration } from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
+import type { OperationalEmailTarget } from "@kiji-kinetics/area-inbox-contract/server/verified-contacts";
 
-export type { OperationalEmailTarget } from "@purin-labs/area-inbox-contract/server/verified-contacts";
+export type { OperationalEmailTarget } from "@kiji-kinetics/area-inbox-contract/server/verified-contacts";
 
-import type { EmailProposalTarget } from "@purin-labs/area-inbox-contract/server/email-review";
+import type { EmailProposalTarget } from "@kiji-kinetics/area-inbox-contract/server/email-review";
 
 export type {
   EmailProposalTarget,
   EmailSelfTestTarget,
-} from "@purin-labs/area-inbox-contract/server/email-review";
+} from "@kiji-kinetics/area-inbox-contract/server/email-review";
 
 type OperationalEmailContact = Readonly<{
   readonly organisationId: OrganisationId;

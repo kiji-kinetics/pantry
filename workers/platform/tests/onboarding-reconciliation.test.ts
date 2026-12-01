@@ -4,7 +4,7 @@ import {
   singleDatabase,
   type GlobalDatabase,
   type SingleDatabase,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { describe, expect, it } from "vitest";
@@ -13,51 +13,51 @@ import {
   hashOpaqueSecret,
   upsertUser,
   type OrganisationBootstrap,
-} from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   inspectOrganisationHarnessHistory,
   listOnboardingReconciliationOrganisationIds,
   readOrganisationHarnessErasureReceipts,
   reconcileOrganisationOnboarding,
   reconcileAdmittedOrganisationArchiveCleanup,
-} from "@purin-labs/area-organisation/server/data/onboarding-reconciliation";
+} from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation";
 import { ARCHIVE_CLEANUP_PARTS } from "../src/archive-cleanup-parts";
 import type { SessionDO } from "../src/actors/agent-session";
 import type { OrganisationDO } from "../src/actors/organisation";
 import type {
   ActorActivationRequest,
   ActorActivationResult,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import type {
   HarnessHistoryErasureRequest,
   OrganisationArchiveCleanupRequest,
-} from "@purin-labs/actor-runtime/actors/organisation-archive-cleanup";
-import { AdmittedOrganisationArchiveCleanup } from "@purin-labs/actor-runtime/actors/organisation-archive-cleanup";
+} from "@kiji-kinetics/actor-runtime/actors/organisation-archive-cleanup";
+import { AdmittedOrganisationArchiveCleanup } from "@kiji-kinetics/actor-runtime/actors/organisation-archive-cleanup";
 import type { ConnectorDO } from "../src/actors/connector";
 import {
   activateActorRegistryEntry,
   reserveActor,
   listOrganisationActorRegistryEntries,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { parseSessionId } from "@purin-labs/kernel/ids";
-import type { HarnessHistoryErasure } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { ActorRegistryEntry } from "@purin-labs/actor-runtime/actors/actor-registry";
-import { createAuthorizingProviderAttempt } from "@purin-labs/connections/data/provider-attempt";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
+import type { HarnessHistoryErasure } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { ActorRegistryEntry } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { createAuthorizingProviderAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
 import {
   archiveOrganisation,
   type ArchivedOrganisation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
 } from "./fixtures/organisation-placement";
-import type { VariantBy } from "@purin-labs/type-utils";
-import type { OrganisationPlacementBindings } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { OrganisationPlacement } from "@purin-labs/tenancy/placement";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { OrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import {
   createMigratedDatabase,
   requireActorExecutionAdmission,

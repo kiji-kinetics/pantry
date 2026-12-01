@@ -1,6 +1,6 @@
-import type { Variant } from "@purin-labs/type-utils";
-import { readSessionTurnMemoryRecords } from "@purin-labs/agent/actors/actor-journal/transactions";
-import type { SessionTurnContextLookup } from "@purin-labs/agent/actors/actor-journal";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { readSessionTurnMemoryRecords } from "@kiji-kinetics/agent/actors/actor-journal/transactions";
+import type { SessionTurnContextLookup } from "@kiji-kinetics/agent/actors/actor-journal";
 import type { EmailCueOutcome } from "./email-harness-tools";
 import {
   replySourceReference,

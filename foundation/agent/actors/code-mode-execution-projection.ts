@@ -1,10 +1,10 @@
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { HarnessCodeModeExecutionLease } from "@purin-labs/agent-tools/catalog/types";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { HarnessCodeModeExecutionLease } from "@kiji-kinetics/agent-tools/catalog/types";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 /**
  * The counters of one admitted Code Mode execution. The Session keeps them

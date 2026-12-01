@@ -6,8 +6,8 @@ particular to this area.
 
 - **Specs:** [INB-01](../../docs/specs/areas/inbox/01-one-inbox.md) (One Inbox). A spec says
   what is built; change it in the same commit as the behavior.
-- **Packages:** `@purin-labs/area-inbox` (`server/` for the Worker, `ui/` for the Portal) and
-  `@purin-labs/area-inbox-contract` (`contract/`).
+- **Packages:** `@kiji-kinetics/area-inbox` (`server/` for the Worker, `ui/` for the Portal) and
+  `@kiji-kinetics/area-inbox-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `channels` (mail, WhatsApp, the mailbox
   agent and the WhatsApp agent).
 - **Portal features** (`ui/features/`): `mail-inbox`, `mail-setup`.

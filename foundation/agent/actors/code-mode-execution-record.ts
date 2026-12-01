@@ -4,12 +4,12 @@ import {
   isRecord,
   parseJsonOrNull,
   sha256Hex,
-} from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import type {
   CodeModeLeaseBinding,
   CodeModeOrganisationReserveInput,

@@ -1,14 +1,14 @@
 import React from "react";
-import type { CommerceEntity } from "@purin-labs/commerce-contracts";
-import { ControlApiError, controlRead } from "@purin-labs/control/portal/control-client";
+import type { CommerceEntity } from "@kiji-kinetics/commerce-contracts";
+import { ControlApiError, controlRead } from "@kiji-kinetics/control/portal/control-client";
 import type {
   CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import { SlackThreadControl } from "./slack-thread-control";
 import type { ProductDescriptionSnapshot } from "./editor";
-import type { ProductDescriptionActionTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/description-draft/action";
-import "@purin-labs/area-commerce-contract/ui/features/commerce/description-draft/styles.css";
-import { type ProductDescriptionResponse, parseProductDescriptionResponse } from "@purin-labs/control-api/portal/description-draft";
+import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
+import "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/styles.css";
+import { type ProductDescriptionResponse, parseProductDescriptionResponse } from "@kiji-kinetics/control-api/portal/description-draft";
 
 const DescriptionEditor = React.lazy(loadEditor);
 

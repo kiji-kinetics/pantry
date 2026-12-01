@@ -3,7 +3,7 @@ import {
   applianceTaskRisk,
   type ApplianceTaskRisk,
   type ExecutedApplianceTaskRecord,
-} from "@purin-labs/production-simulation/recipes/bakery/appliance-execution";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
 import type { ApplianceReportState } from "./recipe-appliance-report";
 
 type Props = Readonly<{

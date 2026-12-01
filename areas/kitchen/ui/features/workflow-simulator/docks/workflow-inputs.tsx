@@ -1,8 +1,8 @@
-import { scenarioAssumptionFields } from "@purin-labs/bakery-model/bakery-procedure";
-import { fields } from "@purin-labs/bakery-model/bakery";
+import { scenarioAssumptionFields } from "@kiji-kinetics/bakery-model/bakery-procedure";
+import { fields } from "@kiji-kinetics/bakery-model/bakery";
 import React from "react";
 import { ChevronRight } from "lucide-react";
-import { Button, SideDrawer, Switch } from "@purin-labs/ui/index";
+import { Button, SideDrawer, Switch } from "@kiji-kinetics/ui/index";
 import {
   VITRINE_RUSH_PRESETS,
   applyRecommendedVitrineCapacity,
@@ -15,7 +15,7 @@ import {
   subscribeVitrineRushPreset,
   vitrineStockAt,
   type Run,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { WorkflowInputView } from "../simulator-state";
 import { DockHeader, SegmentedControl, normalSchedule } from "./shared";

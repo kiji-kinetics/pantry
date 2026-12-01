@@ -1,10 +1,10 @@
-import { isProjectId, type ProjectId } from "@purin-labs/control-api";
-import { isPositiveInteger } from "@purin-labs/std";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
-import type { CaseId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+import { isProjectId, type ProjectId } from "@kiji-kinetics/control-api";
+import { isPositiveInteger } from "@kiji-kinetics/std";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import type { CaseId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type CaseProjectPlacement = Readonly<{
   organisationId: OrganisationId;

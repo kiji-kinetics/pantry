@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   encodeCapabilityKey,
   parseCapabilityKey,
-} from "@purin-labs/authority/authorization/access-grants/index";
-import { parseAccessGrantTarget } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/authority/authorization/access-grants/index";
+import { parseAccessGrantTarget } from "@kiji-kinetics/authority/data/access-grants";
 
 const target = {
   kind: "custom_connector_operation" as const,

@@ -1,7 +1,7 @@
 import {
   ROBOTS,
   type RobotModel,
-} from "@purin-labs/bakery-model/bakery-robots";
+} from "@kiji-kinetics/bakery-model/bakery-robots";
 import {
   HUMAN_CELL_TRANSFER,
   parseHumanCellTransfer,
@@ -19,14 +19,14 @@ import {
   fields,
   parseSettings,
   type Settings,
-} from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery";
 import {
   parsePhysicsReplay,
   sameIngredientLoad,
   parsePhysicsRequest,
   type PhysicsReplay,
   type IngredientLoad,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   reserveWorkcell,
   settleWorkcell,
@@ -65,19 +65,19 @@ import {
   type ProductionManualTask,
   type ProductionAssignment,
   type ProductionScenario,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import {
   exportWorkcellExperiment,
   parseWorkcellExperiment,
   MAX_EXPERIMENT_BYTES,
 } from "./workcell-experiment.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   compareCodePoints,
   hasExactKeys,
   isString,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 const validated: unique symbol = Symbol("compiled production workcells");
 export type ProductionSource =

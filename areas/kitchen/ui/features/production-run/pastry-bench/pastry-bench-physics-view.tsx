@@ -4,12 +4,12 @@ import {
   PASTRY_BENCH_VIEW_COMMANDS,
   type PortalPageViewV1,
   type SurfacePageCommandV1,
-} from "@purin-labs/control-api";
-import { errorMessage } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { errorMessage } from "@kiji-kinetics/std";
 import {
   registerSurfaceView,
   type SurfaceCommandOutcome,
-} from "@purin-labs/ui/features/surface-observation";
+} from "@kiji-kinetics/ui/features/surface-observation";
 import { RunIcon } from "../recipe-workflow";
 import {
   CRIMP_FORCE_ITEMS,

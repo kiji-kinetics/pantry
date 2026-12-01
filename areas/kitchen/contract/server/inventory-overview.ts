@@ -1,4 +1,4 @@
-import { selectInventoryConsumptionPlan } from "@purin-labs/commerce-contracts";
+import { selectInventoryConsumptionPlan } from "@kiji-kinetics/commerce-contracts";
 import type {
   InventoryData,
   ProductDeleteBlock,
@@ -7,15 +7,15 @@ import type {
   StockStatus,
   StockPolicy,
   Quantity,
-} from "@purin-labs/commerce-contracts";
-import { productDeleteBlock } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import { productDeleteBlock } from "@kiji-kinetics/commerce-client";
 import type {
   CommerceAdminClient,
   CommerceResourcesV1,
   CommerceMediaLibraryV1,
   CommerceInventoryPositionV1,
   CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 export function inventoryQuantity(quantity: Quantity): string {
   const units = {

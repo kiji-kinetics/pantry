@@ -4,18 +4,18 @@ import type {
   EventEnvelope,
   HarnessTurnLease,
   SessionTransition,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { validateCanonicalSessionAdvance } from "../actor-wasm";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   parseRequestId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { parseWorkspaceReceipt } from "../workspace-revision-store";
 import {
   commitExecutionSettledSession,
@@ -50,29 +50,29 @@ import {
 import { codeModePlatformGovernor } from "./code-mode-platform-governor-stub";
 import {
   requireActiveOrganisationActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { SessionExecutionAdmission } from "./session-execution-admission";
-import { readActivationExportSource } from "@purin-labs/actor-runtime/actors/actor-export";
+import { readActivationExportSource } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import {
   listPlacementActorRegistryEntries,
   type ActorFenceToken,
   type ActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { readPlacementByEpoch } from "@purin-labs/tenancy/data/organisation-placement";
-import { selectOrganisationPlacementDatabase } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { ActorRelocationId } from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { readPlacementByEpoch } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import { selectOrganisationPlacementDatabase } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { ActorRelocationId } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   frozenRelocationReceiptGate,
   type RelocationReceiptError,
-} from "@purin-labs/actor-runtime/actors/actor-relocation-state";
-import type { Variant } from "@purin-labs/type-utils";
-import { canonicalJson, isRecord, nonNegativeIntegerOrNull } from "@purin-labs/std";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation-state";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { canonicalJson, isRecord, nonNegativeIntegerOrNull } from "@kiji-kinetics/std";
 import type {
   HarnessCodeModeExecutionLease,
   HarnessCodeModeExecutionOutcome,
-} from "@purin-labs/agent-tools/catalog/types";
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+} from "@kiji-kinetics/agent-tools/catalog/types";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 
 const SETTLEMENT_KIND = "code_mode_execution_settlement.v1";
 const SETTLEMENT_RECOVERY_DELAY_MS = 1_000;

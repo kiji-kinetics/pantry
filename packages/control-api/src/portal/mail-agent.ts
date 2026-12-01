@@ -3,8 +3,8 @@ import {
   isRecord,
   nonNegativeIntegerOrNull,
   positiveIntegerOrNull,
-} from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 /** Why the mailbox agent stopped, as far as the Inbox names it. */
 export type MailAgentPause = StrictUnion<
@@ -14,7 +14,7 @@ export type MailAgentPause = StrictUnion<
 >;
 
 /**
- * Why new mail waits for the AI model. Mail goes only to a model that Purin
+ * Why new mail waits for the AI model. Mail goes only to a model that Kiji
  * reviewed for email and whose data terms an owner or admin accepted.
  */
 export type MailAgentHold = StrictUnion<

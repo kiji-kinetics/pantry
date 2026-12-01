@@ -4,7 +4,7 @@ import {
   type SyncClientMessage,
   type SyncFailureCode,
   type SyncServerMessage,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import { EMAIL_STATE_VECTOR_LIMIT, EMAIL_UPDATE_LIMIT } from "./limits.ts";
 import {
   emailDraftDocument,
@@ -14,7 +14,7 @@ import {
   type EmailDraftStateVector,
   type EmailDraftUpdate,
 } from "./index.ts";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 const EMAIL_DRAFT_PROTOCOL = "email_draft_sync.v2";
 /** A sync response carries the whole state and a state vector in base64. */

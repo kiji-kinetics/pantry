@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/cafe-control-api",
+  "name": "@kiji-kinetics/cafe-control-api",
   "version": "0.1.0",
   "private": true,
   "sideEffects": false,
@@ -20,9 +20,9 @@
     "check:types": "tsrs --noEmit"
   },
   "dependencies": {
-    "@purin-labs/menu-board-crdt": "workspace:*",
-    "@purin-labs/menu-draft-crdt": "workspace:*",
-    "@purin-labs/std": "workspace:*"
+    "@kiji-kinetics/menu-board-crdt": "workspace:*",
+    "@kiji-kinetics/menu-draft-crdt": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*"
   },
   "devDependencies": {
     "tsrs": "0.18.0-ts7.1.0-dev.20260929"

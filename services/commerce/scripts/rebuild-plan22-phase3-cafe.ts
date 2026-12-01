@@ -2,7 +2,7 @@ import {
   CommerceAdminClient,
   type CommerceFoodServiceSnapshotV1,
   type CommerceMerchantSnapshotV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   clientFailure,
   isMainModule,

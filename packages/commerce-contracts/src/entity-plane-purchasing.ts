@@ -4,9 +4,9 @@ import {
   type ContractDecodeResult,
   type ContractRejection,
   NonNegativeInteger as count,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { javascriptTrimmedTextSchema } from "./identity-text.ts";
 import { commerceSnapshotRevisionSchema } from "./query-metadata.ts";
 

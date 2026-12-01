@@ -2,11 +2,11 @@
 // This file holds its types, its constructor and its parsers.
 // The parsers check each field again, because storage holds the message.
 
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { isRecord } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
-import type { JsonObject } from "@purin-labs/kernel/http";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import {
   parseAssignmentId,
   parseCaseId,
@@ -25,12 +25,12 @@ import {
   type PersonId,
   type RequestId,
   type SessionId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseOrganisationPlacement,
   type OrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/tenancy/placement";
 import {
   readIntegrationAccountId,
   readOrganisationId,
@@ -39,9 +39,9 @@ import {
   readRequiredObject,
   readRequiredString,
   type IngressQueueMessageError,
-} from "@purin-labs/kernel/queue-fields";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/queue-fields";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseSlackEventId,
   parseSlackMessageTrigger,

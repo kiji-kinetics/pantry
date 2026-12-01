@@ -6,7 +6,7 @@ import {
   parseLocation,
   parseSalesChannel,
   type CommerceOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   writeOrder,
   writePayment,

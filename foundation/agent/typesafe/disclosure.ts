@@ -2,14 +2,14 @@ import {
   FlowLabel,
   emptyFlowLabel,
   joinFlowLabels,
-} from "@purin-labs/authority/policy/information-flow/labels";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import { evaluateFlowLabelSink } from "@purin-labs/authority/policy/information-flow/sinks";
+} from "@kiji-kinetics/authority/policy/information-flow/labels";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import { evaluateFlowLabelSink } from "@kiji-kinetics/authority/policy/information-flow/sinks";
 import type {
   FlowLabelDecision,
   TypeSafeInferenceSink,
-} from "@purin-labs/authority/policy/information-flow/types";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { TypeSafeCredential } from "./credential";
 import { sameTypeSafeAuthority } from "./authority";
 import {
@@ -18,7 +18,7 @@ import {
   type JevError,
 } from "./system-one-client";
 import { parseSystemOneJson } from "./response-json";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 export type TypeSafeDisclosureDenied = Readonly<{
   code: "typesafe_disclosure_denied";
   decision: Exclude<FlowLabelDecision, { kind: "allow" }>;

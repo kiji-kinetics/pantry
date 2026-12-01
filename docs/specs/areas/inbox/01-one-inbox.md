@@ -1,6 +1,6 @@
 # INB-01 — One Inbox
 
-The Inbox of Purin Pantry is one Portal page for customer conversations by email
+The Inbox of Kiji Pantry is one Portal page for customer conversations by email
 (Gmail) and WhatsApp. A list stands on the left and one conversation on the right. Each
 channel has an optional agent: no agent, an agent that drafts, or (on WhatsApp only) an
 agent that answers. The mailbox agent drafts Gmail replies as reply proposals. A person
@@ -64,7 +64,7 @@ stores nothing of a WhatsApp message. Pantry never sends an unconfirmed reply ag
 - With no draft, an owner or admin writes the reply in a composer with a formatting
   toolbar and files. A sender such as `noreply@` gets the line "This sender does not
   take replies." in place of the reply box (`takesNoReplies`).
-- If Gmail does not confirm a send, the pane says "Send not confirmed" and "Purin Pantry
+- If Gmail does not confirm a send, the pane says "Send not confirmed" and "Kiji Pantry
   does not retry it". An owner or admin can select **Check send state in Gmail**.
 - When Google refuses the mailbox's sign-in, Other mail shows "Google refused the Gmail
   sign-in for …". An owner or admin gets a **Reconnect Gmail** link to Integrations.
@@ -83,11 +83,11 @@ stores nothing of a WhatsApp message. Pantry never sends an unconfirmed reply ag
   **Take over** (or **Return to agent** when the Case is `human_owned`) and **Close
   Case**.
 - After a handoff, the pane says "The agent asked for a person: …" with the agent's
-  reason. An open conversation shows "Purin keeps WhatsApp text for up to 24 hours."
+  reason. An open conversation shows "Kiji keeps WhatsApp text for up to 24 hours."
 - When the window ends, the composer goes and the pane says "The 24-hour window has
   ended. WhatsApp does not allow a free reply now."
 - A closed conversation shows the number and the times, with no text: "This
-  conversation is closed. Purin deleted its text. WhatsApp keeps the full history."
+  conversation is closed. Kiji deleted its text. WhatsApp keeps the full history."
 - If another person owns the Case, the send fails with `whatsapp_case_not_owned`, and
   the pane says "Another person owns this conversation. Ask them to return it."
 - A send that Pantry stops says why (`notSentText`): Meta did not confirm it, the draft
@@ -168,9 +168,9 @@ An owner or admin opens the sheet "How should the agent help?" from the list hea
 
 ### The model gate for Gmail
 
-- Purin reviews each model route in code (`GMAIL_MODEL_REVIEWS`). A review names the
+- Kiji reviews each model route in code (`GMAIL_MODEL_REVIEWS`). A review names the
   route, the terms, the recipients, the purpose `email_processing`, `reviewedAt` and
-  `reviewExpiresAt`. Only Purin-paid routes on zero-retention models are on the list:
+  `reviewExpiresAt`. Only Kiji-paid routes on zero-retention models are on the list:
   `google/gemini-4-hydrogen` and `moonshotai/kimi-k3`. Their requests set
   `data_collection: "deny"` and `zdr: true` (`pi-model-transport.ts`).
 - The file names each route that is left off, with the reason: Qwen3.7 Flash, an

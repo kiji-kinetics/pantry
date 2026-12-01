@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * A menu board (Plan 40B): a layout of frames, and elements that sit in those
@@ -225,6 +225,16 @@ export type MenuBoardElementProps =
       mediaId: string;
       altText: string;
       fit: MenuBoardImageFit;
+      /**
+       * How much of the image shows over what is under it, in whole per
+       * cent from 10 to 100, as text. Absent for an image that hides it.
+       */
+      opacity?: string;
+      /**
+       * The radius of the image's corners in whole board units, from 0 to
+       * 400, as text. Absent for square corners.
+       */
+      radius?: string;
     }>
   | Readonly<{
       /**
@@ -253,6 +263,16 @@ export function isMenuBoardMediaId(value: unknown): value is string {
 }
 
 /** Whether an image element's props are valid values. */
+const MENU_BOARD_IMAGE_OPACITY_LIMITS = { min: 10, max: 100 } as const;
+const MENU_BOARD_IMAGE_RADIUS_LIMIT = 400;
+
+function isWholeText(value: unknown, min: number, max: number): boolean {
+  if (typeof value !== "string" || !/^(0|[1-9][0-9]{0,2})$/u.test(value))
+    return false;
+  const number = Number(value);
+  return number >= min && number <= max;
+}
+
 export function isMenuBoardImageProps(
   props: Readonly<Record<string, unknown>>,
 ): boolean {
@@ -351,6 +371,11 @@ export const MENU_BOARD_ID_PROPS: Readonly<
  * The variants of the item-row component, which repeats for every item of a
  * section: the name and the price on one line, with dot leaders between
  * them, stacked over the description, with the price first, or as tiles.
+ * The photo rows put each item's photo first: on a card with a label strip
+ * (poster), over a rule with a number and the notes (catalogue), on the
+ * ground with the name under it (gallery), or in a circle with the price
+ * after the name (round). "thumbnail" puts a small round photo before the
+ * name and the notes, and "compact" lists the names and notes in columns.
  */
 export const MENU_BOARD_ITEM_ROWS = [
   "line",
@@ -358,8 +383,58 @@ export const MENU_BOARD_ITEM_ROWS = [
   "stacked",
   "price_first",
   "tiles",
+  "poster",
+  "catalogue",
+  "gallery",
+  "thumbnail",
+  "round",
+  "compact",
 ] as const;
 export type MenuBoardItemRow = (typeof MENU_BOARD_ITEM_ROWS)[number];
+
+/**
+ * The geometry of a band of photos (the designed menus), in board units,
+ * as the board's CSS sets it: the gap between cells, a cell's smallest
+ * width, and the column at the left for the section's name (at most 200
+ * units, 22 per cent of the band, with its gap) that every round band and a
+ * gallery band wider than 900 units have.
+ */
+export const MENU_BOARD_BAND = {
+  cellGap: 24,
+  cellMin: 160,
+  nameColumn: 200,
+  nameShare: 0.22,
+  nameGap: 32,
+  galleryWide: 900,
+} as const;
+
+/** The width that the photos of a band share. */
+export function menuBoardBandItemsWidth(row: MenuBoardItemRow, width: number): number {
+  const nameAtLeft = row === "round" || (row === "gallery" && width > MENU_BOARD_BAND.galleryWide);
+  return nameAtLeft
+    ? width - Math.min(MENU_BOARD_BAND.nameColumn, width * MENU_BOARD_BAND.nameShare) - MENU_BOARD_BAND.nameGap
+    : width;
+}
+
+/**
+ * The cells of every band of photos on a board: `most` equal columns (the
+ * most items in one band), or fewer when a column would be narrower than
+ * its smallest width, and the rows that `most` items then take. Round
+ * photos keep one row. Every band of the board takes these cells, so that
+ * its photos have one size and line up.
+ */
+export function menuBoardBandCells(
+  row: MenuBoardItemRow,
+  itemsWidth: number,
+  most: number,
+): Readonly<{ columns: number; rows: number }> {
+  const count = Math.max(1, most);
+  const even = (itemsWidth - (count - 1) * MENU_BOARD_BAND.cellGap) / count;
+  const columns = row === "round" || even >= MENU_BOARD_BAND.cellMin
+    ? count
+    : Math.max(1, Math.floor((itemsWidth + MENU_BOARD_BAND.cellGap) / (MENU_BOARD_BAND.cellMin + MENU_BOARD_BAND.cellGap)));
+  return { columns, rows: Math.ceil(count / columns) };
+}
 
 export function isMenuBoardItemRow(value: unknown): value is MenuBoardItemRow {
   return (
@@ -381,14 +456,17 @@ export const MENU_BOARD_OPTIONAL_PROPS: Readonly<
   order_qr: [],
   pickup_codes: [],
   text: [],
-  image: [],
+  image: ["opacity", "radius"],
   stack: [],
 };
 
 /** Whether `value` is a valid value of an optional prop. */
 export function isMenuBoardOptionalValue(key: string, value: unknown): boolean {
   return (key === "row" && isMenuBoardItemRow(value)) ||
-    (key === "look" && isMenuBoardProductLook(value));
+    (key === "look" && isMenuBoardProductLook(value)) ||
+    (key === "opacity" &&
+      isWholeText(value, MENU_BOARD_IMAGE_OPACITY_LIMITS.min, MENU_BOARD_IMAGE_OPACITY_LIMITS.max)) ||
+    (key === "radius" && isWholeText(value, 0, MENU_BOARD_IMAGE_RADIUS_LIMIT));
 }
 
 /**
@@ -794,6 +872,7 @@ export function menuBoardElementProps(
         itemId: element.itemId,
         label: element.label,
         note: element.note,
+        ...(element.look === undefined ? {} : { look: element.look }),
       };
     case "order_qr":
       return {
@@ -811,6 +890,8 @@ export function menuBoardElementProps(
         mediaId: element.mediaId,
         altText: element.altText,
         fit: element.fit,
+        ...(element.opacity === undefined ? {} : { opacity: element.opacity }),
+        ...(element.radius === undefined ? {} : { radius: element.radius }),
       };
     case "stack":
       return {
@@ -981,7 +1062,7 @@ export function parseMenuBoardStyle(value: unknown): MenuBoardStyle | null {
 /** Ready-made sets of tokens that a person starts from. */
 export const MENU_BOARD_STYLE_PRESETS: Readonly<
   Record<
-    "espresso" | "paper" | "matcha" | "night_market",
+    "espresso" | "studio" | "linen" | "gallery" | "newsprint" | "white" | "night_market",
     Readonly<{ name: string; style: Required<Omit<MenuBoardStyle, "itemRow">> }>
   >
 > = {
@@ -998,30 +1079,69 @@ export const MENU_BOARD_STYLE_PRESETS: Readonly<
       typeRatio: "1.25",
     },
   },
-  paper: {
-    name: "Paper",
+  studio: {
+    name: "Studio",
     style: {
-      background: "#f4efe4",
+      background: "#f6f5f3",
       surface: "#ffffff",
-      ink: "#1f1a14",
-      accent: "#9a3412",
-      fontDisplay: "serif",
+      ink: "#2a2927",
+      accent: "#2a2927",
+      fontDisplay: "sans",
       fontBody: "sans",
       typeBase: 18,
+      typeRatio: "1.2",
+    },
+  },
+  linen: {
+    name: "Linen",
+    style: {
+      background: "#e9e8e4",
+      surface: "#e9e8e4",
+      ink: "#262522",
+      accent: "#262522",
+      fontDisplay: "sans",
+      fontBody: "sans",
+      typeBase: 16,
       typeRatio: "1.25",
     },
   },
-  matcha: {
-    name: "Matcha",
+  gallery: {
+    name: "Gallery",
     style: {
-      background: "#1d2b1f",
-      surface: "#263829",
-      ink: "#eef3e6",
-      accent: "#b7d38a",
-      fontDisplay: "rounded",
-      fontBody: "rounded",
-      typeBase: 19,
-      typeRatio: "1.2",
+      background: "#e5e5e3",
+      surface: "#e5e5e3",
+      ink: "#2f2f2e",
+      accent: "#7b7b78",
+      fontDisplay: "sans",
+      fontBody: "sans",
+      typeBase: 17,
+      typeRatio: "1.25",
+    },
+  },
+  newsprint: {
+    name: "Newsprint",
+    style: {
+      background: "#f3f3f2",
+      surface: "#ffffff",
+      ink: "#3b3b3a",
+      accent: "#3b3b3a",
+      fontDisplay: "sans",
+      fontBody: "sans",
+      typeBase: 16,
+      typeRatio: "1.25",
+    },
+  },
+  white: {
+    name: "White",
+    style: {
+      background: "#ffffff",
+      surface: "#ffffff",
+      ink: "#222221",
+      accent: "#6e6e6c",
+      fontDisplay: "sans",
+      fontBody: "sans",
+      typeBase: 17,
+      typeRatio: "1.25",
     },
   },
   night_market: {
@@ -1063,9 +1183,11 @@ function luminance(color: string): number {
 export const MENU_BOARD_STARTS = [
   "template",
   "blank",
-  "espresso_bar",
-  "bakery_counter",
-  "matcha_bar",
+  "poster",
+  "catalogue",
+  "gallery",
+  "price_list",
+  "leaflet",
   "night_market",
 ] as const;
 export type MenuBoardStart = (typeof MENU_BOARD_STARTS)[number];
@@ -1083,15 +1205,21 @@ export const MENU_BOARD_DESIGNS: Readonly<
       detail: string;
       preset: keyof typeof MENU_BOARD_STYLE_PRESETS;
       itemRow: MenuBoardItemRow;
-      /** A pickup design shows the order codes, not the menu. */
-      pickup: boolean;
+      /**
+       * How the board lays out the menu: one band of photos across the board
+       * for each section, the sections in columns, bands of photos over
+       * lists in columns (a leaflet), or the order codes of a pickup board.
+       */
+      arrangement: "bands" | "columns" | "leaflet" | "pickup";
     }>
   >
 > = {
-  espresso_bar: { name: "Espresso bar", detail: "Dark, gold prices", preset: "espresso", itemRow: "leader", pickup: false },
-  bakery_counter: { name: "Bakery counter", detail: "Paper, a line under each name", preset: "paper", itemRow: "stacked", pickup: false },
-  matcha_bar: { name: "Matcha", detail: "Green, tiles", preset: "matcha", itemRow: "tiles", pickup: false },
-  night_market: { name: "Night market", detail: "Pickup codes and the QR code", preset: "night_market", itemRow: "line", pickup: true },
+  poster: { name: "Poster", detail: "One photo on each card", preset: "studio", itemRow: "poster", arrangement: "bands" },
+  catalogue: { name: "Catalogue", detail: "Photos with a number and notes", preset: "linen", itemRow: "catalogue", arrangement: "bands" },
+  gallery: { name: "Gallery", detail: "Rows of photos by section", preset: "gallery", itemRow: "gallery", arrangement: "bands" },
+  price_list: { name: "Price list", detail: "Columns with small photos", preset: "newsprint", itemRow: "thumbnail", arrangement: "columns" },
+  leaflet: { name: "Leaflet", detail: "Round photos, then lists", preset: "white", itemRow: "round", arrangement: "leaflet" },
+  night_market: { name: "Night market", detail: "Pickup codes and the QR code", preset: "night_market", itemRow: "line", arrangement: "pickup" },
 };
 
 /** A start other than the template needs a free canvas layout. */

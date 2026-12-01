@@ -1,20 +1,20 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
 import {
   applyAgentOperation,
   readAgentOperations,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   merchantAgentInstallationId,
   MERCHANT_AGENT_READ_CAPABILITY,
   installMerchantAgent,
   merchantAgentDefaultSkills,
   merchantAgentSkillId,
-} from "@purin-labs/area-commerce/server/data/merchant-agent-preset";
-import { merchantAgentAgentId } from "@purin-labs/agent/data/merchant-agent-ids";
-import { merchantAgentSkill } from "@purin-labs/area-commerce/server/data/merchant-agent-skills";
-import { merchantAgentAreaId } from "@purin-labs/area-commerce/server/data/merchant-agent-preset";
+} from "@kiji-kinetics/area-commerce/server/data/merchant-agent-preset";
+import { merchantAgentAgentId } from "@kiji-kinetics/agent/data/merchant-agent-ids";
+import { merchantAgentSkill } from "@kiji-kinetics/area-commerce/server/data/merchant-agent-skills";
+import { merchantAgentAreaId } from "@kiji-kinetics/area-commerce/server/data/merchant-agent-preset";
 import { createAgentOperationsDatabase } from "./agent-operations-database";
 import { requireOrganisationId } from "./test-ids";
 

@@ -9,12 +9,12 @@ import {
   type CommercePaymentV1,
   type CommerceFulfillmentV1,
   type CommerceMerchantSnapshotV1,
-} from "@purin-labs/commerce-client";
-import { commerceCommandInput } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
+import { commerceCommandInput } from "@kiji-kinetics/commerce-client";
 import type {
   CheckoutProfile,
   FoodServicePreparation,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { expect, it } from "vitest";
 
 import { startCommerceWorker } from "./commerce-fixture-worker.ts";
@@ -24,7 +24,7 @@ import {
   resolveCommerceCancellationAuthority,
   createCommerceEd25519Verifier,
   type CommerceDeliveryVerifier,
-} from "@purin-labs/area-commerce/server/provider";
+} from "@kiji-kinetics/area-commerce/server/provider";
 
 const NOW = "2026-08-09T09:00:00Z";
 

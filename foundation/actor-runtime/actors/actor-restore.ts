@@ -1,15 +1,15 @@
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   provisionRegionalMoveTarget,
   resumeRegionalPlacement,
-} from "@purin-labs/tenancy/data/shared-rows/regional-move";
+} from "@kiji-kinetics/tenancy/data/shared-rows/regional-move";
 import {
   selectOrganisationPlacementDatabase,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { actorRestoreAdmission } from "./actor-placement-admission";
 import {
   listOrganisationActorRegistryEntries,
@@ -30,7 +30,7 @@ import {
   prepareRegionalTargetAbandon,
   publishOrganisationPlacementMove,
   reserveOrganisationPlacementMove,
-} from "@purin-labs/tenancy/data/shared-rows/placement-row";
+} from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   markRestoreComplete,
   markRestoreFrozen,
@@ -40,7 +40,7 @@ import {
   prepareRecoveryRelocationStart,
   prepareRestoreAbandon,
   prepareRestoreStart,
-} from "@purin-labs/tenancy/data/placement-move";
+} from "@kiji-kinetics/tenancy/data/placement-move";
 import {
   parseActorRelocationId,
   resumeActorRelocation,
@@ -57,13 +57,13 @@ import {
   type OrganisationPlacementError,
   type OrganisationPlacementMoveTarget,
   type ActorRestoreId,
-} from "@purin-labs/tenancy/data/organisation-placement";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   definitiveActorImportFailure,
   importActorCopyTarget,
@@ -79,13 +79,13 @@ import {
 } from "./actor-restore-manifest";
 import type { ActorNamespaces } from "./actor-router";
 import { quiescePlacementExecution } from "./placement-execution-quiescence";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   isNonEmptyString,
   isNonNegativeInteger,
   isPositiveInteger,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export type { ActorRestoreId };
 

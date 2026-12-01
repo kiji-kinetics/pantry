@@ -1,8 +1,8 @@
-import { assertNever, sha256Hex } from "@purin-labs/std";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import {
   normalizePlainText,
   type CollaborationAgent,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import {
   MailReplyDoc,
   MAIL_REPLY_SCHEMA,
@@ -12,7 +12,7 @@ import {
   type MailReplyPresenceSelection,
   type MailReplyStateVector,
   type MailReplyUpdate,
-} from "@purin-labs/mail-reply-crdt";
+} from "@kiji-kinetics/mail-reply-crdt";
 import {
   encodeDraftServerMessage,
   parseDraftClientMessage,
@@ -20,30 +20,30 @@ import {
   type DraftClientMessage,
   type DraftFailureCode,
   type MailReplyRoomMetadata,
-} from "@purin-labs/mail-reply-crdt/protocol";
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/mail-reply-crdt/protocol";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
 import {
   readActiveOrganisationMembershipRevision,
   resolveUser,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import { readEmailReplyProposalProjection } from "../data/email-mailbox";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import type { Env } from "@purin-labs/kernel/env";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   type ControlSessionId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Result } from "@purin-labs/kernel/result";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { resolveActiveConnectorActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   CollaborationRoom,
   type CollaborationParticipantAccess,
@@ -52,7 +52,7 @@ import {
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
 
 /**
  * Plan 40D: a shared draft of one Inbox reply. The Gmail draft stays the

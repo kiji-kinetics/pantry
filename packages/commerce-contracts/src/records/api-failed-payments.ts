@@ -6,8 +6,9 @@ import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
   PositiveInteger,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
+import { commercePaymentMethodSchema } from "./payment-bindings.ts";
 import {
   ImmutableArray,
   ReadonlyStrictObject,
@@ -27,6 +28,8 @@ export const commerceFailedPaymentStepV1Schema = ReadonlyStrictObject({
   }),
   at: utcTimestampSchema,
   state: Type.Union([Type.Literal("declined"), Type.Literal("paid")]),
+  /** The online method of the attempt (Plan 98); none for a counter sale. */
+  method: Type.Optional(commercePaymentMethodSchema),
   /** The provider's reason code of a declined attempt. */
   reasonCode: Type.Union([text, Type.Null()]),
   /** The pickup code of the order that a paid attempt placed. */

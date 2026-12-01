@@ -12,24 +12,24 @@ import {
   type ActorFenceToken,
   type ActorIdentity,
   type ActorRegistryId,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { ActorActivationInspection } from "@purin-labs/actor-runtime/actors/actor-activation";
-import { CANONICAL_SESSION_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { ActorActivationInspection } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import { CANONICAL_SESSION_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import {
   CASE_ACTOR_SCHEMA_VERSION,
   CONNECTOR_ACTOR_SCHEMA_VERSION,
-} from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+} from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import gateway from "../src/integration-gateway";
 import {
   type CaseId,
   type ConnectorId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseOrganisationPlacement,
   type OrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/tenancy/placement";
 import type { SessionDO } from "../src/actors/agent-session";
 import type { CaseDO } from "../src/actors/case";
 import type { ConnectorDO } from "../src/actors/connector";

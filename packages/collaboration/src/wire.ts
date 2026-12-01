@@ -4,10 +4,10 @@ import {
   isRecord,
   SOCKET_PING,
   SOCKET_PONG,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 export const COLLABORATION_FRAME_LIMIT = 384 * 1024;
 export const COLLABORATION_SOCKET_LIMIT = 20;
-// The socket liveness frames of `@purin-labs/std`: the Actor's runtime
+// The socket liveness frames of `@kiji-kinetics/std`: the Actor's runtime
 // answers the ping without waking the Actor.
 export const COLLABORATION_PING = SOCKET_PING;
 export const COLLABORATION_PONG = SOCKET_PONG;

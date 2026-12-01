@@ -1,13 +1,13 @@
-import type { IntegrationAccountReference } from "@purin-labs/authority/access-control/integration-discovery";
+import type { IntegrationAccountReference } from "@kiji-kinetics/authority/access-control/integration-discovery";
 import {
   resolveAccountCapability,
   type AccountCapability,
-} from "@purin-labs/authority/authorization/access-grants/account-capability";
+} from "@kiji-kinetics/authority/authorization/access-grants/account-capability";
 import {
   CAPABILITY_KEYS,
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 export async function resolveEmailOperationalCapability(
   organisationId: OrganisationId,

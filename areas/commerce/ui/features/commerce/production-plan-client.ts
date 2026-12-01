@@ -3,22 +3,22 @@ import {
   type ProductionPlanSelection,
   type ProductionPlanStateVector,
   type ProductionPlanUpdate,
-} from "@purin-labs/production-plan-crdt";
+} from "@kiji-kinetics/production-plan-crdt";
 import {
   encodePlanClientMessage,
   parsePlanServerMessage,
   type PlanFailureCode,
   type PlanRoomMetadata,
-} from "@purin-labs/production-plan-crdt/protocol";
-import type { CollaborationAgentActivity } from "@purin-labs/collaboration";
-import { assertNever } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/production-plan-crdt/protocol";
+import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
+import { assertNever } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import {
   DocumentClient,
   webSocketUrl,
   type DocumentParticipant,
   type DocumentState,
-} from "@purin-labs/collaboration/portal/document-client";
+} from "@kiji-kinetics/collaboration/portal/document-client";
 
 const SYNC_RETRY_LIMIT = 3;
 

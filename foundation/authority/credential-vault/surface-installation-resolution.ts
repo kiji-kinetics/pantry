@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { OrganisationInstallRecord } from "@purin-labs/tenancy/data/organisation";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { OrganisationInstallRecord } from "@kiji-kinetics/tenancy/data/organisation";
 import {
   parseOrganisationId,
   parseIntegrationAccountId,
@@ -11,9 +11,9 @@ import {
   type IntegrationAccountId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { SlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { SlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import type { VaultResolveError, VaultSecret } from "./domain";
 import { parseVaultHandle, type VaultHandle } from "./domain";
 import type { CredentialVaultBindings } from "./keyring";

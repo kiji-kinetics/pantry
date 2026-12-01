@@ -1,6 +1,6 @@
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Env } from "@purin-labs/kernel/env";
-import { controlError } from "@purin-labs/control/worker/http";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { controlError } from "@kiji-kinetics/control/worker/http";
 import {
   type ChatSignalRoute,
   authorizeChatSignalRequest,

@@ -1,11 +1,11 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
-} from "@purin-labs/kernel/http";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/http";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import { applyStripeBillingEvent } from "../billing/stripe-event";
 
 /** The largest event body that the webhook reads. A Stripe event is far smaller. */

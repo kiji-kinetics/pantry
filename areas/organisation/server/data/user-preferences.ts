@@ -1,4 +1,4 @@
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   applyPreferenceEdit,
   defaultPreferenceDocument,
@@ -8,8 +8,8 @@ import {
   type UserId,
   type UserPreferenceDocument,
   type UserPreferenceEdit,
-} from "@purin-labs/control-api";
-import { canonicalJson } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { canonicalJson } from "@kiji-kinetics/std";
 
 export class PreferenceStorageError extends Error {
   constructor(

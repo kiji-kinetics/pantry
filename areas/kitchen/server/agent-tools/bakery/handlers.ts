@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { SURFACE_EFFECT_SIGNAL } from "@purin-labs/control-api";
-import { signalChat } from "@purin-labs/conversation/chat/signals";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { validateLiveRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { SURFACE_EFFECT_SIGNAL } from "@kiji-kinetics/control-api";
+import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   readSavedBakeryRun,
   type SavedBakeryRunQuery,
@@ -12,22 +12,22 @@ import type {
   AgentRunSaveVerification,
   AgentScenarioSaveResult,
   SavedBakeryRunResult,
-} from "@purin-labs/area-kitchen-contract/server/saved-bakery-runs";
-import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
+} from "@kiji-kinetics/area-kitchen-contract/server/saved-bakery-runs";
+import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import type {
   BakerySurfaceAttachmentV1,
   BakerySurfaceCommandV1,
-} from "@purin-labs/bakery-model/bakery-surface";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import { type RequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { type RequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   SessionExecutionAdmission,
   admittedSessionOperation,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { preflightHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import {
   dispatchBakerySurfaceEffect,
   resumeBakerySurfaceEffect,
@@ -40,16 +40,16 @@ import { readLatestAgentScenarioSave } from "../../bakery/agent-scenario-save";
 import type {
   HarnessBakerySurfaceToolRequest,
   HarnessBakerySurfaceToolResult,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { BakeryContextRequestError } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { BakeryContextRequestError } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   createCurrentSourceFlowLabel,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import { assertNever } from "@purin-labs/std";
-import { requireLiveBakeryReadAuthority } from "@purin-labs/tool-handlers/agent-tools/session-support";
+} from "@kiji-kinetics/authority/policy/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import { assertNever } from "@kiji-kinetics/std";
+import { requireLiveBakeryReadAuthority } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 
 // The composer chip was off on the Kitchen page when the person sent the
 // request (Plan 87 phase 2).
@@ -72,7 +72,7 @@ type BakerySurfaceReadiness =
 export async function executeBakerySurfaceForHarness(
   authority: {
     readonly db: OrganisationDatabase;
-    readonly accountAccess: import("@purin-labs/tenancy/organisation-access/access").OrganisationAccess;
+    readonly accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess;
     readonly archive: R2Bucket;
     readonly storage: DurableObjectStorage;
     readonly organisationId: OrganisationId;
@@ -733,7 +733,7 @@ function bakerySurfaceCommand(
 
 async function dispatchBakeryContextPreparation(
   authority: Parameters<typeof executeBakerySurfaceForHarness>[0],
-  requiredCommand: import("@purin-labs/bakery-model/bakery-surface").BakerySurfaceToolCommandName,
+  requiredCommand: import("@kiji-kinetics/bakery-model/bakery-surface").BakerySurfaceToolCommandName,
   callId: string,
 ): Promise<
   import("../../actors/bakery-surface-effect").BakerySurfaceEffectDispatch
@@ -791,7 +791,7 @@ export async function requireLiveBakeryAuthority(
   storage: DurableObjectStorage,
   organisationId: OrganisationId,
   lease: HarnessTurnLease,
-  accountAccess: import("@purin-labs/tenancy/organisation-access/access").OrganisationAccess,
+  accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess,
   options?: Readonly<{ allowOperator?: boolean }>,
 ): Promise<void> {
   const current = preflightHarnessTurnLease(storage, lease, Date.now());

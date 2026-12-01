@@ -4,13 +4,13 @@ import type {
   AssignableControlRole,
   OrganisationInvitationEmail,
   OrganisationOnboardingLifecycle,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseControlSessionId,
   parsePersonId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 
 const organisationId = requireParsed(
   parseOrganisationId("organisation_fixture"),
@@ -112,11 +112,11 @@ function requireParsed<TValue>(
 
 // Control admission must retain its captured placement through continuations.
 function rejectMissingExecutionScope(
-  admitted: import("@purin-labs/control/worker/authorization").AuthorizedOrganisationRequest,
+  admitted: import("@kiji-kinetics/control/worker/authorization").AuthorizedOrganisationRequest,
 ) {
   const { executionScope, ...missingScope } = admitted;
   // @ts-expect-error A spread cannot omit the captured execution scope.
-  const invalid: import("@purin-labs/control/worker/authorization").AuthorizedOrganisationRequest =
+  const invalid: import("@kiji-kinetics/control/worker/authorization").AuthorizedOrganisationRequest =
     missingScope;
   void executionScope;
   void invalid;

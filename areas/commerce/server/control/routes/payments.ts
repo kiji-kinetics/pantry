@@ -1,9 +1,9 @@
-import type { PaymentsDay } from "@purin-labs/control-api";
+import type { PaymentsDay } from "@kiji-kinetics/control-api";
 
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveMerchantControlContext } from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveMerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { readPaymentWindow } from "./failed-payments";
 
 /**
@@ -55,6 +55,13 @@ export async function handleCommercePaymentsControlRoute(
   const day: PaymentsDay = {
     truncated: payments.value.truncated,
     steps: payments.value.steps,
+    waiting: (payments.value.waiting ?? []).map((waiting) => ({
+      paymentAttemptId: waiting.paymentAttemptId,
+      method: waiting.method,
+      amount: waiting.amount,
+      payBy: waiting.payBy,
+      lines: waiting.lines,
+    })),
   };
   return controlJson({ ok: true, ...day });
 }

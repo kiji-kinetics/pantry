@@ -7,8 +7,8 @@ import type {
   DutyQuoteSnapshot,
   InternationalDutyIncoterm,
   TaxQuoteSnapshot,
-} from "@purin-labs/commerce-contracts";
-import type { CommerceShippingCountry } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceShippingCountry } from "@kiji-kinetics/commerce-client";
 
 type JpyMoney = Readonly<{ amountMinor: number; currency: "JPY" }>;
 

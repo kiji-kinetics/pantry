@@ -1,46 +1,46 @@
 import {
   resolveCanvasCollaborationAgent,
   resolveCollaborationAgent,
-} from "@purin-labs/collaboration/worker/collaboration-agent";
-import { sessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import {
   type MenuDraftEdit,
   type MenuDraftRead,
 } from "../../actors/menu-draft";
-import { MenuDraftRequestError } from "@purin-labs/area-cafe-contract/server/request-errors";
+import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
   type MenuBoardEdit,
   type MenuBoardEditResult,
 } from "../../actors/menu-boards";
-import { MenuBoardRequestError } from "@purin-labs/area-cafe-contract/server/request-errors";
-import { readCafeImages } from "@purin-labs/area-cafe-contract/server/media";
+import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
+import { readCafeImages } from "@kiji-kinetics/area-cafe-contract/server/media";
 import { readPublishedCafeMenu } from "../../control/routes/menu-screens";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { MenuBoardOrganisationActor } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { preflightHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import type { MenuBoardArchiveRequest, MenuBoardCreateRequest } from "./drafts";
-import { readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding } from "@purin-labs/agent/actors/agent-session-information-flow";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { assertNever } from "@purin-labs/std";
+import { readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
   menuBoardCanvasRects,
-} from "@purin-labs/menu-board-crdt/board";
+} from "@kiji-kinetics/menu-board-crdt/board";
 import {
   collaborationEditDeadline,
   collaborationMember,
   storedAccessEnded,
   type StoredAccessEnded,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
 export async function readMenuDraftForEmbeddedHarness(
   context: SessionToolContext,

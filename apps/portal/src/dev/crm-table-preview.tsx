@@ -7,7 +7,7 @@ import {
   CrmProgress,
   CrmSparkline,
   type CrmColumn,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 
 type Product = {
   readonly id: string;

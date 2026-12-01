@@ -1,6 +1,6 @@
 import React from "react";
-import { Select } from "@purin-labs/ui/select";
-import { Switch } from "@purin-labs/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
+import { Switch } from "@kiji-kinetics/ui/index";
 import {
   MENU_BOARD_ITEM_ROWS,
   MENU_BOARD_STYLE_PRESETS,
@@ -13,7 +13,7 @@ import {
   type MenuBoardItemRow,
   type MenuBoardStyle,
   type MenuBoardTypeRatio,
-} from "@purin-labs/menu-board-crdt/board";
+} from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuBoardClient } from "./board-client";
 import { boardColors } from "./board-view";
 import "./board-style-panel.css";
@@ -50,6 +50,12 @@ export const ITEM_ROW_NAMES: Readonly<Record<MenuBoardItemRow, string>> = {
   stacked: "Description under the name",
   price_first: "Price first",
   tiles: "Tiles",
+  poster: "Photo cards",
+  catalogue: "Photos with numbers",
+  gallery: "Photos on the ground",
+  thumbnail: "Small round photos",
+  round: "Round photos",
+  compact: "Short list in columns",
 };
 
 const FONT_NAMES: Readonly<Record<MenuBoardFontFamily, string>> = {

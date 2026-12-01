@@ -11,9 +11,9 @@ import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { isRecord } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   placeCafeOrder,
   publishCafeMenu,
@@ -37,7 +37,7 @@ import {
   openRouterText,
   openRouterToolCall,
 } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const TOOLS =
   "commerce_entity_context commerce_propose_refund commerce_propose_action";

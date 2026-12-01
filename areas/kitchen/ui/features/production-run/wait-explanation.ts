@@ -6,8 +6,8 @@ import type {
   TaskDefinition,
   TaskView,
   WorkflowDefinition,
-} from "@purin-labs/production-simulation";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   carrierNoun,
   clock,
@@ -15,7 +15,7 @@ import {
   placeLabel,
   taskLabel,
 } from "./factory-places";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Logistics = Variant<LogisticsView, "available">;
 

@@ -5,14 +5,14 @@ import {
   CommerceAdminClient,
   CommerceEntityPlaneClient,
   parseCommerceGraphQuery,
-} from "@purin-labs/commerce-client";
-import { parsePantryCommerceReadAuthority } from "@purin-labs/commerce-contracts/read-authority";
+} from "@kiji-kinetics/commerce-client";
+import { parsePantryCommerceReadAuthority } from "@kiji-kinetics/commerce-contracts/read-authority";
 import {
   createFinancierSample,
   FINANCIER_SAMPLE_ID,
-} from "@purin-labs/area-kitchen/server/bakery/sample";
-import { CommerceGraphReader } from "@purin-labs/area-commerce/server/entity-plane/graph-reader";
-import { CommerceEngineSource } from "@purin-labs/area-commerce/server/entity-plane/commerce-source";
+} from "@kiji-kinetics/area-kitchen/server/bakery/sample";
+import { CommerceGraphReader } from "@kiji-kinetics/area-commerce/server/entity-plane/graph-reader";
+import { CommerceEngineSource } from "@kiji-kinetics/area-commerce/server/entity-plane/commerce-source";
 import {
   startCommerceWorker,
   type CommerceWorker,

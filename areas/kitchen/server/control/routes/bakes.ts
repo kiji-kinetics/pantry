@@ -6,10 +6,10 @@ import {
   parseHandBakeInput,
   type BakeRunActionInput,
   type HandBakeInput,
-} from "@purin-labs/kitchen-control-api";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/kitchen-control-api";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   BakeCommand,
   BakeCommandOutcome,
@@ -19,17 +19,17 @@ import { setBakeAuthority } from "../../bakes/authority";
 import { handRecordView } from "../../bakes/hand-records";
 import { setBakeStockLevel } from "../../bakes/levels";
 import { mayDecideBakes, type BakePerson } from "../../bakes/rules";
-import { roleMayConfigure } from "@purin-labs/tenancy/data/control-plane";
+import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   admitControlMutation,
   recordSessionMutationReceipt,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 /**
  * The Bakes page of Kitchen (Plan 24 S1): the stock level of each fresh

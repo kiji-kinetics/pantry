@@ -2,25 +2,25 @@ import {
   parseJevFeatureCommand,
   parseJevPaidUseCommand,
   type JevFeaturesView,
-} from "@purin-labs/control-api/portal/jev-features";
-import { assertNever } from "@purin-labs/std";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { readCaseContextDiscoveryPolicy } from "@purin-labs/agent/case-context-discovery/evaluation-store";
+} from "@kiji-kinetics/control-api/portal/jev-features";
+import { assertNever } from "@kiji-kinetics/std";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { readCaseContextDiscoveryPolicy } from "@kiji-kinetics/agent/case-context-discovery/evaluation-store";
 import {
   caseContextDiscoveryRoute,
   type CaseContextDiscoveryPolicy,
-} from "@purin-labs/agent/case-context-discovery/policy";
-import { listIntegrationAccounts } from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/case-context-discovery/policy";
+import { listIntegrationAccounts } from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   currentTypeSafeAuthority,
   resolveTypeSafeCredential,
   sameTypeSafeAuthority,
-} from "@purin-labs/agent/typesafe/authority";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import type { PolicyJevPort } from "@purin-labs/agent/actors/organisation/organisation-policy";
+} from "@kiji-kinetics/agent/typesafe/authority";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { PolicyJevPort } from "@kiji-kinetics/agent/actors/organisation/organisation-policy";
 import {
   JEV_RELATED_CASES_LIMITS,
   jevAllowanceView,
@@ -41,12 +41,12 @@ import {
   writeJevPaymentAccount,
   type JevPaymentAccount,
 } from "./paid-use";
-import { stripeBillingConfig } from "@purin-labs/area-organisation-contract/server/billing/stripe-client";
+import { stripeBillingConfig } from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
 import {
   readJevScreenRelevance,
   writeJevScreenRelevance,
 } from "./screen-relevance";
-import { organisationPlacementConflict } from "@purin-labs/tenancy/actors/organisation/organisation-record";
+import { organisationPlacementConflict } from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 
 type JevCommandInput = Readonly<{
   organisationId: OrganisationId;

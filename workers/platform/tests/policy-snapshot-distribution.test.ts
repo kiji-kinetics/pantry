@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,11 +9,11 @@ import {
   parseOrganisationPolicySnapshot,
   reconcileOrganisationPolicyPublication,
   type OrganisationPolicySnapshot,
-} from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy-snapshot";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 describe("organisation policy snapshot distribution", function policySnapshotDistributionSuite() {
   it("blocks new admissions while budget activation is incomplete", async function pendingBudget() {

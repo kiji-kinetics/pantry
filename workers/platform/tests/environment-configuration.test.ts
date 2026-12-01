@@ -7,8 +7,12 @@ import {
   readSquareConfiguration,
   squareOnboardingAdapter,
   type SquareApplication,
-} from "@purin-labs/area-integrations/server/provider-adapters/square";
-import { releaseTargetProblems } from "../../../scripts/worker-environment.mjs";
+} from "@kiji-kinetics/area-integrations/server/provider-adapters/square";
+import {
+  releaseAccountProblems,
+  releaseTargetProblems,
+  releaseZoneProblems,
+} from "../../../scripts/worker-environment.mjs";
 
 describe("actual Wrangler configuration loading", function configurationLoading() {
   it("loads the local profile and disposable secrets into a Sandbox application", async function sandboxLoading() {
@@ -101,6 +105,19 @@ describe("actual Wrangler configuration loading", function configurationLoading(
     expect(
       releaseTargetProblems({ ...commerceEngine, workers_dev: true }),
     ).toEqual(["a workers.dev address"]);
+    const account = { account_id: "this-account" };
+    expect(releaseAccountProblems(account, "this-account")).toEqual([]);
+    expect(releaseAccountProblems(account, "other-account")).toEqual([
+      "an account other than the production Cloudflare account",
+    ]);
+    expect(releaseAccountProblems({}, "this-account")).toHaveLength(1);
+    expect(releaseAccountProblems(account, null)).toHaveLength(1);
+    // One account holds the stack, so two zones are two accounts.
+    const engine = ["commerce.example.test", "checkout.example.test"];
+    expect(releaseZoneProblems({ engine })).toEqual([]);
+    expect(releaseZoneProblems({ engine, shop: ["shop.example.org"] })).toEqual(
+      ["hosts in two zones: example.test, example.org"],
+    );
   });
 });
 

@@ -1,0 +1,35 @@
+/* The Simulator as a canvas page: the menu with the way home at the top left
+   and the console's tools at the top right, as cards like the top bar. The
+   top bar of the shift and of a production starts after the menu. */
+.workflow-simulator:has(> .workflow-canvas-menu) {
+  --workflow-canvas-menu: 168px;
+  --workflow-canvas-start: calc(var(--workflow-canvas-menu) + 8px);
+  --workflow-header-clearance: calc(var(--workflow-canvas-start) + 236px);
+}
+.workflow-simulator > :is(.workflow-canvas-menu, .workflow-canvas-console) {
+  position: absolute;
+  inset-block-start: 12px;
+  z-index: 8;
+  min-height: 51px;
+  padding: 8px;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  pointer-events: auto;
+}
+.workflow-simulator > .workflow-canvas-menu {
+  inset-inline-start: 12px;
+  inline-size: var(--workflow-canvas-menu);
+}
+.workflow-simulator > .workflow-canvas-console {
+  inset-inline-end: 12px;
+}
+.workflow-simulator:has(> .workflow-canvas-menu)
+  :is(.workflow-topbar, .production-topbar) {
+  margin-inline-start: var(--workflow-canvas-start);
+}
+/* "Hide interface" leaves only the scene. */
+.workflow-simulator[data-chrome="hidden"]
+  > :is(.workflow-canvas-menu, .workflow-canvas-console) {
+  display: none;
+}

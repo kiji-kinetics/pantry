@@ -1,14 +1,17 @@
-import { usePagePhotos } from "@purin-labs/ui/product-photos";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 import React from "react";
 import {
   HAND_BAKE_FRESH_MS,
   type BakeBoard,
   type BakeProposalView,
   type BakeStockLevelView,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
-import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
+import {
+  PageSkeleton,
+  RecoverableError,
+} from "@kiji-kinetics/ui/page-components";
 import {
   Button,
   CrmTable,
@@ -17,8 +20,8 @@ import {
   useMutation,
   ViewTabs,
   type CrmColumn,
-} from "@purin-labs/ui/index";
-import { Select } from "@purin-labs/ui/select";
+} from "@kiji-kinetics/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
 import { decideBake, readBakes, refusalText, saveBakeLevel } from "./requests";
 import { BakeAuthorityList } from "./authority";
 import { BakeTab } from "./bake-tab";
@@ -669,7 +672,7 @@ function ProposalDrawer(
             <dt>Proposed by</dt>
             <dd>
               {proposal.origin === "stock"
-                ? "Purin Pantry, from the counter stock"
+                ? "Kiji Pantry, from the counter stock"
                 : "The Portal chat agent, for a person"}
             </dd>
             {proposal.decision === null ? null : (

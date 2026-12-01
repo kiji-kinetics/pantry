@@ -1,5 +1,5 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { sha256Hex } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 /**
  * A bounded reader for public HTTP(S) links carried by a user message.

@@ -18,14 +18,19 @@ import {
   type PackFileSystem,
   type PhysicsResultStore,
   type RetainedFile,
-} from "@purin-labs/production-simulation/execution-entry";
-import { assertNever, isRecord, parseJson, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation/execution-entry";
+import {
+  assertNever,
+  isRecord,
+  parseJson,
+  sha256Hex,
+} from "@kiji-kinetics/std";
 import createBakeryModule from "bakery-runtime-module";
 import {
   parsePersistentCell,
   type PersistentCell,
-} from "@purin-labs/bakery-model/bakery-physics";
-import { checkpointBody } from "@purin-labs/bakery-model/bakery-checkpoint";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import { checkpointBody } from "@kiji-kinetics/bakery-model/bakery-checkpoint";
 import { workerResultStore } from "./opfs-result-files";
 import { EnginePrograms } from "./engine-programs";
 
@@ -36,7 +41,7 @@ import { EnginePrograms } from "./engine-programs";
  *
  * The module also exports the engine, for a host that is not a worker.
  */
-export * from "@purin-labs/production-simulation/execution-entry";
+export * from "@kiji-kinetics/production-simulation/execution-entry";
 
 type Runtime = CellModule &
   Readonly<{

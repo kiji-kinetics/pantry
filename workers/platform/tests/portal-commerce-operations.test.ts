@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   parseCommerceExceptionInbox,
   parseTrackingBatchPreviewResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-operations";
-import type { MissingTrackingException } from "@purin-labs/control-api";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-operations";
+import type { MissingTrackingException } from "@kiji-kinetics/control-api";
 
 const BATCH_ID = `tracking_batch_${"a".repeat(64)}`;
 

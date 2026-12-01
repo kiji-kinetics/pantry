@@ -1,11 +1,11 @@
-import type { ConnectorIdentity } from "@purin-labs/contracts";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { WhatsAppIngressLimits } from "../connector-whatsapp";
 import {
   parseWhatsAppReplyOrigin,
   type WhatsAppReplyOrigin,
 } from "../connector-whatsapp-rpc";
-import type { WhatsAppAdmissionRequest } from "@purin-labs/area-inbox-contract/server/channel-ingress";
+import type { WhatsAppAdmissionRequest } from "@kiji-kinetics/area-inbox-contract/server/channel-ingress";
 import type { WhatsAppIndeterminateResolution } from "../connector-whatsapp-proposal";
 import {
   checked,
@@ -21,8 +21,8 @@ import {
   whatsappLimitsSchema,
   whatsappResolutionSchema,
   whatsappResumeFieldsSchema,
-} from "@purin-labs/contracts/connector-rpc";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts/connector-rpc";
+import { isRecord } from "@kiji-kinetics/std";
 
 type ConnectorWhatsAppIdentityRequest = {
   readonly identity: ConnectorIdentity;

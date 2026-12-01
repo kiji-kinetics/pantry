@@ -1,16 +1,16 @@
 import {
   compileCafeShift,
   parseCafeShiftRecipe,
-} from "@purin-labs/production-simulation/recipes/bakery/cafe-shift";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/cafe-shift";
 import {
   compileEspresso,
   parseEspressoRecipe,
-} from "@purin-labs/production-simulation/recipes/bakery/espresso";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/espresso";
 import {
   compilePourOver,
   parsePourOverRecipe,
-} from "@purin-labs/production-simulation/recipes/bakery/pour-over";
-import { parseNativeCell } from "@purin-labs/production-simulation/native/cell-adapter";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/pour-over";
+import { parseNativeCell } from "@kiji-kinetics/production-simulation/native/cell-adapter";
 import {
   MAX_DOCUMENT_BYTES,
   MAX_REFERENCED_BYTES,
@@ -18,21 +18,21 @@ import {
   ok,
   type Result,
   type CompiledScenario,
-} from "@purin-labs/production-simulation";
-import { assertNever, isRecord, parseJsonOrNull } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation";
+import { assertNever, isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 import {
   parsePersistentCell,
   type PersistentPanCell,
-} from "@purin-labs/bakery-model/bakery-physics";
-import { parseProductionScenario } from "@purin-labs/bakery-model/bakery-production-scenario";
-import { compileGingerBlackTeaRecipe } from "@purin-labs/production-simulation/recipes/bakery/ginger-black-tea";
-import { compileGingerMilkTeaRecipe } from "@purin-labs/production-simulation/recipes/bakery/ginger-milk-tea";
-import { compileMixedTeaRecipe } from "@purin-labs/production-simulation/recipes/bakery/mixed-tea";
-import { compileBakeryShift } from "@purin-labs/production-simulation/recipes/bakery/bakery-shift";
-import { compileFinancierRecipe } from "@purin-labs/production-simulation/recipes/bakery/financier";
-import { compileBlackSesameRecipe } from "@purin-labs/production-simulation/recipes/bakery/black-sesame";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import { parseProductionScenario } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import { compileGingerBlackTeaRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-black-tea";
+import { compileGingerMilkTeaRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-milk-tea";
+import { compileMixedTeaRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/mixed-tea";
+import { compileBakeryShift } from "@kiji-kinetics/production-simulation/recipes/bakery/bakery-shift";
+import { compileFinancierRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/financier";
+import { compileBlackSesameRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/black-sesame";
 import { openExecutionWorker } from "./execution-client";
-import { readSavedRunFile } from "@purin-labs/production-simulation/runs/run-file-reader";
+import { readSavedRunFile } from "@kiji-kinetics/production-simulation/runs/run-file-reader";
 import {
   readOvenSave,
   prepareOvenDefinition,
@@ -40,8 +40,8 @@ import {
   prepareBlackSesameRecipe,
   prepareGingerBlackTeaRecipe,
   type OvenRunSource,
-} from "@purin-labs/production-simulation/runs/oven-run-file";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** A file contains either the shared definition or the host's saved reply. */
 export async function readOvenRunFile(

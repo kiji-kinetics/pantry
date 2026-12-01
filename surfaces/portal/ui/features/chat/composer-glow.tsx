@@ -1,10 +1,10 @@
 import React from "react";
-import { assertNever } from "@purin-labs/std";
-import type { ChatWork } from "@purin-labs/control-api/portal/chat";
+import { assertNever } from "@kiji-kinetics/std";
+import type { ChatWork } from "@kiji-kinetics/control-api/portal/chat";
 import type {
   VoiceSession,
   VoiceStatus,
-} from "@purin-labs/surface-voice/ui/features/voice/session";
+} from "@kiji-kinetics/surface-voice/ui/features/voice/session";
 import type { ChatStreamState } from "./delivery";
 import "./composer-glow.css";
 

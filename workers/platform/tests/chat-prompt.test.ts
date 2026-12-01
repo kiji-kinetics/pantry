@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { conversationPrompt } from "@purin-labs/surface-portal/server/chat/prompt";
+import { conversationPrompt } from "@kiji-kinetics/surface-portal/server/chat/prompt";
 import {
   parseConversation,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/conversation/chat/conversation";
 
 describe("portal chat prompt", function portalChatPromptSuite() {
   it("bounds dynamic context below the harness history entry limit", function boundsDynamicContext() {

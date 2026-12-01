@@ -3,9 +3,9 @@ import { fixtureDatabase } from "./organisation-database";
 import { expect } from "vitest";
 import { exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import {
   ROOT_TS,
   ORGANISATION_ID,
@@ -13,7 +13,7 @@ import {
   signedSlackRequest,
   slackEnvelope,
 } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 // Six parts of a long answer. They arrive 400 ms apart, so the Connector
 // releases them in several parts of about one second each.

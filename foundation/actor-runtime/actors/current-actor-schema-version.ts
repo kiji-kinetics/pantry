@@ -1,5 +1,5 @@
 import type { ActorIdentity } from "./actor-registry";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import { CANONICAL_SESSION_SCHEMA_VERSION } from "./actor-schema-versions";
 import {
   CASE_ACTOR_SCHEMA_VERSION,

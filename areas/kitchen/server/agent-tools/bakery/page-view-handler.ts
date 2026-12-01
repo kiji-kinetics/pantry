@@ -7,17 +7,17 @@ import {
   pageViewCommandSurface,
   type PageViewCommand,
   type SurfacePageCommandV1,
-} from "@purin-labs/control-api";
-import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
+} from "@kiji-kinetics/control-api";
+import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { dispatchBakerySurfaceEffect } from "../../actors/bakery-surface-effect";
-import { timelineVisibleMessages } from "@purin-labs/conversation/chat/conversation";
-import { readConversation } from "@purin-labs/conversation/chat/store";
-import { BakeryContextRequestError } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { timelineVisibleMessages } from "@kiji-kinetics/conversation/chat/conversation";
+import { readConversation } from "@kiji-kinetics/conversation/chat/store";
+import { BakeryContextRequestError } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { requireLiveBakeryAuthority } from "./handlers";
 
 /**

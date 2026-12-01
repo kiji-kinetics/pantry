@@ -1,5 +1,5 @@
 import type { CountRow } from "./sql-rows";
-import { errorMessage } from "@purin-labs/std";
+import { errorMessage } from "@kiji-kinetics/std";
 
 /**
  * How a step may change the row count of a preserved table. A preserved table

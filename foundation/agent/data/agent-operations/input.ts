@@ -1,16 +1,16 @@
 import { responsibilityScopeCommerce } from "./scope-commerce";
-import type { CommerceTypeParts } from "@purin-labs/kernel/commerce-type-parts";
+import type { CommerceTypeParts } from "@kiji-kinetics/kernel/commerce-type-parts";
 
 type CommerceListEntryRef = CommerceTypeParts["listEntryRef"];
 type CommerceRelationshipRef = CommerceTypeParts["relationshipRef"];
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   isScheduleWeekday,
   isTimeOfDay,
   isValidTimeZone,
 } from "../../schedules/window";
-import { isRecord, positiveIntegerOrNull } from "@purin-labs/std";
-import type { AgentSkillRef, ScheduleSpec } from "@purin-labs/control-api";
+import { isRecord, positiveIntegerOrNull } from "@kiji-kinetics/std";
+import type { AgentSkillRef, ScheduleSpec } from "@kiji-kinetics/control-api";
 import type {
   AgentOperationInput,
   AgentOperationsError,

@@ -1,11 +1,11 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   BakeDecidedVia,
   BakeDeciderRole,
   BakeProposal,
   BakeProposalState,
-} from "@purin-labs/area-kitchen-contract/server/bake-proposals";
+} from "@kiji-kinetics/area-kitchen-contract/server/bake-proposals";
 
 /**
  * The records of Plan 24 S1: the stock level of each fresh product and the
@@ -48,7 +48,7 @@ export type {
   BakeDecidedVia,
   BakeDeciderRole,
   BakeProposal,
-} from "@purin-labs/area-kitchen-contract/server/bake-proposals";
+} from "@kiji-kinetics/area-kitchen-contract/server/bake-proposals";
 
 /** What a new proposal holds before it has a state. */
 export type BakeProposalDraft = Omit<

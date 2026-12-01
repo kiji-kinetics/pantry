@@ -1,20 +1,20 @@
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   FlowBinding,
   digestFlowBinding,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { reconcileCommerceProviderReceipt } from "../action-model";
-import { readActionResult } from "@purin-labs/authority/actors/action-ledger";
-import { readActivationExportSource } from "@purin-labs/actor-runtime/actors/actor-export";
-import type { ActorFenceToken } from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { ActorRelocationId } from "@purin-labs/actor-runtime/actors/actor-relocation";
+import { readActionResult } from "@kiji-kinetics/authority/actors/action-ledger";
+import { readActivationExportSource } from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import type { ActorFenceToken } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { ActorRelocationId } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   frozenRelocationReceiptGate,
   type RelocationReceiptError,
-} from "@purin-labs/actor-runtime/actors/actor-relocation-state";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation-state";
 
 /**
  * The commerce receipt that an Organisation Actor settles while its

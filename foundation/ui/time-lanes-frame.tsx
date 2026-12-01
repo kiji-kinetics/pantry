@@ -1,6 +1,6 @@
 import React from "react";
-import type { Variant } from "@purin-labs/type-utils";
-import { forgetWithControlReads } from "@purin-labs/control/portal/control-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { forgetWithControlReads } from "@kiji-kinetics/control/portal/control-client";
 
 import { EmptyState, PageSkeleton, RecoverableError } from "./page-components";
 import { Button } from "./button";

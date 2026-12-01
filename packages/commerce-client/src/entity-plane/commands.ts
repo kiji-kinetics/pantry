@@ -1,8 +1,8 @@
-import type { CommerceEntityPlaneCommandRequest } from "@purin-labs/commerce-contracts/entity-plane-commands";
-export type { CommerceEntityPlaneCommandRequest } from "@purin-labs/commerce-contracts/entity-plane-commands";
-import type { CommerceEntityPlaneCommand } from "@purin-labs/commerce-contracts";
+import type { CommerceEntityPlaneCommandRequest } from "@kiji-kinetics/commerce-contracts/entity-plane-commands";
+export type { CommerceEntityPlaneCommandRequest } from "@kiji-kinetics/commerce-contracts/entity-plane-commands";
+import type { CommerceEntityPlaneCommand } from "@kiji-kinetics/commerce-contracts";
 import { parseCommerceTimestamp } from "./primitives.ts";
-import * as commandContracts from "@purin-labs/commerce-contracts/entity-plane-commands";
+import * as commandContracts from "@kiji-kinetics/commerce-contracts/entity-plane-commands";
 import { decodeRecord } from "./record-decoding.ts";
 
 export function parseEntityPlaneCommand(

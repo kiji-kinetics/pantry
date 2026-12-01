@@ -1,8 +1,8 @@
-import type { ResolvedApplianceMove } from "@purin-labs/production-simulation/floor/collisions";
+import type { ResolvedApplianceMove } from "@kiji-kinetics/production-simulation/floor/collisions";
 import {
   doorSweepIntersectsBox,
   findFloorPlanOpening,
-} from "@purin-labs/production-simulation/floor/openings";
+} from "@kiji-kinetics/production-simulation/floor/openings";
 import {
   buildOpeningElements,
   updateOpeningElements,
@@ -30,10 +30,10 @@ import {
   type PlanPoint,
   type PlanRect,
   type PlanSize,
-} from "@purin-labs/production-simulation/floor/plan-view";
+} from "@kiji-kinetics/production-simulation/floor/plan-view";
 import { PlanNavigation } from "./plan-navigation";
 import { icon } from "./icons";
-import { BAKERY_FLOOR_PLANS, bakeryGrid, bakeryRoom } from "@purin-labs/production-simulation/floor/bakery-room";
+import { BAKERY_FLOOR_PLANS, bakeryGrid, bakeryRoom } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   moveApplianceWithCollisions,
   rotateApplianceWithCollisions,
@@ -44,7 +44,7 @@ import {
   REHEARSAL_APPLIANCE_IDS,
   isApplianceId,
   type ApplianceId,
-} from "@purin-labs/production-simulation/floor/appliance-catalogue";
+} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import "./floor-plan.css";
 
 type PlanControl<Selection> = Readonly<{
@@ -524,137 +524,135 @@ export class FloorPlan<Selection> {
     );
     this.customArchGroup.replaceChildren();
     this.openingElements = [];
-    if (planId !== "reference") {
-      for (const wall of spec.walls) {
-        const wRect = svgElement("rect", "spatial-room-wall");
-        const halfT = wall.thickness / 2;
-        const dx = wall.x1 - wall.x0;
-        const dz = wall.z1 - wall.z0;
-        if (Math.abs(dx) > 1e-3 && Math.abs(dz) > 1e-3) {
-          const len = Math.hypot(dx, dz);
-          const cx = (wall.x0 + wall.x1) * 0.5;
-          const cz = (wall.z0 + wall.z1) * 0.5;
-          const deg = (Math.atan2(dz, dx) * 180) / Math.PI;
-          wRect.setAttribute("x", String(-len * 0.5));
-          wRect.setAttribute("y", String(-halfT));
-          wRect.setAttribute("width", String(len));
-          wRect.setAttribute("height", String(wall.thickness));
-          wRect.setAttribute(
-            "transform",
-            `translate(${cx.toFixed(4)} ${cz.toFixed(4)}) rotate(${deg.toFixed(2)})`,
-          );
-        } else {
-          const x0 = Math.min(wall.x0, wall.x1) - halfT;
-          const z0 = Math.min(wall.z0, wall.z1) - halfT;
-          const x1 = Math.max(wall.x0, wall.x1) + halfT;
-          const z1 = Math.max(wall.z0, wall.z1) + halfT;
-          wRect.setAttribute("x", String(x0));
-          wRect.setAttribute("y", String(z0));
-          wRect.setAttribute("width", String(x1 - x0));
-          wRect.setAttribute("height", String(z1 - z0));
-        }
-        wRect.setAttribute("opacity", wall.exterior ? "0.85" : "0.7");
-        this.customArchGroup.append(wRect);
-      }
-      for (const col of spec.columns) {
-        const cRect = svgElement("rect", "spatial-room-wall");
-        cRect.setAttribute("x", String(col.x0));
-        cRect.setAttribute("y", String(col.z0));
-        cRect.setAttribute("width", String(col.x1 - col.x0));
-        cRect.setAttribute("height", String(col.z1 - col.z0));
-        this.customArchGroup.append(cRect);
-      }
-      for (const stair of spec.stairs ?? []) {
-        const sGroup = svgElement("g", "spatial-room-stair");
-        sGroup.dataset.stair = stair.id;
-        const sTitle = svgElement("title");
-        sTitle.textContent = stair.label;
-        const outline = svgElement("path", "spatial-room-fixture-base");
-        outline.setAttribute(
-          "d",
-          `M ${stair.x1} ${stair.lowerTopZ} L ${stair.x1} ${stair.z1} L ${stair.x0} ${stair.z1} L ${stair.x0} ${stair.z0} L ${stair.turnSplitX} ${stair.z0} L ${stair.turnSplitX} ${stair.lowerTopZ} Z`,
+    for (const wall of spec.walls) {
+      const wRect = svgElement("rect", "spatial-room-wall");
+      const halfT = wall.thickness / 2;
+      const dx = wall.x1 - wall.x0;
+      const dz = wall.z1 - wall.z0;
+      if (Math.abs(dx) > 1e-3 && Math.abs(dz) > 1e-3) {
+        const len = Math.hypot(dx, dz);
+        const cx = (wall.x0 + wall.x1) * 0.5;
+        const cz = (wall.z0 + wall.z1) * 0.5;
+        const deg = (Math.atan2(dz, dx) * 180) / Math.PI;
+        wRect.setAttribute("x", String(-len * 0.5));
+        wRect.setAttribute("y", String(-halfT));
+        wRect.setAttribute("width", String(len));
+        wRect.setAttribute("height", String(wall.thickness));
+        wRect.setAttribute(
+          "transform",
+          `translate(${cx.toFixed(4)} ${cz.toFixed(4)}) rotate(${deg.toFixed(2)})`,
         );
-        const treads = svgElement("path");
-        const parts: string[] = [];
-        const lowerSteps = 4;
-        for (let i = 0; i <= lowerSteps; i += 1) {
-          const tx =
-            stair.turnSplitX + ((stair.x1 - stair.turnSplitX) * i) / lowerSteps;
-          parts.push(
-            `M ${tx.toFixed(3)} ${stair.lowerTopZ} L ${tx.toFixed(3)} ${stair.z1}`,
-          );
-        }
-        const winderTargets: readonly (readonly [number, number])[] = [
-          [
-            stair.turnSplitX - (stair.turnSplitX - stair.x0) * 0.52,
-            stair.z1,
-          ],
-          [stair.x0, stair.z1],
-          [
-            stair.x0,
-            stair.lowerTopZ + (stair.z1 - stair.lowerTopZ) * 0.48,
-          ],
-          [stair.x0, stair.lowerTopZ],
-        ];
-        for (const [wx, wz] of winderTargets) {
-          parts.push(
-            `M ${stair.turnSplitX} ${stair.lowerTopZ} L ${wx.toFixed(3)} ${wz.toFixed(3)}`,
-          );
-        }
-        const upperSteps = 3;
-        for (let i = 1; i < upperSteps; i += 1) {
-          const tz =
-            stair.lowerTopZ - ((stair.lowerTopZ - stair.z0) * i) / upperSteps;
-          parts.push(
-            `M ${stair.x0} ${tz.toFixed(3)} L ${stair.turnSplitX} ${tz.toFixed(3)}`,
-          );
-        }
-        const midLowerZ = (stair.lowerTopZ + stair.z1) * 0.5;
-        const midUpperX = (stair.x0 + stair.turnSplitX) * 0.5;
-        const arrowTopZ = stair.z0 + (stair.lowerTopZ - stair.z0) * 0.34;
-        const arrowTipX = midUpperX + 0.16;
-        parts.push(
-          `M ${(stair.x1 - 0.12).toFixed(3)} ${midLowerZ.toFixed(3)} L ${midUpperX.toFixed(3)} ${midLowerZ.toFixed(3)} L ${midUpperX.toFixed(3)} ${arrowTopZ.toFixed(3)} L ${arrowTipX.toFixed(3)} ${arrowTopZ.toFixed(3)}`,
-          `M ${(arrowTipX - 0.09).toFixed(3)} ${(arrowTopZ - 0.06).toFixed(3)} L ${arrowTipX.toFixed(3)} ${arrowTopZ.toFixed(3)} L ${(arrowTipX - 0.09).toFixed(3)} ${(arrowTopZ + 0.06).toFixed(3)}`,
-        );
-        treads.setAttribute("d", parts.join(" "));
-        treads.setAttribute("fill", "none");
-        treads.setAttribute("stroke", "currentColor");
-        treads.setAttribute("stroke-width", "0.022");
-        treads.setAttribute("opacity", "0.62");
-        sGroup.append(sTitle, outline, treads);
-        this.customArchGroup.append(sGroup);
+      } else {
+        const x0 = Math.min(wall.x0, wall.x1) - halfT;
+        const z0 = Math.min(wall.z0, wall.z1) - halfT;
+        const x1 = Math.max(wall.x0, wall.x1) + halfT;
+        const z1 = Math.max(wall.z0, wall.z1) + halfT;
+        wRect.setAttribute("x", String(x0));
+        wRect.setAttribute("y", String(z0));
+        wRect.setAttribute("width", String(x1 - x0));
+        wRect.setAttribute("height", String(z1 - z0));
       }
-      for (const fix of spec.fixtures) {
-        const fGroup = svgElement("g", "spatial-room-fixture");
-        fGroup.dataset.fixture = fix.id;
-        fGroup.dataset.fixtureKind = fix.kind;
-        const title = svgElement("title");
-        title.textContent =
-          fix.kind === "sink-counter"
-            ? `${fix.label} · Water & drain hookup`
-            : fix.label;
-        const rect = svgElement("rect", "spatial-room-fixture-base");
-        rect.setAttribute("x", String(fix.x0));
-        rect.setAttribute("y", String(fix.z0));
-        rect.setAttribute("width", String(fix.x1 - fix.x0));
-        rect.setAttribute("height", String(fix.z1 - fix.z0));
-        rect.setAttribute("rx", "0.04");
-        fGroup.append(title, rect);
-        const cx = (fix.x0 + fix.x1) / 2;
-        const cz = (fix.z0 + fix.z1) / 2;
-        const basin = svgElement("circle", "spatial-room-fixture-basin");
-        basin.setAttribute("cx", String(cx));
-        basin.setAttribute("cy", String(cz));
-        basin.setAttribute(
-          "r",
-          String(Math.min(fix.x1 - fix.x0, fix.z1 - fix.z0) * 0.28),
-        );
-        fGroup.append(basin);
-        this.customArchGroup.append(fGroup);
-      }
-      this.openingElements = buildOpeningElements(spec, this.customArchGroup);
+      wRect.setAttribute("opacity", wall.exterior ? "0.85" : "0.7");
+      this.customArchGroup.append(wRect);
     }
+    for (const col of spec.columns) {
+      const cRect = svgElement("rect", "spatial-room-wall");
+      cRect.setAttribute("x", String(col.x0));
+      cRect.setAttribute("y", String(col.z0));
+      cRect.setAttribute("width", String(col.x1 - col.x0));
+      cRect.setAttribute("height", String(col.z1 - col.z0));
+      this.customArchGroup.append(cRect);
+    }
+    for (const stair of spec.stairs ?? []) {
+      const sGroup = svgElement("g", "spatial-room-stair");
+      sGroup.dataset.stair = stair.id;
+      const sTitle = svgElement("title");
+      sTitle.textContent = stair.label;
+      const outline = svgElement("path", "spatial-room-fixture-base");
+      outline.setAttribute(
+        "d",
+        `M ${stair.x1} ${stair.lowerTopZ} L ${stair.x1} ${stair.z1} L ${stair.x0} ${stair.z1} L ${stair.x0} ${stair.z0} L ${stair.turnSplitX} ${stair.z0} L ${stair.turnSplitX} ${stair.lowerTopZ} Z`,
+      );
+      const treads = svgElement("path");
+      const parts: string[] = [];
+      const lowerSteps = 4;
+      for (let i = 0; i <= lowerSteps; i += 1) {
+        const tx =
+          stair.turnSplitX + ((stair.x1 - stair.turnSplitX) * i) / lowerSteps;
+        parts.push(
+          `M ${tx.toFixed(3)} ${stair.lowerTopZ} L ${tx.toFixed(3)} ${stair.z1}`,
+        );
+      }
+      const winderTargets: readonly (readonly [number, number])[] = [
+        [
+          stair.turnSplitX - (stair.turnSplitX - stair.x0) * 0.52,
+          stair.z1,
+        ],
+        [stair.x0, stair.z1],
+        [
+          stair.x0,
+          stair.lowerTopZ + (stair.z1 - stair.lowerTopZ) * 0.48,
+        ],
+        [stair.x0, stair.lowerTopZ],
+      ];
+      for (const [wx, wz] of winderTargets) {
+        parts.push(
+          `M ${stair.turnSplitX} ${stair.lowerTopZ} L ${wx.toFixed(3)} ${wz.toFixed(3)}`,
+        );
+      }
+      const upperSteps = 3;
+      for (let i = 1; i < upperSteps; i += 1) {
+        const tz =
+          stair.lowerTopZ - ((stair.lowerTopZ - stair.z0) * i) / upperSteps;
+        parts.push(
+          `M ${stair.x0} ${tz.toFixed(3)} L ${stair.turnSplitX} ${tz.toFixed(3)}`,
+        );
+      }
+      const midLowerZ = (stair.lowerTopZ + stair.z1) * 0.5;
+      const midUpperX = (stair.x0 + stair.turnSplitX) * 0.5;
+      const arrowTopZ = stair.z0 + (stair.lowerTopZ - stair.z0) * 0.34;
+      const arrowTipX = midUpperX + 0.16;
+      parts.push(
+        `M ${(stair.x1 - 0.12).toFixed(3)} ${midLowerZ.toFixed(3)} L ${midUpperX.toFixed(3)} ${midLowerZ.toFixed(3)} L ${midUpperX.toFixed(3)} ${arrowTopZ.toFixed(3)} L ${arrowTipX.toFixed(3)} ${arrowTopZ.toFixed(3)}`,
+        `M ${(arrowTipX - 0.09).toFixed(3)} ${(arrowTopZ - 0.06).toFixed(3)} L ${arrowTipX.toFixed(3)} ${arrowTopZ.toFixed(3)} L ${(arrowTipX - 0.09).toFixed(3)} ${(arrowTopZ + 0.06).toFixed(3)}`,
+      );
+      treads.setAttribute("d", parts.join(" "));
+      treads.setAttribute("fill", "none");
+      treads.setAttribute("stroke", "currentColor");
+      treads.setAttribute("stroke-width", "0.022");
+      treads.setAttribute("opacity", "0.62");
+      sGroup.append(sTitle, outline, treads);
+      this.customArchGroup.append(sGroup);
+    }
+    for (const fix of spec.fixtures) {
+      const fGroup = svgElement("g", "spatial-room-fixture");
+      fGroup.dataset.fixture = fix.id;
+      fGroup.dataset.fixtureKind = fix.kind;
+      const title = svgElement("title");
+      title.textContent =
+        fix.kind === "sink-counter"
+          ? `${fix.label} · Water & drain hookup`
+          : fix.label;
+      const rect = svgElement("rect", "spatial-room-fixture-base");
+      rect.setAttribute("x", String(fix.x0));
+      rect.setAttribute("y", String(fix.z0));
+      rect.setAttribute("width", String(fix.x1 - fix.x0));
+      rect.setAttribute("height", String(fix.z1 - fix.z0));
+      rect.setAttribute("rx", "0.04");
+      fGroup.append(title, rect);
+      const cx = (fix.x0 + fix.x1) / 2;
+      const cz = (fix.z0 + fix.z1) / 2;
+      const basin = svgElement("circle", "spatial-room-fixture-basin");
+      basin.setAttribute("cx", String(cx));
+      basin.setAttribute("cy", String(cz));
+      basin.setAttribute(
+        "r",
+        String(Math.min(fix.x1 - fix.x0, fix.z1 - fix.z0) * 0.28),
+      );
+      fGroup.append(basin);
+      this.customArchGroup.append(fGroup);
+    }
+    this.openingElements = buildOpeningElements(spec, this.customArchGroup);
     this.syncOpenings(planId);
     this.room.setAttribute(
       "aria-label",
@@ -1363,7 +1361,7 @@ export class FloorPlan<Selection> {
     originalOutline.computeLineDistances();
     originalOutline.renderOrder = 9;
     this.scene.add(originalOutline);
-    const outline = new THREE.Box3Helper(new THREE.Box3(), 0x2563eb);
+    const outline = new THREE.Box3Helper(new THREE.Box3(), 0xb86a1f);
     this.scene.add(outline);
     for (const material of outlineMaterials(outline))
       material.depthTest = false;
@@ -1456,56 +1454,54 @@ export class FloorPlan<Selection> {
       }
     }
     this.utilityLinesGroup.replaceChildren();
-    if (planId !== "reference") {
-      for (const item of this.items) {
-        const box = {
-          x0: item.bounds.min.x,
-          z0: item.bounds.min.z,
-          x1: item.bounds.max.x,
-          z1: item.bounds.max.z,
-        };
-        for (const door of spec.doors) {
-          if (doorSweepIntersectsBox(door, box)) {
-            findings.push({
-              source: "geometry",
-              rule: "door-sweep",
-              kind: "blocked",
-              first: item.id,
-              second: `door:${door.id}`,
-              message: `Blocked: ${item.label} obstructs the swing arc of ${door.label}.`,
-            });
-          }
+    for (const item of this.items) {
+      const box = {
+        x0: item.bounds.min.x,
+        z0: item.bounds.min.z,
+        x1: item.bounds.max.x,
+        z1: item.bounds.max.z,
+      };
+      for (const door of spec.doors) {
+        if (doorSweepIntersectsBox(door, box)) {
+          findings.push({
+            source: "geometry",
+            rule: "door-sweep",
+            kind: "blocked",
+            first: item.id,
+            second: `door:${door.id}`,
+            message: `Blocked: ${item.label} obstructs the swing arc of ${door.label}.`,
+          });
         }
       }
-      const sinkFixture = spec.fixtures.find((f) => f.kind === "sink-counter");
-      if (sinkFixture !== undefined) {
-        const sinkX = (sinkFixture.x0 + sinkFixture.x1) / 2;
-        const sinkZ = (sinkFixture.z0 + sinkFixture.z1) / 2;
-        for (const item of items) {
-          const cleanId = item.id.replace(/^context:/u, "");
-          if (!WATER_UTILITY_EQUIPMENT_IDS.has(cleanId)) continue;
-          const itemX = (item.bounds.min.x + item.bounds.max.x) / 2;
-          const itemZ = (item.bounds.min.z + item.bounds.max.z) / 2;
-          const dist = Math.hypot(itemX - sinkX, itemZ - sinkZ);
-          const overReach = dist > MAX_WATER_HOOKUP_REACH_M;
-          const line = svgElement("line", "spatial-utility-line");
-          line.dataset.utilityHookup = cleanId;
-          line.dataset.overReach = String(overReach);
-          line.setAttribute("x1", sinkX.toFixed(3));
-          line.setAttribute("y1", sinkZ.toFixed(3));
-          line.setAttribute("x2", itemX.toFixed(3));
-          line.setAttribute("y2", itemZ.toFixed(3));
-          this.utilityLinesGroup.append(line);
-          if (overReach) {
-            findings.push({
-              source: "geometry",
-              rule: "utility-reach",
-              kind: "unchecked",
-              first: item.id,
-              second: `fixture:${sinkFixture.id}`,
-              message: `Utility reach: ${item.label} is ${dist.toFixed(1)} m from ${sinkFixture.label} (> ${MAX_WATER_HOOKUP_REACH_M.toFixed(1)} m hose/drain run).`,
-            });
-          }
+    }
+    const sinkFixture = spec.fixtures.find((f) => f.kind === "sink-counter");
+    if (sinkFixture !== undefined) {
+      const sinkX = (sinkFixture.x0 + sinkFixture.x1) / 2;
+      const sinkZ = (sinkFixture.z0 + sinkFixture.z1) / 2;
+      for (const item of items) {
+        const cleanId = item.id.replace(/^context:/u, "");
+        if (!WATER_UTILITY_EQUIPMENT_IDS.has(cleanId)) continue;
+        const itemX = (item.bounds.min.x + item.bounds.max.x) / 2;
+        const itemZ = (item.bounds.min.z + item.bounds.max.z) / 2;
+        const dist = Math.hypot(itemX - sinkX, itemZ - sinkZ);
+        const overReach = dist > MAX_WATER_HOOKUP_REACH_M;
+        const line = svgElement("line", "spatial-utility-line");
+        line.dataset.utilityHookup = cleanId;
+        line.dataset.overReach = String(overReach);
+        line.setAttribute("x1", sinkX.toFixed(3));
+        line.setAttribute("y1", sinkZ.toFixed(3));
+        line.setAttribute("x2", itemX.toFixed(3));
+        line.setAttribute("y2", itemZ.toFixed(3));
+        this.utilityLinesGroup.append(line);
+        if (overReach) {
+          findings.push({
+            source: "geometry",
+            rule: "utility-reach",
+            kind: "unchecked",
+            first: item.id,
+            second: `fixture:${sinkFixture.id}`,
+            message: `Utility reach: ${item.label} is ${dist.toFixed(1)} m from ${sinkFixture.label} (> ${MAX_WATER_HOOKUP_REACH_M.toFixed(1)} m hose/drain run).`,
+          });
         }
       }
     }
@@ -1611,6 +1607,7 @@ export class FloorPlan<Selection> {
   }
 
   private updateSelection(): void {
+    const selectedColor = themeColor(this.svg, "--spatial-selected", 0xb86a1f);
     this.room.dataset.selected = String(
       this.selectedIds().includes("room-boundary"),
     );
@@ -1650,7 +1647,11 @@ export class FloorPlan<Selection> {
       for (const material of outlineMaterials(control.outline)) {
         if (material instanceof THREE.LineBasicMaterial)
           material.color.set(
-            blocked ? 0xd92d20 : selected ? 0x2563eb : 0x93c5fd,
+            blocked
+              ? 0xd92d20
+              : selected
+                ? selectedColor
+                : selectedColor.clone().lerp(new THREE.Color(0xffffff), 0.45),
           );
       }
       if (selected) {
@@ -1946,4 +1947,36 @@ function outlineMaterials(
   return Array.isArray(outline.material)
     ? outline.material
     : [outline.material];
+}
+
+const themeColors = new Map<string, THREE.Color>();
+
+/**
+ * A theme colour for the 3D lines, so that the outline matches the labels
+ * and the plan. A canvas pixel converts any CSS colour, oklch included.
+ */
+function themeColor(
+  element: Element,
+  property: string,
+  fallback: number,
+): THREE.Color {
+  const value = getComputedStyle(element).getPropertyValue(property).trim();
+  if (value === "") return new THREE.Color(fallback);
+  const known = themeColors.get(value);
+  if (known !== undefined) return known;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d");
+  if (context === null) return new THREE.Color(fallback);
+  context.fillStyle = value;
+  context.fillRect(0, 0, 1, 1);
+  const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data;
+  const color = new THREE.Color().setRGB(
+    red / 255,
+    green / 255,
+    blue / 255,
+    THREE.SRGBColorSpace,
+  );
+  themeColors.set(value, color);
+  return color;
 }

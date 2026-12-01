@@ -1,6 +1,6 @@
-import { usePagePhotos } from "@purin-labs/ui/product-photos";
-import { EmptyState, ProductThumb } from "@purin-labs/ui/index";
-import { Select } from "@purin-labs/ui/select";
+import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
+import { EmptyState, ProductThumb } from "@kiji-kinetics/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { Link } from "react-router";
 import {
@@ -11,11 +11,11 @@ import {
   type InventoryProductionContext,
   type InventoryProductionRecipe,
   type InventoryProductionRequest,
-} from "@purin-labs/kitchen-control-api";
-import { assertNever, isRecord } from "@purin-labs/std";
-import { StatusChip, type StatusChipStatus } from "@purin-labs/ui/page-components";
-import type { Quantity } from "@purin-labs/commerce-contracts";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/kitchen-control-api";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { StatusChip, type StatusChipStatus } from "@kiji-kinetics/ui/page-components";
+import type { Quantity } from "@kiji-kinetics/commerce-contracts";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   productionPath,
   readAllProductionRequests,
@@ -23,7 +23,7 @@ import {
   readProductionRequest,
   readProductionRequests,
 } from "./requests";
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
+import { cancelDialog, DialogHeading, syncDialog } from "@kiji-kinetics/ui/dialog";
 import {
   readProductionSubmission,
   storeProductionSubmission,
@@ -39,7 +39,7 @@ import {
   StockDialogDone,
   StockDialogRetry,
 } from "./stock-dialog";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { ProductionPlanPanel } from "./production-plan";
 import {
   defaultNeededByDate,
@@ -47,7 +47,7 @@ import {
   neededByDateInput,
   neededByTimestamp,
 } from "./needed-by";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Props = Readonly<{
   userId: string;

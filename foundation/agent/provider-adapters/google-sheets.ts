@@ -1,5 +1,5 @@
-import type { Result } from "@purin-labs/kernel/result";
-import { isNonBlankString, isRecord } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isNonBlankString, isRecord } from "@kiji-kinetics/std";
 
 const SHEETS_API_URL = "https://sheets.googleapis.com/v4/spreadsheets";
 
@@ -238,7 +238,7 @@ function parseSpreadsheetMetadata(
   const title =
     props !== null && isNonBlankString(props.title)
       ? props.title
-      : "Purin Pantry — Financial Projections";
+      : "Kiji Pantry — Financial Projections";
   const url = isNonBlankString(raw.spreadsheetUrl)
     ? raw.spreadsheetUrl
     : googleSpreadsheetUrl(raw.spreadsheetId);

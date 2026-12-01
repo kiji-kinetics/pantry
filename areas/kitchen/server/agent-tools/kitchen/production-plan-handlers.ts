@@ -1,26 +1,32 @@
-import { resolveCollaborationAgent } from "@purin-labs/collaboration/worker/collaboration-agent";
-import { sessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseCaseId, parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import {
+  parseCaseId,
+  parseIntegrationAccountId,
+} from "@kiji-kinetics/kernel/ids";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { preflightHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import {
   ProductionPlanRequestError,
   type HarnessProductionPlan,
   type HarnessProductionPlanEdit,
   type HarnessProductionPlanRead,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { CommerceReadRequestError } from "@purin-labs/area-commerce-contract/server/read-errors";
-import { parseProductionRequestFields } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
+import { parseProductionRequestFields } from "@kiji-kinetics/commerce-client";
 import {
   type DraftThreadLink,
   type SharedDraftChat,
@@ -29,12 +35,12 @@ import {
   storedAccessEnded,
   type StoredAccessEnded,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type {
   CommerceToolReads,
   PreparedCommerceRead,
-} from "@purin-labs/area-commerce-contract/server/tool-reads";
-import type { KitchenToolContext } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
+import type { KitchenToolContext } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 /**
  * Plan 40D: the production requests of a location, read under a read grant

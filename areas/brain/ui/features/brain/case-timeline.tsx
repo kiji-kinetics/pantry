@@ -1,13 +1,16 @@
 import React from "react";
 
-import type { AgentRole } from "@purin-labs/contracts";
+import type { AgentRole } from "@kiji-kinetics/contracts";
 import type {
   CaseTimelineCase,
   CaseTimelineDay,
   CaseTimelineOutcomeKind,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { TimeLanesFrame, TimeLanesNote } from "@purin-labs/ui/time-lanes-frame";
+import {
+  TimeLanesFrame,
+  TimeLanesNote,
+} from "@kiji-kinetics/ui/time-lanes-frame";
 import {
   duration,
   nowIn,
@@ -21,8 +24,8 @@ import {
   type TimeLanesSection,
   type TimeLanesStep,
   type TimeLanesTone,
-} from "@purin-labs/ui/time-lanes";
-import { originLabel } from "@purin-labs/area-brain-contract/ui/features/brain/execution-model";
+} from "@kiji-kinetics/ui/time-lanes";
+import { originLabel } from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 
 export type ActivityTimeline =
   | Readonly<{ kind: "loading" }>

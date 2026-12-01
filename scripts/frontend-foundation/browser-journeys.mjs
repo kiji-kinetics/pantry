@@ -11,6 +11,10 @@ const root = resolve(dirname(new URL(import.meta.url).pathname), "../..");
 // `--account-setup` runs only the setup dialog and the invitation page
 // journey, on the Portal alone, with its own artifact folder.
 const accountSetupOnly = process.argv.includes("--account-setup");
+// `--portal` runs only the Portal journeys (the operator's work, the navigation
+// and the widths of the pages), on the Portal alone, with its own artifact
+// folder.
+const portalOnly = process.argv.includes("--portal");
 const storefrontUrl = (
   process.env.PANTRY_STOREFRONT_URL ?? "http://cafe.localhost:3001"
 ).replace(/\/$/u, "");
@@ -21,7 +25,9 @@ const artifactDir = join(
   root,
   accountSetupOnly
     ? "output/playwright/account-setup"
-    : "output/playwright/frontend-foundation",
+    : portalOnly
+      ? "output/playwright/portal-pages"
+      : "output/playwright/frontend-foundation",
 );
 const daemonDir = join(artifactDir, "daemon");
 const session = `frontend-foundation-${process.pid}`;
@@ -31,7 +37,7 @@ const storefrontFixture = join(
 );
 const portalFixture = join(
   root,
-  "scripts/plan21/browser-acceptance-fixture.js",
+  "scripts/frontend-foundation/portal-fixture.js",
 );
 const cafeJourney = join(root, "scripts/frontend-foundation/cafe-journey.js");
 const storeJourney = join(root, "scripts/frontend-foundation/store-journey.js");
@@ -55,6 +61,19 @@ const portalJourney = join(
   root,
   "scripts/frontend-foundation/portal-journey.js",
 );
+const portalNavigationJourney = join(
+  root,
+  "scripts/frontend-foundation/portal-navigation-journey.js",
+);
+const portalPagesJourney = join(
+  root,
+  "scripts/frontend-foundation/portal-pages-journey.js",
+);
+const portalUiJourney = join(
+  root,
+  "scripts/frontend-foundation/portal-ui-journey.js",
+);
+const demoJourney = join(root, "scripts/frontend-foundation/demo-journey.js");
 const accountSetupBundle = join(artifactDir, "account-setup-journey.js");
 
 mkdirSync(daemonDir, { recursive: true });
@@ -69,32 +88,13 @@ const cliEnv = {
 
 async function main() {
   try {
-    if (!accountSetupOnly)
+    if (!accountSetupOnly && !portalOnly)
       await assertTargetAvailable(
         `${storefrontUrl}/store/cafe`,
         "storefront",
         "pnpm site",
       );
     await assertTargetAvailable(`${portalUrl}/portal`, "portal", "pnpm site");
-    execFileSync(
-      "pnpm",
-      [
-        "--filter",
-        "@purin-labs/platform",
-        "exec",
-        "esbuild",
-        join(
-          root,
-          "scripts/frontend-foundation/portal-account-setup-journey.mjs",
-        ),
-        "--bundle",
-        "--platform=browser",
-        "--format=iife",
-        "--global-name=PantrySetupJourney",
-        `--outfile=${accountSetupBundle}`,
-      ],
-      { cwd: root, stdio: "inherit" },
-    );
     runCli("open", [
       "data:text/html,<title>Frontend foundation fixture</title>",
     ]);
@@ -107,6 +107,17 @@ async function main() {
         JSON.stringify({ result: "passed", portalUrl, accountSetup }, null, 2),
       );
       process.stdout.write("Account setup browser journey passed.\n");
+      return;
+    }
+    if (portalOnly) {
+      process.stdout.write(`[frontend] portal journey targets ${portalUrl}\n`);
+      runCli("run-code", ["--filename", portalFixture]);
+      const portal = checkPortal();
+      writeFileSync(
+        join(artifactDir, "report.json"),
+        JSON.stringify({ result: "passed", portalUrl, portal }, null, 2),
+      );
+      process.stdout.write("Portal browser journey passed.\n");
       return;
     }
     process.stdout.write(
@@ -193,36 +204,7 @@ async function main() {
 
     runCli("run-code", ["--filename", portalFixture]);
     const accountSetup = runCli("run-code", [accountSetupBrowserCommand()]);
-    runCli("goto", [`${portalUrl}/portal?p21_auth=1&p21_provider=1`]);
-    const portal = runCli("run-code", ["--filename", portalJourney]);
-    assertCheck(
-      portal.path === "/portal/cafe-browser-lab/main/operations",
-      "portal journey keeps the canonical workspace route",
-    );
-    assertCheck(
-      portal.approved && !portal.providerReceiptClaimed,
-      "portal journey approves an operator change without inventing a provider receipt",
-    );
-    assertCheck(
-      portal.noHorizontalOverflow,
-      "portal journey fits the browser viewport",
-    );
-    assertCheck(
-      portal.integrationsOverview,
-      "integrations journey opens on the account overview and app catalogue",
-    );
-    assertCheck(
-      portal.driveSearch,
-      "integrations search finds Google Drive through its file aliases",
-    );
-    assertCheck(
-      portal.driveDetail && portal.backRestored,
-      "integrations journey opens Google Drive detail and returns focus to its tile",
-    );
-    assertCheck(
-      portal.integrationsMobileFits,
-      "integrations overview fits the narrow mobile viewport",
-    );
+    const portal = checkPortal();
     writeFileSync(
       join(artifactDir, "report.json"),
       JSON.stringify(
@@ -231,7 +213,6 @@ async function main() {
         2,
       ),
     );
-    runCli("screenshot", ["--filename", join(artifactDir, "portal.png")]);
     process.stdout.write("Frontend foundation browser journeys passed.\n");
   } catch (error) {
     writeFileSync(
@@ -257,8 +238,158 @@ async function main() {
   }
 }
 
+/** Runs the Portal journeys and asserts what the operator sees. */
+function checkPortal() {
+  runCli("goto", [`${portalUrl}/portal?p21_auth=1&p21_provider=1`]);
+  const portal = runCli("run-code", ["--filename", portalJourney]);
+  runCli("screenshot", ["--filename", join(artifactDir, "portal.png")]);
+  const workspace = "/portal/cafe-browser-lab/main";
+  assertCheck(
+    portal.todayPath === workspace,
+    "portal journey opens Today of the workspace from the organisation list",
+  );
+  assertCheck(
+    portal.stepUpApplied,
+    "an approval that signs in on the page applies the change after the return",
+  );
+  assertCheck(
+    portal.otherOrganisationClean,
+    "a late approval shows no action on the page of another organisation",
+  );
+  assertCheck(
+    portal.oldLinkApprovals === 2,
+    "a saved link to the old Operations page shows both approvals on Today",
+  );
+  assertCheck(
+    portal.applied && !portal.receiptClaimed,
+    "one click approves and applies a change without an invented provider receipt",
+  );
+  assertCheck(
+    portal.decisionsLeft === 0 &&
+      portal.activityTexts.length === 4 &&
+      ["Accepted", "Rejected"].every((label) =>
+        portal.activityTexts.some((text) => text.endsWith(label)),
+      ),
+    "a rejection asks again, and each decision moves to the recent activity",
+  );
+  assertCheck(
+    portal.integrationsPath === `${workspace}/integrations` &&
+      portal.integrationsOverview,
+    "the Settings entry opens on the connected accounts and the app catalogue",
+  );
+  assertCheck(
+    portal.driveSearch,
+    "integrations search finds Google Drive through its file aliases",
+  );
+  assertCheck(
+    portal.driveDetail && portal.backRestored,
+    "integrations journey opens Google Drive detail and returns focus to its tile",
+  );
+  assertCheck(
+    portal.drawerPath === workspace,
+    "the phone drawer starts closed, opens Today and closes",
+  );
+  assertCheck(
+    portal.todayFits && portal.todayMobileFits && portal.integrationsMobileFits,
+    "Today fits the desktop and the phone, and the integrations page the phone",
+  );
+  const navigation = checkPortalNavigation(workspace);
+  const pages = runCli("run-code", ["--filename", portalPagesJourney]);
+  assertCheck(
+    pages.status === "passed",
+    "each main page and record opens at its address and fits 320 px and 720 px",
+  );
+  // This journey sets the clock of the browser, so it runs after those.
+  const ui = runCli("run-code", ["--filename", portalUiJourney]);
+  assertCheck(
+    ui.status === "passed",
+    "the previews: checkout, access, orders, agents, knowledge, a connector, Today, Bakes and the sidebar",
+  );
+  for (const check of ui.checks) process.stdout.write(`  - ${check}\n`);
+  const demo = checkDemo();
+  return { work: portal, navigation, pages, ui, demo };
+}
+
+/** The demo of a presentation, in its own browser context. */
+function checkDemo() {
+  const demo = runCli("run-code", ["--filename", demoJourney]);
+  for (const problem of demo.problems) process.stdout.write(`  - ${problem}\n`);
+  assertCheck(
+    demo.status === "passed",
+    "the demo: each page is full, no read goes unanswered, a sale and a bake show on the other pages, and no request leaves the tab",
+  );
+  return demo;
+}
+
+function checkPortalNavigation(workspace) {
+  const result = runCli("run-code", ["--filename", portalNavigationJourney]);
+  runCli("screenshot", [
+    "--filename",
+    join(artifactDir, "portal-navigation.png"),
+  ]);
+  assertCheck(
+    result.signInReturn === "/portal/a-saved-link" &&
+      result.signInFocused &&
+      result.signInFits,
+    "a saved link asks for the sign-in, comes back to the link and fits 320 px",
+  );
+  assertCheck(
+    result.searchFocused && result.searchOpened && result.searchMovedFocus,
+    "the page search opens a page by keyboard and returns focus on Escape",
+  );
+  assertCheck(
+    result.backPath === workspace &&
+      result.forwardPath === `${workspace}/orders` &&
+      result.reloadPath === `${workspace}/orders` &&
+      result.oneDocument,
+    "Back, Forward and reload keep the page, with no document load between pages",
+  );
+  assertCheck(
+    result.slowPageStaysAway,
+    "a late answer of a page that the operator left does not bring it back",
+  );
+  assertCheck(
+    result.switchMovedFocus,
+    "Today opens an order, and the workspace switch opens another organisation by keyboard",
+  );
+  assertCheck(
+    result.accountFocusReturned,
+    "Escape closes the account menu and returns the focus",
+  );
+  assertCheck(
+    result.railNamed &&
+      result.railStaysCollapsed &&
+      result.longestMotionMs <= 20,
+    "the browser keeps the collapsed rail with every name, and reduced motion moves nothing",
+  );
+  assertCheck(
+    result.slackReasonHidden && result.slackConnected,
+    "one sign-in repairs the Slack connection, and no provider code shows",
+  );
+  return result;
+}
+
 /** The browser CLI VM cannot import modules, so it receives the built journey. */
 function accountSetupBrowserCommand() {
+  execFileSync(
+    "pnpm",
+    [
+      "--filter",
+      "@kiji-kinetics/platform",
+      "exec",
+      "esbuild",
+      join(
+        root,
+        "scripts/frontend-foundation/portal-account-setup-journey.mjs",
+      ),
+      "--bundle",
+      "--platform=browser",
+      "--format=iife",
+      "--global-name=PantrySetupJourney",
+      `--outfile=${accountSetupBundle}`,
+    ],
+    { cwd: root, stdio: "inherit" },
+  );
   return `async function accountSetupJourney(page) {
     ${readFileSync(accountSetupBundle, "utf8")}
     return PantrySetupJourney.runAccountSetupJourney(page, ${JSON.stringify({ portalUrl, artifactDir })});

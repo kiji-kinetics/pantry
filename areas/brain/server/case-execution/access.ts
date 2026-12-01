@@ -3,7 +3,7 @@ import {
   MAX_CASE_EXECUTION_CONTENT_LENGTH,
   MAX_CASE_EXECUTION_PAGE,
   parseCaseExecutionNode,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   CaseExecutionCaseRef,
   CaseExecutionContent,
@@ -13,44 +13,44 @@ import type {
   CaseExecutionNodeDetail,
   CaseExecutionPage,
   OpenCaseExecutionNode,
-} from "@purin-labs/control-api";
-import { isConversationId } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
+import { isConversationId } from "@kiji-kinetics/control-api";
 import {
   decodeBase64Url,
   isNonNegativeInteger,
   isRecord,
   isSha256Hex,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 import {
   findActiveCaseActorAtScope,
   findActiveOrganisationActorAtScope,
   findActiveSessionActorAtScope,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   authorizeConversation,
   VISIBLE_CONVERSATIONS_SQL,
-} from "@purin-labs/conversation/chat/conversation-access";
+} from "@kiji-kinetics/conversation/chat/conversation-access";
 import {
   conversationCaseId,
   parseConversationActorIdentity,
-} from "@purin-labs/conversation/chat/conversation-actor-identity";
-import type { AuthorizedConversationScope as ConversationScope } from "@purin-labs/tenancy/organisation-access/access";
-import type { Env } from "@purin-labs/kernel/env";
-import type { CaseActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
+import type { AuthorizedConversationScope as ConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { CaseActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type {
   BrainOrganisationActor,
   BrainOrganisationStub,
 } from "../actors/organisation-brain-rpc";
-import { parseCaseId, parseSessionId, type CaseId } from "@purin-labs/kernel/ids";
+import { parseCaseId, parseSessionId, type CaseId } from "@kiji-kinetics/kernel/ids";
 import {
   resolveMemoryViewer,
   viewerMayRead,
   type MemoryViewer,
 } from "../memory/access";
-import { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
-import type { Result } from "@purin-labs/kernel/result";
+import { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   projectCaseRecords,
   projectSessionRecords,
@@ -64,7 +64,7 @@ import type {
   CaseExecutionCaseRecords,
   CaseExecutionSessionRecords,
   CaseExecutionStoredContent,
-} from "@purin-labs/agent/case-execution/records";
+} from "@kiji-kinetics/agent/case-execution/records";
 
 export type CaseExecutionReadError = Readonly<{
   code:
@@ -92,19 +92,23 @@ type Cursor = Readonly<{ basis: string }> &
   );
 
 /**
+/** A Case of the list before its name is read: `case-names.ts` adds the title. */
+export type ListedCase = Omit<CaseExecutionCaseRef, "title">;
+
+/**
  * The Cases this person may know of, newest first, for the list that links to
  * each Case's execution: a chat the person can open, and each other Case of
- * the Organisation, whatever its Project (Plan 27C). A Case is named by its
- * identity, its origin and the time it was filed. Its title and its content
- * belong to its own records, and a Case from a private source shows them
- * only to its people.
+ * the Organisation, whatever its Project (Plan 27C). This read gives the
+ * identity of a Case, its origin and the time it was filed. Its title passes
+ * its own checks in `case-names.ts`, and its content belongs to its own
+ * records: a Case from a private source shows them only to its people.
  */
 export async function listCaseExecutionCases(
   env: Env,
   scope: ConversationScope,
   /** Only these Cases, when given; the newest Cases otherwise. */
   only?: readonly string[],
-): Promise<Result<readonly CaseExecutionCaseRef[], CaseExecutionReadError>> {
+): Promise<Result<readonly ListedCase[], CaseExecutionReadError>> {
   const viewer = await resolveMemoryViewer(env, scope);
   if (viewer === null) return failure("case_execution_not_found");
   if (only !== undefined && only.length === 0) return { ok: true, value: [] };
@@ -134,7 +138,7 @@ export async function listCaseExecutionCases(
       only === undefined ? MAX_CASE_EXECUTION_CASES : only.length,
     )
     .all<Record<string, unknown>>();
-  const cases: CaseExecutionCaseRef[] = [];
+  const cases: ListedCase[] = [];
   for (const row of rows.results)
     if (
       typeof row.case_id === "string" &&

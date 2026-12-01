@@ -5,7 +5,7 @@ import {
   isNonNegativeInteger,
   isRecord,
   isSha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export type ChatThreadActivity = "idle" | "working" | "approval" | "failed";
 

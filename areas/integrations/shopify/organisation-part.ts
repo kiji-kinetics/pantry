@@ -2,17 +2,17 @@
 // observed locations of the selected shop in the Actor SQLite. The Worker
 // registers the part (`worker-ports.ts`), and `OrganisationDO` has one RPC
 // method for each command.
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { ProviderOrganisationPart } from "@purin-labs/area-integrations/server/contract/provider-modules";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationModuleHost } from "@purin-labs/tenancy/actors/organisation/module-host";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { ProviderOrganisationPart } from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationModuleHost } from "@kiji-kinetics/tenancy/actors/organisation/module-host";
 import {
   organisationPlacementConflict,
   validateActionOrganisation,
-} from "@purin-labs/tenancy/actors/organisation/organisation-record";
-import type { OrganisationStateError } from "@purin-labs/tenancy/actors/organisation/types";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
+import type { OrganisationStateError } from "@kiji-kinetics/tenancy/actors/organisation/types";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   acceptShopifyLocationObservation,
   assignShopifyLocationClassification,

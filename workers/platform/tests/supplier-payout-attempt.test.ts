@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -10,12 +10,12 @@ import {
   createSupplierPayoutAttemptStore,
   listSupplierPayoutAttempts,
   readSupplierPayoutAttempt,
-} from "@purin-labs/area-commerce/server/data/supplier-payout-attempt";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payout-attempt";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   executeSupplierPayout,
   type SupplierPayoutProvider,
-} from "@purin-labs/area-commerce/server/payouts/executor";
+} from "@kiji-kinetics/area-commerce/server/payouts/executor";
 import { d1Database } from "./sqlite-d1";
 const ORGANISATION = "organisation_1" as OrganisationId;
 /** Stands in for Lexicon; plan validation is exercised in the executor suite. */

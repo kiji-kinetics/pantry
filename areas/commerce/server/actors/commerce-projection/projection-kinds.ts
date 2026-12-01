@@ -1,5 +1,5 @@
-import { exhaustiveList } from "@purin-labs/std";
-import type { CommerceProjectionKind } from "@purin-labs/area-commerce-contract/server/commerce-projection";
+import { exhaustiveList } from "@kiji-kinetics/std";
+import type { CommerceProjectionKind } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
 export const PROJECTION_KINDS = exhaustiveList<CommerceProjectionKind>()([
   "product",

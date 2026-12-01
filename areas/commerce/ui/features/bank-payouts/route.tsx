@@ -3,9 +3,9 @@ import type {
   BankPayout,
   BankPayoutSource,
   BankPayoutsWindow,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   nowIn,
   periodWords,
@@ -23,8 +23,8 @@ import {
   type TimeLanesStatus,
   type TimeLanesStep,
   type TimeLanesTone,
-} from "@purin-labs/ui/index";
-import { readBankPayouts } from "./requests";
+} from "@kiji-kinetics/ui/index";
+import { PAYOUT_PROVIDER_NAMES, localDay, readBankPayouts } from "./requests";
 
 // The money from card sales that reaches the shop's bank: a bar from the first
 // sale that a payout pays out to the day that it arrives. Payouts are few, so
@@ -60,17 +60,9 @@ const PROVIDER: Record<
   BankPayout["provider"],
   Readonly<{ name: string; letter: string }>
 > = {
-  stripe: { name: "Stripe", letter: "St" },
-  square: { name: "Square", letter: "Sq" },
+  stripe: { name: PAYOUT_PROVIDER_NAMES.stripe, letter: "St" },
+  square: { name: PAYOUT_PROVIDER_NAMES.square, letter: "Sq" },
 };
-
-/** A local calendar day: the provider gives the day at the bank, not a time. */
-function localDay(at: number): string {
-  const date = new Date(at);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${String(date.getFullYear())}-${month}-${day}`;
-}
 
 function arrivalTime(arrivalDate: string): number {
   const [year = 0, month = 1, day = 1] = arrivalDate.split("-").map(Number);
@@ -185,7 +177,7 @@ function SourceNotice(props: {
     case "unavailable":
       return (
         <TimeLanesNote>
-          {name} did not answer. This view shows the payouts that Purin Pantry
+          {name} did not answer. This view shows the payouts that Kiji Pantry
           read last.
         </TimeLanesNote>
       );
@@ -193,7 +185,7 @@ function SourceNotice(props: {
     case "scope_missing":
       return (
         <TimeLanesNote>
-          {name} does not let Purin Pantry read payouts yet.{" "}
+          {name} does not let Kiji Pantry read payouts yet.{" "}
           <a href={props.integrationsPath}>
             Connect {name} again in Integrations
           </a>{" "}
@@ -203,7 +195,7 @@ function SourceNotice(props: {
     case "refresh_failed":
       return (
         <TimeLanesNote>
-          {name} did not renew the Purin Pantry sign-in.{" "}
+          {name} did not renew the Kiji Pantry sign-in.{" "}
           <a href={props.integrationsPath}>
             Connect {name} again in Integrations
           </a>{" "}
@@ -213,7 +205,7 @@ function SourceNotice(props: {
     case "revoked":
       return (
         <TimeLanesNote>
-          Purin Pantry was removed from your {name} account.{" "}
+          Kiji Pantry was removed from your {name} account.{" "}
           <a href={props.integrationsPath}>
             Connect {name} again in Integrations
           </a>{" "}

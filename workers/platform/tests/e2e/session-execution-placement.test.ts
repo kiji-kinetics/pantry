@@ -3,34 +3,34 @@ import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+import { isRecord } from "@kiji-kinetics/std";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { SessionDO } from "../../src/actors/agent-session";
-import { SessionExecutionAdmission } from "@purin-labs/agent/actors/session-execution-admission";
-import { listPlacementActorRegistryEntries } from "@purin-labs/actor-runtime/actors/actor-registry";
+import { SessionExecutionAdmission } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { listPlacementActorRegistryEntries } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import {
   requireActiveOrganisationActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import {
   resumeActorRelocation,
   startActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   freezeOrganisationPlacementMove,
   freezeRegionalOrganisationPlacement,
-} from "@purin-labs/tenancy/data/shared-rows/placement-row";
+} from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   readOrganisationPlacementMove,
   parseOrganisationPlacementMoveTarget,
-} from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { network } from "./network";
 import {
   ORGANISATION_ID,
@@ -45,7 +45,7 @@ import {
   SLACK_ACTOR_USER_ID,
 } from "./slack-journey-support";
 import { exportedItemCount } from "./placement-move-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const CONVERSATION_ID = "conv_c55af3e2-19c2-446a-9f44-e00000000055";
 const USER_ID = "user_ddea8ec2-b424-5505-a2f4-8f66b89b13ab";

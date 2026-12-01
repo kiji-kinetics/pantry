@@ -6,8 +6,8 @@ import {
   type EvalReplyOutcome,
   type EvalScenario,
   type EvalSenderChoice,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * The scenarios of one Eval while a person edits them. Saving makes a new

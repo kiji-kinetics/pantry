@@ -1,18 +1,18 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { storeOrganisationPlacementVaultSecret } from "@purin-labs/authority/credential-vault/service";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { storeOrganisationPlacementVaultSecret } from "@kiji-kinetics/authority/credential-vault/service";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseVaultHandle,
   resolveProviderManifestCredential,
   type VaultHandle,
   type VaultOAuthTokens,
-} from "@purin-labs/authority/credential-vault/index";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { configuredValue } from "@purin-labs/connections/provider-adapters/authorization";
+} from "@kiji-kinetics/kernel/ids";
+import { configuredValue } from "@kiji-kinetics/connections/provider-adapters/authorization";
 import {
   readDropboxAccount,
   refreshDropboxAccessToken,
@@ -22,9 +22,9 @@ import {
   readGoogleDriveIdentity,
   refreshGoogleDriveAccessToken,
 } from "../provider-adapters/google-drive";
-import type { Result } from "@purin-labs/kernel/result";
-import type { VariantBy } from "@purin-labs/type-utils";
-import type { FileContextProvider } from "@purin-labs/contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import type { FileContextProvider } from "@kiji-kinetics/contracts";
 
 type FileProvider = FileContextProvider;
 

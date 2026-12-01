@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { SupplierPayoutRow } from "@purin-labs/area-commerce/server/data/supplier-payout-store";
+import type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
 import {
   renderOutgoingPayouts,
   renderPayoutApprovalCard,
   renderPayoutOutcome,
   type PayoutApprovalCard,
-} from "@purin-labs/surface-slack/server/supplier-payout-cards";
+} from "@kiji-kinetics/surface-slack/server/supplier-payout-cards";
 
 function card(overrides: Partial<PayoutApprovalCard> = {}): PayoutApprovalCard {
   return {

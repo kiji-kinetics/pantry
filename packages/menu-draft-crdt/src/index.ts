@@ -9,7 +9,7 @@ import {
   type SharedDocEncoding,
   type SharedDocError,
   type SharedDocResult,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import * as Y from "yjs";
 
 export const MENU_DRAFT_SCHEMA = "menu_draft_crdt.v2";

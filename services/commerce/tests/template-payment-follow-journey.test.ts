@@ -8,6 +8,10 @@
 // Square is a fake that only answers. Set TEMPLATE_PAYMENT_ARTIFACT_DIR to
 // keep the evidence; it repeats byte for byte.
 import { expect, it } from "vitest";
+import {
+  paymentPolicyBindingId,
+  type CheckoutProfileConfiguration,
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   BASE_URL,
@@ -129,14 +133,17 @@ async function activeProfile(backend: Backend) {
   const body = answer.body as {
     profile: {
       checkoutProfileId: string;
-      configuration: { paymentPolicy: { paymentProviderBindingId: string } };
+      configuration: Pick<CheckoutProfileConfiguration, "paymentPolicy">;
       lifecycle: { publishedBy?: string };
     };
   };
   return {
     checkoutProfileId: body.profile.checkoutProfileId,
-    paymentProviderBindingId:
-      body.profile.configuration.paymentPolicy.paymentProviderBindingId,
+    // The binding that takes a card.
+    paymentProviderBindingId: paymentPolicyBindingId(
+      body.profile.configuration.paymentPolicy,
+      "card",
+    ),
     publishedBy: body.profile.lifecycle.publishedBy,
   };
 }

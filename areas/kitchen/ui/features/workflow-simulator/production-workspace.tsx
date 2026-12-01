@@ -1,37 +1,37 @@
-import type { ScheduleSpatialLayout } from "@purin-labs/production-simulation/recipes/bakery/schedule";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import * as Views from "./workspace-views";
 // Loads here, as before the split, so that the CSS order stays the same.
-import "@purin-labs/ui/select";
-import { BakeryAppearanceControl } from "@purin-labs/ui/preferences/appearance-controls";
+import "@kiji-kinetics/ui/select";
+import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import { SimulatorHistoryControls } from "./docks/history-controls";
-import { LocateFixed, Map as MapIcon } from "lucide-react";
+import { ChevronDown, LocateFixed, Map as MapIcon } from "lucide-react";
 import type {
   FinancierBakeOutcome,
   FinancierBakeRecipeConfig,
   FinancierHandoffRecoveryPreset,
-} from "@purin-labs/production-simulation/recipes/financier-bake/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import type {
   FinancierBatterOutcome,
   FinancierBatterRecipeConfig,
-} from "@purin-labs/production-simulation/recipes/financier-batter/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import type {
   FinancierPackOutcome,
   FinancierPackRecipeConfig,
-} from "@purin-labs/production-simulation/recipes/financier-pack/model";
-import type { CafeShiftRecipeConfig } from "@purin-labs/production-simulation/recipes/cafe-shift/model";
-import type { BlackSesameCobotRecipeConfig } from "@purin-labs/production-simulation/recipes/black-sesame/model";
-import type { GingerTeaCobotRecipeConfig } from "@purin-labs/production-simulation/recipes/ginger-tea/model";
-import type { LatteRecipeConfig } from "@purin-labs/production-simulation/recipes/latte/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
+import type { CafeShiftRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
+import type { BlackSesameCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
+import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
+import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
 import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
 import { workspaceTitle, type CatalogSection } from "./workflow-catalog";
-import type { SiphonRecipeConfig } from "@purin-labs/production-simulation/recipes/siphon/model";
+import type { SiphonRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
 import { downloadBakeryFile } from "./file-download";
 import type { FactoryResult } from "../production-run/factory-comparison";
 import {
   RecipeWorkspaceContext,
   type RecipeWorkspace,
 } from "../production-run/recipe-workspace";
-import type { OvenRunSource } from "@purin-labs/production-simulation/runs/oven-run-file";
+import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import {
   prepareProductionFile,
@@ -39,7 +39,7 @@ import {
   type BakeryExportKind,
 } from "./production-files";
 import { type WorkspaceRunReview } from "./workspace-run-review";
-import type { BakeryWorkspaceViewAction } from "@purin-labs/bakery-model/bakery-surface";
+import type { BakeryWorkspaceViewAction } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { WorkspaceCameraView } from "./simulator-state";
 import { prepareProductionNavigation } from "./production-navigation";
 import {
@@ -48,25 +48,25 @@ import {
   prepareProductionReplacement,
   acceptedProductionResults,
 } from "./production-draft";
-import type { BakeryProductionReplacementSource } from "@purin-labs/bakery-model/bakery-surface";
+import type { BakeryProductionReplacementSource } from "@kiji-kinetics/bakery-model/bakery-surface";
 import React from "react";
 import {
   PlaybackScrubber,
   PlaybackTimeContext,
   PlaybackTimeText,
-  secondsText,
+  elapsedText,
 } from "./playback-cursor";
-import type { Settings } from "@purin-labs/bakery-model/bakery";
-import { bakeryFingerprint } from "@purin-labs/bakery-model/bakery";
-import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
+import { bakeryFingerprint } from "@kiji-kinetics/bakery-model/bakery";
+import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import type {
   ProductionTaskChoice,
   ProductionAssignment,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import type {
   ProductionWorkcells,
   ProductionWorkcell,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
 import {
   appliedRunPatch,
@@ -78,14 +78,14 @@ import {
 import {
   metrics,
   type Interval,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { SceneController } from "./scene-controller";
 import type { RecordingReplayActions } from "./simulator-actions";
 import {
   selectionForInterval,
   type Selection,
-} from "@purin-labs/production-simulation/simulator/selection";
-import { MAX_EXPERIMENT_BYTES } from "@purin-labs/production-simulation/recipes/bakery/workcell-experiment";
+} from "@kiji-kinetics/production-simulation/simulator/selection";
+import { MAX_EXPERIMENT_BYTES } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-experiment";
 import "./production-workspace.css";
 import type {
   AgentRunSaveProposal,
@@ -106,8 +106,8 @@ import {
   acceptProductionCandidate,
   readyProduction,
 } from "./scheduled-rehearsal";
-import type { RehearsalPreset } from "@purin-labs/production-simulation/simulator/rehearsal-presets";
-import type { Variant } from "@purin-labs/type-utils";
+import type { RehearsalPreset } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   isDefaultProductionNotice,
   matchesDraftAssignment,
@@ -1514,22 +1514,33 @@ export class ProductionWorkspace extends React.Component<
         />
         <header className="production-topbar">
           <div className="production-topbar-row">
-            <h2 ref={this.heading} tabIndex={-1}>
-              {workspaceTitle(
-                this.state.catalogSection,
-                this.props.session.procedure === "rehearsal",
-              )}
-            </h2>
-            <nav aria-label="Production workcell views">
+            {/* The name and its arrow are the workflow picker, as in the bar
+                of the shift. The arrow is the button named "Workflow". */}
+            <div className="workflow-title-picker">
+              <h2
+                ref={this.heading}
+                tabIndex={-1}
+                onClick={this.selectPanel.bind(this, "workflow")}
+              >
+                {workspaceTitle(
+                  this.state.catalogSection,
+                  this.props.session.procedure === "rehearsal",
+                )}
+              </h2>
               <button
                 type="button"
+                className="workflow-title-arrow"
+                aria-label="Workflow"
+                title="Choose a workflow"
                 aria-pressed={
                   !this.state.panelHidden && activePanel === "workflow"
                 }
                 onClick={this.selectPanel.bind(this, "workflow")}
               >
-                Workflow
+                <ChevronDown size={15} aria-hidden="true" />
               </button>
+            </div>
+            <nav aria-label="Production workcell views">
               <button
                 type="button"
                 className="production-sr-alias"
@@ -1681,9 +1692,9 @@ export class ProductionWorkspace extends React.Component<
                 </button>
                 <div className="production-scrubber">
                   <strong>
-                    <PlaybackTimeText text={secondsText} /> /{" "}
-                    {data.run.end.toFixed(2)} s · {metrics(data.run).unfinished}{" "}
-                    unfinished
+                    <PlaybackTimeText text={elapsedText} /> /{" "}
+                    {elapsedText(data.run.end)} ·{" "}
+                    {metrics(data.run).unfinished} unfinished
                   </strong>
                   <label>
                     <span className="production-sr-only">Production time</span>

@@ -11,13 +11,13 @@ import {
   type CommerceAdminClient,
   type CommerceEntityPlaneClient,
   type CommerceMutationErrorV1,
-} from "@purin-labs/commerce-client";
-import type { CommerceCommandResult } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceCommandResult } from "@kiji-kinetics/commerce-contracts";
 
 import {
   commerceListEntryPatchCommand,
   productionRequestCreateCommand,
-} from "@purin-labs/area-commerce-contract/server/list-entry-commands";
+} from "@kiji-kinetics/area-commerce-contract/server/list-entry-commands";
 import type {
   StockOperationAction,
   StockProductionAdvanceOperation,
@@ -25,7 +25,7 @@ import type {
   StockPurchaseRequestOperation,
   StockReceiveOperation,
   StockCountOperation,
-} from "@purin-labs/area-commerce-contract/server/stock-operations";
+} from "@kiji-kinetics/area-commerce-contract/server/stock-operations";
 
 type StockReceiptFields = Readonly<{
   receiptId: string;

@@ -3,8 +3,8 @@ import type {
   CobotReport,
   GatewayMessage,
   PlatformGatewayMessage,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import type { SimulatedGateway } from "./device-fleet-support";
 

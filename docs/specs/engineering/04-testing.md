@@ -1,6 +1,6 @@
 # ENG-04 — Testing
 
-This spec describes how Purin Pantry proves that its product works. A journey is an
+This spec describes how Kiji Pantry proves that its product works. A journey is an
 E2E test: it enters the product from outside and asserts an outcome that an operator or
 a customer sees. Journeys are the main proof, and new work does not add unit tests.
 Platform journeys run in workerd (the Cloudflare Workers runtime). Commerce journeys run
@@ -52,24 +52,33 @@ one file with one case deleted, and deletes no file.
 
 ### The suites
 
-| Suite                  | Where                                                      | Size                           | Runner                                        | Command                                               |
-| ---------------------- | ---------------------------------------------------------- | ------------------------------ | --------------------------------------------- | ----------------------------------------------------- |
-| Platform journeys      | `workers/platform/tests/e2e/`                              | 251 files                      | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @purin-labs/platform test:e2e`         |
-| Platform unit          | `workers/platform/tests/`                                  | 300 files                      | Vitest in Node                                | `pnpm --filter @purin-labs/platform test`             |
-| Platform type fixtures | `workers/platform/tests/`                                  | 90 files                       | The type check                                | `pnpm --filter @purin-labs/platform check:test-types` |
-| Commerce               | `services/commerce/tests/`                                 | 86 files, 69 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                  |
-| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 129 rows, 123 files            | `run-journeys.mjs`                            | See "The Kitchen journey index"                       |
-| Portal                 | `areas/kitchen/ui/features/workflow-simulator/`            | 5 files                        | `node --test`                                 | `pnpm --filter @purin-labs/portal test`               |
-| Storefront             | `apps/storefront/`                                         | 1 file                         | Vitest                                        | `pnpm --filter @purin-labs/storefront test`           |
-| Shared packages        | 7 packages in `packages/`                                  | 12 files                       | Vitest                                        | `pnpm test:units`                                     |
-| Worker environment     | `scripts/worker-environment.test.mjs`                      | 1 file                         | `node --test`                                 | `pnpm test:units`                                     |
-| Rust                   | 6 crates of the Cargo workspace                            | —                              | Cargo                                         | `cargo test --workspace`                              |
+| Suite                  | Where                                                      | Size                            | Runner                                        | Command                                                     |
+| ---------------------- | ---------------------------------------------------------- | ------------------------------- | --------------------------------------------- | ----------------------------------------------------------- |
+| Platform journeys      | `workers/platform/tests/e2e/`                              | 251 files                       | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @kiji-kinetics/platform test:e2e`            |
+| Platform unit          | `workers/platform/tests/`                                  | 300 files                       | Vitest in Node                                | `pnpm --filter @kiji-kinetics/platform test`                |
+| Platform type fixtures | `workers/platform/tests/`                                  | 90 files                        | The type check                                | `pnpm --filter @kiji-kinetics/platform check:test-types`    |
+| Commerce               | `services/commerce/tests/`                                 | 101 files, 84 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                        |
+| Payment frame          | `services/commerce/tests/browser/`                         | 6 files                         | Vitest with Playwright                        | `pnpm --filter @kiji-kinetics/commerce-worker test:browser` |
+| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 129 rows, 123 files             | `run-journeys.mjs`                            | See "The Kitchen journey index"                             |
+| Portal                 | `areas/kitchen/ui/features/workflow-simulator/`            | 5 files                         | `node --test`                                 | `pnpm --filter @kiji-kinetics/portal test`                  |
+| Storefront             | `apps/storefront/`                                         | 1 file                          | Vitest                                        | `pnpm --filter @kiji-kinetics/storefront test`              |
+| Shared packages        | 7 packages in `packages/`                                  | 12 files                        | Vitest                                        | `pnpm test:units`                                           |
+| Worker environment     | `scripts/worker-environment.test.mjs`                      | 1 file                          | `node --test`                                 | `pnpm test:units`                                           |
+| Rust                   | 6 crates of the Cargo workspace                            | —                               | Cargo                                         | `cargo test --workspace`                                    |
+
+The payment frame journeys run in Chromium and in WebKit. They build the frame, the SDK
+and the storefront first. The engine and the Worker's code are real. Stripe.js, KOMOJU
+Fields, Square's fields and the providers only record and answer, and a request to any
+other address fails the journey. Playwright is no dependency of the workspace:
+`tests/browser/playwright.ts` says how to install it, and CI does not run these journeys.
+Run them after a change of `packages/checkout`, the payment stages of the engine or the
+storefront's payment step.
 
 `pnpm test:units` runs the shared package, Portal, storefront and Platform unit suites.
 If one of these suites fails, the others still run, but the Worker environment test does
 not run. `pnpm test:units` does not run the commerce suite. In a new worktree, it needs
 the R2 files, `pnpm async-control:build` and
-`pnpm --filter @purin-labs/platform contracts:media`.
+`pnpm --filter @kiji-kinetics/platform contracts:media`.
 
 The Portal `test` script runs each `*.test.mjs` file of the Portal: under
 `apps/portal/src/`, `foundation/ui/` and the `ui/` folder of each area and surface. A
@@ -81,9 +90,9 @@ the Cargo workspace, so `cargo test --workspace` does not run it.
 Run the narrowest relevant check first:
 
 ```bash
-pnpm --filter @purin-labs/platform check:types
-pnpm --filter @purin-labs/platform check:test-types
-pnpm --filter @purin-labs/platform test
+pnpm --filter @kiji-kinetics/platform check:types
+pnpm --filter @kiji-kinetics/platform check:test-types
+pnpm --filter @kiji-kinetics/platform test
 pnpm check:packages
 pnpm test:units
 pnpm portal:build
@@ -94,16 +103,17 @@ git diff --check
 To run one journey, add its path after `test:e2e`, for example
 `tests/e2e/idle-tenant-cost.test.ts`.
 
-| Change                                                                             | Required check                                                                                                             |
-| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Onboarding or lifecycle                                                            | `pnpm --filter @purin-labs/platform test:onboarding-closure` (9 files)                                                     |
-| Commerce lifecycle                                                                 | `pnpm --filter @purin-labs/platform test:commerce-lab`, then `pnpm lab:reset`, `lab:seed`, `lab:scenario` and `lab:verify` |
-| D1 baseline                                                                        | A patch script, and `pnpm lint:d1-patch`                                                                                   |
-| Cron, alarm, poll or Durable Object constructor                                    | `tests/e2e/idle-tenant-cost.test.ts`                                                                                       |
-| New information-flow source or output                                              | `pnpm lint:ifc-boundaries` and an allowed/denied journey                                                                   |
-| New Portal or Slack ability                                                        | A chat journey: the agent does the action, and a person without the right stays refused                                    |
-| Slack ingress, model routes or Slack delivery                                      | `pnpm --filter @purin-labs/platform slack:live-reply`, before the release                                                  |
-| Shared domain types, parsers, schemas, migrations, control routes or configuration | The full Platform unit suite and `check:types`                                                                             |
+| Change                                                                             | Required check                                                                                                                |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Onboarding or lifecycle                                                            | `pnpm --filter @kiji-kinetics/platform test:onboarding-closure` (9 files)                                                     |
+| The payment frame, the checkout SDK or the storefront's payment step               | `pnpm --filter @kiji-kinetics/commerce-worker test:browser`, and `pnpm check:packages`                                        |
+| Commerce lifecycle                                                                 | `pnpm --filter @kiji-kinetics/platform test:commerce-lab`, then `pnpm lab:reset`, `lab:seed`, `lab:scenario` and `lab:verify` |
+| D1 baseline                                                                        | A patch script, and `pnpm lint:d1-patch`                                                                                      |
+| Cron, alarm, poll or Durable Object constructor                                    | `tests/e2e/idle-tenant-cost.test.ts`                                                                                          |
+| New information-flow source or output                                              | `pnpm lint:ifc-boundaries` and an allowed/denied journey                                                                      |
+| New Portal or Slack ability                                                        | A chat journey: the agent does the action, and a person without the right stays refused                                       |
+| Slack ingress, model routes or Slack delivery                                      | `pnpm --filter @kiji-kinetics/platform slack:live-reply`, before the release                                                  |
+| Shared domain types, parsers, schemas, migrations, control routes or configuration | The full Platform unit suite and `check:types`                                                                                |
 
 The commerce lab commands need a running Worker. `scripts/lab/run-commerce-lab.mjs` reads
 `PANTRY_WORKER_URL`, `PANTRY_LAB_ORGANISATION_ID`, `PANTRY_COMMERCE_LAB_NAMESPACE`,
@@ -273,7 +283,7 @@ node scripts/production-simulation/run-journeys.mjs --list --tier slow
   browser runner directly.
 
 Other browser scripts are outside this index. They are in folders such as
-`scripts/plan21`, `scripts/plan-40b`, `scripts/plan-53`, `scripts/plan-81` and
+`scripts/frontend-foundation`, `scripts/plan-40b`, `scripts/plan-53`, `scripts/plan-81` and
 `scripts/mail-inbox`, and CI does not run them.
 
 ### Journeys on real services
@@ -302,29 +312,80 @@ HTTP against a disposable backend. To keep the evidence, set
 
 ### What CI runs
 
-`.github/workflows/pantry.yml` runs on a pull request to `main`, on `merge_group` and by
-hand. A draft pull request runs a job only with the label `run-ci`. A push to `dev` does
-not cancel the run in progress. Another pull request cancels its own older run.
+`.github/workflows/pantry.yml` runs on a pull request to `main`, on `merge_group`, each
+night and by hand. A draft pull request runs a job only with the label `run-ci`. A push
+to `dev` does not cancel the run in progress. Another pull request cancels its own older
+run.
 
-| Job                    | Steps, in order                                                                                                                                                                                                                                                         |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checks`               | Fetch the R2 files. `pnpm async-control:check`, `commerce-data:check`, `pnpm check:packages`, `pnpm lint:static`. On a pull request, the D1 patch check. Platform `check:types` and `check:test-types`, `pnpm test:units`                                               |
-| `edge-journeys`        | Eight parallel jobs, one for each shard of the Platform journeys. Fetch the R2 files, build async-control, the media contracts, the shop gateway and the controller simulator, and run the shard. A failed shard does not stop the other shards                         |
-| `kitchen-scope`        | `scripts/kitchen-journeys-scope.mjs` chooses the sets: `ci-1` to `ci-3` always, and `kitchen-long-1` to `kitchen-long-4` for a Kitchen change. If the job fails, every set runs                                                                                         |
-| `kitchen-long-not-run` | One visible line when the long journeys do not run. It proves nothing about them                                                                                                                                                                                        |
-| `bakery-physics`       | One parallel job for each set. Fetch the R2 files, install the tools, and build `bakery-native`. Check the execution bundle, then build the Portal. Start the Portal dev server on port 5194 and run the set. Upload the reports. A failed upload does not fail the job |
+A release does not need every journey (owner's decision, 30 November 2026). Each run has
+a tier, and `scripts/ci-scope.mjs` chooses what the tier tests:
 
-`tests/e2e-shards.ts` splits the E2E files. It gives each file to the shard with the
-least work, and it holds the time of each file that takes 20 s or more.
+| Tier       | Platform journeys                                   | Kitchen sets                                                                         | Use                                                                 |
+| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `quick`    | The smoke set and the journeys of each changed area | `ci-1` to `ci-3`, only for a change of the Kitchen physics                           | A development release                                               |
+| `affected` | As `quick`, but a core change runs every journey    | `ci-1` to `ci-3` and `kitchen-long-1` to `kitchen-long-4`, only for a Kitchen change | A release with a large change of the foundation or the Worker       |
+| `full`     | Every journey, in eight shards                      | `ci-1` to `ci-3` always. The long sets for a Kitchen change, or with no base commit  | The nightly run, a pull request to `main`, the merge queue, by hand |
+
+- `quick` and `affected` compare the commit with a base commit: the commit that
+  production runs. With no base that git can read, the run is `full`.
+- A change of only documents runs the lints and no other job.
+- `workers/platform/tests/e2e-journeys.json` is the journey index. It holds the smoke
+  set, the groups and the seconds of each long journey. A group has the paths of an area
+  and the journeys that enter that area. The smoke set runs in every tier: the idle tenant
+  cost, the money and access guards, and one short journey of each area.
+- A core change is a change that no list of the index names: the foundation, the Worker,
+  a shared package or a root file. In `quick` it adds no journey to the smoke set. The
+  nightly run tests it in full.
+- A change of the lock file, of a D1 baseline, of the Worker profile or of the E2E
+  runtime runs every journey in every tier. A changed journey file runs. A changed support
+  file of `tests/e2e` runs each journey that loads it.
+- `node scripts/ci-scope.mjs --check` fails when a journey is in no group. So add a new
+  journey file to a group, or give it a name that a group pattern matches.
+  `node scripts/ci-scope.mjs --explain <path>` shows what one path selects.
+- The nightly run starts at 18:23 UTC and tests `dev`. It tests nothing when `dev` has no
+  commit in the last 25 hours. GitHub reads the schedule only from the file on `main`.
+
+Start a run by hand:
+
+```bash
+gh workflow run pantry.yml -R kiji-kinetics/pantry --ref dev -f tier=quick -f base=<commit that production runs>
+gh workflow run pantry.yml -R kiji-kinetics/pantry --ref dev -f tier=affected -f base=<commit that production runs>
+gh workflow run pantry.yml -R kiji-kinetics/pantry --ref dev -f tier=full
+```
+
+| Job                    | Steps, in order                                                                                                                                                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scope`                | `scripts/ci-scope.mjs` chooses the tier, the journeys, the number of shards and the Kitchen sets. If the job fails, every job runs everything, and the gate fails                                                                                           |
+| `lint`                 | Fetch the R2 files. `pnpm lint:static`, the check of the journey index. On a pull request, the D1 patch check                                                                                                                                               |
+| `types`                | `pnpm async-control:check`, `commerce-data:check`, `pnpm check:packages`, Platform `check:types` and `check:test-types`                                                                                                                                     |
+| `units`                | Three parallel jobs. Build async-control and the media contracts. Two jobs run a half of the Platform unit suite each, and one runs `pnpm test:units:packages`                                                                                              |
+| `edge-journeys`        | One parallel job for each shard. Build async-control, the media contracts, the shop gateway and the controller simulator, and run the journeys of the shard. A failed shard does not stop the other shards                                                  |
+| `kitchen-long-not-run` | One visible line when the long journeys do not run. It proves nothing about them                                                                                                                                                                            |
+| `bakery-physics`       | One parallel job for each Kitchen set. Install the tools, and build `bakery-native`. Check the execution bundle, then build the Portal. Start the Portal dev server on port 5194 and run the set. Upload the reports. A failed upload does not fail the job |
+| `gate`                 | The job `Release gate`. It passes only when each job that the tier chose passed. It prints the tier, the commit, the base and the number of journeys                                                                                                        |
+
+The title of a run names its tier and its base, for example
+`Pantry quick since 41eee9bf`. A release reads it with
+`gh run view <id> --json displayTitle,conclusion,headSha`.
+[The deploy runbook](../../runbooks/platform-production-deploy.md) gives the rule.
+
+The jobs keep two caches: the program `wasm-pack`, and the cargo builds with the MuJoCo
+SDK. A journey shard takes the controller simulator from the cache when its sources did
+not change. A branch reads the caches of its own runs and of `main`.
+
+`tests/e2e-shards.ts` splits the journeys of a run. It gives each file to the shard with
+the least work, and it reads the seconds of each long file from the journey index.
+`scripts/ci-scope.mjs` gives a shard about 100 seconds of journeys, with a maximum of
+eight shards. `scripts/ci-stall-guard.sh` stops a shard that prints nothing for 240
+seconds, and the shard then runs one more time.
 
 The five long browser journeys take about 57 minutes with no graphics card. They are
 `oven-workspace-browser`, `two-cell-workspace-browser`, `chat-scheduled-browser`,
-`oven-authoring-browser` and `persistent-chat-browser`. CI runs them only for a Kitchen
-change, and with them the two checks that read the output of `chat-scheduled-browser`.
-The script reads the module graph of the journeys. A changed file that it cannot classify
-runs them. A run by hand has no base commit, so it runs them, unless its input
-`kitchen_base` names one. Run them on a Mac before a Kitchen release, with the Portal dev
-server on port 5194:
+`oven-authoring-browser` and `persistent-chat-browser`. They are the sets
+`kitchen-long-1` to `kitchen-long-4`, with the two checks that read the output of
+`chat-scheduled-browser`. `scripts/kitchen-journeys-scope.mjs` reads the module graph of
+the journeys. A changed file that it cannot classify runs them. Run them on a Mac before
+a Kitchen release, with the Portal dev server on port 5194:
 
 ```bash
 node scripts/production-simulation/run-journeys.mjs --set kitchen-long

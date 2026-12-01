@@ -30,11 +30,11 @@ export type { CaseContent } from "./types/CaseContent";
 export { type CaseContributionSource } from "./case-output.ts";
 export type { CaseContextEntryRef } from "./types/CaseContextEntryRef";
 export type CaseEvidenceDependency =
-  import("@purin-labs/type-utils").StrictUnion<
+  import("@kiji-kinetics/type-utils").StrictUnion<
     import("./types/CaseEvidenceDependency").CaseEvidenceDependency
   >;
 export type { CaseContextCollectionEvidenceRef } from "./types/CaseContextCollectionEvidenceRef";
-export type MailboxReplyScope = import("@purin-labs/type-utils").StrictUnion<
+export type MailboxReplyScope = import("@kiji-kinetics/type-utils").StrictUnion<
   import("./types/MailboxReplyScope").MailboxReplyScope
 >;
 export type { CaseIdentity } from "./types/CaseIdentity";

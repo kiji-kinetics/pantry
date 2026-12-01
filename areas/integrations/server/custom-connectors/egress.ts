@@ -1,16 +1,16 @@
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { customConnectorFetchObjectName } from "@purin-labs/area-integrations-contract/server/custom-connector-fetch";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { customConnectorFetchObjectName } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-fetch";
 import { CUSTOM_CONNECTOR_LIMITS } from "./limits";
 import {
   decodeCanonicalBase64,
   encodeBase64,
   hasExactKeys,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 const DOH_ENDPOINT = "https://cloudflare-dns.com/dns-query";
 const DOH_TIMEOUT_MS = 5_000;

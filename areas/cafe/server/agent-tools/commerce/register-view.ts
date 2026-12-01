@@ -1,15 +1,15 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import { Type } from "typebox";
 import {
   REGISTER_SURFACE,
   type RegisterViewCommand,
-} from "@purin-labs/control-api";
-import { noArguments } from "@purin-labs/agent-tools/define-tool";
+} from "@kiji-kinetics/control-api";
+import { noArguments } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineCafeTool, type CafeToolServices } from "./order-queue";
 import {
   bakerySurfaceToolSucceeded,
   readBakerySurfaceReceiptId,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 
 const RERUN = {
   kind: "any_caller",

@@ -18,30 +18,30 @@ const fileGrantMocks = vi.hoisted(() => ({
   validateFileGrantTarget: vi.fn(),
 }));
 
-vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-plane")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
   authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
   resolveUser: controlMocks.resolveUser,
   resolveControlSession: controlMocks.resolveControlSession,
   validateControlCsrf: controlMocks.validateControlCsrf,
 }));
-vi.mock("@purin-labs/authority/access-control/grant-mutations", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/authority/access-control/grant-mutations", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/authority/access-control/grant-mutations")
+    typeof import("@kiji-kinetics/authority/access-control/grant-mutations")
   >()),
   createVersionedAccessGrant: grantMutationMocks.createVersionedAccessGrant,
 }));
 vi.mock(
-  "@purin-labs/authority/access-control/decision-explanation",
+  "@kiji-kinetics/authority/access-control/decision-explanation",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/authority/access-control/decision-explanation")
+      typeof import("@kiji-kinetics/authority/access-control/decision-explanation")
     >()),
     resolveGrantSubjectReference: subjectMocks.resolveGrantSubjectReference,
   }),
 );
-vi.mock("@purin-labs/agent/context/files/index", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/agent/context/files/index")>()),
+vi.mock("@kiji-kinetics/agent/context/files/index", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/agent/context/files/index")>()),
   validateFileGrantTarget: fileGrantMocks.validateFileGrantTarget,
 }));
 
@@ -51,8 +51,8 @@ import {
   parseOrganisationId,
   type PersonId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
 const ORGANISATION_ID_RAW = "organisation_access_control_mutation_route";

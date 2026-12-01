@@ -6,7 +6,7 @@
 // Deliveries up to the slowest consumer's cursor count as delivered: the
 // archive and the wake-up alarm read that status, as they did when Platform
 // acknowledged each delivery.
-import type { CommerceDatabase } from "./database.ts";
+import { merchantExists, type CommerceDatabase } from "./database.ts";
 import { formatCursor, parseCursor } from "./event-feed.ts";
 
 type CommerceFeedConsumerV1 = Readonly<{
@@ -85,11 +85,7 @@ export class FeedConsumers {
     } catch {
       return invalid("The cursor is not valid");
     }
-    if (
-      this.#database
-        .prepare("SELECT 1 AS present FROM merchant WHERE merchant_id = ?")
-        .get<Readonly<{ present: number }>>(merchantId) === undefined
-    )
+    if (!merchantExists(this.#database, merchantId))
       return { kind: "error", status: 404, message: "Merchant not found" };
     const current = this.read(merchantId, consumerId);
     if (current.kind === "error") return current;

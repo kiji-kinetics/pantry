@@ -8,7 +8,7 @@ import type {
   CommerceBuyerModifierGroupV1,
   CommerceResourcesV1,
   CommerceOfferV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   FoodServicePreparation,
   InventoryConsumptionPlan,
@@ -17,7 +17,7 @@ import type {
   ModifierGroupRevision,
   ModifierSelectionSnapshot,
   Quantity,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import { readConsumptionPlan } from "../../checkout-persistence.ts";
 import {

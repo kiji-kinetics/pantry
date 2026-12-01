@@ -11,26 +11,26 @@ import type {
   ChatPermissionDecision,
   ChatPermissionRequest,
   ConversationId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   PermissionRequestDialog,
   PantryMark,
   type PermissionRequestDecision,
-} from "@purin-labs/ui/index";
-import type { AccessRouteTransport } from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/ui/index";
+import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import {
   AgentPermissionRequestPrompt,
   workspaceParty,
   type ChatRun,
-} from "@purin-labs/area-organisation-contract/ui/features/access/agent-permission-request";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
 import {
   enableCapabilities,
   mayEnableEvery,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-enable";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-enable";
 import { decideChatPermission } from "./api";
-import { AGENT_NAME } from "@purin-labs/ui/agent-name";
-import type { Chat } from "@purin-labs/control-api/portal/chat";
-import type { Variant } from "@purin-labs/type-utils";
+import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
+import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Props = Readonly<{
   organisationId: string;

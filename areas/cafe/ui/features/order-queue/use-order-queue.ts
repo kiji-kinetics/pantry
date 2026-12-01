@@ -2,15 +2,15 @@ import React from "react";
 import type {
   OrderQueueAction,
   OrderQueueEntry,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   useLatestRead,
   useMutation,
   useNow,
   type Mutation,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { useOrderQueueSignals } from "./order-queue-signals";
 import { advanceOrder, readOrderQueue } from "./requests";
 

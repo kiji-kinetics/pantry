@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   ContextAssemblyStrategyVersion,
   ContextBundle,
@@ -11,8 +11,8 @@ import type {
 import type {
   AuthorityPartition,
   RequestAuthority,
-} from "@purin-labs/contracts";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts";
+import { sha256Hex } from "@kiji-kinetics/std";
 import type { CaseContextReplayAuthority } from "../projection";
 
 export type {
@@ -29,7 +29,7 @@ import type {
   CaseId,
   SessionId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import type { ContextProjectionReader } from "../projection";
 import type {
   ContextProjectionRevision,
@@ -37,13 +37,13 @@ import type {
   PolicyVersion,
   Timestamp,
 } from "./types";
-import type { FlowRecipient } from "@purin-labs/authority/policy/information-flow/types";
+import type { FlowRecipient } from "@kiji-kinetics/authority/policy/information-flow/types";
 import type {
   FlowLabel,
   ObservationEvidence,
   SerializedFlowLabel,
-} from "@purin-labs/authority/policy/index";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export const CONTEXT_ASSEMBLY_STRATEGY_VERSION: ContextAssemblyStrategyVersion =
   "context_assembly_v1";

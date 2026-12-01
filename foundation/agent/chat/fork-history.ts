@@ -1,13 +1,13 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { canonicalJson, isRecord, sha256Hex } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { canonicalJson, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type {
   ModelRoute,
   StoredMessageAttachment,
   HarnessHistoryContent,
-} from "@purin-labs/contracts";
-import { parseSessionModelRoute } from "@purin-labs/authority/policy-snapshot";
-import { parseSessionId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
+} from "@kiji-kinetics/contracts";
+import { parseSessionModelRoute } from "@kiji-kinetics/authority/policy-snapshot";
+import { parseSessionId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
 import {
   parseHarnessHistoryEntry,
   type HarnessHistoryCursor,
@@ -16,13 +16,13 @@ import {
 import {
   FlowBinding,
   type SerializedFlowBinding,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 
-export type { ChatThreadLineage } from "@purin-labs/control-api";
+export type { ChatThreadLineage } from "@kiji-kinetics/control-api";
 import {
   parseChatThreadLineage as parseLineage,
   type ChatThreadLineage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 export type ChatHistoryBinding = Readonly<{
   requestId: string;

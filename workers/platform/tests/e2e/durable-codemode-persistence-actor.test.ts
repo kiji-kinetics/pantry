@@ -1,13 +1,13 @@
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
-import { readImportedCanonicalSession } from "@purin-labs/agent/actors/agent-session-canonical";
-import { readLatestHarnessCheckpoint } from "@purin-labs/agent/actors/agent-session-harness-authority";
+import { readImportedCanonicalSession } from "@kiji-kinetics/agent/actors/agent-session-canonical";
+import { readLatestHarnessCheckpoint } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import {
   resumeActorRelocation,
   startActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { parseOrganisationId, parseSessionId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { parseOrganisationId, parseSessionId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   DISCOVER_INTEGRATION_LIST,

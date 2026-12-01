@@ -6,7 +6,7 @@ import {
   ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   Trace,
   TraceCollapsible,
@@ -17,9 +17,9 @@ import {
   TraceTitle,
   TraceDescription,
   type TraceStatus,
-} from "@purin-labs/ui/trace";
-import type { CommerceActionRecord } from "@purin-labs/commerce-control-api/portal/commerce-actions";
-import "@purin-labs/ui/operations-trace.css";
+} from "@kiji-kinetics/ui/trace";
+import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import "@kiji-kinetics/ui/operations-trace.css";
 
 type Props = Readonly<{
   action: CommerceActionRecord;

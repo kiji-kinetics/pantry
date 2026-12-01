@@ -3,12 +3,12 @@ import {
   parseContract,
   type ContractDecodeResult,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { relationshipDefinitionWireSchema } from "./query-wire.ts";
 import { Type, type Static, type StaticDecode } from "typebox";
 import { Value } from "typebox/value";
-import { assertNever, codePointCount } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import { assertNever, codePointCount } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 import {
   attributeDefinitionIdSchema,

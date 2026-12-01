@@ -9,9 +9,15 @@
 // removal, and no later call sends the dead token. Set
 // SQUARE_CONNECTION_STATE_ARTIFACT_DIR to keep the evidence; it repeats byte
 // for byte.
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { expect, it } from "vitest";
 
+import {
+  FakeSquare,
+  SQUARE_LOCATION,
+  SQUARE_OAUTH,
+  SQUARE_SCOPES,
+} from "./fake-square.ts";
 import {
   BASE_URL,
   NOW,
@@ -22,19 +28,10 @@ import {
   type Evidence,
 } from "./journey-support.ts";
 
-const OAUTH = { clientId: "sq0idp-cafe-app", clientSecret: "sq0csp-secret" };
-const SELLER = "MLCAFESELLER";
-const LOCATION = "LCAFEFRONT";
 const DAY = 86_400_000;
-const EVERY_SCOPE = [
-  "DEVICE_CREDENTIAL_MANAGEMENT",
-  "DEVICES_READ",
-  "MERCHANT_PROFILE_READ",
-  "PAYMENTS_READ",
-  "PAYMENTS_WRITE",
-  "PAYOUTS_READ",
-];
-const WITHOUT_PAYOUTS = EVERY_SCOPE.filter((scope) => scope !== "PAYOUTS_READ");
+const WITHOUT_PAYOUTS = SQUARE_SCOPES.filter(
+  (scope) => scope !== "PAYOUTS_READ",
+);
 
 type Backend = Awaited<ReturnType<typeof startBackend>>;
 
@@ -45,7 +42,7 @@ it(
     let clock = Date.parse(NOW);
     const square = new FakeSquare(() => clock);
     const backend = await startBackend({
-      square: { fetch: square.fetch, oauth: OAUTH },
+      square: { fetch: square.fetch, oauth: SQUARE_OAUTH },
       now: () => new Date(clock).toISOString(),
     });
     const evidence: Evidence = { clock: NOW, merchantId };
@@ -72,7 +69,7 @@ it(
       await connect(backend, "code-without-payouts");
       const link = await call(backend, "PUT", "payment-accounts/square", {
         paymentProviderBindingId: "payment_binding_square",
-        locationId: LOCATION,
+        locationId: SQUARE_LOCATION,
       });
       expect(link.status).toBe(200);
       const withoutScope = {
@@ -86,7 +83,7 @@ it(
       evidence.withoutScope = withoutScope;
 
       // 2. The café connects again with every scope.
-      square.scopes = EVERY_SCOPE;
+      square.scopes = SQUARE_SCOPES;
       square.payouts = "ok";
       await connect(backend, "code-with-payouts");
       const connected = {
@@ -94,7 +91,7 @@ it(
         sources: await payouts(),
       };
       expect(connected).toEqual({
-        connection: { state: "connected", scopes: EVERY_SCOPE },
+        connection: { state: "connected", scopes: SQUARE_SCOPES },
         sources: [{ provider: "square", state: "read" }],
       });
       evidence.connected = connected;
@@ -117,11 +114,11 @@ it(
       expect({ lastDay, expired }).toEqual({
         lastDay: {
           sources: [{ provider: "square", state: "read" }],
-          connection: { state: "refresh_failed", scopes: EVERY_SCOPE },
+          connection: { state: "refresh_failed", scopes: SQUARE_SCOPES },
         },
         expired: {
           sources: [{ provider: "square", state: "refresh_failed" }],
-          connection: { state: "refresh_failed", scopes: EVERY_SCOPE },
+          connection: { state: "refresh_failed", scopes: SQUARE_SCOPES },
           payoutCallsToSquare: 0,
         },
       });
@@ -146,7 +143,7 @@ it(
       expect(afterRemoval).toEqual({
         removed: [{ provider: "square", state: "revoked" }],
         removedAgain: [{ provider: "square", state: "revoked" }],
-        connection: { state: "revoked", scopes: EVERY_SCOPE },
+        connection: { state: "revoked", scopes: SQUARE_SCOPES },
         payoutCallsToSquare: 0,
         locations: 409,
       });
@@ -194,108 +191,4 @@ async function call(
     },
   );
   return { status: response.status, body: await response.json() };
-}
-
-/** Square's OAuth, token status, seller, location and payouts list. */
-class FakeSquare {
-  readonly #clock: () => number;
-  #issued = 0;
-  scopes: readonly string[] = EVERY_SCOPE;
-  payouts: "ok" | "no_scope" | "revoked" = "ok";
-  refuseRefresh = false;
-  payoutCalls = 0;
-
-  constructor(clock: () => number) {
-    this.#clock = clock;
-  }
-
-  readonly fetch: typeof fetch = async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    const path = url.pathname;
-    if (path === "/oauth2/token") return this.#token(init);
-    if (path === "/oauth2/token/status")
-      return Response.json({
-        scopes: this.scopes,
-        client_id: OAUTH.clientId,
-        merchant_id: SELLER,
-      });
-    if (path === "/v2/merchants/me")
-      return Response.json({
-        merchant: {
-          id: SELLER,
-          business_name: "Pantry Café",
-          country: "JP",
-          currency: "JPY",
-        },
-      });
-    if (path === `/v2/locations/${LOCATION}` || path === "/v2/locations")
-      return this.#location(path);
-    if (path === "/v2/payouts") return this.#payouts();
-    return Response.json({ errors: [{ code: "NOT_FOUND" }] }, { status: 404 });
-  };
-
-  #token(init: RequestInit | undefined): Response {
-    const body: unknown = JSON.parse(String(init?.body ?? "{}"));
-    if (
-      isRecord(body) &&
-      body.grant_type === "refresh_token" &&
-      this.refuseRefresh
-    )
-      return Response.json(
-        {
-          errors: [{ category: "AUTHENTICATION_ERROR", code: "UNAUTHORIZED" }],
-        },
-        { status: 401 },
-      );
-    this.#issued += 1;
-    return Response.json({
-      access_token: `sq-access-${String(this.#issued)}`,
-      refresh_token: `sq-refresh-${String(this.#issued)}`,
-      token_type: "bearer",
-      expires_at: new Date(this.#clock() + 30 * DAY).toISOString(),
-      merchant_id: SELLER,
-    });
-  }
-
-  #location(path: string): Response {
-    const location = {
-      id: LOCATION,
-      name: "Café front",
-      merchant_id: SELLER,
-      country: "JP",
-      currency: "JPY",
-      status: "ACTIVE",
-      capabilities: ["CREDIT_CARD_PROCESSING"],
-    };
-    if (this.payouts === "revoked") return this.#revoked();
-    return Response.json(
-      path === "/v2/locations" ? { locations: [location] } : { location },
-    );
-  }
-
-  #payouts(): Response {
-    this.payoutCalls += 1;
-    if (this.payouts === "revoked") return this.#revoked();
-    if (this.payouts === "no_scope")
-      return Response.json(
-        {
-          errors: [
-            { category: "AUTHENTICATION_ERROR", code: "INSUFFICIENT_SCOPES" },
-          ],
-        },
-        { status: 403 },
-      );
-    return Response.json({ payouts: [] });
-  }
-
-  #revoked(): Response {
-    return Response.json(
-      {
-        errors: [
-          { category: "AUTHENTICATION_ERROR", code: "ACCESS_TOKEN_REVOKED" },
-        ],
-      },
-      { status: 401 },
-    );
-  }
 }

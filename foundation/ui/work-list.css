@@ -1,5 +1,6 @@
-/* A titled list of work: one row is one thing to do, with one number at most
-   and one action at most. A quiet row has nothing to do and reads muted. */
+/* One list of work: one row is one thing to do, with its kind, one number at
+   most and one action at most. A row is one line: the title, then the note
+   in muted text. */
 .work-list h2 {
   margin: 0 0 10px;
   font-size: 15px;
@@ -27,71 +28,111 @@
   background: var(--paper);
 }
 
+.work-list-rows[hidden] {
+  display: none;
+}
+
 .work-list-rows li {
   display: flex;
   align-items: center;
-  gap: 16px;
-  min-height: 60px;
-  padding: 10px 0;
+  gap: 12px;
+  min-height: 44px;
+  padding: 5px 0;
 }
 
 .work-list-rows li + li {
   border-top: 1px solid var(--border);
 }
 
+/* One width for each kind, so the titles of a list stand in one column. */
+.work-list-kind {
+  flex: none;
+  width: 64px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
 .work-list-main {
-  display: grid;
+  display: flex;
   flex: 1;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
   min-width: 0;
 }
 
 .work-list-main strong {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
   font-weight: 500;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .work-list-main span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink-2);
   font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* A refusal is a line of its own, in full. */
 .work-list-main .work-list-problem {
+  flex: none;
+  width: 100%;
   color: var(--danger-text);
+  white-space: normal;
 }
 
 .work-list-amount {
   flex: none;
-  min-width: 56px;
-  font-size: 18px;
+  min-width: 40px;
+  font-size: 16px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-.work-list-rows li[data-quiet="true"] .work-list-main strong,
-.work-list-rows li[data-quiet="true"] .work-list-amount {
-  color: var(--ink-3);
-  font-weight: 400;
 }
 
 /* One width for each action, so the numbers of a list stand in one column. */
 .work-list-action {
   display: flex;
   flex: none;
-  width: 76px;
+  width: 68px;
 }
 
 .work-list-action .pantry-button {
   width: 100%;
+  min-height: 32px;
+  font-size: 13px;
 }
 
+/* A phone has no room for one line: the note goes below the title. */
 @media (max-width: 520px) {
   .work-list-rows li {
     gap: 10px;
+    min-height: 50px;
+  }
+
+  .work-list-main {
+    display: grid;
+    gap: 0;
+  }
+
+  .work-list-main strong,
+  .work-list-main span {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .work-list-amount {
     min-width: 0;
+  }
+
+  .work-list-kind {
+    display: none;
   }
 }

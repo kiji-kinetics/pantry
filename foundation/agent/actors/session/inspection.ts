@@ -1,6 +1,6 @@
-import type { AgentSessionLifecycle } from "@purin-labs/contracts";
-import type { SessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { AgentSessionLifecycle } from "@kiji-kinetics/contracts";
+import type { SessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   classifyHarnessCheckpoint,
   inspectLatestStoredHarnessCheckpoint,
@@ -12,7 +12,7 @@ import {
   readSessionBudgetAccount,
   type SessionBudgetError,
 } from "../agent-session-budget";
-import type { ModelRoute } from "@purin-labs/contracts";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
 import type {
   SessionBudgetInspection,
   SessionCheckpointInspection,

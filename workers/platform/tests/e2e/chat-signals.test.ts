@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
-import { COLLABORATION_PONG } from "@purin-labs/collaboration";
+import { COLLABORATION_PONG } from "@kiji-kinetics/collaboration";
 import {
   CHAT_SIGNAL,
   newConversationId,
@@ -10,16 +10,16 @@ import {
   parseChatSignal,
   type ChatSignal,
   type ConversationId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import { saveConversation } from "@purin-labs/conversation/chat/store";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { parseActorFenceToken } from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { newActorExportId } from "@purin-labs/actor-runtime/actors/actor-export";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import { saveConversation } from "@kiji-kinetics/conversation/chat/store";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { parseActorFenceToken } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { newActorExportId } from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { organisationBootstrapMutation } from "../control-mutation-fixture";
 import {
   requireOrganisationBootstrap,

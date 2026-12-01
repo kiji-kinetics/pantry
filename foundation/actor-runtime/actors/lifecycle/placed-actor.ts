@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import { errorMessage } from "@purin-labs/std";
+import { errorMessage } from "@kiji-kinetics/std";
 
-import type { Env } from "@purin-labs/kernel/env";
-import { startIsolateLocationRead } from "@purin-labs/kernel/isolate-location";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { startIsolateLocationRead } from "@kiji-kinetics/kernel/isolate-location";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   activateActor,
   admitActorActivation,

@@ -5,9 +5,9 @@
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { typeSafeMonth } from "@purin-labs/agent/typesafe/usage-store";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { typeSafeMonth } from "@kiji-kinetics/agent/typesafe/usage-store";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { commerceClient } from "./commerce-support";
 import { fixtureDatabase } from "./organisation-database";
 import { addOrganisationMember } from "./organisation-fixture";

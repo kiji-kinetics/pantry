@@ -23,7 +23,7 @@ import {
 } from "./bakery-physics.ts";
 
 type PersistentOvenRouteCell = PersistentOvenCell | PersistentSpannerOvenCell;
-import { isCustomCommerceEntity } from "@purin-labs/commerce-contracts";
+import { isCustomCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 
 const validated: unique symbol = Symbol("validated bakery production scenario");
 
@@ -407,7 +407,7 @@ function text(value: unknown, length: number): value is string {
 import type {
   CommerceGraphQueryResult,
   CustomCommerceEntity,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   canonicalJson,
   compareCodePoints,
@@ -416,7 +416,7 @@ import {
   isSha256Hex,
   isString,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export function productionScenarioFromGraph(
   graph: CommerceGraphQueryResult,

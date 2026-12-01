@@ -3,16 +3,16 @@ import { expect } from "vitest";
 import {
   CommerceAdminClient,
   type CommerceClientResult,
-} from "@purin-labs/commerce-client";
-import type { CounterRegisterSnapshot } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { CounterRegisterSnapshot } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
-import { persistProviderResourceSnapshot } from "@purin-labs/connections/data/provider-resource";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
+import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   commerceClient,
   commerceWorkspace,
@@ -204,7 +204,7 @@ export async function setupRegisterShop(tag: string) {
         },
         presentationPolicy: {
           locale: "ja-JP",
-          merchantDisplayName: "Purin Patisserie",
+          merchantDisplayName: "Kiji Patisserie",
           termsPolicyId: "terms_counter",
           privacyPolicyId: "privacy_counter",
           supportContact: "support@example.test",

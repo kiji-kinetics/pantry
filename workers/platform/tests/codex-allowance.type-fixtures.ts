@@ -1,4 +1,4 @@
-import type { CodexAllowance } from "@purin-labs/control-api";
+import type { CodexAllowance } from "@kiji-kinetics/control-api";
 
 const percentages = {
   usedPercent: 100,

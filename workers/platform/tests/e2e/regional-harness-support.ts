@@ -1,8 +1,8 @@
-import { newConversationId } from "@purin-labs/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import {
   readConversation,
   saveConversation,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
@@ -11,13 +11,13 @@ import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import {
   issueControlSession,
   revokeControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const CONVERSATION = "conv_c55af3e2-19c2-446a-9f44-e00000000055";
 

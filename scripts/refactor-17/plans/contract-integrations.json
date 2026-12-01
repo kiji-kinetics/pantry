@@ -1,5 +1,5 @@
 {
-  "about": "Refactor 17, Stage B: the public files of the area integrations (the lines of contracts in scripts/layers.json) are the workspace package @purin-labs/area-integrations-contract in areas/integrations/contract, the contract of the area. The owner decided on 2026-11-24 that a contract imports only the foundation, outside packages and the contract of another area, and scripts/check-layers.mjs holds that rule. scripts/refactor-17/move-module.mjs reads this plan. moduleFrom: the public files of areas/integrations that another area imports, and the public files that they import, belong to the plan, and --sync-plan adds each one; stays names each other public file, which stays public in the area (the scope that the owner approved on 2026-11-24). files: a Worker file goes to server/ and a Portal file to ui/, with its sub-path below server/ or ui/ of the area, less a folder contract/ (sourcePrefixes; movedFolders names each public folder that moves whole under another last name). package: the exports map gives each .ts file of server/ and of ui/, each style sheet of ui/, and each .tsx file, which another module imports; the dependencies are the packages that the files import. package.typeCheck false: the files read Env keys that the Actor files of the Worker merge, as the area package does; the Worker program and the Portal program check each file. edits: the source roots of the lints read the folders of the package.",
+  "about": "Refactor 17, Stage B: the public files of the area integrations (the lines of contracts in scripts/layers.json) are the workspace package @kiji-kinetics/area-integrations-contract in areas/integrations/contract, the contract of the area. The owner decided on 2026-11-24 that a contract imports only the foundation, outside packages and the contract of another area, and scripts/check-layers.mjs holds that rule. scripts/refactor-17/move-module.mjs reads this plan. moduleFrom: the public files of areas/integrations that another area imports, and the public files that they import, belong to the plan, and --sync-plan adds each one; stays names each other public file, which stays public in the area (the scope that the owner approved on 2026-11-24). files: a Worker file goes to server/ and a Portal file to ui/, with its sub-path below server/ or ui/ of the area, less a folder contract/ (sourcePrefixes; movedFolders names each public folder that moves whole under another last name). package: the exports map gives each .ts file of server/ and of ui/, each style sheet of ui/, and each .tsx file, which another module imports; the dependencies are the packages that the files import. package.typeCheck false: the files read Env keys that the Actor files of the Worker merge, as the area package does; the Worker program and the Portal program check each file. edits: the source roots of the lints read the folders of the package.",
   "module": "areas/integrations/contract",
   "moduleFrom": "areas/integrations",
   "target": "areas/integrations/contract",
@@ -20,7 +20,7 @@
     "areas/integrations/ui/provider-onboarding.tsx"
   ],
   "package": {
-    "name": "@purin-labs/area-integrations-contract",
+    "name": "@kiji-kinetics/area-integrations-contract",
     "exports": {
       "./server/*": {
         "types": "./server/*.ts",
@@ -37,19 +37,19 @@
       "./ui/features/jev-features/paid-use": "./ui/features/jev-features/paid-use.tsx"
     },
     "dependencies": {
-      "@purin-labs/actor-runtime": "workspace:*",
-      "@purin-labs/agent": "workspace:*",
-      "@purin-labs/area-commerce-contract": "workspace:*",
-      "@purin-labs/authority": "workspace:*",
-      "@purin-labs/connections": "workspace:*",
-      "@purin-labs/contracts": "workspace:*",
-      "@purin-labs/control": "workspace:*",
-      "@purin-labs/control-api": "workspace:*",
-      "@purin-labs/kernel": "workspace:*",
-      "@purin-labs/std": "workspace:*",
-      "@purin-labs/tenancy": "workspace:*",
-      "@purin-labs/type-utils": "workspace:*",
-      "@purin-labs/ui": "workspace:*",
+      "@kiji-kinetics/actor-runtime": "workspace:*",
+      "@kiji-kinetics/agent": "workspace:*",
+      "@kiji-kinetics/area-commerce-contract": "workspace:*",
+      "@kiji-kinetics/authority": "workspace:*",
+      "@kiji-kinetics/connections": "workspace:*",
+      "@kiji-kinetics/contracts": "workspace:*",
+      "@kiji-kinetics/control": "workspace:*",
+      "@kiji-kinetics/control-api": "workspace:*",
+      "@kiji-kinetics/kernel": "workspace:*",
+      "@kiji-kinetics/std": "workspace:*",
+      "@kiji-kinetics/tenancy": "workspace:*",
+      "@kiji-kinetics/type-utils": "workspace:*",
+      "@kiji-kinetics/ui": "workspace:*",
       "lucide-react": "^0.542.0",
       "react": "^19.1.1",
       "react-router": "^7.18.2"

@@ -1,37 +1,37 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
-} from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { CanonicalCommerceDelivery } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { CanonicalCommerceDelivery } from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceAdminClient,
   CommerceClientResult,
   CommerceEventResourceV1,
   CommerceReceivedDeliveryV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { PendingCommerceCue } from "@purin-labs/area-commerce-contract/server/commerce-projection";
-import type { CommerceOutboxReconcileResult } from "@purin-labs/area-commerce-contract/server/delivery-intake";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { PendingCommerceCue } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+import type { CommerceOutboxReconcileResult } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   ensureCommerceWebhookSubscription,
   startCommerceWebhookRead,
 } from "./webhooks";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   createCommerceEntityPlaneCueEvents,
   createCueQueueMessage,
   ensureCommerceLowStockCueSnapshot,
-} from "@purin-labs/agent/cues/engine";
-import type { Env } from "@purin-labs/kernel/env";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { OrganisationMenuBoardRpc } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
+} from "@kiji-kinetics/agent/cues/engine";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { OrganisationMenuBoardRpc } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import type { OrganisationCommerceRpc } from "./actors/organisation/organisation-commerce";
 
 /** The Organisation Actor as a Commerce outbox pass calls it. */
@@ -41,22 +41,22 @@ type OutboxOrganisationActor = PlacedActorRpc &
 import {
   createCommerceOutboxReconcileQueueMessage,
   type CommerceOutboxReconcileQueueMessage,
-} from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   parseOrganisationId,
   parseIntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   createCommerceEd25519Verifier,
   normalizeCommerceEngineDelivery,
 } from "./provider";
 import { touchesOrderQueue } from "./order-queue-events";
 import { recordPaidReceipts } from "./paid-receipt";
-import { assertNever } from "@purin-labs/std";
-import { CUE_CLAIM_ABANDONED_AFTER_MS } from "@purin-labs/agent/actors/cue-delivery.machine";
+import { assertNever } from "@kiji-kinetics/std";
+import { CUE_CLAIM_ABANDONED_AFTER_MS } from "@kiji-kinetics/agent/actors/cue-delivery.machine";
 
 /**
  * A cue that the queue has not settled is sent again only after its claim can

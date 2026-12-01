@@ -1,11 +1,11 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
-import type { BillingView } from "@purin-labs/control-api/portal/billing";
-import type { JevFeaturesView } from "@purin-labs/control-api/portal/jev-features";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { BillingRoute } from "@purin-labs/area-organisation/ui/features/billing/route";
-import { JevFeaturesRoute } from "@purin-labs/area-integrations/ui/features/jev-features/route";
+import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
+import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { BillingRoute } from "@kiji-kinetics/area-organisation/ui/features/billing/route";
+import { JevFeaturesRoute } from "@kiji-kinetics/area-integrations/ui/features/jev-features/route";
 
 // Settings › Jev and Settings › Billing with a stand-in Platform.
 // `?case=` picks the data:
@@ -227,7 +227,7 @@ createRoot(root).render(
           element={
             <Page
               title="Jev"
-              description="Choose which Purin Pantry features may send data to TypeSafe Jev."
+              description="Choose which Kiji Pantry features may send data to TypeSafe Jev."
             >
               <JevFeaturesRoute
                 organisationId="organisation_jev_preview"

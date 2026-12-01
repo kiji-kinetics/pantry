@@ -6,20 +6,20 @@ import type {
   MeasuredWasteSummary,
   ProductPlanVsActualRow,
   SupplyCostItem,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import type {
   PortalPageViewFact,
   PortalPageViewSection,
   PortalPageViewV1,
-} from "@purin-labs/control-api";
-import type { CostsSheetTab } from "@purin-labs/costs-sheet-crdt";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/control-api";
+import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   registerSurfaceView,
   type SurfaceCommandOutcome,
   type SurfaceViewSource,
-} from "@purin-labs/ui/features/surface-observation";
-import type { CostsViewCommand } from "@purin-labs/control-api";
+} from "@kiji-kinetics/ui/features/surface-observation";
+import type { CostsViewCommand } from "@kiji-kinetics/control-api";
 import { COSTS_COMMANDS } from "./costs-view-commands";
 import { formatCostQuantity } from "./api";
 import type { PresetId, ProjectedCostsSheet } from "./costs-sheet-draft";

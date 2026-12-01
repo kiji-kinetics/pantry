@@ -1,9 +1,9 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { Env } from "@purin-labs/kernel/env";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   authorizeCredentialRevocation,
   recordCredentialRevocationMutation,
-} from "@purin-labs/area-integrations-contract/server/credential-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/credential-lifecycle";
 import {
   assignAgentMailbox,
   parseMailboxIngressPolicyPublishRequest,
@@ -13,31 +13,31 @@ import {
   readEmailMailboxAccount,
   readMailboxIngressPolicy,
 } from "../../../data/email-mailbox";
-import { setIntegrationAccountLifecycle } from "@purin-labs/connections/data/integration-account";
-import { revokeCredential } from "@purin-labs/authority/credential-vault/index";
-import { resolveCredentialRevocationSecret } from "@purin-labs/authority/credential-vault/credential-revocation-resolution";
-import { revokeGoogleOAuthToken } from "@purin-labs/area-integrations-contract/server/google-oauth-revocation";
+import { setIntegrationAccountLifecycle } from "@kiji-kinetics/connections/data/integration-account";
+import { revokeCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import { resolveCredentialRevocationSecret } from "@kiji-kinetics/authority/credential-vault/credential-revocation-resolution";
+import { revokeGoogleOAuthToken } from "@kiji-kinetics/area-integrations-contract/server/google-oauth-revocation";
 import {
   newRequestId,
   parseIntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { activateRevocationPolicy } from "@purin-labs/control/worker/credential-revocation-policy";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { activateRevocationPolicy } from "@kiji-kinetics/control/worker/credential-revocation-policy";
 import {
   admitUserMutation,
   controlMutationIdentity,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   isBoundedIdentifier,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { readInstallationPins } from "@purin-labs/control/worker/installation-pins";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import { assertNever, hasExactKeys, isRecord } from "@purin-labs/std";
-import { readIntegrationAccountReasonCode } from "@purin-labs/connections/data/integration-account-reads";
+} from "@kiji-kinetics/control/worker/http";
+import { readInstallationPins } from "@kiji-kinetics/control/worker/installation-pins";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { assertNever, hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import { readIntegrationAccountReasonCode } from "@kiji-kinetics/connections/data/integration-account-reads";
 import {
   agentMailboxConnector,
   emailLimitsFromPolicy,
@@ -45,7 +45,7 @@ import {
 import { readAgentMailboxProjection } from "../../../mail-inbox/agent-mailbox-projection";
 import { withdrawGmailModelConsentsWhenNoMailboxIsOn } from "../../../mail-inbox/contract/gmail-inference-eligibility";
 import { consentToGmailModel } from "../../../mail-inbox/gmail-model-consent";
-import { parseMailboxModelConsentRequest } from "@purin-labs/control-api";
+import { parseMailboxModelConsentRequest } from "@kiji-kinetics/control-api";
 
 /** The actions of a mailbox route. The route matcher of the Worker reads them. */
 const AGENT_MAILBOX_ROUTE_ACTIONS = [

@@ -1,4 +1,4 @@
-import type { IntegrationCredentialReads } from "@purin-labs/authority/credential-vault/integration-reads";
+import type { IntegrationCredentialReads } from "@kiji-kinetics/authority/credential-vault/integration-reads";
 
 // The reads of the Integrations records that the Vault makes before it gives
 // a secret or raises an alert (Refactor 17). The Worker registers them

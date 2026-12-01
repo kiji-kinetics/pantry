@@ -4,26 +4,26 @@ import { expect, it } from "vitest";
 import {
   parseCommerceGraphQuery,
   parseEntityPlaneObservation,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   commerceEntityPlaneCueSelectors,
   createCommerceEntityPlaneCueEvents,
   createCueQueueMessage,
   parseCueQueueMessage,
-} from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/agent/cues/engine";
 import {
   matchesEntityPlaneScope,
   matchesEntityPlaneScopeAtAdmission,
-} from "@purin-labs/agent/data/agent-operations/automation";
+} from "@kiji-kinetics/agent/data/agent-operations/automation";
 import type {
   AgentResponsibilityScope,
   SavedSelectorCueResolverInput,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   parseIntegrationAccountId,
   parseRequestId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 
 it("derives exact entity-plane selectors and rejects a nonmatching responsibility scope", () => {
   const organisationId = parseOrganisationId("organisation_entity_plane_cue");

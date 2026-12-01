@@ -5,9 +5,9 @@ import {
   parseMailReplyDocument,
   renderMailReplyHtml,
   renderMailReplyText,
-} from "@purin-labs/control-api";
-import { BODY_LIMIT } from "@purin-labs/mail-reply-crdt";
-import { decodeCanonicalBase64, isNonBlankString } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { BODY_LIMIT } from "@kiji-kinetics/mail-reply-crdt";
+import { decodeCanonicalBase64, isNonBlankString } from "@kiji-kinetics/std";
 import { resolveConnectorGmailAccess } from "../../actors/connector-email-evaluation";
 import { readEmailMailboxAccount } from "../../data/email-mailbox";
 import { listEmailReviewProjections } from "../../data/email-review";
@@ -18,28 +18,28 @@ import {
   dispatchRfcMessageId,
 } from "../../mail-inbox/reply-target";
 import { extractMailbox } from "../../mail/gmail-adapter";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import { GMAIL_MAILBOX } from "../../mail/gmail-mail-adapter";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   controlMutationScope,
   parseMutationBoundary,
   replayControlMutation,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import {
   mailControlAuthority,
-} from "@purin-labs/area-inbox-contract/server/control-authority";
+} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 
 export type MailPersonReplyRoute = Readonly<{
   kind: "mailPersonReply";

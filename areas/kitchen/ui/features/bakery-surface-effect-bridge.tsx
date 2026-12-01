@@ -1,4 +1,4 @@
-import { bakeryBrowserInstanceId } from "@purin-labs/area-kitchen-contract/ui/features/bakery-browser-context";
+import { bakeryBrowserInstanceId } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-browser-context";
 import React from "react";
 import {
   parseBakerySurfaceEffect,
@@ -8,27 +8,27 @@ import {
   type BakerySurfaceEffectV1,
   type BakerySurfaceReceiptV1,
   type PageCommandEffectV1,
-} from "@purin-labs/bakery-model/bakery-surface";
-import { runPageCommand } from "@purin-labs/ui/features/surface-observation";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import { runPageCommand } from "@kiji-kinetics/ui/features/surface-observation";
 import {
   bakerySurfaceForOrganisation,
   notifySurfaceListeners,
   deliverBakerySurfaceEffect,
   subscribeBakerySurface,
   type MountedBakerySurface,
-} from "@purin-labs/area-kitchen-contract/ui/features/bakery-surface-registry";
+} from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
 import {
   subscribeSurfaceEffects,
   surfaceSignalsLive,
-} from "@purin-labs/ui/features/surface-effect-signals";
-import type { Variant } from "@purin-labs/type-utils";
-import { errorMessage, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/ui/features/surface-effect-signals";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import {
   ControlApiError,
   controlRead,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 
 type BakerySurfaceEffectBridgeProps = Readonly<{
   organisationId: string;

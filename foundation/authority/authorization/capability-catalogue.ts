@@ -1,7 +1,7 @@
 import type {
   CapabilityDefinition,
   CapabilityProviderDependency,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 export const CAPABILITY_KEYS = {
   airtableApiRead: "airtable.api.read",
@@ -587,7 +587,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceCatalogUpdateDescription]: {
     label: "Update a product description",
     description:
-      "Apply one approved reviewed description to an exact Purin Checkout product.",
+      "Apply one approved reviewed description to an exact Kiji Checkout product.",
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",

@@ -9,12 +9,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const whatsappRpcMocks = vi.hoisted(createWhatsAppRpcMocks);
 
 vi.mock(
-  "@purin-labs/area-inbox/server/actors/connector-whatsapp-rpc",
+  "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp-rpc",
   connectorWhatsAppRpcMockFactory,
 );
 
 import { ConnectorDO } from "../src/actors/connector";
-import { parseConnectorId } from "@purin-labs/kernel/ids";
+import { parseConnectorId } from "@kiji-kinetics/kernel/ids";
 import { activateConnectorFixture } from "./fixtures/connector-activation";
 import {
   createWhatsAppWorld,
@@ -98,7 +98,7 @@ async function connectorWhatsAppRpcMockFactory(
 ): Promise<object> {
   const actual =
     await importOriginal<
-      typeof import("@purin-labs/area-inbox/server/actors/connector-whatsapp-rpc")
+      typeof import("@kiji-kinetics/area-inbox/server/actors/connector-whatsapp-rpc")
     >();
   return {
     ...actual,

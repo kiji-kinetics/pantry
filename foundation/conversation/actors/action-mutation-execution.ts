@@ -1,19 +1,19 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { definePort } from "@purin-labs/kernel/port";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { parseOrganisationPlacementFenceToken } from "@purin-labs/tenancy/data/organisation-placement";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { parseOrganisationPlacementFenceToken } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   parseOrganisationId,
   parseControlSessionId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import {
   assertNever,
   hasExactKeys,
   isRecord,
   isNonNegativeInteger,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   authorizeSessionTurnExecution,
   parseSessionTurnExecution,
@@ -24,12 +24,15 @@ import {
   authorizeOrganisationControl,
   resolveControlSessionById,
   type ActiveControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type CapturedActionPlacement = Readonly<{
   organisationId: OrganisationId;

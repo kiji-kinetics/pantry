@@ -2,7 +2,7 @@ import type { SessionToolContext } from "../../agent-tools/context";
 import {
   listOrganisationMembers,
   parseControlRole,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import { requireSessionExecution } from "../session-execution-admission";
 
 /**

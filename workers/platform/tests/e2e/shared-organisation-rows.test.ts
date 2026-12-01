@@ -1,23 +1,23 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   bootstrapOrganisation,
   upsertUser,
   type User,
-} from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   archiveOrganisation,
   deleteArchivedOrganisation,
   renameOrganisation,
   restoreOrganisation,
   type ArchiveOrganisationMutation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import {
   commerceClient,
   commerceHeaders,
@@ -407,8 +407,13 @@ function checkoutConfiguration() {
       jurisdictionPolicyId: "tax_japan",
     },
     paymentPolicy: {
-      kind: "external_provider",
-      paymentProviderBindingId: "payment_binding_primary_online",
+      kind: "method_routes",
+      routes: [
+        {
+          method: "card",
+          paymentProviderBindingId: "payment_binding_primary_online",
+        },
+      ],
     },
     afterSalePolicy: {
       cancellationPolicyId: "cancellation_standard",

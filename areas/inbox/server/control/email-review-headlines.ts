@@ -3,24 +3,24 @@ import {
   EMAIL_REPLY_SUBJECT_MAX,
   type EmailReplyHeadline,
   type MailInboxMessage,
-} from "@purin-labs/control-api";
-import type { RequestAuthority } from "@purin-labs/contracts";
+} from "@kiji-kinetics/control-api";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { resolveConnectorGmailAccess } from "../actors/connector-email-evaluation";
 import type { EmailReviewProjection } from "../data/email-review";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
+} from "@kiji-kinetics/kernel/ids";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { mailControlAuthority } from "@purin-labs/area-inbox-contract/server/control-authority";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control/worker/authorization";
+import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The most threads that one read of the queue names. Each costs a Gmail

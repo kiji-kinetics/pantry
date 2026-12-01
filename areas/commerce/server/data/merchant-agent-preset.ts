@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   MERCHANT_AGENT_DISPLAY_NAME,
   MERCHANT_AGENT_INSTRUCTIONS,
@@ -9,18 +9,18 @@ import {
   type MerchantAgentSkillName,
 } from "./merchant-agent-skills";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   merchantAgentAgentId,
   merchantAgentSuffix,
-} from "@purin-labs/agent/data/merchant-agent-ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/agent/data/merchant-agent-ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   applyAgentOperation,
   readAgentOperations,
   type AgentOperationsError,
-} from "@purin-labs/agent/data/agent-operations";
-import type { AgentSkillRef } from "@purin-labs/control-api";
+} from "@kiji-kinetics/agent/data/agent-operations";
+import type { AgentSkillRef } from "@kiji-kinetics/control-api";
 /**
  * The capability Sous Chef requests and must be granted to read commerce records.
  * Reports and entity context share it, so one grant covers both read tools.

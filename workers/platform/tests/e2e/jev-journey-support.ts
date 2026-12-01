@@ -9,24 +9,24 @@ import { expect } from "vitest";
 import {
   parseJevFeaturesView,
   type JevFeaturesView,
-} from "@purin-labs/control-api/portal/jev-features";
-import { encodeBase64Url, isRecord } from "@purin-labs/std";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { typeSafeMonth } from "@purin-labs/agent/typesafe/usage-store";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/control-api/portal/jev-features";
+import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { typeSafeMonth } from "@kiji-kinetics/agent/typesafe/usage-store";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import {
   bootstrapOrganisation,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
-import { storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { GMAIL_FULL_MAILBOX_SCOPES } from "@purin-labs/connections/mail/gmail-authorization";
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
+import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { GMAIL_FULL_MAILBOX_SCOPES } from "@kiji-kinetics/connections/mail/gmail-authorization";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { requireVaultHandle } from "../test-ids";
 import { commerceClient } from "./commerce-support";
 import { network } from "./network";

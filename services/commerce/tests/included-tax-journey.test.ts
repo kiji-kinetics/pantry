@@ -7,7 +7,7 @@
 import {
   type CommerceBuyerSessionV4,
   type CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import {

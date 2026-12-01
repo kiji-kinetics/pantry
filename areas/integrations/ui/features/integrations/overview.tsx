@@ -1,13 +1,13 @@
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import { ChevronRight, Plus, Search } from "lucide-react";
-import type { CustomConnectorSummary } from "@purin-labs/control-api/portal/custom-connectors";
+import type { CustomConnectorSummary } from "@kiji-kinetics/control-api/portal/custom-connectors";
 import {
   ProviderTile,
   StatusChip,
   type ProviderTileName,
   type StatusChipStatus,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import "./catalog.css";
 
 type CustomConnectorCatalogState =

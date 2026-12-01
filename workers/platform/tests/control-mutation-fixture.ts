@@ -1,9 +1,9 @@
-import type { User } from "@purin-labs/tenancy/data/control-plane";
+import type { User } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   newControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import type { OrganisationBootstrapMutation } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { OrganisationBootstrapMutation } from "@kiji-kinetics/tenancy/data/control-plane";
 
 export function organisationBootstrapMutation(
   owner: User,

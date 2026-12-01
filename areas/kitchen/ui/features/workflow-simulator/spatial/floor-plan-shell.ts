@@ -1,8 +1,8 @@
-import { splitWallByWindows } from "@purin-labs/production-simulation/floor/architecture";
+import { splitWallByWindows } from "@kiji-kinetics/production-simulation/floor/architecture";
 import * as THREE from "three";
-import { BAKERY_FLOOR_PLANS, type BakeryFloorPlanId } from "@purin-labs/production-simulation/floor/bakery-room";
+import { BAKERY_FLOOR_PLANS, type BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { type FloorPlanWorkspace } from "../floor-plan-workspace";
-import type { ApplianceId } from "@purin-labs/production-simulation/floor/appliance-catalogue";
+import type { ApplianceId } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import {
   getStoreInteriorDesign,
   type StoreInteriorDesign,
@@ -456,18 +456,16 @@ export function createFloorPlanShell(
   }
 
   // 7b. Exterior street-front sidewalk apron, granite curb, welcome mat & planters
-  if (spec.id !== "reference") {
-    root.add(
-      buildExteriorStorefrontThreshold(
-        spec,
-        textures,
-        plinthMat,
-        brassMat,
-        wainscotMat,
-        ceramicMat,
-      ),
-    );
-  }
+  root.add(
+    buildExteriorStorefrontThreshold(
+      spec,
+      textures,
+      plinthMat,
+      brassMat,
+      wainscotMat,
+      ceramicMat,
+    ),
+  );
 
   // 8. Overhead lighting fixtures & stainless canopy ventilation hood
   const overhead = buildOverheadLightingAndHood(

@@ -1,20 +1,20 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { readOrganisationIdField } from "@purin-labs/contracts/boundary";
-import { listIntegrationAccounts } from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { readOrganisationIdField } from "@kiji-kinetics/contracts/boundary";
+import { listIntegrationAccounts } from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
   readJsonObject,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   fieldErrorResponse,
   isAuthorizedOrganisationAdminRequest,
   isLocalDebugRequest,
   jsonBodyErrorResponse,
-} from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleListIntegrationAccounts(
   request: Request,

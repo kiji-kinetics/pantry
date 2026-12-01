@@ -11,7 +11,7 @@ import type {
   CommercePluginFieldValuesV1,
   CommercePluginSettingValueV1,
   CommercePluginSettingsV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   BUILT_IN_PLUGIN_IDS,
   type CheckoutPluginRun,
@@ -19,9 +19,9 @@ import {
   type PluginFunction,
   type PluginLimits,
   type PluginState,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import { parseValidationOutput } from "@purin-labs/commerce-contracts/records/plugin-outputs";
+import { parseValidationOutput } from "@kiji-kinetics/commerce-contracts/records/plugin-outputs";
 
 import { sha256 } from "../commerce-authority/checkout-shared.ts";
 import type { CommerceDatabase } from "../database.ts";

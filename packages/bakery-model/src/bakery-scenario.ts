@@ -1,6 +1,6 @@
-import type { CustomCommerceEntity } from "@purin-labs/commerce-contracts";
+import type { CustomCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import { fields, parseSettings, type Settings } from "./bakery.ts";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 const parsed: unique symbol = Symbol("validated scenario copy");
 

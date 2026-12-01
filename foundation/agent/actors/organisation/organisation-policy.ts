@@ -1,13 +1,13 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   isOrganisationPolicyPlacementActive,
   parseOrganisationPolicySnapshot,
-} from "@purin-labs/authority/policy-snapshot";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy-snapshot";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   publishCaseContextDiscoveryPolicy,
   repinCaseContextDiscoveryPolicy,
@@ -33,29 +33,29 @@ import {
   identifier,
   integerIn,
 } from "../../case-context-discovery/policy";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import { isRecord, sha256Hex } from "@purin-labs/std";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type {
   OrganisationActivatePolicyInput,
   OrganisationPolicyActivation,
   OrganisationPolicyActivationError,
   OrganisationPolicyHead,
   OrganisationPolicyHeadRow,
-} from "@purin-labs/authority/actors/organisation/policy-types";
-import type { Env } from "@purin-labs/kernel/env";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/actors/organisation/policy-types";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
 import type {
   OperationalCaseContextDiscoveryRequest,
   OperationalCaseContextDiscoverySourceRequest,
 } from "../../case-context-discovery/operational-evaluation";
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   organisationPlacementConflict,
   readOrganisationMetaRow,
   validateActionOrganisation,
-} from "@purin-labs/tenancy/actors/organisation/organisation-record";
-import type { OrganisationStateError } from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
+import type { OrganisationStateError } from "@kiji-kinetics/tenancy/actors/organisation/types";
 
 /**
  * Policy activation, credentials, TypeSafe and Case context discovery for the Organisation.

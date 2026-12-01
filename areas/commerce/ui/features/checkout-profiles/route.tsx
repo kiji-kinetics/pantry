@@ -1,9 +1,12 @@
 import React from "react";
 import { Link } from "react-router";
-import { PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
+import {
+  PageSkeleton,
+  RecoverableError,
+} from "@kiji-kinetics/ui/page-components";
 
-import type { CheckoutProfileMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/checkout-profiles/transport";
-import type { CheckoutProfileSummary } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
+import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
+import type { CheckoutProfileSummary } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
 import {
   confirmReview,
   handleCreateSubmit,
@@ -29,8 +32,10 @@ import { ProfileList } from "./profile-list";
 import { ProfileLifecycle } from "./profile-lifecycle";
 import { ProfileState } from "./profile-state";
 import { ReviewPanel } from "./review-panel";
+import { SiteOriginsSection } from "./site-origins";
 import "./styles.css";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
 export function CheckoutProfilesRoute(props: {
   readonly organisationId: string;
@@ -78,7 +83,7 @@ export function CheckoutProfilesRoute(props: {
         <h2>Set up how customers buy</h2>
         <p>
           Connect your commerce system to configure customer details, payment,
-          pickup, and shipping. Purin support helps activate your storefront and
+          pickup, and shipping. Kiji support helps activate your storefront and
           installs the starting checkout settings for you to review.
         </p>
         {props.integrationsPath == null ? null : (
@@ -96,7 +101,8 @@ export function CheckoutProfilesRoute(props: {
   const selected = selectedProfile(state);
   const activeStorefronts = activeStorefrontIds(state.collection, selected);
   const editorDraft = state.draft;
-  const readiness = profileReadiness(editorDraft);
+  const paymentBindings = state.collection.paymentBindings;
+  const readiness = profileReadiness(editorDraft, paymentBindings);
   const review = activeReview(state);
   const busy = busyAction(state);
   const settingsOpen = settingsProfileId === selected.profile.checkoutProfileId;
@@ -156,6 +162,7 @@ export function CheckoutProfilesRoute(props: {
 
         <BuyingExperience
           configuration={editorDraft.configuration}
+          paymentBindings={paymentBindings}
           isDraft={selected.profile.lifecycle.state === "draft"}
           unsaved={unsaved}
         />
@@ -165,6 +172,7 @@ export function CheckoutProfilesRoute(props: {
             profile={selected}
             draft={editorDraft}
             readiness={readiness}
+            paymentBindings={paymentBindings}
             canManage={props.canManage}
             busy={busy}
             dispatch={controller.context.dispatch}
@@ -173,6 +181,7 @@ export function CheckoutProfilesRoute(props: {
               controller.context,
               selected,
               editorDraft,
+              paymentBindings,
             )}
           />
         </div>
@@ -191,12 +200,19 @@ export function CheckoutProfilesRoute(props: {
         {review === null ? null : (
           <ReviewPanel
             review={review}
+            paymentBindings={paymentBindings}
             busy={busy !== null}
             onClose={closeReview.bind(null, controller.context.dispatch)}
             onConfirm={confirmReview.bind(null, controller.context, review)}
           />
         )}
       </div>
+      {props.canManage && state.collection.storefrontIds.length > 0 ? (
+        <SiteOriginsSection
+          organisationId={props.organisationId}
+          storefrontIds={state.collection.storefrontIds}
+        />
+      ) : null}
       <ProfileList
         collection={state.collection}
         selectedProfileId={selected.profile.checkoutProfileId}
@@ -211,6 +227,7 @@ export function CheckoutProfilesRoute(props: {
           controller.context,
           selected,
           state.createForm,
+          paymentBindings,
         )}
       />
     </section>
@@ -239,6 +256,7 @@ function submitCreate(
   context: CheckoutProfilesCommandContext,
   profile: CheckoutProfileSummary,
   form: Variant<import("./model").CheckoutProfilesState, "ready">["createForm"],
+  paymentBindings: readonly CheckoutPaymentBinding[],
   event: React.FormEvent<HTMLFormElement>,
 ): Promise<void> {
   if (!isPublishedProfileSummary(profile)) {
@@ -251,6 +269,7 @@ function submitCreate(
       source: profile,
       checkoutProfileId: form.checkoutProfileId,
       name: form.name,
+      paymentBindings,
     },
     event,
   );
@@ -260,11 +279,16 @@ function submitSave(
   context: CheckoutProfilesCommandContext,
   profile: CheckoutProfileSummary,
   draft: import("./model").ProfileDraft,
+  paymentBindings: readonly CheckoutPaymentBinding[],
   event: React.FormEvent<HTMLFormElement>,
 ): Promise<void> {
   if (!isDraftProfileSummary(profile)) {
     event.preventDefault();
     return Promise.resolve();
   }
-  return handleSaveSubmit(context, { source: profile, draft }, event);
+  return handleSaveSubmit(
+    context,
+    { source: profile, draft, paymentBindings },
+    event,
+  );
 }

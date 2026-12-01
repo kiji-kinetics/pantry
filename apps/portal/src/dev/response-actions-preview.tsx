@@ -3,7 +3,7 @@ import {
   ResponseActions,
   type ResponseActionResult,
   type ResponseRating,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 
 type Request =
   | { readonly kind: "idle" }

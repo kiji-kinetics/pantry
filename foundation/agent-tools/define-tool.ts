@@ -1,13 +1,13 @@
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import type { AuthorizedHarnessToolResult } from "@purin-labs/contracts";
+import type { AuthorizedHarnessToolResult } from "@kiji-kinetics/contracts";
 import type { CatalogExecutionContext } from "./catalog/execute";
 import type {
   HarnessCapabilityName,
   HarnessToolDefinition,
 } from "./catalog/types";
-import { holdsTextLimits } from "@purin-labs/contract-schema";
-import { isRecord } from "@purin-labs/std";
+import { holdsTextLimits } from "@kiji-kinetics/contract-schema";
+import { isRecord } from "@kiji-kinetics/std";
 import type { PreparedEffect } from "./tool-effect";
 
 /**

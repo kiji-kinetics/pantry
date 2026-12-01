@@ -368,7 +368,7 @@ async function checkLiveOvenPhysics(path) {
     const pack = JSON.parse(artifact.content.slice(0, newline));
     if (pack.kind !== "recording-pack") continue;
     const { readRecordingPack } =
-      await import("/@id/@purin-labs/production-simulation");
+      await import("/@id/@kiji-kinetics/production-simulation");
     const decoded = readRecordingPack(artifact.content);
     if (!decoded.ok) throw new Error("Invalid recording pack");
     for (const record of decoded.value.records) {
@@ -433,7 +433,7 @@ async function checkLiveRecordingBoundaries(evidence) {
     await fetch(`${evidence}/live-observations.json`)
   ).json();
   const { readPhysicsView } =
-    await import("/@id/@purin-labs/production-simulation");
+    await import("/@id/@kiji-kinetics/production-simulation");
   const { parsePersistentCell } = await import(
     sourceUrl("packages/bakery-model/src/bakery-physics.ts")
   );
@@ -937,7 +937,7 @@ function ovenPassedCoolingBlock() {
 }
 
 async function compareOvenDownloads(paths) {
-  const { canonicalJson } = await import("/@id/@purin-labs/std");
+  const { canonicalJson } = await import("/@id/@kiji-kinetics/std");
   const baseline = await (
     await fetch(`${paths.evidence}/baseline.json`)
   ).json();
@@ -1136,7 +1136,7 @@ async function checkOvenPhysicsSample({ path, task, endpoint }) {
     const header = JSON.parse(artifact.content.slice(0, newline));
     if (header.kind !== "recording-pack") continue;
     const { readRecordingPack } =
-      await import("/@id/@purin-labs/production-simulation");
+      await import("/@id/@kiji-kinetics/production-simulation");
     const decoded = readRecordingPack(artifact.content);
     if (!decoded.ok) throw new Error("Invalid recording pack");
     for (const item of decoded.value.records) {
@@ -1326,7 +1326,7 @@ async function cellInspectionTargets(path) {
     const pack = JSON.parse(artifact.content.slice(0, newline));
     if (pack.kind !== "recording-pack") continue;
     const { readRecordingPack } =
-      await import("/@id/@purin-labs/production-simulation");
+      await import("/@id/@kiji-kinetics/production-simulation");
     const decoded = readRecordingPack(artifact.content);
     if (!decoded.ok) throw new Error("Invalid recording pack");
     for (const record of decoded.value.records) {
@@ -1580,7 +1580,7 @@ async function checkIndexedRecordingAccess(paths) {
       break;
     }
   const { readRecordingPack } =
-    await import("/@id/@purin-labs/production-simulation");
+    await import("/@id/@kiji-kinetics/production-simulation");
   const decoded = readRecordingPack(content.content);
   if (!decoded.ok) throw new Error("The fixture pack cannot be decoded.");
   const header = {
@@ -1692,7 +1692,7 @@ async function exerciseFinancierOperator(page) {
   });
   if ((await confirm.count()) > 0 && (await confirm.isEnabled()))
     throw new Error("An uncertain save permits another submission.");
-  await shared.getByRole("button", { name: /^Check saved run / }).click();
+  await shared.getByRole("button", { name: "Check the saved run", exact: true }).click();
   await shared
     .getByRole("status")
     .filter({ hasText: "verified by exact readback" })

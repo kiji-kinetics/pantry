@@ -113,6 +113,8 @@ struct Report {
     carrier_at: Option<CarrierAt>,
     reason: Option<String>,
     observed_seconds: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    receipt_digest: Option<String>,
 }
 
 impl Report {
@@ -127,6 +129,7 @@ impl Report {
             carrier_at: None,
             reason: Some(reason.to_string()),
             observed_seconds: None,
+            receipt_digest: None,
         }
     }
 
@@ -553,6 +556,7 @@ impl Cobots {
                 carrier_at,
                 reason,
                 observed_seconds,
+                receipt_digest,
                 sequence,
                 clock_ms,
             } => {
@@ -573,6 +577,7 @@ impl Cobots {
                     carrier_at,
                     reason: reason.map(|text| reason_code(&text)),
                     observed_seconds: observed_seconds.map(|value| value.max(0.)),
+                    receipt_digest: receipt_digest.map(|text| short_text(&text)),
                 };
                 self.task_report(&task_id, &source_key, report);
             }

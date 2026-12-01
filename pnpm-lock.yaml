@@ -67,115 +67,115 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@purin-labs/area-brain':
+      '@kiji-kinetics/area-brain':
         specifier: workspace:*
         version: link:../../areas/brain
-      '@purin-labs/area-brain-contract':
+      '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../../areas/brain/contract
-      '@purin-labs/area-cafe':
+      '@kiji-kinetics/area-cafe':
         specifier: workspace:*
         version: link:../../areas/cafe
-      '@purin-labs/area-cafe-contract':
+      '@kiji-kinetics/area-cafe-contract':
         specifier: workspace:*
         version: link:../../areas/cafe/contract
-      '@purin-labs/area-commerce':
+      '@kiji-kinetics/area-commerce':
         specifier: workspace:*
         version: link:../../areas/commerce
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../areas/commerce/contract
-      '@purin-labs/area-devices':
+      '@kiji-kinetics/area-devices':
         specifier: workspace:*
         version: link:../../areas/devices
-      '@purin-labs/area-integrations':
+      '@kiji-kinetics/area-integrations':
         specifier: workspace:*
         version: link:../../areas/integrations
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../../areas/integrations/contract
-      '@purin-labs/area-kitchen':
+      '@kiji-kinetics/area-kitchen':
         specifier: workspace:*
         version: link:../../areas/kitchen
-      '@purin-labs/area-organisation':
+      '@kiji-kinetics/area-organisation':
         specifier: workspace:*
         version: link:../../areas/organisation
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../../areas/organisation/contract
-      '@purin-labs/bakery-model':
+      '@kiji-kinetics/bakery-model':
         specifier: workspace:*
         version: link:../../packages/bakery-model
-      '@purin-labs/bakery-workflow':
+      '@kiji-kinetics/bakery-workflow':
         specifier: workspace:*
         version: link:../../packages/bakery-workflow
-      '@purin-labs/cafe-control-api':
+      '@kiji-kinetics/cafe-control-api':
         specifier: workspace:*
         version: link:../../packages/cafe-control-api
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/costs-sheet-crdt':
+      '@kiji-kinetics/costs-sheet-crdt':
         specifier: workspace:*
         version: link:../../packages/costs-sheet-crdt
-      '@purin-labs/inbox-control-api':
+      '@kiji-kinetics/inbox-control-api':
         specifier: workspace:*
         version: link:../../packages/inbox-control-api
-      '@purin-labs/kitchen-control-api':
+      '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
-      '@purin-labs/mail-reply-crdt':
+      '@kiji-kinetics/mail-reply-crdt':
         specifier: workspace:*
         version: link:../../packages/mail-reply-crdt
-      '@purin-labs/menu-board-crdt':
+      '@kiji-kinetics/menu-board-crdt':
         specifier: workspace:*
         version: link:../../packages/menu-board-crdt
-      '@purin-labs/menu-draft-crdt':
+      '@kiji-kinetics/menu-draft-crdt':
         specifier: workspace:*
         version: link:../../packages/menu-draft-crdt
-      '@purin-labs/product-description-crdt':
+      '@kiji-kinetics/product-description-crdt':
         specifier: workspace:*
         version: link:../../packages/product-description-crdt
-      '@purin-labs/production-plan-crdt':
+      '@kiji-kinetics/production-plan-crdt':
         specifier: workspace:*
         version: link:../../packages/production-plan-crdt
-      '@purin-labs/production-simulation':
+      '@kiji-kinetics/production-simulation':
         specifier: workspace:*
         version: link:../../packages/production-simulation
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/surface-portal':
+      '@kiji-kinetics/surface-portal':
         specifier: workspace:*
         version: link:../../surfaces/portal
-      '@purin-labs/surface-voice':
+      '@kiji-kinetics/surface-voice':
         specifier: workspace:*
         version: link:../../surfaces/voice
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
-      '@purin-labs/workflow-canvas-crdt':
+      '@kiji-kinetics/workflow-canvas-crdt':
         specifier: workspace:*
         version: link:../../packages/workflow-canvas-crdt
       '@radix-ui/react-dropdown-menu':
@@ -224,13 +224,16 @@ importers:
 
   apps/storefront:
     dependencies:
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/checkout':
+        specifier: workspace:*
+        version: link:../../packages/checkout
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
       qrcode-generator:
@@ -261,55 +264,55 @@ importers:
 
   areas/brain:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/area-brain-contract':
+      '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:contract
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../inbox/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       lucide-react:
@@ -334,37 +337,37 @@ importers:
 
   areas/brain/contract:
     dependencies:
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../../foundation/agent
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../../foundation/authority
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../../packages/commerce-client
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../../packages/commerce-control-api
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../../foundation/ui
       react:
@@ -386,82 +389,82 @@ importers:
 
   areas/cafe:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-cafe-contract':
+      '@kiji-kinetics/area-cafe-contract':
         specifier: workspace:*
         version: link:contract
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../commerce/contract
-      '@purin-labs/area-devices-contract':
+      '@kiji-kinetics/area-devices-contract':
         specifier: workspace:*
         version: link:../devices/contract
-      '@purin-labs/area-kitchen-contract':
+      '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../kitchen/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/cafe-control-api':
+      '@kiji-kinetics/cafe-control-api':
         specifier: workspace:*
         version: link:../../packages/cafe-control-api
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/menu-board-crdt':
+      '@kiji-kinetics/menu-board-crdt':
         specifier: workspace:*
         version: link:../../packages/menu-board-crdt
-      '@purin-labs/menu-draft-crdt':
+      '@kiji-kinetics/menu-draft-crdt':
         specifier: workspace:*
         version: link:../../packages/menu-draft-crdt
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/tool-handlers':
+      '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       lucide-react:
@@ -501,49 +504,49 @@ importers:
 
   areas/cafe/contract:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../../foundation/agent-tools
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../commerce/contract
-      '@purin-labs/area-kitchen-contract':
+      '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../../kitchen/contract
-      '@purin-labs/cafe-control-api':
+      '@kiji-kinetics/cafe-control-api':
         specifier: workspace:*
         version: link:../../../packages/cafe-control-api
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../../packages/commerce-client
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../../foundation/connections
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
-      '@purin-labs/menu-board-crdt':
+      '@kiji-kinetics/menu-board-crdt':
         specifier: workspace:*
         version: link:../../../packages/menu-board-crdt
-      '@purin-labs/menu-draft-crdt':
+      '@kiji-kinetics/menu-draft-crdt':
         specifier: workspace:*
         version: link:../../../packages/menu-draft-crdt
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../../packages/type-utils
     devDependencies:
@@ -556,94 +559,94 @@ importers:
 
   areas/commerce:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-cafe-contract':
+      '@kiji-kinetics/area-cafe-contract':
         specifier: workspace:*
         version: link:../cafe/contract
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:contract
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../inbox/contract
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../integrations/contract
-      '@purin-labs/area-kitchen-contract':
+      '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../kitchen/contract
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../organisation/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@purin-labs/commerce-query-sqlite':
+      '@kiji-kinetics/commerce-query-sqlite':
         specifier: workspace:*
         version: link:../../packages/commerce-query-sqlite
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/kitchen-control-api':
+      '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
-      '@purin-labs/product-description-crdt':
+      '@kiji-kinetics/product-description-crdt':
         specifier: workspace:*
         version: link:../../packages/product-description-crdt
-      '@purin-labs/production-plan-crdt':
+      '@kiji-kinetics/production-plan-crdt':
         specifier: workspace:*
         version: link:../../packages/production-plan-crdt
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/tool-handlers':
+      '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       lucide-react:
@@ -680,52 +683,52 @@ importers:
 
   areas/commerce/contract:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../../foundation/agent-tools
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../../foundation/authority
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../../packages/commerce-contracts
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../../packages/commerce-control-api
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../../foundation/connections
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../../foundation/ui
     devDependencies:
@@ -738,55 +741,55 @@ importers:
 
   areas/devices:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-cafe-contract':
+      '@kiji-kinetics/area-cafe-contract':
         specifier: workspace:*
         version: link:../cafe/contract
-      '@purin-labs/area-devices-contract':
+      '@kiji-kinetics/area-devices-contract':
         specifier: workspace:*
         version: link:contract
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../inbox/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/cafe-control-api':
+      '@kiji-kinetics/cafe-control-api':
         specifier: workspace:*
         version: link:../../packages/cafe-control-api
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/tool-handlers':
+      '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       react:
@@ -808,13 +811,13 @@ importers:
 
   areas/devices/contract:
     dependencies:
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../../foundation/tenancy
     devDependencies:
@@ -827,88 +830,88 @@ importers:
 
   areas/inbox:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-brain-contract':
+      '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../brain/contract
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../commerce/contract
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:contract
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../integrations/contract
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../organisation/contract
-      '@purin-labs/async-control':
+      '@kiji-kinetics/async-control':
         specifier: workspace:*
         version: link:../../packages/async-control
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/email-draft-crdt':
+      '@kiji-kinetics/email-draft-crdt':
         specifier: workspace:*
         version: link:../../packages/email-draft-crdt
-      '@purin-labs/inbox-control-api':
+      '@kiji-kinetics/inbox-control-api':
         specifier: workspace:*
         version: link:../../packages/inbox-control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/mail-reply-crdt':
+      '@kiji-kinetics/mail-reply-crdt':
         specifier: workspace:*
         version: link:../../packages/mail-reply-crdt
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/tool-handlers':
+      '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       '@radix-ui/react-dropdown-menu':
@@ -936,46 +939,46 @@ importers:
 
   areas/inbox/contract:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../../foundation/agent
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../../integrations/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../../foundation/authority
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../../foundation/connections
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../../foundation/ui
       react:
@@ -1000,70 +1003,70 @@ importers:
       '@earendil-works/pi-mcp':
         specifier: 1.6.0
         version: 1.6.0
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../commerce/contract
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../inbox/contract
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:contract
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../organisation/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/tool-handlers':
+      '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       lucide-react:
@@ -1091,49 +1094,49 @@ importers:
 
   areas/integrations/contract:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../../foundation/agent
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../commerce/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../../foundation/authority
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../../foundation/connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../../foundation/ui
       lucide-react:
@@ -1161,100 +1164,100 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../commerce/contract
-      '@purin-labs/area-devices-contract':
+      '@kiji-kinetics/area-devices-contract':
         specifier: workspace:*
         version: link:../devices/contract
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../inbox/contract
-      '@purin-labs/area-kitchen-contract':
+      '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:contract
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../organisation/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/bakery-model':
+      '@kiji-kinetics/bakery-model':
         specifier: workspace:*
         version: link:../../packages/bakery-model
-      '@purin-labs/bakery-workflow':
+      '@kiji-kinetics/bakery-workflow':
         specifier: workspace:*
         version: link:../../packages/bakery-workflow
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/costs-sheet-crdt':
+      '@kiji-kinetics/costs-sheet-crdt':
         specifier: workspace:*
         version: link:../../packages/costs-sheet-crdt
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/kitchen-control-api':
+      '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
-      '@purin-labs/production-plan-crdt':
+      '@kiji-kinetics/production-plan-crdt':
         specifier: workspace:*
         version: link:../../packages/production-plan-crdt
-      '@purin-labs/production-simulation':
+      '@kiji-kinetics/production-simulation':
         specifier: workspace:*
         version: link:../../packages/production-simulation
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/tool-handlers':
+      '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
-      '@purin-labs/workflow-canvas-crdt':
+      '@kiji-kinetics/workflow-canvas-crdt':
         specifier: workspace:*
         version: link:../../packages/workflow-canvas-crdt
       '@radix-ui/react-dropdown-menu':
@@ -1297,52 +1300,52 @@ importers:
 
   areas/kitchen/contract:
     dependencies:
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../../foundation/agent-tools
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../commerce/contract
-      '@purin-labs/bakery-model':
+      '@kiji-kinetics/bakery-model':
         specifier: workspace:*
         version: link:../../../packages/bakery-model
-      '@purin-labs/bakery-workflow':
+      '@kiji-kinetics/bakery-workflow':
         specifier: workspace:*
         version: link:../../../packages/bakery-workflow
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../../packages/commerce-contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@purin-labs/costs-sheet-crdt':
+      '@kiji-kinetics/costs-sheet-crdt':
         specifier: workspace:*
         version: link:../../../packages/costs-sheet-crdt
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
-      '@purin-labs/kitchen-control-api':
+      '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../../packages/kitchen-control-api
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../../packages/type-utils
-      '@purin-labs/workflow-canvas-crdt':
+      '@kiji-kinetics/workflow-canvas-crdt':
         specifier: workspace:*
         version: link:../../../packages/workflow-canvas-crdt
       react:
@@ -1361,85 +1364,85 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-brain-contract':
+      '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../brain/contract
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../commerce/contract
-      '@purin-labs/area-devices-contract':
+      '@kiji-kinetics/area-devices-contract':
         specifier: workspace:*
         version: link:../devices/contract
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../inbox/contract
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../integrations/contract
-      '@purin-labs/area-kitchen-contract':
+      '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../kitchen/contract
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/kitchen-control-api':
+      '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/tool-handlers':
+      '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       lucide-react:
@@ -1467,43 +1470,43 @@ importers:
 
   areas/organisation/contract:
     dependencies:
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../../foundation/agent
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../commerce/contract
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../../integrations/contract
-      '@purin-labs/area-kitchen-contract':
+      '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../../kitchen/contract
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../../packages/commerce-control-api
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../../foundation/connections
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../../foundation/tenancy
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../../foundation/ui
       lucide-react:
@@ -1525,22 +1528,22 @@ importers:
 
   foundation/actor-runtime:
     dependencies:
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -1571,43 +1574,43 @@ importers:
       '@earendil-works/pi-schema':
         specifier: 1.6.0
         version: 1.6.0
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../actor-runtime
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../agent-tools
-      '@purin-labs/async-control':
+      '@kiji-kinetics/async-control':
         specifier: workspace:*
         version: link:../../packages/async-control
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../authority
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
       typebox:
@@ -1626,22 +1629,22 @@ importers:
       '@earendil-works/pi-codemode':
         specifier: 1.6.0
         version: 1.6.0
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../authority
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
       typebox:
@@ -1657,28 +1660,28 @@ importers:
 
   foundation/authority:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../actor-runtime
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../connections
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -1691,22 +1694,22 @@ importers:
 
   foundation/connections:
     dependencies:
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -1719,31 +1722,31 @@ importers:
 
   foundation/control:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../actor-runtime
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../authority
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../connections
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -1756,37 +1759,37 @@ importers:
 
   foundation/conversation:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../agent
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../authority
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../connections
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -1799,7 +1802,7 @@ importers:
 
   foundation/kernel:
     dependencies:
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
     devDependencies:
@@ -1812,19 +1815,19 @@ importers:
 
   foundation/tenancy:
     dependencies:
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -1837,43 +1840,43 @@ importers:
 
   foundation/tool-handlers:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../agent-tools
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../authority
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../connections
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -1889,24 +1892,54 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
       '@radix-ui/react-dropdown-menu':
         specifier: ^2.1.24
         version: 2.1.24(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@visx/axis':
+        specifier: 4.0.0
+        version: 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/curve':
+        specifier: 4.0.0
+        version: 4.0.0
+      '@visx/gradient':
+        specifier: 4.0.0
+        version: 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/grid':
+        specifier: 4.0.0
+        version: 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/group':
+        specifier: 4.0.0
+        version: 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/hierarchy':
+        specifier: 4.0.0
+        version: 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/responsive':
+        specifier: 4.0.0
+        version: 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/scale':
+        specifier: 4.0.0
+        version: 4.0.0
+      '@visx/shape':
+        specifier: 4.0.0
+        version: 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/threshold':
+        specifier: 4.0.0
+        version: 4.0.0(@types/react@19.2.17)(react@19.2.7)
       lucide-react:
         specifier: ^0.542.0
         version: 0.542.0(react@19.2.7)
@@ -1950,25 +1983,25 @@ importers:
 
   packages/bakery-model:
     dependencies:
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../commerce-contracts
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../control-api
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
-      '@purin-labs/workflow-canvas-crdt':
+      '@kiji-kinetics/workflow-canvas-crdt':
         specifier: workspace:*
         version: link:../workflow-canvas-crdt
       typebox:
@@ -1981,19 +2014,19 @@ importers:
 
   packages/bakery-workflow:
     dependencies:
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../contract-schema
-      '@purin-labs/production-simulation':
+      '@kiji-kinetics/production-simulation':
         specifier: workspace:*
         version: link:../production-simulation
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
-      '@purin-labs/workflow-canvas-crdt':
+      '@kiji-kinetics/workflow-canvas-crdt':
         specifier: workspace:*
         version: link:../workflow-canvas-crdt
       typebox:
@@ -2006,13 +2039,13 @@ importers:
 
   packages/cafe-control-api:
     dependencies:
-      '@purin-labs/menu-board-crdt':
+      '@kiji-kinetics/menu-board-crdt':
         specifier: workspace:*
         version: link:../menu-board-crdt
-      '@purin-labs/menu-draft-crdt':
+      '@kiji-kinetics/menu-draft-crdt':
         specifier: workspace:*
         version: link:../menu-draft-crdt
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
     devDependencies:
@@ -2020,42 +2053,72 @@ importers:
         specifier: 0.18.0-ts7.1.0-dev.20260929
         version: 0.18.0-ts7.1.0-dev.20260929
 
-  packages/collaboration:
-    dependencies:
-      '@purin-labs/actor-runtime':
+  packages/checkout:
+    devDependencies:
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
-        version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+        version: link:../commerce-client
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
-        version: link:../../foundation/agent
-      '@purin-labs/async-control':
-        specifier: workspace:*
-        version: link:../async-control
-      '@purin-labs/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@purin-labs/control':
-        specifier: workspace:*
-        version: link:../../foundation/control
-      '@purin-labs/control-api':
-        specifier: workspace:*
-        version: link:../control-api
-      '@purin-labs/conversation':
-        specifier: workspace:*
-        version: link:../../foundation/conversation
-      '@purin-labs/kernel':
-        specifier: workspace:*
-        version: link:../../foundation/kernel
-      '@purin-labs/std':
+        version: link:../commerce-contracts
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/tenancy':
-        specifier: workspace:*
-        version: link:../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
-      '@purin-labs/ui':
+      '@types/react':
+        specifier: ^19.1.12
+        version: 19.2.17
+      react:
+        specifier: ^19.1.1
+        version: 19.2.7
+      tsrs:
+        specifier: 0.18.0-ts7.1.0-dev.20260929
+        version: 0.18.0-ts7.1.0-dev.20260929
+      vite:
+        specifier: ^8.0.16
+        version: 8.0.16(@types/node@25.9.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: ^4.1.0
+        version: 4.1.9(@opentelemetry/api@1.9.1)(@types/node@25.9.3)(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))(vite@8.0.16(@types/node@25.9.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/collaboration:
+    dependencies:
+      '@kiji-kinetics/actor-runtime':
+        specifier: workspace:*
+        version: link:../../foundation/actor-runtime
+      '@kiji-kinetics/agent':
+        specifier: workspace:*
+        version: link:../../foundation/agent
+      '@kiji-kinetics/async-control':
+        specifier: workspace:*
+        version: link:../async-control
+      '@kiji-kinetics/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@kiji-kinetics/control':
+        specifier: workspace:*
+        version: link:../../foundation/control
+      '@kiji-kinetics/control-api':
+        specifier: workspace:*
+        version: link:../control-api
+      '@kiji-kinetics/conversation':
+        specifier: workspace:*
+        version: link:../../foundation/conversation
+      '@kiji-kinetics/kernel':
+        specifier: workspace:*
+        version: link:../../foundation/kernel
+      '@kiji-kinetics/std':
+        specifier: workspace:*
+        version: link:../std
+      '@kiji-kinetics/tenancy':
+        specifier: workspace:*
+        version: link:../../foundation/tenancy
+      '@kiji-kinetics/type-utils':
+        specifier: workspace:*
+        version: link:../type-utils
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       lucide-react:
@@ -2083,16 +2146,16 @@ importers:
 
   packages/commerce-client:
     dependencies:
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../commerce-contracts
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../contract-schema
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
     devDependencies:
@@ -2102,13 +2165,13 @@ importers:
 
   packages/commerce-contracts:
     dependencies:
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../contract-schema
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
       typebox:
@@ -2121,28 +2184,28 @@ importers:
 
   packages/commerce-control-api:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../commerce-contracts
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../control-api
-      '@purin-labs/product-description-crdt':
+      '@kiji-kinetics/product-description-crdt':
         specifier: workspace:*
         version: link:../product-description-crdt
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
     devDependencies:
@@ -2152,20 +2215,20 @@ importers:
 
   packages/commerce-query-sqlite:
     dependencies:
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../commerce-contracts
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../contract-schema
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
     devDependencies:
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../commerce-client
       tsrs:
@@ -2177,7 +2240,7 @@ importers:
 
   packages/contract-schema:
     dependencies:
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       typebox:
@@ -2190,16 +2253,16 @@ importers:
 
   packages/contracts:
     dependencies:
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../contract-schema
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
       typebox:
@@ -2215,16 +2278,16 @@ importers:
 
   packages/control-api:
     dependencies:
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
       typebox:
@@ -2237,10 +2300,10 @@ importers:
 
   packages/costs-sheet-crdt:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       yjs:
@@ -2253,10 +2316,10 @@ importers:
 
   packages/email-draft-crdt:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       yjs:
@@ -2272,13 +2335,13 @@ importers:
 
   packages/inbox-control-api:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/mail-reply-crdt':
+      '@kiji-kinetics/mail-reply-crdt':
         specifier: workspace:*
         version: link:../mail-reply-crdt
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
     devDependencies:
@@ -2288,13 +2351,13 @@ importers:
 
   packages/kitchen-control-api:
     dependencies:
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../commerce-contracts
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../contract-schema
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       typebox:
@@ -2307,10 +2370,10 @@ importers:
 
   packages/mail-reply-crdt:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       yjs:
@@ -2323,13 +2386,13 @@ importers:
 
   packages/menu-board-crdt:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/menu-draft-crdt':
+      '@kiji-kinetics/menu-draft-crdt':
         specifier: workspace:*
         version: link:../menu-draft-crdt
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       yjs:
@@ -2342,10 +2405,10 @@ importers:
 
   packages/menu-draft-crdt:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       yjs:
@@ -2361,10 +2424,10 @@ importers:
 
   packages/product-description-crdt:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       yjs:
@@ -2380,10 +2443,10 @@ importers:
 
   packages/production-plan-crdt:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       yjs:
@@ -2396,22 +2459,22 @@ importers:
 
   packages/production-simulation:
     dependencies:
-      '@purin-labs/bakery-model':
+      '@kiji-kinetics/bakery-model':
         specifier: workspace:*
         version: link:../bakery-model
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../commerce-contracts
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../control-api
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
       fflate:
@@ -2442,10 +2505,10 @@ importers:
 
   packages/workflow-canvas-crdt:
     dependencies:
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../collaboration
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
       yjs:
@@ -2458,13 +2521,13 @@ importers:
 
   scripts/punter:
     dependencies:
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -2477,22 +2540,25 @@ importers:
 
   services/commerce:
     dependencies:
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/checkout':
+        specifier: workspace:*
+        version: link:../../packages/checkout
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/commerce-query-sqlite':
+      '@kiji-kinetics/commerce-query-sqlite':
         specifier: workspace:*
         version: link:../../packages/commerce-query-sqlite
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
       quickjs-wasi:
@@ -2517,16 +2583,16 @@ importers:
 
   surfaces/email:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../../areas/inbox/contract
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
     devDependencies:
@@ -2542,118 +2608,118 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-brain':
+      '@kiji-kinetics/area-brain':
         specifier: workspace:*
         version: link:../../areas/brain
-      '@purin-labs/area-brain-contract':
+      '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../../areas/brain/contract
-      '@purin-labs/area-cafe':
+      '@kiji-kinetics/area-cafe':
         specifier: workspace:*
         version: link:../../areas/cafe
-      '@purin-labs/area-cafe-contract':
+      '@kiji-kinetics/area-cafe-contract':
         specifier: workspace:*
         version: link:../../areas/cafe/contract
-      '@purin-labs/area-commerce':
+      '@kiji-kinetics/area-commerce':
         specifier: workspace:*
         version: link:../../areas/commerce
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../areas/commerce/contract
-      '@purin-labs/area-devices':
+      '@kiji-kinetics/area-devices':
         specifier: workspace:*
         version: link:../../areas/devices
-      '@purin-labs/area-inbox':
+      '@kiji-kinetics/area-inbox':
         specifier: workspace:*
         version: link:../../areas/inbox
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../../areas/inbox/contract
-      '@purin-labs/area-integrations':
+      '@kiji-kinetics/area-integrations':
         specifier: workspace:*
         version: link:../../areas/integrations
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../../areas/integrations/contract
-      '@purin-labs/area-kitchen':
+      '@kiji-kinetics/area-kitchen':
         specifier: workspace:*
         version: link:../../areas/kitchen
-      '@purin-labs/area-kitchen-contract':
+      '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../../areas/kitchen/contract
-      '@purin-labs/area-organisation':
+      '@kiji-kinetics/area-organisation':
         specifier: workspace:*
         version: link:../../areas/organisation
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../../areas/organisation/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/bakery-model':
+      '@kiji-kinetics/bakery-model':
         specifier: workspace:*
         version: link:../../packages/bakery-model
-      '@purin-labs/cafe-control-api':
+      '@kiji-kinetics/cafe-control-api':
         specifier: workspace:*
         version: link:../../packages/cafe-control-api
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/production-simulation':
+      '@kiji-kinetics/production-simulation':
         specifier: workspace:*
         version: link:../../packages/production-simulation
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/surface-slack':
+      '@kiji-kinetics/surface-slack':
         specifier: workspace:*
         version: link:../slack
-      '@purin-labs/surface-voice':
+      '@kiji-kinetics/surface-voice':
         specifier: workspace:*
         version: link:../voice
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       '@radix-ui/react-dropdown-menu':
@@ -2693,79 +2759,79 @@ importers:
 
   surfaces/slack:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-brain-contract':
+      '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../../areas/brain/contract
-      '@purin-labs/area-commerce':
+      '@kiji-kinetics/area-commerce':
         specifier: workspace:*
         version: link:../../areas/commerce
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../areas/commerce/contract
-      '@purin-labs/area-devices':
+      '@kiji-kinetics/area-devices':
         specifier: workspace:*
         version: link:../../areas/devices
-      '@purin-labs/area-inbox':
+      '@kiji-kinetics/area-inbox':
         specifier: workspace:*
         version: link:../../areas/inbox
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../../areas/inbox/contract
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../../areas/integrations/contract
-      '@purin-labs/area-kitchen-contract':
+      '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../../areas/kitchen/contract
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../../areas/organisation/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/kitchen-control-api':
+      '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/tool-handlers':
+      '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -2778,43 +2844,43 @@ importers:
 
   surfaces/voice:
     dependencies:
-      '@purin-labs/area-cafe-contract':
+      '@kiji-kinetics/area-cafe-contract':
         specifier: workspace:*
         version: link:../../areas/cafe/contract
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../areas/commerce/contract
-      '@purin-labs/area-devices':
+      '@kiji-kinetics/area-devices':
         specifier: workspace:*
         version: link:../../areas/devices
-      '@purin-labs/area-devices-contract':
+      '@kiji-kinetics/area-devices-contract':
         specifier: workspace:*
         version: link:../../areas/devices/contract
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../../areas/organisation/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
       lucide-react:
@@ -2848,64 +2914,64 @@ importers:
 
   surfaces/webhooks:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../areas/commerce/contract
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../../areas/inbox/contract
-      '@purin-labs/area-integrations':
+      '@kiji-kinetics/area-integrations':
         specifier: workspace:*
         version: link:../../areas/integrations
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../../areas/integrations/contract
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/surface-email':
+      '@kiji-kinetics/surface-email':
         specifier: workspace:*
         version: link:../email
-      '@purin-labs/surface-slack':
+      '@kiji-kinetics/surface-slack':
         specifier: workspace:*
         version: link:../slack
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
     devDependencies:
@@ -2918,22 +2984,22 @@ importers:
 
   surfaces/whatsapp:
     dependencies:
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../../areas/inbox/contract
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
     devDependencies:
@@ -2970,175 +3036,175 @@ importers:
       '@earendil-works/pi-schema':
         specifier: 1.6.0
         version: 1.6.0
-      '@purin-labs/actor-runtime':
+      '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
-      '@purin-labs/agent':
+      '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
-      '@purin-labs/agent-tools':
+      '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
-      '@purin-labs/area-brain':
+      '@kiji-kinetics/area-brain':
         specifier: workspace:*
         version: link:../../areas/brain
-      '@purin-labs/area-brain-contract':
+      '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../../areas/brain/contract
-      '@purin-labs/area-cafe':
+      '@kiji-kinetics/area-cafe':
         specifier: workspace:*
         version: link:../../areas/cafe
-      '@purin-labs/area-cafe-contract':
+      '@kiji-kinetics/area-cafe-contract':
         specifier: workspace:*
         version: link:../../areas/cafe/contract
-      '@purin-labs/area-commerce':
+      '@kiji-kinetics/area-commerce':
         specifier: workspace:*
         version: link:../../areas/commerce
-      '@purin-labs/area-commerce-contract':
+      '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../areas/commerce/contract
-      '@purin-labs/area-devices':
+      '@kiji-kinetics/area-devices':
         specifier: workspace:*
         version: link:../../areas/devices
-      '@purin-labs/area-devices-contract':
+      '@kiji-kinetics/area-devices-contract':
         specifier: workspace:*
         version: link:../../areas/devices/contract
-      '@purin-labs/area-inbox':
+      '@kiji-kinetics/area-inbox':
         specifier: workspace:*
         version: link:../../areas/inbox
-      '@purin-labs/area-inbox-contract':
+      '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../../areas/inbox/contract
-      '@purin-labs/area-integrations':
+      '@kiji-kinetics/area-integrations':
         specifier: workspace:*
         version: link:../../areas/integrations
-      '@purin-labs/area-integrations-contract':
+      '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../../areas/integrations/contract
-      '@purin-labs/area-kitchen':
+      '@kiji-kinetics/area-kitchen':
         specifier: workspace:*
         version: link:../../areas/kitchen
-      '@purin-labs/area-kitchen-contract':
+      '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../../areas/kitchen/contract
-      '@purin-labs/area-organisation':
+      '@kiji-kinetics/area-organisation':
         specifier: workspace:*
         version: link:../../areas/organisation
-      '@purin-labs/area-organisation-contract':
+      '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../../areas/organisation/contract
-      '@purin-labs/async-control':
+      '@kiji-kinetics/async-control':
         specifier: workspace:*
         version: link:../../packages/async-control
-      '@purin-labs/authority':
+      '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@purin-labs/bakery-model':
+      '@kiji-kinetics/bakery-model':
         specifier: workspace:*
         version: link:../../packages/bakery-model
-      '@purin-labs/bakery-workflow':
+      '@kiji-kinetics/bakery-workflow':
         specifier: workspace:*
         version: link:../../packages/bakery-workflow
-      '@purin-labs/cafe-control-api':
+      '@kiji-kinetics/cafe-control-api':
         specifier: workspace:*
         version: link:../../packages/cafe-control-api
-      '@purin-labs/collaboration':
+      '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
-      '@purin-labs/commerce-client':
+      '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client
-      '@purin-labs/commerce-contracts':
+      '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../../packages/commerce-contracts
-      '@purin-labs/commerce-control-api':
+      '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@purin-labs/commerce-query-sqlite':
+      '@kiji-kinetics/commerce-query-sqlite':
         specifier: workspace:*
         version: link:../../packages/commerce-query-sqlite
-      '@purin-labs/connections':
+      '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@purin-labs/contract-schema':
+      '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
-      '@purin-labs/contracts':
+      '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@purin-labs/control':
+      '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
-      '@purin-labs/control-api':
+      '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@purin-labs/conversation':
+      '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation
-      '@purin-labs/costs-sheet-crdt':
+      '@kiji-kinetics/costs-sheet-crdt':
         specifier: workspace:*
         version: link:../../packages/costs-sheet-crdt
-      '@purin-labs/email-draft-crdt':
+      '@kiji-kinetics/email-draft-crdt':
         specifier: workspace:*
         version: link:../../packages/email-draft-crdt
-      '@purin-labs/kernel':
+      '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
-      '@purin-labs/kitchen-control-api':
+      '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
-      '@purin-labs/mail-reply-crdt':
+      '@kiji-kinetics/mail-reply-crdt':
         specifier: workspace:*
         version: link:../../packages/mail-reply-crdt
-      '@purin-labs/menu-board-crdt':
+      '@kiji-kinetics/menu-board-crdt':
         specifier: workspace:*
         version: link:../../packages/menu-board-crdt
-      '@purin-labs/menu-draft-crdt':
+      '@kiji-kinetics/menu-draft-crdt':
         specifier: workspace:*
         version: link:../../packages/menu-draft-crdt
-      '@purin-labs/product-description-crdt':
+      '@kiji-kinetics/product-description-crdt':
         specifier: workspace:*
         version: link:../../packages/product-description-crdt
-      '@purin-labs/production-plan-crdt':
+      '@kiji-kinetics/production-plan-crdt':
         specifier: workspace:*
         version: link:../../packages/production-plan-crdt
-      '@purin-labs/production-simulation':
+      '@kiji-kinetics/production-simulation':
         specifier: workspace:*
         version: link:../../packages/production-simulation
-      '@purin-labs/std':
+      '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
-      '@purin-labs/surface-email':
+      '@kiji-kinetics/surface-email':
         specifier: workspace:*
         version: link:../../surfaces/email
-      '@purin-labs/surface-portal':
+      '@kiji-kinetics/surface-portal':
         specifier: workspace:*
         version: link:../../surfaces/portal
-      '@purin-labs/surface-slack':
+      '@kiji-kinetics/surface-slack':
         specifier: workspace:*
         version: link:../../surfaces/slack
-      '@purin-labs/surface-voice':
+      '@kiji-kinetics/surface-voice':
         specifier: workspace:*
         version: link:../../surfaces/voice
-      '@purin-labs/surface-webhooks':
+      '@kiji-kinetics/surface-webhooks':
         specifier: workspace:*
         version: link:../../surfaces/webhooks
-      '@purin-labs/surface-whatsapp':
+      '@kiji-kinetics/surface-whatsapp':
         specifier: workspace:*
         version: link:../../surfaces/whatsapp
-      '@purin-labs/tenancy':
+      '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../foundation/tenancy
-      '@purin-labs/tool-handlers':
+      '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
-      '@purin-labs/type-utils':
+      '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      '@purin-labs/ui':
+      '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
-      '@purin-labs/workflow-canvas-crdt':
+      '@kiji-kinetics/workflow-canvas-crdt':
         specifier: workspace:*
         version: link:../../packages/workflow-canvas-crdt
       typebox:
@@ -5360,6 +5426,9 @@ packages:
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
+  '@types/d3-array@3.0.3':
+    resolution: {integrity: sha512-Reoy+pKnvsksN0lQUlcH6dOGjRZ/3WRwXR//m+/8lt1BXeI4xyaUZoqULNjyXXRuh0Mj4LNpkCvhUpQlY3X5xQ==}
+
   '@types/d3-array@3.2.2':
     resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
 
@@ -5372,11 +5441,17 @@ packages:
   '@types/d3-chord@3.0.6':
     resolution: {integrity: sha512-LFYWWd8nwfwEmTZG9PfQxd17HbNPksHBiJHaKuY1XeqscXacsS2tyoo6OdRsjf+NQYeB6XrNL3a25E3gH69lcg==}
 
+  '@types/d3-color@3.1.0':
+    resolution: {integrity: sha512-HKuicPHJuvPgCD+np6Se9MQvS6OCbJmOjGvylzMJRlDwUXjKTTXs6Pwgk79O09Vj/ho3u1ofXnhFOaEWWPrlwA==}
+
   '@types/d3-color@3.1.3':
     resolution: {integrity: sha512-iO90scth9WAbmgv7ogoq57O9YpKmFBbmoEoCHDB2xMBY0+/KVrqAaCDyCE16dUspeOvIxFFRI+0sEtqDqy2b4A==}
 
   '@types/d3-contour@3.0.6':
     resolution: {integrity: sha512-BjzLgXGnCWjUSYGfH1cpdo41/hgdWETu4YxpezoztawmqsvCeep+8QGfiY6YbDvfgHz/DkjeIkkZVJavB4a3rg==}
+
+  '@types/d3-delaunay@6.0.1':
+    resolution: {integrity: sha512-tLxQ2sfT0p6sxdG75c6f/ekqxjyYR0+LwPrsO1mbC9YDBzPJhs2HbJJRrn8Ez1DBoHRo2yx7YEATI+8V1nGMnQ==}
 
   '@types/d3-delaunay@6.0.4':
     resolution: {integrity: sha512-ZMaSKu4THYCU6sV64Lhg6qjf1orxBthaC161plr5KuPHo3CNm8DTHiLw/5Eq2b6TsNP0W0iJrUOFscY6Q450Hw==}
@@ -5399,14 +5474,26 @@ packages:
   '@types/d3-force@3.0.10':
     resolution: {integrity: sha512-ZYeSaCF3p73RdOKcjj+swRlZfnYpK1EbaDiYICEEp5Q6sUiqFaFQ9qgoshp5CzIyyb/yD09kD9o2zEltCexlgw==}
 
+  '@types/d3-format@3.0.1':
+    resolution: {integrity: sha512-5KY70ifCCzorkLuIkDe0Z9YTf9RR2CjBX1iaJG+rgM/cPP+sO+q9YdQ9WdhQcgPj1EQiJ2/0+yUkkziTG6Lubg==}
+
   '@types/d3-format@3.0.4':
     resolution: {integrity: sha512-fALi2aI6shfg7vM5KiR1wNJnZ7r6UuggVqtDA+xiEdPZQwy/trcQaHnwShLuLdta2rTymCNpxYTiMZX/e09F4g==}
+
+  '@types/d3-geo@3.1.0':
+    resolution: {integrity: sha512-856sckF0oP/diXtS4jNsiQw/UuK5fQG8l/a9VVLeSouf1/PPbBE1i1W852zVwKwYCBkFJJB7nCFTbk6UMEXBOQ==}
 
   '@types/d3-geo@3.1.1':
     resolution: {integrity: sha512-65Emv9fQiQQqphLlRkuQ5ypPsOmWPhtBGCMv61JDPEPMvsx+gzhGf74yw1a78xFKPj6zw4AgQICJoQv0vK9M2w==}
 
+  '@types/d3-hierarchy@1.1.11':
+    resolution: {integrity: sha512-lnQiU7jV+Gyk9oQYk0GGYccuexmQPTp08E0+4BidgFdiJivjEvf+esPSdZqCZ2C7UwTWejWpqetVaU8A+eX3FA==}
+
   '@types/d3-hierarchy@3.1.7':
     resolution: {integrity: sha512-tJFtNoYBtRtkNysX1Xq4sxtjK8YgoWUNpIiUee0/jHGRwqvzYxkq0hGVbbOGSz+JgFxxRu4K8nb3YpG3CMARtg==}
+
+  '@types/d3-interpolate@3.0.1':
+    resolution: {integrity: sha512-jx5leotSeac3jr0RePOH1KdR9rISG91QIE4Q2PYTu4OymLTZfA3SrnURSLzKH48HmXVUru50b8nje4E79oQSQw==}
 
   '@types/d3-interpolate@3.0.4':
     resolution: {integrity: sha512-mgLPETlrpVV1YRJIglr4Ez47g7Yxjl1lj7YKsiMCb27VJH9W8NVM6Bb9d8kkpG/uAQS5AmbA48q2IAolKKo1MA==}
@@ -5426,17 +5513,29 @@ packages:
   '@types/d3-scale-chromatic@3.1.0':
     resolution: {integrity: sha512-iWMJgwkK7yTRmWqRB5plb1kadXyQ5Sj8V/zYlFGMUBbIPKQScw+Dku9cAAMgJG+z5GYDoMjWGLVOvjghDEFnKQ==}
 
+  '@types/d3-scale@4.0.2':
+    resolution: {integrity: sha512-Yk4htunhPAwN0XGlIwArRomOjdoBFXC3+kCxK2Ubg7I9shQlVSJy/pG/Ht5ASN+gdMIalpk8TJ5xV74jFsetLA==}
+
   '@types/d3-scale@4.0.9':
     resolution: {integrity: sha512-dLmtwB8zkAeO/juAMfnV+sItKjlsw2lKdZVVy6LRr0cBmegxSABiLEpGVmSJJ8O08i4+sGR6qQtb6WtuwJdvVw==}
 
   '@types/d3-selection@3.0.11':
     resolution: {integrity: sha512-bhAXu23DJWsrI45xafYpkQ4NtcKMwWnAC/vKrd2l+nxMFuvOT3XMYTIj2opv8vq8AO5Yh7Qac/nSeP/3zjTK0w==}
 
+  '@types/d3-shape@3.1.7':
+    resolution: {integrity: sha512-VLvUQ33C+3J+8p+Daf+nYSOsjB4GXp19/S/aGo60m9h1v6XaxjiT82lKVWJCfzhtuZ3yD7i/TPeC/fuKLLOSmg==}
+
   '@types/d3-shape@3.1.8':
     resolution: {integrity: sha512-lae0iWfcDeR7qt7rA88BNiqdvPS5pFVPpo5OfjElwNaT2yyekbM0C9vK+yqBqEmHr6lDkRnYNoTBYlAgJa7a4w==}
 
+  '@types/d3-time-format@2.1.0':
+    resolution: {integrity: sha512-/myT3I7EwlukNOX2xVdMzb8FRgNzRMpsZddwst9Ld/VFe6LyJyRp0s32l/V9XoUzk+Gqu56F/oGk6507+8BxrA==}
+
   '@types/d3-time-format@4.0.3':
     resolution: {integrity: sha512-5xg9rC+wWL8kdDj153qZcsJ0FWiFt0J5RB6LYUNZjwSnesfblqrI/bJ1wBdJ8OQfncgbJG5+2F+qfqnqyzYxyg==}
+
+  '@types/d3-time@3.0.0':
+    resolution: {integrity: sha512-sZLCdHvBUcNby1cB6Fd3ZBrABbjz3v1Vm90nysCQ6Vt7vd6e/h9Lt7SiJUoEX0l4Dzc7P5llKyhqSi1ycSf1Hg==}
 
   '@types/d3-time@3.0.4':
     resolution: {integrity: sha512-yuzZug1nkAAaBlBBikKZTgzCeA+k1uy4ZFwWANOfKw5z5LRhV0gNA7gNkKm7HoK+HRN0wX3EkxGk0fpbWhmB7g==}
@@ -5563,6 +5662,108 @@ packages:
 
   '@upsetjs/venn.js@2.0.0':
     resolution: {integrity: sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw==}
+
+  '@visx/axis@4.0.0':
+    resolution: {integrity: sha512-cSPNO9Aic2UX49AmIeJJ9TQrrAkvUHpHOGqimUAXhbg07VI3HoHDKcXZdrjvQz+g0LhubrUkjj8Gwju2WZ3dtg==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/clip-path@4.0.0':
+    resolution: {integrity: sha512-xc8HWuuff3WJeOF/rPxcDFOalh1kMzebt/UvmCYC1RMZAMCN/nlhuSj+r7kz6OCdjRVq5NHm/D8S+2Ju+/eFmQ==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/curve@4.0.0':
+    resolution: {integrity: sha512-bXrOSd2BzVCxR7kBE7gPTSU4plxzYN75w7erdHYabwn3vzP+xFk1o0gg3NOHEPJzt5tXqf0Ecm5YqHACOnipTA==}
+
+  '@visx/gradient@4.0.0':
+    resolution: {integrity: sha512-AycKA/9Hhx9BXOdWACqYKGU+Dkq/gWzgaDAK/MkVDjXME+3Sl8oE6mn/ZO54gi6wg9qNHhWLnp8XKPJSp4/pzA==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/grid@4.0.0':
+    resolution: {integrity: sha512-BUnznqYo8jyn3zXRWZiF0zwg1VQl6w5kYqZ+XMY+cPXtAHZZbwGXBChMpPefH5Lj1+P1b4Pf3QihKG8zjL9PCw==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/group@4.0.0':
+    resolution: {integrity: sha512-HGAq8BCqn5x0t94CJOLJeKtWss9LFpF3HY69HbuO1PlR+B9c4aVT9xbjfudmU8wGQZLT6JNt+PJvxbO2aJ+1aA==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/hierarchy@4.0.0':
+    resolution: {integrity: sha512-u6L3TjHazIP/XTOgmnsqWaRKGKYXU6WgjZHAIyxN8jV4kHII7sKvqD9fvjec6v0NpIPB3oHj4jz2C1KoiqquYg==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/point@4.0.0':
+    resolution: {integrity: sha512-hwJ9UlIjg3iV4iiJ3RN5SNTXama+zGaNe57sXSrSvPiqhkDXypsYBdDSlAnHmKbMzHP0zFmgB1UJciB/QUyigw==}
+
+  '@visx/responsive@4.0.0':
+    resolution: {integrity: sha512-MGPK8AeiBIhzz34o9TNJIyUDQIdWEj5mt+U/Je4qVRRXpXSMhor1IE7v71czAS5b90OrFxC9L3w27AV+szG25w==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/scale@4.0.0':
+    resolution: {integrity: sha512-Q3VaSLKlsrxxSl9CwS2D3Mvz4/4kIp/6NMKRY8Im0Au1hrQh2egU806p0+JwN0ccuGGDe03jyAxX4BSRAH8Plg==}
+
+  '@visx/shape@4.0.0':
+    resolution: {integrity: sha512-X0FP3OFjQhc5/6Vj2aY7cK2JwKYI0H0hQM7cdNRWy/ZMMlrh5KpEdqx0HVo0KoTeTlkUvO+kydMLnAuuCRFIFw==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/text@4.0.0':
+    resolution: {integrity: sha512-39f2goSaKy5Mqn89lRDGSJ1IMr49wplkbIFHsFI8cPnAPbguiJxYZ+ulizd7Vcsq2z/hytuGv3Lmk165zUiUYQ==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/threshold@4.0.0':
+    resolution: {integrity: sha512-C5xYc7LpqweTAWbzH0CNT+Adcji5Qr0wB9gqXKe+Ny+RlzXYG14ffEkAW37eFp+rVdC763gUAnnHvM2tdW0NXA==}
+    peerDependencies:
+      '@types/react': ^18.0.0 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@visx/vendor@4.0.0':
+    resolution: {integrity: sha512-LoBNzWjTXzBfu095BQxB14IwZQHHOLs8ZMzM6t2FL4ZGORaACgLcmXRRLhFo0VmRR8L7iNTM4HHc1j6yFvzsAA==}
 
   '@vitejs/plugin-vue@5.2.4':
     resolution: {integrity: sha512-7Yx/SXSOcQq5HiiV3orevHUFn+pmMB4cgbEkDYgnkUWb0WfeQ/wa2yFv6D5ICiCQOVpjA7vYDXrC7AGO8yjDHA==}
@@ -5730,6 +5931,12 @@ packages:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
     engines: {node: '>=12'}
 
+  balanced-match@0.4.2:
+    resolution: {integrity: sha512-STw03mQKnGUYtoNjmowo4F2cRmIIxYEGiMsjjwla/u5P1lxadj/05WkNaFjNiKTgJkj8KiXbgAiRTmcQRwQNtg==}
+
+  balanced-match@1.0.2:
+    resolution: {integrity: sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==}
+
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
@@ -5774,6 +5981,9 @@ packages:
 
   cjs-module-lexer@1.2.3:
     resolution: {integrity: sha512-0TNiGstbQmCFwt4akjjBg5pLRTSyj/PkWQ1ZoO2zntmg9yLqSRxwEa4iCfQLGjqhiqBfOJa7W/E8wfGrTDmlZQ==}
+
+  classnames@2.5.1:
+    resolution: {integrity: sha512-saHYOzhIQs6wy2sVxTM6bUDsQO4F50V9RQ22qBpEdCW+I+/Wmke2HOl6lS6dTpdxVhb88/I6+Hs+438c3lfUow==}
 
   cli-width@4.1.0:
     resolution: {integrity: sha512-ouuZd4/dm2Sw5Gmqy6bGyNNNe1qt9RpmxveLSO7KcgsTnU7RXfsw+/bukWGo1abgBiMAic068rclZsO4IWmmxQ==}
@@ -5842,6 +6052,10 @@ packages:
   d3-array@2.12.1:
     resolution: {integrity: sha512-B0ErZK/66mHtEsR1TkPEEkwdy+WDesimkM5gpZr5Dsg54BiTA5RXtYW5qTLIAcekaS9xfZrzBLF/OAkB3Qn1YQ==}
 
+  d3-array@3.2.1:
+    resolution: {integrity: sha512-gUY/qeHq/yNqqoCKNq4vtpFLdoCdvyNpWoC/KNjhGbhDuQpAM9sIQQKkXSNpXa9h5KySs/gzm7R88WkUutgwWQ==}
+    engines: {node: '>=12'}
+
   d3-array@3.2.4:
     resolution: {integrity: sha512-tdQAmyA18i4J7wprpYq8ClcxZy3SC31QMeByyCFyRt7BVHdREQZ5lpzoe5mFEYZUWe+oq8HBvk9JjpibyEV4Jg==}
     engines: {node: '>=12'}
@@ -5864,6 +6078,10 @@ packages:
 
   d3-contour@4.0.2:
     resolution: {integrity: sha512-4EzFTRIikzs47RGmdxbeUvLWtGedDUNkTcmzoeyg4sP/dvCexO47AaQL7VKy/gul85TOxw+IBgA8US2xwbToNA==}
+    engines: {node: '>=12'}
+
+  d3-delaunay@6.0.2:
+    resolution: {integrity: sha512-IMLNldruDQScrcfT+MWnazhHbDJhcRJyOEBAJfwQnHle1RPh6WDuLvxNArUju2VSMSUuKlY5BGHRJ2cYyoFLQQ==}
     engines: {node: '>=12'}
 
   d3-delaunay@6.0.4:
@@ -5895,13 +6113,24 @@ packages:
     resolution: {integrity: sha512-zxV/SsA+U4yte8051P4ECydjD/S+qeYtnaIyAs9tgHCqfguma/aAQDjo85A9Z6EKhBirHRJHXIgJUlffT4wdLg==}
     engines: {node: '>=12'}
 
+  d3-format@3.1.0:
+    resolution: {integrity: sha512-YyUI6AEuY/Wpt8KWLgZHsIU86atmikuoOmCfommt0LYHiQSPjvX2AcFc38PX0CBpr2RCyZhjex+NS/LPOv6YqA==}
+    engines: {node: '>=12'}
+
   d3-format@3.1.2:
     resolution: {integrity: sha512-AJDdYOdnyRDV5b6ArilzCPPwc1ejkHcoyFarqlPqT7zRYjhavcT3uSrqcMvsgh2CgoPbK3RCwyHaVyxYcP2Arg==}
+    engines: {node: '>=12'}
+
+  d3-geo@3.1.0:
+    resolution: {integrity: sha512-JEo5HxXDdDYXCaWdwLRt79y7giK8SbhZJbFWXqbRTolCHFI5jRqteLzCsq51NKbUoX0PjBVSohxrx+NoOUujYA==}
     engines: {node: '>=12'}
 
   d3-geo@3.1.1:
     resolution: {integrity: sha512-637ln3gXKXOwhalDzinUgY83KzNWZRKbYubaG+fGVuc/dxO64RRljtCTnf5ecMyE1RIdtqpkVcq0IbtU2S8j2Q==}
     engines: {node: '>=12'}
+
+  d3-hierarchy@1.1.9:
+    resolution: {integrity: sha512-j8tPxlqh1srJHAtxfvOUwKNYJkQuBFdM1+JAUfq6xqH5eAqf93L7oG1NVqDa4CpFZNvnNKtCYEUC8KY9yEn9lQ==}
 
   d3-hierarchy@3.1.2:
     resolution: {integrity: sha512-FX/9frcub54beBdugHjDCdikxThEqjnR93Qt7PvQTOHxyiNCAlvMrHhclk3cD5VeAaq9fxmfRp+CnWw9rEMBuA==}
@@ -6527,6 +6756,9 @@ packages:
     engines: {node: '>= 20'}
     hasBin: true
 
+  math-expression-evaluator@1.4.0:
+    resolution: {integrity: sha512-4vRUvPyxdO8cWULGTh9dZWL2tZK6LDBvj+OGHBER7poH9Qdt7kXEoj20wiz4lQUbUXQZFjPbe5mVDo9nutizCw==}
+
   mdast-util-to-hast@13.2.1:
     resolution: {integrity: sha512-cctsq2wp5vTsLIcaymblUriiTcZd0CwWtCbLvrOzYCDZoWyMNV8sZ7krj09FSnsiJi3WVsHLM4k6Dq/yaPyCXA==}
 
@@ -6824,6 +7056,12 @@ packages:
   react@19.2.7:
     resolution: {integrity: sha512-HNe9WslTbXmFK8o8cmwgAeJFSBvt1bPdHCVKtaaV+WlAN36mpT4hcRpwbf3fY56ar2oIXzsBpOAiIRHAdY0OlQ==}
     engines: {node: '>=0.10.0'}
+
+  reduce-css-calc@1.3.0:
+    resolution: {integrity: sha512-0dVfwYVOlf/LBA2ec4OwQ6p3X9mYxn/wOl2xTcLwjnPYrkgEfPx3VI4eGCH3rQLlPISG5v9I9bkZosKsNRTRKA==}
+
+  reduce-function-call@1.0.3:
+    resolution: {integrity: sha512-Hl/tuV2VDgWgCSEeWMLwxLZqX7OK59eU1guxXsRKTAyeYimivsKdtcV4fu3r710tpG5GmDKDhQ0HSZLExnNmyQ==}
 
   regex-recursion@6.0.2:
     resolution: {integrity: sha512-0YCaSCq2VRIebiaUviZNs0cBz1kg5kVS2UKUfNIx8YVs1cN3AV7NTctO5FOKBA+UT2BPJIWZauYHPqJODG50cg==}
@@ -9241,6 +9479,8 @@ snapshots:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
 
+  '@types/d3-array@3.0.3': {}
+
   '@types/d3-array@3.2.2': {}
 
   '@types/d3-axis@3.0.6':
@@ -9253,12 +9493,16 @@ snapshots:
 
   '@types/d3-chord@3.0.6': {}
 
+  '@types/d3-color@3.1.0': {}
+
   '@types/d3-color@3.1.3': {}
 
   '@types/d3-contour@3.0.6':
     dependencies:
       '@types/d3-array': 3.2.2
       '@types/geojson': 7946.0.16
+
+  '@types/d3-delaunay@6.0.1': {}
 
   '@types/d3-delaunay@6.0.4': {}
 
@@ -9278,13 +9522,25 @@ snapshots:
 
   '@types/d3-force@3.0.10': {}
 
+  '@types/d3-format@3.0.1': {}
+
   '@types/d3-format@3.0.4': {}
+
+  '@types/d3-geo@3.1.0':
+    dependencies:
+      '@types/geojson': 7946.0.16
 
   '@types/d3-geo@3.1.1':
     dependencies:
       '@types/geojson': 7946.0.16
 
+  '@types/d3-hierarchy@1.1.11': {}
+
   '@types/d3-hierarchy@3.1.7': {}
+
+  '@types/d3-interpolate@3.0.1':
+    dependencies:
+      '@types/d3-color': 3.1.3
 
   '@types/d3-interpolate@3.0.4':
     dependencies:
@@ -9300,17 +9556,29 @@ snapshots:
 
   '@types/d3-scale-chromatic@3.1.0': {}
 
+  '@types/d3-scale@4.0.2':
+    dependencies:
+      '@types/d3-time': 3.0.4
+
   '@types/d3-scale@4.0.9':
     dependencies:
       '@types/d3-time': 3.0.4
 
   '@types/d3-selection@3.0.11': {}
 
+  '@types/d3-shape@3.1.7':
+    dependencies:
+      '@types/d3-path': 3.1.1
+
   '@types/d3-shape@3.1.8':
     dependencies:
       '@types/d3-path': 3.1.1
 
+  '@types/d3-time-format@2.1.0': {}
+
   '@types/d3-time-format@4.0.3': {}
+
+  '@types/d3-time@3.0.0': {}
 
   '@types/d3-time@3.0.4': {}
 
@@ -9484,6 +9752,129 @@ snapshots:
     optionalDependencies:
       d3-selection: 3.0.0
       d3-transition: 3.0.1(d3-selection@3.0.0)
+
+  '@visx/axis@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      '@visx/group': 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/point': 4.0.0
+      '@visx/scale': 4.0.0
+      '@visx/shape': 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/text': 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      classnames: 2.5.1
+      react: 19.2.7
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/clip-path@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      react: 19.2.7
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/curve@4.0.0':
+    dependencies:
+      '@visx/vendor': 4.0.0
+
+  '@visx/gradient@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      react: 19.2.7
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/grid@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      '@visx/curve': 4.0.0
+      '@visx/group': 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/point': 4.0.0
+      '@visx/scale': 4.0.0
+      '@visx/shape': 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      classnames: 2.5.1
+      react: 19.2.7
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/group@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      classnames: 2.5.1
+      react: 19.2.7
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/hierarchy@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      '@types/d3-hierarchy': 1.1.11
+      '@visx/group': 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      classnames: 2.5.1
+      d3-hierarchy: 1.1.9
+      react: 19.2.7
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/point@4.0.0': {}
+
+  '@visx/responsive@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      react: 19.2.7
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/scale@4.0.0':
+    dependencies:
+      '@visx/vendor': 4.0.0
+
+  '@visx/shape@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      '@visx/curve': 4.0.0
+      '@visx/group': 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/scale': 4.0.0
+      '@visx/vendor': 4.0.0
+      classnames: 2.5.1
+      react: 19.2.7
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/text@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      classnames: 2.5.1
+      react: 19.2.7
+      reduce-css-calc: 1.3.0
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/threshold@4.0.0(@types/react@19.2.17)(react@19.2.7)':
+    dependencies:
+      '@visx/clip-path': 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      '@visx/shape': 4.0.0(@types/react@19.2.17)(react@19.2.7)
+      classnames: 2.5.1
+      react: 19.2.7
+    optionalDependencies:
+      '@types/react': 19.2.17
+
+  '@visx/vendor@4.0.0':
+    dependencies:
+      '@types/d3-array': 3.0.3
+      '@types/d3-color': 3.1.0
+      '@types/d3-delaunay': 6.0.1
+      '@types/d3-format': 3.0.1
+      '@types/d3-geo': 3.1.0
+      '@types/d3-interpolate': 3.0.1
+      '@types/d3-path': 3.1.1
+      '@types/d3-scale': 4.0.2
+      '@types/d3-shape': 3.1.7
+      '@types/d3-time': 3.0.0
+      '@types/d3-time-format': 2.1.0
+      d3-array: 3.2.1
+      d3-color: 3.1.0
+      d3-delaunay: 6.0.2
+      d3-format: 3.1.0
+      d3-geo: 3.1.0
+      d3-interpolate: 3.0.1
+      d3-path: 3.1.0
+      d3-scale: 4.0.2
+      d3-shape: 3.2.0
+      d3-time: 3.1.0
+      d3-time-format: 4.1.0
+      internmap: 2.0.3
 
   '@vitejs/plugin-vue@5.2.4(vite@5.4.21(@types/node@25.9.3)(lightningcss@1.32.0))(vue@3.5.41(typescript@5.9.3))':
     dependencies:
@@ -9688,6 +10079,10 @@ snapshots:
 
   assertion-error@2.0.1: {}
 
+  balanced-match@0.4.2: {}
+
+  balanced-match@1.0.2: {}
+
   balanced-match@4.0.4: {}
 
   base64-js@1.5.1: {}
@@ -9723,6 +10118,8 @@ snapshots:
   character-entities-legacy@3.0.0: {}
 
   cjs-module-lexer@1.2.3: {}
+
+  classnames@2.5.1: {}
 
   cli-width@4.1.0: {}
 
@@ -9782,6 +10179,10 @@ snapshots:
     dependencies:
       internmap: 1.0.1
 
+  d3-array@3.2.1:
+    dependencies:
+      internmap: 2.0.3
+
   d3-array@3.2.4:
     dependencies:
       internmap: 2.0.3
@@ -9805,6 +10206,10 @@ snapshots:
   d3-contour@4.0.2:
     dependencies:
       d3-array: 3.2.4
+
+  d3-delaunay@6.0.2:
+    dependencies:
+      delaunator: 5.1.0
 
   d3-delaunay@6.0.4:
     dependencies:
@@ -9835,11 +10240,19 @@ snapshots:
       d3-quadtree: 3.0.1
       d3-timer: 3.0.1
 
+  d3-format@3.1.0: {}
+
   d3-format@3.1.2: {}
+
+  d3-geo@3.1.0:
+    dependencies:
+      d3-array: 3.2.4
 
   d3-geo@3.1.1:
     dependencies:
       d3-array: 3.2.4
+
+  d3-hierarchy@1.1.9: {}
 
   d3-hierarchy@3.1.2: {}
 
@@ -10545,6 +10958,8 @@ snapshots:
 
   marked@16.4.2: {}
 
+  math-expression-evaluator@1.4.0: {}
+
   mdast-util-to-hast@13.2.1:
     dependencies:
       '@types/hast': 3.0.5
@@ -10892,6 +11307,16 @@ snapshots:
       '@types/react': 19.2.17
 
   react@19.2.7: {}
+
+  reduce-css-calc@1.3.0:
+    dependencies:
+      balanced-match: 0.4.2
+      math-expression-evaluator: 1.4.0
+      reduce-function-call: 1.0.3
+
+  reduce-function-call@1.0.3:
+    dependencies:
+      balanced-match: 1.0.2
 
   regex-recursion@6.0.2:
     dependencies:

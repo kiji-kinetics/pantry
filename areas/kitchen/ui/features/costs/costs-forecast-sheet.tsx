@@ -6,7 +6,7 @@ import type {
   ForecastDemandCurve,
   ForecastSupplierTerms,
   ForecastWeekColumn,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   FORECAST_CAPEX_MINOR_CELL_KEY,
   FORECAST_EXTRA_SHIFT_THRESHOLD_PCT_CELL_KEY,
@@ -14,9 +14,9 @@ import {
   FORECAST_OPENING_CASH_CELL_KEY,
   forecastReadonlySelectionKey,
   forecastWeekIndexCellKey,
-} from "@purin-labs/costs-sheet-crdt";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
-import { CrmTable, Select, type CrmColumn } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/costs-sheet-crdt";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { CrmTable, Select, type CrmColumn } from "@kiji-kinetics/ui/index";
 import { minorToMajorString } from "./costs-sheet-draft";
 import {
   handleCellBoxMouseDown,

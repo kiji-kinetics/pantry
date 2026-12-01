@@ -6,15 +6,15 @@ import {
   newProjectId,
   type ProjectId,
   type UserId,
-} from "@purin-labs/control-api";
-import { conversationCaseId } from "@purin-labs/conversation/chat/conversation-actor-identity";
-import { parseSessionId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/control-api";
+import { conversationCaseId } from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
 import {
   readConversation,
   saveConversation,
-} from "@purin-labs/conversation/chat/store";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { ensureCaseProject } from "@purin-labs/conversation/projects/case-project";
+} from "@kiji-kinetics/conversation/chat/store";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
 import { requireDefaultProjectId } from "../fixtures/default-project";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { requireCaseId } from "../test-ids";

@@ -1,6 +1,6 @@
-import { sha256Hex } from "@purin-labs/std";
-import type { CollaborationAgent } from "@purin-labs/collaboration";
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
+import { sha256Hex } from "@kiji-kinetics/std";
+import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import {
   EMAIL_DRAFT_SCHEMA,
   EmailDraftDoc,
@@ -11,7 +11,7 @@ import {
   type EmailDraftSnapshot,
   type EmailDraftStateVector,
   type EmailDraftUpdate,
-} from "@purin-labs/email-draft-crdt";
+} from "@kiji-kinetics/email-draft-crdt";
 import {
   encodeEmailDraftServerMessage,
   FRAME_LIMIT,
@@ -19,39 +19,42 @@ import {
   type EmailDraftClientMessage,
   type EmailDraftFailureCode,
   type EmailDraftRoomMetadata,
-} from "@purin-labs/email-draft-crdt/protocol";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, readJsonRecord } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/email-draft-crdt/protocol";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import {
+  controlError,
+  readJsonRecord,
+} from "@kiji-kinetics/control/worker/http";
 import {
   listOrganisationMembers,
   resolveUser,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   parseIntegrationAccountId,
   type CaseId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   CollaborationRoom,
   type CollaborationRoomBacking,
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
-import { resolveCollaborationSlackThread } from "@purin-labs/collaboration/worker/collaboration-slack-thread";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import { resolveCollaborationSlackThread } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
 import {
   addAgentEditReceiptTime,
   oldestAnsweringReceiptAt,
-} from "@purin-labs/collaboration/worker/agent-edit-receipts";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, hasExactKeys, isRecord } from "@purin-labs/std";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/collaboration/worker/agent-edit-receipts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 
 const EMAIL_DRAFT_ID = "active";
 

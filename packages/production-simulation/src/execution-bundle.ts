@@ -5,7 +5,7 @@ import {
   isPositiveInteger,
   isRecord,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { parseSha256Hex, type Sha256Hex } from "./identity.ts";
 import {
   resumeSupport,
@@ -14,7 +14,7 @@ import {
   type ResumeSupport,
 } from "./physics.ts";
 import { err, ok, type Result } from "./result.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * An execution bundle: the engine and adapter build, and the controller

@@ -1,35 +1,35 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   FileContextProvider,
   ProviderFileRevision,
   RequestAuthority,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import type {
   CanonicalFileReference,
   FileReadToolResult,
   FileSearchToolResult,
-} from "@purin-labs/agent-tools/catalog/types";
-import { encodeContextVisibility } from "@purin-labs/authority/authorization/access-grants/visibility";
+} from "@kiji-kinetics/agent-tools/catalog/types";
+import { encodeContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/visibility";
 import type {
   AccessGrantTarget,
   ContextVisibility,
-} from "@purin-labs/authority/authorization/access-grants/types";
-import { readAccessGrant } from "@purin-labs/authority/data/access-grants";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { readAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   type CaseId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   decideContextAdmission,
   createCurrentSourceFlowLabel,
   joinFlowLabels,
   FlowLabel,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import { createContextProjectionReader } from "../projection";
 import {
   FILE_SOURCE_MAX_BYTES,
@@ -45,7 +45,11 @@ import { ProviderFileProjectionSourceReader } from "./provider-source";
 import type { FileProviderCredentialStore } from "../../provider-workflows/file-context-credential";
 import { normalizeFileText, segmentFileText } from "./projection";
 import { ACTIVE_FILE_GRANT_VISIBILITY_SQL } from "./authority-sql";
-import { isPositiveInteger, sha256Hex, canonicalJson } from "@purin-labs/std";
+import {
+  isPositiveInteger,
+  sha256Hex,
+  canonicalJson,
+} from "@kiji-kinetics/std";
 
 const FILE_SEARCH_QUERY_MAX_CHARS = 256;
 const FILE_SEARCH_MAX_RESULTS = 20;
@@ -735,4 +739,4 @@ function sameProviderRevisionForProvider(
 function questionMark(): string {
   return "?";
 }
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";

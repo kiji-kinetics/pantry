@@ -1,30 +1,30 @@
 import {
   sessionTurnExecution,
   type SessionTurnExecution,
-} from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/conversation/chat/turn-access";
 import { fixtureDatabase } from "./organisation-database";
-import { parsePersistedHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
+import { parsePersistedHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import { env, exports } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   requireActiveOrganisationActor,
   resolveActiveConnectorActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { ConnectorDO } from "../../src/actors/connector";
 import {
   deferWhatsAppNotice,
   latestWhatsAppProposal,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
-import { resumeActorRelocation } from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
+import { resumeActorRelocation } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   parseSessionId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   createRequiredGrant,
@@ -37,9 +37,9 @@ import { network } from "./network";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   CUSTOMER_ID,
   installFixture,

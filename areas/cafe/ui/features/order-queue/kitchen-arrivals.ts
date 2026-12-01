@@ -1,5 +1,5 @@
 import React from "react";
-import type { OrderQueueEntry } from "@purin-labs/control-api";
+import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
 
 /** How long a new order says "New", when no person touches it. */
 const NEW_MS = 60_000;

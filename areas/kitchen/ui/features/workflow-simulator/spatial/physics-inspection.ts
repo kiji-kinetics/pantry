@@ -1,18 +1,18 @@
-import type { PhysicsSceneReplay } from "@purin-labs/production-simulation/recipes/bakery/physics-playback";
+import type { PhysicsSceneReplay } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import type { FitFinding } from "./floor-plan-geometry";
-import type { WorkcellView } from "@purin-labs/production-simulation/simulator/workcell-view";
+import type { WorkcellView } from "@kiji-kinetics/production-simulation/simulator/workcell-view";
 import type {
   PhysicsLayout,
   PersistentPhysicsMotion,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import { PhysicsModel, disposePhysicsObject } from "./physics-model";
 import { TaskSpatialGuide } from "./task-spatial-guide";
 import { DoorInspection } from "./door-inspection";
 import type { FloorPlan } from "./floor-plan";
-import type { WorkcellSelection } from "@purin-labs/production-simulation/simulator/selection";
-import { robotCellPosition } from "@purin-labs/production-simulation/simulator/rehearsal-spatial";
-import { sceneLegAt } from "@purin-labs/production-simulation/recipes/bakery/physics-playback";
-import { COLD_CELL } from "@purin-labs/production-simulation/recipes/bakery/workcell-instances";
+import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
+import { robotCellPosition } from "@kiji-kinetics/production-simulation/simulator/rehearsal-spatial";
+import { sceneLegAt } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
+import { COLD_CELL } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import ovenUrl from "../../../../../../assets/bakery-mujoco/maruzen-mbco-5e/maruzen-mbco-5e.glb?url";
 import mbco4OvenUrl from "../../../../../../assets/bakery-mujoco/maruzen-mbco-4me/maruzen-mbco-4me.glb?url";
 

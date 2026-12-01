@@ -7,11 +7,11 @@ import {
   type ExecutionManifest,
   type ManifestProblem,
   type ResolveProblem,
-} from "@purin-labs/production-simulation";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import { PRODUCTION_EXECUTION_MANIFEST } from "@purin-labs/production-simulation/execution-manifest";
-import { MAX_ENCODED_ARTIFACT_BYTES } from "@purin-labs/production-simulation/runs/run-artifact-file";
-import { MODEL_INDEX_FILE } from "@purin-labs/production-simulation/native/model-packs";
+} from "@kiji-kinetics/production-simulation";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
+import { MAX_ENCODED_ARTIFACT_BYTES } from "@kiji-kinetics/production-simulation/runs/run-artifact-file";
+import { MODEL_INDEX_FILE } from "@kiji-kinetics/production-simulation/native/model-packs";
 
 /**
  * The Portal's side of a production execution. The Portal runs one engine:

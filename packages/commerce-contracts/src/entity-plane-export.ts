@@ -16,9 +16,9 @@ import {
   parseContractArray,
   type ContractDecodeResult,
   type ContractRejection,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
-import { canonicalJson } from "@purin-labs/std";
+import { canonicalJson } from "@kiji-kinetics/std";
 
 import {
   commerceListSchema,

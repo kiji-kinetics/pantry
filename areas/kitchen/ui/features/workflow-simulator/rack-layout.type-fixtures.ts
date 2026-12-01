@@ -1,6 +1,6 @@
 import type { RackLayoutDraft, RackLayoutProposal } from "./rack-layout";
-import type { TransferInput } from "@purin-labs/production-simulation/recipes/bakery/workcell-input";
-import type { Variant } from "@purin-labs/type-utils";
+import type { TransferInput } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 declare const blocked: Variant<RackLayoutProposal, "blocked">;
 declare const input: TransferInput;

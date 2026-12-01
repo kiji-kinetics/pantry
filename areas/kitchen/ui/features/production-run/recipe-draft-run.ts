@@ -2,14 +2,14 @@ import {
   lateOrders,
   runFindings,
   type RunFinding,
-} from "@purin-labs/bakery-workflow/findings";
+} from "@kiji-kinetics/bakery-workflow/findings";
 import type {
   CompiledScenario,
   HostView,
   LogisticsView,
-} from "@purin-labs/production-simulation";
-import { isRecord } from "@purin-labs/std";
-import type { PersistentCell } from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/production-simulation";
+import { isRecord } from "@kiji-kinetics/std";
+import type { PersistentCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
 
 type DraftRunResult = Readonly<{

@@ -1,18 +1,18 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import { Type } from "typebox";
 import {
   COSTS_SURFACE,
   COSTS_TABS,
   type CostsViewCommand,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   defineKitchenTool,
   type KitchenToolServices,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import {
   bakerySurfaceToolSucceeded,
   readBakerySurfaceReceiptId,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 
 /**
  * The agent's view commands on Costs & margins (Plan 87 phase 4). Each one

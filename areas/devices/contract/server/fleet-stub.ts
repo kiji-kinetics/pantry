@@ -10,10 +10,10 @@ import type {
   PrinterTask,
   ReceiptLayout,
   TerminalPaymentMethod,
-} from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 export type GatewayPresence = Readonly<{
   gatewayId: string;

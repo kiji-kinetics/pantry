@@ -1,20 +1,20 @@
-import { prepareSlackInstallationLifecycleEvent } from "@purin-labs/authority/data/slack-installation-records";
+import { prepareSlackInstallationLifecycleEvent } from "@kiji-kinetics/authority/data/slack-installation-records";
 import {
   disconnectSlackInstallation,
   resolveSlackInstallation,
-} from "@purin-labs/authority/slack/installation-store";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/slack/installation-store";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
-} from "@purin-labs/kernel/http";
-import type { RequestId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
-import { assertNever } from "@purin-labs/std";
-import type { OrganisationInstallRecord } from "@purin-labs/tenancy/data/organisation";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/http";
+import type { RequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
+import { assertNever } from "@kiji-kinetics/std";
+import type { OrganisationInstallRecord } from "@kiji-kinetics/tenancy/data/organisation";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 import type {
   SlackEnvelope,

@@ -1,9 +1,9 @@
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "./actors/organisation-kitchen-rpc";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { CostsSheetSettlement } from "./costs-sheet-save";
 
 /**

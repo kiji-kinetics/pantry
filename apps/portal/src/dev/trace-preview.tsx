@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -31,11 +31,11 @@ import {
   TraceLine,
   TraceTitle,
   type TraceStatus,
-} from "@purin-labs/ui/trace";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
+} from "@kiji-kinetics/ui/trace";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
 import { TraceReferenceReplay } from "./trace-reference-replay";
 import { ChatActivityPreview } from "./chat-activity-preview";
-import "@purin-labs/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./trace-preview.css";
 
 type RowProps = {
@@ -582,7 +582,7 @@ function TracePreview(): React.ReactNode {
     <main className="trace-preview">
       <header className="trace-preview-header">
         <div>
-          <p className="trace-preview-eyebrow">PURIN PANTRY / COMPONENTS</p>
+          <p className="trace-preview-eyebrow">KIJI PANTRY / COMPONENTS</p>
           <h1>Trace</h1>
           <p>One composition for the work an agent does.</p>
         </div>

@@ -36,8 +36,19 @@ export type {
   RecipeOutput,
 } from "./commerce-domain";
 export type { PaymentEnvironment } from "./records/commerce-records.ts";
-export { parseCheckoutProfileConfiguration } from "./checkout-profile.ts";
-export { isOnlinePaymentBinding } from "./payment-binding.ts";
+export {
+  parseCheckoutProfileConfiguration,
+  paymentPolicyBindingId,
+  paymentPolicyBindingIds,
+} from "./checkout-profile.ts";
+export type { CheckoutPaymentMethodRoute } from "./records/checkout-profile.ts";
+export {
+  COMMERCE_PAYER_FIELDS,
+  isOnlinePaymentBinding,
+  missingPayerField,
+  paymentBindingMethods,
+  readPaymentMethods,
+} from "./payment-binding.ts";
 export {
   acceptTerminalDeviceHealth,
   acceptTerminalPaymentObservation,
@@ -53,6 +64,10 @@ export {
 export type { TerminalTarget } from "./records/terminal.ts";
 export type { CheckoutSource } from "./records/commerce-records.ts";
 export type { InPersonPaymentMethod } from "./records/commerce-records.ts";
+export type {
+  CommerceKonbiniStoreV1,
+  CommercePaymentMethodV1,
+} from "./records/commerce-records.ts";
 export type { SupplierDestinationRail } from "./records/supplier-destination.ts";
 export type { SupplierDestinationRevision } from "./records/supplier-destination.ts";
 export type { SupplierDestinationState } from "./records/supplier-destination.ts";

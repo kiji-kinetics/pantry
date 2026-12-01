@@ -1,10 +1,10 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { OrganisationPlacementBindings } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /** The mailbox that a Gmail push names by its address. */
 type EmailMailboxRoute = {

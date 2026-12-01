@@ -1,4 +1,4 @@
-import type { MachineDefinition } from "@purin-labs/std/state-machine";
+import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
 /**
  * How long an answer may wait for its delivery (Refactor 15, refactor 2).

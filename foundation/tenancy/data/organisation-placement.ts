@@ -12,7 +12,7 @@ export type ActorRelocationId = string & {
 export type ActorRestoreId = string & {
   readonly [actorRestoreIdBrand]: "ActorRestoreId";
 };
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   parseOrganisationPlacement,
   type PlacementCellId,
@@ -20,10 +20,10 @@ import {
   type ResidencyJurisdiction,
   type OrganisationPlacement,
 } from "../placement";
-import type { Result } from "@purin-labs/kernel/result";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { QuerySource } from "./query-source";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 export const ORGANISATION_RELOCATION_PUBLICATION_BUDGET_MS = 5 * 60 * 1_000;
 

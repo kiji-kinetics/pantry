@@ -369,21 +369,19 @@ async function verifySceneLightingBrowser(page) {
     );
   }
 
-  // Switch floor plan to Reference grid and verify exterior shadow plane Y updates cleanly.
+  // Switch floor plan to Kinshicho and verify exterior shadow plane Y stays aligned.
   await page.getByRole("button", { name: /^Floor plan room:/ }).click();
-  await page.getByRole("menuitemradio", { name: /Reference/ }).click();
-  const refPlaneY = await page.evaluate(function readRefPlaneY() {
+  await page.getByRole("menuitemradio", { name: /Kinshicho/ }).click();
+  const roomPlaneY = await page.evaluate(function readRoomPlaneY() {
     const s = window.__bakeryScene;
     s.render();
     return s.scene.getObjectByName("exterior-shadow-plane")?.position.y ?? null;
   });
-  if (Math.abs(refPlaneY - -0.102) > 1e-4) {
+  if (Math.abs(roomPlaneY - -0.092) > 1e-4) {
     throw new Error(
-      "Reference floor plan exterior plane Y mismatch: " + refPlaneY,
+      "Kinshicho floor plan exterior plane Y mismatch: " + roomPlaneY,
     );
   }
-  await page.getByRole("button", { name: /^Floor plan room:/ }).click();
-  await page.getByRole("menuitemradio", { name: /Kinshicho/ }).click();
 
   // Navigate to Robot rehearsal (PhysicsScene) and verify shadows + camera-mode GTAO switching.
   await openRecordingViewer(page);
@@ -929,7 +927,7 @@ async function verifySceneLightingBrowser(page) {
     hasWebGL: true,
     bakeryStats,
     livingRigStats,
-    refPlaneY,
+    roomPlaneY,
     physicsStats,
     ovenBeforeFit,
     ovenDuringFit,

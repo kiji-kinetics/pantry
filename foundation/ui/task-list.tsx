@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "./empty-state";
 import "./task-list.css";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type TaskState =
   | {

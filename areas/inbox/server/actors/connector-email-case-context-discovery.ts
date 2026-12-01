@@ -1,8 +1,8 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { fetchConnectorMail } from "../mail-inbox/execution";
 import { extractMailbox } from "../mail/gmail-adapter";
 import {
@@ -10,11 +10,11 @@ import {
   type CaseId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { resolveVerifiedContactEndpointByEndpoint } from "../data/contact-verification";
 import { bindEmailMessageReceiptContact } from "../data/email-mailbox";
-import type { CaseContextCollectionSelection } from "@purin-labs/agent/case-context-discovery/relationships";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { CaseContextCollectionSelection } from "@kiji-kinetics/agent/case-context-discovery/relationships";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 
 type EmailCaseContextCollectionReceipt = Readonly<{
   messageId: string;

@@ -1,17 +1,17 @@
-import { DraftLeaveDialog } from "@purin-labs/collaboration/portal/draft-leave-dialog";
-import { Select } from "@purin-labs/ui/select";
-import { Button, SideDrawer } from "@purin-labs/ui/index";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
+import { Select } from "@kiji-kinetics/ui/select";
+import { Button, SideDrawer } from "@kiji-kinetics/ui/index";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 import React from "react";
 import {
   MENU_HOUR_DAYS,
   parseMenuHours,
   type MenuHourDay,
   type MenuHours,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { useBlocker, useLocation, useNavigate } from "react-router";
-import { pageAddress, pageLink } from "@purin-labs/ui/page-address";
-import { controlRead, controlRefusal, controlWrite } from "@purin-labs/control/portal/control-client";
+import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
+import { controlRead, controlRefusal, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import {
   MENU_ITEM_LIMIT,
   MENU_SECTION_LIMIT,
@@ -19,28 +19,28 @@ import {
   type MenuDraftSnapshot,
   type MenuItem,
   type MenuSection,
-} from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-draft-crdt";
 import {
   DraftMousePointers,
   DraftParticipants,
   type DraftPresenceView,
-} from "@purin-labs/collaboration/portal/draft-presence";
+} from "@kiji-kinetics/collaboration/portal/draft-presence";
 import { MenuDraftClient, type MenuDraftView } from "./menu-client";
 import { MenuBoardsPanel } from "../menu-boards/boards-panel";
 import { MenuScreensPanel } from "../menu-boards/screens-panel";
-import "@purin-labs/area-commerce-contract/ui/features/commerce/description-draft/styles.css";
+import "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/styles.css";
 import "./styles.css";
 import {
   assertNever,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   type MenuDraftReview,
   parseMenuReview,
   parseMenuSnapshot,
-} from "@purin-labs/cafe-control-api/portal/content-studio-menu";
+} from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
 
 type MenuReviewState =
   | Readonly<{ kind: "idle" }>
@@ -279,7 +279,7 @@ function MenuPublishPanel(props: Readonly<{
       <h3>Publish</h3>
       <p>
         {published === null
-          ? "The shop shows no menu yet."
+          ? "The shop shows no items yet."
           : `The shop shows revision ${published.revision} with ${published.entries} items.`}
       </p>
       {shopUrl === null ? null : <a className="content-studio-shop-link" href={shopUrl} target="_blank" rel="noopener noreferrer">
@@ -288,7 +288,7 @@ function MenuPublishPanel(props: Readonly<{
     </div>
     {props.options.kind === "ready" ? <MenuHoursEditor hours={hours} setHours={setHours} /> : null}
     <Button variant="primary" disabled={!props.canPublish || props.state.kind === "publishing"} onClick={publish}>
-      {props.state.kind === "publishing" ? "Publishing…" : "Publish menu"}
+      {props.state.kind === "publishing" ? "Publishing…" : "Publish items"}
     </Button>
     {props.state.kind === "published" ? <p className="content-studio-published" role="status">
       Published revision {props.state.revision} with {props.state.entries} items. Customers see it within a few seconds.
@@ -532,7 +532,7 @@ async function publishCafeMenu(
   } catch (error) {
     const refused = controlRefusal(error);
     setPublication(refused === null
-      ? { kind: "failed", message: "The menu could not be published. Check your connection, then try again." }
+      ? { kind: "failed", message: "The items could not be published. Check your connection, then try again." }
       : { kind: "failed", message: publicationFailure(refused.status, refused.body) });
   }
 }
@@ -551,10 +551,10 @@ async function readSavedMenu(
 
 function publicationFailure(status: number, raw: unknown): string {
   const error = isRecord(raw) ? raw.error : undefined;
-  if (status === 403) return "Only an owner or an admin can publish the menu.";
+  if (status === 403) return "Only an owner or an admin can publish the items.";
   switch (error) {
     case "menu_draft_changed":
-      return "Someone changed the menu while you published. Wait for Saved, then publish again.";
+      return "Someone changed the items while you published. Wait for Saved, then publish again.";
     case "menu_items_not_sellable": {
       const items = isRecord(raw) && Array.isArray(raw.items) ? raw.items.filter(isMenuText) : [];
       return `The café does not sell ${items.join(", ")}. Remove these items, or add them again from the product list.`;
@@ -562,11 +562,11 @@ function publicationFailure(status: number, raw: unknown): string {
     case "menu_draft_empty":
       return "Add at least one item, then publish.";
     case "cafe_storefront_missing":
-      return "This shop has no café pickup storefront, so it cannot show a menu.";
+      return "This shop has no café pickup storefront, so it cannot show the items.";
     case "menu_publication_conflict":
       return "The shop changed while you published. Publish again.";
     default:
-      return "The menu could not be published. Try again.";
+      return "The items could not be published. Try again.";
   }
 }
 
@@ -586,7 +586,7 @@ function MenuReviewPanel(props: Readonly<{
   return <div className="content-studio-review">
     <div>
       <h3>Review snapshot</h3>
-      <p>A copy of the saved menu. It does not publish the menu.</p>
+      <p>A copy of the saved items. It does not publish them.</p>
     </div>
     <Button variant="secondary" disabled={!props.canReview || props.state.kind === "loading"} onClick={props.onReview}>
       {props.state.kind === "loading" ? "Saving snapshot…" : "Save snapshot"}
@@ -613,7 +613,7 @@ async function requestMenuReview(
     if (review === null) throw new Error("review unavailable");
     setReview({ kind: "ready", review });
   } catch {
-    setReview({ kind: "failed", message: "The saved menu could not be frozen. Wait for Saved, then try again." });
+    setReview({ kind: "failed", message: "The saved items could not be frozen. Wait for Saved, then try again." });
   }
 }
 

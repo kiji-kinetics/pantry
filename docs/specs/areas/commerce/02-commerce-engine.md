@@ -1,6 +1,6 @@
 # COM-02 — Commerce engine
 
-The commerce engine is the headless commerce backend of Purin Checkout: the Worker
+The commerce engine is the headless commerce backend of Kiji Checkout: the Worker
 `pantry-commerce` in `services/commerce`. One SQLite Durable Object, `CommerceMerchantDO`,
 holds the records of one merchant and is their only writer. Many operators can use one
 deployment, because the URL and the credential name the merchant. The engine is a small
@@ -134,7 +134,8 @@ installation with settings. It needs at least one function, handler or action.
 
 | Package or folder                | Content                                                                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services/commerce`              | The Worker `pantry-commerce` on `commerce.pantry.purin.io`                                                                                  |
+| `services/commerce`              | The Worker `pantry-commerce` on `commerce.pantry.kiji.sh`, and on `checkout.kiji.sh` for the payment frame (COM-04)                         |
+| `packages/checkout`              | `@kiji-kinetics/checkout`: the payment frame, and the SDK of a shop's own site (COM-04)                                                     |
 | `packages/commerce-contracts`    | TypeBox schemas, `COMMERCE_MACHINES`, `BUILT_IN_PLUGINS`, `COMMERCE_API_SCOPES` (FND-11)                                                    |
 | `packages/commerce-client`       | `CommerceAdminClient`, `CommerceStorefrontClient`, `CommerceEntityPlaneClient`                                                              |
 | `packages/commerce-query-sqlite` | The SQLite compiler of commerce query plans and the conformance corpus (`./normalized-conformance`) that the engine and the read copy share |
@@ -142,7 +143,7 @@ installation with settings. It needs at least one function, handler or action.
 - Durable Objects `CommerceMerchantDO` and `CommerceShopNameDO` (CAFE-01). R2 `BUCKET`
   (`pantry-commerce-apac`) holds archive files and media.
 - `src/schema.ts` builds the merchant SQLite from the core and each plugin, in a fixed
-  order. `SCHEMA_VERSION` is 92, and a database at 66 or later upgrades in steps. The
+  order. `SCHEMA_VERSION` is 95, and a database at 66 or later upgrades in steps. The
   core keeps `plugin_state`, seven `merchant_plugin_*` tables and `plugin_failure`.
 - Main files: `src/worker.ts`, `src/http-routes.ts`, `src/http/admission.ts`,
   `src/api-access.ts`, and `registry.ts` and `merchant-plugins.ts` in `src/plugins/`.

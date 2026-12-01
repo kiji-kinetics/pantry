@@ -1,30 +1,30 @@
 import React from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import type { InboxWhatsAppConversation } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import type { InboxWhatsAppConversation } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import { Archive, Bot, MoreHorizontal, UserRound } from "lucide-react";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
-import { formatFutureRelativeTime } from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/control/portal/control-client";
+import { formatFutureRelativeTime } from "@kiji-kinetics/ui/formatting";
 import {
   parseWhatsAppCaseView,
   parseWhatsAppReplyPreview,
   type WhatsAppCaseView,
   type WhatsAppReplyPreview,
-} from "@purin-labs/control-api/portal/whatsapp";
+} from "@kiji-kinetics/control-api/portal/whatsapp";
 import {
   whatsappCasePath,
   whatsappReplyPath,
-} from "@purin-labs/area-inbox-contract/ui/whatsapp";
+} from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-required-prompt";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
-import "@purin-labs/ui/action-menu.css";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
+import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
+import "@kiji-kinetics/ui/action-menu.css";
 import {
   closeItem,
   navigationItems,
@@ -34,7 +34,7 @@ import {
 import {
   OverflowToolbar,
   type ToolbarMenuEntry,
-} from "@purin-labs/ui/overflow-toolbar";
+} from "@kiji-kinetics/ui/overflow-toolbar";
 import { formatMailDate } from "./thread";
 
 type Load =
@@ -277,7 +277,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
                               <span className="action-menu-copy">
                                 <span>Close Case</span>
                                 <small>
-                                  Purin deletes its text. WhatsApp keeps the
+                                  Kiji deletes its text. WhatsApp keeps the
                                   history.
                                 </small>
                               </span>
@@ -298,7 +298,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
           <div className="mail-conversation-scroll">
             {closed ? (
               <p className="mail-conversation-notice">
-                This conversation is closed. Purin deleted its text. WhatsApp
+                This conversation is closed. Kiji deleted its text. WhatsApp
                 keeps the full history.
               </p>
             ) : null}
@@ -330,7 +330,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
             )}
             {closed ? null : (
               <p className="mail-inbox-note">
-                Purin keeps WhatsApp text for up to 24 hours. WhatsApp keeps the
+                Kiji keeps WhatsApp text for up to 24 hours. WhatsApp keeps the
                 full history.
               </p>
             )}
@@ -370,7 +370,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
                 <section className="mail-draft" data-draft="unconfirmed">
                   <h3 className="mail-draft-chip">Send not confirmed</h3>
                   <p>
-                    Meta did not confirm this send. Purin Pantry does not retry
+                    Meta did not confirm this send. Kiji Pantry does not retry
                     it. Check WhatsApp, then record what you found.
                   </p>
                   {props.canManage && replyPath !== null ? (
@@ -567,7 +567,7 @@ function wasSent(answer: unknown): boolean {
 function notSentText(answer: unknown): string {
   switch (resultKind(answer)) {
     case "send_indeterminate":
-      return "Meta did not confirm this send. Purin Pantry does not retry it. Check WhatsApp.";
+      return "Meta did not confirm this send. Kiji Pantry does not retry it. Check WhatsApp.";
     case "stale_approval":
       return "This draft changed. Read the new text, then approve it.";
     case "expired":

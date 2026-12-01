@@ -3,7 +3,7 @@
 //
 // TypeBox `maxLength` counts grapheme clusters, so one letter with many
 // combining marks counts as one: it is no size limit. A string schema that
-// sets `maxLength` goes through `textLimit` of @purin-labs/contract-schema,
+// sets `maxLength` goes through `textLimit` of @kiji-kinetics/contract-schema,
 // which adds a check of the code points or the UTF-8 bytes.
 //
 // A string schema is an object literal that is an argument of `Type.String`,
@@ -50,7 +50,7 @@ runCountRatchet({
       ? bareLimits(file, read())
       : 0,
   refusal: (file, found, allowed) =>
-    `${file} has ${found} string schemas with a bare maxLength, ${allowed} allowed. TypeBox maxLength counts grapheme clusters; wrap the schema in textLimit of @purin-labs/contract-schema.`,
+    `${file} has ${found} string schemas with a bare maxLength, ${allowed} allowed. TypeBox maxLength counts grapheme clusters; wrap the schema in textLimit of @kiji-kinetics/contract-schema.`,
 });
 
 function bareLimits(file, text) {

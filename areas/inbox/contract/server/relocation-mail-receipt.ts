@@ -1,8 +1,11 @@
-import type { ConnectorId, IntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { ActorRelocationId } from "@purin-labs/actor-runtime/actors/actor-relocation";
-import type { ActorFenceToken } from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { RelocationReceiptError } from "@purin-labs/actor-runtime/actors/actor-relocation-state";
+import type {
+  ConnectorId,
+  IntegrationAccountId,
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { ActorRelocationId } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import type { ActorFenceToken } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { RelocationReceiptError } from "@kiji-kinetics/actor-runtime/actors/actor-relocation-state";
 
 /**
  * A mail send that an operator saw while the Connector of the mailbox was

@@ -1,4 +1,4 @@
-import { ProductThumb } from "@purin-labs/ui/index";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 import React from "react";
 import { ArrowUpRight, Receipt } from "lucide-react";
 import {
@@ -11,16 +11,16 @@ import {
   type SupplyCostItem,
   type SupplyLotCost,
   type SupplyLotInvoiceCost,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   lotInvoiceFieldCellKey,
   supplyFieldCellKey,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import {
   formatMoneyMinor,
   formatSignedMoneyRounded,
-} from "@purin-labs/ui/formatting";
-import { SideDrawer } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/formatting";
+import { SideDrawer } from "@kiji-kinetics/ui/index";
 import { formatCostQuantity } from "./api";
 import {
   currencyDigits,

@@ -1,25 +1,25 @@
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { ProductionActivityTrace } from "@purin-labs/area-kitchen/ui/features/production-run/production-activity-trace";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { Select } from "@purin-labs/ui/select";
+import { ProductionActivityTrace } from "@kiji-kinetics/area-kitchen/ui/features/production-run/production-activity-trace";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   parseHostView,
   type HostView,
   type RecoveryView,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import {
   coldCellJourneyAdapter,
   coldCellJourneySnapshot,
-} from "@purin-labs/production-simulation/recipes/cold-cell-journey";
-import type { StrictUnion } from "@purin-labs/type-utils";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import { checkpointBody } from "@purin-labs/bakery-model/bakery-checkpoint";
+} from "@kiji-kinetics/production-simulation/recipes/cold-cell-journey";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import { checkpointBody } from "@kiji-kinetics/bakery-model/bakery-checkpoint";
 import {
   openExecutionWorker,
   type ExecutionWorker,
 } from "./collecting-execution-worker";
-import { PRODUCTION_EXECUTION_MANIFEST } from "@purin-labs/production-simulation/execution-manifest";
+import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
 import "./production-run-preview.css";
 
 /**

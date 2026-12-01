@@ -5,8 +5,8 @@ import {
   readExternalRecords,
   validateAirtableBaseAccess,
   validateExternalProviderToken,
-} from "@purin-labs/area-integrations/server/external-records/records";
-import { parseIntegrationProvider } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/area-integrations/server/external-records/records";
+import { parseIntegrationProvider } from "@kiji-kinetics/connections/data/integration-account";
 
 describe("external record providers", () => {
   it("normalizes a bounded Airtable record read", async () => {

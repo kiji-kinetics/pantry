@@ -2,18 +2,18 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   CAPABILITY_KEYS,
   SLACK_MESSAGE_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { FlowPolicyInput } from "@purin-labs/authority/policy/information-flow/index";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { CARD_ONLY_REPLY } from "@purin-labs/surface-slack/server/card-only-reply";
-import { reconcileHeldOutputRequests } from "@purin-labs/surface-slack/server/held-output-release";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { FlowPolicyInput } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { CARD_ONLY_REPLY } from "@kiji-kinetics/surface-slack/server/card-only-reply";
+import { reconcileHeldOutputRequests } from "@kiji-kinetics/surface-slack/server/held-output-release";
 import { enableCapability } from "./access-route-support";
 import {
   admin,
@@ -69,7 +69,7 @@ const OWNER = {
 const SECOND_ROOT_TS = "1787500200.000001";
 const THIRD_ROOT_TS = "1787500300.000001";
 const DRAFT_TEXT = "The flour supplier raises the price on Monday.";
-const STOPPED = "Purin Pantry stopped this step";
+const STOPPED = "Kiji Pantry stopped this step";
 
 type Step = (body: Record<string, unknown>) => Promise<Response> | Response;
 

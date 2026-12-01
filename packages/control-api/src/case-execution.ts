@@ -1,11 +1,11 @@
-import { isAgentRole, type AgentRole } from "@purin-labs/contracts";
+import { isAgentRole, type AgentRole } from "@kiji-kinetics/contracts";
 import {
   hasExactKeys,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * A read-only projection of what the runtime recorded while it worked on one
@@ -340,6 +340,12 @@ export type CaseExecutionCaseRef = Readonly<{
   caseId: string;
   origin: string;
   filedAt: number;
+  /**
+   * What the Case is called for this reader: the title of its chat, or the
+   * title of a side Case whose proposing turn the reader may see. Null for
+   * each other Case, which the list names by its origin.
+   */
+  title: string | null;
 }>;
 
 export const MAX_CASE_EXECUTION_PAGE = 100;
@@ -559,16 +565,18 @@ export function parseCaseExecutionCaseList(
   for (const entry of raw.cases) {
     if (
       !isRecord(entry) ||
-      !hasExactKeys(entry, ["caseId", "origin", "filedAt"]) ||
+      !hasExactKeys(entry, ["caseId", "origin", "filedAt", "title"]) ||
       !identifier(entry.caseId) ||
       !identifier(entry.origin) ||
-      !isNonNegativeInteger(entry.filedAt)
+      !isNonNegativeInteger(entry.filedAt) ||
+      !titleOrNull(entry.title)
     )
       return null;
     cases.push({
       caseId: entry.caseId,
       origin: entry.origin,
       filedAt: entry.filedAt,
+      title: entry.title,
     });
   }
   return cases;

@@ -3,23 +3,23 @@ import React from "react";
 import {
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
-import { ProviderTile } from "@purin-labs/ui/page-components";
-import { ConnectionDialog } from "@purin-labs/area-integrations-contract/ui/features/integrations/connection-dialog";
+} from "@kiji-kinetics/control/portal/control-client";
+import { ProviderTile } from "@kiji-kinetics/ui/page-components";
+import { ConnectionDialog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/connection-dialog";
 import {
   mailboxCanTurnOn,
   turnOnHint,
-} from "@purin-labs/area-inbox-contract/ui/features/mail-setup/model";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model";
 import {
   MailboxModelConsent,
   useMailboxModelConsent,
-} from "@purin-labs/area-inbox-contract/ui/features/mail-setup/model-consent";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model-consent";
 import {
   readMailboxSetup,
   type MailboxSetupTransport,
 } from "../mail-setup/run";
 import { setUpMailbox } from "../mail-setup/turn-on";
-import { useMailboxSetup } from "@purin-labs/area-inbox-contract/ui/features/mail-setup/use-mailbox-setup";
+import { useMailboxSetup } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/use-mailbox-setup";
 
 const TRANSPORT: MailboxSetupTransport = {
   read: controlRead,

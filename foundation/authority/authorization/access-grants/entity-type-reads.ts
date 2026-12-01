@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { listAccessGrants } from "../../data/access-grants";
-import { resolveCurrentOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { RequestableEntityTypeRead } from "../requestable-capabilities";
 import { commerceGrantSelection } from "./commerce-grant-selection";
 import type { AccessGrant } from "./types";

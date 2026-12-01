@@ -1,4 +1,4 @@
-import { moveStoredValue } from "@purin-labs/std";
+import { moveStoredValue } from "@kiji-kinetics/std";
 
 // The browser keeps the simulator's custom vitrine orders under this key.
 const VITRINE_CUSTOM_ORDERS_STORAGE_KEY =

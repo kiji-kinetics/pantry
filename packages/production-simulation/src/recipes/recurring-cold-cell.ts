@@ -1,4 +1,4 @@
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import { value } from "../document-values.ts";
 import {
   authoredId,

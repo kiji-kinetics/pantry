@@ -28,13 +28,13 @@ import type {
   SystemCommerceEntityKind,
   SystemCommerceEntityRef,
   SystemSchemaRevision,
-} from "@purin-labs/commerce-contracts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { exhaustiveList, isNormalizedText, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { exhaustiveList, isNormalizedText, isRecord } from "@kiji-kinetics/std";
 import {
   parseWireCustomCommerceRelationshipRef as parseCustomCommerceRelationshipRefRecord,
   parseListEntryAttributeValue as parseListEntryAttributeValueRecord,
-} from "@purin-labs/commerce-contracts/records/entity-plane";
+} from "@kiji-kinetics/commerce-contracts/records/entity-plane";
 import { decodeRecord } from "./record-decoding.ts";
 
 export const SYSTEM_KINDS = exhaustiveList<SystemCommerceEntityKind>()([

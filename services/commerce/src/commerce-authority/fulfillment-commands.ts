@@ -18,11 +18,11 @@ import {
   type CommerceMutationErrorV1,
   type CommerceMutationResultV1,
   type CommerceFirstPartyShipmentV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   commerceTransition,
   type ShipmentLabelRateSnapshot,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceDatabase } from "../database.ts";
 import { digestOfCommand, type MerchantRow } from "./ledger.ts";
 import {

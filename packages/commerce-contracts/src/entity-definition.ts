@@ -19,7 +19,7 @@ import {
   parseContract,
   contractRefusal,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 
 const definitionsWire = Type.Array(attributeDefinitionWireSchema);
 function invalidRequest() {

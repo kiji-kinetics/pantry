@@ -1,7 +1,7 @@
-// The `CommerceProvider` of the built-in commerce engine (Purin Checkout and
+// The `CommerceProvider` of the built-in commerce engine (Kiji Checkout and
 // the commerce engine Worker). Its records have the source `commerce`.
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { CommerceProvider } from "@purin-labs/area-commerce-contract/server/commerce-provider";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { CommerceProvider } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   executeBuiltInCommerceAction,
   reconcileBuiltInCommerceAction,

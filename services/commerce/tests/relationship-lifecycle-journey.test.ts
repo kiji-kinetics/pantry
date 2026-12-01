@@ -7,7 +7,7 @@ import {
   parseEntityPlaneCommand,
   parseCommerceGraphQueryPlanRequest,
   parseEntityPlaneRelationshipTraversalStepRequest,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   BASE_URL,
   SERVICE_TOKEN,

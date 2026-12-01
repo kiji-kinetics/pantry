@@ -10,15 +10,15 @@ import {
   type BakeDecisionInput,
   type BakeStockLevelInput,
   type HandBakeInput,
-} from "@purin-labs/kitchen-control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kitchen-control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /**
  * The Bakes page's calls to the Platform (Plan 24 S1). The read is for

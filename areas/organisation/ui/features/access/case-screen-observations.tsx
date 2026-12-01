@@ -1,10 +1,10 @@
 import React from "react";
-import type { CaseScreenObservationView } from "@purin-labs/control-api";
+import type { CaseScreenObservationView } from "@kiji-kinetics/control-api";
 import type {
   AccessControlOption,
   AccessRouteTransport,
-} from "@purin-labs/control-api/portal/access-models";
-import { navigationGroupTitle } from "@purin-labs/ui/route";
+} from "@kiji-kinetics/control-api/portal/access-models";
+import { navigationGroupTitle } from "@kiji-kinetics/ui/route";
 import { CaseSelect } from "./case-select";
 import "./case-screen-observations.css";
 

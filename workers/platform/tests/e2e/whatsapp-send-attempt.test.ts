@@ -2,13 +2,13 @@ import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { resolveActiveConnectorActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { isRecord } from "@kiji-kinetics/std";
+import { resolveActiveConnectorActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { ConnectorDO } from "../../src/actors/connector";
 import {
   latestWhatsAppProposal,
   readWhatsAppRuntime,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
 import { network } from "./network";
 import { fixtureDatabase } from "./organisation-database";
 import { ORGANISATION_ID } from "./slack-journey-support";

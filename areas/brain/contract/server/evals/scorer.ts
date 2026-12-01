@@ -2,8 +2,8 @@ import type {
   EvalCriterion,
   EvalCriterionOutcome,
   EvalObservation,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * Scores one scenario from what the agent was observed to do. Every

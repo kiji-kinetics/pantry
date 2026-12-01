@@ -2,22 +2,22 @@
 // Portal's routes, and one person's socket on a location's shared plan.
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import type { CollaborationAgentActivity } from "@purin-labs/collaboration";
+import { isRecord } from "@kiji-kinetics/std";
+import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import {
   parseInventoryProductionContext,
   parseProductionDemand,
   type InventoryProductionRequest,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   ProductionPlanDoc,
   type ProductionPlanUpdate,
-} from "@purin-labs/production-plan-crdt";
+} from "@kiji-kinetics/production-plan-crdt";
 import {
   encodePlanClientMessage,
   parsePlanServerMessage,
   type PlanServerMessage,
-} from "@purin-labs/production-plan-crdt/protocol";
+} from "@kiji-kinetics/production-plan-crdt/protocol";
 import {
   CommerceAdminClient,
   CommerceEntityPlaneClient,
@@ -26,7 +26,7 @@ import {
   parseProductionRequestFields,
   productionRequestAttributes,
   type CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { commerceClient, commerceHeaders } from "./commerce-support";
 import { closeSocket } from "./hibernatable-socket-support";
 import { openRouterToolCall } from "./slack-journey-support";

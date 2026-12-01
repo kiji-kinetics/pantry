@@ -11,7 +11,7 @@ import {
   CommerceAdminClient,
   commerceAppInstallationToken,
   type CommerceClientResult,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import { ApiAccess } from "../src/api-access.ts";

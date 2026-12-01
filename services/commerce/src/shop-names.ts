@@ -10,8 +10,8 @@ import {
   type CommerceShopNameV1,
   type CommerceStorefrontShopNameChangeV1,
   type CommerceStorefrontShopNameV1,
-} from "@purin-labs/commerce-contracts/records/api-shop-names";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
+import { isRecord } from "@kiji-kinetics/std";
 
 /** What one name object keeps. */
 export type ShopNameOwner = Readonly<{

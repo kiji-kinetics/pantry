@@ -4,11 +4,11 @@ import {
   parseContract,
   type ContractDecodeResult,
   type ContractRejection,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { trimmedIdentityTextSchema } from "./identity-text.ts";
 import { Type, type Static } from "typebox";
 import type { TLocalizedValidationError } from "typebox/error";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 // Cursor identity validation is separate from decoding its versioned payload.
 // Pagination applies the identity rule; the query planner decodes the payload.

@@ -1,16 +1,16 @@
-import type { JevFeatureCommand } from "@purin-labs/control-api/portal/jev-features";
+import type { JevFeatureCommand } from "@kiji-kinetics/control-api/portal/jev-features";
 import {
   beginProposalStaging,
   type StageConfigurationDraft,
-} from "@purin-labs/agent/actors/session/proposal-staging";
-import type { ToolTurnContext } from "@purin-labs/agent/actors/session/tool-wiring";
-import { roleMayConfigure } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/agent/actors/session/proposal-staging";
+import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
+import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   withToolContext,
   type SessionToolContext,
-} from "@purin-labs/agent/agent-tools/context";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import { liveDeviceMember } from "@purin-labs/tool-handlers/agent-tools/session-support";
+} from "@kiji-kinetics/agent/agent-tools/context";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import { liveDeviceMember } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { readJevFeaturesForEmbeddedHarness } from "./handlers";
 import type { JevToolServices } from "./services";
 

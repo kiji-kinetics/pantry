@@ -1,5 +1,5 @@
-import type { Variant } from "@purin-labs/type-utils";
-import { hasExactKeys } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { hasExactKeys } from "@kiji-kinetics/std";
 import type {
   TerminalBlockedReason,
   TerminalCounterReadback,
@@ -156,18 +156,18 @@ function parseTerminalConfiguration(raw: unknown): TerminalConfiguration {
 function parsePantryLocation(
   raw: unknown,
 ): ReadyTerminalConfiguration["pantryLocations"][number] {
-  const object = requireObject(raw, "Purin Checkout location");
+  const object = requireObject(raw, "Kiji Checkout location");
   requireExactKeys(
     object,
     ["pantryLocationId", "currency", "supportedItems"],
-    "Purin Checkout location",
+    "Kiji Checkout location",
   );
   if (
     typeof object.pantryLocationId !== "string" ||
     typeof object.currency !== "string" ||
     !Array.isArray(object.supportedItems)
   ) {
-    throw new Error("Purin Checkout location is invalid.");
+    throw new Error("Kiji Checkout location is invalid.");
   }
   return {
     pantryLocationId: object.pantryLocationId,

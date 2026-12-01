@@ -1,4 +1,4 @@
-import { compareCodePoints } from "@purin-labs/std";
+import { compareCodePoints } from "@kiji-kinetics/std";
 
 type CompletedTaskTimes = Readonly<{
   taskId: string;

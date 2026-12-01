@@ -12,11 +12,11 @@ import {
   type CaseExecutionNodeKind,
   type CaseTimelineDay,
   type OpenCaseExecutionNode,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import { expect } from "vitest";
-import type { CaseSnapshot } from "@purin-labs/conversation/actors/case/types";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import type { CaseSnapshot } from "@kiji-kinetics/conversation/actors/case/types";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
 /** A whole projection, read page by page through the control route. */
 export type ReadCaseExecution = Readonly<{

@@ -3,7 +3,7 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Value } from "typebox/value";
 
 import { voiceMacModelStateSchema } from "./voice.ts";
@@ -15,7 +15,7 @@ import {
   deviceKindSchema,
 } from "./device-gateway.ts";
 import { strict } from "./device-shapes.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The Devices page (Plan 85): one list of the devices in the shop. Each kind

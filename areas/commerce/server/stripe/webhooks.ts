@@ -1,21 +1,21 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { createCueQueueMessage } from "@purin-labs/agent/cues/engine";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { createCueQueueMessage } from "@kiji-kinetics/agent/cues/engine";
 import {
   listRegionalProviderAccountTargets,
   type ActiveProviderAccountTarget,
-} from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   newRequestId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   parseStripeConnectAccountId,
   parseStripeCueEvent,
@@ -23,11 +23,11 @@ import {
   type StripeWebhookSecretCandidate,
   type StripeWebhookError,
 } from "./connector";
-import { verifyStripeWebhookSignature } from "@purin-labs/area-commerce-contract/server/stripe-webhook-signature";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertNever, isRecord } from "@purin-labs/std";
-import { revokeAccountRemovedAtProvider } from "@purin-labs/area-integrations-contract/server/provider-revocation";
-import { decodePathSegmentValue } from "@purin-labs/control/worker/gateway/request-helpers";
+import { verifyStripeWebhookSignature } from "@kiji-kinetics/area-commerce-contract/server/stripe-webhook-signature";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { revokeAccountRemovedAtProvider } from "@kiji-kinetics/area-integrations-contract/server/provider-revocation";
+import { decodePathSegmentValue } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleStripeConnectWebhook(
   request: Request,

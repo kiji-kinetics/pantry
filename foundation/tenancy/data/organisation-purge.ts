@@ -13,9 +13,9 @@ import type {
   GlobalDatabase,
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   prepareOrganisationLifecycleMove,
   type LifecycleFence,

@@ -1,5 +1,5 @@
 // The pâtisserie menu, recipes and supplier pack cost baseline of the demo shop
-// at shop.purin.io. Each bake is a finished good with its own stock and
+// at shop.kiji.sh. Each bake is a finished good with its own stock and
 // batch recipe; each drink is made to order from a recipe whose ingredients and
 // cups are stocked at the café. Every item has a listed offer on the café sales
 // channel and one entry on the café menu. `attach:patisserie-photos` then
@@ -10,7 +10,7 @@ import {
   CommerceStorefrontClient,
   configurePatisserieMenu,
   includeStorefrontTax,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { commerceTarget, isMainModule } from "./merchant-script.ts";
 
 type SetupArguments = Readonly<{

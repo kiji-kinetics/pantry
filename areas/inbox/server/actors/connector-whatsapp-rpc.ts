@@ -1,10 +1,10 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { assertNever, isRecord, hasExactKeys } from "@purin-labs/std";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { assertNever, isRecord, hasExactKeys } from "@kiji-kinetics/std";
 import {
   authorizeSessionTurnExecution,
   parseSessionTurnExecution,
   type SessionTurnExecution,
-} from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/conversation/chat/turn-access";
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 
 import {
@@ -18,22 +18,22 @@ import {
   whatsappConversationWindowCaseId,
   type WhatsAppReplyProposalLifecycle,
 } from "../data/whatsapp";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   parseCaseId,
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   parseWhatsAppCustomerId,
   parseWhatsAppMessageId,
-} from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
 import { admitWhatsAppSupportCase } from "./whatsapp-case-admission";
 import {
   composeWhatsAppHumanReply,
@@ -72,14 +72,14 @@ import {
   type WhatsAppPauseReason,
   type WhatsAppRuntimeSnapshot,
 } from "./connector-whatsapp";
-import { whatsAppOperatorNotices } from "@purin-labs/area-inbox-contract/server/whatsapp-operator-notices";
+import { whatsAppOperatorNotices } from "@kiji-kinetics/area-inbox-contract/server/whatsapp-operator-notices";
 import {
   createWhatsAppContentCipher,
   type WhatsAppContentCipher,
 } from "./whatsapp-active-content";
-import type { Variant } from "@purin-labs/type-utils";
-import type { WhatsAppAdmissionRequest } from "@purin-labs/area-inbox-contract/server/channel-ingress";
-import type { WhatsAppCasePanelEntry } from "@purin-labs/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { WhatsAppAdmissionRequest } from "@kiji-kinetics/area-inbox-contract/server/channel-ingress";
+import type { WhatsAppCasePanelEntry } from "@kiji-kinetics/control-api";
 
 /**
  * The Connector's WhatsApp request surface. Webhook admission runs

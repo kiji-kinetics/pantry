@@ -1,12 +1,12 @@
-import { controlRead } from "@purin-labs/control/portal/control-client";
-import type { IntegrationsCommandResult } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { SelectInferenceCommand, OrganisationCodexConnection, OrganisationInferenceSelection } from "@purin-labs/control-api/portal/settings";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import type { IntegrationsCommandResult } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { SelectInferenceCommand, OrganisationCodexConnection, OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
 import {
   codexConnectionPath,
   inferencePath,
-} from "@purin-labs/control/portal/control-paths";
-import { parseCredentialInventoryResponse, type CredentialInventory } from "@purin-labs/control-api/portal/credential-inventory";
-import { parseOrganisationCodexConnectionResponse, parseOrganisationInferenceSelectionResponse } from "@purin-labs/control-api/portal/codex";
+} from "@kiji-kinetics/control/portal/control-paths";
+import { parseCredentialInventoryResponse, type CredentialInventory } from "@kiji-kinetics/control-api/portal/credential-inventory";
+import { parseOrganisationCodexConnectionResponse, parseOrganisationInferenceSelectionResponse } from "@kiji-kinetics/control-api/portal/codex";
 
 export function codexAuthorizationResult(raw: unknown): IntegrationsCommandResult {
   const connection = parseOrganisationCodexConnectionResponse(raw);

@@ -1,14 +1,14 @@
-import { SLACK_APP_NAME } from "@purin-labs/control-api";
+import { SLACK_APP_NAME } from "@kiji-kinetics/control-api";
 import { env, exports } from "cloudflare:workers";
 import { organisationDatabase, fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { newConversationId, type ConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { createOrganisationInstall } from "@purin-labs/tenancy/data/organisation";
+import { newConversationId, type ConversationId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceHeaders } from "./commerce-support";
 import {
@@ -198,7 +198,7 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
       text: DRAFT_TEXT,
     },
   );
-  expect(JSON.stringify(refusedOutputs)).toContain("not connected to Purin Pantry");
+  expect(JSON.stringify(refusedOutputs)).toContain("not connected to Kiji Pantry");
   expect(JSON.stringify(refusedOutputs)).not.toContain(FINANCE);
   expect(await drafts(author, paths.chat, refused)).toEqual([]);
 

@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   COMMERCE_API_SCOPES,
   parseListEntryReadRequest,
-} from "@purin-labs/commerce-client";
-import { createCommerceEntityPlaneClient } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/commerce-client";
+import { createCommerceEntityPlaneClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   commerceClient,
   commerceWorkspace,

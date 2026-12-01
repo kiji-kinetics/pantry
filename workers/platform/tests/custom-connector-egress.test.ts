@@ -5,9 +5,9 @@ import {
   type CustomConnectorFetchNamespace,
   type CustomConnectorFetchTransport,
   type CustomConnectorTransportRequest,
-} from "@purin-labs/area-integrations/server/custom-connectors/egress";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { encodeBase64, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/egress";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { encodeBase64, isRecord } from "@kiji-kinetics/std";
 
 const TEST_SECRET = "fixture-secret-93fa8f7821";
 

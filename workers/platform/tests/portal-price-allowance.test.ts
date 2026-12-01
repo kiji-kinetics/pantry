@@ -14,14 +14,14 @@ import {
   withdrawAllowance,
   allowanceSummary,
   // @ts-expect-error The portal build checks this JSX module with its app-local configuration.
-} from "@purin-labs/area-commerce/ui/features/commerce/price-allowance";
-import { offerPriceAllowanceTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/price-allowance-transport";
+} from "@kiji-kinetics/area-commerce/ui/features/commerce/price-allowance";
+import { offerPriceAllowanceTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/price-allowance-transport";
 import {
   parseOfferPriceAllowanceView,
   parsePricedOffers,
   type OfferPriceAllowanceView,
   type PricedOffer,
-} from "@purin-labs/control-api/portal/price-allowance";
+} from "@kiji-kinetics/control-api/portal/price-allowance";
 
 const ORGANISATION = "organisation_price_allowance";
 

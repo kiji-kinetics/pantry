@@ -1,7 +1,7 @@
 import {
   startControlRead,
   startControlSessionRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   codexConnectionPath,
   commerceSystemPath,
@@ -10,11 +10,11 @@ import {
   inferencePath,
   memoriesPath,
   organisationRecordPath,
-} from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-paths";
 import {
   readPortalRoute,
   type WorkspaceDetailPage,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 
 const ORGANISATION_ID_STORAGE_PREFIX = "pantry:organisation-id:";
 

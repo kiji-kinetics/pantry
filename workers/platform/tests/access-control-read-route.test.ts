@@ -8,8 +8,8 @@ import {
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import { CAPABILITY_CATALOGUE } from "@purin-labs/authority/authorization/capability-catalogue";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { CAPABILITY_CATALOGUE } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 
 const controlMocks = vi.hoisted(() => ({
   authorizeOrganisationControl: vi.fn(),
@@ -30,44 +30,50 @@ const commerceMocks = vi.hoisted(() => ({
 const flowMocks = vi.hoisted(() => ({ createCurrentSourceFlowLabel: vi.fn() }));
 const caseMocks = vi.hoisted(() => ({ readActiveCaseOperations: vi.fn() }));
 
-vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@purin-labs/tenancy/data/control-plane")
-  >()),
-  authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
-  listOrganisationMembers: controlMocks.listOrganisationMembers,
-  resolveControlSession: controlMocks.resolveControlSession,
-}));
-vi.mock("@purin-labs/authority/data/access-grants", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@purin-labs/authority/data/access-grants")
-  >()),
-  listAccessGrants: grantMocks.listAccessGrants,
-}));
 vi.mock(
-  "@purin-labs/authority/data/capability-policy",
+  "@kiji-kinetics/tenancy/data/control-plane",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/authority/data/capability-policy")
+      typeof import("@kiji-kinetics/tenancy/data/control-plane")
+    >()),
+    authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
+    listOrganisationMembers: controlMocks.listOrganisationMembers,
+    resolveControlSession: controlMocks.resolveControlSession,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/authority/data/access-grants",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/authority/data/access-grants")
+    >()),
+    listAccessGrants: grantMocks.listAccessGrants,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/authority/data/capability-policy",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/authority/data/capability-policy")
     >()),
     readOrganisationCapabilityPolicies:
       policyMocks.readOrganisationCapabilityPolicies,
   }),
 );
 vi.mock(
-  "@purin-labs/connections/data/integration-account",
+  "@kiji-kinetics/connections/data/integration-account",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/connections/data/integration-account")
+      typeof import("@kiji-kinetics/connections/data/integration-account")
     >()),
     listIntegrationAccounts: integrationMocks.listIntegrationAccounts,
   }),
 );
 vi.mock(
-  "@purin-labs/connections/data/organisation-commerce-system",
+  "@kiji-kinetics/connections/data/organisation-commerce-system",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/connections/data/organisation-commerce-system")
+      typeof import("@kiji-kinetics/connections/data/organisation-commerce-system")
     >()),
     resolveOrganisationCommerceSystem:
       commerceMocks.resolveOrganisationCommerceSystem,
@@ -76,19 +82,19 @@ vi.mock(
   }),
 );
 vi.mock(
-  "@purin-labs/authority/policy/information-flow/index",
+  "@kiji-kinetics/authority/policy/information-flow/index",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/authority/policy/information-flow/index")
+      typeof import("@kiji-kinetics/authority/policy/information-flow/index")
     >()),
     createCurrentSourceFlowLabel: flowMocks.createCurrentSourceFlowLabel,
   }),
 );
 vi.mock(
-  "@purin-labs/authority/actors/case-operations",
+  "@kiji-kinetics/authority/actors/case-operations",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@purin-labs/authority/actors/case-operations")
+      typeof import("@kiji-kinetics/authority/actors/case-operations")
     >()),
     readActiveCaseOperations: caseMocks.readActiveCaseOperations,
   }),
@@ -100,13 +106,13 @@ import {
   parseOrganisationId,
   type PersonId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   createCurrentSourceFlowLabel,
   FlowLabel,
   integrationResourceScopeForGrant,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
 const ORGANISATION_ID_RAW = "organisation_access_control_read";

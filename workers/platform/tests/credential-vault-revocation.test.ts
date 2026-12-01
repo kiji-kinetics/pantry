@@ -7,7 +7,7 @@ import {
   activateCredentialRevocationPolicy,
   recordCredentialRestrictionDeliveryProgress,
   revokeCredential,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import { d1Database } from "./sqlite-d1";
 import { requireOrganisationId, requireVaultHandle } from "./test-ids";
 

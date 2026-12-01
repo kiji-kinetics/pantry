@@ -1,9 +1,9 @@
 // What a placement move needs of each placed Actor before it copies state:
 // each Actor stops its own work, and an Actor can empty its content tables.
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { FrozenOrganisationPlacementMove } from "@purin-labs/tenancy/data/organisation-placement";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { FrozenOrganisationPlacementMove } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { ActorExportError } from "./actor-export";
 import {
   listPlacementActorRegistryEntries,

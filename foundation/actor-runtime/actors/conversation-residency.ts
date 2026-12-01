@@ -1,19 +1,19 @@
 import { DurableObject } from "cloudflare:workers";
-import { assertNever, isRecord } from "@purin-labs/std";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   parseOrganisationId,
   type ConnectorId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { selectOrganisationPlacementDatabase } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { selectOrganisationPlacementDatabase } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseOrganisationPlacement,
   type OrganisationPlacement,
-} from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/tenancy/placement";
 import {
   actorPhysicalName,
   isWarmActorSlotNameOf,
@@ -578,7 +578,7 @@ function callResident(
   }
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     /** Absent in a harness Worker, which then keeps no conversation resident. */
     CONVERSATION_RESIDENCY?: DurableObjectNamespace<ConversationResidencyActor>;

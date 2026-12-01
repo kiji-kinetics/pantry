@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import type {
   VaultEvent,
   VaultItemCommand,
@@ -8,15 +8,15 @@ import type {
   VaultItemResult,
   VaultItemView,
   VaultStoreView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import type { VaultTransport } from "@purin-labs/area-integrations/ui/features/vault/api";
-import type { VaultKeyView } from "@purin-labs/area-integrations/ui/features/vault/keys";
-import { VaultRoute } from "@purin-labs/area-integrations/ui/features/vault/route";
-import { PageHeader } from "@purin-labs/ui/page-components";
-import { workspacePageDescriptor } from "@purin-labs/ui/route";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import type { VaultTransport } from "@kiji-kinetics/area-integrations/ui/features/vault/api";
+import type { VaultKeyView } from "@kiji-kinetics/area-integrations/ui/features/vault/keys";
+import { VaultRoute } from "@kiji-kinetics/area-integrations/ui/features/vault/route";
+import { PageHeader } from "@kiji-kinetics/ui/page-components";
+import { workspacePageDescriptor } from "@kiji-kinetics/ui/route";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
 
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
@@ -130,7 +130,7 @@ function previewTransport(): VaultTransport {
   let store: VaultStoreView = scenario.startsWith("onepassword")
     ? {
         kind: "onepassword",
-        vaultTitle: "Purin",
+        vaultTitle: "Kiji",
         connectedAt: NOW - 2 * DAY,
         reachable: scenario !== "onepassword-down",
       }
@@ -182,7 +182,7 @@ function previewTransport(): VaultTransport {
               vaults: [
                 {
                   vaultId: "previewvaultpantry00000000",
-                  title: "Purin",
+                  title: "Kiji",
                   itemCount: 0,
                 },
                 {
@@ -197,7 +197,7 @@ function previewTransport(): VaultTransport {
             vaultTitle:
               command.vaultId === "previewvaultprivate0000000"
                 ? "Private"
-                : "Purin",
+                : "Kiji",
             connectedAt: Date.now(),
             reachable: true,
           };

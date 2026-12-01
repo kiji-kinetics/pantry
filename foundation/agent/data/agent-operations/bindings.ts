@@ -1,10 +1,10 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   computeScheduleWindowKey,
   scheduleTimeKey,
 } from "../../schedules/window";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { AgentOperationCommand } from "../agent-operations";
 import { requireActiveArea, requirePublishedScopes } from "./areas";
 import { requireActiveInstallation } from "./definitions";

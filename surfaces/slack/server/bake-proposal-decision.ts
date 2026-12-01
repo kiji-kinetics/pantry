@@ -1,16 +1,16 @@
 import { resolveSlackLinkedMember } from "./data/identity-link-reads";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Env } from "@purin-labs/kernel/env";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   ChannelId,
   RequestId,
   SlackAppId,
   WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { SlackUserId } from "./events";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import { tellClicker } from "./interaction-reply";
 import { resolveOrClaimSlackThreadRoute } from "./organisation-routing";
 
@@ -41,9 +41,9 @@ export type BakeDecisionClick = Readonly<{
 }>;
 
 const UNLINKED =
-  "Only an operator, an admin or the owner whose Slack account is linked to Purin Pantry can decide or pause this bake.";
+  "Only an operator, an admin or the owner whose Slack account is linked to Kiji Pantry can decide or pause this bake.";
 const FAILED =
-  "Purin Pantry could not do this now. Try again, or use the Bakes page.";
+  "Kiji Pantry could not do this now. Try again, or use the Bakes page.";
 
 export async function decideBakeProposalFromSlack(
   env: Env,

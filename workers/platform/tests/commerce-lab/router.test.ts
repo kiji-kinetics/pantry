@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { createOrganisationExecutionFixture } from "../organisation-execution-fixture";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "../fixtures/organisation-placement";
 import { DatabaseSync } from "node:sqlite";
@@ -6,21 +6,21 @@ import { describe, expect, it, vi } from "vitest";
 
 const labState = vi.hoisted(createLabState);
 
-vi.mock("@purin-labs/commerce-contracts/lab-normalizer", labNormalizerMockFactory);
+vi.mock("@kiji-kinetics/commerce-contracts/lab-normalizer", labNormalizerMockFactory);
 
 import {
   commerceLabRunReadyForCompletion,
   deleteCommerceCueEvidence,
   handleCommerceLabRoute,
   parseCommerceProposalCue,
-} from "@purin-labs/area-commerce/server/commerce-lab/router";
-import { markCommerceLabOrganisation } from "@purin-labs/area-commerce/server/commerce-lab/lab-metadata";
+} from "@kiji-kinetics/area-commerce/server/commerce-lab/router";
+import { markCommerceLabOrganisation } from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
 import {
   parseCanonicalCommerceDelivery,
   parseCommerceCueFacts,
-} from "@purin-labs/area-commerce/server/actors/commerce-projection";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
 import { d1Database } from "../sqlite-d1";
-import { bytesToHex } from "@purin-labs/std";
+import { bytesToHex } from "@kiji-kinetics/std";
 import { requireOrganisationId } from "../test-ids";
 import { createMigratedDatabase } from "../sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "../worker-fakes";

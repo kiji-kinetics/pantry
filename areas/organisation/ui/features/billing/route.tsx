@@ -1,17 +1,17 @@
 import React from "react";
 import { Link } from "react-router";
-import type { BillingView } from "@purin-labs/control-api/portal/billing";
+import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import {
   JevFacts,
   type JevFact,
-} from "@purin-labs/area-integrations-contract/ui/features/jev-features/facts";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/facts";
 import {
   JEV_PAID_USE_ID,
   cents,
   microDollars,
-} from "@purin-labs/area-integrations-contract/ui/features/jev-features/paid-use";
-import "@purin-labs/area-integrations-contract/ui/features/jev-features/styles.css";
-import { Button } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/paid-use";
+import "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/styles.css";
+import { Button } from "@kiji-kinetics/ui/index";
 import { billingErrorMessage, openBillingPayment, readBilling } from "./api";
 import "./billing.css";
 
@@ -118,8 +118,7 @@ function PaymentAction(props: {
   if (!view.open)
     return (
       <p className="jev-muted">
-        Payment setup is not open yet. It opens when Purin Pantry billing
-        starts.
+        Payment setup is not open yet. It opens when Kiji Pantry billing starts.
       </p>
     );
   if (!props.isOwner)

@@ -1,17 +1,17 @@
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
-import { isRecord } from "@purin-labs/std";
+import { Button } from "@kiji-kinetics/ui/index";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   isChatEffort,
   parseSlackReasoningEffortView,
   type ChatEffort,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { controlMutation, controlRead } from "@purin-labs/control/portal/control-client";
-import { inferencePath } from "@purin-labs/control/portal/control-paths";
-import { StatusChip } from "@purin-labs/ui/page-components";
-import { effortDescription, effortLabel } from "@purin-labs/ui/features/chat/effort-labels";
-import type { OrganisationInferenceSelection } from "@purin-labs/control-api/portal/settings";
+import { controlMutation, controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { inferencePath } from "@kiji-kinetics/control/portal/control-paths";
+import { StatusChip } from "@kiji-kinetics/ui/page-components";
+import { effortDescription, effortLabel } from "@kiji-kinetics/ui/features/chat/effort-labels";
+import type { OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
 
 /** The inference sources, as the settings page names them. */
 type InferenceSourceKind = OrganisationInferenceSelection["kind"];

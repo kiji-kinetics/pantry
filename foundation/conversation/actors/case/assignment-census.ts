@@ -1,6 +1,6 @@
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { MachineCensus } from "@purin-labs/actor-runtime/actors/lifecycle/machine-census";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { MachineCensus } from "@kiji-kinetics/actor-runtime/actors/lifecycle/machine-census";
 import { ASSIGNMENT_ABANDON_AFTER_MS } from "./assignment.machine";
 import { activeAssignmentTimes } from "./lifecycle";
 

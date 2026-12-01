@@ -1,27 +1,27 @@
 import {
   EMAIL_MAILBOX_RESOURCE_SCOPE,
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { connectionParts } from "../contract/connection-parts";
 import {
   createConnectedIntegration,
   requireConnectionCredentialAuthority,
-} from "@purin-labs/connections/data/integration-account";
-import type { ProvisioningProviderConnectionAttempt } from "@purin-labs/connections/data/provider-attempt";
-import { persistProviderResourceSnapshot } from "@purin-labs/connections/data/provider-resource";
-import { exchangeGmailOAuthCode } from "@purin-labs/area-integrations-contract/server/mail/gmail-oauth";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { ProvisioningProviderConnectionAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
+import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
+import { exchangeGmailOAuthCode } from "@kiji-kinetics/area-integrations-contract/server/mail/gmail-oauth";
 import { gmailRequiredScopesForProduct } from "../provider-adapters/gmail";
 import {
   gmailProductFromScopes,
   type GmailAuthorizationProduct,
-} from "@purin-labs/connections/mail/gmail-authorization";
+} from "@kiji-kinetics/connections/mail/gmail-authorization";
 import { providerCallbackUri } from "../provider-lifecycle/authorization";
 import type {
   CompleteProviderInput,
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
 import {
   advanceProviderPhase,
   failProviderCompletion,
@@ -30,7 +30,7 @@ import {
   verifyExistingAccountIdentity,
   finalizeProviderConnection,
 } from "../contract/provisioning";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 export async function connectGmail(
   input: CompleteProviderInput,

@@ -1,12 +1,12 @@
-import type { ConversationId } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   ControlApiError,
   controlRefusal,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
-import { type ConfigurationDraftView, parseConfigurationDraft } from "@purin-labs/control-api/portal/configuration-drafts";
+} from "@kiji-kinetics/control/portal/control-client";
+import { type ConfigurationDraftView, parseConfigurationDraft } from "@kiji-kinetics/control-api/portal/configuration-drafts";
 
 export type ConfigurationDraftActions = Readonly<{
   confirm: (draft: ConfigurationDraftView) => Promise<ConfigurationDraftView>;

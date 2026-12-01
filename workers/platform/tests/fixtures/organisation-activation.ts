@@ -1,6 +1,6 @@
 import { createMigratedDatabase } from "../sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "../worker-fakes";
-import { prepareInitialOrganisationPlacementInsert } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { prepareInitialOrganisationPlacementInsert } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
@@ -10,10 +10,10 @@ import {
   activateActorRegistryEntry,
   actorActivationRequest,
   reserveActor,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { ORGANISATION_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { ORGANISATION_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { requireActorExecutionAdmission } from "../sqlite-d1";
 
 export async function activateOrganisationFixture(

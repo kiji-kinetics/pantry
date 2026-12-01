@@ -1,13 +1,13 @@
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import type { BakeProposalView } from "@purin-labs/kitchen-control-api";
-import { isRecord } from "@purin-labs/std";
+import type { BakeProposalView } from "@kiji-kinetics/kitchen-control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { fixtureDatabase } from "./organisation-database";
 import { signedButtonClick } from "./slack-side-case-support";
 import {

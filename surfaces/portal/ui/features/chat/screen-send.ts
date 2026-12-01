@@ -2,14 +2,14 @@ import {
   KITCHEN_SURFACE,
   parseSurfaceObservation,
   type SurfaceObservationV2,
-} from "@purin-labs/control-api";
-import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
-import { errorMessage } from "@purin-labs/std";
-import { bakerySurfaceForOrganisation } from "@purin-labs/area-kitchen-contract/ui/features/bakery-surface-registry";
-import { captureSurfaceObservation } from "@purin-labs/ui/features/surface-observation";
+} from "@kiji-kinetics/control-api";
+import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
+import { errorMessage } from "@kiji-kinetics/std";
+import { bakerySurfaceForOrganisation } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
+import { captureSurfaceObservation } from "@kiji-kinetics/ui/features/surface-observation";
 import { takeScreenChipDecision } from "./screen-chip";
 import { settleScreenSuggestion } from "./screen-relevance";
-import type { Chat } from "@purin-labs/control-api/portal/chat";
+import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 import { postChatCommand, type ChatCommand } from "./api";
 
 type ScreenCommand = Readonly<{

@@ -1,14 +1,14 @@
-import type { ProviderFileRevision } from "@purin-labs/contracts";
+import type { ProviderFileRevision } from "@kiji-kinetics/contracts";
 
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   isNonBlankString,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 const DROPBOX_AUTHORIZE_URL = "https://www.dropbox.com/oauth2/authorize";
 const DROPBOX_TOKEN_URL = "https://api.dropboxapi.com/oauth2/token";

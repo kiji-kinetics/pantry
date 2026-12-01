@@ -4,8 +4,8 @@ import {
   type SyncFailureCode,
   type SyncMessageFields,
   type SyncServerMessage,
-} from "@purin-labs/collaboration";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   CANVAS_ENCODING_LIMITS,
   workflowCanvasEncoding,

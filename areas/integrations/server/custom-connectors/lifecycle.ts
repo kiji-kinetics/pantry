@@ -1,24 +1,24 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/domain";
-import { revokeVaultSecret } from "@purin-labs/authority/credential-vault/service";
-import { prepareCustomConnectorAccountsDisable } from "@purin-labs/connections/data/integration-account-writes";
-import { prepareCustomConnectorConnectionsDisable } from "@purin-labs/connections/data/provider-connection-writes";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
+import { revokeVaultSecret } from "@kiji-kinetics/authority/credential-vault/service";
+import { prepareCustomConnectorAccountsDisable } from "@kiji-kinetics/connections/data/integration-account-writes";
+import { prepareCustomConnectorConnectionsDisable } from "@kiji-kinetics/connections/data/provider-connection-writes";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CustomConnectorDefinitionDigest,
   CustomConnectorId,
   CustomConnectorRevision,
-} from "@purin-labs/connections/custom-connectors/identity";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
 import {
   resolveCustomConnectorRevision,
   type CustomConnectorRevisionError,
   type CustomConnectorRevisionRecord,
 } from "./revisions";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 type CustomConnectorLifecycleError = CustomConnectorRevisionError
   | { readonly code: "custom_connector_lifecycle_conflict" }

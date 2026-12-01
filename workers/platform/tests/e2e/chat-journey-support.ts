@@ -4,36 +4,36 @@ import { fixtureDatabase } from "./organisation-database";
 import {
   newConversationId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import type { CaseGoalCommand } from "@purin-labs/contracts";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import type { CaseGoalCommand } from "@kiji-kinetics/contracts";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseBakerySurfaceEffect,
   type BakerySurfaceEffectV1,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { SessionDO } from "../../src/actors/agent-session";
-import type { Conversation } from "@purin-labs/conversation/chat/conversation";
+import type { Conversation } from "@kiji-kinetics/conversation/chat/conversation";
 import {
   conversationCaseId,
   initialConversationCaseIdentity,
-} from "@purin-labs/conversation/chat/conversation-actor-identity";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   readOrganisationInferenceSelection,
   selectOrganisationInferenceSelection,
-} from "@purin-labs/agent/data/organisation-inference-selection";
+} from "@kiji-kinetics/agent/data/organisation-inference-selection";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { ask } from "./chat-permission-support";
 import { commerceHeaders } from "./commerce-support";

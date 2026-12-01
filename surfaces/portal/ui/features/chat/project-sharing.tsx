@@ -1,5 +1,5 @@
-import { Select } from "@purin-labs/ui/select";
-import { parseChatDisclosureFailure, chatDisclosureMessage } from "@purin-labs/control-api";
+import { Select } from "@kiji-kinetics/ui/select";
+import { parseChatDisclosureFailure, chatDisclosureMessage } from "@kiji-kinetics/control-api";
 import React from "react";
 import { LockKeyhole, Users } from "lucide-react";
 import {
@@ -13,10 +13,10 @@ import {
   type ProjectMember,
   type ProjectRole,
   type UserId,
-} from "@purin-labs/control-api";
-import { errorMessage, isRecord } from "@purin-labs/std";
-import { controlRead, controlWrite, readCookie, refusedBody } from "@purin-labs/control/portal/control-client";
-import { DialogHeading, cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
+} from "@kiji-kinetics/control-api";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
+import { controlRead, controlWrite, readCookie, refusedBody } from "@kiji-kinetics/control/portal/control-client";
+import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import "./project-sharing.css";
 
 const MEMBER_ROLES: ReadonlyArray<{ value: ProjectRole; label: string }> = [

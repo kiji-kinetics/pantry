@@ -9,7 +9,7 @@ import {
   type ChatSideCaseView,
   type ChatSideCaseState,
   type ConversationId,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 const SOURCE = previewId("conv_00000000-0000-0000-0000-000000000001");
 const STARTED = previewId("conv_00000000-0000-0000-0000-000000000004");

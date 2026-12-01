@@ -7,8 +7,8 @@ particular to this area.
 - **Specs:** [CAFE-01](../../docs/specs/areas/cafe/01-menus-boards-and-the-order-queue.md)
   (Menus, boards and the order queue). A spec says what is built; change it in the same commit
   as the behavior.
-- **Packages:** `@purin-labs/area-cafe` (`server/` for the Worker, `ui/` for the Portal) and
-  `@purin-labs/area-cafe-contract` (`contract/`).
+- **Packages:** `@kiji-kinetics/area-cafe` (`server/` for the Worker, `ui/` for the Portal) and
+  `@kiji-kinetics/area-cafe-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `commerce` (order queue, Register view),
   `drafts` (menu draft, menu boards).
 - **Portal features** (`ui/features/`): `content-studio`, `menu-boards`, `order-queue`,
@@ -34,4 +34,4 @@ particular to this area.
   the shop.
 - A menu board edit of an agent goes through the board chat port; the Portal shell registers
   the chat.
-- A counter and a terminal read commerce through `@purin-labs/area-commerce-contract`.
+- A counter and a terminal read commerce through `@kiji-kinetics/area-commerce-contract`.

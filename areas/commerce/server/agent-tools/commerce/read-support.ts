@@ -1,46 +1,50 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { StaffPageRequestError } from "@purin-labs/agent-tools/errors";
-import { SUPPLIER_DIRECTORY_LIST_ID } from "@purin-labs/commerce-client";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { StaffPageRequestError } from "@kiji-kinetics/agent-tools/errors";
+import { SUPPLIER_DIRECTORY_LIST_ID } from "@kiji-kinetics/commerce-client";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   newRequestId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
   admittedSessionOperation,
-} from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
 import { parseCommerceGraphQuery } from "../../entity-plane/routes";
 import {
   recordCommerceObservationEntities,
   type CommerceObservationEntity,
-} from "@purin-labs/agent/actors/agent-session-information-flow";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { productSalesGrantProbe } from "../../entity-plane/product-sales-report";
-import { isRequestableEntityTypeRead } from "@purin-labs/authority/authorization/requestable-capabilities";
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
+import { isRequestableEntityTypeRead } from "@kiji-kinetics/authority/authorization/requestable-capabilities";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   createCurrentObservedSourceFlowLabel,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
+} from "@kiji-kinetics/authority/policy/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import {
   listOrganisationMembers,
+  roleMayConfigure,
   roleMayOperate,
   type OrganisationMember,
-} from "@purin-labs/tenancy/data/control-plane";
-import { CommerceReadRequestError } from "@purin-labs/area-commerce-contract/server/read-errors";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
 import { selectNamedCommerceQuerySourceGrant } from "../../entity-plane/context-read";
 import { prepareCommerceReadForEmbeddedHarness } from "./handlers";
 import type {
   PreparedCommerceRead,
   StaffPageWork,
-} from "@purin-labs/area-commerce-contract/server/tool-reads";
+} from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 
 /**
  * Records one commerce read as trusted observation evidence for this turn, so
@@ -174,6 +178,11 @@ export async function prepareStaffPageWork(
   assignment: CaseAssignment,
   read: "order" | "product" | "recipe_revision" | "supplier_directory",
   label: string,
+  /**
+   * The role that the page asks for: a viewer reads what the page shows a
+   * viewer, and a configuration change needs an admin.
+   */
+  role: "viewer" | "staff" | "admin" = "staff",
 ): Promise<StaffPageWork> {
   await requireSessionExecution(execution, lease);
   const organisationId = execution.scope.organisationId;
@@ -181,10 +190,15 @@ export async function prepareStaffPageWork(
     execution.scope.database,
     organisationId,
     lease,
+    role === "viewer"
+      ? anyRole
+      : role === "admin"
+        ? roleMayConfigure
+        : roleMayOperate,
   );
   if (member === null) {
     throw new StaffPageRequestError(
-      `This ${label} step needs a person with the staff role or higher, and the person who asked does not have it now. Nothing changed. Tell the person. Do not ask for a permission or retry.`,
+      `This ${label} step needs a person with the ${role} role or higher, and the person who asked does not have it now. Nothing changed. Tell the person. Do not ask for a permission or retry.`,
     );
   }
   const prepared = await prepareCommerceReadForEmbeddedHarness(
@@ -225,6 +239,7 @@ async function liveStaffMember(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   lease: HarnessTurnLease,
+  roleMayUse: (role: OrganisationMember["role"]) => boolean,
 ): Promise<OrganisationMember | null> {
   const authority = lease.requestAuthority;
   if (
@@ -240,10 +255,14 @@ async function liveStaffMember(
       member.personId === authority.requesterPersonId &&
       (authority.kind !== "control" || member.userId === authority.userId)
     ) {
-      return roleMayOperate(member.role) ? member : null;
+      return roleMayUse(member.role) ? member : null;
     }
   }
   return null;
+}
+
+function anyRole(): boolean {
+  return true;
 }
 
 /** The commerce projection reads the saved recipe now, as after the page's save. */
@@ -322,7 +341,7 @@ export function supplierDirectoryQuery(limit: number) {
 
 export function selectMerchantReportSourceGrant(
   lease: HarnessTurnLease,
-  typeId: import("@purin-labs/commerce-contracts").SystemCommerceEntityKind,
+  typeId: import("@kiji-kinetics/commerce-contracts").SystemCommerceEntityKind,
   allowedSensitivity: "internal" | "restricted",
   input: Readonly<{
     organisationId: string;

@@ -7,8 +7,8 @@ import {
   type SharedDocError,
   type SharedDocResult,
   type YjsEncodingKind,
-} from "@purin-labs/collaboration";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   DRAFT_BOUNDS,
   draftEdgeId,

@@ -1,10 +1,10 @@
-import { actorPhysicalName } from "@purin-labs/actor-runtime/actors/actor-registry";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import { actorPhysicalName } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type { SlackConnectorActor } from "./actors/slack-connector-rpc";
 import type { ConnectorSlackIngressOutcome } from "./actors/connector-slack-ingress";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
-import type { RequestId } from "@purin-labs/kernel/ids";
-import type { OrganisationPlacementBindings } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
+import type { RequestId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { deriveSlackCaseRouteIdentities } from "./case-routing";
 import type { SlackMessageEvent } from "./events";
 import {
@@ -12,7 +12,7 @@ import {
   type PendingSlackIngressCredential,
 } from "./ingress-admission";
 import type { ResolvedSlackThreadRoute } from "./organisation-routing";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 
 /** What a Worker needs to hand a Slack message to its Connector. */
 export type ConnectorSlackIngressBindings = OrganisationPlacementBindings &

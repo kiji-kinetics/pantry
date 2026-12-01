@@ -1,7 +1,7 @@
 import React from "react";
 import { Plus, Search } from "lucide-react";
-import type { MenuScreenFacts } from "@purin-labs/cafe-control-api";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
+import type { MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { MenuDraftClient } from "../content-studio/menu-client";
 import { readCafeMenuOptions, type CafeMenuProduct } from "../content-studio/route";
 import { money } from "./board-view";
@@ -104,7 +104,7 @@ export function ProductsPanel(props: Readonly<{
           {items.map((item) => {
             const entry = entries.get(item.id);
             const line = entry === undefined
-              ? "Not on the published menu yet"
+              ? "Not published in Menu items yet"
               : entry.availability === "unavailable"
                 ? `${money(entry.price)} · sold out today`
                 : money(entry.price);
@@ -114,11 +114,11 @@ export function ProductsPanel(props: Readonly<{
         </ul>
       </div>)}
       {others.length > 0 ? <div>
-        <h4>Not on the menu</h4>
+        <h4>Not in Menu items</h4>
         <ul>
           {others.map((product) => row(
             { kind: "product", productId: product.productId, name: product.title },
-            "Adds it to the menu draft",
+            "Adds it to Menu items",
             product.productId,
             product.image,
           ))}

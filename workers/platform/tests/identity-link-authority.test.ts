@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 /// <reference types="@cloudflare/workers-types" />
@@ -6,18 +6,18 @@ import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { describe, expect, it, vi } from "vitest";
 
 import gateway from "../src/integration-gateway";
-import { issueControlSession, upsertUser } from "@purin-labs/tenancy/data/control-plane";
+import { issueControlSession, upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   createConnectedIntegration,
   setIntegrationAccountLifecycle,
   upsertSurfaceInstallation,
-} from "@purin-labs/connections/data/integration-account";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { createMigratedDatabase } from "./sqlite-d1";
 import {
   platformEnv,

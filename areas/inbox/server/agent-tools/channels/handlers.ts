@@ -1,12 +1,15 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { resolveCollaborationAgent } from "@purin-labs/collaboration/worker/collaboration-agent";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { sessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import { registerEmailSelfTest } from "../../data/email-self-test";
 import { resolveEmailOperationalCapability } from "../../actors/email-operational-capability";
 import type { EmailProposalTarget } from "../../data/email-operational";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { InboxConnectorActor } from "../../mail-inbox/agent-mailbox-connector";
 import type { InboxOrganisationActor } from "../../actors/organisation/organisation-inbox-rpc";
 import {
@@ -17,22 +20,22 @@ import {
   type ConnectorId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { OrganisationPlacement } from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   requireActiveOrganisationActorAtPlacement,
   resolveActiveCaseActorAtPlacement,
   resolveActiveConnectorActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
   admittedSessionOperation,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { preflightHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import { EmailReplyDraftRequestError } from "./services";
 import { readChatReplyProvenance } from "../../actors/email-chat-reply-sources";
 import type {
@@ -54,40 +57,40 @@ import type {
   HarnessWhatsAppSupportReplyReceipt,
   HarnessWhatsAppSupportReplySend,
 } from "./services";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   parseCapabilityKey,
   type CapabilityDefinition,
-} from "@purin-labs/authority/authorization/access-grants/capability-key";
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
+} from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   createCurrentSourceFlowLabel,
   decideContextAdmission,
   ObservationEvidence,
   type FlowLabel,
-} from "@purin-labs/authority/policy/index";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { selectActiveGrants } from "@purin-labs/authority/authorization/access-grants/compiler";
-import { listOrganisationMembers } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/authority/policy/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
+import { listOrganisationMembers } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
   WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   projectEmailReplyProposal,
   readEmailReplyProposalProjection,
 } from "../../data/email-mailbox";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import {
   readWhatsAppCaseConversationWindowByCaseId,
   readWhatsAppReplyProposalProjection,
   whatsappConnectorId,
 } from "../../data/whatsapp";
-import type { Variant } from "@purin-labs/type-utils";
-import { isNonNegativeInteger, isPositiveInteger } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isNonNegativeInteger, isPositiveInteger } from "@kiji-kinetics/std";
 import {
   type EmailMailboxReadScope,
   proposalFlowEffect,
@@ -99,8 +102,8 @@ import {
   readAccessGrantId,
   requireCurrentEmailToolLease,
   selectProviderResourceGrants,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
 /**
  * The Connector Actor of one Inbox channel at the placement of the turn, and

@@ -4,13 +4,13 @@ import {
   parseUserPreferenceDocument,
   type PreferenceArea,
   type UserPreferenceDocument,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   issueControlSession,
   upsertUser,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 
 it(
   "restores account preferences in a new session, fences competing edits, and keeps each user to their own preferences",

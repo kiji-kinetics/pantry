@@ -1,20 +1,20 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   createConnectedIntegration,
   finalizeConnectedIntegrationAccount,
   requireConnectionCredentialAuthority,
   upsertSurfaceInstallation,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   newSlackInstallationId,
   newSlackOrganisationConnectionId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   type ProvisioningProviderConnectionAttempt,
   type ProviderManifestEvidence,
-} from "@purin-labs/connections/data/provider-attempt";
-import { persistProviderResourceSnapshot } from "@purin-labs/connections/data/provider-resource";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/provider-attempt";
+import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   discoverSlackChannels,
   exchangeSlackAuthorizationCode,
@@ -26,7 +26,7 @@ import type {
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
 import {
   advanceProviderPhase,
   completeProviderCredentialCutover,
@@ -36,17 +36,17 @@ import {
   storeBearerCredential,
   verifyExistingAccountIdentity,
 } from "../contract/provisioning";
-import { scopesAreComplete } from "@purin-labs/connections/provider-adapters/authorization";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import { slackInstallationOwnerIsLive } from "@purin-labs/authority/credential-vault/slack-installation-credential";
+import { scopesAreComplete } from "@kiji-kinetics/connections/provider-adapters/authorization";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import { slackInstallationOwnerIsLive } from "@kiji-kinetics/authority/credential-vault/slack-installation-credential";
 import {
   activateSlackInstallation,
   createSlackInstallation,
   createSlackOrganisationConnection,
   disableSlackOrganisationConnection,
   resolveSlackInstallation,
-} from "@purin-labs/authority/slack/installation-store";
+} from "@kiji-kinetics/authority/slack/installation-store";
 
 export async function connectSlack(
   input: CompleteProviderInput,

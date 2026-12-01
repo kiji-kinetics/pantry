@@ -13,17 +13,17 @@ import type {
   CommerceReadWatermark,
   SystemCommerceEntityKind,
   SourceProvenance,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   CommerceEntityPlaneClient,
   parseCommerceGraphQuery,
   parseCommerceSnapshotRevision,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { createCommerceProjectionSchema } from "@purin-labs/area-commerce/server/actors/commerce-projection";
+import { createCommerceProjectionSchema } from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
 import { OrganisationDO } from "../src/actors/organisation";
-import { materializeCommerceRelationText } from "@purin-labs/area-commerce/server/actors/commerce-query-schema";
-import { compileCommerceQuerySql } from "@purin-labs/commerce-query-sqlite";
+import { materializeCommerceRelationText } from "@kiji-kinetics/area-commerce/server/actors/commerce-query-schema";
+import { compileCommerceQuerySql } from "@kiji-kinetics/commerce-query-sqlite";
 import {
   NORMALIZED_CONFORMANCE_CASES,
   NORMALIZED_CONFORMANCE_EDGES,
@@ -32,23 +32,23 @@ import {
   NORMALIZED_CONFORMANCE_ROWS,
   normalizedConformancePlanInput,
   type NormalizedConformanceRow,
-} from "@purin-labs/commerce-query-sqlite/normalized-conformance";
-import { buildSavedSelectorCommerceReadAuthority } from "@purin-labs/area-commerce/server/entity-plane/authority";
+} from "@kiji-kinetics/commerce-query-sqlite/normalized-conformance";
+import { buildSavedSelectorCommerceReadAuthority } from "@kiji-kinetics/area-commerce/server/entity-plane/authority";
 import {
   BlotterSource,
   type BlotterOrganisationReader,
-} from "@purin-labs/area-commerce/server/entity-plane/blotter-source";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/blotter-source";
 import {
   CommerceGraphReader,
   type CommerceGraphBlotterSource,
-} from "@purin-labs/area-commerce/server/entity-plane/graph-reader";
-import { CommerceEngineSource } from "@purin-labs/area-commerce/server/entity-plane/commerce-source";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/graph-reader";
+import { CommerceEngineSource } from "@kiji-kinetics/area-commerce/server/entity-plane/commerce-source";
 import {
   decodeCommerceCursor,
   encodeCommerceCursor,
   planCommerceGraphQuery,
-} from "@purin-labs/area-commerce/server/commerce-wasm";
-import { parseIntegrationAccountId, parseOrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-commerce/server/commerce-wasm";
+import { parseIntegrationAccountId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 
 const ORGANISATION_ID = "organisation_entity_plane_parity";
 const MERCHANT_ID = "merchant_entity_plane_parity";

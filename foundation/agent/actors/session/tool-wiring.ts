@@ -1,29 +1,29 @@
 import type {
   HarnessTurnLease,
   PageBrowserContext,
-} from "@purin-labs/contracts";
-import type { EffectiveGrantSet } from "@purin-labs/authority/authorization/access-grants/index";
+} from "@kiji-kinetics/contracts";
+import type { EffectiveGrantSet } from "@kiji-kinetics/authority/authorization/access-grants/index";
 import type {
   ToolRegistry,
   ToolServiceSet,
   TurnTool,
-} from "@purin-labs/agent-tools/catalog/tool-registry";
+} from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { SessionToolContext } from "../../agent-tools/context";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId, RequestId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId, RequestId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { HarnessToolArgumentObserver } from "../embedded-harness";
 import type { SlackThreadSideCase } from "./harness-source";
 import type { SessionConversation } from "./conversation-port";
-import type { StoredMessageAttachment } from "@purin-labs/contracts";
+import type { StoredMessageAttachment } from "@kiji-kinetics/contracts";
 import type { AgentSessionPersistence } from "../agent-session-schema";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type {
   HarnessPermissionRequest,
   HarnessPermissionRequestResult,
-} from "@purin-labs/agent-tools/catalog/permission";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/agent-tools/catalog/permission";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
 
 /** What a person's browser gave with a message. The contracts own the form. */
 export type TurnPageContext = PageBrowserContext;

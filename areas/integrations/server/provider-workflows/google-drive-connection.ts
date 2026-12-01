@@ -1,18 +1,18 @@
-import { storeOrganisationPlacementVaultSecret } from "@purin-labs/authority/credential-vault/service";
+import { storeOrganisationPlacementVaultSecret } from "@kiji-kinetics/authority/credential-vault/service";
 import {
   resolveProviderManifestCredential,
   type VaultOAuthTokens,
-} from "@purin-labs/authority/credential-vault/index";
-import type { ProviderManifestEvidence } from "@purin-labs/connections/data/provider-attempt";
-import { createConnectedIntegration } from "@purin-labs/connections/data/integration-account";
-import type { ProvisioningProviderConnectionAttempt } from "@purin-labs/connections/data/provider-attempt";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { ProviderManifestEvidence } from "@kiji-kinetics/connections/data/provider-attempt";
+import { createConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
+import type { ProvisioningProviderConnectionAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
 import {
   configuredValue,
   exactScopeIsGranted,
   parseProviderOnlyStartContext,
   pkceChallenge,
   SHORT_PROVIDER_STATE_TTL_MS,
-} from "@purin-labs/connections/provider-adapters/authorization";
+} from "@kiji-kinetics/connections/provider-adapters/authorization";
 import {
   createGoogleDriveAuthorizationUrl,
   exchangeGoogleDriveAuthorizationCode,
@@ -21,21 +21,21 @@ import {
   refreshGoogleDriveAccessToken,
   revokeGoogleDriveToken,
   type GoogleDriveProtocolError,
-} from "@purin-labs/agent/provider-adapters/google-drive";
+} from "@kiji-kinetics/agent/provider-adapters/google-drive";
 import {
   providerHttpFailure,
   type ProviderCleanupAdapter,
   type ProviderCleanupResult,
   type ProviderObservationRequest,
   type ProviderOnboardingAdapter,
-} from "@purin-labs/area-integrations-contract/server/provider-adapter";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import { providerCallbackUri } from "../provider-lifecycle/authorization";
 import type {
   CompleteProviderInput,
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
 import {
   advanceProviderPhase,
   failProviderCompletion,
@@ -44,7 +44,7 @@ import {
   verifyExistingAccountIdentity,
 } from "../contract/provisioning";
 import { finishProviderManagedConnection } from "./provider-managed-connection";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 const GOOGLE_DRIVE_MANUAL_INSTRUCTION =
   "revoke_google_drive_access_in_google" as const;

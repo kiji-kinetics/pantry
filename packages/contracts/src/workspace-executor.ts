@@ -3,9 +3,9 @@ import {
   StrictObject,
   PositiveInteger,
   NonNegativeInteger as unsignedInteger,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import type { AttachmentId } from "./types/AttachmentId";
 
 const unsigned32 = Type.Integer({ minimum: 0, maximum: 0xffffffff });

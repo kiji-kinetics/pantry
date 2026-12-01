@@ -1,31 +1,31 @@
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { sha256Hex, assertNever } from "@purin-labs/std";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { sha256Hex, assertNever } from "@kiji-kinetics/std";
 import {
   surfaceAreaTitle,
   type ChatContextDetails,
-} from "@purin-labs/control-api";
-import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
-import type { BakerySurfaceAttachmentV1 } from "@purin-labs/bakery-model/bakery-surface";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/control-api";
+import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
+import type { BakerySurfaceAttachmentV1 } from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { kitchenState } from "../kitchen-observation";
-import { resolveActiveSessionActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { resolveActiveSessionActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   conversationTimeline,
   timelineVisibleMessages,
   normalizeConversationTimeline,
   type ChatMessage,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
-import type { ChatTimelineEvent } from "@purin-labs/conversation/chat/timeline";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import type { ChatTimelineEvent } from "@kiji-kinetics/conversation/chat/timeline";
 import {
   readConversation,
   saveConversation,
   type ConversationScope,
   type StoredConversation,
-} from "@purin-labs/conversation/chat/store";
-import type { BakerySurfaceTimelineEvent } from "@purin-labs/area-kitchen-contract/server/bakery-surface-reads";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/conversation/chat/store";
+import type { BakerySurfaceTimelineEvent } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { timelineEventHasId } from "./admission";
 import { nextTimelineSequence } from "./timeline";
 
@@ -305,7 +305,7 @@ function isReadyContextEvent(
 }
 
 export function sharedMemberUserId(member: {
-  userId: import("@purin-labs/control-api/ids").UserId;
-}): import("@purin-labs/control-api/ids").UserId {
+  userId: import("@kiji-kinetics/control-api/ids").UserId;
+}): import("@kiji-kinetics/control-api/ids").UserId {
   return member.userId;
 }

@@ -1,33 +1,33 @@
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { resolveCaseReference } from "@purin-labs/authority/access-control/references";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { resolveCaseReference } from "@kiji-kinetics/authority/access-control/references";
 import type { ConversationScope } from "../../chat/store";
 import {
   readCaseContextCollectionMetadata,
   type CaseContextSelectionVerification,
 } from "../../case-context-discovery/metadata";
-import { parseCaseContextCollectionReviewCommand } from "@purin-labs/agent/case-context-discovery/relationships";
+import { parseCaseContextCollectionReviewCommand } from "@kiji-kinetics/agent/case-context-discovery/relationships";
 import type {
   CaseContextCollectionMetadataView,
   UserId,
-} from "@purin-labs/control-api";
-import { identifier } from "@purin-labs/agent/case-context-discovery/policy";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { authorizeConfiguredBearer } from "@purin-labs/kernel/fault-injection-auth";
+} from "@kiji-kinetics/control-api";
+import { identifier } from "@kiji-kinetics/agent/case-context-discovery/policy";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { authorizeConfiguredBearer } from "@kiji-kinetics/kernel/fault-injection-auth";
 import {
   parseCaseId,
   parseOrganisationId,
   type CaseId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/kernel/ids";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { assertNever } from "@purin-labs/std";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/control/worker/http";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 const CASE_CONTEXT_COLLECTION_OPERATOR_ID = "operator_organisation_admin";
 

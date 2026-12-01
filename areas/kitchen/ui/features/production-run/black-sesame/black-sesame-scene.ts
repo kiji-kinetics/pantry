@@ -10,7 +10,7 @@ import severinSm3587Url from "../../../../../../assets/bakery-mujoco/severin-sm-
 import type {
   BlackSesameCobotSample,
   BlackSesameHobModel,
-} from "@purin-labs/production-simulation/recipes/black-sesame/model";
+} from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
 import {
   addWorkcellBench,
   addWorkcellLights,

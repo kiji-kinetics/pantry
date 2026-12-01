@@ -1,7 +1,7 @@
-import type { CaseGoalOperationOutcome } from "@purin-labs/contracts";
-import type { StrictUnion } from "@purin-labs/type-utils";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertNever } from "@purin-labs/std";
+import type { CaseGoalOperationOutcome } from "@kiji-kinetics/contracts";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type GoalModelCallTicket = {
   readonly operationId: string;

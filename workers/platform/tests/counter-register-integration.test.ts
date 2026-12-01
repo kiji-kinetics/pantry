@@ -1,15 +1,15 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { parseTerminalAssignment } from "@purin-labs/commerce-contracts";
+import { parseTerminalAssignment } from "@kiji-kinetics/commerce-contracts";
 
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { createOrganisationExecutionFixture } from "./organisation-execution-fixture";
 import { d1Database } from "./sqlite-d1";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   activateTerminalAssignment,
   readActiveTerminalAssignment,
-} from "@purin-labs/area-cafe/server/data/terminal-assignment-store";
+} from "@kiji-kinetics/area-cafe/server/data/terminal-assignment-store";
 
 const ORG_ID = "org_11111111-1111-4111-8111-111111111111";
 

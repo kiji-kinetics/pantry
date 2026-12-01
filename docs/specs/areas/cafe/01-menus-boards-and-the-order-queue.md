@@ -1,10 +1,10 @@
 # CAFE-01 — Menus, boards and the order queue
 
-Café in Purin Pantry gives a shop one live menu on every screen in the shop and on the
+Café in Kiji Pantry gives a shop one live menu on every screen in the shop and on the
 QR order page. People and Sous Chef agents edit one shared menu draft and its menu
 boards together, in Plan 40C rooms of the Organisation Actor. A person publishes a board
 as an immutable release, and a paired TV or tablet plays the newest release at `/tv`. The
-screen reads live facts from Purin Checkout on top of the release: prices, deals,
+screen reads live facts from Kiji Checkout on top of the release: prices, deals,
 photos, sold-out marks and the pickup codes. A board never holds a price. A price or a
 deal is a governed commerce action that an owner or an admin approves. Staff move QR
 orders through the order queue and mark items "sold out today" on one Portal page.
@@ -39,7 +39,10 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   **Deleted menus**, "Menu for this screen". Where a text means the items of the café
   menu, it says **Menu items**, the name of that sheet. This spec, the code, the API and
   the agent tools say board. `menu_board_read` tells the agent to say menu to a person.
-- A board is a shared Yjs document (`@purin-labs/menu-board-crdt`) in its own room. It
+  The **Menu items** sheet says items for the café menu: **Publish items**, "The items
+  could not be published". The permission prompts of an agent still say "the shared menu
+  draft".
+- A board is a shared Yjs document (`@kiji-kinetics/menu-board-crdt`) in its own room. It
   holds the title, the layout, the style tokens and at most 48 elements. It never holds a
   price, a tax, stock, availability or order state.
 - Layouts: `three_columns`, `two_columns`, `pickup_board` (landscape TV),
@@ -49,7 +52,9 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - Element kinds: `heading`, `section`, `featured` (the editor calls it "Product"),
   `order_qr`, `pickup_codes`, `text`, `image` and `stack`. A section lists the items of a
   menu section. A product binds one menu item, in the look `card`, `row`, `tile` or
-  `price`. An image names a `mediaId` of the shop's library, with `cover` or `contain`.
+  `price`. An image names a `mediaId` of the shop's library, with `cover` or `contain`. It can
+  have an `opacity` (10 to 100 per cent) and a corner `radius` (0 to 400 board units); an
+  image without them hides what is under it and has square corners.
 - Each property is a separate key. A placement is one atomic value: a frame and an
   ordering key in a fixed layout, a rect with its constraints on the free canvas, or a
   stack, an order and a size inside a stack. The value is one string key of the element's
@@ -58,19 +63,54 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   unplaced element cannot be published (`menu_board_unplaced`).
 - Style tokens: `background`, `surface`, `ink` and `accent` (`#rrggbb`), `fontDisplay`
   and `fontBody` (`serif`, `sans`, `rounded`, `mono`), `typeBase` (12 to 32), `typeRatio`
-  (1.125 to 1.5) and `itemRow`. The presets are Espresso, Paper, Matcha and Night market.
+  (1.125 to 1.5) and `itemRow`. The presets are Espresso (the default look), Studio,
+  Linen, Gallery, Newsprint, White and Night market.
   A board with no token keeps the default look. The contrast warning below 4.5 : 1 does
   not stop a publication.
-- Item rows: `line`, `leader`, `stacked`, `price_first` and `tiles`. The board sets the
-  default with `itemRow`, and a section can set its own `row`.
-- A new board starts from one of `template`, `blank`, `espresso_bar`, `bakery_counter`,
-  `matcha_bar` and `night_market` (`MENU_BOARD_STARTS`). Each start other than
+- Item rows: `line`, `leader`, `stacked`, `price_first`, `tiles`, `poster`, `catalogue`,
+  `gallery`, `thumbnail`, `round` and `compact`. The board sets the default with
+  `itemRow`, and a section can set its own `row`. `poster`, `catalogue`, `gallery` and
+  `round` put each item's photo first: `poster` on a white card with a strip for the
+  name and the price, `catalogue` whole on the ground over a thin rule with a number, the
+  name and the description, `gallery` on the ground with the section's name at the left,
+  and `round` in a circle with the price after the name, all items of a band in one row.
+  Every band of photos on a board has the same cells (`menuBoardBandCells`): as many
+  equal columns as the most items in one band (fewer when a column would be narrower than
+  160 units, except for `round`), and the rows that those items take. A band with fewer
+  items keeps empty cells. Every label of a photo row has a fixed room (a name keeps to
+  one line; a card narrower than 200 units puts the price under the name; a band shorter
+  than 200 units drops the notes), so the photos of all bands have one size and line up.
+  A catalogue cell is square, and its band starts at the top. An item with no photo
+  keeps a blank place.
+  `thumbnail` puts a small round photo before the name and the description, under the
+  section's name in condensed capitals between two rules; an item with no photo keeps
+  its name in line. `compact` lists the name, the price and the description in columns.
+  The board's `itemRow` is also on the board as `data-item-row`, so that a design can
+  style its heading.
+- A new board starts from one of `template`, `blank`, `poster`, `catalogue`, `gallery`,
+  `price_list`, `leaflet` and `night_market` (`MENU_BOARD_STARTS`). Each start other than
   `template` needs a `canvas_*` layout, else 422 `menu_board_invalid`. The template and
-  the designs fill the board from the menu draft. Night market shows the order codes and
-  the QR code. The Portal start screen makes only landscape boards.
+  the designs fill the board from the menu draft. Each designed menu shows the heading
+  and the order QR code beside it (a square code with its title on a portrait board), in
+  its preset and its item row:
+  - Poster, Catalogue and Gallery: one band for each section, in one, two or three
+    columns of bands, whichever gives the largest photos without a strong crop (a
+    cropped photo never in a cell taller than 1.3 : 1; more columns only when clearly
+    better). Every band has the same size.
+  - Price list: the sections in columns (three on a landscape board, two on a tablet or
+    a portrait board), in menu order down each column, with the columns as even as the
+    order allows. A section's height follows its number of items.
+  - Leaflet: the first half of the sections in bands of round photos, and the others as
+    `compact` lists: in a column at the right of a landscape or tablet board, or side by
+    side at the foot of a portrait board.
+  - Night market: the order codes and the QR code.
+
+  The Portal start screen makes only landscape boards.
+
 - The Portal start screen is **Design a menu**. The person chooses where people see the
-  menu: **Above the counter** (Espresso bar, Bakery counter, Matcha) or **Pickup codes**
-  (Night market, and the plain `pickup_board` layout). Each style card draws the board
+  menu: **Above the counter** (Poster, Catalogue, Gallery, Price list, Leaflet) or
+  **Pickup codes** (Night market, and the plain `pickup_board` layout). Each style card
+  draws the board
   that the choice makes, with the typed name, the menu draft and the live prices, from
   the same template as the server. **Start from a blank canvas** stays as one choice. The
   screen does not offer the `template` start or the other fixed layouts; the API and
@@ -81,6 +121,12 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - On the free canvas, a person selects, moves and resizes elements. Edges and centres snap
   to other elements and to the board, else to an 8-unit grid. Alt stops the snap, Shift
   keeps the ratio, and the arrow keys nudge by 1 (10 with Shift).
+- The drawer of a selected canvas element has **Bring to front** and **Send to back**,
+  with or without the design tools. The drawer of an image sets **Opacity** (100, 75, 50
+  or 25 per cent) and **Corners** (Square, Rounded 24, Round 80), and **Use as
+  background** gives the image the whole board, behind every other element, with the
+  `stretch` constraints. Staff (`operator`) and above upload an image to the library in
+  the Images tab; only an owner or an admin deletes one.
 - The editor has multi-select, a marquee, align and distribute, a layers list, duplicate,
   remove, rulers, W × H badges and red distance numbers. The screen switch in the toolbar
   (**TV**, **Portrait TV**, **Tablet**) shows the board on its own screen, where a person
@@ -197,10 +243,10 @@ another board on a screen or end the pairing. The Devices page (DEV-01) only rea
 ### Live facts
 
 The feed has the screen, the newest release and the facts. The facts come from a guest
-read of the published café menu in Purin Checkout, as the order page reads it. For each
+read of the published café menu in Kiji Checkout, as the order page reads it. For each
 entry they give the price, the `compareAtPrice` only when it is above the price, the
 availability (`available` or `unavailable`), and the first photo of the listing. They
-also give `orderUrl` for the QR code. If Purin Checkout does not answer, the facts are
+also give `orderUrl` for the QR code. If Kiji Checkout does not answer, the facts are
 null and the TV keeps its saved facts as not verified.
 
 The Actor sends the signal `menu_screen_changed` to the screens at once after each of
@@ -281,10 +327,14 @@ the order page read the new price live, with no new release.
 
 ### The QR order page
 
-The shop Worker `purin-shop` (`apps/storefront`) serves the demo shop at `shop.purin.io`
+The shop Worker `kiji-shop` (`apps/storefront`) serves the demo shop at `shop.kiji.sh`
 and the page `/shops/<merchantId>`. It shows the shop's published menu in its own
-sections, with each listing's title, description and first image. On the order page
-host `MENU_HOST` (`menu.purin.io`, a custom domain of the shop Worker), the page of a
+sections, with each listing's title, description and first image. The page has the look
+of the shop site: a bar of the sections marks the section that the buyer reads, and the
+order opens as a drawer, from a bar at the bottom of a phone and from the section bar on
+a wide screen. A section with one item fills the width. A listing holds no allergens, so
+the footer tells the buyer to ask the staff. On the order page
+host `MENU_HOST` (`menu.kiji.sh`, a custom domain of the shop Worker), the page of a
 shop is `/<shop name>/`. The Worker answers 404 for an unknown name, and it moves an
 earlier name, a name in capitals or another path under the name to `/<current name>/`
 with 301. Every shop shares this one origin, so the Worker passes on only the buyer
@@ -306,7 +356,7 @@ who asked.
 | `menu_draft_edit`                   | `commerce.menu_draft.edit`      | Draft    | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`                                                                |
 | `commerce_propose_menu_publication` | `commerce.action.propose`       | Proposal | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`                                                                                                 |
 | `menu_board_read`                   | `commerce.menu_draft.read`      | Read     | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability |
-| `menu_board_edit`                   | `commerce.menu_draft.edit`      | Draft    | 13 kinds, from `rename_board` and `set_text` to `add_image` and `set_fit`                                                                                                       |
+| `menu_board_edit`                   | `commerce.menu_draft.edit`      | Draft    | 15 kinds, from `rename_board` and `set_text` to `set_image_style` and `set_layer`                                                                                               |
 | `menu_board_stack`                  | `commerce.menu_draft.edit`      | Draft    | `stack_elements` (2 to 12), `set_stack`, `move_in_stack`, `unstack`                                                                                                             |
 | `menu_board_comment`                | `commerce.menu_draft.edit`      | Draft    | Add, reply, resolve and reopen a thread                                                                                                                                         |
 | `menu_board_history`                | `commerce.menu_draft.edit`      | Draft    | Save a named version or restore one                                                                                                                                             |
@@ -332,11 +382,11 @@ who asked.
 
 ## Contracts
 
-- Packages: `@purin-labs/menu-draft-crdt` (`menu_draft_crdt.v2`),
-  `@purin-labs/menu-board-crdt` (`menu_board_crdt.v1`, with `board.ts` and
-  `protocol.ts`), and `@purin-labs/cafe-control-api` (`menu-boards.ts`: releases,
+- Packages: `@kiji-kinetics/menu-draft-crdt` (`menu_draft_crdt.v2`),
+  `@kiji-kinetics/menu-board-crdt` (`menu_board_crdt.v1`, with `board.ts` and
+  `protocol.ts`), and `@kiji-kinetics/cafe-control-api` (`menu-boards.ts`: releases,
   summaries, the feed, facts, pairing shapes and the parsers). The order queue, sold-out,
-  pickup, comment and version shapes are in `@purin-labs/control-api`.
+  pickup, comment and version shapes are in `@kiji-kinetics/control-api`.
 - `OrganisationDO` (`workers/platform/src/actors/organisation.ts`) holds the rooms
   through `cafe-collaboration-rooms.ts`. Its SQLite tables:
 
@@ -352,7 +402,7 @@ who asked.
   `screen_pairing`, written only by `data/screen-pairing.ts`. The regional D1 has no
   table of this subsystem.
 - The Actor's commands are in `actors/menu-board-commands.ts`. The templates, the agent
-  actions and the archive columns are in `templates.ts` of `@purin-labs/menu-board-crdt`,
+  actions and the archive columns are in `templates.ts` of `@kiji-kinetics/menu-board-crdt`,
   `menu-board-agent-action.ts` and `menu-board-archive.ts`.
 - Shared code for routes and tools is in `areas/cafe/contract/server/`:
   `menu-publication.ts` (`planCafeMenu`), `order-queue-commands.ts`, `media.ts` and
@@ -379,6 +429,7 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET commerce/order-queue/socket`                                                 | Operator                       | The signal socket of the page                             |
 | `GET commerce/sold-out`; `POST …/sold-out/:variantId`                             | Operator                       | The menu items and marks; mark or clear                   |
 | `GET commerce/order-times`                                                        | Operator                       | Order times of a window of at most 32 days                |
+| `GET commerce/sales-timeline`                                                     | Operator                       | Sales for each half hour of a window of at most 32 days   |
 
 Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 
@@ -405,7 +456,8 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 | Publish the menu                                              | No     | No       | Yes               | `commerce_propose_menu_publication`, which an owner or admin approves; the menu keeps its hours |
 | Set the serving hours or the shop name                        | No     | No       | Yes               | No                                                                                              |
 | Archive or restore a board                                    | No     | No       | Yes               | `menu_board_archive`, if the person is an admin or owner                                        |
-| Add or delete a library image                                 | No     | No       | Yes               | No; `add_image` places a library image                                                          |
+| Add a library image                                           | No     | Yes      | Yes               | No; `add_image` places a library image                                                          |
+| Delete a library image                                        | No     | No       | Yes               | No                                                                                              |
 | Move an order, mark sold out                                  | No     | Yes      | Yes               | Receipt tools, as an operator or higher                                                         |
 | Change a price or set a deal                                  | No     | No       | Approves the card | `menu_board_propose_price`                                                                      |
 
@@ -464,7 +516,7 @@ comments and the releases, and no person asked for that.
 ## Open work
 
 - `purin-shop` serves `menu.purin.io` since 2026-11-25. The Platform sets
-  `SHOP_ORDER_PAGE_ORIGIN` (`https://menu.purin.io/{name}`) from its next release; until
+  `SHOP_ORDER_PAGE_ORIGIN` (`https://menu.kiji.sh/{name}`) from its next release; until
   then the Menus page shows no shop name form. The owner chose this path form over
   `<shop name>.menu.purin.io` on 2026-11-24: one custom domain needs no wildcard
   certificate (Advanced Certificate Manager).

@@ -4,7 +4,7 @@ import {
   isPositiveInteger,
   isRecord,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type { ExecutionAdapter } from "./adapters.ts";
 import { admitScenario } from "./admission.ts";
 import { InvalidDocument } from "./document-values.ts";

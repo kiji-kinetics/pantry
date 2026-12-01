@@ -439,7 +439,7 @@ async function mountLiveMoveApp(paceDriveMs) {
     import(
       sourceUrl("areas/kitchen/ui/features/bakery-surface-effect-bridge.tsx")
     ),
-    import("/@id/@purin-labs/bakery-model/bakery-surface"),
+    import("/@id/@kiji-kinetics/bakery-model/bakery-surface"),
     import(sourceUrl("areas/kitchen/contract/ui/features/bakery-surface-registry.ts")),
     import(
       sourceUrl(

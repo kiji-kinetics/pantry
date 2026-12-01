@@ -1,24 +1,24 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   META_SAVED_AT_CELL_KEY,
   type CostsSheetCell,
-} from "@purin-labs/costs-sheet-crdt";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
+} from "@kiji-kinetics/costs-sheet-crdt";
+import type { CaseAssignment, HarnessTurnLease } from "@kiji-kinetics/contracts";
 import {
   calculateBakery12WeekForecast,
   calculateBakeryCostsAndMargins,
   calculateBakeryPlanVsActuals,
   defaultCostAssumptions,
   type CostForecastPlan,
-} from "@purin-labs/kitchen-control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/kitchen-control-api";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   CommerceAdminClient,
   CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
-import type { StaffPageToolReceipt } from "@purin-labs/agent-tools/catalog/types";
-import { StaffPageRequestError } from "@purin-labs/agent-tools/errors";
+} from "@kiji-kinetics/commerce-client";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
+import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
+import { StaffPageRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type {
   CostsGoogleSheetPullResult,
   CostsGoogleSheetPullTool,
@@ -35,7 +35,7 @@ import type {
   LotCostSaveTool,
   SupplyCostSaveRequest,
   SupplyCostSaveTool,
-} from "@purin-labs/area-kitchen-contract/server/costs-tools";
+} from "@kiji-kinetics/area-kitchen-contract/server/costs-tools";
 import {
   collaborationEditDeadline,
   collaborationMember,
@@ -43,9 +43,9 @@ import {
   storedAccessEnded,
   type StoredAccessEnded,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { sessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import {
   readCostsOverview,
   saveSupplyCostTerms,
@@ -63,9 +63,9 @@ import {
   lotInvoiceCellKeys,
   supplyItemCellKeys,
 } from "../../costs-sheet-cells";
-import { CommerceReadRequestError } from "@purin-labs/area-commerce-contract/server/read-errors";
-import type { Env } from "@purin-labs/kernel/env";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
 import type { CostsSheetChangeOrigin } from "../../actors/costs-sheet-draft";
 import {
@@ -74,18 +74,18 @@ import {
   type CostsGoogleSheetSyncError,
   type CostsOverviewSource,
 } from "../../costs-google-sheets/sync";
-import type { OrganisationMember } from "@purin-labs/tenancy/data/control-plane";
-import type { UserId } from "@purin-labs/control-api/ids";
-import { preflightHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import { resolveCollaborationAgent } from "@purin-labs/collaboration/worker/collaboration-agent";
+import type { OrganisationMember } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
 import {
   requireSessionExecution,
   type SessionExecutionAdmission,
-} from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type {
   CommerceToolReads,
   PreparedCommerceRead,
-} from "@purin-labs/area-commerce-contract/server/tool-reads";
+} from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 
 const SUPPLY_COST_TERMS_SCOPE = "supply-cost-terms:shop";
 const LOT_INVOICE_COST_SCOPE = "bakery-lot-invoice-cost:shop";

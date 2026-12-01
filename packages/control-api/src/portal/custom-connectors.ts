@@ -1,6 +1,6 @@
-import type { Variant } from "@purin-labs/type-utils";
-import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@purin-labs/std";
-import type { ActionState } from "@purin-labs/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
+import type { ActionState } from "@kiji-kinetics/contracts";
 
 export type CustomConnectorSummary = Readonly<{
   connectorId: string;

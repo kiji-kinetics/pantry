@@ -14,20 +14,20 @@ import {
   parseAgentPermissionRequestView,
   type AgentPermissionDecision,
   type AgentPermissionRequestView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   PermissionRequestDialog,
   PantryMark,
   type PermissionRequestDecision,
-} from "@purin-labs/ui/index";
-import type { AccessRouteTransport } from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/ui/index";
+import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { createGrants, enableCapabilities } from "./permission-enable";
-import { AGENT_NAME } from "@purin-labs/ui/agent-name";
+import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
 
 type Props = Readonly<{
   organisationId: string;
@@ -280,7 +280,7 @@ function decisionFor(
       tone: "denied",
       title: "Request denied",
       message: view.waitingForSlack
-        ? "The agent stopped the request. Purin Pantry tells the Slack thread when the Slack connection works again."
+        ? "The agent stopped the request. Kiji Pantry tells the Slack thread when the Slack connection works again."
         : "The agent stopped the request.",
       pending: null,
       error: null,

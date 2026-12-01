@@ -4,9 +4,9 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
-import { isRecord } from "@purin-labs/std";
-import { recipeRevisionResourceSchema } from "@purin-labs/commerce-contracts/records/api-food-service";
+} from "@kiji-kinetics/contract-schema";
+import { isRecord } from "@kiji-kinetics/std";
+import { recipeRevisionResourceSchema } from "@kiji-kinetics/commerce-contracts/records/api-food-service";
 import {
   COST_SCENARIO_LIMITS,
   evaluateCostFormula,

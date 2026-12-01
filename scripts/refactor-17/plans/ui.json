@@ -1,5 +1,5 @@
 {
-  "about": "Refactor 17, Stage B, decision D1: the foundation module ui becomes the workspace package @purin-labs/ui in foundation/ui. scripts/refactor-17/move-module.mjs reads this plan. files: each source file that scripts/layers.json gives the module, with its place in the target folder. sourcePrefixes: where --sync-plan puts a file that the module gets later. package: the manifest and the tsconfig of the new package; the versions of devDependencies come from versionsFrom. edits: text edits of the files that name a root folder and cannot read scripts/lib/source-roots.mjs, and of a path that is no import; an edit is done when the file holds its replace text. keepForm: each file where an import stays on its line, because the wrap of Prettier would move a ratchet, with its reason. regenerate: the commands that write a generated file again. package.exports: each .ts file is an entry (./*), a .tsx file that another module imports has an entry of its own, and the style sheets are entries (./*.css); the other .tsx files stay inner files behind index.ts, as in apps/portal/src/ui/. The tsconfig has the settings of the Portal and the types of vite/client, and the package passes a type check of its own.",
+  "about": "Refactor 17, Stage B, decision D1: the foundation module ui becomes the workspace package @kiji-kinetics/ui in foundation/ui. scripts/refactor-17/move-module.mjs reads this plan. files: each source file that scripts/layers.json gives the module, with its place in the target folder. sourcePrefixes: where --sync-plan puts a file that the module gets later. package: the manifest and the tsconfig of the new package; the versions of devDependencies come from versionsFrom. edits: text edits of the files that name a root folder and cannot read scripts/lib/source-roots.mjs, and of a path that is no import; an edit is done when the file holds its replace text. keepForm: each file where an import stays on its line, because the wrap of Prettier would move a ratchet, with its reason. regenerate: the commands that write a generated file again. package.exports: each .ts file is an entry (./*), a .tsx file that another module imports has an entry of its own, and the style sheets are entries (./*.css); the other .tsx files stay inner files behind index.ts, as in apps/portal/src/ui/. The tsconfig has the settings of the Portal and the types of vite/client, and the package passes a type check of its own.",
   "module": "foundation/ui",
   "target": "foundation/ui",
   "workspaceEntry": "foundation/*",
@@ -73,9 +73,9 @@
     "apps/portal/src/ui/popover.tsx": "popover.tsx",
     "apps/portal/src/ui/prompt-toast.css": "prompt-toast.css",
     "apps/portal/src/ui/prompt-toast.tsx": "prompt-toast.tsx",
-    "apps/portal/src/ui/purin-mark-paths.ts": "purin-mark-paths.ts",
-    "apps/portal/src/ui/purin-mark.css": "purin-mark.css",
-    "apps/portal/src/ui/purin-mark.tsx": "purin-mark.tsx",
+    "apps/portal/src/ui/kiji-mark-paths.ts": "kiji-mark-paths.ts",
+    "apps/portal/src/ui/kiji-mark.css": "kiji-mark.css",
+    "apps/portal/src/ui/kiji-mark.tsx": "kiji-mark.tsx",
     "apps/portal/src/ui/question-card.tsx": "question-card.tsx",
     "apps/portal/src/ui/reasoning-steps.tsx": "reasoning-steps.tsx",
     "apps/portal/src/ui/resize-handle.css": "resize-handle.css",
@@ -106,7 +106,7 @@
     "apps/portal/src/use-portal-theme.ts": "use-portal-theme.ts"
   },
   "package": {
-    "name": "@purin-labs/ui",
+    "name": "@kiji-kinetics/ui",
     "exports": {
       "./*.css": "./*.css",
       "./*": {
@@ -135,11 +135,11 @@
     },
     "dependencies": {
       "@base-ui/react": "^1.8.0",
-      "@purin-labs/contracts": "workspace:*",
-      "@purin-labs/control": "workspace:*",
-      "@purin-labs/control-api": "workspace:*",
-      "@purin-labs/std": "workspace:*",
-      "@purin-labs/type-utils": "workspace:*",
+      "@kiji-kinetics/contracts": "workspace:*",
+      "@kiji-kinetics/control": "workspace:*",
+      "@kiji-kinetics/control-api": "workspace:*",
+      "@kiji-kinetics/std": "workspace:*",
+      "@kiji-kinetics/type-utils": "workspace:*",
       "@radix-ui/react-dropdown-menu": "^2.1.24",
       "lucide-react": "^0.542.0",
       "react": "^19.1.1",

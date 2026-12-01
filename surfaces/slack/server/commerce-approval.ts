@@ -1,30 +1,30 @@
 import { replyToInteraction } from "./interaction-reply";
-import { errorMessage } from "@purin-labs/std";
+import { errorMessage } from "@kiji-kinetics/std";
 
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { resolveSlackApprover } from "@purin-labs/conversation/actors/action-mutation-execution";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { resolveSlackApprover } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import {
   digestApprovalAction,
   type ApprovalEvidence,
   type MerchantActionRejectionEvidence,
-} from "@purin-labs/authority/approval-authentication";
+} from "@kiji-kinetics/authority/approval-authentication";
 import {
   actionLedgerCommerce,
   type ActionLedgerEntry,
-} from "@purin-labs/authority/actors/action-ledger";
-import { commerceActionApprovals } from "@purin-labs/area-commerce-contract/server/action-approvals";
-import { readOrganisationDefaultWorkspacePortalAddress } from "@purin-labs/agent/data/organisation-workspace";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import { commerceActionApprovals } from "@kiji-kinetics/area-commerce-contract/server/action-approvals";
+import { readOrganisationDefaultWorkspacePortalAddress } from "@kiji-kinetics/agent/data/organisation-workspace";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseStrictPersonId,
   type OrganisationId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   commerceActionCardText,
   commerceActionPortalUrl,
@@ -114,7 +114,7 @@ async function decide(
   if (approver === null || personId === null)
     return {
       kind: "refused",
-      text: "Only an owner or admin whose Slack account is linked to Purin Pantry can decide this change.",
+      text: "Only an owner or admin whose Slack account is linked to Kiji Pantry can decide this change.",
     };
   const now = Date.now();
   const organisation = await requireActiveOrganisationActor({

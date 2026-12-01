@@ -6,20 +6,20 @@ import {
   CommerceEntityPlaneClient,
   parseEntityPlaneCommand,
   parseCommerceGraphQuery,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   CommerceEntity,
   CommerceEntityPlaneEffect,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   createFinancierSample,
   FINANCIER_SAMPLE_ID,
-} from "@purin-labs/area-kitchen/server/bakery/sample";
+} from "@kiji-kinetics/area-kitchen/server/bakery/sample";
 import {
   buildCommerceEntityPlaneEffect,
   parseCommerceEntityPlaneEffect,
   proposalFromCommand,
-} from "@purin-labs/area-commerce/server/entity-plane/proposals";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/proposals";
 import { startCommerceWorker } from "./commerce-fixture-worker";
 import { requireOrganisationId } from "./test-ids";
 

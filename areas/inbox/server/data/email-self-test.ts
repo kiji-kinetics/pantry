@@ -1,17 +1,17 @@
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   authorizeSessionTurnExecution,
   type SessionTurnExecution,
-} from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/conversation/chat/turn-access";
 import {
   resolveOperationalEmailContact,
   type EmailProposalTarget,

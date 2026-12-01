@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { parseConversationId, parseProjectId } from "@purin-labs/control-api";
-import { parseSessionTurnInputDigest } from "@purin-labs/agent/actors/agent-session-turn-input-digest";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
+import { parseConversationId, parseProjectId } from "@kiji-kinetics/control-api";
+import { parseSessionTurnInputDigest } from "@kiji-kinetics/agent/actors/agent-session-turn-input-digest";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   parseCaseId,
   parseChannelId,
@@ -11,13 +11,13 @@ import {
   parseSessionId,
   parseOrganisationId,
   parseWorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseWhatsAppCustomerId,
   parseWhatsAppPhoneNumberId,
-} from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
 
 /**
  * Typed identifiers for test fixtures. A fixture with an invalid identifier is

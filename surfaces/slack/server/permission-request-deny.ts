@@ -1,16 +1,16 @@
 import { tellClicker } from "./interaction-reply";
-import { errorMessage } from "@purin-labs/std";
+import { errorMessage } from "@kiji-kinetics/std";
 
-import { resolveSlackApprover } from "@purin-labs/conversation/actors/action-mutation-execution";
+import { resolveSlackApprover } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import {
   AGENT_PERMISSION_REQUEST_LIFETIME_MS,
   decideAgentPermissionRequest,
   readAgentPermissionRequest,
-} from "@purin-labs/authority/data/agent-permission-request";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId, RequestId } from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/authority/data/agent-permission-request";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId, RequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { releaseAgentPermissionDecision } from "./permission-request-release";
 
 const DENY_FAILED =
@@ -66,7 +66,7 @@ async function deny(
     slackUserId: click.slackUserId,
   });
   if (approver === null)
-    return "Only an owner or admin whose Slack account is linked to Purin Pantry can deny this request.";
+    return "Only an owner or admin whose Slack account is linked to Kiji Pantry can deny this request.";
   const stored = await readAgentPermissionRequest(
     scope.value.database,
     click.organisationId,

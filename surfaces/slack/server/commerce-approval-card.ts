@@ -16,18 +16,27 @@ import { workspacePortalUrl } from "./portal-links";
 import type {
   ActionLedgerEntry,
   LedgerCanonicalAction,
-} from "@purin-labs/authority/actors/action-ledger";
-import { commerceActionApprovals } from "@purin-labs/area-commerce-contract/server/action-approvals";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import { commerceActionApprovals } from "@kiji-kinetics/area-commerce-contract/server/action-approvals";
 import type {
+  ChangeSiteOriginsAction,
   CommerceActionPath,
   CommerceActionRequest,
   MenuPriceSide,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
-import { menuPriceChangeKind } from "@purin-labs/control-api/portal/menu-price-details";
-import type { CommerceChangeFacts } from "@purin-labs/area-commerce/server/contract/approval-card-texts";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import { menuPriceChangeKind } from "@kiji-kinetics/control-api/portal/menu-price-details";
+import { paymentRoutesText } from "@kiji-kinetics/control-api/portal/payment-accounts";
+import { siteOriginsDifference } from "@kiji-kinetics/control-api/portal/site-origins-change";
+import {
+  webhookChangeTitle,
+  webhookPreviousSecretText,
+  webhookSecretNotice,
+  webhookTopicsText,
+} from "@kiji-kinetics/control-api/portal/webhook-change";
+import type { CommerceChangeFacts } from "@kiji-kinetics/area-commerce/server/contract/approval-card-texts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { decisionCardBlocks, type DecisionCardButton } from "./decision-card";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 const CARD_PARTS = "\n\n";
 /** Slack refuses a section with more text than this. */
@@ -89,9 +98,44 @@ export function commerceChangeSummary(
         `Version ${change.version}`,
       );
     case "refund_order":
+      return change.providerRefundReference === undefined
+        ? summaryText(
+            "Refund an order",
+            `Refund: ${formatMoney(change.amountMinor, change.currency)}`,
+          )
+        : summaryText(
+            "Record a refund made in KOMOJU",
+            `Refund: ${formatMoney(change.amountMinor, change.currency)} · KOMOJU refund ${change.providerRefundReference}`,
+          );
+    case "resolve_unplaced_capture":
       return summaryText(
-        "Refund an order",
-        `Refund: ${formatMoney(change.amountMinor, change.currency)}`,
+        change.resolution === "refunded"
+          ? "Mark a payment with no order as refunded"
+          : "Mark a payment with no order as placed by hand",
+        `Payment: ${formatMoney(change.amountMinor, change.currency)}`,
+      );
+    case "change_checkout_payment_routes":
+      return summaryText(
+        `Change the payment methods of the checkout "${change.profileName}"`,
+        `${paymentRoutesText(change.before)} → ${paymentRoutesText(change.after)}`,
+      );
+    case "change_webhook_subscription":
+      return summaryText(
+        webhookChangeTitle(change.change.operation),
+        [
+          `${slackCode(change.change.url)} · ${webhookTopicsText(change.change.topics)}`,
+          change.change.operation === "rotate_secret"
+            ? webhookPreviousSecretText(change.change.keepPreviousSecretHours)
+            : null,
+          webhookSecretNotice(change.change),
+        ]
+          .filter((line) => line !== null)
+          .join(" · "),
+      );
+    case "change_storefront_site_origins":
+      return summaryText(
+        `Change the sites of the storefront ${change.storefrontId}`,
+        siteOriginsText(change),
       );
     case "publish_cafe_menu":
       return summaryText(`Publish the menu "${change.menu.name}"`, null);
@@ -161,6 +205,19 @@ function formatMoney(minor: number, currency: string): string {
   return `${amount} ${currency}`;
 }
 
+/** An address that Slack shows as text: it makes no link and reads no page. */
+function slackCode(address: string): string {
+  return `\`${address.replaceAll("`", "")}\``;
+}
+
+function siteOriginsText(change: ChangeSiteOriginsAction): string {
+  const { added, removed } = siteOriginsDifference(change);
+  return [
+    ...added.map((site) => `Add ${slackCode(site)}`),
+    ...removed.map((site) => `Remove ${slackCode(site)}`),
+  ].join(" · ");
+}
+
 function summaryText(headline: string, detail: string | null): string {
   const first = `*${slackLine(headline)}*`;
   return detail === null ? first : `${first}\n${slackLine(detail)}`;
@@ -211,7 +268,7 @@ function commerceActionStatus(entry: ActionLedgerEntry): string {
     case "indeterminate":
       return `${approvedBy(entry)}. The provider has not confirmed the change yet. If this stays, click Check again.`;
     case "confirmed":
-      return `${approvedBy(entry)}. Purin Pantry made the change.`;
+      return `${approvedBy(entry)}. Kiji Pantry made the change.`;
     case "failed":
       return `${approvedBy(entry)}, but the change failed. Nothing changed. See Operations in the Portal.`;
     case "rejected":
@@ -302,7 +359,7 @@ function decisionButtons(
           primary: true,
           confirm: {
             title: "Approve this change?",
-            text: "Purin Pantry makes the change at once. Only an owner or admin can approve.",
+            text: "Kiji Pantry makes the change at once. Only an owner or admin can approve.",
             confirm: "Approve",
             deny: "Cancel",
           },
@@ -315,7 +372,7 @@ function decisionButtons(
           primary: false,
           confirm: {
             title: "Decline this change?",
-            text: "Purin Pantry does not make the change. Only an owner or admin can decline.",
+            text: "Kiji Pantry does not make the change. Only an owner or admin can decline.",
             confirm: "Decline",
             deny: "Cancel",
           },

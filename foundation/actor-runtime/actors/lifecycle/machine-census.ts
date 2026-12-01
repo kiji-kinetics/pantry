@@ -1,4 +1,4 @@
-import type { MachineDefinition } from "@purin-labs/std/state-machine";
+import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
 /** The age of the rows in one state of one machine. Times, never content. */
 export type MachineStateAge = Readonly<{

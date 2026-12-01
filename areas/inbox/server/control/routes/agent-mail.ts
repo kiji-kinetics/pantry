@@ -1,12 +1,12 @@
-import type { DecidePendingDecision } from "@purin-labs/control/worker/decide-pending-decision";
+import type { DecidePendingDecision } from "@kiji-kinetics/control/worker/decide-pending-decision";
 import {
   decodeCapture,
   organisationPath,
   pathCaptures,
-} from "@purin-labs/control/worker/path-match";
-import type { Env } from "@purin-labs/kernel/env";
-import { assertNever } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control/worker/path-match";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { handleContactVerification } from "./contact-verification";
 import { handleAgentMailboxSetup } from "./mailbox-setup";
 import { handleAgentMailboxSenderLinks } from "./mailbox-sender-links";

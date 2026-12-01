@@ -7,12 +7,12 @@ import type {
   ShippingQuoteSnapshot,
   ShippingRouteBinding,
   VariantShippingSpecification,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceBuyerShippingAddressV1,
   CommerceShippingCountry,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 import type { CarrierRateQuoteProvider } from "./checkout-carrier-rate-provider.ts";
 import type {

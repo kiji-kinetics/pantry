@@ -6,7 +6,7 @@ import {
   type ProductionPlanSelection,
   type ProductionPlanStateVector,
   type ProductionPlanUpdate,
-} from "@purin-labs/production-plan-crdt";
+} from "@kiji-kinetics/production-plan-crdt";
 import {
   encodePlanServerMessage,
   FRAME_LIMIT,
@@ -14,30 +14,33 @@ import {
   type PlanClientMessage,
   type PlanFailureCode,
   type PlanRoomMetadata,
-} from "@purin-labs/production-plan-crdt/protocol";
-import type { CollaborationAgent } from "@purin-labs/collaboration";
-import { assertNever, sha256Hex } from "@purin-labs/std";
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/production-plan-crdt/protocol";
+import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
 import {
   listOrganisationMembers,
   resolveUser,
-} from "@purin-labs/tenancy/data/control-plane";
-import { isConversationId } from "@purin-labs/control-api";
-import { hasExactKeys } from "@purin-labs/std";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { isConversationId } from "@kiji-kinetics/control-api";
+import { hasExactKeys } from "@kiji-kinetics/std";
 import {
   authorizeConversation,
   readConversationCaseId,
-} from "@purin-labs/conversation/chat/conversation-access";
-import { readJsonRecord } from "@purin-labs/control/worker/http";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import { resolveCollaborationSlackThread } from "@purin-labs/collaboration/worker/collaboration-slack-thread";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/conversation/chat/conversation-access";
+import { readJsonRecord } from "@kiji-kinetics/control/worker/http";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import { resolveCollaborationSlackThread } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   CollaborationRoom,
   openRoomSockets,
@@ -45,7 +48,7 @@ import {
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
 
 /**
  * Plan 40D: the shared production plan of each location. The plan holds draft

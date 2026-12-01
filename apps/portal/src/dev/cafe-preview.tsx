@@ -1,19 +1,23 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
-import type { WorkspaceDetailPage } from "@purin-labs/ui/route";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
+import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
+import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
 // The pages come through page-code, as the Portal loads them.
 import {
   MenuDraftRoute,
   OrderQueueRoute,
   RegisterRoute,
   TerminalOperationsPanel,
-} from "@purin-labs/surface-portal/ui/page-code";
+} from "@kiji-kinetics/surface-portal/ui/page-code";
 import {
-  MENU_ITEMS,
+  CAFE_MENU,
+  PREVIEW_MENU,
+  previewPhoto,
+} from "./cafe-preview-menus";
+import {
   installPreviewRooms,
   previewBoardPicture,
   savedMenu,
@@ -31,6 +35,10 @@ import {
  *   ?page=menus&scenario=start   a shop with no board: the start screen
  *   ?page=menus&tab=all-menus   the gallery of every board, over the canvas
  *   ?page=menus&tab=items  or &tab=screens: a sheet over the canvas
+ *   ?page=menus&menu=toast  a demo menu (see cafe-preview-menus.ts), with
+ *                          &photos=<address>/ for its photos and
+ *                          &design=leaflet for the first board's design;
+ *                          &layout=canvas_portrait or canvas_tablet
  *   ?page=order-queue
  *   ?page=register         &sale=card or &sale=cash: a paid sale;
  *                          &pay=none: cash off and no terminal;
@@ -54,17 +62,6 @@ const ORGANISATION = "organisation_cafe_preview";
 const NOW = Date.now();
 const minutesAgo = (minutes: number): string =>
   new Date(NOW - minutes * 60_000).toISOString();
-
-const PRICES: Readonly<Record<string, number>> = {
-  item_latte: 620,
-  item_cappuccino: 600,
-  item_matcha: 680,
-  item_hojicha: 650,
-  item_croissant: 420,
-  item_pain: 460,
-  item_financier: 380,
-  item_canele: 400,
-};
 
 type PreviewBoard = Readonly<{
   boardId: string;
@@ -178,12 +175,13 @@ function facts(): unknown {
     ok: true,
     facts: {
       observedAt: NOW,
-      entries: MENU_ITEMS.map((item) => ({
+      entries: PREVIEW_MENU.items.map((item) => ({
         menuEntryId: item.id,
-        price: { amountMinor: PRICES[item.id] ?? 500, currency: "JPY" },
-        availability: item.id === "item_canele" ? "unavailable" : "available",
+        price: { amountMinor: item.price, currency: "JPY" },
+        availability: item.soldOut ? "unavailable" : "available",
+        image: previewPhoto(item),
       })),
-      orderUrl: "https://kissa-purin.order.purin.io/",
+      orderUrl: "https://kissa-kiji.order.kiji.sh/",
     },
   };
 }
@@ -192,7 +190,7 @@ function menuPublication(): unknown {
   return {
     ok: true,
     products: [
-      ...MENU_ITEMS.map((item) => ({
+      ...PREVIEW_MENU.items.map((item) => ({
         productId: item.productId,
         title: item.displayName,
         image: null,
@@ -202,11 +200,11 @@ function menuPublication(): unknown {
     ],
     published: { revision: 5, entries: 8 },
     hours: null,
-    shopUrl: "https://kissa-purin.order.purin.io/",
+    shopUrl: "https://kissa-kiji.order.kiji.sh/",
     shopName: {
-      name: "kissa-purin",
+      name: "kissa-kiji",
       prefix: "https://",
-      suffix: ".order.purin.io",
+      suffix: ".order.kiji.sh",
     },
   };
 }
@@ -375,7 +373,10 @@ function registerSnapshot(): unknown {
     title,
     description: null,
     image: REGISTER_PHOTOS[id] ?? null,
-    unitPrice: { amountMinor: PRICES[id] ?? 500, currency: "JPY" },
+    unitPrice: {
+      amountMinor: CAFE_MENU.items.find((item) => item.id === id)?.price ?? 500,
+      currency: "JPY",
+    },
     soldOutUntil:
       id === "item_canele" ? new Date(NOW + 3_600_000).toISOString() : null,
     available: id !== "item_canele",
@@ -611,7 +612,7 @@ function CafePage(): React.ReactNode {
       }}
       organisation={{
         organisationHandle: "kissa",
-        name: "Kissa Purin",
+        name: "Kissa Kiji",
         choices: [],
       }}
       workspace={{

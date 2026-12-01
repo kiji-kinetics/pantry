@@ -1,19 +1,19 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   contactsAtStep,
   type ContactPair,
   type ContactObservation,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import React from "react";
 import { PhysicsSceneHost } from "../workflow-simulator/spatial/physics-scene-host";
 import { seconds } from "./oven-logistics";
-import { physicsEvidenceVisible } from "@purin-labs/production-simulation/runs/physics-evidence";
+import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import {
   ovenFrameLabel,
   ovenFrameMotion,
   ovenSampleTime,
   type OvenLiveFrame,
-} from "@purin-labs/production-simulation/runs/oven-live-physics";
+} from "@kiji-kinetics/production-simulation/runs/oven-live-physics";
 
 type Props = Readonly<{
   kind: "inspection" | "live" | "observation";

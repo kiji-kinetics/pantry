@@ -1,41 +1,41 @@
-import type { ScreenRelevanceCheckInput } from "@purin-labs/area-integrations/server/jev-features/screen-relevance-check";
-import { deleteOldScreenRelevanceRecords } from "@purin-labs/area-integrations/server/jev-features/screen-relevance";
+import type { ScreenRelevanceCheckInput } from "@kiji-kinetics/area-integrations/server/jev-features/screen-relevance-check";
+import { deleteOldScreenRelevanceRecords } from "@kiji-kinetics/area-integrations/server/jev-features/screen-relevance";
 import {
   deliverJevUsageHours,
   sealJevUsageHours,
-} from "@purin-labs/area-integrations/server/jev-features/usage-records";
+} from "@kiji-kinetics/area-integrations/server/jev-features/usage-records";
 import {
   mailSwitchMoveDue,
   moveMailSwitch,
-} from "@purin-labs/agent/typesafe/authority";
+} from "@kiji-kinetics/agent/typesafe/authority";
 import {
   actorMachineCensus,
   type MachineCensus,
-} from "@purin-labs/actor-runtime/actors/lifecycle/machine-census";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/machine-census";
 import { ACTOR_MACHINES } from "./actor-machines";
 import {
   armAlarmAfterFailedSteps,
   runAlarmSteps,
-} from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
-import type { CollaborationAgent } from "@purin-labs/collaboration";
-import { screenMediaBase } from "@purin-labs/area-cafe-contract/server/media";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
+import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
+import { screenMediaBase } from "@kiji-kinetics/area-cafe-contract/server/media";
 import {
   CHAT_SIGNAL_SOCKETS,
   sendChatSignal,
-} from "@purin-labs/conversation/actors/chat-signal-sockets";
+} from "@kiji-kinetics/conversation/actors/chat-signal-sockets";
 import type {
   ChatSignalTarget,
   OrganisationChatSignalRpc,
-} from "@purin-labs/conversation/chat/signals";
+} from "@kiji-kinetics/conversation/chat/signals";
 import {
   authorizeChatSignalRequest,
   matchChatSignalRoute,
-} from "@purin-labs/conversation/control/admission/chat-signals";
+} from "@kiji-kinetics/conversation/control/admission/chat-signals";
 import {
   ensureWorkspaceCanvasChat,
   continueWorkspaceCanvasChat,
-} from "@purin-labs/conversation/chat/workspace-canvas";
-import { readWorkspaceCanvasChat } from "@purin-labs/surface-portal/server/chat/workspace-canvas-read";
+} from "@kiji-kinetics/conversation/chat/workspace-canvas";
+import { readWorkspaceCanvasChat } from "@kiji-kinetics/surface-portal/server/chat/workspace-canvas-read";
 import {
   CHAT_SIGNAL,
   SURFACE_EFFECT_SIGNAL,
@@ -43,113 +43,113 @@ import {
   isConversationId,
   type ChatSignal,
   type OrderQueueChange,
-} from "@purin-labs/control-api";
-import { workflowCanvasDocumentId } from "@purin-labs/bakery-model/bakery-canvas-source";
-import type { WorkflowCanvasSource } from "@purin-labs/bakery-model/bakery-canvas-source";
-import { savedBakeryRunArchiveKeys } from "@purin-labs/area-kitchen/server/bakery/saved-runs";
+} from "@kiji-kinetics/control-api";
+import { workflowCanvasDocumentId } from "@kiji-kinetics/bakery-model/bakery-canvas-source";
+import type { WorkflowCanvasSource } from "@kiji-kinetics/bakery-model/bakery-canvas-source";
+import { savedBakeryRunArchiveKeys } from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
 import {
   reconcileFrozenOrganisationReceipt,
   type RelocationReceiptRequest,
-} from "@purin-labs/area-commerce/server/actors/organisation-relocation-receipt";
-import { workspaceRevisionArchiveKeys } from "@purin-labs/agent/workspace-revision-store";
-import { readPortalChatAttachmentKeys } from "@purin-labs/conversation/chat/attachments";
-import { readChatForkAttachmentKeys } from "@purin-labs/agent/chat/fork-history";
+} from "@kiji-kinetics/area-commerce/server/actors/organisation-relocation-receipt";
+import { workspaceRevisionArchiveKeys } from "@kiji-kinetics/agent/workspace-revision-store";
+import { readPortalChatAttachmentKeys } from "@kiji-kinetics/conversation/chat/attachments";
+import { readChatForkAttachmentKeys } from "@kiji-kinetics/agent/chat/fork-history";
 import {
   captureOrganisationDataArchive,
   deleteOrganisationDataArchivePages,
   restoreOrganisationDataArchive,
-} from "@purin-labs/actor-runtime/data/organisation-regional-copy";
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
-import { type MailEvaluationInput } from "@purin-labs/area-inbox/server/mail-inbox/evaluation";
+} from "@kiji-kinetics/actor-runtime/data/organisation-regional-copy";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import { type MailEvaluationInput } from "@kiji-kinetics/area-inbox/server/mail-inbox/evaluation";
 import {
   canAdmitOrganisationArchiveCleanup,
   closeOrganisationArchiveCleanupAdmission,
   type OrganisationArchiveCleanupError,
   type OrganisationArchiveCleanupRequest,
-} from "@purin-labs/actor-runtime/actors/organisation-archive-cleanup";
-import type { ActorFenceToken } from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { RelocationReceiptOrganisationRpc } from "@purin-labs/actor-runtime/actors/actor-relocation";
-import type { OrganisationQuiescenceRpc } from "@purin-labs/actor-runtime/actors/placement-execution-quiescence";
-import type { OrganisationArchiveCleanupRpc } from "@purin-labs/area-organisation/server/data/onboarding-reconciliation";
-import type { OrganisationBakesRpc } from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
-import type { OrganisationScreenRelevanceRpc } from "@purin-labs/surface-portal/server/chat/screen-relevance";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/actor-runtime/actors/organisation-archive-cleanup";
+import type { ActorFenceToken } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { RelocationReceiptOrganisationRpc } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import type { OrganisationQuiescenceRpc } from "@kiji-kinetics/actor-runtime/actors/placement-execution-quiescence";
+import type { OrganisationArchiveCleanupRpc } from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation";
+import type { OrganisationBakesRpc } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
+import type { OrganisationScreenRelevanceRpc } from "@kiji-kinetics/surface-portal/server/chat/screen-relevance";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   CostsSheetRooms,
   type CostsGoogleSheetLinkRecord,
   type CostsSheetEdit,
   type CostsSheetSettleInput,
-} from "@purin-labs/area-kitchen/server/actors/costs-sheet-draft";
-import { cafeCollaborationRooms } from "@purin-labs/area-cafe/server/actors/cafe-collaboration-rooms";
+} from "@kiji-kinetics/area-kitchen/server/actors/costs-sheet-draft";
+import { cafeCollaborationRooms } from "@kiji-kinetics/area-cafe/server/actors/cafe-collaboration-rooms";
 import {
   dispatchCollaborationFetch,
   resolveCollaborationSocket,
   type CollaborationRoomRoute,
   type CollaborationSocketRooms,
-} from "@purin-labs/collaboration/worker/collaboration-room-dispatch";
-import { commerceCollaborationRooms } from "@purin-labs/area-commerce/server/actors/commerce-collaboration-rooms";
-import { inboxCollaborationRooms } from "@purin-labs/area-inbox/server/actors/inbox-collaboration-rooms";
-import { kitchenCollaborationRooms } from "@purin-labs/area-kitchen/server/actors/kitchen-collaboration-rooms";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room-dispatch";
+import { commerceCollaborationRooms } from "@kiji-kinetics/area-commerce/server/actors/commerce-collaboration-rooms";
+import { inboxCollaborationRooms } from "@kiji-kinetics/area-inbox/server/actors/inbox-collaboration-rooms";
+import { kitchenCollaborationRooms } from "@kiji-kinetics/area-kitchen/server/actors/kitchen-collaboration-rooms";
 import {
   ProductDescriptionDraftRooms,
   type DraftAgentEdit,
   type DraftAgentReadRequest,
   type OrganisationDescriptionDraftThreadRpc,
-} from "@purin-labs/area-commerce/server/actors/product-description-draft";
+} from "@kiji-kinetics/area-commerce/server/actors/product-description-draft";
 import {
   EmailDraftRooms,
   type EmailDraftAgentEdit,
-} from "@purin-labs/area-inbox/server/actors/email-draft";
+} from "@kiji-kinetics/area-inbox/server/actors/email-draft";
 import {
   MailReplyDraftRooms,
   type MailReplyDraftAgentEdit,
-} from "@purin-labs/area-inbox/server/actors/mail-reply-draft";
+} from "@kiji-kinetics/area-inbox/server/actors/mail-reply-draft";
 import {
   MenuDraftRooms,
   type MenuDraftAgentEdit,
-} from "@purin-labs/area-cafe/server/actors/menu-draft";
+} from "@kiji-kinetics/area-cafe/server/actors/menu-draft";
 import {
   MenuBoardRooms,
   type MenuBoardAgentEdit,
   type MenuBoardAgentPreview,
   type OrganisationMenuBoardPreviewRpc,
-} from "@purin-labs/area-cafe/server/actors/menu-boards";
+} from "@kiji-kinetics/area-cafe/server/actors/menu-boards";
 import {
   MenuScreens,
   isMenuScreenSocket,
   isMenuScreenSocketPath,
   menuScreenSocketToken,
   parseMenuScreenToken,
-} from "@purin-labs/area-cafe/server/actors/menu-screens";
-import { ORDER_QUEUE_SOCKETS } from "@purin-labs/area-cafe/server/actors/order-queue-sockets";
+} from "@kiji-kinetics/area-cafe/server/actors/menu-screens";
+import { ORDER_QUEUE_SOCKETS } from "@kiji-kinetics/area-cafe/server/actors/order-queue-sockets";
 import {
   authorizeOrderQueueSocketRequest,
   matchOrderQueueSocketRoute,
-} from "@purin-labs/area-cafe/server/control/admission/order-queue";
+} from "@kiji-kinetics/area-cafe/server/control/admission/order-queue";
 import {
   runMenuBoardCommand,
   type MenuBoardCommand,
   type MenuBoardCommandReply,
-} from "@purin-labs/area-cafe/server/actors/menu-board-commands";
+} from "@kiji-kinetics/area-cafe/server/actors/menu-board-commands";
 import {
   ProductionPlanRooms,
   type ProductionPlanAgentEdit,
-} from "@purin-labs/area-kitchen/server/actors/production-plan";
+} from "@kiji-kinetics/area-kitchen/server/actors/production-plan";
 import {
   openCanvasPages,
   signalCanvasChat,
   WorkflowCanvasRooms,
-} from "@purin-labs/area-kitchen/server/actors/workflow-canvas-rooms";
+} from "@kiji-kinetics/area-kitchen/server/actors/workflow-canvas-rooms";
 import type {
   DraftChangeSet,
   DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft-shape";
-import { WorkflowDraftRooms } from "@purin-labs/area-kitchen/server/actors/workflow-draft";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft-shape";
+import { WorkflowDraftRooms } from "@kiji-kinetics/area-kitchen/server/actors/workflow-draft";
 import {
   collaborationSocketRoute,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
 import {
   acceptedSocket,
   closeAcceptedSocket,
@@ -161,40 +161,40 @@ import {
   openSockets,
   readSocketSweepDueAt,
   scheduleSocketSweep,
-} from "@purin-labs/actor-runtime/actors/hibernatable-sockets";
-import type { ControlSessionId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
+import type { ControlSessionId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   CanvasAgentRequest,
   CanvasMoveRequest,
-} from "@purin-labs/workflow-canvas-crdt/move";
+} from "@kiji-kinetics/workflow-canvas-crdt/move";
 import {
   authorizeWorkflowCanvasRequest,
   matchWorkflowCanvasRoute,
-} from "@purin-labs/area-kitchen/server/control/admission/workflow-canvas";
+} from "@kiji-kinetics/area-kitchen/server/control/admission/workflow-canvas";
 import {
   authorizeMenuBoardSocketRequest,
   matchMenuBoardSocketRoute,
-} from "@purin-labs/area-cafe/server/control/admission/menu-boards";
+} from "@kiji-kinetics/area-cafe/server/control/admission/menu-boards";
 import {
   controlError,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   newRequestId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   admitActorRecovery,
   advanceActorActivationSchema,
   pinnedActorDatabase,
   type ActorActivationSchemaAdvance,
   type ActorActivationSchemaAdvanceError,
-} from "@purin-labs/actor-runtime/actors/actor-activation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   exportActorPlacement,
   importActorExport,
@@ -205,57 +205,57 @@ import {
   type ActorExportRequest,
   type ActorImportRequest,
   type ActorImportedState,
-} from "@purin-labs/actor-runtime/actors/actor-export";
-import { createCodeModeBudgetSchema } from "@purin-labs/agent/actors/code-mode-budget";
-import { SHOPIFY_ORGANISATION_PART } from "@purin-labs/area-integrations/shopify/organisation-part";
-import type { CaseExecutionEffectRecords } from "@purin-labs/agent/case-execution/records";
-import type { OrganisationBrainRpc } from "@purin-labs/area-brain/server/actors/organisation-brain-rpc";
-import type { OrganisationInboxRpc } from "@purin-labs/area-inbox/server/actors/organisation/organisation-inbox-rpc";
-import type { OrganisationKitchenRpc } from "@purin-labs/area-kitchen/server/actors/organisation-kitchen-rpc";
-import type { OrganisationMenuBoardRpc } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
-import { readCaseEffectRecords } from "@purin-labs/area-brain/server/actors/organisation-execution-records";
-import { type AcceptedMemoryCursor } from "@purin-labs/area-brain/server/memory/store";
-import { cleanupTypeSafeCredentials } from "@purin-labs/agent/typesafe/connection";
-import { assertNever, errorMessage } from "@purin-labs/std";
-import type { CommerceBoardPresenceEntry } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import { createCodeModeBudgetSchema } from "@kiji-kinetics/agent/actors/code-mode-budget";
+import { SHOPIFY_ORGANISATION_PART } from "@kiji-kinetics/area-integrations/shopify/organisation-part";
+import type { CaseExecutionEffectRecords } from "@kiji-kinetics/agent/case-execution/records";
+import type { OrganisationBrainRpc } from "@kiji-kinetics/area-brain/server/actors/organisation-brain-rpc";
+import type { OrganisationInboxRpc } from "@kiji-kinetics/area-inbox/server/actors/organisation/organisation-inbox-rpc";
+import type { OrganisationKitchenRpc } from "@kiji-kinetics/area-kitchen/server/actors/organisation-kitchen-rpc";
+import type { OrganisationMenuBoardRpc } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
+import { readCaseEffectRecords } from "@kiji-kinetics/area-brain/server/actors/organisation-execution-records";
+import { type AcceptedMemoryCursor } from "@kiji-kinetics/area-brain/server/memory/store";
+import { cleanupTypeSafeCredentials } from "@kiji-kinetics/agent/typesafe/connection";
+import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import type { CommerceBoardPresenceEntry } from "@kiji-kinetics/commerce-control-api";
 import {
   OrganisationActivation,
   type OrganisationActivationRpc,
-} from "@purin-labs/area-organisation/server/actors/organisation/activation";
+} from "@kiji-kinetics/area-organisation/server/actors/organisation/activation";
 import {
   CASE_CONTEXT_SOURCE_FOR_POLICY,
   deliverCaseContextCollectionInvalidations,
-} from "@purin-labs/area-inbox/server/actors/organisation/case-context-collection";
+} from "@kiji-kinetics/area-inbox/server/actors/organisation/case-context-collection";
 import { createOrganisationSchema } from "./organisation/schema";
-import { schemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import { expireOrganisationLeases } from "@purin-labs/agent/actors/organisation-alarm";
+import { schemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import { expireOrganisationLeases } from "@kiji-kinetics/agent/actors/organisation-alarm";
 import {
   organisationRowToMeta,
   resolveOrganisationActorDatabase,
-} from "@purin-labs/actor-runtime/actors/organisation-actor";
+} from "@kiji-kinetics/actor-runtime/actors/organisation-actor";
 import {
   pruneCommerceBoardPresence,
   readCommerceBoardPresence,
-} from "@purin-labs/area-commerce/server/actors/organisation/board-presence";
+} from "@kiji-kinetics/area-commerce/server/actors/organisation/board-presence";
 import {
   socketSweepInterval,
   sweepSafely,
-} from "@purin-labs/collaboration/worker/socket-sweep";
+} from "@kiji-kinetics/collaboration/worker/socket-sweep";
 import type {
   CommerceBoardPresenceRead,
   CommerceBoardPresenceUpdate,
   OrganisationBoardPresenceRpc,
-} from "@purin-labs/area-commerce/server/actors/organisation/commerce-types";
+} from "@kiji-kinetics/area-commerce/server/actors/organisation/commerce-types";
 import type {
   OrganisationMeta,
   OrganisationMetaRequest,
   OrganisationPing,
   OrganisationStateError,
-} from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/tenancy/actors/organisation/types";
 import {
   OrganisationCommerce,
   type OrganisationCommerceRpc,
-} from "@purin-labs/area-commerce/server/actors/organisation/organisation-commerce";
+} from "@kiji-kinetics/area-commerce/server/actors/organisation/organisation-commerce";
 import { OrganisationActorBase } from "./organisation/organisation-actor-base";
 import {
   activateOrganisationPolicy,
@@ -267,7 +267,7 @@ import {
   admittedReadTypeSafeConnectionConfiguration,
   type OrganisationPolicyHost,
   type OrganisationPolicyRpc,
-} from "@purin-labs/agent/actors/organisation/organisation-policy";
+} from "@kiji-kinetics/agent/actors/organisation/organisation-policy";
 import {
   admittedCommitCaseContextCollectionEffectFence,
   admittedEraseCaseContextCollectionSource,
@@ -279,7 +279,7 @@ import {
   admittedValidateCaseContextCollectionEvidence,
   type OrganisationCaseContextCollectionRpc,
   type OrganisationCollectionHost,
-} from "@purin-labs/area-inbox/server/actors/organisation/case-context-collection-commands";
+} from "@kiji-kinetics/area-inbox/server/actors/organisation/case-context-collection-commands";
 import {
   JEV_FOR_POLICY,
   manageJevFeatureForOrganisation,
@@ -288,32 +288,32 @@ import {
   syncJevPaymentAccountForOrganisation,
   type OrganisationJevHost,
   type OrganisationJevRpc,
-} from "@purin-labs/area-integrations/server/jev-features/organisation-settings";
+} from "@kiji-kinetics/area-integrations/server/jev-features/organisation-settings";
 import type {
   OrganisationActivatePolicyInput,
   OrganisationPolicyActivation,
   OrganisationPolicyActivationError,
-} from "@purin-labs/authority/actors/organisation/policy-types";
+} from "@kiji-kinetics/authority/actors/organisation/policy-types";
 import {
   organisationPlacementConflict,
   readOrganisationMetaRow,
   validateActionOrganisation,
-} from "@purin-labs/tenancy/actors/organisation/organisation-record";
+} from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 
 import {
   bakeKitchenPorts,
   readBakeRunOf,
   counterStockChanges,
   readBakeBoard,
-} from "@purin-labs/area-kitchen/server/bakes/organisation-part";
+} from "@kiji-kinetics/area-kitchen/server/bakes/organisation-part";
 import {
   readApprovedBakeProposal,
   runBakeCommand,
   type BakeCommand,
-} from "@purin-labs/area-kitchen/server/bakes/commands";
-import { setBakeStockLevel } from "@purin-labs/area-kitchen/server/bakes/levels";
-import type { BakeStockLevelInput } from "@purin-labs/kitchen-control-api";
-import type { InventoryStockChange } from "@purin-labs/area-commerce-contract/server/commerce-projection";
+} from "@kiji-kinetics/area-kitchen/server/bakes/commands";
+import { setBakeStockLevel } from "@kiji-kinetics/area-kitchen/server/bakes/levels";
+import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
+import type { InventoryStockChange } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 /** The RPC methods of the Shopify part of the Organisation. */
 type ShopifyRpc = ReturnType<(typeof SHOPIFY_ORGANISATION_PART)["open"]>;
 
@@ -2967,7 +2967,7 @@ export class OrganisationDO
   private readonly alarmRetries = { failures: 0 };
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     ORGANISATION: DurableObjectNamespace<OrganisationDO>;
   }

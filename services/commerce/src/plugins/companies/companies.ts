@@ -11,7 +11,7 @@ import {
   type CommerceCompanyV1,
   type CommerceMutationErrorV1,
   type CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { listVariants } from "../../commerce-persistence.ts";
 import type { CommerceDatabase } from "../../database.ts";

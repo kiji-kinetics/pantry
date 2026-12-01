@@ -3,7 +3,7 @@ import {
   createOrganisationAccess,
   type OrganisationAccess,
 } from "./organisation-access/access";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   resolveActiveOrganisationPlacementRecord,
   samePlacement,
@@ -14,15 +14,15 @@ import {
   organisationDatabase,
   sameBinding,
   type OrganisationDatabase,
-} from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   parseOrganisationPlacementCells,
   type PlacementBoundaryError,
   type OrganisationPlacement,
 } from "./placement";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 export type OrganisationPlacementBindings = Pick<
   Env,

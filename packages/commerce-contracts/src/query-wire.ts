@@ -8,7 +8,7 @@ import {
 import {
   OpenObject,
   NonNegativeInteger as revision,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type } from "typebox";
 
 import { attributeValueWireSchema } from "./entity-wire.ts";

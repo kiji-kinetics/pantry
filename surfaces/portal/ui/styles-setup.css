@@ -548,6 +548,52 @@
   margin-top: 28px;
 }
 
+/* Below Today with no work: the recent activity as quiet lines. */
+.operations-activity-section {
+  max-width: 984px;
+  margin-top: 28px;
+}
+
+.operations-activity-section h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.operations-activity-section .action-inbox {
+  gap: 12px;
+  margin-top: 0;
+}
+
+.operations-activity {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.operations-activity li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.operations-activity time {
+  flex: none;
+  min-width: 132px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.operations-activity .pantry-button {
+  min-height: 0;
+  font-size: inherit;
+}
+
 .commerce-exception-workbench {
   margin-top: 28px;
 }

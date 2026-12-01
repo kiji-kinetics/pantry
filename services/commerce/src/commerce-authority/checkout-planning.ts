@@ -1,5 +1,5 @@
-import { selectInventoryConsumptionPlan } from "@purin-labs/commerce-contracts";
-import { storefrontPercentageTax } from "@purin-labs/commerce-contracts/percentage-tax";
+import { selectInventoryConsumptionPlan } from "@kiji-kinetics/commerce-contracts";
+import { storefrontPercentageTax } from "@kiji-kinetics/commerce-contracts/percentage-tax";
 import {
   convertPrice,
   parseCart,
@@ -28,7 +28,7 @@ import {
   pointOfSaleConfigurationIsSellable,
   pointOfSaleQuantityCeiling,
   type CreateCommerceInPersonCheckoutV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   PointOfSaleConfiguration,
   Cart,
@@ -46,7 +46,7 @@ import type {
   Money,
   ShippingRouteBinding,
   Storefront,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   checkoutQuoteDigest,
@@ -98,8 +98,8 @@ import {
 } from "./checkout-pipeline.ts";
 import { pluginActive } from "../plugins/plugin-state.ts";
 import { MERCHANT_TAX_AUTHORITY_REFERENCE } from "../checkout-charge-provider.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type BuyerPickupCheckoutCommand = Readonly<{
   schemaVersion: "commerce.submit-buyer-pickup-cart.v1";

@@ -7,14 +7,14 @@ import {
   parseEntityPlaneExportPresetPublishRequest,
   parsePurchasingPresetPublishRequest,
   parsePurchasingReconcileRequest,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceRoute } from "../../http-routes.ts";
 import {
   parseEntityPlaneQueryRequest,
   parseSnapshotRevision,
 } from "../../entity-plane/parsers.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { errorMessage } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { errorMessage } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
 import {
   hasMerchantId,

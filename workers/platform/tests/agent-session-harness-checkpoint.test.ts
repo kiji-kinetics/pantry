@@ -6,7 +6,7 @@ import type {
   ProcessingSession,
   SessionBudgetAccount,
   TurnIdentity,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -15,8 +15,8 @@ import {
   validateCheckpointBudgetBinding,
   prepareHarnessCheckpoint,
   uploadHarnessCheckpoint,
-} from "@purin-labs/agent/actors/agent-session-harness-checkpoint";
-import { sessionBudgetAccountDigest } from "@purin-labs/agent/actors/agent-session-budget";
+} from "@kiji-kinetics/agent/actors/agent-session-harness-checkpoint";
+import { sessionBudgetAccountDigest } from "@kiji-kinetics/agent/actors/agent-session-budget";
 import {
   acceptHarnessEvent,
   commitHarnessCheckpoint,
@@ -27,15 +27,15 @@ import {
   appendHarnessHistory,
   issueHarnessTurnLease,
   type HarnessAuthorityStorage,
-} from "@purin-labs/agent/actors/agent-session-harness-authority";
-import { createSessionSchema } from "@purin-labs/agent/actors/agent-session-schema";
-import { beginSessionTurnStream } from "@purin-labs/agent/actors/agent-session-turn-stream";
+} from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import { createSessionSchema } from "@kiji-kinetics/agent/actors/agent-session-schema";
+import { beginSessionTurnStream } from "@kiji-kinetics/agent/actors/agent-session-turn-stream";
 import {
   TEST_ACCEPTED_INPUT_CONTEXT,
   TEST_HARNESS_LEASE_AUTHORITY,
 } from "./fixtures/plan25-turn";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   requireRequestId,
   requireSessionTurnInputDigest,
@@ -630,7 +630,7 @@ async function checkpointBytes(
 }
 
 function checkpointInput(
-  historyCursor: import("@purin-labs/contracts").HarnessHistoryCursor,
+  historyCursor: import("@kiji-kinetics/contracts").HarnessHistoryCursor,
   identity = DEFAULT_FIXTURE_IDENTITY,
 ) {
   const lease = harnessLease(identity);

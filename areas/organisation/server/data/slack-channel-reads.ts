@@ -1,4 +1,4 @@
-import type { OrganisationSlackChannels } from "@purin-labs/collaboration/worker/collaboration-slack-thread";
+import type { OrganisationSlackChannels } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
 
 // The read of the Slack channels of the Organisation that a draft thread link
 // of the collaboration module makes (Refactor 17). The Worker registers it

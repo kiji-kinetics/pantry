@@ -1,13 +1,13 @@
 import type {
   CommerceQueryPlan,
   CommerceGraphQueryPlanRequest,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceGraphQueryPlanRequest,
   parseCommerceSnapshotRevision,
-} from "@purin-labs/commerce-client";
-import type { CommerceSqliteRelationshipTraversalPlan } from "@purin-labs/commerce-query-sqlite";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceSqliteRelationshipTraversalPlan } from "@kiji-kinetics/commerce-query-sqlite";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   assertCommerceQueryPlanWithLexicon,
   planCommerceGraphQuery,
@@ -15,7 +15,7 @@ import {
 import type {
   CommerceProjectionKind,
   CommerceQueryPlanReadError,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
 export function commerceRelationshipTraversalPlan(
   plan: CommerceQueryPlan,
@@ -102,7 +102,7 @@ export function validateOrganisationCommercePlan(
 }
 
 // Plans carry i64 attribute values as bigints, which may exceed the JSON-safe
-// range @purin-labs/std's sameJson enforces, so they compare as decimal text.
+// range @kiji-kinetics/std's sameJson enforces, so they compare as decimal text.
 function samePlan(left: CommerceQueryPlan, right: CommerceQueryPlan): boolean {
   return planText(left) === planText(right);
 }

@@ -19,6 +19,7 @@
  * `&source=pantry_platform` (or another source) sets the saved source, for
  * example `?mode=route&integration=codex&source=pantry_platform`: choose
  * Claude, sign in and paste `code#state`, and the sign-in selects Claude.
+ * `&save=failed` refuses each command of the page, so its error shows.
  *
  * Email has two views. `?integration=gmail&scenario=connected` lists five
  * connections: one on, one off, one paused, one with no agent and one that
@@ -26,7 +27,7 @@
  * mailbox's own view. A mailbox that is off shows Turn on: `&setup=new` for
  * a workspace with no agent, `&setup=model` for a reviewed model whose
  * terms nobody accepted yet (the checkbox above Turn on; a mailbox that is
- * on shows Continue), `&setup=unreviewed` for a model that Purin has not
+ * on shows Continue), `&setup=unreviewed` for a model that Kiji has not
  * reviewed for email (Turn on waits), and `&setup=failed` for a setup that
  * cannot be read.
  *
@@ -39,39 +40,56 @@
  * An approved Slack window adds the Slack workspace and its channels to the
  * reads that follow; `&setup=1` shows the setup steps that start it.
  */
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useSearchParams } from "react-router";
 import { Toaster } from "sonner";
 
-import "@purin-labs/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { installClaudeConnectionPreview } from "./claude-connection-preview";
 import { installVaultIntegrationPreview } from "./vault-integration-preview";
 import { installCustomConnectorPreview } from "./custom-connector-preview";
-import { MutationLedger, type MutationProvider } from "@purin-labs/control/portal/mutation-state";
-import type { AgentMailboxView, EmailReplyPreviewResult, EmailReplyQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
-import { IntegrationsPage } from "@purin-labs/area-integrations/ui/features/integrations/integrations-page";
-import { StripePaymentAccountSetup } from "@purin-labs/area-commerce/ui/features/payment-accounts/stripe-account";
+import {
+  MutationLedger,
+  type MutationProvider,
+} from "@kiji-kinetics/control/portal/mutation-state";
+import type {
+  AgentMailboxView,
+  EmailReplyPreviewResult,
+  EmailReplyQueueItem,
+} from "@kiji-kinetics/control-api/portal/agent-mailbox";
+import { IntegrationsPage } from "@kiji-kinetics/area-integrations/ui/features/integrations/integrations-page";
+import { PAYMENT_ACCOUNT_SETUP_PARTS } from "@kiji-kinetics/area-commerce/ui/features/payment-accounts/setup-parts";
 import {
   IntegrationsRoute,
   MailboxSettingsRoute,
-} from "@purin-labs/area-integrations/ui/features/integrations/settings-routes";
+} from "@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes";
 import type {
   IntegrationAccount,
   OrganisationInferenceSelection,
   SupportDiagnostics,
-} from "@purin-labs/control-api/portal/settings";
-import { parseInferenceSelection } from "@purin-labs/control-api/portal/inference";
-import type { IntegrationsCommand, IntegrationsCommandResult, IntegrationsPageActions, IntegrationsPageProps, IntegrationDetailRouteData, IntegrationsRouteData, IntegrationsRouteTransport, SettingsMutationFeedback, WhatsAppPanelActions } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+} from "@kiji-kinetics/control-api/portal/settings";
+import { parseInferenceSelection } from "@kiji-kinetics/control-api/portal/inference";
+import type {
+  IntegrationsCommand,
+  IntegrationsCommandResult,
+  IntegrationsPageActions,
+  IntegrationsPageProps,
+  IntegrationDetailRouteData,
+  IntegrationsRouteData,
+  IntegrationsRouteTransport,
+  SettingsMutationFeedback,
+  WhatsAppPanelActions,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type {
   MailboxModelReview,
   MailboxSetupAgent,
   MailboxSetupAgentChoice,
   MailboxSetupPlan,
-} from "@purin-labs/control-api";
-import type { WhatsAppAccountView } from "@purin-labs/control-api/portal/whatsapp";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import type { WhatsAppAccountView } from "@kiji-kinetics/control-api/portal/whatsapp";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Scenario =
   | "empty"
@@ -347,16 +365,15 @@ const MAILBOX_AGENT: NonNullable<AgentMailboxView["binding"]> = {
   installationId: "inst_urk",
 };
 
-const MAILBOX_LIMITS: Variant<AgentMailboxView["policy"], "enabled"> =
-  {
-    kind: "enabled",
-    policyVersion: 2,
-    maxActiveCases: 3,
-    maxMessagesPerHour: 20,
-    dailyTokenBudget: 250_000,
-    maxMessageBytes: 262_144,
-    maxAttachmentBytes: 5_242_880,
-  };
+const MAILBOX_LIMITS: Variant<AgentMailboxView["policy"], "enabled"> = {
+  kind: "enabled",
+  policyVersion: 2,
+  maxActiveCases: 3,
+  maxMessagesPerHour: 20,
+  dailyTokenBudget: 250_000,
+  maxMessageBytes: 262_144,
+  maxAttachmentBytes: 5_242_880,
+};
 
 const MAILBOX_USAGE: NonNullable<AgentMailboxView["runtime"]>["usage"] = {
   activeCases: 1,
@@ -453,7 +470,11 @@ function previewSetupAgent(
       return created;
     case "automatic":
       if (assigned) return merchantAgent;
-      return variant === "new" ? created : variant === "nuki" ? nuki : merchantAgent;
+      return variant === "new"
+        ? created
+        : variant === "nuki"
+          ? nuki
+          : merchantAgent;
   }
 }
 
@@ -490,7 +511,7 @@ async function previewMailboxSetup(
   };
 }
 
-/** Purin's review of the paid route's default model, as the setup names it. */
+/** Kiji's review of the paid route's default model, as the setup names it. */
 const PREVIEW_MODEL_REVIEW: MailboxModelReview = {
   keySource: "platform",
   provider: "openai-compatible",
@@ -681,7 +702,7 @@ function scenarioFeedback(
     message:
       provider === "whatsapp"
         ? "Meta sent you back without finishing the connection. Nothing was changed. Try again, and contact support if it keeps happening."
-        : "This integration is unavailable. Ask your Purin Pantry administrator to configure it, then try again.",
+        : "This integration is unavailable. Ask your Kiji Pantry administrator to configure it, then try again.",
   };
 }
 
@@ -920,7 +941,7 @@ function buildProps(
 ): IntegrationsPageProps {
   return {
     organisationId: "organisation_preview",
-    stripeSetup: StripePaymentAccountSetup,
+    ...PAYMENT_ACCOUNT_SETUP_PARTS,
     organisationHandle: "nuki",
     workspaceHandle: "cafe",
     commerceSystem: previewCommerceSystem(),
@@ -1172,7 +1193,7 @@ function buildRouteTransport(
   const readState: PreviewReadState = { overviewCount: 0, selection: null };
   return {
     readOverview: readPreviewOverview.bind(null, scenario, data, readState),
-    stripeSetup: StripePaymentAccountSetup,
+    ...PAYMENT_ACCOUNT_SETUP_PARTS,
     readDetail:
       scenario === "loading"
         ? readPendingPreviewDetail
@@ -1188,6 +1209,8 @@ function buildRouteTransport(
     ) => {
       console.log("[preview] execute", command);
       await new Promise((resolve) => setTimeout(resolve, 300));
+      if (previewParam("save") === "failed")
+        throw new Error("The preview refused this change.");
       // A saved source shows in the reads that follow.
       if (command.kind === "select_inference")
         readState.selection = command.selection;
@@ -1442,7 +1465,7 @@ function ProviderWindow(props: { readonly provider: string }): React.ReactNode {
         Approve
       </button>
       <button type="button" onClick={returnThroughPortalPath}>
-        Back to Purin Pantry
+        Back to Kiji Pantry
       </button>
       <button type="button" onClick={closeProviderWindow}>
         Close this window
@@ -1628,9 +1651,7 @@ function PreviewApp(): React.ReactNode {
             <h1 id="portal-page-title" tabIndex={-1}>
               Integrations
             </h1>
-            <p>
-              Connect the apps your shop uses.
-            </p>
+            <p>Connect the apps your shop uses.</p>
           </header>
           {mode === "route" ? (
             <RoutePreview
@@ -1666,6 +1687,12 @@ async function typeSafePreviewFetch(
     "/v1/control/organisations/organisation_preview/commerce/payment-accounts"
   ) {
     return previewPaymentAccounts();
+  }
+  if (
+    url.pathname ===
+    "/v1/control/organisations/organisation_preview/commerce/payment-accounts/komoju"
+  ) {
+    return previewConnectKomoju(init);
   }
   if (
     url.pathname ===
@@ -1711,10 +1738,12 @@ async function previewSlackReasoningEffort(
 /**
  * The shop's Stripe account in Commerce, for `&commerce=ready`:
  * `&stripeAccount=onboarding | active | restricted` (omit it for none).
+ * `&komoju=connected` adds a KOMOJU account; a save on the KOMOJU card
+ * connects one until the page reloads.
  */
 function previewPaymentAccounts(): Response {
   const state = previewParam("stripeAccount");
-  const accounts =
+  const accounts: unknown[] =
     state === "onboarding" || state === "active" || state === "restricted"
       ? [
           {
@@ -1726,7 +1755,60 @@ function previewPaymentAccounts(): Response {
           },
         ]
       : [];
+  if (previewKomoju !== null) accounts.push(previewKomoju);
   return Response.json({ accounts });
+}
+
+let previewKomoju: Record<string, unknown> | null =
+  previewParam("komoju") === "connected"
+    ? komojuPreviewAccount("pk_test_preview_shop", ["konbini", "paypay"], 3)
+    : null;
+
+/** The preview keeps the publishable key, methods and days; never a secret. */
+function previewConnectKomoju(init: RequestInit | undefined): Response {
+  const body: unknown =
+    typeof init?.body === "string" ? JSON.parse(init.body) : null;
+  if (
+    !isRecord(body) ||
+    typeof body.publishableKey !== "string" ||
+    !Array.isArray(body.methods) ||
+    typeof body.offlinePaymentDays !== "number"
+  )
+    return Response.json(
+      { ok: false, error: "komoju_account_invalid" },
+      {
+        status: 422,
+      },
+    );
+  previewKomoju = komojuPreviewAccount(
+    body.publishableKey,
+    body.methods,
+    body.offlinePaymentDays,
+  );
+  return Response.json({ ok: true, account: previewKomoju });
+}
+
+function komojuPreviewAccount(
+  publishableKey: string,
+  methods: unknown[],
+  offlinePaymentDays: number,
+): Record<string, unknown> {
+  return {
+    provider: "komoju",
+    paymentProviderBindingId: "payment_binding_komoju",
+    environment: publishableKey.includes("_live_")
+      ? "production"
+      : "development",
+    publishableKey,
+    methods,
+    offlinePaymentDays,
+    country: "JP",
+    currency: "JPY",
+    state: "active",
+    webhookUrl:
+      "https://commerce.pantry.kiji.sh/v1/providers/komoju/webhooks/merchant_preview/payment_binding_komoju",
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 installTypeSafePreview();

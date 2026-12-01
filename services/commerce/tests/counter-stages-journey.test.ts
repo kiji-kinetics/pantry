@@ -11,8 +11,8 @@ import { clientInput } from "./command-input.ts";
 import type {
   CreateCommerceInPersonCheckoutV1,
   CommerceAdminClient,
-} from "@purin-labs/commerce-client";
-import type { Checkout, PluginDefinition } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { Checkout, PluginDefinition } from "@kiji-kinetics/commerce-contracts";
 import { expect, it } from "vitest";
 
 import {

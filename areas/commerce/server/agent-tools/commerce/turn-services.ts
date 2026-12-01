@@ -7,23 +7,28 @@ import {
   proposeStockActionForHarness,
 } from "../../actors/harness-commerce-proposal";
 import {
+  proposeCaptureResolutionForHarness,
+  proposeProviderRefundForHarness,
+} from "../../actors/harness-order-review";
+import { readOrdersNeedingReviewForEmbeddedHarness } from "./order-review";
+import {
   beginProposalStaging,
   type StageConfigurationDraft,
-} from "@purin-labs/agent/actors/session/proposal-staging";
-import type { ToolTurnContext } from "@purin-labs/agent/actors/session/tool-wiring";
+} from "@kiji-kinetics/agent/actors/session/proposal-staging";
+import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import {
   admittedSessionOperation,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
-} from "@purin-labs/area-commerce-contract/server/client";
-import { readOfferPriceAllowanceView } from "@purin-labs/area-commerce-contract/server/offer-price-allowance";
+} from "@kiji-kinetics/area-commerce-contract/server/client";
+import { readOfferPriceAllowanceView } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import {
   withToolContext,
   type SessionToolContext,
-} from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/agent/agent-tools/context";
 import {
   editProductDescriptionDraftForEmbeddedHarness,
   readProductDescriptionDraftForEmbeddedHarness,
@@ -36,14 +41,26 @@ import {
   readEntityContextForEmbeddedHarness,
   readMerchantReportForEmbeddedHarness,
   readOrderQueueForEmbeddedHarness,
+  readBankPayoutsForEmbeddedHarness,
   readPaymentsForEmbeddedHarness,
+  readSalesForEmbeddedHarness,
   readSoldOutForEmbeddedHarness,
 } from "./handlers";
+import {
+  proposePaymentRoutesForHarness,
+  readPaymentRoutesForEmbeddedHarness,
+} from "./payment-routes-handlers";
+import {
+  proposeSiteOriginsForHarness,
+  proposeWebhookForHarness,
+  readStorefrontSitesForEmbeddedHarness,
+  readWebhooksForEmbeddedHarness,
+} from "./webhooks-handlers";
 import type {
   CommerceToolServices,
   HarnessConfigurationProposalRequest,
 } from "./services";
-import type { CommerceToolReads } from "@purin-labs/area-commerce-contract/server/tool-reads";
+import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import { readNamedCommerceQuery } from "../../entity-plane/context-read";
 import { parseCommerceGraphQuery } from "../../entity-plane/routes";
 import {
@@ -77,11 +94,22 @@ export function commerceToolServices(
     readEntityContext: tool(readEntityContextForEmbeddedHarness),
     readMerchantReport: tool(readMerchantReportForEmbeddedHarness),
     readPayments: tool(readPaymentsForEmbeddedHarness),
+    readSales: tool(readSalesForEmbeddedHarness),
+    readBankPayouts: tool(readBankPayoutsForEmbeddedHarness),
+    readPaymentRoutes: tool(readPaymentRoutesForEmbeddedHarness),
     proposeCommerceAction: tool(proposeCommerceActionForHarness),
     proposeMerchantPlugin: tool(proposeMerchantPluginForHarness),
     proposeOrderRefund: tool(proposeOrderRefundForHarness),
+    readOrdersNeedingReview: tool(readOrdersNeedingReviewForEmbeddedHarness),
+    proposeCaptureResolution: tool(proposeCaptureResolutionForHarness),
+    proposeProviderRefund: tool(proposeProviderRefundForHarness),
     proposeStockAction: tool(proposeStockActionForHarness),
     proposeCafeMenuPublication: tool(proposeCafeMenuPublicationForHarness),
+    proposePaymentRoutes: tool(proposePaymentRoutesForHarness),
+    readWebhooks: tool(readWebhooksForEmbeddedHarness),
+    proposeWebhook: tool(proposeWebhookForHarness),
+    readStorefrontSites: tool(readStorefrontSitesForEmbeddedHarness),
+    proposeSiteOrigins: tool(proposeSiteOriginsForHarness),
     proposeConfiguration: proposeConfigurationForEmbeddedHarness.bind(
       null,
       turn,

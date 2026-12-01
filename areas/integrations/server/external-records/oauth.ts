@@ -1,21 +1,21 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ExternalRecordsProvider } from "./records";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import {
   resolveActiveProviderAccountContext,
   requireConnectionCredentialAuthority,
-} from "@purin-labs/connections/data/integration-account";
-import { resolveActiveProviderConnectionCredential } from "@purin-labs/authority/credential-vault/provider-connection-resolution";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { resolveActiveProviderConnectionCredential } from "@kiji-kinetics/authority/credential-vault/provider-connection-resolution";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   storeVaultSecret,
   type VaultHandle,
   type VaultOAuthTokens,
-} from "@purin-labs/authority/credential-vault/index";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { isRecord } from "@kiji-kinetics/std";
 
 const NOTION_API_VERSION = "2026-03-11";
 const TOKEN_RESPONSE_LIMIT = 64 * 1024;

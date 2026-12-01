@@ -1,7 +1,7 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
-import { createActorExecutionBarrierSchema } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 
@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
  * Connector admission and the D1 projection. The Case trigger itself is
  * covered by the gateway test and by the contracts type model.
  */
-vi.mock("@purin-labs/area-inbox/server/actors/whatsapp-case-admission", () => ({
+vi.mock("@kiji-kinetics/area-inbox/server/actors/whatsapp-case-admission", () => ({
   admitWhatsAppSupportCase: async () => ({
     ok: true,
     value: { kind: "accepted" },
@@ -37,7 +37,7 @@ import {
   requestWhatsAppHandoff,
   updateWhatsAppRuntimePolicy,
   type WhatsAppIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
 import {
   acceptWhatsAppEvent,
   closeWhatsAppSupportCase,
@@ -47,15 +47,15 @@ import {
   returnWhatsAppCaseToAgent,
   takeOverWhatsAppCase,
   type WhatsAppRpcDeps,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp-rpc";
-import { dispatchWhatsAppReply } from "@purin-labs/area-inbox/server/actors/connector-whatsapp-proposal";
-import { armConnectorAlarm } from "@purin-labs/conversation/actors/connector/alarm";
-import { emailAlarmDue } from "@purin-labs/area-inbox/server/actors/connector/email";
-import { whatsAppAlarmDue } from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp-rpc";
+import { dispatchWhatsAppReply } from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp-proposal";
+import { armConnectorAlarm } from "@kiji-kinetics/conversation/actors/connector/alarm";
+import { emailAlarmDue } from "@kiji-kinetics/area-inbox/server/actors/connector/email";
+import { whatsAppAlarmDue } from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
 import {
   createWhatsAppContentCipher,
   type WhatsAppContentCipher,
-} from "@purin-labs/area-inbox/server/actors/whatsapp-active-content";
+} from "@kiji-kinetics/area-inbox/server/actors/whatsapp-active-content";
 import {
   listWhatsAppPhoneNumberAccounts,
   readWhatsAppCaseConversationWindowByCaseId,
@@ -65,16 +65,16 @@ import {
   requestWhatsAppCaseHandoff,
   revokeWhatsAppConnection,
   routeWhatsAppWebhookAccount,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
-import { whatsappErasureStatements } from "@purin-labs/area-inbox-contract/server/account-erasure";
-import { reconcileOrganisationOnboarding } from "@purin-labs/area-organisation/server/data/onboarding-reconciliation";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
+import { whatsappErasureStatements } from "@kiji-kinetics/area-inbox-contract/server/account-erasure";
+import { reconcileOrganisationOnboarding } from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation";
 import type { SessionDO } from "../src/actors/agent-session";
 import {
   parseE164PhoneNumber,
   parseMetaBusinessPortfolioId,
   parseWhatsAppBusinessAccountId,
   parseWhatsAppPhoneNumberId,
-} from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
 import { createFakeGraph } from "./whatsapp/fake-graph";
 import {
   WHATSAPP_TEST_NOW,
@@ -254,7 +254,7 @@ type LifecycleFixture = {
   readonly world: WhatsAppTestWorld;
   readonly deps: WhatsAppRpcDeps & {
     readonly origin: { readonly kind: "operator" };
-    readonly scope: import("@purin-labs/tenancy/organisation-execution-scope").OrganisationExecutionScope;
+    readonly scope: import("@kiji-kinetics/tenancy/organisation-execution-scope").OrganisationExecutionScope;
     readonly armAlarm: () => Promise<unknown>;
   };
   readonly sql: ReturnType<typeof sqlStorage>;

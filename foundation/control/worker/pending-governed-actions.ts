@@ -1,7 +1,7 @@
-import type { PendingGovernedAction } from "@purin-labs/control-api";
-import { isCommerceLedgerAction } from "@purin-labs/authority/actors/action-ledger";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Env } from "@purin-labs/kernel/env";
+import type { PendingGovernedAction } from "@kiji-kinetics/control-api";
+import { isCommerceLedgerAction } from "@kiji-kinetics/authority/actors/action-ledger";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationReader } from "./authorization";
 
 /** The most ledger entries that one read looks at. */

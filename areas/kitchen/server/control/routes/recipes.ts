@@ -1,17 +1,17 @@
-import { parseRecipeWrite } from "@purin-labs/kitchen-control-api";
-import type { RecipeRevision } from "@purin-labs/commerce-contracts";
+import { parseRecipeWrite } from "@kiji-kinetics/kitchen-control-api";
+import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import { recipeCollectionOf } from "../../recipe-commands";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   resolveInventoryAccess,
   resolveInventoryMutation,
   finishInventoryOperation,
-} from "@purin-labs/area-kitchen-contract/server/inventory-control";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 
 export async function handleRecipes(
   request: Request,

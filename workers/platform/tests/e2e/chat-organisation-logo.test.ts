@@ -8,8 +8,8 @@ import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { isRecord, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 
 import {
   lastCalledTool,

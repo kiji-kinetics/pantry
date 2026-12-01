@@ -7,7 +7,7 @@ import {
   parseInventoryAllocation,
   parseInventoryConsumptionPlan,
   parseStorefront,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   COMMERCE_MACHINES,
   commerceTransition,
@@ -18,11 +18,11 @@ import {
   type InventoryAllocation,
   type InventoryConsumptionPlan,
   type Storefront,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "./database.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever, parseJson } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever, parseJson } from "@kiji-kinetics/std";
 
 type StoredJsonRow = Readonly<{ storedJson: string }>;
 type InventoryPositionIdentityRow = Readonly<{ inventoryPositionId: string }>;
@@ -682,21 +682,23 @@ export function readCheckoutPaymentAttempt(
   );
 }
 
+/**
+ * The last payment attempt of a checkout. A checkout has several when the
+ * buyer ended a payment to pay another way.
+ */
 export function readCheckoutPaymentAttemptForCheckout(
   database: CommerceDatabase,
   merchantId: string,
   checkoutId: string,
 ): CheckoutPaymentAttempt | undefined {
-  const rows = database
-    .prepare(
-      `SELECT payment_attempt_json AS storedJson FROM checkout_payment_attempt
-     WHERE merchant_id = ? AND checkout_id = ?`,
-    )
-    .all<StoredJsonRow>(merchantId, checkoutId);
-  const row = rows.length === 1 ? rows[0] : undefined;
-  return row === undefined
-    ? undefined
-    : parseCheckoutPaymentAttempt(parseJson(row.storedJson));
+  return readStoredJson(
+    database,
+    `SELECT payment_attempt_json AS storedJson FROM checkout_payment_attempt
+     WHERE merchant_id = ? AND checkout_id = ?
+     ORDER BY rowid DESC LIMIT 1`,
+    [merchantId, checkoutId],
+    parseCheckoutPaymentAttempt,
+  );
 }
 
 /**

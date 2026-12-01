@@ -1,7 +1,7 @@
-import type { StoredMessageAttachment } from "@purin-labs/contracts";
+import type { StoredMessageAttachment } from "@kiji-kinetics/contracts";
 
 import { validateStoredMessageAttachment } from "./message-contract";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type StoredAttachmentParseError = { code: "invalid_stored_attachment" };
 

@@ -1,12 +1,12 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isConversationId,
   type ChatGoalSupport,
   type ChatGoalView,
-} from "@purin-labs/control-api";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { parseGoalCommandRequest } from "@purin-labs/agent/actors/case-goals";
+} from "@kiji-kinetics/control-api";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { parseGoalCommandRequest } from "@kiji-kinetics/agent/actors/case-goals";
 import {
   authorizeConversation,
   conversationCaseIdentity,
@@ -16,15 +16,15 @@ import { selectStoredConversationModel } from "../../chat/turn/model";
 import type { Conversation } from "../../chat/conversation";
 import { readConversation, type ConversationScope } from "../../chat/store";
 import { deriveDirectCaseIdentities } from "../../actors/case-direct-processing";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { resolveOrganisationModelRoute } from "@purin-labs/agent/models/route";
-import type { Env } from "@purin-labs/kernel/env";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 export type ChatGoalRoute = Readonly<{
   kind: "chatGoal";

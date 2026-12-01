@@ -4,11 +4,11 @@ import {
   randomUUID,
   timingSafeEqual,
 } from "node:crypto";
-import type { CheckoutProfileReference } from "@purin-labs/commerce-contracts";
+import type { CheckoutProfileReference } from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceBuyerContactV1,
   CommerceProtectedBuyerContactV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { protectBuyerContact } from "./buyer-contact.ts";
 import {
@@ -16,7 +16,7 @@ import {
   hasExactKeys,
   isNormalizedText,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 type BuyerSessionIdentity =
   | Readonly<{

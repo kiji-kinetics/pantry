@@ -1,12 +1,12 @@
-import type { CaseAssignment } from "@purin-labs/contracts";
+import type { CaseAssignment } from "@kiji-kinetics/contracts";
 import {
   COLLABORATION_AGENT_COLOR_KEYS,
   isShortProtocolText,
   type CollaborationAgent,
   type CollaborationAgentColorKey,
-} from "@purin-labs/collaboration";
-import { merchantAgentAgentId } from "@purin-labs/agent/data/merchant-agent-ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/collaboration";
+import { merchantAgentAgentId } from "@kiji-kinetics/agent/data/merchant-agent-ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /** Names come from the admitted assignment, never from a tool argument. */
 /** The agent's name, as the label of its command on a page shows it. */

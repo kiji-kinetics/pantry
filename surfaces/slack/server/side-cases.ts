@@ -11,24 +11,24 @@
  * binding as an observation, so every restriction of the proposing turn stays
  * with the new thread.
  */
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   isSideCaseProposalId,
   isUserId,
   type UserId,
-} from "@purin-labs/control-api";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
-import { isNonNegativeInteger, isString } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
+import { isNonNegativeInteger, isString } from "@kiji-kinetics/std";
 
-import { decideStoredFlowConversationSink } from "@purin-labs/conversation/actors/case-conversation-sink";
+import { decideStoredFlowConversationSink } from "@kiji-kinetics/conversation/actors/case-conversation-sink";
 import {
   continuesOwnClaim,
   prepareSlackSideCaseDestination,
   prepareSlackSideCaseProposal,
   sideCasePhase,
   writeSideCaseTransition,
-} from "@purin-labs/conversation/chat/side-case-transition";
+} from "@kiji-kinetics/conversation/chat/side-case-transition";
 import {
   admitSideCaseObservation,
   isValidSideCaseContent,
@@ -36,12 +36,12 @@ import {
   SIDE_CASE_OPEN_LIMIT,
   sideCaseContentDigest,
   sideCaseProposalId,
-} from "@purin-labs/conversation/chat/side-cases";
-import { parseStrictPersonId, type PersonId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { FlowBinding } from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/conversation/chat/side-cases";
+import { parseStrictPersonId, type PersonId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { FlowBinding } from "@kiji-kinetics/authority/policy/information-flow/index";
 import { parseSlackUserId, type SlackUserId } from "./events";
-import type { SessionSideCase } from "@purin-labs/agent/actors/session/conversation-port";
+import type { SessionSideCase } from "@kiji-kinetics/agent/actors/session/conversation-port";
 
 /** The `action_id` of the Start button of a proposal message. */
 export const SLACK_SIDE_CASE_START_ACTION = "pantry_side_case_start";

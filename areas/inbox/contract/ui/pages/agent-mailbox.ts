@@ -1,7 +1,7 @@
-import { formatLifecycle } from "@purin-labs/ui/formatting";
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
-import { assertNever } from "@purin-labs/std";
-import type { AgentMailboxView, MailboxPauseReasonView } from "@purin-labs/control-api/portal/agent-mailbox";
+import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
+import { assertNever } from "@kiji-kinetics/std";
+import type { AgentMailboxView, MailboxPauseReasonView } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 
 /**
  * An agent in a mailbox's list. A mailbox can be assigned to an agent that is
@@ -31,7 +31,7 @@ export function gmailMailboxSummary(
   agentName: string | null,
 ): string {
   if (mailbox.connectionLifecycle !== "active") {
-    return "Gmail is not connected. Purin Pantry reads no mail until you reconnect this mailbox.";
+    return "Gmail is not connected. Kiji Pantry reads no mail until you reconnect this mailbox.";
   }
   switch (mailbox.policy.kind) {
     case "disabled_by_default":
@@ -40,7 +40,7 @@ export function gmailMailboxSummary(
     case "enabled": {
       const processing = mailbox.runtime?.processing ?? null;
       if (processing === null) {
-        return "On. Purin Pantry is starting to watch this mailbox.";
+        return "On. Kiji Pantry is starting to watch this mailbox.";
       }
       if (processing.kind === "paused") {
         return "Paused. New mail stays in Gmail until processing resumes.";

@@ -1,15 +1,15 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { ActiveControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { hashOpaqueSecret } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { ActiveControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { hashOpaqueSecret } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   createAuthorizingProviderAttempt,
   providerAttemptWire,
   readResumableProviderAuthorization,
   type ProviderAttemptMutation,
-} from "@purin-labs/connections/data/provider-attempt";
-import type { IntegrationAccount } from "@purin-labs/connections/data/integration-account";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/connections/data/provider-attempt";
+import type { IntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   providerAuthorizationSecret,
   providerAuthorizationUrl as buildProviderAuthorizationUrl,
@@ -17,17 +17,17 @@ import {
   providerStateTtlMs,
   providerUsesPkce,
 } from "../provider-adapters/catalogue";
-import type { ProviderStartContext } from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import type { Result } from "@purin-labs/kernel/result";
-import { requirePublicOrigin } from "@purin-labs/kernel/public-origin";
+import type { ProviderStartContext } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import { readSquareConfiguration } from "../provider-adapters/square";
 import type {
   OnboardingProvider,
   ProviderOnboardingError,
   ProviderOAuthStartEnv,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
-import { encodeBase64Url } from "@purin-labs/std";
-export type { ProviderOAuthStartEnv } from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
+import { encodeBase64Url } from "@kiji-kinetics/std";
+export type { ProviderOAuthStartEnv } from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
 
 type ProviderAuthorizationMutationFence = Pick<
   ProviderAttemptMutation,

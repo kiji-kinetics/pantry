@@ -1,6 +1,6 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 /// <reference types="@cloudflare/workers-types" />
@@ -12,23 +12,23 @@ import { describe, expect, it } from "vitest";
 import {
   activateActorRegistryEntry,
   reserveActor,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { CASE_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
-import { CANONICAL_SESSION_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { CASE_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
+import { CANONICAL_SESSION_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import {
   parseCaseId,
   parseSessionId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   ATTACHMENT_COLLECTION_GRACE_MS,
   ATTACHMENT_COLLECTION_INTERVAL_MS,
   attachmentCollectionRecordKey,
   collectOrganisationAttachments,
   runAttachmentCollection,
-} from "@purin-labs/conversation/messages/attachment-collection";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/conversation/messages/attachment-collection";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import {
   d1Database,
   requireActorExecutionAdmission,

@@ -3,10 +3,11 @@ import type {
   CommerceBuyerCatalogListingV1,
   CommerceBuyerCatalogV1,
   CommerceBuyerShippingServiceV1,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { OrderMenu, type OrderMenuSection } from "./order-menu.tsx";
+import { CartDrawer } from "./shop-parts.tsx";
 import {
-  CartDrawer,
   PatisserieMenu,
   patisserieProduct,
   patisserieMastheadDetail,
@@ -96,12 +97,12 @@ export const storefrontCatalogViews = {
       ? config.name
       : state.context.session.checkoutProfileConfiguration.presentationPolicy
           .merchantDisplayName;
+    // A shop's own pages open the cart as a drawer; the Nuki demo has a column.
+    const cartDrawer = config.presentation !== "nuki";
     return (
       <div
         className={
-          config.presentation === "patisserie"
-            ? "cafe-app-shell patisserie-shell"
-            : "cafe-app-shell"
+          cartDrawer ? "cafe-app-shell patisserie-shell" : "cafe-app-shell"
         }
       >
         {selection.ok ? (
@@ -228,7 +229,11 @@ export const storefrontCatalogViews = {
                 <div className="cafe-basket-heading">
                   <div>
                     <p className="eyebrow">{copy.orderEyebrow}</p>
-                    <h2 id="pickup-summary-heading">{copy.basketHeading}</h2>
+                    <h2 id="pickup-summary-heading">
+                      {config.presentation === "menu" && hasItems
+                        ? cafeMenuItemCount(copy, cafeBasketItemCount(basket))
+                        : copy.basketHeading}
+                    </h2>
                   </div>
                   <span className="basket-count">
                     {cafeBasketItemCount(basket)}
@@ -266,7 +271,7 @@ export const storefrontCatalogViews = {
                   </p>
                   <FormField
                     id="cafeEmail"
-                    label="Email"
+                    label={copy.emailLabel}
                     type="email"
                     autoComplete="email"
                     placeholder="name@example.com"
@@ -284,14 +289,14 @@ export const storefrontCatalogViews = {
                       id="cafePhone"
                       label={
                         buyerPhoneIsRequired(contactPolicy)
-                          ? "Phone"
-                          : "Phone (optional)"
+                          ? copy.phoneLabel
+                          : copy.phoneOptionalLabel
                       }
                       type="tel"
                       autoComplete="tel"
                       pattern="\+[1-9][0-9]{7,14}"
                       placeholder="+819012345678"
-                      hint="Include + and the country code."
+                      hint={copy.phoneHint}
                       error={contactFieldError(
                         this.cafeContactSubmitted,
                         "phone",
@@ -317,13 +322,13 @@ export const storefrontCatalogViews = {
             {hasItems && !this.cartOpen ? (
               <MobileCheckoutBar
                 count={cafeBasketItemCount(basket)}
-                label={copy.basketHeading}
-                total={money(cafeBasketTotal(basket, selection.value))}
-                onOpen={
-                  config.presentation === "patisserie"
-                    ? this.openCart
-                    : undefined
+                label={
+                  config.presentation === "menu"
+                    ? copy.viewOrder
+                    : copy.basketHeading
                 }
+                total={money(cafeBasketTotal(basket, selection.value))}
+                onOpen={cartDrawer ? this.openCart : undefined}
               />
             ) : null}
           </>
@@ -335,13 +340,13 @@ export const storefrontCatalogViews = {
     );
   },
 
-  /** The basket: a column on the café page, a drawer on the pâtisserie site. */
+  /** The basket: a column on the Nuki demo, a drawer on a shop's own pages. */
   placeBasket(
     this: StorefrontApp,
     config: CafeConfiguration,
     basket: React.ReactNode,
   ): React.ReactNode {
-    if (config.presentation !== "patisserie") return basket;
+    if (config.presentation === "nuki") return basket;
     const copy = cafeInterfaceCopy(this.cafeLanguage);
     return (
       <CartDrawer
@@ -420,72 +425,84 @@ export const storefrontCatalogViews = {
     copy: CafeInterfaceCopy,
     shopName: string,
   ): React.ReactNode {
-    const sections = publishedMenuSections(selection, copy.categoryMenu);
-    const menuNames = [
-      ...new Set(selection.products.map((product) => product.menu.name)),
-    ];
+    const sections = publishedMenuSections(selection, copy.categoryMenu).map(
+      (section): OrderMenuSection => ({
+        anchor: section.anchor,
+        name: section.name,
+        countLabel: cafeMenuItemCount(copy, section.products.length),
+        items: section.products.map((product) => {
+          const { title, description } = cafeItemCopy(
+            this.cafeLanguage,
+            product.config,
+          );
+          return {
+            id: product.config.menuEntryId,
+            title,
+            description,
+            imageUrl: product.config.imageUrl,
+            imageAlt: product.config.imageAlt,
+            price: money(product.entry.price),
+            quantity: cafeBasketQuantity(basket, product.config.menuEntryId),
+            available: product.entry.availability === "available",
+            modifiers: this.renderCafeModifiers(
+              product,
+              basket,
+              product.entry.modifierGroups
+                .map((group) => group.name)
+                .join(" · "),
+            ),
+          };
+        }),
+      }),
+    );
+    const orderStatusHref = this.orderStatusHref();
+    const itemCount = cafeBasketItemCount(basket);
     return (
-      <>
-        <nav
-          className="cafe-category-rail"
-          aria-label={copy.categoryNavigationLabel}
-        >
-          <a aria-current="page" href="#cafe-order-heading">
-            <span aria-hidden="true">⌂</span>
-            {copy.categoryMenu}
-          </a>
-          {sections.map((section) => (
-            <a key={section.anchor} href={`#${section.anchor}`}>
-              <span aria-hidden="true">○</span>
-              {section.name}
-            </a>
-          ))}
-          <a className="cafe-cart-shortcut" href="#pickup-summary-heading">
-            <span aria-hidden="true">□</span>
-            {copy.basketHeading}
-            <b>{cafeBasketItemCount(basket)}</b>
-          </a>
-        </nav>
-        <section aria-labelledby="cafe-order-heading" className="cafe-menu">
-          <header className="cafe-app-intro">
-            <div>
-              <h1 id="cafe-order-heading" tabIndex={-1}>
-                {shopName}
-              </h1>
-            </div>
-            <div className="pickup-note">
-              <span aria-hidden="true">●</span>
-              <strong>{copy.pickupOpen}</strong>
-              <small>{copy.pickupDetail}</small>
-            </div>
-          </header>
-          <div className="cafe-menu-heading">
-            <div>
-              <p className="eyebrow">{copy.menuEyebrow}</p>
-              <h2>{menuNames.join(" · ")}</h2>
-            </div>
-            <span>{cafeMenuItemCount(copy, selection.products.length)}</span>
-          </div>
-          {sections.map((section) => (
-            <section
-              className="cafe-menu-group"
-              id={section.anchor}
-              key={section.anchor}
-              aria-labelledby={`${section.anchor}-heading`}
-            >
-              <div className="cafe-menu-group-heading">
-                <h3 id={`${section.anchor}-heading`}>{section.name}</h3>
-                <span>{cafeMenuItemCount(copy, section.products.length)}</span>
-              </div>
-              <div className="cafe-product-grid">
-                {section.products.map((product) =>
-                  this.renderCafeProduct(product, basket, copy, section.name),
-                )}
-              </div>
-            </section>
-          ))}
-        </section>
-      </>
+      <OrderMenu
+        shopName={shopName}
+        copy={copy}
+        sections={sections}
+        {...(orderStatusHref === undefined
+          ? {}
+          : {
+              orderStatus: {
+                href: orderStatusHref,
+                label: copy.orderStatusNav,
+              },
+            })}
+        cart={{
+          count: itemCount,
+          total:
+            itemCount === 0 ? "" : money(cafeBasketTotal(basket, selection)),
+          open: this.cartOpen,
+          onOpen: this.openCart,
+        }}
+        onIncrease={this.increaseCafeQuantity}
+        onDecrease={this.decreaseCafeQuantity}
+      />
+    );
+  },
+
+  /** The modifiers of one item, or nothing when the item has none. */
+  renderCafeModifiers(
+    this: StorefrontApp,
+    product: CafeProductSelection,
+    basket: CafeBasket,
+    label: string,
+  ): React.ReactNode {
+    return product.entry.modifierGroups.length === 0 ? null : (
+      <CafeModifierControls
+        menuEntryId={product.config.menuEntryId}
+        groups={product.entry.modifierGroups}
+        selectedOptionIds={cafeBasketModifiers(
+          basket,
+          product.config.menuEntryId,
+        )}
+        disabled={product.entry.availability === "unavailable"}
+        language={this.cafeLanguage}
+        label={label}
+        onChange={this.changeCafeModifier}
+      />
     );
   },
 
@@ -509,8 +526,6 @@ export const storefrontCatalogViews = {
     product: CafeProductSelection,
     basket: CafeBasket,
     copy: CafeInterfaceCopy,
-    /** The menu section's name; the demo shows drinks or bakes. */
-    category?: string,
   ): React.ReactNode {
     const productCopy = cafeItemCopy(this.cafeLanguage, product.config);
     const quantity = cafeBasketQuantity(basket, product.config.menuEntryId);
@@ -527,10 +542,9 @@ export const storefrontCatalogViews = {
         imageUrl={product.config.imageUrl}
         imageAlt={product.config.imageAlt}
         category={
-          category ??
-          (product.config.category === "drink"
+          product.config.category === "drink"
             ? copy.categoryDrinks
-            : copy.categoryBakes)
+            : copy.categoryBakes
         }
         title={productCopy.title}
         description={productCopy.description}
@@ -552,24 +566,7 @@ export const storefrontCatalogViews = {
         onDecrease={this.decreaseCafeQuantity}
         onIncrease={this.increaseCafeQuantity}
       >
-        <CafeModifierControls
-          menuEntryId={product.config.menuEntryId}
-          groups={product.entry.modifierGroups}
-          selectedOptionIds={cafeBasketModifiers(
-            basket,
-            product.config.menuEntryId,
-          )}
-          disabled={product.entry.availability === "unavailable"}
-          language={this.cafeLanguage}
-          label={
-            product.config.flavor === "menu"
-              ? product.entry.modifierGroups
-                  .map((group) => group.name)
-                  .join(" · ")
-              : copy.milkChoice
-          }
-          onChange={this.changeCafeModifier}
-        />
+        {this.renderCafeModifiers(product, basket, copy.milkChoice)}
       </CafeMenuItem>
     );
   },

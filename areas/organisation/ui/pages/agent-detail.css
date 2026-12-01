@@ -77,3 +77,11 @@
 .agent-section > .commerce-list {
   margin-top: 0;
 }
+
+/* A closed history is one quiet line. The card shows with its list. */
+.agent-revision-history:not([open]) {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+}

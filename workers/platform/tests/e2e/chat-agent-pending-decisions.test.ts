@@ -9,11 +9,11 @@ import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { enableCapability, pendingDecisionsOf } from "./access-route-support";
@@ -112,7 +112,7 @@ it(
       "menu",
     );
     await settle(author, privateChat);
-    expect(outputs.at(-1)).toContain("Purin Pantry stopped this step");
+    expect(outputs.at(-1)).toContain("Kiji Pantry stopped this step");
     const ownerPortal = await pendingDecisionsOf(
       author.organisationId,
       author.session,

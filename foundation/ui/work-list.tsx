@@ -1,4 +1,3 @@
-import { ProductThumb } from "./product-thumb";
 import React from "react";
 
 import { Button, ButtonLink } from "./button";
@@ -21,97 +20,132 @@ export type WorkListAction =
 export type WorkListRow = Readonly<{
   id: string;
   title: string;
-  /** The photo of the row's product, when the row is about one. */
-  image?: string | undefined;
+  /** The kind of this row, when it is not the kind of its rows. */
+  kind?: string;
   note: string | null;
   /** The one number of the row, with its unit when it has one. */
   amount: string | null;
-  /** A row with nothing to do. It reads muted. */
+  /** A row with nothing to do. The list does not show it. */
   quiet: boolean;
   action: WorkListAction | null;
   /** Why the last write of the row failed, in the words of the Platform. */
   problem: string | null;
 }>;
 
-/** What a list shows while its read runs, after it failed, and with rows. */
+/** What a source of rows gives while its read runs, after it failed, and with rows. */
 export type WorkListContent =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "unavailable" }>
   | Readonly<{ kind: "ready"; rows: readonly WorkListRow[] }>;
 
+/** What one source of rows tells its list: how many rows it shows. */
+type SourceCount = Readonly<{ rows: number; settled: boolean }>;
+
+const WorkListCounts = React.createContext<
+  ((source: string, count: SourceCount | null) => void) | null
+>(null);
+
 /**
- * A titled list of work for a person: each row is one thing to do, with one
- * number at most and one action at most. The Today page is four of them.
+ * One list of work for a person: each row is one thing to do, on one line,
+ * with one number at most and one action at most. Its children are `WorkRows`, one for each
+ * source of work, so that the areas of the Portal fill one list. A list with
+ * no row shows the `empty` line.
  */
 export function WorkList(
   props: Readonly<{
     title: string;
-    content: WorkListContent;
     /** The one line of a list with no rows. */
     empty: string;
-    /** Where a person makes the first row of an empty list. */
-    emptyAction?: Readonly<{ label: string; to: string }>;
+    /** Called with the number of rows on screen, when it changes. */
+    onCount?: (rows: number) => void;
+    children: React.ReactNode;
   }>,
 ): React.ReactNode {
   const titleId = React.useId();
+  const [counts, setCounts] = React.useState<ReadonlyMap<string, SourceCount>>(
+    () => new Map(),
+  );
+  const report = React.useCallback(
+    (source: string, count: SourceCount | null) => {
+      setCounts((current) => {
+        const before = current.get(source);
+        if (count === null) {
+          if (before === undefined) return current;
+          const next = new Map(current);
+          next.delete(source);
+          return next;
+        }
+        if (before?.rows === count.rows && before.settled === count.settled)
+          return current;
+        return new Map(current).set(source, count);
+      });
+    },
+    [],
+  );
+  let rows = 0;
+  let settled = true;
+  for (const count of counts.values()) {
+    rows += count.rows;
+    settled &&= count.settled;
+  }
+  const { onCount } = props;
+  React.useEffect(() => onCount?.(rows), [onCount, rows]);
   return (
     <section className="work-list" aria-labelledby={titleId}>
       <h2 id={titleId}>{props.title}</h2>
-      {renderWorkListContent(props)}
+      {/* The sources stay mounted with no row, so that their reads run. */}
+      <ul className="work-list-rows" hidden={rows === 0}>
+        <WorkListCounts.Provider value={report}>
+          {props.children}
+        </WorkListCounts.Provider>
+      </ul>
+      {rows > 0 ? null : (
+        <p className="work-list-line" role={settled ? undefined : "status"}>
+          {settled ? props.empty : "Loading…"}
+        </p>
+      )}
     </section>
   );
 }
 
-function renderWorkListContent(
+/**
+ * The rows of one source of work, inside a `WorkList`. Each row starts with
+ * the `kind` of its work. A quiet row has nothing to do, so the list does not
+ * show it. A source whose read failed is one row that says so: a failed read
+ * must not look like a day with no work.
+ */
+export function WorkRows(
   props: Readonly<{
-    title: string;
+    /** The kind of each row: "Bake", "Order", "Pack", "Problem". */
+    kind: string;
+    /** The name of the source in "… could not be read". */
+    name: string;
     content: WorkListContent;
-    empty: string;
-    emptyAction?: Readonly<{ label: string; to: string }>;
   }>,
 ): React.ReactNode {
+  const source = React.useId();
+  const report = React.useContext(WorkListCounts);
   const { content } = props;
-  if (content.kind === "loading")
-    return (
-      <p className="work-list-line" role="status">
-        Loading…
-      </p>
-    );
+  const rows =
+    content.kind === "ready" ? content.rows.filter((row) => !row.quiet) : [];
+  const shown = content.kind === "unavailable" ? 1 : rows.length;
+  const settled = content.kind !== "loading";
+  React.useEffect(() => {
+    report?.(source, { rows: shown, settled });
+  }, [report, source, shown, settled]);
+  React.useEffect(() => () => report?.(source, null), [report, source]);
   if (content.kind === "unavailable")
     return (
-      <p className="work-list-line" role="status">
-        {props.title} could not be read.
-      </p>
+      <li>
+        <span className="work-list-kind">{props.kind}</span>
+        <div className="work-list-main">
+          <strong role="status">{props.name} could not be read.</strong>
+        </div>
+      </li>
     );
-  if (content.rows.length === 0)
-    return (
-      <p className="work-list-line">
-        {props.empty}
-        {props.emptyAction === undefined ? null : (
-          <>
-            {" "}
-            <ButtonLink variant="link" to={props.emptyAction.to}>
-              {props.emptyAction.label}
-            </ButtonLink>
-          </>
-        )}
-      </p>
-    );
-  // When one row has a photo, each row has a picture, so the names line up.
-  const pictures = content.rows.some((row) => row.image !== undefined);
-  return (
-    <ul className="work-list-rows">
-      {content.rows.map((row) => renderRow(row, pictures))}
-    </ul>
-  );
-}
-
-function renderRow(row: WorkListRow, pictures: boolean): React.ReactNode {
-  return (
-    <li key={row.id} data-quiet={row.quiet}>
-      {pictures ? (
-        <ProductThumb title={row.title} imageUrl={row.image} size="row" />
-      ) : null}
+  return rows.map((row) => (
+    <li key={row.id}>
+      <span className="work-list-kind">{row.kind ?? props.kind}</span>
       <div className="work-list-main">
         <strong>{row.title}</strong>
         {row.note === null ? null : <span>{row.note}</span>}
@@ -126,7 +160,7 @@ function renderRow(row: WorkListRow, pictures: boolean): React.ReactNode {
       )}
       <span className="work-list-action">{renderAction(row.action)}</span>
     </li>
-  );
+  ));
 }
 
 function renderAction(action: WorkListAction | null): React.ReactNode {

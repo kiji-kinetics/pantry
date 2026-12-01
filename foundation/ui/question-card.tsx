@@ -1,7 +1,7 @@
 import React from "react";
 import { Check, Command, CornerDownLeft, LoaderCircle } from "lucide-react";
 import "./agent-components.css";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 type QuestionOption = {
   readonly id: string;

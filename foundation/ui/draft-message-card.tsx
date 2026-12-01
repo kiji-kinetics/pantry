@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronDown, LoaderCircle, ShieldCheck } from "lucide-react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import "./draft-message-card.css";
 
 export type DraftMessageField = {

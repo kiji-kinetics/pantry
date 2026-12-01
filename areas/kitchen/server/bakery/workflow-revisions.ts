@@ -1,22 +1,22 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   lowerWorkflowDocument,
   parseWorkflowDocument,
   type BakeryWorkflowDocument,
-} from "@purin-labs/bakery-workflow";
+} from "@kiji-kinetics/bakery-workflow";
 import {
   parseRunFindings,
   type RunFinding,
-} from "@purin-labs/bakery-workflow/findings";
-import { admitScenario } from "@purin-labs/production-simulation";
-import { canonicalJson, isRecord, sha256Hex } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/bakery-workflow/findings";
+import { admitScenario } from "@kiji-kinetics/production-simulation";
+import { canonicalJson, isRecord, sha256Hex } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { WorkflowRevisionReceipt } from "@purin-labs/area-kitchen-contract/server/workflow-changes";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { WorkflowRevisionReceipt } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 
 /**
  * Plan 84: a recipe's applied workflow. Each revision is immutable in R2 under its

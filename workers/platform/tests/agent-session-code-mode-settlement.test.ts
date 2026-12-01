@@ -4,18 +4,18 @@ import type { UnitTestEnv } from "./worker-fakes";
 import type {
   CodeModeExecutionReceipt,
   HarnessTurnLease,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { describe, expect, test } from "vitest";
 
 import {
   reconcileCodeModeSettlements,
   recordCodeModeWorkspaceCommit,
   type CodeModeSettlementStorage,
-} from "@purin-labs/agent/actors/agent-session-code-mode-settlement";
-import { createSessionHarnessAuthoritySchema } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import { createActorJournalSchema } from "@purin-labs/agent/actors/agent-session-schema";
-import { type CodeModeOrganisationSettleInput } from "@purin-labs/agent/actors/code-mode-budget";
-import { parseRequestId, parseOrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/actors/agent-session-code-mode-settlement";
+import { createSessionHarnessAuthoritySchema } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import { createActorJournalSchema } from "@kiji-kinetics/agent/actors/agent-session-schema";
+import { type CodeModeOrganisationSettleInput } from "@kiji-kinetics/agent/actors/code-mode-budget";
+import { parseRequestId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { fixtureTurnAuthority } from "./fixtures/plan25-turn";
 import {
   emptySqliteFixture,

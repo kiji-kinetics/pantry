@@ -9,7 +9,7 @@ import {
   resumePiDurableRecovery,
   type SavedRecovery,
 } from "../pi-durable-recovery";
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import {
   finishHarnessTurnContinuation,
   discardHarnessTurnContinuation,
@@ -28,10 +28,10 @@ import {
   parseOrganisationId,
   parseSessionId,
   newRequestId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { SessionExecutionAdmission } from "../session-execution-admission";
-import { settleActorExecution } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { settleActorExecution } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { readCanonicalSessionForPersistence } from "../agent-session-canonical";
 import {
   appendHarnessHistory,
@@ -41,8 +41,8 @@ import {
 import type {
   HarnessHistoryEntry,
   HarnessTurnLease,
-} from "@purin-labs/contracts";
-import { isRecord, parseJsonOrNull, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts";
+import { isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
 import {
   canonicalRunBudgetIdentity,
   settleControlledRunCancellation,

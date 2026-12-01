@@ -1,8 +1,8 @@
 import { createMigratedDatabase } from "./sqlite-d1";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { createActorExecutionBarrierSchema } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
@@ -18,9 +18,9 @@ import {
   updateEmailDraftState,
   type EmailDraftState,
   type EmailIngressLimits,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
-import { createConnectorEvalSchema } from "@purin-labs/area-brain/server/actors/connector-eval";
-import { dispatchEmailReply } from "@purin-labs/area-inbox/server/actors/connector-email-proposal";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
+import { createConnectorEvalSchema } from "@kiji-kinetics/area-brain/server/actors/connector-eval";
+import { dispatchEmailReply } from "@kiji-kinetics/area-inbox/server/actors/connector-email-proposal";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { platformEnv } from "./worker-fakes";
 

@@ -2,20 +2,20 @@ import { expect } from "vitest";
 import type {
   CobotTaskMessage,
   PlatformGatewayMessage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   parseBakeRunRead,
   type BakeAuthorityMode,
   type BakeRunRead,
   type BakeRunTaskView,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
 import { env } from "cloudflare:workers";
 
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { organisationDatabase } from "./organisation-database";
 import {
   applyFinancierWorkflow,

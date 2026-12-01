@@ -1,9 +1,9 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import {
   type MenuDraftEdit,
   type MenuDraftRead,
 } from "../../actors/menu-draft";
-import { MenuDraftRequestError } from "@purin-labs/area-cafe-contract/server/request-errors";
+import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
   isMenuBoardFrameId,
   isMenuBoardItemRow,
@@ -25,28 +25,29 @@ import {
   MENU_BOARD_STARTS,
   menuBoardStartFits,
   isMenuBoardImageFit,
+  isMenuBoardOptionalValue,
   isMenuBoardMediaId,
   isMenuBoardProductLook,
   type MenuBoardLayout,
   type MenuBoardStart,
   MENU_BOARD_PRODUCT_LOOKS,
   type MenuBoardProductLook,
-} from "@purin-labs/menu-board-crdt";
+} from "@kiji-kinetics/menu-board-crdt";
 import type {
   MenuBoardEdit,
   MenuBoardLayoutEdit,
   MenuBoardStackEdit,
   MenuBoardStackSettings,
 } from "../../actors/menu-boards";
-import type { MenuPriceProposalRequest } from "@purin-labs/area-commerce-contract/server/types";
-import { assertNever, hasExactKeys, isRecord } from "@purin-labs/std";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
-import type { CommerceActionProposalOrigin } from "@purin-labs/agent-tools/catalog/types";
-import { defineToolFamily, jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { STORED_ACCESS_ENDED_NOTE } from "@purin-labs/agent-tools/tool-effect";
-import { uncheckedEffect } from "@purin-labs/agent-tools/tool-effect";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+import type { MenuPriceProposalRequest } from "@kiji-kinetics/area-commerce-contract/server/types";
+import { assertNever, hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
+import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
+import { defineToolFamily, jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
+import { uncheckedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 type MenuDraftReadTool = () => Promise<MenuDraftRead>;
 
@@ -204,7 +205,7 @@ export const menuDraftEdit = defineMenuTool({
 export const menuBoardRead = defineMenuTool({
   name: "menu_board_read",
   description:
-    "Read the shop's menu boards, the Purin Pantry screens on TVs and tablets: each board's draft (title, layout, elements and their frames), its documentRevision, its newest release and its screen count. " +
+    "Read the shop's menu boards, the Kiji Pantry screens on TVs and tablets: each board's draft (title, layout, elements and their frames), its documentRevision, its newest release and its screen count. " +
     "Give boardId null for every board; then archivedBoards lists the archived boards (boardId, title, archivedAt), which menu_board_archive can restore. The result lists the shop's images (mediaId and altText) for menu_board_edit add_image. It also lists the menu items: the items of the menu draft and every item on the published menu, also when the shop has no board, with each item's live price, wasPrice (the earlier price of a deal, or null) and availability, as the screens show them now. Use an item's itemId for menu_board_propose_price. " +
     "A board holds no price. Prices come from the shop's offers. " +
     "The Portal names a board a menu: its page is Menus, with New menu, All menus and Deleted menus. When you write to a person, say menu for a board, and say menu items for the items of the café menu.",
@@ -239,9 +240,9 @@ export const menuBoardEdit = defineMenuTool({
   description:
     "Make one change to a menu board's draft, in the room that people edit, and get the board back with the element before and after. Open board editors show the change at once, and a person can change it again. " +
     "kind rename_board: give boardId and title. set_text: give boardId, elementId, prop (a text prop of that element: heading eyebrow, title or detail; section note; featured label or note; order_qr title or detail; pickup_codes title; text text), before (the text that you read) and text. " +
-    "set_featured_item: give boardId, elementId of a featured element and itemId. add_text: give boardId, frameId and text; on a free canvas board (layout canvas_*) give frameId canvas and also x, y, width and height. move_element (fixed layouts): give boardId, elementId, frameId and order. place_on_canvas (free canvas boards): give boardId, elementId, x, y, width and height in board units, where the board is 1600 by 900 (landscape), 720 by 1280 (portrait) or 1200 by 900 (tablet). remove_element: give boardId and elementId. set_style: give boardId, prop (a style token: background, surface, ink or accent as #rrggbb; fontDisplay or fontBody as serif, sans, rounded or mono; typeBase as a whole number from 12 to 32; typeRatio as 1.125, 1.2, 1.25, 1.333, 1.414 or 1.5; itemRow as the board's default item row) and text (the value, or an empty text to go back to the default). set_row: give boardId, elementId of a section element and text, the item row of that section: line (name and price on one line), leader (dot leaders to the price), stacked (the description under the name), price_first, tiles (a grid of small cards), or an empty text for the board's default. " +
+    "set_featured_item: give boardId, elementId of a featured element and itemId. add_text: give boardId, frameId and text; on a free canvas board (layout canvas_*) give frameId canvas and also x, y, width and height. move_element (fixed layouts): give boardId, elementId, frameId and order. place_on_canvas (free canvas boards): give boardId, elementId, x, y, width and height in board units, where the board is 1600 by 900 (landscape), 720 by 1280 (portrait) or 1200 by 900 (tablet). remove_element: give boardId and elementId. set_style: give boardId, prop (a style token: background, surface, ink or accent as #rrggbb; fontDisplay or fontBody as serif, sans, rounded or mono; typeBase as a whole number from 12 to 32; typeRatio as 1.125, 1.2, 1.25, 1.333, 1.414 or 1.5; itemRow as the board's default item row) and text (the value, or an empty text to go back to the default). set_row: give boardId, elementId of a section element and text, the item row of that section: line (name and price on one line), leader (dot leaders to the price), stacked (the description under the name), price_first, tiles (a grid of small cards), poster, catalogue, gallery or round (each item's photo first, as in those designs), thumbnail (a small round photo before the name, as in the price list), compact (a short list in columns), or an empty text for the board's default. " +
     "add_item: give boardId, frameId, itemId (a menu draft item from menu_board_read) and text, its look: card, row, tile or price (the name and a big price); on a free canvas board give frameId canvas and also x, y, width and height. set_look: give boardId, elementId of a featured element and text, its look. A product shows its live price and sold-out mark; an item that is not on the published menu shows no price until a person publishes the menu. " +
-    "add_image (free canvas boards): give boardId, itemId (the mediaId of an image in menu_board_read images), text (what the image shows, for people who cannot see it), x, y, width and height; the image fills its rect. set_fit: give boardId, elementId of an image and text, cover (fill the rect, cropped) or contain (the whole image inside the rect). " +
+    "add_image (free canvas boards): give boardId, itemId (the mediaId of an image in menu_board_read images), text (what the image shows, for people who cannot see it), x, y, width and height; the image fills its rect. set_fit: give boardId, elementId of an image and text, cover (fill the rect, cropped) or contain (the whole image inside the rect). set_image_style: give boardId, elementId of an image, prop (opacity or radius) and text: for opacity a whole number of per cent from 10 to 100, for radius the corner radius in whole board units from 0 to 400, or an empty text for the default (100 per cent, square corners). set_layer (free canvas boards): give boardId, elementId and text, front (in front of every other element) or back (behind them, as a background). For a background image, call place_on_canvas with the whole board as its rect, then set_layer back. " +
     "Set every other field to null. Use ids from menu_board_read. Text is at most 280 characters. " +
     "This changes the draft only. Screens keep the published release until a person publishes the board. It never changes a price: to change a price or set a deal, call menu_board_propose_price." +
     STORED_ACCESS_ENDED_NOTE,
@@ -266,6 +267,8 @@ export const menuBoardEdit = defineMenuTool({
           "set_look",
           "add_image",
           "set_fit",
+          "set_image_style",
+          "set_layer",
         ],
       },
       boardId: { type: "string", pattern: "^[A-Za-z0-9_:-]{1,128}$" },
@@ -299,6 +302,8 @@ export const menuBoardEdit = defineMenuTool({
           "label",
           "text",
           ...MENU_BOARD_STYLE_TOKENS,
+          "opacity",
+          "radius",
           null,
         ],
       },
@@ -495,7 +500,7 @@ export const menuBoardCreate = defineMenuTool({
   description:
     "Make a new menu board for the shop's screens, as a person does with New menu on the Menus page. Give title (the board's name), layout and start. " +
     "layout: three_columns, two_columns or pickup_board for a landscape TV; portrait_list or portrait_pickup for a portrait TV; tablet_two_columns for a tablet; canvas_landscape, canvas_portrait or canvas_tablet for a free canvas in that shape. " +
-    "start: template fills the layout from the shop's menu (sections, a featured item, the order QR code). blank is an empty free canvas. A designed menu is a free canvas with a style and an item row, filled from the menu: espresso_bar (dark, gold prices, dot leaders), bakery_counter (paper, the description under each name), matcha_bar (green, tiles) or night_market (the order codes and the QR code). Every start except template needs a canvas_* layout. " +
+    "start: template fills the layout from the shop's menu (sections, a featured item, the order QR code). blank is an empty free canvas. A designed menu is a free canvas with a style and an item row, filled from the menu with one band of product photos for each section: poster (each photo on a white card with the name and price), catalogue (each photo over a thin rule, with a number, the name and the description) or gallery (the section's name at the left, each photo on a grey ground with its name and description). price_list sets the sections in columns, each item with a small round photo, as a printed café menu. leaflet shows the first half of the sections in bands of round photos and the others as short lists. night_market shows the order codes and the QR code. Every start except template needs a canvas_* layout. " +
     "The board starts as a draft: screens show it only when a person publishes it. Returns the board's summary with its boardId; read it with menu_board_read.",
   input: jsonSchema({
     type: "object",
@@ -812,6 +817,8 @@ const MENU_BOARD_EDIT_USES: Readonly<
   set_look: ["elementId", "text"],
   add_image: ["itemId", "text", ...MENU_BOARD_RECT_KEYS],
   set_fit: ["elementId", "text"],
+  set_image_style: ["elementId", "prop", "text"],
+  set_layer: ["elementId", "text"],
   remove_element: ["elementId"],
 };
 
@@ -960,6 +967,30 @@ function parseMenuBoardEditArgs(
         );
       }
       edit = { kind, elementId: id("elementId"), fit: given };
+      break;
+    }
+    case "set_image_style": {
+      const prop = raw.prop;
+      const given = text("text").trim();
+      if (
+        (prop !== "opacity" && prop !== "radius") ||
+        (given !== "" && !isMenuBoardOptionalValue(prop, given))
+      ) {
+        throw new MenuBoardArgumentError(
+          "menu_board_edit set_image_style prop must be opacity (text: a whole number from 10 to 100) or radius (text: a whole number from 0 to 400); an empty text is the default",
+        );
+      }
+      edit = { kind, elementId: id("elementId"), prop, value: given };
+      break;
+    }
+    case "set_layer": {
+      const given = text("text").trim().toLowerCase();
+      if (given !== "front" && given !== "back") {
+        throw new MenuBoardArgumentError(
+          "menu_board_edit set_layer text must be front or back",
+        );
+      }
+      edit = { kind, elementId: id("elementId"), layer: given };
       break;
     }
     case "place_on_canvas":

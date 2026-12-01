@@ -1,44 +1,47 @@
-import { resolveCollaborationAgent } from "@purin-labs/collaboration/worker/collaboration-agent";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { workflowCanvasDocumentId } from "@purin-labs/bakery-model/bakery-canvas-source";
+import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { workflowCanvasDocumentId } from "@kiji-kinetics/bakery-model/bakery-canvas-source";
 import type {
   WorkflowCanvasReadRequest,
   WorkflowCanvasMoveRequest,
-} from "@purin-labs/area-kitchen-contract/server/workflow-canvas";
+} from "@kiji-kinetics/area-kitchen-contract/server/workflow-canvas";
 import {
   authorizeCanvasTurnDocument,
   sessionTurnExecution,
-} from "@purin-labs/conversation/chat/turn-access";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/conversation/chat/turn-access";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { preflightHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   createCurrentSourceFlowLabel,
   decideContextAdmission,
   ObservationEvidence,
   type FlowLabel,
-} from "@purin-labs/authority/policy/index";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/policy/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   collaborationEditDeadline,
   collaborationMember,
   requireLiveBakeryReadAuthority,
   storedAccessEnded,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
 type PreparedWorkflowCanvasRead = Readonly<{
   kind: "saved-run";

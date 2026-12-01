@@ -1,5 +1,5 @@
-import type { Quantity, QuantityUnit } from "@purin-labs/commerce-contracts";
-import { assertNever } from "@purin-labs/std";
+import type { Quantity, QuantityUnit } from "@kiji-kinetics/commerce-contracts";
+import { assertNever } from "@kiji-kinetics/std";
 import { err, ok, type Result } from "./result.ts";
 
 declare const quantityBrand: unique symbol;

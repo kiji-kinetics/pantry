@@ -1,8 +1,8 @@
 import type {
   CustomConnectorRevisionRecord,
   ParsedCustomConnectorDefinition,
-} from "@purin-labs/area-integrations/server/custom-connectors/index";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 type DraftRevision = VariantBy<
   CustomConnectorRevisionRecord,

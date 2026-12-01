@@ -1,9 +1,9 @@
 import { createPublicKey, verify } from "node:crypto";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseCommerceDelivery,
   commerceDeliverySignaturePayload,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 import type { CommerceSigner } from "../commerce-authority/contracts.ts";
 import { rewindFeedConsumers } from "../feed-consumers.ts";

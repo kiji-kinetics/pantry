@@ -1,6 +1,6 @@
 # VOX-01 — Voice control
 
-Voice control lets a baker give the Sous Chef agent in the Purin Pantry Portal a command
+Voice control lets a baker give the Sous Chef agent in the Kiji Pantry Portal a command
 with no hands. A person says the wake phrase or holds a key, and then speaks. A small
 model in the browser hears the wake phrase, and no audio leaves the device before it. The
 Portal sends the command to a Mac in the shop. If the Mac does not answer, the Portal
@@ -143,7 +143,7 @@ An approval card that a click can approve also shows a phrase while voice listen
 ### The shop Mac
 
 `services/shop-voice` is a Python service (version 0.5.3) for Apple silicon and macOS 14
-or later. It runs as the `launchd` job `io.purin.pantry.shop-voice` from
+or later. It runs as the `launchd` job `sh.kiji.pantry.shop-voice` from
 `~/.pantry-voice`, in the session of the person who installed it. The install needs no
 administrator.
 

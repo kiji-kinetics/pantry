@@ -2,15 +2,15 @@ import { beforeEach, expect, it, vi } from "vitest";
 import {
   handleBakeryRunRoute,
   matchBakeryRunRoute,
-} from "@purin-labs/area-kitchen/server/control/routes/bakery-runs";
-import { parseRunSnapshot } from "@purin-labs/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-runs";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import { platformEnv } from "./worker-fakes";
 
 const mocks = vi.hoisted(createMocks);
 function createMocks() {
   return { authorize: vi.fn(), put: vi.fn(), get: vi.fn(), list: vi.fn() };
 }
-vi.mock("@purin-labs/control/worker/authorization", authModule);
+vi.mock("@kiji-kinetics/control/worker/authorization", authModule);
 function authModule() {
   return { authorizeOrganisationRequest: mocks.authorize };
 }

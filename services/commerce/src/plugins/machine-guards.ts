@@ -9,7 +9,7 @@ import type {
   CommerceFulfillmentV1,
   CommerceMutationErrorV1,
   CommerceOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../database.ts";
 import { runHook } from "./checkout-hooks.ts";

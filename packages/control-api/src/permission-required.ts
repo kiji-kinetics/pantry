@@ -1,4 +1,4 @@
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 type CapabilityRef = Readonly<{
   capabilityId: string;

@@ -1,21 +1,21 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { isProjectId, isUserId } from "@purin-labs/control-api";
-import { selectActiveGrants } from "@purin-labs/authority/authorization/access-grants/compiler";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { memoryService } from "@purin-labs/area-brain-contract/server/memory/memory-service";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { isProjectId, isUserId } from "@kiji-kinetics/control-api";
+import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   createCurrentObservedSourceFlowLabel,
   evaluateFlowLabelSink,
-} from "@purin-labs/authority/policy/index";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import { authorizeProject } from "@purin-labs/conversation/projects/access";
-import { validateLiveRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import { authorizeProject } from "@kiji-kinetics/conversation/projects/access";
+import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { EmailChatContext, EmailChatSource } from "./reply-sources";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The resource scope of every commerce grant (`integrationResourceScopeForGrant`). */
 const COMMERCE_READ_SCOPE_PREFIX = "commerce_read:";

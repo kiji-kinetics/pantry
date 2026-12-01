@@ -1,7 +1,7 @@
-import type { ConversationId } from "@purin-labs/control-api";
-import { isNonEmptyString } from "@purin-labs/std";
-import { deriveStableCaseId } from "@purin-labs/kernel/case-identity";
-import type { CaseId } from "@purin-labs/kernel/ids";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import { isNonEmptyString } from "@kiji-kinetics/std";
+import { deriveStableCaseId } from "@kiji-kinetics/kernel/case-identity";
+import type { CaseId } from "@kiji-kinetics/kernel/ids";
 import type { ConversationScope } from "./store";
 
 // Persist this address once so representation changes preserve durable history.

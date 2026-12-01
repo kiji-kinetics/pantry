@@ -7,10 +7,13 @@ export {
   type BakeryProductionTarget,
 } from "./bakery-persistent-surface.ts";
 export {
+  BAKERY_FLOOR_PLAN_ORDER,
+  floorPlanId,
   isBakeryFloorPlanResetAction,
   normalizeYawDegrees,
   parseBakeryStoreInteriorAction,
   quarterTurnDegrees,
+  type BakeryFloorPlanId,
   type BakeryFloorPlanResetAction,
   type BakeryStoreInteriorAction,
   type BakerySurfaceEquipment,
@@ -37,14 +40,14 @@ export {
   parseBakeryPlaybackAction,
   type BakeryPlaybackAction,
 } from "./bakery-playback.ts";
-import { parseSurfacePageCommand } from "@purin-labs/control-api";
+import { parseSurfacePageCommand } from "@kiji-kinetics/control-api";
 import {
   hasExactKeys,
   isNonNegativeInteger,
   isRecord,
   sha256Hex,
   sha256HexSync,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import type {
   BakerySurfaceAttachmentV1,
   BakerySurfaceContextV1,

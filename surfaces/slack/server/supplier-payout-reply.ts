@@ -1,19 +1,19 @@
-import type { Env } from "@purin-labs/kernel/env";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
-import type { OrganisationUserAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { decideCaseConversationSink } from "@purin-labs/conversation/actors/case-conversation-sink";
+import type { OrganisationUserAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { decideCaseConversationSink } from "@kiji-kinetics/conversation/actors/case-conversation-sink";
 import {
   compileTurnAuthority,
   type CompiledTurnAuthority,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   supplierPayoutReads,
   type SupplierPayoutRow,
-} from "@purin-labs/area-commerce-contract/server/supplier-payouts";
-import type { OrganisationId, SessionId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
+import type { OrganisationId, SessionId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   advanceInformationFlowContext,
   digestCanonical,
@@ -22,8 +22,8 @@ import {
   ObservationEvidence,
   type FlowBinding,
   type FlowLabel,
-} from "@purin-labs/authority/policy/index";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy/index";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   renderOutgoingPayouts,
   renderPayoutOutcome,

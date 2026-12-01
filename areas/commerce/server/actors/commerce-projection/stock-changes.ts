@@ -1,5 +1,5 @@
-import { isRecord } from "@purin-labs/std";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import { isRecord } from "@kiji-kinetics/std";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   InspectedCommerceObservation,
   ProjectionRow,
@@ -10,9 +10,9 @@ import {
   storedInventoryQuantity,
   type InventoryQuantity,
 } from "./validation";
-import type { InventoryStockChange } from "@purin-labs/area-commerce-contract/server/commerce-projection";
+import type { InventoryStockChange } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
-export type { InventoryStockChange } from "@purin-labs/area-commerce-contract/server/commerce-projection";
+export type { InventoryStockChange } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
 type PositionStock = Readonly<{
   inventoryItemId: string;

@@ -1,4 +1,4 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { SessionSideCase } from "./conversation-port";
 import { turnMayProposeSideCase } from "./turn-tool-offers";
 import type {
@@ -12,9 +12,9 @@ import type {
   SessionBudgetAccount,
   TurnIdentity,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   classifyHarnessCheckpoint,
   readLatestHarnessCheckpoint,
@@ -29,20 +29,20 @@ import { harnessToolCatalogDigest } from "../embedded-harness-tool-host";
 import type {
   ToolRegistry,
   TurnTool,
-} from "@purin-labs/agent-tools/catalog/tool-registry";
+} from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { SessionToolWiring } from "./tool-wiring";
 import type {
   EmbeddedHarnessAdapter,
   EmbeddedHarnessSource,
 } from "../embedded-harness";
 import { selectEmbeddedHarnessAdapterForModelRoute } from "../embedded-harness-adapter";
-import { harnessCapabilitiesFromCapabilityKeys } from "@purin-labs/agent-tools/catalog/code-mode";
+import { harnessCapabilitiesFromCapabilityKeys } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import {
   type CurrentEffectiveGrantAuthority,
   resolveEffectiveGrantSetForAuthorityPartition,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, errorMessage, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, errorMessage, sha256Hex } from "@kiji-kinetics/std";
 import {
   endsOnAnswer,
   freshLineageSource,
@@ -63,7 +63,7 @@ import type { SessionToolContext } from "../../agent-tools/context";
 import type {
   HarnessSideCaseProposalRequest,
   HarnessSideCaseProposalResult,
-} from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/agent-tools/catalog/types";
 
 /**
  * The tools that a turn adds to the tool list, with the live authority that
@@ -81,7 +81,7 @@ export async function resolveAcceptedTurnTools(input: {
   readonly scope: OrganisationExecutionScope;
   readonly organisationId: OrganisationId;
   readonly authority: RequestAuthority;
-  readonly userAuthority: import("@purin-labs/tenancy/organisation-access/access").OrganisationUserAuthority;
+  readonly userAuthority: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationUserAuthority;
   readonly assignment: CaseAssignment;
 }): Promise<Result<AcceptedTurnTools, CanonicalEmbeddedHarnessRunError>> {
   const authority = await resolveEffectiveGrantSetForAuthorityPartition({
@@ -630,7 +630,7 @@ export function textTurnHarnessCheckpointInput(input: {
   manifest: EmbeddedHarnessAdapter["manifest"];
   lease: HarnessTurnLease;
   cursor: AcceptedHarnessEventCursor;
-  historyCursor: import("@purin-labs/contracts").HarnessHistoryCursor;
+  historyCursor: import("@kiji-kinetics/contracts").HarnessHistoryCursor;
   checkpoint: ArrayBuffer;
   budgetAccount: SessionBudgetAccount;
   budgetAccountDigest: string;

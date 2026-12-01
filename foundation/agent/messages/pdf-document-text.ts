@@ -1,4 +1,4 @@
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * Bounded text extraction for PDF.

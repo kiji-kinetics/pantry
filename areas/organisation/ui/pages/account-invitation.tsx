@@ -1,11 +1,11 @@
 import React from "react";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import { signInPath } from "@purin-labs/control/portal/control-paths";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { signInPath } from "@kiji-kinetics/control/portal/control-paths";
 import {
   acceptOrganisationInvitation,
   type OrganisationInvitation,
 } from "../features/access/organisation-requests";
-import { Button, useMutation, type Mutation } from "@purin-labs/ui/index";
+import { Button, useMutation, type Mutation } from "@kiji-kinetics/ui/index";
 import type { AccountFrame } from "./workspaces";
 
 type AccountInvitationRoute =
@@ -99,7 +99,7 @@ export function AccountInvitationPage(
         className="portal-band"
         aria-labelledby="account-invitation-title"
       >
-        <h1 id="account-invitation-title">Purin Pantry invitation</h1>
+        <h1 id="account-invitation-title">Kiji Pantry invitation</h1>
         {props.route.kind === "invalid" ? (
           <p role="alert">
             This invitation link is incomplete. Ask the sender for a new link.

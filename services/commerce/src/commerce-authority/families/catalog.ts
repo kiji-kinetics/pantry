@@ -7,12 +7,12 @@ import {
   type CommerceCollectionV1,
   parseAdjustOfferPriceCommand,
   type AdjustCommerceOfferPriceV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   ShippingProfile,
   Storefront,
   VariantShippingSpecification,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { offerPriceMutation } from "../catalog-mutations.ts";
 import { rejected, validateMerchant } from "../ledger.ts";
 import {

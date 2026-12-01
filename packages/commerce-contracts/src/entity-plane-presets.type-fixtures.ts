@@ -1,4 +1,4 @@
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import type {
   CommerceEntityType,
   CommerceList,

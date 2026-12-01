@@ -1,14 +1,14 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   readCaseAssignmentPin,
   recordCaseAssignmentPin,
 } from "./agent-operations/case-assignment-pins";
-import type { AgentSkillRef } from "@purin-labs/control-api";
-import type { Variant } from "@purin-labs/type-utils";
+import type { AgentSkillRef } from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 /**
  * One skill body an agent runs this turn, read at the exact revision its
  * definition revision pinned.

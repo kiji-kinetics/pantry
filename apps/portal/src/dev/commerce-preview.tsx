@@ -10,6 +10,8 @@
  *   &scenario=populated | empty          (checkout also: fresh or retry)
  *   &resource=<id>                       a product, order or supplier record
  *   &latency=<ms>                        the wait of a period read (250)
+ *   &stripeAccount=restricted            checkout: Stripe takes no payment now
+ *   &sites=stale                         checkout: another person changes a site list
  */
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -21,35 +23,34 @@ import {
   type NavigateFunction,
 } from "react-router";
 import { Toaster } from "sonner";
-import type {
-  CheckoutProfileConfiguration,
-  CommerceResourceType,
-} from "@purin-labs/commerce-contracts";
+import type { CommerceResourceType } from "@kiji-kinetics/commerce-contracts";
 
-import "@purin-labs/surface-portal/ui/styles.css";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
-import { CheckoutProfilesRoute } from "@purin-labs/area-commerce/ui/features/checkout-profiles/route";
-import { CommerceEntityPlaneRoute } from "@purin-labs/area-commerce/ui/features/commerce/entity-plane/route";
-import { SupplierPayoutsPanel } from "@purin-labs/area-commerce/ui/features/payouts/route";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
+import { CheckoutProfilesRoute } from "@kiji-kinetics/area-commerce/ui/features/checkout-profiles/route";
+import { CommerceEntityPlaneRoute } from "@kiji-kinetics/area-commerce/ui/features/commerce/entity-plane/route";
+import { SupplierPayoutsPanel } from "@kiji-kinetics/area-commerce/ui/features/payouts/route";
 // The Portal's own lazy pages, so the preview mounts what the Portal mounts.
 import {
   BankPayoutsRoute,
   InventoryPage,
   PaymentsRoute,
-} from "@purin-labs/surface-portal/ui/page-code";
+} from "@kiji-kinetics/surface-portal/ui/page-code";
+import { previewSiteOrigins } from "./merchant-settings-preview";
 import {
   previewBankPayouts,
   previewInventory,
   previewOrderTimes,
   previewPayments,
 } from "./commerce-preview-reads";
-import { CounterSaleRoute } from "@purin-labs/area-cafe/ui/features/terminals/counter-sale-route";
-import type { CounterSale } from "@purin-labs/control-api/portal/counter-sale";
-import { UNAVAILABLE_ACCESS } from "@purin-labs/area-organisation-contract/ui/features/access/unavailable-access";
-import type { PayoutReadAccess } from "@purin-labs/area-commerce/ui/features/payouts/read-permission";
-import type { SupplierPayout } from "@purin-labs/control-api/portal/payouts";
-import type { OfferPriceAllowanceTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/price-allowance-transport";
-import type { CommerceOperationsTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
+import { checkoutConfiguration, CHECKOUT_DIGEST } from "../demo/checkout";
+import { CounterSaleRoute } from "@kiji-kinetics/area-cafe/ui/features/terminals/counter-sale-route";
+import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
+import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
+import type { PayoutReadAccess } from "@kiji-kinetics/area-commerce/ui/features/payouts/read-permission";
+import type { SupplierPayout } from "@kiji-kinetics/control-api/portal/payouts";
+import type { OfferPriceAllowanceTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/price-allowance-transport";
+import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
 
 const PREVIEW_COMMERCE_OPERATIONS: CommerceOperationsTransport = {
   previewTrackingBatch: refusePreviewOrderProposal,
@@ -255,7 +256,10 @@ const orderEntity = (
   revision: 3,
   displayName,
   attributes: [
-    systemAttribute("order", "placed_at", { kind: "timestamp", value: placedAt }),
+    systemAttribute("order", "placed_at", {
+      kind: "timestamp",
+      value: placedAt,
+    }),
     systemAttribute("order", "total", {
       kind: "money",
       value: { amountMinor: totalYen, currency: "JPY" },
@@ -895,7 +899,6 @@ function buildGraphFetcher(scenario: Scenario) {
     }
     if (url.includes("/commerce/graph")) {
       const body = JSON.parse(String(init?.body ?? "{}")) as {
-        queries?: readonly unknown[];
         query?: {
           kind?: string;
           entityTypeId?: { typeId?: string };
@@ -905,11 +908,6 @@ function buildGraphFetcher(scenario: Scenario) {
           seeds?: readonly { entityId: string }[];
         };
       };
-      if (Array.isArray(body.queries))
-        return jsonResponse({
-          ok: true,
-          results: body.queries.map(previewAggregation.bind(null, scenario)),
-        });
       if (body.query?.kind === "relationship_traversal") {
         const entityId = body.query.seeds?.[0]?.entityId;
         const entities = [
@@ -934,7 +932,9 @@ function buildGraphFetcher(scenario: Scenario) {
           inventoryReadFailed = true;
           return jsonResponse({ ok: false }, 503);
         }
-        return jsonResponse(graphResult(items === "empty" ? [] : INVENTORY_ENTITIES));
+        return jsonResponse(
+          graphResult(items === "empty" ? [] : INVENTORY_ENTITIES),
+        );
       }
       const text = body.query?.kind === "search" ? (body.query.text ?? "") : "";
       const all =
@@ -964,19 +964,6 @@ function matchesEntityId(
   return entity.reference.entityId === entityId;
 }
 
-function previewAggregation(scenario: Scenario): unknown {
-  const response = graphResult([], []);
-  return {
-    ok: true,
-    result: {
-      ...response.result,
-      aggregations: [
-        { kind: "count", value: scenario === "empty" ? "0" : "3" },
-      ],
-    },
-  };
-}
-
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -984,67 +971,51 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-const DIGEST =
-  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+const PREVIEW_SHOP = {
+  name: "Nuki Cafe",
+  support: "hello@nuki.cafe",
+  stripeBinding: "binding_stripe_nuki",
+} as const;
 
-function checkoutConfiguration(): CheckoutProfileConfiguration {
-  return {
-    currencyPolicy: { kind: "fixed", currency: "JPY" },
-    buyerPolicy: {
-      kind: "guest",
-      requiredContact: "email_required_phone_optional",
-    },
-    cartPolicy: {
-      kind: "single_fulfillment",
-      minimumLines: 1,
-      maximumLines: 20,
-      maximumTotalQuantity: 60,
-    },
-    pricingPolicy: {
-      kind: "published_offers",
-      salesChannelId: "channel_cafe_online",
-    },
-    fulfillmentPolicy: {
-      kind: "buyer_choice",
-      pickupPolicyId: "pickup_cafe_counter",
-      shippingPolicyId: "shipping_jp_standard",
-    },
-    taxPolicy: {
-      kind: "merchant_inclusive",
-      jurisdictionPolicyId: "tax_jp_inclusive",
-    },
-    paymentPolicy: {
-      kind: "external_provider",
-      paymentProviderBindingId: "binding_stripe_nuki",
-    },
-    afterSalePolicy: {
-      cancellationPolicyId: "cancel_24h",
-      refundPolicyId: "refund_standard",
-      refundGovernance: { kind: "approval_required" },
-    },
-    presentationPolicy: {
-      locale: "ja-JP",
-      merchantDisplayName: "Nuki Cafe",
-      termsPolicyId: "terms_v2",
-      privacyPolicyId: "privacy_v2",
-      supportContact: "hello@nuki.cafe",
-    },
-  };
-}
+/** The shop's Stripe account takes cards, and its KOMOJU account Japanese methods. */
+const PREVIEW_PAYMENT_BINDINGS = [
+  {
+    paymentProviderBindingId: "binding_stripe_nuki",
+    provider: "stripe",
+    active:
+      new URLSearchParams(window.location.search).get("stripeAccount") !==
+      "restricted",
+    methods: ["card"],
+    environment: "production",
+  },
+  {
+    paymentProviderBindingId: "payment_binding_komoju",
+    provider: "komoju",
+    active: true,
+    methods: ["konbini", "bank_transfer", "pay_easy", "paypay"],
+    environment: "development",
+  },
+];
 
 function checkoutProfilesResponse(scenario: Scenario): unknown {
   if (scenario === "empty")
-    return { ok: true, profiles: [], activations: [], storefrontIds: [] };
+    return {
+      ok: true,
+      profiles: [],
+      activations: [],
+      storefrontIds: [],
+      paymentBindings: [],
+    };
   const draft = {
     profile: {
       checkoutProfileId: "chk_cafe_pickup",
       merchantId: "merchant_nuki",
       revision: 4,
       name: "Cafe pickup and delivery",
-      configuration: checkoutConfiguration(),
+      configuration: checkoutConfiguration(PREVIEW_SHOP),
       lifecycle: { state: "draft", createdAt: NOW, updatedAt: NOW },
     },
-    configurationDigest: DIGEST,
+    configurationDigest: CHECKOUT_DIGEST,
   };
   if (scenario === "fresh")
     return {
@@ -1052,6 +1023,7 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
       profiles: [draft],
       activations: [],
       storefrontIds: ["storefront_cafe"],
+      paymentBindings: PREVIEW_PAYMENT_BINDINGS,
     };
   const published = {
     profile: {
@@ -1059,14 +1031,14 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
       merchantId: "merchant_nuki",
       revision: 7,
       name: "Storefront checkout",
-      configuration: checkoutConfiguration(),
+      configuration: checkoutConfiguration(PREVIEW_SHOP),
       lifecycle: {
         state: "published",
         publishedAt: NOW,
         publishedBy: "operator_pta",
       },
     },
-    configurationDigest: DIGEST,
+    configurationDigest: CHECKOUT_DIGEST,
   };
   const retired = {
     profile: {
@@ -1074,7 +1046,7 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
       merchantId: "merchant_nuki",
       revision: 2,
       name: "Legacy pop-up checkout",
-      configuration: checkoutConfiguration(),
+      configuration: checkoutConfiguration(PREVIEW_SHOP),
       lifecycle: {
         state: "retired",
         publishedAt: NOW,
@@ -1082,7 +1054,7 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
         retiredBy: "operator_pta",
       },
     },
-    configurationDigest: DIGEST,
+    configurationDigest: CHECKOUT_DIGEST,
   };
   const inactive = {
     profile: {
@@ -1090,19 +1062,20 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
       merchantId: "merchant_nuki",
       revision: 3,
       name: "Seasonal pickup",
-      configuration: checkoutConfiguration(),
+      configuration: checkoutConfiguration(PREVIEW_SHOP),
       lifecycle: {
         state: "published",
         publishedAt: NOW,
         publishedBy: "operator_pta",
       },
     },
-    configurationDigest: DIGEST,
+    configurationDigest: CHECKOUT_DIGEST,
   };
   return {
     ok: true,
     profiles: [published, draft, retired, inactive],
     storefrontIds: ["storefront_cafe", "storefront_cookie_store_sg"],
+    paymentBindings: PREVIEW_PAYMENT_BINDINGS,
     activations: [
       {
         merchantId: "merchant_nuki",
@@ -1277,6 +1250,8 @@ async function commercePreviewFetch(
               ],
     });
   }
+  const sites = previewSiteOrigins(url, init);
+  if (sites !== null) return sites;
   if (
     url.includes("/commerce/checkout-profiles") &&
     (init?.method ?? "GET") === "GET"

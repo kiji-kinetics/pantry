@@ -1,30 +1,30 @@
-import { commerceSystemKindOfSource } from "@purin-labs/contracts";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { decideCurrentAuthorityFlowSink } from "@purin-labs/conversation/chat/information-flow";
-import type { CommerceProjection } from "@purin-labs/commerce-contracts";
+import { commerceSystemKindOfSource } from "@kiji-kinetics/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { decideCurrentAuthorityFlowSink } from "@kiji-kinetics/conversation/chat/information-flow";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
 import {
   buildCommerceLabDelivery,
   commerceActionExpectedRevision,
   parseCommerceActionPath,
 } from "./action-model";
-import type { CommerceActionPath } from "@purin-labs/area-commerce-contract/server/action-requests";
-import { commerceProjectionRevision } from "@purin-labs/area-commerce-contract/server/commerce-provider";
+import type { CommerceActionPath } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   admitCommerceCapability,
   type CommerceCapability,
 } from "./data/commerce-capability-activation";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import type {
   ActionLedgerEntry,
   ExecutingActionLedgerEntry,
   LedgerCanonicalAction,
-} from "@purin-labs/authority/actors/action-ledger";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/actors/action-ledger";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   commerceProviderUnsupported,
   type CommerceEffectGatePermit,
@@ -33,17 +33,17 @@ import {
   type CommerceProviderOperation,
   type CommerceProviderReconcileInput,
   type CommerceProviderReconciliation,
-} from "@purin-labs/area-commerce-contract/server/commerce-provider";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   commerceProvider,
   commerceProviderOfPermit,
 } from "./commerce-providers";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertNever } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
-} from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   cancelOrderThroughCommerce,
   publishCatalogListingThroughCommerce,
@@ -57,46 +57,61 @@ import {
   reconcileCommerceProductDescriptionUpdate,
   reconcileCommerceOrderCancellation,
 } from "./provider";
-import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { ProviderCapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   flowBindingMatchesIdentity,
   FlowBinding,
   type FlowDecision,
-} from "@purin-labs/authority/policy/index";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import type { CommerceMutationErrorV1 } from "@purin-labs/commerce-client";
-import type { CommerceEngineProviderReceipt } from "@purin-labs/control-api";
+} from "@kiji-kinetics/authority/policy/index";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import type {
+  CommerceAdminClient,
+  CommerceMutationErrorV1,
+} from "@kiji-kinetics/commerce-client";
+import type { CommerceEngineProviderReceipt } from "@kiji-kinetics/control-api";
 import {
-  MERCHANT_PLUGIN_INSTALL_VERB,
   merchantPluginInstallation,
   merchantPluginParts,
 } from "./merchant-plugin-action";
-import { CAFE_MENU_PUBLISH_VERB } from "./cafe-menu-action";
-import { MENU_PRICE_CHANGE_VERB } from "./menu-price-action";
+import { isEngineAction, type EngineActionKind } from "./engine-action";
+import type { EngineChangeOutcome } from "./engine-receipt";
 import {
-  ORDER_REFUND_VERB,
   orderRefundAllocation,
+  submitOrderRefund,
 } from "./order-refund-action";
-import { isStockOperationVerb, stockOperationResourceId } from "@purin-labs/area-kitchen-contract/server/stock-action";
+import { runCaptureResolution } from "./unplaced-capture-action";
+import { runCheckoutRoutesChange } from "./checkout-routes-action";
+import { runSiteOriginsChange } from "./site-origins-action";
+import { runWebhookChange } from "./webhook-subscription-action";
+import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
 import {
   executeStockOperation,
   reconcileStockOperation,
   type StockExecution,
-} from "@purin-labs/area-kitchen-contract/server/stock-action-execution";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { MenuBoardOrganisationActor } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/area-kitchen-contract/server/stock-action-execution";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 
 type ApprovedCommerceActionEntry = VariantBy<
   ActionLedgerEntry,
   "state",
   "executing" | "indeterminate"
 >;
+
+/** One approved action on an engine record, with what its call needs. */
+type ApprovedEngineInput = Readonly<{
+  env: Env;
+  scope: OrganisationExecutionScope;
+  action: ApprovedCommerceActionEntry;
+  now: number;
+  fetcher: typeof fetch | undefined;
+}>;
 
 export async function validateCommerceActionAuthorityBeforeExecution(
   input: Readonly<{
@@ -149,11 +164,8 @@ export async function validateCommerceActionAuthorityBeforeExecution(
     };
   }
   if (input.current === null) {
-    return input.action.verb === MERCHANT_PLUGIN_INSTALL_VERB ||
-      input.action.verb === CAFE_MENU_PUBLISH_VERB ||
-      input.action.verb === MENU_PRICE_CHANGE_VERB ||
-      input.action.verb === ORDER_REFUND_VERB ||
-      isStockOperationVerb(input.action.verb)
+    const path = parseCommerceActionPath(input.action);
+    return path.ok && isEngineAction(path.value)
       ? validateMerchantPluginAuthority(input.scope, input.action)
       : { ok: false, error: { code: "commerce_action_projection_missing" } };
   }
@@ -246,14 +258,7 @@ export async function admitCommerceActionCapability(
       error: { code: "commerce_action_authority_superseded" },
     };
   }
-  if (
-    input.current === null &&
-    input.path.kind !== "install_merchant_plugin" &&
-    input.path.kind !== "publish_cafe_menu" &&
-    input.path.kind !== "change_menu_price" &&
-    input.path.kind !== "refund_order" &&
-    input.path.kind !== "stock_operation"
-  ) {
+  if (input.current === null && !isEngineAction(input.path)) {
     return { ok: false, error: { code: "commerce_action_projection_missing" } };
   }
   const capability = commerceActionPathCapability(input.path);
@@ -288,6 +293,10 @@ function commerceActionPathCapability(
     case "publish_cafe_menu":
     case "change_menu_price":
     case "refund_order":
+    case "resolve_unplaced_capture":
+    case "change_checkout_payment_routes":
+    case "change_webhook_subscription":
+    case "change_storefront_site_origins":
     case "stock_operation":
       return "core";
     case "submit_supplier_payout":
@@ -383,73 +392,21 @@ export async function reconcileCommerceProviderAction(
 > {
   const path = parseCommerceActionPath(input.action.action);
   if (!path.ok) return path;
-  if (
-    path.value.kind === "publish_cafe_menu" ||
-    path.value.kind === "change_menu_price" ||
-    path.value.kind === "refund_order" ||
-    path.value.kind === "stock_operation"
-  ) {
+  if (isEngineAction(path.value)) {
     // The merchant revision moves after a commit, so the receipt under the
-    // action's key decides. With no receipt, the action may run again.
-    const shared = {
-      env: input.env,
-      scope: input.scope,
-      action: input.action,
-      now: input.now,
-      fetcher: input.fetcher,
-    };
-    const publication =
-      path.value.kind === "stock_operation"
-        ? await runApprovedStockOperation(
-            { ...shared, path: path.value },
-            reconcileStockOperation,
-          )
-        : path.value.kind === "refund_order"
-          ? await reconcileApprovedOrderRefund({ ...shared, path: path.value })
-          : path.value.kind === "change_menu_price"
-            ? await reconcileApprovedMenuPrice({ ...shared, path: path.value })
-            : await reconcileApprovedCafeMenu({ ...shared, path: path.value });
-    if (!publication.ok) return publication;
-    switch (publication.value.kind) {
+    // action's key, or the record itself, decides. With none, the action may
+    // run again.
+    const outcome = await runApprovedEngineAction(
+      { ...input, fetcher: input.fetcher },
+      path.value,
+      "reconcile",
+    );
+    if (!outcome.ok) return outcome;
+    switch (outcome.value.kind) {
       case "settled":
         return {
           ok: true,
-          value: { kind: "settled", receipt: publication.value.receipt },
-        };
-      case "absent":
-        return {
-          ok: true,
-          value: {
-            kind: "retryable",
-            evidence: {
-              kind: "provider_idempotency_absent",
-              integrationAccountId: input.action.action.integrationAccountId,
-              idempotencyKey: input.action.idempotencyKey,
-              observedAt: input.now,
-            },
-          },
-        };
-      case "indeterminate":
-        return { ok: true, value: { kind: "unresolved" } };
-    }
-  }
-  if (path.value.kind === "install_merchant_plugin") {
-    // Re-sending is safe: the idempotency key is the action's, so Commerce
-    // replays the receipt rather than installing a second version.
-    const installation = await installApprovedMerchantPlugin({
-      env: input.env,
-      scope: input.scope,
-      action: input.action,
-      path: path.value,
-      now: input.now,
-      fetcher: input.fetcher,
-    });
-    if (!installation.ok) return installation;
-    switch (installation.value.kind) {
-      case "settled":
-        return {
-          ok: true,
-          value: { kind: "settled", receipt: installation.value.receipt },
+          value: { kind: "settled", receipt: outcome.value.receipt },
         };
       case "absent":
         return {
@@ -869,69 +826,20 @@ export async function executeCommerceProviderAction(input: {
 }): Promise<Result<CommerceProviderOperation, CommerceProviderExecutionError>> {
   const path = parseCommerceActionPath(input.action.action);
   if (!path.ok) return path;
-  if (
-    path.value.kind === "publish_cafe_menu" ||
-    path.value.kind === "change_menu_price" ||
-    path.value.kind === "refund_order" ||
-    path.value.kind === "stock_operation"
-  ) {
-    const shared = {
-      env: input.env,
-      scope: input.scope,
-      action: input.action,
-      now: input.now,
-      fetcher: input.fetcher,
-    };
-    const publication =
-      path.value.kind === "stock_operation"
-        ? await runApprovedStockOperation(
-            { ...shared, path: path.value },
-            executeStockOperation,
-          )
-        : path.value.kind === "refund_order"
-          ? await refundApprovedOrder({ ...shared, path: path.value })
-          : path.value.kind === "change_menu_price"
-            ? await changeApprovedMenuPrice({ ...shared, path: path.value })
-            : await publishApprovedCafeMenu({ ...shared, path: path.value });
-    if (!publication.ok) return publication;
-    switch (publication.value.kind) {
+  if (isEngineAction(path.value)) {
+    const outcome = await runApprovedEngineAction(
+      { ...input, fetcher: input.fetcher },
+      path.value,
+      "execute",
+    );
+    if (!outcome.ok) return outcome;
+    switch (outcome.value.kind) {
       case "settled":
         return {
           ok: true,
           value: {
             kind: "provider_receipt",
-            receipt: publication.value.receipt,
-          },
-        };
-      case "indeterminate":
-        return {
-          ok: false,
-          error: { code: "commerce_action_provider_indeterminate" },
-        };
-      case "absent":
-        return {
-          ok: false,
-          error: { code: "commerce_action_provider_execution_failed" },
-        };
-    }
-  }
-  if (path.value.kind === "install_merchant_plugin") {
-    const installation = await installApprovedMerchantPlugin({
-      env: input.env,
-      scope: input.scope,
-      action: input.action,
-      path: path.value,
-      now: input.now,
-      fetcher: input.fetcher,
-    });
-    if (!installation.ok) return installation;
-    switch (installation.value.kind) {
-      case "settled":
-        return {
-          ok: true,
-          value: {
-            kind: "provider_receipt",
-            receipt: installation.value.receipt,
+            receipt: outcome.value.receipt,
           },
         };
       case "indeterminate":
@@ -1863,34 +1771,13 @@ async function reconcileApprovedMenuPrice(
 ): Promise<
   Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
 > {
-  const authority = await validateCommerceActionAuthorityBeforeExecution({
-    scope: input.scope,
-    action: input.action.action,
-    current: null,
-    now: input.now,
-  });
-  if (!authority.ok) return authority;
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.scope.database,
-    organisationId: input.action.action.organisationId,
-    integrationAccountId: input.action.action.integrationAccountId,
-  });
-  if (!merchantBinding.ok)
-    return { ok: true, value: { kind: "indeterminate" } };
-  const flowDecision = await authorizeCommerceEffectSink(
-    input.scope.database,
-    input.scope.accountAccess,
-    input.action.action,
-  );
-  if (!flowDecision.ok) return flowDecision;
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-  });
-  if (client === null) return { ok: true, value: { kind: "indeterminate" } };
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
+  const { client, merchantId, flowDecision } = call.value;
   const reconciliation = await reconcileCommerceOfferUpdate({
     client,
-    merchantId: merchantBinding.value.merchantId,
+    merchantId,
     idempotencyKey: input.action.idempotencyKey,
     offerId: input.path.offerId,
   });
@@ -1906,7 +1793,7 @@ async function reconcileApprovedMenuPrice(
         actionNonce: input.action.action.nonce.value,
         resourceId: input.path.offerId,
         projectionKind: "offer",
-        flowDecision: flowDecision.value,
+        flowDecision,
       }),
     },
   };
@@ -1967,23 +1854,27 @@ async function refundApprovedOrder(
     (candidate) => candidate.id === input.path.paymentId,
   );
   if (payment === undefined) return { ok: true, value: { kind: "absent" } };
-  const refunded = await client.refundOrder({
-    merchantId,
-    expectedMerchantRevision: snapshot.value.merchantRevision,
-    idempotencyKey: input.action.idempotencyKey,
-    orderId: input.path.providerOrderId,
-    orderRevision: input.path.expectedOrderRevision,
-    paymentId: payment.id,
-    paymentRevision: payment.revision,
-    refundAttemptId: commerceRefundAttemptId(input.action.action.nonce.value),
-    refundPolicyId: input.path.refundPolicyId,
-    amount: {
-      amountMinor: input.path.amountMinor,
-      currency: input.path.currency,
+  const refunded = await submitOrderRefund(
+    client,
+    {
+      merchantId,
+      expectedMerchantRevision: snapshot.value.merchantRevision,
+      idempotencyKey: input.action.idempotencyKey,
+      orderId: input.path.providerOrderId,
+      orderRevision: input.path.expectedOrderRevision,
+      paymentId: payment.id,
+      paymentRevision: payment.revision,
+      refundAttemptId: commerceRefundAttemptId(input.action.action.nonce.value),
+      refundPolicyId: input.path.refundPolicyId,
+      amount: {
+        amountMinor: input.path.amountMinor,
+        currency: input.path.currency,
+      },
+      allocation: orderRefundAllocation(input.path),
+      reason: input.path.reason,
     },
-    allocation: orderRefundAllocation(input.path),
-    reason: input.path.reason,
-  });
+    input.path,
+  );
   if (!refunded.ok)
     return refunded.error.kind === "rejected"
       ? { ok: true, value: { kind: "absent" } }
@@ -2100,17 +1991,21 @@ async function refreshStockRecords(
   }
 }
 
-async function reconcileApprovedOrderRefund(
-  input: Readonly<{
-    env: Env;
-    scope: OrganisationExecutionScope;
-    action: ApprovedCommerceActionEntry;
-    path: Variant<CommerceActionPath, "refund_order">;
-    now: number;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<
-  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
+/**
+ * What an approved call of the Commerce engine checks first: the authority
+ * that the proposal named, the merchant binding and the flow of its
+ * information. Then the client of the member who approved it. Null when the
+ * binding or the client is missing, so that the outcome stays unknown.
+ */
+async function openApprovedEngineCall(input: ApprovedEngineInput): Promise<
+  Result<
+    Readonly<{
+      client: CommerceAdminClient;
+      merchantId: string;
+      flowDecision: Variant<FlowDecision, "allow">;
+    }> | null,
+    CommerceProviderExecutionError
+  >
 > {
   const authority = await validateCommerceActionAuthorityBeforeExecution({
     scope: input.scope,
@@ -2124,8 +2019,7 @@ async function reconcileApprovedOrderRefund(
     organisationId: input.action.action.organisationId,
     integrationAccountId: input.action.action.integrationAccountId,
   });
-  if (!merchantBinding.ok)
-    return { ok: true, value: { kind: "indeterminate" } };
+  if (!merchantBinding.ok) return { ok: true, value: null };
   const flowDecision = await authorizeCommerceEffectSink(
     input.scope.database,
     input.scope.accountAccess,
@@ -2135,12 +2029,146 @@ async function reconcileApprovedOrderRefund(
   const client = createCommerceClient(input.env, input.fetcher, {
     kind: "organisation",
     organisationId: String(input.action.action.organisationId),
+    // The member who approved the action (Plan 80 step 3).
     actor: String(input.action.approval.principal.personId),
   });
-  if (client === null) return { ok: true, value: { kind: "indeterminate" } };
+  return {
+    ok: true,
+    value:
+      client === null
+        ? null
+        : {
+            client,
+            merchantId: merchantBinding.value.merchantId,
+            flowDecision: flowDecision.value,
+          },
+  };
+}
+
+/**
+ * Runs one approved call of the engine under the member who approved it, and
+ * gives its receipt.
+ */
+async function runApprovedEngineCall(
+  input: ApprovedEngineInput,
+  projectionKind: EngineReceiptProjectionKind,
+  run: (
+    client: CommerceAdminClient,
+    merchantId: string,
+  ) => Promise<EngineChangeOutcome>,
+): Promise<
+  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
+> {
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
+  const outcome = await run(call.value.client, call.value.merchantId);
+  if (outcome.kind !== "settled") return { ok: true, value: outcome };
+  return {
+    ok: true,
+    value: {
+      kind: "settled",
+      receipt: commerceReceipt({
+        receipt: outcome.receipt,
+        actionNonce: input.action.action.nonce.value,
+        resourceId: outcome.resourceId,
+        projectionKind,
+        flowDecision: call.value.flowDecision,
+      }),
+    },
+  };
+}
+
+/**
+ * Runs the action on an engine record that the approval signed, or reads
+ * whether it ran. A plugin runs again in both modes: the engine replays the
+ * receipt of the action's key and installs no second version.
+ */
+function runApprovedEngineAction(
+  input: ApprovedEngineInput,
+  path: Extract<CommerceActionPath, Readonly<{ kind: EngineActionKind }>>,
+  mode: "execute" | "reconcile",
+): Promise<
+  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
+> {
+  const execute = mode === "execute";
+  switch (path.kind) {
+    case "install_merchant_plugin":
+      return installApprovedMerchantPlugin({ ...input, path });
+    case "stock_operation":
+      return runApprovedStockOperation(
+        { ...input, path },
+        execute ? executeStockOperation : reconcileStockOperation,
+      );
+    case "refund_order":
+      return execute
+        ? refundApprovedOrder({ ...input, path })
+        : reconcileApprovedOrderRefund({ ...input, path });
+    case "change_menu_price":
+      return execute
+        ? changeApprovedMenuPrice({ ...input, path })
+        : reconcileApprovedMenuPrice({ ...input, path });
+    case "publish_cafe_menu":
+      return execute
+        ? publishApprovedCafeMenu({ ...input, path })
+        : reconcileApprovedCafeMenu({ ...input, path });
+    case "resolve_unplaced_capture":
+      return runApprovedEngineCall(input, "unplaced_capture", (client, id) =>
+        runCaptureResolution(client, id, path, mode),
+      );
+    case "change_checkout_payment_routes":
+      return runApprovedEngineCall(input, "checkout_profile", (client, id) =>
+        runCheckoutRoutesChange(client, {
+          merchantId: id,
+          action: path,
+          actionNonce: input.action.action.nonce.value,
+          actor: String(input.action.approval.principal.personId),
+          now: input.now,
+          mode,
+        }),
+      );
+    case "change_webhook_subscription":
+      return runApprovedEngineCall(
+        input,
+        "webhook_subscription",
+        (client, id) =>
+          runWebhookChange(client, {
+            merchantId: id,
+            action: path,
+            idempotencyKey: input.action.idempotencyKey,
+            mode,
+          }),
+      );
+    case "change_storefront_site_origins":
+      return runApprovedEngineCall(
+        input,
+        "storefront_site_origins",
+        (client, id) =>
+          runSiteOriginsChange(client, { merchantId: id, action: path, mode }),
+      );
+    default:
+      return assertNever(path);
+  }
+}
+
+async function reconcileApprovedOrderRefund(
+  input: Readonly<{
+    env: Env;
+    scope: OrganisationExecutionScope;
+    action: ApprovedCommerceActionEntry;
+    path: Variant<CommerceActionPath, "refund_order">;
+    now: number;
+    fetcher: typeof fetch | undefined;
+  }>,
+): Promise<
+  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
+> {
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
   const reconciliation = await reconcileCommerceOrderRefund({
-    client,
-    merchantId: merchantBinding.value.merchantId,
+    client: call.value.client,
+    merchantId: call.value.merchantId,
     idempotencyKey: input.action.idempotencyKey,
     refundAttemptId: commerceRefundAttemptId(input.action.action.nonce.value),
   });
@@ -2155,7 +2183,7 @@ async function reconcileApprovedOrderRefund(
             actionNonce: input.action.action.nonce.value,
             resourceId: input.path.orderId,
             projectionKind: "order_refund",
-            flowDecision: flowDecision.value,
+            flowDecision: call.value.flowDecision,
           }),
         },
       };
@@ -2178,34 +2206,13 @@ async function reconcileApprovedCafeMenu(
 ): Promise<
   Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
 > {
-  const authority = await validateCommerceActionAuthorityBeforeExecution({
-    scope: input.scope,
-    action: input.action.action,
-    current: null,
-    now: input.now,
-  });
-  if (!authority.ok) return authority;
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.scope.database,
-    organisationId: input.action.action.organisationId,
-    integrationAccountId: input.action.action.integrationAccountId,
-  });
-  if (!merchantBinding.ok)
-    return { ok: true, value: { kind: "indeterminate" } };
-  const flowDecision = await authorizeCommerceEffectSink(
-    input.scope.database,
-    input.scope.accountAccess,
-    input.action.action,
-  );
-  if (!flowDecision.ok) return flowDecision;
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-  });
-  if (client === null) return { ok: true, value: { kind: "indeterminate" } };
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
+  const { client, merchantId, flowDecision } = call.value;
   const reconciliation = await reconcileCommerceCafeMenuPublication({
     client,
-    merchantId: merchantBinding.value.merchantId,
+    merchantId,
     idempotencyKey: input.action.idempotencyKey,
     menuId: input.path.menu.menuId,
   });
@@ -2221,7 +2228,7 @@ async function reconcileApprovedCafeMenu(
         actionNonce: input.action.action.nonce.value,
         resourceId: input.path.menu.menuId,
         projectionKind: "cafe_menu",
-        flowDecision: flowDecision.value,
+        flowDecision,
       }),
     },
   };
@@ -2308,6 +2315,12 @@ async function applyApprovedProductDescription(
   };
 }
 
+/** The kinds of an engine receipt that names no refund attempt. */
+type EngineReceiptProjectionKind = Exclude<
+  CommerceEngineProviderReceipt["projectionKind"],
+  "commerce_order"
+>;
+
 function commerceReceipt(
   input: Readonly<{
     receipt: {
@@ -2321,26 +2334,13 @@ function commerceReceipt(
     };
     actionNonce: string;
     resourceId: string;
-    projectionKind:
-      | "offer"
-      | "fulfillment"
-      | "product"
-      | "merchant_plugin"
-      | "cafe_menu"
-      | "order_refund"
-      | "stock_operation";
+    projectionKind: EngineReceiptProjectionKind;
     flowDecision: Variant<FlowDecision, "allow">;
   }>,
 ): VariantBy<
   CommerceEngineProviderReceipt,
   "projectionKind",
-  | "offer"
-  | "fulfillment"
-  | "product"
-  | "merchant_plugin"
-  | "cafe_menu"
-  | "order_refund"
-  | "stock_operation"
+  EngineReceiptProjectionKind
 > {
   return {
     kind: "commerce_provider_receipt",

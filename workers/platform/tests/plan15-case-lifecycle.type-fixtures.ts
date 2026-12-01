@@ -4,8 +4,8 @@ import type {
   CaseAssignmentStart,
   CaseOutput,
   CaseOutputLifecycle,
-} from "@purin-labs/contracts";
-import type { CaseContributionSource } from "@purin-labs/conversation/actors/case/types";
+} from "@kiji-kinetics/contracts";
+import type { CaseContributionSource } from "@kiji-kinetics/conversation/actors/case/types";
 
 declare const assignment: CaseAssignment;
 declare const start: CaseAssignmentStart;
@@ -97,10 +97,10 @@ void missingOperatorDigest;
 
 // Completion consumers must retain the saved terminal outcome.
 declare const completionWithoutOutcome: Omit<
-  import("@purin-labs/agent/actors/session/types").CanonicalEmbeddedHarnessTextTurnResult,
+  import("@kiji-kinetics/agent/actors/session/types").CanonicalEmbeddedHarnessTextTurnResult,
   "outcome"
 >;
 // @ts-expect-error A reconstructed completion requires its terminal outcome.
-const incompleteTurn: import("@purin-labs/agent/actors/session/types").CanonicalEmbeddedHarnessTextTurnResult =
+const incompleteTurn: import("@kiji-kinetics/agent/actors/session/types").CanonicalEmbeddedHarnessTextTurnResult =
   { ...completionWithoutOutcome };
 void incompleteTurn;

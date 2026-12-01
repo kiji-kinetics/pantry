@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/kitchen-control-api",
+  "name": "@kiji-kinetics/kitchen-control-api",
   "version": "0.1.0",
   "private": true,
   "sideEffects": false,
@@ -16,9 +16,9 @@
     "check:types": "tsrs --noEmit"
   },
   "dependencies": {
-    "@purin-labs/commerce-contracts": "workspace:*",
-    "@purin-labs/contract-schema": "workspace:*",
-    "@purin-labs/std": "workspace:*",
+    "@kiji-kinetics/commerce-contracts": "workspace:*",
+    "@kiji-kinetics/contract-schema": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
     "typebox": "1.3.27"
   },
   "devDependencies": {

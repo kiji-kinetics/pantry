@@ -1,8 +1,8 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import {
   bakeryEffectDeliveryTarget,
   createBakerySurfaceAttachment,
@@ -10,7 +10,7 @@ import {
   createBakerySurfaceReceipt,
   type BakerySurfaceEffectV1,
   type BakerySurfaceCommandV1,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,10 +19,10 @@ const authority = vi.hoisted(function authorityFixture() {
 });
 
 vi.mock(
-  "@purin-labs/agent/actors/agent-session-harness-authority",
+  "@kiji-kinetics/agent/actors/agent-session-harness-authority",
   async function harnessAuthorityMock(
     importOriginal: () => Promise<
-      typeof import("@purin-labs/agent/actors/agent-session-harness-authority")
+      typeof import("@kiji-kinetics/agent/actors/agent-session-harness-authority")
     >,
   ) {
     const actual = await importOriginal();
@@ -51,14 +51,14 @@ vi.mock(
   },
 );
 
-import { initializeAgentSessionPersistence } from "@purin-labs/agent/actors/agent-session-schema";
+import { initializeAgentSessionPersistence } from "@kiji-kinetics/agent/actors/agent-session-schema";
 import {
   dispatchBakerySurfaceEffect,
   listBakerySurfaceTimelineEvents,
   reconcileBakerySurfaceEffects,
   settleBakerySurfaceEffect,
-} from "@purin-labs/area-kitchen/server/actors/bakery-surface-effect";
-import { parseOrganisationId, type OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-kitchen/server/actors/bakery-surface-effect";
+import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { SqliteD1Database, type SqliteD1Statement } from "./sqlite-d1";
 

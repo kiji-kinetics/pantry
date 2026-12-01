@@ -3,7 +3,7 @@ import type {
   HarnessCheckpointRecord,
   SessionCommand,
   SessionTransition,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   ADVANCE_SESSION_COMMAND_SCHEMA,
   RESTORE_SESSION_SCHEMA,
@@ -11,9 +11,9 @@ import {
   advanceSessionCommand,
   restoreSession,
   validateHarnessCheckpointRestoreRecord,
-} from "@purin-labs/contracts/session-reducer";
-import type { Result } from "@purin-labs/kernel/result";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts/session-reducer";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type ActorReducerValidationError =
   | { code: "actor_reducer_response_invalid" }

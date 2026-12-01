@@ -1,4 +1,4 @@
-import { isNonEmptyString, isRecord } from "@purin-labs/std";
+import { isNonEmptyString, isRecord } from "@kiji-kinetics/std";
 
 /** An incomplete list contains only organisations that passed fresh access checks. */
 export type ControlMembershipAvailability = "complete" | "incomplete";

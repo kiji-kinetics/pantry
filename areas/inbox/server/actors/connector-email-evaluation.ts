@@ -1,13 +1,13 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   fetchConnectorMail,
   type MailConnectorContext,
 } from "../mail-inbox/execution";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 
-import { resolveActiveProviderConnectionCredential } from "@purin-labs/authority/credential-vault/provider-connection-resolution";
+import { resolveActiveProviderConnectionCredential } from "@kiji-kinetics/authority/credential-vault/provider-connection-resolution";
 import {
   gmailThreadCaseIdValue,
   bindAdmittedEmailMessageSender,
@@ -19,9 +19,9 @@ import {
   markIntegrationAccountReauthRequired,
   resolveActiveProviderAccountContext,
   setIntegrationAccountLifecycle,
-} from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { readEndpointVerificationStanding } from "../data/contact-verification";
 import {
   extractMailbox,
@@ -29,19 +29,19 @@ import {
   type GmailInboxEntry,
   type GmailMessageMetadata,
 } from "../mail/gmail-adapter";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   gmailGrantRefused,
   resolveGmailAccessToken,
-} from "@purin-labs/area-integrations-contract/server/mail/gmail-oauth";
+} from "@kiji-kinetics/area-integrations-contract/server/mail/gmail-oauth";
 import {
   newRequestId,
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { admitEmailThreadCase } from "./email-case-admission";
-import type { Result } from "@purin-labs/kernel/result";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { readMailHead } from "../mail-inbox/store";
 import { claimMailResponseOwner } from "../mail-inbox/response-store";
 import {

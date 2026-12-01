@@ -1,9 +1,9 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import type { Env } from "@purin-labs/kernel/env";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   BegunCredentialRotation,
   CredentialRotationFailureCode,
-} from "@purin-labs/area-integrations-contract/server/credential-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/credential-lifecycle";
 import { validateExternalProviderToken } from "../external-records/records";
 import { providerModules } from "../contract/provider-modules";
 import {

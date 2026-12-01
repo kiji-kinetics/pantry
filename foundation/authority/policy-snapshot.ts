@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isOrganisationPolicyPlacementActive,
   resolveActiveOrganisationPlacementRecord,
   type OrganisationPolicyPlacement,
-} from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/organisation-placement";
 
 export {
   isOrganisationPolicyPlacementActive,
@@ -15,21 +15,21 @@ import type {
   EgressPolicy,
   InjectionMode,
   ModelRoute,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { credentialPolicyRuleId } from "./policy-rule-id";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { readOrganisationCapabilityPolicies } from "./data/capability-policy";
-import { readWorkspaceAiBudget } from "@purin-labs/tenancy/data/workspace-ai-budget";
+import { readWorkspaceAiBudget } from "@kiji-kinetics/tenancy/data/workspace-ai-budget";
 import {
   errorMessage,
   hasExactKeys,
   isRecord,
   positiveIntegerOrNull,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export type OrganisationPolicySnapshot = {
   version: number;

@@ -1,14 +1,14 @@
-import type { MachineDefinition } from "@purin-labs/std/state-machine";
+import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 import {
   censusOfActorMachines,
   type MachineCensus,
-} from "@purin-labs/actor-runtime/actors/lifecycle/machine-census";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/machine-census";
 import {
   authorizeActionMutationExecution,
   parseActionMutationExecution,
   type ActionMutationExecution,
 } from "../action-mutation-execution";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { parseSlackGoalCommand } from "../../slack/goal-command";
 import {
   type GoalAdmission,
@@ -25,60 +25,60 @@ import {
   parseGoalAdmissionRequest,
   parseGoalUsageRequest,
   type CaseGoalRpc,
-} from "@purin-labs/agent/actors/case-goals";
-import type { CaseSteeringRpc } from "@purin-labs/agent/actors/session/session-shared";
+} from "@kiji-kinetics/agent/actors/case-goals";
+import type { CaseSteeringRpc } from "@kiji-kinetics/agent/actors/session/session-shared";
 import {
   createConversationExecutionSchema,
   persistConversationExecution,
   readConversationExecution,
   type ConversationExecution,
 } from "../../chat/execution";
-import { reachableAttachmentObjectKeys } from "@purin-labs/agent/messages/attachment-reachability";
+import { reachableAttachmentObjectKeys } from "@kiji-kinetics/agent/messages/attachment-reachability";
 import type {
   CaseGoalSnapshot,
   CaseAssignmentLifecycle,
-} from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   newRequestId,
   parseOrganisationId,
   type CaseId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   createActorActivationSchema,
   admitActorRecovery,
   pinnedActorDatabase,
   inspectActorActivation,
   type ActorActivationInspection,
-} from "@purin-labs/actor-runtime/actors/actor-activation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   actorExecutionAdmissionOpen,
   closeActorExecutionAdmission,
   createActorExecutionBarrierSchema,
   settleActorExecution,
-} from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { createActorImportSchema, type ActorExportError } from "@purin-labs/actor-runtime/actors/actor-export";
+} from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { createActorImportSchema, type ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import type {
   ActorActivationRequest,
   ActorActivationIdentity,
   ActorFenceToken,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import type { CaseQuiescenceRpc } from "@purin-labs/actor-runtime/actors/placement-execution-quiescence";
-import { CASE_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type { CaseQuiescenceRpc } from "@kiji-kinetics/actor-runtime/actors/placement-execution-quiescence";
+import { CASE_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import type {
   CaseContextSource,
   CaseContextSourceReader,
   CaseContextSourceReaderError,
-} from "@purin-labs/agent/context/projection/index";
+} from "@kiji-kinetics/agent/context/projection/index";
 import type {
   CaseContextTailCandidate,
   CaseContextTailReader,
-} from "@purin-labs/agent/context/assembly/index";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/agent/context/assembly/index";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   advanceInformationFlowContext,
   digestFlowBinding,
@@ -86,15 +86,15 @@ import {
   FlowLabel,
   InformationFlowContext,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import type { SerializedFlowBinding } from "@purin-labs/authority/policy/index";
-import { sourceReaderForAuthority } from "@purin-labs/authority/policy/information-flow/source-readers";
-import { errorMessage, isRecord, parseJsonOrNull, sha256Hex } from "@purin-labs/std";
-import { PlacedActor } from "@purin-labs/actor-runtime/actors/lifecycle/placed-actor";
+} from "@kiji-kinetics/authority/policy/index";
+import type { SerializedFlowBinding } from "@kiji-kinetics/authority/policy/index";
+import { sourceReaderForAuthority } from "@kiji-kinetics/authority/policy/information-flow/source-readers";
+import { errorMessage, isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
+import { PlacedActor } from "@kiji-kinetics/actor-runtime/actors/lifecycle/placed-actor";
 import {
   rearmActorAlarm,
   runAlarmStepsTogether,
-} from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
+} from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import {
   caseAlarmReconcilers,
   commerceApprovalsToRead,

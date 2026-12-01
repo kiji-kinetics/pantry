@@ -1,9 +1,9 @@
 import {
   HAND_BAKE_FRESH_MS,
   type BakeHandRecordView,
-} from "@purin-labs/kitchen-control-api";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kitchen-control-api";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { BakeDeciderRole } from "./records";
 
 /**

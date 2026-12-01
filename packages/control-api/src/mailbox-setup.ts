@@ -3,7 +3,7 @@ import {
   isNonBlankString,
   isNonNegativeInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 /**
  * What a connected mailbox still needs before its agent writes a reply, and
@@ -45,7 +45,7 @@ export type MailboxSetupRequirementId =
   /** Owners and admins may read the mailbox and its drafts in Pantry. */
   | "review"
   /**
-   * Purin reviewed the workspace's model for mailbox content, and an owner
+   * Kiji reviewed the workspace's model for mailbox content, and an owner
    * or admin accepted its data terms.
    */
   | "model";
@@ -86,7 +86,7 @@ export type MailboxSetupChange =
     }>;
 
 /**
- * A model route that Purin reviewed for mailbox content (Gmail's Limited
+ * A model route that Kiji reviewed for mailbox content (Gmail's Limited
  * Use rules): the provider trains on no mail and keeps no mail after the
  * answer. A person accepts it before new mail goes to it.
  */
@@ -98,9 +98,9 @@ export type MailboxModelReview = Readonly<{
   name: string;
   /** Who receives the content of new mail. */
   recipients: string;
-  /** The data terms that Purin's review read. The consent names them. */
+  /** The data terms that Kiji's review read. The consent names them. */
   termsUrl: string;
-  /** When Purin's review ends. Each consent ends with it. */
+  /** When Kiji's review ends. Each consent ends with it. */
   reviewExpiresAt: number;
 }>;
 
@@ -109,12 +109,12 @@ export type MailboxSetupModel =
   /** An owner or admin accepted the reviewed model's data terms. */
   | Readonly<{ kind: "approved"; review: MailboxModelReview }>
   /**
-   * Purin reviewed the model. Nobody accepted its terms yet, or the
+   * Kiji reviewed the model. Nobody accepted its terms yet, or the
    * acceptance ended: the model changed, the review ended, or the last
    * mailbox turned off.
    */
   | Readonly<{ kind: "consent_needed"; review: MailboxModelReview }>
-  /** Purin has not reviewed this model for mailbox content. */
+  /** Kiji has not reviewed this model for mailbox content. */
   | Readonly<{ kind: "not_reviewed"; name: string }>
   /** The workspace has no model connection that resolves. */
   | Readonly<{ kind: "unavailable" }>;
@@ -122,7 +122,7 @@ export type MailboxSetupModel =
 /**
  * The body of `POST …/agent-mailboxes/{account}/model-consent`: the route
  * and the terms that the person read. The server refuses it when the
- * workspace's model or Purin's review changed in between.
+ * workspace's model or Kiji's review changed in between.
  */
 export type MailboxModelConsentRequest = Readonly<{
   keySource: string;

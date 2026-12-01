@@ -33,6 +33,7 @@ import {
   type RecordShippingTrackingCommand,
   type RecordCommerceCheckoutPaymentCaptureV1,
   type RecordCommerceCounterManualCashRefundV1,
+  type RecordCommerceProviderRefundV1,
   type RefundCommerceOrderV1,
   type ResolveCommerceCheckoutPaymentV1,
   type CommerceWebhookSubscriptionCommandV1,
@@ -47,9 +48,9 @@ import {
   type UpdateCommerceProductV1,
   type DeleteCommerceProductV1,
   type UpdateCommerceVariantV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { createHash } from "node:crypto";
-import { canonicalJson } from "@purin-labs/std";
+import { canonicalJson } from "@kiji-kinetics/std";
 
 import { commandPrincipal } from "../plugins/command-principal.ts";
 import { commandActor } from "../command-actor.ts";
@@ -64,7 +65,7 @@ import {
   type CommerceMutationErrorV1,
   type CommerceMutationReceiptV1,
   type CommerceMutationResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../database.ts";
 import { invalidCommand } from "./command-guards.ts";
@@ -124,7 +125,8 @@ type MutationCommand =
   | RecordShippingTrackingCommand
   | CancelCommerceOrderV1
   | RefundCommerceOrderV1
-  | RecordCommerceCounterManualCashRefundV1;
+  | RecordCommerceCounterManualCashRefundV1
+  | RecordCommerceProviderRefundV1;
 
 /** A command that carries its own idempotency key. */
 type CommittedCommand = MutationCommand & Readonly<{ idempotencyKey: string }>;

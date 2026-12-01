@@ -1,16 +1,16 @@
-import type { CaseAssignmentLifecycle } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
-import type { Env } from "@purin-labs/kernel/env";
+import type { CaseAssignmentLifecycle } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   parseSessionId,
   type OrganisationId,
   type SessionId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveActiveSessionActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveActiveSessionActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { CaseActor } from "./case-actor";
 import { logAbandonSkipped } from "./assignment-census";
 

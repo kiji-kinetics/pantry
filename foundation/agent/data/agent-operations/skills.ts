@@ -1,8 +1,8 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Variant } from "@purin-labs/type-utils";
-import { sha256Hex } from "@purin-labs/std";
-import type { AgentSkillRef } from "@purin-labs/control-api";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { sha256Hex } from "@kiji-kinetics/std";
+import type { AgentSkillRef } from "@kiji-kinetics/control-api";
 import type { AgentOperationCommand } from "../agent-operations";
 import { AgentOperationFailure, commitWithTrailing } from "./failure";
 import { positive } from "./input";

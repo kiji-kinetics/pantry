@@ -2,23 +2,23 @@ import type {
   CommerceProjection,
   CommerceResourceType,
   CommerceSource,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CommerceLabRunEvidence } from "../../commerce-lab/lab-metadata";
-import type { CountRow } from "@purin-labs/actor-runtime/actors/sql-rows";
+import type { CountRow } from "@kiji-kinetics/actor-runtime/actors/sql-rows";
 import {
   canonicalJson,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
-import type { CommerceObservationDisposition } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/std";
+import type { CommerceObservationDisposition } from "@kiji-kinetics/commerce-control-api";
 import {
   type CommerceLabCueReceipt,
   type CommerceLabProjectionReceipt,
@@ -36,7 +36,7 @@ import type {
   CommerceProjectionKind,
   CommerceProjectionRecord,
   PendingCommerceCue,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 import { parseCueRows } from "./cues";
 import { PROJECTION_KINDS } from "./projection-kinds";
 import { projectionSelectSql, readProjectionLifecycle } from "./validation";

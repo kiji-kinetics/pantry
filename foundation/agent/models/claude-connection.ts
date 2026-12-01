@@ -1,22 +1,22 @@
-import { isRecord } from "@purin-labs/std";
-import type { ModelRoute } from "@purin-labs/contracts";
-import type { VariantBy } from "@purin-labs/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   organisationPlacementPredicate,
   type OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
 import {
   modelProviderFetch,
   type ModelExitBinding,
 } from "../model-exit/provider-fetch";
-import { parseVaultHandle, type VaultHandle } from "@purin-labs/authority/credential-vault/domain";
+import { parseVaultHandle, type VaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
 import {
   resolveVaultHandle,
   storeOrganisationPlacementVaultSecret,
-} from "@purin-labs/authority/credential-vault/service";
+} from "@kiji-kinetics/authority/credential-vault/service";
 import {
   claudeAuthorizationUrl,
   createClaudeAuthorization,
@@ -29,9 +29,9 @@ import type {
   ClaudeConnection,
   ClaudeAuthorization,
   ClaudeAuthorizationState,
-} from "@purin-labs/control-api";
-import { prepareGuardedVaultSecretRevocation } from "@purin-labs/authority/credential-vault/secret-revocation";
-export type { ClaudeConnection, ClaudeAuthorization } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
+import { prepareGuardedVaultSecretRevocation } from "@kiji-kinetics/authority/credential-vault/secret-revocation";
+export type { ClaudeConnection, ClaudeAuthorization } from "@kiji-kinetics/control-api";
 
 /**
  * `keys` holds the vault roots and the model exit Worker, which sends each

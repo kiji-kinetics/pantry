@@ -9,12 +9,12 @@ import { expect, it, type TestContext } from "vitest";
 import {
   parseRecipeCollection,
   type RecipeCollection,
-} from "@purin-labs/kitchen-control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kitchen-control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseListEntryReadRequest,
   CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   ask,
@@ -55,7 +55,7 @@ declare module "vitest" {
 
 const MERCHANT_ID = "merchant_chat_recipes";
 /** The sentence of the exit check: the step stopped, and a person was asked. */
-const STOPPED = "Purin Pantry stopped this step";
+const STOPPED = "Kiji Pantry stopped this step";
 
 /** What the model does for one chat message, found by a word in the message. */
 type Script = Readonly<{

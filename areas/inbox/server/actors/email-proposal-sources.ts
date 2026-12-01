@@ -4,7 +4,7 @@ import {
   isRecord,
   isSha256Hex,
   parseJson,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   MAX_REPLY_CITATIONS,
   type EmailChatContext,

@@ -28,6 +28,7 @@ export const PORTAL_PAGE_LABELS = {
   integrations: "Integrations",
   vault: "Vault",
   "api-keys": "API keys",
+  webhooks: "Webhooks",
   jev: "Jev",
   billing: "Billing",
   brain: "Brain",

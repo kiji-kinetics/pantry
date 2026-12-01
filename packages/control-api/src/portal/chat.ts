@@ -43,8 +43,8 @@ import {
   parseAuthoredConnector,
   type ConnectorAuthoringResult,
 } from "./custom-connectors.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
   type ActiveConversationMetadata,
   type ArchivedConversationMetadata,

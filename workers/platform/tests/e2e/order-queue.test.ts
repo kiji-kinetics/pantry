@@ -6,7 +6,7 @@ import {
   parseMenuScreenFeed,
   parseMenuScreenPairing,
   parseMenuScreenPairingState,
-} from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/cafe-control-api";
 import {
   parseMenuScreenPickup,
   parseBankPayouts,
@@ -17,23 +17,23 @@ import {
   parseSoldOutItems,
   type MenuScreenPickup,
   type OrderQueueEntry,
-} from "@purin-labs/control-api";
-import { MenuDraftDoc, type MenuDraftUpdate } from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/control-api";
+import { MenuDraftDoc, type MenuDraftUpdate } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
   parseMenuDraftServerMessage,
-} from "@purin-labs/menu-draft-crdt/protocol";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
   commercePickupCode,
   type CommerceBuyerCartLineV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { runScheduledCommerceOutboxReconciliation } from "@purin-labs/area-commerce/server/outbox-worker";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import {
   commerceClient,
   commerceHeaders,

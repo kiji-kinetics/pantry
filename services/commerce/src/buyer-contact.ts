@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import type {
   CommerceBuyerContactV1,
   CommerceProtectedBuyerContactV1,
-} from "@purin-labs/commerce-client";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { assertNever } from "@kiji-kinetics/std";
 
 export function protectBuyerContact(
   input: Readonly<{

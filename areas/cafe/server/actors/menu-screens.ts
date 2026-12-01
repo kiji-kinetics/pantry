@@ -2,18 +2,18 @@ import {
   MENU_SCREEN_SIGNAL,
   MENU_SCREEN_SOCKET_PROTOCOL,
   type MenuScreenSummary,
-} from "@purin-labs/cafe-control-api";
-import { isNonNegativeInteger, isRecord, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/cafe-control-api";
+import { isNonNegativeInteger, isRecord, sha256Hex } from "@kiji-kinetics/std";
 
-import { controlError } from "@purin-labs/control/worker/http";
-import type { UserId } from "@purin-labs/control-api/ids";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   SOCKET_SILENCE_LIMIT_MS,
   acceptSocket,
   closeSocket,
   openSockets,
   socketLastSeenAt,
-} from "@purin-labs/actor-runtime/actors/hibernatable-sockets";
+} from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
 
 /**
  * The paired screens of an Organisation (Plan 40B phase 1). A screen holds a

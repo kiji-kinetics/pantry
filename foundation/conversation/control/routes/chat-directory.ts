@@ -1,7 +1,7 @@
 import { signalChat } from "../../chat/signals";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isConversationId, isProjectId } from "@purin-labs/control-api";
-import { parseChatDirectoryCommand } from "@purin-labs/control-api";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isConversationId, isProjectId } from "@kiji-kinetics/control-api";
+import { parseChatDirectoryCommand } from "@kiji-kinetics/control-api";
 import {
   mutateChatDirectory,
   readAuthorizedProjectDirectory,
@@ -11,15 +11,15 @@ import {
   saveConversation,
   type ConversationScope,
 } from "../../chat/store";
-import { resolveOrganisationModelRoute } from "@purin-labs/agent/models/route";
+import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
 import { readProject } from "../../projects/records";
-import type { Env } from "@purin-labs/kernel/env";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 // A member's sidebar: their ordering of Projects and chats, and a chat started
 // inside a Project. Project content and Case moves are general routes.

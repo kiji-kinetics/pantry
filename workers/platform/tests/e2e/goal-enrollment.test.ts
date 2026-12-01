@@ -1,12 +1,12 @@
 import type { CaseDO } from "../../src/actors/case";
 import { fixtureDatabase } from "./organisation-database";
-import type { GoalCommandRequest } from "@purin-labs/agent/actors/case-goals";
+import type { GoalCommandRequest } from "@kiji-kinetics/agent/actors/case-goals";
 import { env, exports } from "cloudflare:workers";
 import { evictDurableObject } from "cloudflare:test";
 import { http } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { network } from "./network";
 import {
   ORGANISATION_ID,
@@ -17,7 +17,7 @@ import {
   signedSlackRequest,
   openRouterStream,
 } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 it(
   "serializes initial goal enrollment with an in-flight untracked turn across Case eviction",

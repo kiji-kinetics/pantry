@@ -1,8 +1,8 @@
-import type { MerchantControlContext } from "@purin-labs/area-commerce-contract/server/merchant-control";
-import type { CounterSale } from "@purin-labs/control-api/portal/counter-sale";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { MerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * One counter sale as the Café reads it: the Register's wire form of the

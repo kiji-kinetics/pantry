@@ -1,6 +1,6 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { type SessionId, type OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { type SessionId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { readCanonicalSessionForPersistence } from "../agent-session-canonical";
 import {
   canAdmitSessionWork,
@@ -11,10 +11,10 @@ import {
   type PortalChatCleanupRequest,
   type PortalChatErasure,
 } from "../portal-chat-cleanup";
-import { eraseActorContentSql } from "@purin-labs/actor-runtime/actors/placement-execution-quiescence";
-import type { ActorExportError } from "@purin-labs/actor-runtime/actors/actor-export";
-import type { Variant } from "@purin-labs/type-utils";
-import { errorMessage } from "@purin-labs/std";
+import { eraseActorContentSql } from "@kiji-kinetics/actor-runtime/actors/placement-execution-quiescence";
+import type { ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { errorMessage } from "@kiji-kinetics/std";
 import { sessionPlacementR2Keys } from "./support";
 
 import type { SessionShared } from "./session-shared";

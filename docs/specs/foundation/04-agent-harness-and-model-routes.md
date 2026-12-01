@@ -1,13 +1,13 @@
 # FND-04 — Agent harness and model routes
 
-Each Sous Chef turn in Purin Pantry runs in one harness, Pi, inside the Platform Worker.
+Each Sous Chef turn in Kiji Pantry runs in one harness, Pi, inside the Platform Worker.
 A harness adapter joins Pi to `AgentSessionActor`, which owns the history, the leases,
 the checkpoints and the budget. Each Session pins one model route. The route names who
 pays for the model and which credential signs the request. A route never falls back to
-another route. An Organisation selects one inference source: Purin AI, a ChatGPT
+another route. An Organisation selects one inference source: Kiji AI, a ChatGPT
 sign-in, a Claude account, or its own OpenAI, Anthropic or Gemini API key. Each direct
 request to a model provider leaves Cloudflare through an exit Worker near Tokyo. The
-OpenRouter route of Purin AI goes direct.
+OpenRouter route of Kiji AI goes direct.
 
 ## What it does
 
@@ -55,7 +55,7 @@ OpenRouter route of Purin AI goes direct.
 
 | `keySource` + `provider`               | Inference source                 | Lease kind                          | Pi provider                                   | Leaves through                         | Models                                                                              |
 | -------------------------------------- | -------------------------------- | ----------------------------------- | --------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------- |
-| `platform` + `openai-compatible`       | `pantry_platform` ("Purin AI")   | `platform_api_key`                  | OpenRouter                                    | The Worker itself                      | `google/gemini-4-hydrogen` (default), `moonshotai/kimi-k3`, `qwen/qwen3.7-flash`    |
+| `platform` + `openai-compatible`       | `pantry_platform` ("Kiji AI")    | `platform_api_key`                  | OpenRouter                                    | The Worker itself                      | `google/gemini-4-hydrogen` (default), `moonshotai/kimi-k3`, `qwen/qwen3.7-flash`    |
 | `organisation_byo` + `openai`          | `organisation_openai_api_key`    | `organisation_openai_api_key`       | OpenAI                                        | Model exit Worker                      | `gpt-5.6-luna`                                                                      |
 | `organisation_byo` + `anthropic`       | `organisation_anthropic_api_key` | `organisation_anthropic_api_key`    | Anthropic                                     | Model exit Worker                      | `claude-opus-5-5`, `claude-sonnet-5-5` (default), `claude-sonnet-4-6`               |
 | `organisation_byo` + `google`          | `organisation_google_api_key`    | `organisation_google_api_key`       | Google (Gemini API)                           | Model exit Worker                      | `gemini-4-hydrogen` (default), `gemini-4-carbon`, `gemini-4-argon`, `gemini-4-neon` |
@@ -71,7 +71,7 @@ OpenRouter route of Purin AI goes direct.
   route. The harness selects no other route.
 - With no stored selection, the inference source is `codex_subscription`.
 - `PANTRY_PLATFORM_PI_MODEL` selects another model of `PLATFORM_PI_MODELS` for the
-  Purin AI route. Tests use it. An earlier default stays in the list while a Session
+  Kiji AI route. Tests use it. An earlier default stays in the list while a Session
   can pin it.
 - On OpenRouter, the context window is 256,000 tokens and the output limit is the
   smaller of the allowance and 65,536 tokens. On the Gemini key route, Pantry lowers
@@ -84,18 +84,24 @@ OpenRouter route of Purin AI goes direct.
 
 ### Models and effort
 
-- The model menu of a Portal chat comes from `organisationChatModelOptions`. The Purin
+- The model menu of a Portal chat comes from `organisationChatModelOptions`. The Kiji
   AI route and the OpenAI key route offer one model. The other routes offer their list.
 - Effort options are `low`, `medium` and `high`. The ChatGPT route offers only `high`.
   The Portal default is `medium` when the model offers it.
 - When a caller gives no level, Pi runs at `minimal` on OpenRouter and at `high` on the
   key routes and the Claude account route. The ChatGPT route always runs at `high`.
-- A stored chat on the Purin AI route follows the model of the route. A message that
+- A stored chat on the Kiji AI route follows the model of the route. A message that
   names a model of `PLATFORM_PI_MODELS` runs on the model of the route. Another model
   name is refused with `chat_model_invalid`, before a model request.
-- In the AI account drawer, a Claude or ChatGPT source whose account is not connected
+- The AI account sheet lists ChatGPT, Claude, Kiji AI and one API key card, which
+  holds the three key sources. The chosen card holds its setup. A choice alone saves
+  nothing.
+- A card shows one state. "In use" means that the source is saved and that agents can
+  work with it. A saved source whose account is not connected shows "Not connected",
+  and a ChatGPT account with the old Codex sign-in shows "Sign in again".
+- In the AI account sheet, a Claude or ChatGPT source whose account is not connected
   has no save button. When an admin chooses it and its sign-in connects the account,
-  the drawer selects the source with the same `PUT` and the same checks.
+  the sheet selects the source with the same `PUT` and the same checks.
 - When an admin changes the inference source, an open Portal chat does not move to the
   new source. Its next message gets HTTP 409 `chat_model_changed`, and a queued message
   becomes a failed turn that the person can retry. Steering needs a stored route that
@@ -172,7 +178,7 @@ OpenRouter route of Purin AI goes direct.
   source saves the key again. No other action removes a model key.
 - The selection and the revocation apply only while the configuration version is the
   version that the request names. A request with another version changes no row.
-- In the AI account drawer, the hint below the sources names the saved key that the
+- In the AI account sheet, the note in the chosen card names the saved key that the
   change removes.
 - After the removal, the key read of a route that pins the removed key fails, and no
   request leaves. A stored Portal chat on that source gets `chat_model_changed`, and an
@@ -368,7 +374,7 @@ This subsystem has no event kind, no capability and no agent tool.
 | Container sleep                           | 1 hour                   | `sleepAfter`                                                      |
 | Exit script size                          | 64 KiB, 96 KiB           | `MAXIMUM_SCRIPT_BYTES` in each script                             |
 
-- **No fallback.** A Session uses its pinned route for its lineage. Purin AI needs
+- **No fallback.** A Session uses its pinned route for its lineage. Kiji AI needs
   `OPENROUTER_API_KEY`. No failure selects another funding authority. Only a pinned
   model with no adapter moves the Session to the current route, in a new lineage.
 - **Credentials.** A key or a token reaches Pi only for one model request, under the
@@ -389,7 +395,7 @@ This subsystem has no event kind, no capability and no agent tool.
   database one time in each run and writes only when a sign-in is older than 7 days.
   The removal of a key runs only in the source change of an admin.
 - **Out of scope:** Vertex AI; a Gemini subscription sign-in; a model choice on the
-  Purin AI route; more than one ChatGPT or Claude connection for an Organisation; a
+  Kiji AI route; more than one ChatGPT or Claude connection for an Organisation; a
   change of route inside one lineage.
 
 Boundaries:
@@ -401,7 +407,7 @@ Boundaries:
 - FND-09 owns the tool catalog and the Tool Host rules. FND-05 owns the turn input
   (text, images, attachments). FND-07 owns information flow.
 - ORG-01 owns activation: it reads the route errors as readiness blockers. ORG-02 owns
-  Jev and its allowance on the Purin AI funding.
+  Jev and its allowance on the Kiji AI funding.
 - INB-01 owns `gmail_inference_eligibility` and `mail_assistant_eligibility`, whose
   CHECKs name the same providers. BRN-01 owns the model of an evaluation.
 - [Plan 96](../../plan-96-gemini-models.md) stays a plan for its open steps. Plan 93
@@ -455,9 +461,9 @@ Boundaries:
     `pi-sdk-compaction.test.ts`, `pi-native-steering.test.ts`,
     `checkpoint-restart.test.ts` and `checkpoint-atomic-acceptance.test.ts`.
   - The exits in the E2E runtime: `model-exit-network.ts` (`ChatGptExitNetwork`).
-- The live journey on real services: `pnpm --filter @purin-labs/platform
+- The live journey on real services: `pnpm --filter @kiji-kinetics/platform
 slack:live-reply` (`workers/platform/scripts/slack-live-reply-journey.ts`).
-- The live check of a Gemini API key: `pnpm --filter @purin-labs/platform
+- The live check of a Gemini API key: `pnpm --filter @kiji-kinetics/platform
 gemini:live-key` (`workers/platform/scripts/gemini-key-live-check.ts`). It runs a tool
   loop on each of the four models through Pi's Google provider, from the machine that
   runs it and not through the exit Worker.

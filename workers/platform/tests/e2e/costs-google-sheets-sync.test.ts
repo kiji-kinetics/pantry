@@ -1,30 +1,30 @@
 // Two-way Google Sheets sync on Kitchen Costs & margins (KIT-04): a person
-// creates a live 6-tab formula Sheet with the Organisation's Google Drive
-// connection, pulls edited Sheet cells into the shared draft (forecast and
-// bulk-tier cells too, and only valid cell entries), and Save changes pushes
-// the saved model back. A viewer is refused. The chat agent pulls and pushes
-// the linked Sheet through the person's own approvals, and is refused when no
-// Sheet is linked. The fake Google answers only; product code makes each
-// outcome.
+// creates a live 7-tab accounting formula Sheet with the Organisation's Google
+// Drive connection, pulls edited Sheet cells into the shared draft (forecast
+// and bulk-tier cells too, and only valid cell entries), and Save changes
+// pushes the saved model back. A viewer is refused. The chat agent pulls and
+// pushes the linked Sheet through the person's own approvals, and is refused
+// when no Sheet is linked. The fake Google answers only; product code makes
+// each outcome.
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import {
   parseCostsOverview,
   parseCostsSheetWriteResult,
-} from "@purin-labs/kitchen-control-api";
-import { COSTS_GOOGLE_SHEET_TABS } from "@purin-labs/area-kitchen/server/costs-google-sheets/workbook";
+} from "@kiji-kinetics/kitchen-control-api";
+import { COSTS_GOOGLE_SHEET_TABS } from "@kiji-kinetics/area-kitchen/server/costs-google-sheets/workbook";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   CommerceEntityPlaneClient,
   configurePatisserieMenu,
-} from "@purin-labs/commerce-client";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   FORECAST_DEMAND_CURVE_CELL_KEY,
   FORECAST_OPENING_CASH_CELL_KEY,
@@ -33,7 +33,7 @@ import {
   productDayCellKey,
   productPriceCellKey,
   supplyFieldCellKey,
-} from "@purin-labs/costs-sheet-crdt";
+} from "@kiji-kinetics/costs-sheet-crdt";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   chatDirect,
@@ -56,6 +56,7 @@ const SPREADSHEET_ID = "1testPantrySheetsSyncModel1234567890";
 const SPREADSHEET_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/edit`;
 
 const SHEET_IDS: Readonly<Record<string, number>> = {
+  Income_Statement: 100,
   Assumptions: 0,
   Menu: 101,
   Weekly: 102,
@@ -64,7 +65,7 @@ const SHEET_IDS: Readonly<Record<string, number>> = {
   Forecast_12w: 105,
 };
 
-function makeSheetMeta(title = "Purin Pantry — Financial Projections") {
+function makeSheetMeta(title = "Kiji Pantry — Financial Projections") {
   return {
     spreadsheetId: SPREADSHEET_ID,
     spreadsheetUrl: SPREADSHEET_URL,
@@ -83,7 +84,7 @@ const COSTS_READ_ARGS = {
   includedTaxBps: null,
   applyBulkTiers: null,
 };
-const STOPPED = "Purin Pantry stopped this step";
+const STOPPED = "Kiji Pantry stopped this step";
 
 type AgentJourney = {
   readonly outputs: Record<string, string[]>;
@@ -148,7 +149,7 @@ async function fetchCosts(
 }
 
 it(
-  "creates a 6-tab formula Google Sheet, pulls edits into the draft, pushes on Save changes, and lets the agent push and pull",
+  "creates a 7-tab accounting Google Sheet, pulls edits into the draft, pushes on Save changes, and lets the agent push and pull",
   { timeout: 300_000 },
   async () => {
     const fixture = await installMemoryFixture();
@@ -235,7 +236,7 @@ it(
       createdByUserId: userId.value,
       providerAccountId: "drive-owner-sheets",
       accountKind: "resource",
-      displayName: "bakery@purin.io",
+      displayName: "bakery@kiji.sh",
       capabilities: ["file.read"],
       audiencePolicy: { kind: "operator" },
       retentionPolicy: { kind: "organisation_default" },
@@ -261,7 +262,7 @@ it(
         HttpResponse.json({
           user: {
             permissionId: "drive-owner-sheets",
-            emailAddress: "bakery@purin.io",
+            emailAddress: "bakery@kiji.sh",
             displayName: "Bakery Owner",
           },
         }),
@@ -298,7 +299,9 @@ it(
             const tab = entry.range.split("!")[0]!;
             writtenTabs[tab] = entry.values;
           }
-          return HttpResponse.json({ totalUpdatedSheets: 6 });
+          return HttpResponse.json({
+            totalUpdatedSheets: COSTS_GOOGLE_SHEET_TABS.length,
+          });
         },
       ),
       http.post(
@@ -338,7 +341,7 @@ it(
     }
     expect(createCalls).toBe(0);
 
-    // 2. The owner creates a live 6-tab Google Sheet from Pantry.
+    // 2. The owner creates a live 7-tab accounting Google Sheet from Pantry.
     const createRes = await fetchCosts(fixture.author, orgPath, "POST", {
       kind: "google_sheets_create",
     });
@@ -346,12 +349,18 @@ it(
     const createdBody = (await createRes.json()) as {
       ok: boolean;
       link: { spreadsheetId: string; autoPushOnSave: boolean };
-      counts: { products: number; supplies: number; bomLines: number };
+      counts: {
+        products: number;
+        categories: number;
+        supplies: number;
+        bomLines: number;
+      };
     };
     expect(createdBody.ok).toBe(true);
     expect(createdBody.link.spreadsheetId).toBe(SPREADSHEET_ID);
     expect(createdBody.link.autoPushOnSave).toBe(true);
     expect(createdBody.counts.products).toBe(36);
+    expect(createdBody.counts.categories).toBeGreaterThan(0);
     expect(createdBody.counts.supplies).toBe(34);
     expect(createdBody.counts.bomLines).toBeGreaterThan(100);
     expect(createCalls).toBe(1);
@@ -360,13 +369,23 @@ it(
     expect(Object.keys(writtenTabs).sort()).toEqual(
       [...COSTS_GOOGLE_SHEET_TABS].sort(),
     );
+    const incomeLabels = (writtenTabs.Income_Statement ?? []).map((row) =>
+      String(row[0] ?? ""),
+    );
+    expect(incomeLabels).toContain("Net Revenue (Ex-Tax)");
+    expect(incomeLabels).toContain("Total Cost of Goods Sold (COGS)");
+    expect(incomeLabels).toContain("Gross Profit");
+    expect(incomeLabels).toContain("Total Operating Expenses (OpEx)");
+    expect(incomeLabels).toContain("Operating Income (EBIT / EBITDA)");
+    expect(incomeLabels).toContain("GROSS PROFIT BY CATEGORY (DAILY)");
+    expect(incomeLabels).toContain("12-WEEK CASH FLOW SUMMARY BRIDGE");
 
     // Verify GET /commerce/costs surfaces connected & linked status
     const linkedOverviewRes = await fetchCosts(fixture.author, orgPath, "GET");
     const linkedOverview = parseCostsOverview(await linkedOverviewRes.json());
     expect(linkedOverview.googleSheet).toMatchObject({
       driveConnected: true,
-      driveAccountEmail: "bakery@purin.io",
+      driveAccountEmail: "bakery@kiji.sh",
       link: {
         spreadsheetId: SPREADSHEET_ID,
         autoPushOnSave: true,

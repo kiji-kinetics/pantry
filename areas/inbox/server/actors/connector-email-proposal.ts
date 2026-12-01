@@ -1,6 +1,6 @@
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { fetchConnectorMail } from "../mail-inbox/execution";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
 import {
   authorizeEmailProposalFlow,
@@ -12,7 +12,7 @@ import {
   emailProposalMemoryStanding,
   readEmailProposalMemory,
 } from "./email-proposal-memory";
-import type { ShownMemoryRevision } from "@purin-labs/area-brain-contract/server/memory/turn-memory";
+import type { ShownMemoryRevision } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
 import {
   dropEmailProposalPurchaseRequestSources,
   readEmailProposalChatContext,
@@ -23,7 +23,7 @@ import {
   locateReplySources,
   type LocatedReplySource,
 } from "../mail-inbox/reply-sources";
-import type { FlowBinding } from "@purin-labs/authority/policy/information-flow/index";
+import type { FlowBinding } from "@kiji-kinetics/authority/policy/information-flow/index";
 import type {
   SqlStorage,
   DurableObjectStorage,
@@ -40,16 +40,16 @@ import {
   type GmailReplyTarget,
 } from "../mail-inbox/reply-target";
 import { extractMailbox } from "../mail/gmail-adapter";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { GmailDraft } from "../mail/gmail-adapter";
-import type { Result } from "@purin-labs/kernel/result";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   MailReplyEdit,
   MailReplyCorrection,
   MailRelationshipLookup,
-} from "@purin-labs/control-api";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
+} from "@kiji-kinetics/control-api";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import {
   claimEmailMaintenancePass,
   emailMaintenanceCandidates,
@@ -72,8 +72,8 @@ import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { buildAgentMailboxAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/kernel/ids";
+import { buildAgentMailboxAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { resolveConnectorGmailAccess } from "./connector-email-evaluation";
 import { authorizeEmailChatSourceDelivery } from "../mail-inbox/chat-source-access";
 import {
@@ -87,7 +87,7 @@ import {
   settleEmailRelationshipVerification,
   type EmailRelationshipRead,
 } from "../mail-inbox/supplier-context";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type EmailRelationshipPreview =
   | Variant<EmailRelationshipRead, "suppliers">

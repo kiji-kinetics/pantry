@@ -1,5 +1,5 @@
-import type { Env } from "@purin-labs/kernel/env";
-import { requirePublicOrigin } from "@purin-labs/kernel/public-origin";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 
 type ProviderIngressOriginEnv = Pick<
   Env,

@@ -5,7 +5,7 @@ import {
   type FinancierPackCheck,
   type FinancierPackLoadPreset,
   type FinancierPackRecipeConfig,
-} from "@purin-labs/production-simulation/recipes/financier-pack/model";
+} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
 import { RecipeChoice } from "../shared/recipe-form";
 
 type Props = Readonly<{

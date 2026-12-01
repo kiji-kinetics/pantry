@@ -1,18 +1,18 @@
-import { isSideCaseProposalId } from "@purin-labs/control-api";
-import type { ConnectorIdentity } from "@purin-labs/contracts";
-import { isNonBlankString, isRecord } from "@purin-labs/std";
+import { isSideCaseProposalId } from "@kiji-kinetics/control-api";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
+import { isNonBlankString, isRecord } from "@kiji-kinetics/std";
 
-import { resolveActiveSlackThreadCredential } from "@purin-labs/authority/credential-vault/index";
-import type { Env } from "@purin-labs/kernel/env";
+import { resolveActiveSlackThreadCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseChannelId,
   parseOrganisationId,
   parseStrictPersonId,
   parseWorkspaceId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import type { SlackCaseCommand } from "../case-command-message";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { refreshSlackRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { refreshSlackRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { resolveSlackLinkedMember } from "../data/identity-link-reads";
 import { deriveSlackCaseRouteIdentities } from "../case-routing";
 import {
@@ -21,7 +21,7 @@ import {
   parseSlackUserId,
   type SlackUserId,
 } from "../events";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import {
   postSlackSideCaseMessage,
   readSlackPermalink,
@@ -38,9 +38,9 @@ import {
   slackSideCaseThreadMessage,
   type SlackSideCaseProposal,
 } from "../side-cases";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { decideStoredFlowConversationSink } from "@purin-labs/conversation/actors/case-conversation-sink";
-import { parseIdentityRecord } from "@purin-labs/conversation/actors/connector-case-work";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { decideStoredFlowConversationSink } from "@kiji-kinetics/conversation/actors/case-conversation-sink";
+import { parseIdentityRecord } from "@kiji-kinetics/conversation/actors/connector-case-work";
 import {
   acceptSlackSideCaseWork,
   readParkedSlackSideCase,

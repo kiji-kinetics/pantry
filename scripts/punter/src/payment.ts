@@ -3,9 +3,9 @@ import {
   type CommerceBuyerPaymentResultV1,
   type CommerceBuyerPaymentSessionV1,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 type ReadyPaymentSession = VariantBy<
   CommerceBuyerPaymentSessionV1,

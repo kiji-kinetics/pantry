@@ -1,18 +1,18 @@
-import { storeOrganisationPlacementVaultSecret } from "@purin-labs/authority/credential-vault/service";
-import { WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE } from "@purin-labs/authority/authorization/capability-catalogue";
+import { storeOrganisationPlacementVaultSecret } from "@kiji-kinetics/authority/credential-vault/service";
+import { WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   attachIntegrationAccount,
   createConnectedIntegration,
   finalizeConnectedIntegrationAccount,
   requireConnectionCredentialAuthority,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import type {
   ProvisioningProviderConnectionAttempt,
   ProviderManifestEvidence,
-} from "@purin-labs/connections/data/provider-attempt";
-import { persistProviderResourceSnapshot } from "@purin-labs/connections/data/provider-resource";
+} from "@kiji-kinetics/connections/data/provider-attempt";
+import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
 import { connectionParts } from "../contract/connection-parts";
-import type { IntegrationAccountId } from "@purin-labs/kernel/ids";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { whatsappOnboardingAdapter } from "../provider-adapters/whatsapp";
 import { providerCallbackUri } from "../provider-lifecycle/authorization";
 import type {
@@ -20,7 +20,7 @@ import type {
   ProviderCompletion,
   ProviderOAuthAttempt,
   ProviderOnboardingError,
-} from "@purin-labs/area-integrations-contract/server/provider-lifecycle";
+} from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
 import {
   advanceProviderPhase,
   completeProviderCredentialCutover,
@@ -30,9 +30,9 @@ import {
   providerCredentialHandle,
   verifyExistingAccountIdentity,
 } from "../contract/provisioning";
-import { scopesAreComplete } from "@purin-labs/connections/provider-adapters/authorization";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveWhatsAppEmbeddedSignupCredential } from "@purin-labs/connections/whatsapp/application";
+import { scopesAreComplete } from "@kiji-kinetics/connections/provider-adapters/authorization";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveWhatsAppEmbeddedSignupCredential } from "@kiji-kinetics/connections/whatsapp/application";
 import {
   exchangeWhatsAppSignupCode,
   listWhatsAppPhoneNumbers,
@@ -40,8 +40,8 @@ import {
   subscribeWhatsAppApp,
   type WhatsAppGraphError,
   type WhatsAppSignupExchange,
-} from "@purin-labs/connections/whatsapp/graph";
-import type { WhatsAppBusinessAccountId } from "@purin-labs/connections/whatsapp/identifiers";
+} from "@kiji-kinetics/connections/whatsapp/graph";
+import type { WhatsAppBusinessAccountId } from "@kiji-kinetics/connections/whatsapp/identifiers";
 
 /**
  * A signup that comes back without a Business Portfolio or WhatsApp Business

@@ -3,12 +3,12 @@ import {
   type ChatTranscriptionPath,
   type VoiceConfirmationTarget,
   type VoiceHeard,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   controlAnswer,
   controlWrite,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   encodeVoiceWav,
   isVoiceConfirmationAttempt,

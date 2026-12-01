@@ -1,6 +1,6 @@
 # ENG-02 — Code and repository
 
-This spec describes how the source of Purin Pantry is organised and how the repository
+This spec describes how the source of Kiji Pantry is organised and how the repository
 guards that organisation. One git repository holds the Workers, the Portal, the shared
 packages and the Rust crates. Large files are in an R2 bucket, and a manifest in git
 names them. Each source file has a module in one of three layers or in the Workers
@@ -14,7 +14,7 @@ no agent tool.
 
 ### The repository
 
-- The repository is `purin-labs/pantry`. Its history starts with one import commit.
+- The repository is `kiji-kinetics/pantry`. Its history starts with one import commit.
 - The archive `seams-tech/pantry-history` holds the older history, the closed plans and
   most evidence. An old commit hash in a plan or in the evidence resolves there.
 - `scripts/plan-92-port.sh` moves open work from an old checkout as one patch. It needs
@@ -24,8 +24,8 @@ no agent tool.
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/`                                 | `portal`, `storefront` and `docs`                                                                                                                                                            |
 | `services/`                             | `platform` and `commerce`, the two services in the pnpm workspace, and `chatgpt-exit`, `custom-connector-fetch`, `message-link-fetch`, `shop-gateway`, `shop-voice` and `workspace-executor` |
-| `packages/`                             | The shared TypeScript packages, in the scope `@purin-labs/*`                                                                                                                                 |
-| `foundation/`                           | The foundation modules in their final folder. It holds only `kernel` (`@purin-labs/kernel`)                                                                                                  |
+| `packages/`                             | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                                              |
+| `foundation/`                           | The foundation modules in their final folder. It holds only `kernel` (`@kiji-kinetics/kernel`)                                                                                               |
 | `crates/`                               | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                                                 |
 | `scripts/`                              | The lints, the deploy scripts, the journeys, the builders and `punter`                                                                                                                       |
 | `integrations/`, `recipes/`, `patches/` | The Shopify integration files, the Kitchen recipe files and the pnpm dependency patches                                                                                                      |
@@ -57,8 +57,11 @@ Kitchen build or the E2E suite. To add a large file, run `upload`, not `git add`
 | `ignore`                                  | Writes the `.gitignore` block from the manifest, so that git does not commit a fetched file                                                                           |
 | `probe-write`                             | Proves that the S3 key cannot write: it exits with 1 when a `PUT` succeeds                                                                                            |
 
-`fetch` uses the R2 S3 API when `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and
-`R2_ENDPOINT` are set, and Wrangler otherwise. Each file also goes into a local cache
+In CI, `fetch` reads through the Worker `pantry-repo-files` (`scripts/repo-files`). A job
+shows the identity token that GitHub signs for it, and the Worker gives files only to a
+job of this repository. It holds no secret, and it only reads. Elsewhere, `fetch` uses the
+R2 S3 API when `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_ENDPOINT` are set, and
+Wrangler otherwise. Each file also goes into a local cache
 under its hash (`REPO_BINARIES_CACHE`, default `~/.cache/repo-binaries`), so a new
 worktree on the same machine copies it.
 
@@ -108,7 +111,7 @@ module gives the implementation. `definePort` is in `foundation/kernel/port.ts`.
 The lint reads the `.ts` and `.tsx` files under `covers`: `workers/platform/src/`,
 `apps/portal/src/` and `foundation/`. For other packages, it reads only the workspace
 dependencies in `package.json`. It finds a package by the name in its `package.json`,
-so `@purin-labs/commerce-worker` is `services/commerce` (`scripts/lib/layers.mjs`). It finds a D1 write by a literal table name. Its list of
+so `@kiji-kinetics/commerce-worker` is `services/commerce` (`scripts/lib/layers.mjs`). It finds a D1 write by a literal table name. Its list of
 known crossings is empty. A new entry needs a `reason` and a `fix`.
 
 `docs/layers.md` lists each module. After a new folder, a new table or a map change, run
@@ -138,7 +141,7 @@ revision. These lints guard the repository:
 | `lint:doc-links`        | A relative Markdown link to a file that does not exist, unless the ratchet lists its page and target. A second copy of a listed link passes |
 | `lint:plan-numbers`     | A plan or refactor number in source code that the table "Old plan numbers" of `docs/specs/README.md` lacks                                  |
 | `lint:lint-paths`       | A path in `eslint.config.mjs`, a check script or a ratchet file that matches no tracked file                                                |
-| `check:shared-helpers`  | A local or renamed copy of an `@purin-labs/std` helper, an inline backoff formula, and `Extract<U, { kind: K }>`                            |
+| `check:shared-helpers`  | A local or renamed copy of an `@kiji-kinetics/std` helper, an inline backoff formula, and `Extract<U, { kind: K }>`                         |
 
 - `lint:doc-links` skips code blocks and code marks. A file of `repo-binaries.json`
   counts as present. In `apps/docs/src/`, a link that starts with `/` is a site route.
@@ -194,7 +197,7 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
   `pnpm lint:static`, the D1 patch check on a pull request, the type checks,
   `pnpm test:units`. The job `edge-journeys` runs the E2E suite as eight parallel shards.
   The job `bakery-physics` runs the native and browser Kitchen journeys, one parallel job
-  for each set that the job `kitchen-scope` chooses. The jobs share
+  for each set that the job `scope` chooses. The jobs share
   `.github/actions/setup-pantry`.
 - **`.github/workflows/commerce-components.yml`.** It runs on a pull request that
   changes a commerce path and on each `merge_group`, with
@@ -221,15 +224,15 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
 
 ### One definition for each concern
 
-| Concern                   | The one place                                                                                                                                                                                                                                                                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An agent tool             | One value from the definer of its family under `workers/platform/src/agent-tools/`, and one line in `registry.ts`                                                                                                                                                                                                                      |
-| The Actor lifecycle       | `PlacedActor` (`actors/lifecycle/placed-actor.ts`). `SessionActor`, `CaseActor`, `ConnectorActorBase` and `OrganisationActorBase` extend it. `DeviceFleetActor`, `ConversationResidencyActor`, `BakeRunActor` and `CodeModePlatformGovernorActor` extend `DurableObject` directly                                                      |
-| An Actor alarm and schema | `rearmActorAlarm`, `setActorAlarm` and `armAlarmBy` (`actors/lifecycle/actor-alarm.ts`), and `actors/schema-migrations.ts`. The four direct Actors, `session-actor.ts`, `actor-export.ts` and `actor-activation.ts` also call `setAlarm` directly                                                                                      |
-| A control route           | A route parses, checks authorization, calls one domain function and maps its result. In new and moved code, a domain function returns a `Result`, knows no HTTP and throws only for a programmer error                                                                                                                                 |
-| A Portal page and request | `PAGES` in `surfaces/portal/ui/pages.tsx`. `controlRead` and `controlMutation` in a feature request module, with `useLatestRead` and `useMutation` in a component                                                                                                                                                                      |
-| A shared document         | `defineSharedDoc` (`packages/collaboration/src/shared-doc.ts`) and `definePlainTextDoc`. `workflow-canvas-crdt` does not use them. It imports `defineSharedEncoding`, the size check, the result helpers, the limits, the id and text checks and the protocol types from `@purin-labs/collaboration`, and keeps its own protocol files |
-| A value helper            | `@purin-labs/std`, `@purin-labs/type-utils` and `@purin-labs/contract-schema`                                                                                                                                                                                                                                                          |
+| Concern                   | The one place                                                                                                                                                                                                                                                                                                                             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An agent tool             | One value from the definer of its family under `workers/platform/src/agent-tools/`, and one line in `registry.ts`                                                                                                                                                                                                                         |
+| The Actor lifecycle       | `PlacedActor` (`actors/lifecycle/placed-actor.ts`). `SessionActor`, `CaseActor`, `ConnectorActorBase` and `OrganisationActorBase` extend it. `DeviceFleetActor`, `ConversationResidencyActor`, `BakeRunActor` and `CodeModePlatformGovernorActor` extend `DurableObject` directly                                                         |
+| An Actor alarm and schema | `rearmActorAlarm`, `setActorAlarm` and `armAlarmBy` (`actors/lifecycle/actor-alarm.ts`), and `actors/schema-migrations.ts`. The four direct Actors, `session-actor.ts`, `actor-export.ts` and `actor-activation.ts` also call `setAlarm` directly                                                                                         |
+| A control route           | A route parses, checks authorization, calls one domain function and maps its result. In new and moved code, a domain function returns a `Result`, knows no HTTP and throws only for a programmer error                                                                                                                                    |
+| A Portal page and request | `PAGES` in `surfaces/portal/ui/pages.tsx`. `controlRead` and `controlMutation` in a feature request module, with `useLatestRead` and `useMutation` in a component                                                                                                                                                                         |
+| A shared document         | `defineSharedDoc` (`packages/collaboration/src/shared-doc.ts`) and `definePlainTextDoc`. `workflow-canvas-crdt` does not use them. It imports `defineSharedEncoding`, the size check, the result helpers, the limits, the id and text checks and the protocol types from `@kiji-kinetics/collaboration`, and keeps its own protocol files |
+| A value helper            | `@kiji-kinetics/std`, `@kiji-kinetics/type-utils` and `@kiji-kinetics/contract-schema`                                                                                                                                                                                                                                                    |
 
 ## Contracts
 
@@ -268,9 +271,10 @@ and no agent tool. Its contracts are these files:
 This subsystem has no role check. A person and an agent pass the same lints.
 
 - A download from R2 needs a Wrangler sign-in or an R2 S3 key. A copy from the local
-  cache needs neither. CI gives the S3 key from the secrets `R2_READ_ACCESS_KEY_ID`,
-  `R2_READ_SECRET_ACCESS_KEY` and `R2_ENDPOINT`.
-- An upload needs a Wrangler sign-in with write access. It does not use the S3 key.
+  cache needs neither. CI needs no key: its jobs have the permission `id-token: write`.
+  `node scripts/repo-files/journey.mjs` proves which requests the reader refuses.
+- An upload needs a Wrangler sign-in with write access in the account of
+  `scripts/repo-files/wrangler.jsonc`. It does not use the S3 key.
 - Secrets stay in `.env.local`, Wrangler secrets or the vault. Never commit a secret.
 
 | Limit                                           | Value                               | Name                                           |
@@ -336,8 +340,9 @@ acceptance before Stage B moves its files.
   `areas/integrations/server/provider-workflows`. The pre-push hook is off in a new clone.
 - `lint:runtime-boundary` looks only for `.prepare(` in a route file. Route files still
   run D1 writes with `.batch(`, on statements that helpers prepare.
-- No CI step runs `probe-write`, so no check proves that the `R2_READ_*` key cannot
-  write. This spec does not confirm that the key can read the bucket of the new stack.
+- The nightly run uses the workflow file of `main`. Until `main` has the permission
+  `id-token: write`, that run uses the S3 key of the secrets `R2_READ_*`, which reads the
+  bucket of the old account.
 
 ## Sources
 

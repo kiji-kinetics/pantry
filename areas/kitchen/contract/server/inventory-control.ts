@@ -1,24 +1,27 @@
-import type { ControlRole, User } from "@purin-labs/tenancy/data/control-plane";
+import type {
+  ControlRole,
+  User,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import type {
   UnversionedControlMutationBoundary,
   ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import type { Env } from "@purin-labs/kernel/env";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   newRequestId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
-import { resolveMerchantControlContext } from "@purin-labs/area-commerce-contract/server/merchant-control";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { resolveMerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import type { CommerceAdminClient } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 
 export type InventoryControlAccess = Readonly<{
   authorized: AuthorizedOrganisationRequest;

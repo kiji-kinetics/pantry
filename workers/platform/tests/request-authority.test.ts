@@ -6,11 +6,11 @@ import {
   parseDirectSlackAuthority,
   grantSubjectsForAuthority,
   parseSharedSlackAuthority,
-} from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/request-authority/index";
 import {
   authorityPartitionKey,
   parseStoredAuthorityPartition,
-} from "@purin-labs/authority/authorization/access-grants/index";
+} from "@kiji-kinetics/authority/authorization/access-grants/index";
 
 function validSlackAuthority(
   conversationKind: string,

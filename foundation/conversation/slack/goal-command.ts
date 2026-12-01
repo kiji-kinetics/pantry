@@ -1,6 +1,9 @@
-import type { CaseGoalCommand, CaseGoalSnapshot } from "@purin-labs/contracts";
-import { assertNever } from "@purin-labs/std";
-import { parseCaseGoalCommand } from "@purin-labs/agent/actors/case-goals";
+import type {
+  CaseGoalCommand,
+  CaseGoalSnapshot,
+} from "@kiji-kinetics/contracts";
+import { assertNever } from "@kiji-kinetics/std";
+import { parseCaseGoalCommand } from "@kiji-kinetics/agent/actors/case-goals";
 
 export type SlackGoalCommand =
   | { readonly kind: "ordinary" }

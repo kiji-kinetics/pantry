@@ -17,7 +17,7 @@ import {
   type CommerceInventoryPositionV1,
   type CommerceMerchantSnapshotV1,
   type CommerceMutationErrorV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../database.ts";
 import type { ReceiptPurchaseCheck } from "../plugins/built-in-ports.ts";

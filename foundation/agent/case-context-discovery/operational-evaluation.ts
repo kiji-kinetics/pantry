@@ -1,18 +1,18 @@
 import type { TypeSafeEvaluationReceipt } from "../typesafe/evaluation-ledger";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import type { TypeSafeCredential } from "../typesafe/credential";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import type { Result } from "@purin-labs/kernel/result";
-import type { SchemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { SchemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   JevRelationshipRequest,
   CASE_CONTEXT_DISCOVERY_JEV_MODEL,
   type JevRelationshipDecision,
 } from "./jev";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/labels";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/labels";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import {
   readCaseContextDiscoveryPolicy,
   fetchCaseContextDiscoveryEvaluation,
@@ -33,7 +33,7 @@ import {
   type CaseContextCollectionScope,
   type CaseContextCollectionSelection,
 } from "./relationships";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type OperationalCaseContextDiscoveryEvidence = Readonly<{
   selection: CaseContextCollectionSelection;

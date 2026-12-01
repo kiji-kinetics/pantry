@@ -1,7 +1,7 @@
-import type { StoredMessageAttachment } from "@purin-labs/contracts";
-import type { StaffPageToolReceipt } from "@purin-labs/agent-tools/catalog/types";
-import { requireSessionExecution } from "@purin-labs/agent/actors/session-execution-admission";
-import type { ToolTurnContext } from "@purin-labs/agent/actors/session/tool-wiring";
+import type { StoredMessageAttachment } from "@kiji-kinetics/contracts";
+import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import {
   LOGO_CONTENT_TYPES,
   LOGO_MAX_BYTES,
@@ -9,15 +9,15 @@ import {
   setLogo,
   type LogoImage,
   type LogoSubject,
-} from "@purin-labs/agent/data/organisation-logos";
-import { readVerifiedAttachment } from "@purin-labs/agent/messages/attachment-inspection";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { parseWorkspaceId } from "@purin-labs/kernel/ids";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/agent/data/organisation-logos";
+import { readVerifiedAttachment } from "@kiji-kinetics/agent/messages/attachment-inspection";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { parseWorkspaceId } from "@kiji-kinetics/kernel/ids";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   liveDeviceMember,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { LogoRequestError, type LogoChangeRequest } from "./services";
 
 /**

@@ -20,17 +20,17 @@ import type {
   CaseContextCollectionMetadataView,
   CaseContextCollectionRelationshipDecision,
   CaseContextCollectionRelationshipView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import "@purin-labs/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { installCustomConnectorPreview } from "./custom-connector-preview";
 import { installPermissionRequestsPreview } from "./permission-requests-preview-data";
-import { AccessRoute } from "@purin-labs/area-organisation/ui/features/access/route";
-import { WorkspaceLayout } from "@purin-labs/surface-portal/ui/shell";
+import { AccessRoute } from "@kiji-kinetics/area-organisation/ui/features/access/route";
+import { WorkspaceLayout } from "@kiji-kinetics/surface-portal/ui/shell";
 import type {
   AiBudgetLimits,
   AiBudgetView,
-} from "@purin-labs/control-api/portal/ai-budget";
+} from "@kiji-kinetics/control-api/portal/ai-budget";
 import type {
   AccessControlGrantView,
   AccessControlOption,
@@ -43,9 +43,9 @@ import type {
   AccessRouteTransport,
   AccessSubview,
   DropboxResourcePage,
-} from "@purin-labs/control-api/portal/access-models";
-import type { CapabilityDefinition } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api/portal/access-models";
+import type { CapabilityDefinition } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Scenario = "fresh" | "populated" | "viewer" | "empty";
 
@@ -594,7 +594,7 @@ function sourcePolicies(scenario: Scenario): AccessControlSourcePolicyView[] {
       },
       owner: {
         integrationAccountId: "intacc_commerce",
-        label: "Purin Checkout",
+        label: "Kiji Checkout",
       },
       resourceLabel: "Nuki Cafe commerce records",
       readers: [SUBJECTS.cafeOps, SUBJECTS.ownerRole],

@@ -16,7 +16,7 @@ import {
   type SurfaceObservationV2,
   type SurfaceRecord,
   type SurfaceSource,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { pageAddress } from "../page-address";
 import { showAgentLabel } from "./agent-surface-label";
 import {

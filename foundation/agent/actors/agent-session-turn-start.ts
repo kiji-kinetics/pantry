@@ -11,15 +11,15 @@ import type {
   SessionTransition,
   Timestamp,
   TurnLeaseGeneration,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { validateCanonicalSessionAdvance } from "../actor-wasm";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   AcceptedSessionInputCommit,
   RuntimeActivatedSessionCommit,
 } from "./actor-journal";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type CanonicalTextTurnOrigin =
   | {

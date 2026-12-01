@@ -11,21 +11,21 @@ import {
   newConversationId,
   VOICE_DEVICE_HEADER,
   VOICE_REQUEST_LIMIT,
-} from "@purin-labs/control-api";
-import { encodeBase64Url, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
 
-import { CommerceAdminClient } from "@purin-labs/commerce-client";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   archiveOrganisation,
   deleteArchivedOrganisation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
 import gateway from "../../src/integration-gateway";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   accessControlPath,
   mutationHeaders,

@@ -5,15 +5,15 @@ import type {
   ShopifyShipmentLifecycleV202607,
   ShopifyTrackingEventKindV202607,
   ShopifyTrackingEventV202607,
-} from "@purin-labs/commerce-contracts";
-import type { JsonObject } from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/commerce-contracts";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
-import { isNonEmptyString, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isNonEmptyString, isRecord } from "@kiji-kinetics/std";
 import type {
   ShopifyCommerceOrderEnvelope,
   ShopifyInitialSyncError,

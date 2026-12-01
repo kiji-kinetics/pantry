@@ -3,17 +3,17 @@ import {
   commerceTransition,
   type CheckoutProfile,
   type CheckoutProfileConfiguration,
+  type CommercePaymentMethodV1,
   type CheckoutProfileLifecycle,
   type CommerceInvalidTransition,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import type { CommerceDatabase } from "./database.ts";
+import { merchantExists, type CommerceDatabase } from "./database.ts";
 import {
   insertProfile,
   listProfileActivations,
   listLatestProfiles,
   listStorefrontIds,
-  merchantExists,
   profileExists,
   readActivationForProfile,
   readActiveProfile,
@@ -25,7 +25,7 @@ import {
   type ActiveStorefrontCheckoutProfile,
   type CheckoutProfileActivation,
 } from "./checkout-profile-persistence.ts";
-import { isPositiveInteger } from "@purin-labs/std";
+import { isPositiveInteger } from "@kiji-kinetics/std";
 import { STOREFRONT_TEMPLATE_IDENTITY } from "./working-payment-bindings.ts";
 
 export type {
@@ -229,17 +229,13 @@ export class CheckoutProfileService {
   /**
    * Moves each storefront whose active profile the storefront template
    * published, and whose payment binding no working account charges, to a
-   * template profile on `paymentProviderBindingId`, in one transaction. A
-   * profile that staff published stays: staff chose its binding. Returns the
-   * storefronts that moved.
+   * template profile on `paymentProviderBindingId`, in one transaction. Only
+   * a route of a method that the new binding takes moves. A profile that
+   * staff published stays: staff chose its binding. Returns the storefronts
+   * that moved.
    */
   followWorkingPaymentBinding(
-    input: Readonly<{
-      merchantId: string;
-      paymentProviderBindingId: string;
-      workingBindingIds: readonly string[];
-      at: string;
-    }>,
+    input: FollowWorkingPaymentBinding,
   ): readonly string[] {
     if (!input.workingBindingIds.includes(input.paymentProviderBindingId))
       return [];
@@ -743,25 +739,34 @@ function invalidLifecycle(
   };
 }
 
+type FollowWorkingPaymentBinding = Readonly<{
+  merchantId: string;
+  paymentProviderBindingId: string;
+  /** The methods that the new binding takes. */
+  methods: readonly CommercePaymentMethodV1[];
+  workingBindingIds: readonly string[];
+  at: string;
+}>;
+
 function followWorkingPaymentBindingTransaction(
   database: CommerceDatabase,
-  input: Readonly<{
-    merchantId: string;
-    paymentProviderBindingId: string;
-    workingBindingIds: readonly string[];
-    at: string;
-  }>,
+  input: FollowWorkingPaymentBinding,
 ): readonly string[] {
   const moved: string[] = [];
   for (const storefrontId of listStorefrontIds(database, input.merchantId)) {
     const active = readActiveProfile(database, input.merchantId, storefrontId);
+    const paymentPolicy =
+      active === undefined
+        ? undefined
+        : followingPaymentPolicy(
+            active.profile.configuration.paymentPolicy,
+            input,
+          );
     if (
       active === undefined ||
+      paymentPolicy === undefined ||
       active.profile.lifecycle.state !== "published" ||
-      active.profile.lifecycle.publishedBy !== STOREFRONT_TEMPLATE_IDENTITY ||
-      input.workingBindingIds.includes(
-        active.profile.configuration.paymentPolicy.paymentProviderBindingId,
-      )
+      active.profile.lifecycle.publishedBy !== STOREFRONT_TEMPLATE_IDENTITY
     )
       continue;
     const checkoutProfileId = followingProfileId(
@@ -780,13 +785,7 @@ function followWorkingPaymentBindingTransaction(
             storefrontId,
             checkoutProfileId,
             name: active.profile.name,
-            configuration: {
-              ...active.profile.configuration,
-              paymentPolicy: {
-                ...active.profile.configuration.paymentPolicy,
-                paymentProviderBindingId: input.paymentProviderBindingId,
-              },
-            },
+            configuration: { ...active.profile.configuration, paymentPolicy },
             installedAt: input.at,
             installedBy: STOREFRONT_TEMPLATE_IDENTITY,
           })
@@ -803,6 +802,42 @@ function followWorkingPaymentBindingTransaction(
     if (result?.ok === true) moved.push(storefrontId);
   }
   return moved;
+}
+
+/**
+ * The routes of a template profile after an account links: each route whose
+ * binding cannot charge, and whose method the new binding takes, moves to
+ * the new binding. The old kind is a card route, as the template writes now
+ * (Plan 98). None when no route moves.
+ */
+function followingPaymentPolicy(
+  policy: CheckoutProfileConfiguration["paymentPolicy"],
+  input: FollowWorkingPaymentBinding,
+): CheckoutProfileConfiguration["paymentPolicy"] | undefined {
+  const routes =
+    policy.kind === "method_routes"
+      ? policy.routes
+      : [
+          {
+            method: "card" as const,
+            paymentProviderBindingId: policy.paymentProviderBindingId,
+          },
+        ];
+  const moves = (route: (typeof routes)[number]): boolean =>
+    !input.workingBindingIds.includes(route.paymentProviderBindingId) &&
+    input.methods.includes(route.method);
+  if (!routes.some(moves)) return undefined;
+  return {
+    kind: "method_routes",
+    routes: routes.map((route) =>
+      moves(route)
+        ? {
+            method: route.method,
+            paymentProviderBindingId: input.paymentProviderBindingId,
+          }
+        : route,
+    ),
+  };
 }
 
 /** The template profile of a storefront on one payment binding. */

@@ -1,18 +1,18 @@
 import {
   commitCaseContextCollectionEffectFence,
   replayCaseContextCollectionEffectFence,
-} from "@purin-labs/agent/case-context-discovery/evidence";
+} from "@kiji-kinetics/agent/case-context-discovery/evidence";
 import {
   resolveTypeSafeConnectionKey as resolveTypeSafeConnection,
   mutateTypeSafeConnection,
-} from "@purin-labs/agent/typesafe/connection";
-import { evaluateOperationalCaseContextDiscovery } from "@purin-labs/agent/case-context-discovery/operational-evaluation";
-import { bindEmailMessageReceiptContact } from "@purin-labs/area-inbox/server/data/email-mailbox";
-import { storeOrganisationExecutionVaultSecret } from "@purin-labs/authority/credential-vault/service";
+} from "@kiji-kinetics/agent/typesafe/connection";
+import { evaluateOperationalCaseContextDiscovery } from "@kiji-kinetics/agent/case-context-discovery/operational-evaluation";
+import { bindEmailMessageReceiptContact } from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
+import { storeOrganisationExecutionVaultSecret } from "@kiji-kinetics/authority/credential-vault/service";
 import {
   fetchCaseContextDiscoveryEvaluation,
   releaseUnissuedCaseContextDiscoveryEvaluation,
-} from "@purin-labs/agent/case-context-discovery/evaluation-store";
+} from "@kiji-kinetics/agent/case-context-discovery/evaluation-store";
 
 declare const transport: Parameters<
   typeof fetchCaseContextDiscoveryEvaluation

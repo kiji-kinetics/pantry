@@ -1,8 +1,8 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
 
-import { isPrimaryNavigationClick } from "@purin-labs/ui/page-address";
-import { formatAbsoluteTime } from "@purin-labs/ui/formatting";
+import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 import type { LearningEvent, LearningFlow } from "./learning-model";
 
 /** Where the parts of the Learning view lead. */

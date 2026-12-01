@@ -2,10 +2,10 @@ import type {
   GlobalDatabase,
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import { isNonNegativeInteger, sha256Hex } from "@purin-labs/std";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/database-handles";
+import { isNonNegativeInteger, sha256Hex } from "@kiji-kinetics/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * A plain-text Slack message that a Portal chat agent drafted. It is never

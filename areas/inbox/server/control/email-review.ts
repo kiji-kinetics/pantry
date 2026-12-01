@@ -1,9 +1,9 @@
 import type { EmailReviewProjection } from "../data/email-review";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   emailReplyHeadlineWire,
   type EmailReplyHeadline,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 export function emailReviewQueueWire(
   review: EmailReviewProjection,
 ): Record<string, unknown> {

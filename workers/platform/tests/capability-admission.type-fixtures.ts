@@ -1,19 +1,19 @@
 import {
   applyVersionedAccessDefaults,
   changeVersionedCapabilityPolicy,
-} from "@purin-labs/authority/access-control/capability-mutations";
+} from "@kiji-kinetics/authority/access-control/capability-mutations";
 import {
   prepareReadAndProposeAccessDefaults,
   writeOrganisationCapabilityPolicy,
   type CapabilityPolicyAdmission,
   type CapabilityPolicyWrite,
-} from "@purin-labs/authority/data/capability-policy";
-import { selectSetupTemplates } from "@purin-labs/area-organisation/server/data/onboarding";
-import { publishCommerceExportPreset } from "@purin-labs/area-commerce/server/data/export-preset";
+} from "@kiji-kinetics/authority/data/capability-policy";
+import { selectSetupTemplates } from "@kiji-kinetics/area-organisation/server/data/onboarding";
+import { publishCommerceExportPreset } from "@kiji-kinetics/area-commerce/server/data/export-preset";
 import {
   assignWhatsAppSupportAgent,
   ensureWhatsAppSupportContextGrant,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
 
 declare const change: Parameters<typeof changeVersionedCapabilityPolicy>[0];
 declare const defaults: Parameters<typeof applyVersionedAccessDefaults>[0];

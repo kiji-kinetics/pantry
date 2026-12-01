@@ -13,16 +13,16 @@ import type {
   ContextProjectionCommand,
   ContextProjectionApplyResult,
   ContextVisibility,
-} from "@purin-labs/agent/context/projection/index";
+} from "@kiji-kinetics/agent/context/projection/index";
 import {
   applyContextProjectionCommand,
   createContextProjectionCommand,
   handleContextProjectionQueueMessage,
   parseContextProjectionCommand,
   searchContextProjections,
-} from "@purin-labs/agent/context/projection/index";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
-import { serializeCanonical } from "@purin-labs/authority/policy/information-flow/digest";
+} from "@kiji-kinetics/agent/context/projection/index";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { serializeCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
 import { SqliteD1Database } from "./sqlite-d1";
 import { requireCaseId, requireOrganisationId } from "./test-ids";
 

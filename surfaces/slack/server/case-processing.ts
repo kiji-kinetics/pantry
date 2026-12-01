@@ -1,17 +1,17 @@
 import { workspacePortalUrl } from "./portal-links";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   turnMemoryReaderWithoutSubjects,
-} from "@purin-labs/area-brain-contract/server/memory/turn-memory";
-import { ensureCaseProject } from "@purin-labs/conversation/projects/case-project";
-import { isSlackGoalMessage } from "@purin-labs/conversation/slack/goal-command";
-import { deliverAndSettleCaseOutput } from "@purin-labs/conversation/actors/case-walking-path";
+} from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
+import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
+import { isSlackGoalMessage } from "@kiji-kinetics/conversation/slack/goal-command";
+import { deliverAndSettleCaseOutput } from "@kiji-kinetics/conversation/actors/case-walking-path";
 import type {
   CaseBinding,
   ConnectorIdentity,
   ConnectorIngress,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   findActiveCaseRouteAtScope,
@@ -22,42 +22,42 @@ import {
   type ActorPairResolutionTiming,
   type ActorRegistryPublication,
   type SessionActorRoute,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   keepConversationResident,
   startSessionBeforeItsTurn,
-} from "@purin-labs/actor-runtime/actors/conversation-residency";
+} from "@kiji-kinetics/actor-runtime/actors/conversation-residency";
 import {
   eraseWarmActorSlots,
   type ConnectorWarmActorSlots,
   type WarmActorSlot,
-} from "@purin-labs/actor-runtime/actors/warm-actor-slots";
+} from "@kiji-kinetics/actor-runtime/actors/warm-actor-slots";
 import {
   runOngoingCaseTurn,
   admitOngoingCaseTurn,
   admittedCaseHoldsAssignment,
   type OngoingCaseWalkingConnector,
-} from "@purin-labs/conversation/actors/case-walking-path";
-import { resolveActiveSlackThreadCredential } from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/conversation/actors/case-walking-path";
+import { resolveActiveSlackThreadCredential } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   ensureOrganisationDefaultWorkspace,
   readOrganisationDefaultWorkspacePortalAddress,
-} from "@purin-labs/agent/data/organisation-workspace";
-import type { Env } from "@purin-labs/kernel/env";
-import type { CaseActorStub, SessionActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { SessionBudgetDimension } from "@purin-labs/contracts";
+} from "@kiji-kinetics/agent/data/organisation-workspace";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { CaseActorStub, SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { SessionBudgetDimension } from "@kiji-kinetics/contracts";
 import { budgetNoticeDeliveryId, budgetStopNoticeText } from "./budget-notice";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { samePlacement } from "@purin-labs/tenancy/data/organisation-placement";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { samePlacement } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import type { SlackCaseCommand } from "./case-command-message";
 import { buildSlackUserMessage } from "./user-message";
 import { slackAuthoredText } from "./events";
-import { resolveSlackTurnModelRouteAtScope } from "@purin-labs/agent/models/route";
-import { traceLog } from "@purin-labs/kernel/observability";
+import { resolveSlackTurnModelRouteAtScope } from "@kiji-kinetics/agent/models/route";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   loadOrganisationPolicyOrDefaultDeny,
   type PinnedSessionPolicy,
-} from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/authority/policy-snapshot";
 import {
   acquireSlackAttachmentBatch,
   type AttachmentRejection,
@@ -65,16 +65,16 @@ import {
 import {
   assembleTurnContext,
   prepareTurnAuthority,
-} from "@purin-labs/agent/context/turn-context";
+} from "@kiji-kinetics/agent/context/turn-context";
 import {
   parseAgentProfileSelection,
   pinCaseTurnAgentProfile,
   readCaseTurnAgentProfile,
   type PinnedAgentProfile,
-} from "@purin-labs/agent/data/pinned-agent-profile";
+} from "@kiji-kinetics/agent/data/pinned-agent-profile";
 import { resolveSlackConfigurationReply } from "./configuration-reply";
-import { requirePublicOrigin } from "@purin-labs/kernel/public-origin";
-import { refreshSlackRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
+import { refreshSlackRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   isDeferredSlackCaseWork,
   isSlackSideCaseWork,
@@ -83,14 +83,14 @@ import {
   parseControlRole,
   roleMayConfigure,
   type ControlRole,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseAssignmentId, parseSessionId, type CaseId } from "@purin-labs/kernel/ids";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import type { EmailReviewProjection } from "@purin-labs/area-inbox-contract/server/email-review";
-import { inboxServices } from "@purin-labs/area-inbox-contract/server/inbox-services";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseAssignmentId, parseSessionId, type CaseId } from "@kiji-kinetics/kernel/ids";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import type { EmailReviewProjection } from "@kiji-kinetics/area-inbox-contract/server/email-review";
+import { inboxServices } from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
 import { buildSlackEmailReviewNotice } from "./email-review-notice";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 const WITHHELD_DELIVERY =
   "connector_delivery_rejected:connector_stream_withheld";

@@ -1,0 +1,46 @@
+import type { DemoShop } from "./shop";
+
+/*
+ * What an area of the demo answers. `path` is the part of the address after
+ * the Organisation, with no query.
+ */
+export type DemoRequest = Readonly<{
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  body: unknown;
+  shop: DemoShop;
+}>;
+
+export type DemoAnswer = Readonly<{ status: number; body: unknown }>;
+
+/** The answers of one area; null when the request belongs to another one. */
+export type DemoArea = (request: DemoRequest) => DemoAnswer | null;
+
+export function ok(body: object): DemoAnswer {
+  return { status: 200, body: { ok: true, ...body } };
+}
+
+export function refused(
+  error: string,
+  message: string,
+  status = 409,
+): DemoAnswer {
+  return { status, body: { ok: false, error, message } };
+}
+
+export const NOT_SAVED = refused(
+  "demo_not_saved",
+  "This is example data. The change was not saved.",
+);
+
+export function isRead(request: DemoRequest): boolean {
+  return request.method === "GET";
+}
+
+/** The window of a period read, in milliseconds. */
+export function windowOf(
+  query: URLSearchParams,
+): Readonly<{ from: number; to: number }> {
+  return { from: Number(query.get("from")), to: Number(query.get("to")) };
+}

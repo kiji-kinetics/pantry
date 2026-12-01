@@ -1,10 +1,10 @@
-// The photos of the pâtisserie menu of the demo shop at shop.purin.io. Each
+// The photos of the pâtisserie menu of the demo shop at shop.kiji.sh. Each
 // menu item has a photo file with its slug among the storefront's own files.
 // This script gives each product that has no photo its file, so the Portal
 // shows the photo on Products, on Recipes and in Costs & margins. A product
 // that has a photo keeps it: a second run changes nothing.
 //
-//   pnpm --filter @purin-labs/commerce attach:patisserie-photos -- \
+//   pnpm --filter @kiji-kinetics/commerce attach:patisserie-photos -- \
 //     --merchant <merchant_id> [--photos <directory>]
 import {
   CommerceAdminClient,
@@ -12,7 +12,7 @@ import {
   attachFirstProductPhotos,
   patisserieProductId,
   type ProductPhotoFile,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

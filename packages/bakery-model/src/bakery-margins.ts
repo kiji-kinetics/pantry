@@ -13,7 +13,7 @@
  */
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 
 const Closed = { additionalProperties: false } as const;
 const Measure = Type.Number({ minimum: 0 });

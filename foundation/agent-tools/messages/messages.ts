@@ -1,6 +1,6 @@
-import { textLimit } from "@purin-labs/contract-schema";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type {
   MessageAttachmentInspect,
   MessageLinkRead,

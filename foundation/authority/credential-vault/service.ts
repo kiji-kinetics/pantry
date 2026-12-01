@@ -1,15 +1,15 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   organisationPlacementPredicate,
   type OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   activeVaultRoot,
   loadCredentialVaultKeyRing,
@@ -32,14 +32,18 @@ import {
   encryptVaultPayload,
   type VaultCiphertext,
 } from "./crypto";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import {
   prepareCredentialHandleAccountsRevocation,
   prepareCredentialHandleWebhooksRevocation,
-} from "@purin-labs/connections/data/integration-account-writes";
-import { prepareCredentialHandleConnectionsRevocation } from "@purin-labs/connections/data/provider-connection-writes";
-import { prepareCredentialHandleGenerationsRevocation } from "@purin-labs/connections/data/provider-credential-generation";
-import { assertNever, isNonNegativeInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/connections/data/integration-account-writes";
+import { prepareCredentialHandleConnectionsRevocation } from "@kiji-kinetics/connections/data/provider-connection-writes";
+import { prepareCredentialHandleGenerationsRevocation } from "@kiji-kinetics/connections/data/provider-credential-generation";
+import {
+  assertNever,
+  isNonNegativeInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 
 /**
  * The admission of the Session turn that asks for a credential. The Session

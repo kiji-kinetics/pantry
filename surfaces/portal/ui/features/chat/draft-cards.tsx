@@ -1,26 +1,26 @@
-import { VoiceApprovalLine } from "@purin-labs/surface-voice/ui/features/voice/approvals";
-import { Select } from "@purin-labs/ui/select";
+import { VoiceApprovalLine } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
+import { Select } from "@kiji-kinetics/ui/select";
 /**
  * Messages the agent drafted in this conversation for another app. Each one
  * shows as a card in the timeline at the moment it was drafted, and nothing
  * is sent until a person selects Send on it.
  */
 import React from "react";
-import { assertNever } from "@purin-labs/std";
-import { ProviderTile } from "@purin-labs/ui/page-components";
-import type { EmailOperationalPreviewResult, EmailOperationalQueueItem, EmailReplyPreviewResult, EmailReplyQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
+import { assertNever } from "@kiji-kinetics/std";
+import { ProviderTile } from "@kiji-kinetics/ui/page-components";
+import type { EmailOperationalPreviewResult, EmailOperationalQueueItem, EmailReplyPreviewResult, EmailReplyQueueItem } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import {
   DraftMessageCard,
   type DraftMessageField,
   type DraftMessageReview,
   type DraftMessageStatus,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import {
   EMAIL_REPLY_DECISION,
   SELF_TEST_SEND_LABEL,
-} from "@purin-labs/area-inbox-contract/ui/features/email-review/decision-labels";
-import type { EmailReviewActions } from "@purin-labs/area-inbox-contract/ui/features/email-review/api";
-import type { EmailReviewQueue } from "@purin-labs/control-api/portal/email-review";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/decision-labels";
+import type { EmailReviewActions } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/api";
+import type { EmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
 import {
   ClaimSummary,
   ClaimTrace,
@@ -28,15 +28,15 @@ import {
   focusNumber,
   relocateSources,
   type ClaimFocus,
-} from "@purin-labs/area-inbox-contract/ui/features/mail-inbox/claim-trace";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/mail-inbox/claim-trace";
 import {
   DraftBodyMarks,
   type MailSourceLinks,
-} from "@purin-labs/area-inbox-contract/ui/features/mail-inbox/draft-sources";
+} from "@kiji-kinetics/area-inbox-contract/ui/features/mail-inbox/draft-sources";
 import type { ChatTimelineInsert } from "./activity";
-import type { SlackChannelView, SlackDraftView } from "@purin-labs/control-api/portal/slack-drafts";
+import type { SlackChannelView, SlackDraftView } from "@kiji-kinetics/control-api/portal/slack-drafts";
 import type { SlackDraftActions } from "./slack-drafts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type EmailDraft =
   | { readonly kind: "reply"; readonly item: EmailReplyQueueItem }
@@ -545,8 +545,8 @@ function settledEmailStatus(draft: EmailDraft): DraftMessageStatus | null {
         message:
           draft.kind === "operational" &&
           draft.item.indeterminateRfcMessageId !== null
-            ? `Gmail did not confirm this send, and Purin Pantry will not try again. Look in Sent Mail for Message-ID ${draft.item.indeterminateRfcMessageId}.`
-            : "Gmail did not confirm this send, and Purin Pantry will not try again. Look in Sent Mail before you act.",
+            ? `Gmail did not confirm this send, and Kiji Pantry will not try again. Look in Sent Mail for Message-ID ${draft.item.indeterminateRfcMessageId}.`
+            : "Gmail did not confirm this send, and Kiji Pantry will not try again. Look in Sent Mail before you act.",
       };
     case "operator_attested_absent":
       return {

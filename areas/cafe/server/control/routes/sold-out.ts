@@ -2,21 +2,21 @@ import { signalShopScreens } from "../../menu-screen-signal";
 import {
   readCafeSoldOutMenu,
   setSoldOutMark,
-} from "@purin-labs/area-cafe-contract/server/order-queue-commands";
-import type { Env } from "@purin-labs/kernel/env";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeMerchantRead,
   resolveMerchantControlContext,
-} from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * "Sold out today" (Plan 40B phase 3). Staff mark a menu item that has no stock

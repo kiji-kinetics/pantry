@@ -1,12 +1,12 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { describe, expect, it } from "vitest";
 
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   assignAgentMailbox,
   bindEmailMessageReceiptContact,
@@ -20,19 +20,19 @@ import {
   recordEmailMessageReceipt,
   recordEmailThreadCase,
   registerEmailMailboxAccount,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import {
   createConnectedIntegration,
   setIntegrationAccountLifecycle,
   type ConnectedIntegrationSeed,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   buildAgentMailboxAuthority,
   validateNativeRequestAuthority,
-} from "@purin-labs/authority/request-authority/index";
-import { type IntegrationAccountId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/authority/request-authority/index";
+import { type IntegrationAccountId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import {

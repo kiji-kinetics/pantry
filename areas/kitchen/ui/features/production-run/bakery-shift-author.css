@@ -1,0 +1,182 @@
+/* BakeryShiftAuthor: the form that prepares a bakery shift. The form loads
+   its own styles, so it looks the same on each page that shows it. */
+.bakery-shift-author {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+  max-width: 960px;
+}
+/* In a panel of the Simulator, the panel is the card. */
+.production-panel .bakery-shift-author {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.bakery-shift-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.bakery-shift-header h3 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink-strong, var(--ink));
+}
+.bakery-shift-lead {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+  max-width: 62ch;
+}
+.bakery-shift-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bakery-shift-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.bakery-shift-pill[data-tone="accent"] {
+  background: color-mix(in srgb, var(--pantry-primary) 10%, var(--paper));
+  border-color: color-mix(in srgb, var(--pantry-primary) 28%, var(--border));
+  color: var(--ink-strong, var(--ink));
+}
+/* The sections have their own frames, so the fieldset has none, also in a
+   panel of the Simulator, where each fieldset has a frame. */
+.bakery-shift-fieldset,
+.production-menu-subview fieldset.bakery-shift-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.bakery-shift-fieldset > legend {
+  padding: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.bakery-shift-section {
+  display: grid;
+  /* A short section beside a tall one keeps its fields at the top. */
+  align-content: start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.bakery-shift-section-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.bakery-shift-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px 12px;
+}
+/* Outranks .production-panel label, which the workflow simulator loads later. */
+.bakery-shift-section .bakery-shift-grid > label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+/* A wide field takes the full row, not span 2: in a one-column card, span 2
+   adds an empty implicit column, and the next field falls into it. */
+.bakery-shift-grid > label.bakery-shift-span-full,
+.bakery-shift-grid > label.bakery-shift-span-2 {
+  grid-column: 1 / -1;
+}
+.bakery-shift-grid button:where(.pantry-select-trigger),
+.bakery-shift-grid input[type="number"] {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.bakery-shift-grid button:where(.pantry-select-trigger):hover:not(:disabled),
+.bakery-shift-grid input[type="number"]:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+.bakery-shift-grid button:where(.pantry-select-trigger):focus-visible,
+.bakery-shift-grid input[type="number"]:focus-visible {
+  outline: 2px solid var(--pantry-link);
+  outline-offset: 1px;
+}
+.bakery-shift-submit {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  background: var(--pantry-primary);
+  color: var(--pantry-on-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  justify-content: center;
+}
+.bakery-shift-submit:hover:not(:disabled) {
+  background: var(--pantry-primary-hover);
+}
+.bakery-shift-status {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.bakery-shift-status:empty {
+  display: none;
+}
+.bakery-shift-notes {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--ground) 50%, var(--paper));
+}
+.bakery-shift-notes p {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}

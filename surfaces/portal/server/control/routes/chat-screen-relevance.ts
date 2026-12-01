@@ -11,9 +11,9 @@ import {
   isScreenRelevanceChoice,
   parseScreenRelevanceRequest,
   screenRelevanceObservation,
-} from "@purin-labs/control-api";
-import { hasExactKeys } from "@purin-labs/std";
-import { authorizeConversation } from "@purin-labs/conversation/chat/conversation-access";
+} from "@kiji-kinetics/control-api";
+import { hasExactKeys } from "@kiji-kinetics/std";
+import { authorizeConversation } from "@kiji-kinetics/conversation/chat/conversation-access";
 import {
   checkScreenRelevance,
   recordScreenRelevanceChoice,
@@ -21,16 +21,16 @@ import {
 import {
   readConversation,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/conversation/chat/store";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 const MAX_BODY_BYTES = 32_768;
 

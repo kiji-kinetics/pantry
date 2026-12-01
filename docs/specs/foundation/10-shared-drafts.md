@@ -1,7 +1,7 @@
 # FND-10 — Shared drafts
 
 A shared draft is a document that several people and Sous Chef agents change at the same
-time in Purin Pantry. The multiplayer module gives each shared document one room in the
+time in Kiji Pantry. The multiplayer module gives each shared document one room in the
 `OrganisationActor`, one sync protocol and one set of Portal parts. A document is a Yjs
 document with a fixed shape. The room stores an accepted change before it confirms the
 change or sends it to other people. This spec gives the module and two drafts: the
@@ -221,7 +221,7 @@ to the spec of its area.
 
 ## Contracts
 
-- **Packages.** `packages/collaboration` (`@purin-labs/collaboration`) is the module:
+- **Packages.** `packages/collaboration` (`@kiji-kinetics/collaboration`) is the module:
   `shared-doc.ts`, `plain-text-doc.ts`, `yjs-encoding.ts`, `sync-protocol.ts`,
   `wire.ts`, `text-selection.ts`, `text-collaboration.ts`, `plain-text.ts` and
   `agent-presence.ts`. Each document has its own package, but the workflow canvas and
@@ -248,17 +248,17 @@ to the spec of its area.
 - **Events.** None. The room writes the trace `collaboration.socket_refused` for a
   frame that it refuses.
 
-| Room kind             | Package                                | Schema                        | Protocol                      | Owner                    |
-| --------------------- | -------------------------------------- | ----------------------------- | ----------------------------- | ------------------------ |
-| `product_description` | `@purin-labs/product-description-crdt` | `product_description_crdt.v1` | `product_description_sync.v2` | This spec                |
-| `email_draft`         | `@purin-labs/email-draft-crdt`         | `email_draft_crdt.v1`         | `email_draft_sync.v2`         | This spec                |
-| `mail_reply_draft`    | `@purin-labs/mail-reply-crdt`          | `mail_reply_crdt.v1`          | `mail_reply_sync.v1`          | INB-01                   |
-| `menu_draft`          | `@purin-labs/menu-draft-crdt`          | `menu_draft_crdt.v2`          | `menu_draft_sync.v3`          | CAFE-01                  |
-| `menu_board`          | `@purin-labs/menu-board-crdt`          | `menu_board_crdt.v1`          | `menu_board_sync.v1`          | CAFE-01                  |
-| `production_plan`     | `@purin-labs/production-plan-crdt`     | `production_plan_crdt.v1`     | `production_plan_sync.v1`     | Plan 40D, in the archive |
-| `costs_sheet`         | `@purin-labs/costs-sheet-crdt`         | `costs_sheet_crdt.v1`         | `costs_sheet_sync.v1`         | KIT-04                   |
-| `workflow_canvas`     | `@purin-labs/workflow-canvas-crdt`     | `workflow_canvas_crdt.v1`     | `workflow_canvas_sync.v2`     | KIT-01                   |
-| `workflow_draft`      | `@purin-labs/workflow-canvas-crdt`     | `workflow_canvas_crdt.v2`     | `workflow_draft_sync.v1`      | KIT-03                   |
+| Room kind             | Package                                   | Schema                        | Protocol                      | Owner                    |
+| --------------------- | ----------------------------------------- | ----------------------------- | ----------------------------- | ------------------------ |
+| `product_description` | `@kiji-kinetics/product-description-crdt` | `product_description_crdt.v1` | `product_description_sync.v2` | This spec                |
+| `email_draft`         | `@kiji-kinetics/email-draft-crdt`         | `email_draft_crdt.v1`         | `email_draft_sync.v2`         | This spec                |
+| `mail_reply_draft`    | `@kiji-kinetics/mail-reply-crdt`          | `mail_reply_crdt.v1`          | `mail_reply_sync.v1`          | INB-01                   |
+| `menu_draft`          | `@kiji-kinetics/menu-draft-crdt`          | `menu_draft_crdt.v2`          | `menu_draft_sync.v3`          | CAFE-01                  |
+| `menu_board`          | `@kiji-kinetics/menu-board-crdt`          | `menu_board_crdt.v1`          | `menu_board_sync.v1`          | CAFE-01                  |
+| `production_plan`     | `@kiji-kinetics/production-plan-crdt`     | `production_plan_crdt.v1`     | `production_plan_sync.v1`     | Plan 40D, in the archive |
+| `costs_sheet`         | `@kiji-kinetics/costs-sheet-crdt`         | `costs_sheet_crdt.v1`         | `costs_sheet_sync.v1`         | KIT-04                   |
+| `workflow_canvas`     | `@kiji-kinetics/workflow-canvas-crdt`     | `workflow_canvas_crdt.v1`     | `workflow_canvas_sync.v2`     | KIT-01                   |
+| `workflow_draft`      | `@kiji-kinetics/workflow-canvas-crdt`     | `workflow_canvas_crdt.v2`     | `workflow_draft_sync.v1`      | KIT-03                   |
 
 The sync protocol has nine message kinds by default. A frame is JSON with
 `protocolVersion`, `kind` and the exact fields of its kind. Bytes are base64url. Another
@@ -472,5 +472,5 @@ Boundaries:
 - Scripts: `scripts/plan40/` (a protocol peer, a browser fixture and a local Worker).
   The Plan 50 draft worker and its browser check were deleted with `scripts/plan-50/`
   on 2026-11-28;
-  [the last tree](https://github.com/purin-labs/pantry/tree/2ea6b4b3/scripts/plan-50)
+  [the last tree](https://github.com/kiji-kinetics/pantry/tree/2ea6b4b3/scripts/plan-50)
   keeps them.

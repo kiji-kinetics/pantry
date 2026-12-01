@@ -240,7 +240,7 @@ const diskPath = (path) => waiting.get(path) ?? path;
 
 // The name of the package is its own. scripts/check-layers.mjs finds the
 // module of a package by the name in its package.json, so the last part of
-// the name can differ from the folder (`@purin-labs/area-devices` in
+// the name can differ from the folder (`@kiji-kinetics/area-devices` in
 // areas/devices).
 for (const path of tree) {
   if (posix.basename(path) !== "package.json") continue;

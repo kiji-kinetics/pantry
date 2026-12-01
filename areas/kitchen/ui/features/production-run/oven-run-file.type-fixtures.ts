@@ -1,8 +1,8 @@
-import type { CompiledScenario } from "@purin-labs/production-simulation";
-import type { OvenDefinition, OvenRunSource, OvenSave } from "@purin-labs/production-simulation/runs/oven-run-file";
-import type { PersistentOvenCell } from "@purin-labs/bakery-model/bakery-physics";
-import type { PersistentPanCell } from "@purin-labs/bakery-model/bakery-physics";
-import type { PersistentRackCell } from "@purin-labs/bakery-model/bakery-physics";
+import type { CompiledScenario } from "@kiji-kinetics/production-simulation";
+import type { OvenDefinition, OvenRunSource, OvenSave } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+import type { PersistentOvenCell } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { PersistentPanCell } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { PersistentRackCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 
 declare const definition: OvenDefinition;
 declare const scenario: CompiledScenario;

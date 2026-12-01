@@ -1,16 +1,16 @@
-import type { EffectiveGrantSet } from "@purin-labs/authority/authorization/access-grants/index";
+import type { EffectiveGrantSet } from "@kiji-kinetics/authority/authorization/access-grants/index";
 import type {
   AuthorizedCustomConnectorRead,
   CustomConnectorReadCatalogEntry,
-} from "@purin-labs/area-integrations/server/custom-connectors/index";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
 import type {
   ReviewedConnectorOperationRequest,
   ReviewedConnectorFailure,
-} from "@purin-labs/area-integrations/server/custom-connectors/mcp";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/mcp";
 import type {
   CustomConnectorOperationRequest,
   CustomConnectorTransportError,
-} from "@purin-labs/area-integrations/server/custom-connectors/egress";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/egress";
 
 declare const entry: CustomConnectorReadCatalogEntry;
 declare const effectiveGrants: EffectiveGrantSet;

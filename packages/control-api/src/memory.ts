@@ -4,7 +4,7 @@ import {
   isPositiveInteger,
   isRecord,
   sameJson,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 /** One exact Memory revision. Turns, evals and receipts cite this pair. */
 export type MemoryRevisionRef = Readonly<{

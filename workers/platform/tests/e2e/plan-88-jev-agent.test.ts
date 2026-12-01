@@ -8,8 +8,8 @@ import { expect, it } from "vitest";
 import {
   parseJevFeaturesView,
   type JevFeaturesView,
-} from "@purin-labs/control-api/portal/jev-features";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api/portal/jev-features";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { commerceHeaders } from "./commerce-support";
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";

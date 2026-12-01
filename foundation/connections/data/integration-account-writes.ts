@@ -4,11 +4,11 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   purgeGuarded,
   type OrganisationPurgeContext,
-} from "@purin-labs/tenancy/data/organisation-lifecycle-port";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
 

@@ -22,23 +22,23 @@ import {
   type MemoryCommand,
   type MemoryCommandReceipt,
   type MemoryView,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import { parseEntityRef } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { parseEntityRef } from "@kiji-kinetics/commerce-client";
 
 import {
   parseAgentOperationsResponse,
   type AgentDefinition,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { type Skill } from "@purin-labs/control-api";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { type Skill } from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
   lastControlRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   evalsPath,
   memoriesPath,
-} from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-paths";
 
 /** How the Brain page reaches the control API. A preview supplies its own. */
 export type BrainTransport = Readonly<{

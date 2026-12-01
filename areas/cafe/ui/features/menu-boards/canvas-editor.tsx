@@ -1,5 +1,5 @@
 import React from "react";
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import { createPortal } from "react-dom";
 import {
   AlignCenterHorizontal,
@@ -27,13 +27,13 @@ import {
   type MenuBoardScreenShape,
   type MenuBoardSnapshot,
   type MenuBoardVerticalConstraint,
-} from "@purin-labs/menu-board-crdt/board";
+} from "@kiji-kinetics/menu-board-crdt/board";
 import {
   MENU_BOARD_MOVING_LIMIT,
   type MenuBoardElementPlacement,
   type MenuBoardPresenceSelection,
-} from "@purin-labs/menu-board-crdt";
-import type { CollaborationAgentActivity } from "@purin-labs/collaboration";
+} from "@kiji-kinetics/menu-board-crdt";
+import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import type { MenuBoardClient, MenuBoardPresenceView } from "./board-client";
 import {
   CanvasAgents,

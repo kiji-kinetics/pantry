@@ -7,8 +7,8 @@ function ovenEngineReady() {
 }
 async function ovenEngineBrowser() {
   const { coldCellJourneyAdapter, coldCellJourneySnapshot } =
-    await import("/@id/@purin-labs/production-simulation/recipes/cold-cell-journey");
-  const { canonicalJson } = await import("/@id/@purin-labs/std");
+    await import("/@id/@kiji-kinetics/production-simulation/recipes/cold-cell-journey");
+  const { canonicalJson } = await import("/@id/@kiji-kinetics/std");
   const api = window.productionRunPreview;
   const prepared = await api.openExecutionWorker(null);
   if (!prepared.ok) throw new Error(JSON.stringify(prepared.error));

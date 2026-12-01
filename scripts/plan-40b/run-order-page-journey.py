@@ -147,6 +147,13 @@ def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     if not (COMMERCE / ".dev.vars.local").exists():
         raise SystemExit("services/commerce/.dev.vars.local is missing")
+    # The engine serves the script of the payment frame as an asset.
+    subprocess.run(
+        ["pnpm", "--filter", "@kiji-kinetics/checkout", "build:frame"],
+        cwd=ROOT,
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
     run_id = uuid.uuid4().hex[:8]
     commerce_name = f"commerce-journey-{run_id}"
     port = free_port()
@@ -234,7 +241,7 @@ def run_journey(
     config.write_text(
         json.dumps(
             {
-                "name": f"purin-shop-journey-{run_id}",
+                "name": f"kiji-shop-journey-{run_id}",
                 "main": str(STOREFRONT / "worker/index.ts"),
                 "compatibility_date": "2026-07-07",
                 "assets": {

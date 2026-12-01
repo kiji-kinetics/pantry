@@ -31,10 +31,16 @@ import { readCommerceMigrationInventory } from "./migration-inventory.ts";
 import { createJapanExportShipping } from "./plugins/japan-export/index.ts";
 import { initializeCommerceSchema } from "./schema.ts";
 import {
+  CHECKOUT_PARENT_HEADER,
+  checkoutFrameDocument,
+  checkoutOriginRequest,
+  komojuThemeStylesheet,
+} from "@kiji-kinetics/checkout/frame-origin";
+import {
   localAddressValidationProvider,
   ShippingAddressValidationService,
 } from "./shipping-address-validation.ts";
-import { errorMessage, isNormalizedText, isRecord } from "@purin-labs/std";
+import { errorMessage, isNormalizedText, isRecord } from "@kiji-kinetics/std";
 import {
   CloudflareEmailGateway,
   type CloudflareEmailBinding,
@@ -53,11 +59,16 @@ import {
   SquareTerminalGateway,
 } from "./payments/square/square-payments.ts";
 import { BankPayouts } from "./payments/bank-payouts.ts";
+import {
+  KomojuApi,
+  KomojuPaymentAccounts,
+} from "./payments/komoju/komoju-accounts.ts";
+import { KomojuPaymentGateway } from "./payments/komoju/komoju-payments.ts";
 import { SquareApi } from "./payments/square/square-api.ts";
 import { SquareConnections } from "./payments/square/square-connection.ts";
 import { CustomerVault } from "./plugins/customers/index.ts";
 import { verifiedStripeNotification } from "./payments/stripe/stripe-webhooks.ts";
-import type { CommerceApiScope } from "@purin-labs/commerce-client";
+import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 import { R2ArchiveStore, type R2BucketLike } from "./archive.ts";
 import { R2MediaStore, type R2MediaBucket } from "./plugins/media/index.ts";
 import {
@@ -119,6 +130,19 @@ export type Env = Readonly<{
    * before; a page request here moves there.
    */
   SHOP_SITE_ORIGIN?: string;
+  /**
+   * The origin of the payment frame (Plan 98), such as
+   * https://checkout.kiji.sh. It serves the frame and the buyer routes, and
+   * nothing else. Without it the engine serves no frame.
+   */
+  CHECKOUT_ORIGIN?: string;
+  /** The built script of the frame (`packages/checkout`, `build:frame`). */
+  CHECKOUT_ASSETS?: Readonly<{ fetch(request: Request): Promise<Response> }>;
+  /**
+   * Kiji's own pages, which may embed the frame of every storefront:
+   * origins with a space between them.
+   */
+  KIJI_SITE_ORIGINS?: string;
   /** Cloudflare Email Service binding and sender for buyer email. */
   NOTIFICATION_EMAIL?: CloudflareEmailBinding;
   NOTIFICATION_FROM?: string;
@@ -479,15 +503,28 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       connections: squareConnections,
       now,
     });
+    const komojuAccounts = new KomojuPaymentAccounts({
+      database: this.#database,
+      vault: new CustomerVault(customerDataRoot),
+      api: new KomojuApi(),
+      now,
+    });
     const gateways = this.paymentGateways();
+    // Each gateway claims only its own bindings: KOMOJU, Square, then Stripe,
+    // and the end of the chain refuses the rest as unavailable.
     const authority = new CommerceAuthority({
       database: this.#database,
       signer,
       ...gateways,
-      paymentGateway: new SquarePaymentGateway({
-        accounts: squareAccounts,
+      paymentGateway: new KomojuPaymentGateway({
+        accounts: komojuAccounts,
         database: this.#database,
-        fallback: gateways.paymentGateway,
+        fallback: new SquarePaymentGateway({
+          accounts: squareAccounts,
+          database: this.#database,
+          fallback: gateways.paymentGateway,
+          now,
+        }),
         now,
       }),
       inPersonCollectionGateway: new SquareTerminalGateway({
@@ -521,6 +558,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
         ? {}
         : { paymentAccounts: this.#stripeAccounts }),
       squareAccounts,
+      komojuAccounts,
       bankPayouts: new BankPayouts({
         database: this.#database,
         ...(this.#stripeAccounts === undefined
@@ -539,6 +577,9 @@ export class CommerceMerchantDO extends DurableObject<Env> {
               (event, detail) => console.warn(event, detail),
             ),
           }),
+      firstPartyOrigins: (this.#env.KIJI_SITE_ORIGINS ?? "")
+        .split(" ")
+        .filter((origin) => origin.length > 0),
       ...(this.#env.BUCKET === undefined
         ? {}
         : {
@@ -569,6 +610,13 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return jsonResponse(200, { ok: true, service: "commerce" });
     }
+    const checkoutHost =
+      env.CHECKOUT_ORIGIN !== undefined &&
+      url.host === new URL(env.CHECKOUT_ORIGIN).host;
+    const buyerPreflight =
+      request.method === "OPTIONS" && url.pathname.startsWith("/v1/public/");
+    if (checkoutHost && !isBuyerRequest(request) && !buyerPreflight)
+      return checkoutFrame(request, url, env);
     // Commerce serves no pages. An old shop link opens the shop site.
     if (
       !url.pathname.startsWith("/v1/") &&
@@ -585,11 +633,19 @@ export default {
       request.method === "POST"
     )
       return stripeWebhook(request, env);
+    if (
+      url.pathname.startsWith("/v1/providers/komoju/webhooks/") &&
+      request.method === "POST"
+    )
+      return komojuWebhook(request, env);
     const shopName = /^\/v1\/public\/shop-names\/([^/]+)$/u.exec(url.pathname);
     if (shopName !== null && request.method === "GET")
       return readShopName(env, shopName[1] ?? "");
-    // Catalog reads and guest sessions come from the storefront snapshot.
+    // Catalog reads and guest sessions come from the storefront snapshot. The
+    // merchant object decides on a request of another site (Plan 98).
     const buyerRoute = parseRoute(url.pathname, request.method);
+    if (buyerPreflight || namesASite(request, url))
+      return merchantObjectAnswer(request, url, env);
     if (
       buyerRoute?.kind === "read_buyer_catalog" ||
       buyerRoute?.kind === "search_buyer_catalog" ||
@@ -616,14 +672,84 @@ export default {
     ) {
       return jsonResponse(401, { message: "Unauthorized" });
     }
-    const merchantId = parseMerchantId(url.pathname);
-    if (merchantId === undefined)
-      return jsonResponse(404, { message: "Route not found" });
-    return env.COMMERCE_MERCHANT.getByName(
-      merchantObjectName(merchantId),
-    ).fetch(request);
+    return merchantObjectAnswer(request, url, env);
   },
 };
+
+async function merchantObjectAnswer(
+  request: Request,
+  url: URL,
+  env: Pick<Env, "COMMERCE_MERCHANT">,
+): Promise<Response> {
+  const merchantId = parseMerchantId(url.pathname);
+  return merchantId === undefined
+    ? jsonResponse(404, { message: "Route not found" })
+    : env.COMMERCE_MERCHANT.getByName(merchantObjectName(merchantId)).fetch(
+        request,
+      );
+}
+
+/**
+ * The checkout origin of the engine (Plan 98): the document of the payment
+ * frame, its script and the theme of KOMOJU's card fields. The policy of the
+ * document names the sites that may embed it, read from the merchant's object
+ * for each document, so a site that an admin removes is refused at once.
+ */
+export async function checkoutFrame(
+  request: Request,
+  url: URL,
+  env: Pick<
+    Env,
+    "COMMERCE_MERCHANT" | "COMMERCE_SERVICE_TOKEN" | "CHECKOUT_ASSETS"
+  >,
+): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD")
+    return jsonResponse(404, { message: "Route not found" });
+  const asked = checkoutOriginRequest(url);
+  switch (asked.kind) {
+    case "script":
+      return env.CHECKOUT_ASSETS === undefined
+        ? jsonResponse(404, { message: "Route not found" })
+        : env.CHECKOUT_ASSETS.fetch(request);
+    case "komoju_theme":
+      return komojuThemeStylesheet(asked.theme);
+    case "document": {
+      if (!isMerchantId(asked.merchantId))
+        return jsonResponse(404, { message: "Route not found" });
+      const read = await env.COMMERCE_MERCHANT.getByName(
+        merchantObjectName(asked.merchantId),
+      ).fetch(
+        new Request(
+          `https://commerce.internal/v1/internal/merchants/${encodeURIComponent(asked.merchantId)}/storefronts/${encodeURIComponent(asked.storefrontId)}/frame-ancestors`,
+          {
+            headers: { authorization: `Bearer ${env.COMMERCE_SERVICE_TOKEN}` },
+          },
+        ),
+      );
+      const body: unknown = read.ok ? await read.json() : undefined;
+      return isRecord(body) &&
+        Array.isArray(body.origins) &&
+        body.origins.every((origin) => typeof origin === "string")
+        ? checkoutFrameDocument(body.origins)
+        : jsonResponse(404, { message: "Route not found" });
+    }
+    case "other":
+      return jsonResponse(404, { message: "Route not found" });
+  }
+}
+
+/** A buyer request that a browser sent from a page of another host. */
+function namesASite(request: Request, url: URL): boolean {
+  if (!isBuyerRequest(request)) return false;
+  if (request.headers.has(CHECKOUT_PARENT_HEADER)) return true;
+  const origin = request.headers.get("origin");
+  if (origin === null) return false;
+  try {
+    return new URL(origin).host !== url.host;
+  } catch {
+    return true;
+  }
+}
 
 // A shop site asks which storefront a name opens. A name that no shop holds
 // answers 404, as an unknown name of any form does.
@@ -735,6 +861,48 @@ export async function stripeWebhook(
       : jsonResponse(200, { received: true });
   } catch (error) {
     console.warn("commerce.stripe_webhook_failed", errorMessage(error));
+    return jsonResponse(500, { message: "Settlement failed" });
+  }
+}
+
+// KOMOJU's webhook of one merchant's binding (Plan 98). Each merchant has its
+// own KOMOJU account and webhook secret, so the path names the merchant and
+// the binding, and the merchant's object checks the signature with that
+// binding's secret. The Worker forwards the raw body and the signature.
+export async function komojuWebhook(
+  request: Request,
+  env: Pick<Env, "COMMERCE_MERCHANT" | "COMMERCE_SERVICE_TOKEN">,
+): Promise<Response> {
+  const match = /^\/v1\/providers\/komoju\/webhooks\/([^/]+)\/([^/]+)$/u.exec(
+    new URL(request.url).pathname,
+  );
+  const merchantId = parsePathSegment(match?.[1] ?? "");
+  const bindingId = parsePathSegment(match?.[2] ?? "");
+  if (
+    merchantId === undefined ||
+    bindingId === undefined ||
+    !isMerchantId(merchantId)
+  )
+    return jsonResponse(404, { message: "Route not found" });
+  const signature = request.headers.get("x-komoju-signature");
+  try {
+    return await env.COMMERCE_MERCHANT.getByName(
+      merchantObjectName(merchantId),
+    ).fetch(
+      new Request(
+        `https://commerce.internal/v1/internal/merchants/${encodeURIComponent(merchantId)}/komoju-webhooks/${encodeURIComponent(bindingId)}`,
+        {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${env.COMMERCE_SERVICE_TOKEN}`,
+            ...(signature === null ? {} : { "x-komoju-signature": signature }),
+          },
+          body: await request.text(),
+        },
+      ),
+    );
+  } catch (error) {
+    console.warn("commerce.komoju_webhook_failed", errorMessage(error));
     return jsonResponse(500, { message: "Settlement failed" });
   }
 }

@@ -1,21 +1,21 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readIntegrationAccountIdField,
   readStringField,
   readOrganisationIdField,
   type FieldError,
-} from "@purin-labs/contracts/boundary";
+} from "@kiji-kinetics/contracts/boundary";
 import {
   compileAndStoreCueSnapshot,
   writeTierOneShopifySubscription,
-} from "@purin-labs/agent/cues/engine";
+} from "@kiji-kinetics/agent/cues/engine";
 import {
   requireConnectionCredentialAuthority,
   resolveActiveProviderAccountContext,
   upsertProviderWebhook,
-} from "@purin-labs/connections/data/integration-account";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
   jsonResponse,
@@ -23,14 +23,14 @@ import {
   notFound,
   readJsonObject,
   type JsonObject,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   newRequestId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   traceLog,
   traceWarn,
-} from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/observability";
 import { registerShopifyWebhooks } from "./connector/webhook-registration";
 import type {
   ShopifyWebhookRegistration,
@@ -48,20 +48,20 @@ import {
   triggerShopifyDevelopmentOrder,
   type ShopifyDevelopmentOrderTriggerError,
 } from "./acceptance";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { assertNever } from "@purin-labs/std";
-import { createActiveAdminIntegration } from "@purin-labs/area-integrations-contract/server/admin-integration";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { assertNever } from "@kiji-kinetics/std";
+import { createActiveAdminIntegration } from "@kiji-kinetics/area-integrations-contract/server/admin-integration";
 import {
   fieldErrorResponse,
   isAuthorizedOrganisationAdminRequest,
   jsonBodyErrorResponse,
   parsePublicServiceUrl,
   readCueChannelRequest,
-} from "@purin-labs/control/worker/gateway/request-helpers";
+} from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleConfigureShopifyCredential(
   request: Request,

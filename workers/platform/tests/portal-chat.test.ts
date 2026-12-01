@@ -1,43 +1,43 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import {
   resolveUser,
   upsertUser,
   issueControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { kitchenObservation } from "./kitchen-observation-fixture";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { parseOrganisationPlacementCells } from "@purin-labs/tenancy/placement";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { parseOrganisationPlacementCells } from "@kiji-kinetics/tenancy/placement";
 import { requireConversationId } from "./test-ids";
 import { defaultProjectSql } from "./fixtures/default-project";
 vi.mock(
-  "@purin-labs/conversation/chat/forks",
+  "@kiji-kinetics/conversation/chat/forks",
   async function forkModule(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/conversation/chat/forks")
+        typeof import("@kiji-kinetics/conversation/chat/forks")
       >()),
       bindCompletedChatHistory: async function bindMockHistory(
         _env: unknown,
         _scope: unknown,
-        conversation: import("@purin-labs/conversation/chat/conversation").Conversation,
+        conversation: import("@kiji-kinetics/conversation/chat/conversation").Conversation,
       ) {
         return conversation;
       },
     };
   },
 );
-import { timelineVisibleMessages } from "@purin-labs/conversation/chat/conversation";
-import { chatActionFlowSink } from "@purin-labs/surface-portal/server/chat/turn/timeline";
-import { resumeConversationExecution } from "@purin-labs/surface-portal/server/chat/application";
+import { timelineVisibleMessages } from "@kiji-kinetics/conversation/chat/conversation";
+import { chatActionFlowSink } from "@kiji-kinetics/surface-portal/server/chat/turn/timeline";
+import { resumeConversationExecution } from "@kiji-kinetics/surface-portal/server/chat/application";
 import {
   createCustomConnectorDraft,
   prepareCustomConnectorDraftDocument,
-} from "@purin-labs/area-integrations/server/custom-connectors/revisions";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/revisions";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { URL as NodeUrl } from "node:url";
@@ -49,18 +49,18 @@ import {
   InformationFlowContext,
   evaluateFlowLabelSink,
   organisationAuthzFromPolicy,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import { projectEmailOperationalProposal } from "@purin-labs/area-inbox/server/data/email-operational";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { projectEmailOperationalProposal } from "@kiji-kinetics/area-inbox/server/data/email-operational";
 import {
   bakeryEffectDeliveryTarget,
   createBakerySurfaceAttachment,
   createBakerySurfaceEffect,
   createBakerySurfaceReceipt,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 
 const mocks = vi.hoisted(function chatMocks() {
   return {
@@ -88,11 +88,11 @@ const mocks = vi.hoisted(function chatMocks() {
   };
 });
 vi.mock(
-  "@purin-labs/authority/policy-snapshot",
+  "@kiji-kinetics/authority/policy-snapshot",
   async function policyModule(importOriginal) {
     const original =
       await importOriginal<
-        typeof import("@purin-labs/authority/policy-snapshot")
+        typeof import("@kiji-kinetics/authority/policy-snapshot")
       >();
     // The current organisation policy, with no capability rules.
     return {
@@ -105,11 +105,11 @@ vi.mock(
   },
 );
 vi.mock(
-  "@purin-labs/agent/models/route",
+  "@kiji-kinetics/agent/models/route",
   async function modelModule(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/agent/models/route")
+        typeof import("@kiji-kinetics/agent/models/route")
       >()),
       resolveOrganisationModelRoute: mocks.model,
       resolveOrganisationModelRouteAtScope: mocks.model,
@@ -117,11 +117,11 @@ vi.mock(
   },
 );
 vi.mock(
-  "@purin-labs/tenancy/data/control-plane",
+  "@kiji-kinetics/tenancy/data/control-plane",
   async function membershipModule(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/tenancy/data/control-plane")
+        typeof import("@kiji-kinetics/tenancy/data/control-plane")
       >()),
       readActiveOrganisationMembershipRevision: mocks.membership,
       resolveControlSessionById: async function resolveSession() {
@@ -134,18 +134,18 @@ vi.mock(
   },
 );
 vi.mock(
-  "@purin-labs/conversation/actors/case-direct-processing",
+  "@kiji-kinetics/conversation/actors/case-direct-processing",
   async function runtimeModule(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/conversation/actors/case-direct-processing")
+        typeof import("@kiji-kinetics/conversation/actors/case-direct-processing")
       >()),
       processConversationCaseCommand: mocks.generate,
     };
   },
 );
 vi.mock(
-  "@purin-labs/actor-runtime/actors/actor-router",
+  "@kiji-kinetics/actor-runtime/actors/actor-router",
   function actorRouterModule() {
     return {
       resolveActiveSessionActor: async function resolveSession() {
@@ -179,39 +179,39 @@ vi.mock(
   },
 );
 vi.mock(
-  "@purin-labs/area-integrations/server/custom-connectors/authoring",
+  "@kiji-kinetics/area-integrations/server/custom-connectors/authoring",
   async function authoringModule(importOriginal) {
     return {
       ...(await importOriginal<
-        typeof import("@purin-labs/area-integrations/server/custom-connectors/authoring")
+        typeof import("@kiji-kinetics/area-integrations/server/custom-connectors/authoring")
       >()),
       readConnectorDocumentation: mocks.documentation,
     };
   },
 );
 
-import { handlePortalChat as nativeAdmitPortalChat } from "@purin-labs/surface-portal/server/control/routes/chat";
-import { handlePortalChatConversation as nativeHandlePortalChatConversation } from "@purin-labs/surface-portal/server/control/routes/chat/conversation";
-import { handlePortalChatCancel as nativeHandlePortalChatCancel } from "@purin-labs/surface-portal/server/control/routes/chat/cancel";
-import type { ConversationExecution } from "@purin-labs/conversation/chat/execution";
+import { handlePortalChat as nativeAdmitPortalChat } from "@kiji-kinetics/surface-portal/server/control/routes/chat";
+import { handlePortalChatConversation as nativeHandlePortalChatConversation } from "@kiji-kinetics/surface-portal/server/control/routes/chat/conversation";
+import { handlePortalChatCancel as nativeHandlePortalChatCancel } from "@kiji-kinetics/surface-portal/server/control/routes/chat/cancel";
+import type { ConversationExecution } from "@kiji-kinetics/conversation/chat/execution";
 import {
   conversationTimeline,
   parseConversation,
   parseChatCommand,
   parseChatModelAction,
-} from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/conversation/chat/conversation";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   advanceConversationRead,
   listConversationDirectory,
   readConversation,
   saveConversation,
   updateConversationDraft,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
 const organisation = parseOrganisationId("organisation_chat_test");

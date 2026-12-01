@@ -1,10 +1,10 @@
 import React from "react";
 import { toast } from "sonner";
 
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
-import { RecoverableError } from "@purin-labs/ui/page-components";
-import { ViewSwitch } from "@purin-labs/ui/index";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { RecoverableError } from "@kiji-kinetics/ui/page-components";
+import { ViewSwitch } from "@kiji-kinetics/ui/index";
 import {
   needsOperator,
   payoutGuidance,
@@ -12,11 +12,11 @@ import {
   readUnresolvedPayouts,
   supplierPayoutAuditPath,
 } from "./api";
-import type { PayoutMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/payouts/transport";
+import type { PayoutMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/payouts/transport";
 import type {
   PayoutAuditEvent,
   SupplierPayout,
-} from "@purin-labs/control-api/portal/payouts";
+} from "@kiji-kinetics/control-api/portal/payouts";
 import {
   PayoutReadPermission,
   type PayoutReadAccess,

@@ -3,23 +3,23 @@
 // grant matches a commerce command. The grant model of the foundation holds
 // the grants (authorization/access-grants/compiler.ts); commerce owns what a
 // commerce grant permits.
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceAuthorityContext,
   CommerceAuthorityScope,
   CommerceEntityAuthority,
   CommerceMutationTarget,
-} from "@purin-labs/commerce-contracts";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   hasValidMembershipRevision,
   selectedGrantError,
   type EffectiveGrantCompileError,
-} from "@purin-labs/authority/authorization/access-grants/compiler";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/authorization/access-grants/compiler";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 export type CompileCommerceReadAuthoritiesInput = Readonly<{
   readonly organisationId: OrganisationId;

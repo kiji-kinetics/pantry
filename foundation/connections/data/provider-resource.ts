@@ -1,21 +1,21 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { IntegrationAccountId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { hashOpaqueSecret } from "@purin-labs/tenancy/data/control-plane";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { IntegrationAccountId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { hashOpaqueSecret } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   prepareControlMutationReceipt,
   prepareOnboardingAuditEvent,
   type ControlMutationBoundary,
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import type { ConnectionProvider } from "./provider-attempt";
-import type { Variant } from "@purin-labs/type-utils";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
-import { isPositiveInteger } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import { isPositiveInteger } from "@kiji-kinetics/std";
 import {
   prepareProjectionRevisionBump,
-} from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export type DiscoveredProviderResource = {
   readonly canonicalResourceId: string;

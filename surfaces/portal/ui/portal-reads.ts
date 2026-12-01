@@ -1,4 +1,4 @@
-import { parseControlMembershipAvailability } from "@purin-labs/control-api";
+import { parseControlMembershipAvailability } from "@kiji-kinetics/control-api";
 import {
   controlRead,
   offerControlRead,
@@ -8,39 +8,39 @@ import {
   controlReadIfChanged,
   controlSignal,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import type {
   OnboardingNextAction,
   OnboardingStepProjection,
   OrganisationOnboardingLifecycle,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   initialFileAccessPath,
   workspacePagePath,
-} from "@purin-labs/ui/route";
-import { logoPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/ui/route";
+import { logoPath } from "@kiji-kinetics/control/portal/control-paths";
 import type {
   OrganisationChoice,
   WorkspaceChoice,
 } from "./shell";
-import type { OrganisationListItem } from "@purin-labs/area-organisation-contract/ui/pages/organisations";
-import type { SlackRoutingConnection, IntegrationAccount, ProviderResource, ReadinessAssessment, SetupSelection, SupportDiagnostics, OrganisationInvitation, OrganisationMember } from "@purin-labs/control-api/portal/settings";
-import type { SlackWorkspaceCatalog } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import type { OrganisationListItem } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
+import type { SlackRoutingConnection, IntegrationAccount, ProviderResource, ReadinessAssessment, SetupSelection, SupportDiagnostics, OrganisationInvitation, OrganisationMember } from "@kiji-kinetics/control-api/portal/settings";
+import type { SlackWorkspaceCatalog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import {
   commerceSystemPath,
   organisationRecordPath,
-} from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-paths";
 import { rememberOrganisationId } from "./early-reads";
 import {
   offerPriceAllowanceTransport,
   type OfferPriceAllowanceInteraction,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/price-allowance-transport";
-import { isRecord } from "@purin-labs/std";
-import { parseMemberships, parseOrganisationInvitation, parseOrganisationMember, parseReadiness, parseUser } from "@purin-labs/control-api/portal/portal-projection";
-import { readApiError } from "@purin-labs/control-api/portal/api-error";
-import type { CommerceSystemView, Membership, OperatorOrganisationCase, OrganisationSnapshot, OrganisationWorkspace } from "@purin-labs/control-api/portal/portal-types";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/price-allowance-transport";
+import { isRecord } from "@kiji-kinetics/std";
+import { parseMemberships, parseOrganisationInvitation, parseOrganisationMember, parseReadiness, parseUser } from "@kiji-kinetics/control-api/portal/portal-projection";
+import { readApiError } from "@kiji-kinetics/control-api/portal/api-error";
+import type { CommerceSystemView, Membership, OperatorOrganisationCase, OrganisationSnapshot, OrganisationWorkspace } from "@kiji-kinetics/control-api/portal/portal-types";
 import type { PortalOrganisation, PortalState, Provider, SessionSnapshot } from "./portal-types";
-import { parseCommerceSystemIdentity, parseCommerceSystemResponse, parseOperatorOrganisationCase, parseOrganisationSnapshot, parseProviderResourcePage, parseSlackRoutingConnection, parseSupportDiagnostics, parseSupportRole } from "@purin-labs/control-api/portal/portal-reads";
+import { parseCommerceSystemIdentity, parseCommerceSystemResponse, parseOperatorOrganisationCase, parseOrganisationSnapshot, parseProviderResourcePage, parseSlackRoutingConnection, parseSupportDiagnostics, parseSupportRole } from "@kiji-kinetics/control-api/portal/portal-reads";
 
 type ProviderStartResult = {
   readonly authorizationUrl: string;

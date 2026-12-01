@@ -1,10 +1,10 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "../fixtures/organisation-placement";
 import { requireOrganisationBootstrap } from "../organisation-execution-fixture";
 import { DatabaseSync } from "node:sqlite";
 
-import { upsertUser } from "@purin-labs/tenancy/data/control-plane";
-import type { User } from "@purin-labs/tenancy/data/control-plane";
+import { upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { User } from "@kiji-kinetics/tenancy/data/control-plane";
 import { organisationBootstrapMutation } from "../control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "../fixtures/organisation-placement";
 import { d1Database } from "../sqlite-d1";

@@ -1,6 +1,6 @@
 # KIT-01 — Orchestration views
 
-The Simulator page of Purin Pantry lets an operator play a bakery shift
+The Simulator page of Kiji Pantry lets an operator play a bakery shift
 before it starts. The page shows one simulated run in three synchronized views: the
 workflow canvas, the resource timeline and the Three.js bakery. The three views share
 one run, one selection and one playback cursor. The run comes from a deterministic
@@ -27,12 +27,28 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
 | `production` | "Financier batches with robot" | Financier batches with gated cold-tray operations on one or two FR10 cells         |
 | `rehearsal`  | "Robot tray rehearsal"         | Named trays (A to P) with native operations on the shared cell                     |
 
+- On a wide screen the Simulator is a canvas page (`canvas-chrome.tsx`): the Portal
+  draws no sidebar and no top bar, so the scene has the full window. A menu at the
+  top left has the way home and the workspace search; the console's tools (search,
+  appearance, Ask and the account) are at the top right. On a narrow screen the
+  Portal draws its own bar.
+- In the top bar of the shift, the name of the shift and the arrow beside it are the
+  workflow picker: they open the Workflow panel. The arrow is the button, and its
+  name for a screen reader is "Workflow". The top bar of a production has the same
+  picker.
+- A drink or bake row of the Workflow catalog shows the photo of the shop product
+  that it makes, found by words of the product's name; a row with no such product
+  shows its icon.
+- A production shows its times as a clock of the time since the run started
+  ("12:05", "1:10:49"), not as raw seconds. The saved runs show each run by its
+  name, not by its id.
 - The Workflow panel opens on the catalog (`workflow-catalog.tsx`): one row of
-  filters with counts ("All", "Tier 1", "Tier 2", "Tier 3"), then a group for each
-  tier under its full name ("Tier 1 · Actions", "Tier 2 · Recipe tasks", "Tier 3 ·
-  Loops and shifts"): a framed list with a row for each workflow, its name and one
-  fact. "All" shows the three groups; a tier filter shows that tier's group. A tier 3
-  row also has a tag (Loop, Shift or Saved), because the tier holds more than one
+  filters with counts ("All", "Drinks", "Bakes", "Robots", "Shifts"), then a
+  group for each kind under its name: a framed list with a row for each workflow.
+  A row has a picture, the name, one line that says what the workflow does, and at
+  its end the main equipment. "All" shows every group; a filter shows the group of
+  its kind. A row of "Shifts" has a tag in place of the equipment (Loop, Shift or
+  Saved), because the group holds more than one
   kind. The floor plan's panel and the production workspace share the catalog. A row
   opens its view. The production
   workspace's top bar shows the name of the view that its panel shows (a recipe form,
@@ -70,6 +86,15 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
 - If the scene does not load, the page says "3D unavailable" and the workflow, the
   timeline and the inspector stay usable. The scene follows `prefers-reduced-motion`.
   The camera has an angled view, a top view and a recenter control.
+- Each station, batch and worker has a one-line label above it (`scene-labels.ts`). Every
+  label is an ink chip: black on the light theme and white on the dark theme. A click on
+  a label selects its object without opening the Details panel. The selected label gets
+  a ring in the selection colour and grows in about 220 ms to show its details: a station shows
+  what it holds and its queue, a batch shows its step, its sub-step, its size and its due
+  time, and a worker shows its task or "Free". The labels of related objects, such as
+  the station of the selected batch, get a thinner ring in the selection colour. The selection
+  colour is the theme accent (`--spatial-selected`) in the labels, the floor plan and
+  the 3D outline. The label mode **All** opens every label.
 - The shift workspace opens one dock at a time: `workflow`, `inputs`, `inspector`,
   `timeline`, `scenarios`, `comparison` or `floorPlan`. Below 760 px a dock is a bottom
   sheet. The production workspace has the panels `workflow`, `author`, `details` and

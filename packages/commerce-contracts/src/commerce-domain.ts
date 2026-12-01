@@ -54,7 +54,7 @@ import type { RefundAllocation } from "./records/after-sale.ts";
 import type { RefundAttempt as GeneratedRefundAttempt } from "./records/after-sale.ts";
 import type { RefundAttemptLifecycle as GeneratedRefundAttemptLifecycle } from "./records/after-sale.ts";
 import type { RefundReason as GeneratedRefundReason } from "./records/after-sale.ts";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 export type { BuyerContactPolicy };
 export type ProtectedBuyerContact = StrictUnion<GeneratedProtectedBuyerContact>;

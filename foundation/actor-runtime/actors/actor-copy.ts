@@ -2,7 +2,7 @@ import {
   selectOrganisationPlacementDatabase,
   type OrganisationPlacementBindings,
   type OrganisationExecutionScopeError,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   activateActorRegistryEntry,
   quarantineActorRegistryEntry,
@@ -18,14 +18,14 @@ import {
   actorPlacementDirectoryAdmits,
   type ActorPlacementAdmission,
 } from "./actor-placement-admission";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   actorStubForRegistryEntry,
   type ActorNamespaces,
 } from "./actor-router";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceLog } from "@purin-labs/kernel/observability";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 
 export type ActorCopyError =
   | OrganisationExecutionScopeError

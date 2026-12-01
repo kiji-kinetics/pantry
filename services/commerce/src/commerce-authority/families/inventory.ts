@@ -8,7 +8,7 @@ import type {
   CommerceInventoryLotV1,
   CommerceInventoryMovementV1,
   CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { inventoryItemWithId } from "../inventory-items.ts";
 import { IntegrationFamily } from "./integrations.ts";
 

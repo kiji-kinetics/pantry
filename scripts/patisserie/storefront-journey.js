@@ -1,5 +1,5 @@
 async (opener) => {
-  // The pâtisserie site (shop.purin.io) against a local Commerce.
+  // The pâtisserie site (shop.kiji.sh) against a local Commerce.
   //
   // A buyer opens the menu that the setup script published: eight financiers,
   // the hotcake financier, five pies, three pastries and seven drinks, with
@@ -9,12 +9,17 @@ async (opener) => {
   // Japanese, and asks for a quote. The latte is made to order: Commerce
   // can quote it only from its recipe's stocked ingredients. Commerce
   // prices the order with 8% tax inside the listed prices. The shop has no
-  // payment account yet, so Commerce refuses the payment, and the buyer reads
-  // under the pay button that no order was placed. On a phone the page has no sideways scroll, and on a
+  // payment account yet, so Commerce offers no payment method, and the buyer
+  // reads under the pay button that no order was placed. On a phone the page has no sideways scroll, and on a
   // 320px phone every item name stays on the screen.
+  //
+  // The same shop's QR order page shows its published menu with the sections
+  // of the menu. A phone buyer adds two items, changes the order in the
+  // drawer and gets a quote at the prices of the menu.
   //
   // Run: python3 scripts/patisserie/run-storefront-journey.py
   const SITE = JOURNEY_SITE;
+  const ORDER_PAGE = JOURNEY_ORDER_PAGE;
   const ARTIFACTS = JOURNEY_ARTIFACTS;
   const page = await opener.context().newPage();
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -293,18 +298,11 @@ async (opener) => {
     await capture("04-quote");
 
     // 5b. The shop has no payment account, as shop.purin.io had none on 25
-    // November 2026: Commerce refuses the payment session. The buyer reads
-    // why, under the button, and that no order was placed.
-    // The local site runs on http, and Commerce takes only an https return
-    // address; the request keeps every other field.
-    await page.route("**/payment-sessions", async (route) => {
-      const body = JSON.parse(route.request().postData() ?? "{}");
-      await route.continue({
-        postData: JSON.stringify({
-          ...body,
-          returnUrl: "https://shop.purin.io/",
-        }),
-      });
+    // November 2026: Commerce offers no payment method. The buyer reads why,
+    // under the button, and that no order was placed. No payment starts.
+    let paymentSessions = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/payment-sessions")) paymentSessions += 1;
     });
     await page.getByRole("button", { name: /Pay securely/u }).click();
     const refusal = page.getByRole("alert");
@@ -331,15 +329,10 @@ async (opener) => {
       }),
     );
     check(
-      "Commerce refused the payment binding",
-      failedResponses.some(
-        (line) =>
-          line.includes("/payment-sessions") &&
-          line.includes("buyerCheckout.paymentBinding"),
-      ),
-      [...failedResponses],
+      "no payment starts, and no payment frame opens",
+      paymentSessions === 0 && (await page.locator("iframe").count()) === 0,
+      { paymentSessions },
     );
-    failedResponses.length = 0;
     // The review card fades in again after the refusal; a looping motion
     // never ends and a replaced one is cancelled, so neither is waited for.
     await page.evaluate(() =>
@@ -408,6 +401,154 @@ async (opener) => {
     );
     check("every item name fits a 320px screen", cutOff.length === 0, cutOff);
     await captureSection(phone, "#patisserie-pies", "07-pies-320");
+
+    // 8. The QR order page of the same shop, on a phone with no open checkout.
+    const order = await opener.context().newPage();
+    await order.setViewportSize({ width: 375, height: 812 });
+    await order.goto(ORDER_PAGE);
+    await order.evaluate(() => localStorage.clear());
+    await order.reload();
+    await order
+      .locator(".order-menu-item:not(.skeleton *)")
+      .first()
+      .waitFor({ timeout: 20_000 });
+    const sectionNames = await order
+      .locator(".order-menu-heading h2")
+      .allTextContents();
+    check(
+      "the order page shows the published sections with every item",
+      sectionNames.join("|") ===
+        "Financiers|Hotcake financier|Pies|Pastries|Drinks" &&
+        (await order.locator(".order-menu-item").count()) === 24,
+      sectionNames,
+    );
+    check(
+      "the order page claims no allergen list, because a listing has none",
+      !(await order.locator(".site-footer").innerText()).includes(
+        "Allergens listed",
+      ),
+    );
+    const orderBar = order.locator(".mobile-checkout-bar");
+    check("an empty order shows no order bar", (await orderBar.count()) === 0);
+    await order.getByRole("button", { name: "Add one Matcha latte" }).click();
+    await order
+      .getByRole("button", { name: "Add one Steak and pepper pie" })
+      .click();
+    check(
+      "the bar at the bottom shows the order and its total",
+      /2\s*View order\s*¥2,280/u.test(await orderBar.innerText()),
+      await orderBar.innerText(),
+    );
+    await order.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    await order
+      .locator(".patisserie-sections a[aria-current]", { hasText: "Drinks" })
+      .waitFor();
+    const currentLink = await order
+      .locator(".patisserie-sections a[aria-current]")
+      .boundingBox();
+    check(
+      "the bar keeps the section that the buyer reads on the screen",
+      currentLink !== null &&
+        currentLink.x >= 0 &&
+        currentLink.x + currentLink.width <= 375,
+      currentLink,
+    );
+    await order.screenshot({ path: `${ARTIFACTS}/08-order-page-phone.png` });
+    captures.push("08-order-page-phone.png");
+    await orderBar.click();
+    const orderDrawer = order.getByRole("dialog", { name: "Cart" });
+    await orderDrawer.getByRole("heading", { name: "2 items" }).waitFor();
+    await orderDrawer
+      .getByRole("button", { name: "Add one Matcha latte" })
+      .click();
+    await orderDrawer.getByRole("heading", { name: "3 items" }).waitFor();
+    await order.waitForFunction(
+      () =>
+        getComputedStyle(document.querySelector(".patisserie-drawer-panel"))
+          .transform === "none",
+    );
+    await order.screenshot({ path: `${ARTIFACTS}/09-order-drawer-phone.png` });
+    captures.push("09-order-drawer-phone.png");
+    await orderDrawer
+      .getByPlaceholder("name@example.com")
+      .fill("buyer@example.com");
+    await orderDrawer
+      .getByRole("button", { name: "Checkout", exact: true })
+      .click();
+    await order
+      .getByText("Ready to send", { exact: false })
+      .waitFor({ timeout: 20_000 });
+    const orderReview = await order.locator("main").innerText();
+    check(
+      "the order page gets a quote at the menu's prices",
+      /Total\s+¥2,960/u.test(orderReview),
+      orderReview.slice(0, 600),
+    );
+
+    // 9. On a 320px phone nothing is cut off, and the language menu does not
+    // cover the shop's name.
+    const small = await opener.context().newPage();
+    await small.setViewportSize({ width: 320, height: 700 });
+    await small.goto(ORDER_PAGE);
+    await small.locator(".order-menu-item:not(.skeleton *)").first().waitFor();
+    const fit = await small.evaluate(() => {
+      const name = document.createRange();
+      name.selectNodeContents(document.querySelector(".order-menu h1"));
+      const menu = document
+        .querySelector(".language-select")
+        .getBoundingClientRect();
+      return {
+        scroll: document.documentElement.scrollWidth,
+        cutOff: [...document.querySelectorAll(".order-menu :is(h1, h2, h3, p)")]
+          .filter(
+            (node) => node.getBoundingClientRect().right > window.innerWidth,
+          )
+          .map((node) => node.textContent),
+        covered: [...name.getClientRects()].some(
+          (line) =>
+            line.right > menu.left &&
+            line.left < menu.right &&
+            line.bottom > menu.top &&
+            line.top < menu.bottom,
+        ),
+      };
+    });
+    check(
+      "the order page fits a 320px phone",
+      fit.scroll <= 320 && fit.cutOff.length === 0 && !fit.covered,
+      fit,
+    );
+    await small.screenshot({ path: `${ARTIFACTS}/10-order-page-320.png` });
+    captures.push("10-order-page-320.png");
+
+    // 10. A wide screen has the order button in the section bar, and a section
+    // with one item uses the full width.
+    await small.setViewportSize({ width: 1280, height: 900 });
+    const wide = await small.evaluate(() => {
+      const grid = document.querySelector(".order-menu-section");
+      const band = document.querySelector(".order-menu-feature");
+      return {
+        band: band.getBoundingClientRect().width,
+        grid: grid.getBoundingClientRect().width,
+        button: document
+          .querySelector(".patisserie-sections-cart")
+          .getBoundingClientRect().width,
+        shadow: getComputedStyle(
+          document.querySelector(".patisserie-drawer-panel"),
+        ).boxShadow,
+      };
+    });
+    check(
+      "a wide screen shows the order button, the band and no drawer shadow",
+      wide.button > 0 &&
+        Math.abs(wide.band - wide.grid) < 1 &&
+        wide.shadow === "none",
+      wide,
+    );
+    await small.screenshot({ path: `${ARTIFACTS}/11-order-page-desktop.png` });
+    captures.push("11-order-page-desktop.png");
 
     return { result: "passed", checks, captures };
   }

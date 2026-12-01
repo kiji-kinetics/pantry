@@ -1,4 +1,4 @@
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 import { parseCaseId, type CaseId } from "./ids";
 
 // The Case one stable identity always resolves to, and the digest its session

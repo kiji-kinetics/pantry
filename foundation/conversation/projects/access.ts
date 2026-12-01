@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   projectRoleAllows,
   isUserId,
@@ -8,9 +8,9 @@ import {
   type ProjectAccess,
   type ProjectPermission,
   type ProjectRole,
-} from "@purin-labs/control-api";
-import type { ProjectId, UserId } from "@purin-labs/control-api";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/control-api";
+import type { ProjectId, UserId } from "@kiji-kinetics/control-api";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 export type ProjectAccessScope = Readonly<{
   organisationId: OrganisationId;
@@ -131,7 +131,7 @@ export async function listProjectCandidates(
   db: OrganisationDatabase,
   scope: ProjectAccessScope,
   projectId: ProjectId,
-): Promise<readonly import("@purin-labs/control-api").ProjectCandidate[]> {
+): Promise<readonly import("@kiji-kinetics/control-api").ProjectCandidate[]> {
   const authorized = await authorizeProject(
     db,
     scope,
@@ -151,7 +151,8 @@ export async function listProjectCandidates(
     )
     .bind(scope.organisationId, scope.userId, projectId)
     .all<{ user_id: unknown; display_name: unknown }>();
-  const candidates: import("@purin-labs/control-api").ProjectCandidate[] = [];
+  const candidates: import("@kiji-kinetics/control-api").ProjectCandidate[] =
+    [];
   for (const row of rows.results) {
     if (!isUserId(row.user_id) || typeof row.display_name !== "string")
       throw new Error("project_candidate_invalid");

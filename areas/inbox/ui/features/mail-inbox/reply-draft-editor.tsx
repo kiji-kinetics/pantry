@@ -1,12 +1,12 @@
 import React from "react";
-import type { CollaborationAgentActivity } from "@purin-labs/collaboration";
-import { assertNever } from "@purin-labs/std";
-import { BODY_LIMIT } from "@purin-labs/mail-reply-crdt";
-import { AgentCursors } from "@purin-labs/collaboration/portal/agent-cursors";
+import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
+import { assertNever } from "@kiji-kinetics/std";
+import { BODY_LIMIT } from "@kiji-kinetics/mail-reply-crdt";
+import { AgentCursors } from "@kiji-kinetics/collaboration/portal/agent-cursors";
 import {
   DraftParticipants,
   DraftPresenceOverlay,
-} from "@purin-labs/collaboration/portal/draft-presence";
+} from "@kiji-kinetics/collaboration/portal/draft-presence";
 import { ReplyDraftClient, type ReplyDraftView } from "./reply-draft-client";
 
 type Props = Readonly<{

@@ -1,7 +1,7 @@
 import {
   applyPreferenceEdit,
   defaultPreferenceDocument,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 const SETUP_NAME = "Cafe browser lab";
 
@@ -29,9 +29,9 @@ export async function runAccountSetupJourney(page, options) {
   await page.evaluate(setFixtureCsrf);
   await page.getByText("No organisations yet", { exact: true }).waitFor();
   await page
-    .getByRole("button", { name: "Set up Purin Pantry", exact: true })
+    .getByRole("button", { name: "Set up Kiji Pantry", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Set up Purin Pantry" });
+  const dialog = page.getByRole("dialog", { name: "Set up Kiji Pantry" });
   await dialog
     .getByRole("heading", { name: "Name your organisation", exact: true })
     .waitFor();
@@ -42,9 +42,7 @@ export async function runAccountSetupJourney(page, options) {
   await dialog
     .getByRole("button", { name: "Create organisation", exact: true })
     .click();
-  await dialog
-    .getByText("Enter a name for the organisation.", { exact: true })
-    .waitFor();
+  await dialog.getByText(/^Enter a name of \d+ to \d+ characters/u).waitFor();
   assertEqual(fixture.posts, 0, "An empty name sends no request");
   await dialog.getByLabel("Organisation name").fill(SETUP_NAME);
   await page.screenshot({ path: `${options.artifactDir}/setup-name.png` });
@@ -194,7 +192,7 @@ export async function runAccountSetupJourney(page, options) {
 
 async function waitForDone(dialog, name) {
   await dialog
-    .getByRole("heading", { name: "Purin Pantry is ready", exact: true })
+    .getByRole("heading", { name: "Kiji Pantry is ready", exact: true })
     .waitFor();
   await dialog
     .getByText(`${name} is in your organisation list.`, { exact: false })
@@ -214,9 +212,9 @@ async function verifyUnlistedOrganisation(page, fixture, storageKey, options) {
     .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
     .waitFor();
   await page
-    .getByRole("button", { name: "Set up Purin Pantry", exact: true })
+    .getByRole("button", { name: "Set up Kiji Pantry", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Set up Purin Pantry" });
+  const dialog = page.getByRole("dialog", { name: "Set up Kiji Pantry" });
   await dialog.getByLabel("Organisation name").fill("Riverside cafe");
   await dialog
     .getByRole("button", { name: "Create organisation", exact: true })
@@ -293,14 +291,14 @@ async function verifyCreateRefusals(page, fixture, storageKey, options) {
   await page
     .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
     .waitFor();
-  const dialog = page.getByRole("dialog", { name: "Set up Purin Pantry" });
+  const dialog = page.getByRole("dialog", { name: "Set up Kiji Pantry" });
   const footer = dialog.locator(".agent-modal-footer");
   const made = fixture.made;
   const outcomes = [];
   for (const refusal of CREATE_REFUSALS) {
     fixture.refusal = refusal;
     await page
-      .getByRole("button", { name: "Set up Purin Pantry", exact: true })
+      .getByRole("button", { name: "Set up Kiji Pantry", exact: true })
       .click();
     await dialog.getByLabel("Organisation name").fill("Sixth shop");
     await dialog
@@ -395,7 +393,7 @@ async function verifyInvitationPage(page, options) {
     answerInvitation.bind(null, invitation),
   );
   const heading = page.getByRole("heading", {
-    name: "Purin Pantry invitation",
+    name: "Kiji Pantry invitation",
     exact: true,
   });
   const accept = page.getByRole("button", {
@@ -968,8 +966,7 @@ async function readFixtureSession() {
 }
 
 function setFixtureCsrf() {
-  document.cookie =
-    "pantry_csrf=browser_setup_fixture; path=/; SameSite=Lax";
+  document.cookie = "pantry_csrf=browser_setup_fixture; path=/; SameSite=Lax";
 }
 
 function readSavedSetup(key) {

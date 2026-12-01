@@ -1,6 +1,6 @@
 # FND-05 — Messages, attachments and context
 
-A message of a person reaches a Sous Chef agent of Purin Pantry as one ordered, typed
+A message of a person reaches a Sous Chef agent of Kiji Pantry as one ordered, typed
 `UserMessage`: text parts, link parts and stored files. Slack and the Portal chat make
 the same contract. Pantry stores each file in R2 under its SHA-256, identifies it from
 its bytes and prepares it before the model starts. Pantry never fetches a link at
@@ -505,7 +505,7 @@ The agent loads more context with its tools, when the task needs it.
   [Plan 34](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-34-drive-dropbox-file-context.md),
   [Plan 35](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-35-access-and-data-flow-controls.md) and
   [Plan 36](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-36-async-control-primitives.md).
-  Its journey on real Slack is `pnpm --filter @purin-labs/platform canary:plan37`
+  Its journey on real Slack is `pnpm --filter @kiji-kinetics/platform canary:plan37`
   (`workers/platform/scripts/plan37-attachment-canary.ts`).
 - [Plan 42G](../../history/plan-42G-automatic-context-loading.md), with its
   [implementation evidence](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42G-automatic-context-2026-10-01.md)

@@ -10,6 +10,11 @@ export function formatAbsoluteTime(value: number): string {
   });
 }
 
+/** A date with the month as a word: "Oct 10, 2026", not "10/10/2026". */
+function formatMediumDate(value: number): string {
+  return new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
 export function formatLifecycle(value: string): string {
   const labels: Readonly<Record<string, string>> = {
     draft: "Draft",
@@ -61,6 +66,30 @@ export function formatMoneyMinor(
 }
 
 /**
+ * A minor-unit amount in a few characters, for a chart: "¥61K", "$1.2K".
+ */
+export function formatMoneyMinorCompact(
+  amountMinor: number,
+  currency: string,
+): string {
+  try {
+    const digits =
+      new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency,
+      }).resolvedOptions().maximumFractionDigits ?? 2;
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(amountMinor / 10 ** digits);
+  } catch {
+    return formatMoneyMinor(amountMinor, currency);
+  }
+}
+
+/**
  * A minor-unit amount in English, whatever the viewer's locale: the menu
  * boards, the menu price card and the refund card show money so.
  */
@@ -97,7 +126,7 @@ export function formatRelativeTime(
   if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
-  return `on ${new Date(at).toLocaleDateString()}`;
+  return `on ${formatMediumDate(at)}`;
 }
 
 /**
@@ -128,5 +157,5 @@ export function formatFutureRelativeTime(
   if (hours < 24) return `in ${hours} hour${hours === 1 ? "" : "s"}`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `in ${days} day${days === 1 ? "" : "s"}`;
-  return `on ${new Date(at).toLocaleDateString()}`;
+  return `on ${formatMediumDate(at)}`;
 }

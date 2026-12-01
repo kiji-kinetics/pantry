@@ -1,5 +1,5 @@
 {
-  "about": "Refactor 17, Stage B, decision D1: the files of the surface voice join one workspace package @purin-labs/surface-voice in surfaces/voice. scripts/refactor-17/move-module.mjs reads this plan. files: each source file that scripts/layers.json gives the module, with its place in the target folder: a Worker file goes to server/ with its sub-path below services/platform/src/, less its first folder when that folder is voice/ (the longer line of sourcePrefixes gives this rule, one time for each file), a Portal file goes to ui/ and keeps its sub-path below apps/portal/src/ (ui/features/voice/), and no two files share a place. sourcePrefixes: where --sync-plan puts a file that the module gets later. package: the manifest and the tsconfig of the new package; the versions of devDependencies come from the Worker and the Portal manifests. The exports map gives each .ts file of server/ and of ui/ and each style sheet of ui/ as an entry; a .tsx file that another module imports has an entry of its own. The tsconfig of the package reads server/ only. The Worker tsconfigs include surfaces/*/server and the Portal tsconfig includes surfaces/*/ui, so each file stays in the program that checked it before the move. edits: text edits of the files that name a source folder and cannot read scripts/lib/source-roots.mjs; an edit is done when the file holds its replace text, and an edit with an empty replace text is done when the file does not hold its find text. The voice wake worker is an entry that the voice client starts with new URL: its knip entry moves from apps/portal to surfaces/*, and the stale entry src/ui/index.ts of apps/portal goes with it. keepForm: each file where an import stays on its line, because the wrap of Prettier would move a ratchet, with its reason. regenerate: the commands that write a generated file again. ui/features/voice/answer.ts type-imports features/chat/delivery.ts of the surface portal, which moves later: the import keeps a relative path until the portal move names it by its package. package.typeCheck false: the package has no check:types script of its own. Its own files pass, but the files of @purin-labs/tenancy, @purin-labs/actor-runtime, @purin-labs/agent, @purin-labs/conversation, @purin-labs/authority and @purin-labs/area-cafe that it imports read the Env keys CASE, CODE_MODE_SANDBOX, CONNECTOR, EVENT_Q, MESSAGE_LINK_FETCH, ORGANISATION and SESSION, which the Worker and the surface webhooks merge with declare module of @purin-labs/kernel/env. The package alone gives 143 errors, none in its own files. The Worker program checks each file of server/, and the Portal program each file of ui/.",
+  "about": "Refactor 17, Stage B, decision D1: the files of the surface voice join one workspace package @kiji-kinetics/surface-voice in surfaces/voice. scripts/refactor-17/move-module.mjs reads this plan. files: each source file that scripts/layers.json gives the module, with its place in the target folder: a Worker file goes to server/ with its sub-path below services/platform/src/, less its first folder when that folder is voice/ (the longer line of sourcePrefixes gives this rule, one time for each file), a Portal file goes to ui/ and keeps its sub-path below apps/portal/src/ (ui/features/voice/), and no two files share a place. sourcePrefixes: where --sync-plan puts a file that the module gets later. package: the manifest and the tsconfig of the new package; the versions of devDependencies come from the Worker and the Portal manifests. The exports map gives each .ts file of server/ and of ui/ and each style sheet of ui/ as an entry; a .tsx file that another module imports has an entry of its own. The tsconfig of the package reads server/ only. The Worker tsconfigs include surfaces/*/server and the Portal tsconfig includes surfaces/*/ui, so each file stays in the program that checked it before the move. edits: text edits of the files that name a source folder and cannot read scripts/lib/source-roots.mjs; an edit is done when the file holds its replace text, and an edit with an empty replace text is done when the file does not hold its find text. The voice wake worker is an entry that the voice client starts with new URL: its knip entry moves from apps/portal to surfaces/*, and the stale entry src/ui/index.ts of apps/portal goes with it. keepForm: each file where an import stays on its line, because the wrap of Prettier would move a ratchet, with its reason. regenerate: the commands that write a generated file again. ui/features/voice/answer.ts type-imports features/chat/delivery.ts of the surface portal, which moves later: the import keeps a relative path until the portal move names it by its package. package.typeCheck false: the package has no check:types script of its own. Its own files pass, but the files of @kiji-kinetics/tenancy, @kiji-kinetics/actor-runtime, @kiji-kinetics/agent, @kiji-kinetics/conversation, @kiji-kinetics/authority and @kiji-kinetics/area-cafe that it imports read the Env keys CASE, CODE_MODE_SANDBOX, CONNECTOR, EVENT_Q, MESSAGE_LINK_FETCH, ORGANISATION and SESSION, which the Worker and the surface webhooks merge with declare module of @kiji-kinetics/kernel/env. The package alone gives 143 errors, none in its own files. The Worker program checks each file of server/, and the Portal program each file of ui/.",
   "module": "surfaces/voice",
   "target": "surfaces/voice",
   "workspaceEntry": "surfaces/*",
@@ -39,7 +39,7 @@
     "services/platform/src/voice/wav.ts": "server/wav.ts"
   },
   "package": {
-    "name": "@purin-labs/surface-voice",
+    "name": "@kiji-kinetics/surface-voice",
     "exports": {
       "./server/*": {
         "types": "./server/*.ts",
@@ -55,18 +55,18 @@
       "./ui/features/voice/page-mark": "./ui/features/voice/page-mark.tsx"
     },
     "dependencies": {
-      "@purin-labs/area-cafe": "workspace:*",
-      "@purin-labs/area-commerce": "workspace:*",
-      "@purin-labs/area-devices": "workspace:*",
-      "@purin-labs/area-organisation": "workspace:*",
-      "@purin-labs/authority": "workspace:*",
-      "@purin-labs/control": "workspace:*",
-      "@purin-labs/control-api": "workspace:*",
-      "@purin-labs/kernel": "workspace:*",
-      "@purin-labs/std": "workspace:*",
-      "@purin-labs/tenancy": "workspace:*",
-      "@purin-labs/type-utils": "workspace:*",
-      "@purin-labs/ui": "workspace:*",
+      "@kiji-kinetics/area-cafe": "workspace:*",
+      "@kiji-kinetics/area-commerce": "workspace:*",
+      "@kiji-kinetics/area-devices": "workspace:*",
+      "@kiji-kinetics/area-organisation": "workspace:*",
+      "@kiji-kinetics/authority": "workspace:*",
+      "@kiji-kinetics/control": "workspace:*",
+      "@kiji-kinetics/control-api": "workspace:*",
+      "@kiji-kinetics/kernel": "workspace:*",
+      "@kiji-kinetics/std": "workspace:*",
+      "@kiji-kinetics/tenancy": "workspace:*",
+      "@kiji-kinetics/type-utils": "workspace:*",
+      "@kiji-kinetics/ui": "workspace:*",
       "lucide-react": "^0.542.0",
       "onnxruntime-web": "1.22.0",
       "react": "^19.1.1",

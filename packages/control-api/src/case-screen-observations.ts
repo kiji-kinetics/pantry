@@ -3,7 +3,7 @@ import {
   recordParser,
   NonNegativeInteger,
   textLimit,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import {
   surfaceAreaSchema,
   surfaceSourceSchema,

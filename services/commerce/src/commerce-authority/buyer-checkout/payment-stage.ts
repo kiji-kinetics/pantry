@@ -6,16 +6,40 @@ import {
   type CommerceBuyerV1,
   type CommerceMutationErrorV1,
   type CommercePaymentCaptureResultV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   isOnlinePaymentBinding,
+  missingPayerField,
+  paymentBindingMethods,
+  paymentPolicyBindingId,
+  type Checkout,
   type CheckoutPaymentAttempt,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
+import {
+  AWAITING_BUYER_PAYMENT,
+  PAYMENT_AUTHENTICATION_ABANDONED,
+  PAYMENT_AUTHENTICATION_REQUIRED,
+  PAYMENT_METHOD_CHANGED,
+  PAYMENT_NOT_STARTED,
+  PAYMENT_START_REFUSED,
+  offeredPaymentMethods,
+  offlineMethodFitsPromise,
+} from "../../payments/payment-methods.ts";
+import {
+  END_ABANDONED_MS,
+  END_UNANSWERED,
+  dueRetryAt,
+  endWasAsked,
+  paymentAttemptDueAt,
+  paymentDueSince,
+} from "../../payments/due-payments.ts";
+import type { PaymentCancelResult } from "../../payments/provider.ts";
 import {
   readCheckout,
   readCheckoutPaymentAttempt,
 } from "../../checkout-persistence.ts";
 import {
+  checkoutHasUnplacedCapture,
   openUnplacedCapture,
   readUnplacedCapture,
 } from "../../payments/unplaced-captures.ts";
@@ -30,6 +54,7 @@ import {
 import { orderBuyer } from "./placements.ts";
 import type {
   BuyerCheckoutProfileClaims,
+  BuyerCheckoutRecovery,
   BuyerPaymentSessionResult,
 } from "./types.ts";
 import { BuyerCheckoutRefreshStage } from "./refresh-stage.ts";
@@ -56,6 +81,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     }
     const identityDigest = buyerPaymentIdentityDigest(input);
     const paymentAttemptId = `payment_attempt_${identityDigest}`;
+    const method = input.command.method ?? "card";
     let checkout = readCheckout(
       this.options.database,
       input.claims.merchantId,
@@ -87,7 +113,10 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         paymentAttempt,
         input.checkoutId,
         input.command,
-      )
+      ) ||
+      // The same key with another method is another payment.
+      (paymentAttempt !== undefined &&
+        (paymentAttempt.binding.method ?? "card") !== method)
     ) {
       return {
         kind: "rejected",
@@ -115,8 +144,22 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         },
       };
     }
+    // Each method goes to its own binding (Plan 98). A method that the
+    // profile does not route is refused before any provider call.
+    const bindingId = paymentPolicyBindingId(
+      checkoutProfile.configuration.paymentPolicy,
+      method,
+    );
+    if (bindingId === null)
+      return {
+        kind: "rejected",
+        error: {
+          code: "resource_relationship_invalid",
+          field: "buyerCheckout.paymentMethod",
+        },
+      };
     const paymentBinding = await this.options.paymentGateway.binding(
-      checkoutProfile.configuration.paymentPolicy.paymentProviderBindingId,
+      bindingId,
       input.claims.merchantId,
     );
     if (paymentBinding === null) {
@@ -127,6 +170,50 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
           field: "buyerCheckout.paymentBinding",
         },
       };
+    }
+    const latestPayBy = checkoutLatestPayBy(checkout);
+    if (paymentAttempt === undefined) {
+      // Money of an earlier payment of this checkout has no order yet, so
+      // the buyer must not pay again.
+      if (
+        checkoutHasUnplacedCapture(
+          this.options.database,
+          input.claims.merchantId,
+          input.checkoutId,
+        )
+      )
+        return {
+          kind: "rejected",
+          error: {
+            code: "resource_relationship_invalid",
+            field: "buyerCheckout.paymentReceived",
+          },
+        };
+      // A first start: the method must suit the binding and the promise, and
+      // the buyer must give what the provider needs. Each refusal leaves the
+      // checkout quoted, so the buyer can still pay another way.
+      if (!paymentBindingMethods(paymentBinding).includes(method))
+        return {
+          kind: "rejected",
+          error: {
+            code: "resource_relationship_invalid",
+            field: "buyerCheckout.paymentMethod",
+          },
+        };
+      if (!offlineMethodFitsPromise(method, latestPayBy, this.options.now()))
+        return {
+          kind: "rejected",
+          error: {
+            code: "resource_relationship_invalid",
+            field: "buyerCheckout.paymentMethod.pickupTooSoon",
+          },
+        };
+      const missing = missingPayerField(method, input.command.payer);
+      if (missing !== undefined)
+        return {
+          kind: "rejected",
+          error: { code: "invalid_command", field: `payer.${missing}` },
+        };
     }
     if (checkout.lifecycle.state === "quoted") {
       const started = this.beginCheckoutPayment({
@@ -142,6 +229,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         providerRequestId: `payment_request_${identityDigest}`,
         amount: amountDue(checkout.lifecycle.quote),
         paymentBinding,
+        method,
       });
       if (started.outcome === "rejected")
         return { kind: "rejected", error: started.error };
@@ -161,7 +249,12 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       merchant === undefined ||
       checkout?.lifecycle.state !== "payment_pending" ||
       checkout.lifecycle.paymentAttemptId !== paymentAttemptId ||
-      paymentAttempt?.lifecycle.state !== "pending"
+      paymentAttempt === undefined ||
+      // A reload of an open attempt asks the provider again; the provider
+      // reads the payment that it made, and makes no second one.
+      (paymentAttempt.lifecycle.state !== "pending" &&
+        paymentAttempt.lifecycle.state !== "processing" &&
+        paymentAttempt.lifecycle.state !== "indeterminate")
     ) {
       return {
         kind: "rejected",
@@ -211,6 +304,11 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         paymentBinding: attemptPaymentBinding,
         expiresAt: checkout.lifecycle.quote.expiresAt,
         returnUrl: input.command.returnUrl,
+        paymentMethod: method,
+        ...(input.command.payer === undefined
+          ? {}
+          : { payer: input.command.payer }),
+        latestPayBy,
       });
     } catch {
       providerSession = {
@@ -218,6 +316,25 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         kind: "unavailable" as const,
         reason: "provider_transport_interrupted",
         retryAfter: timestampAfter(this.options.now(), 60),
+      };
+    }
+    if (
+      providerSession.kind === "unavailable" &&
+      providerSession.reason === PAYMENT_START_REFUSED
+    ) {
+      // The provider made nothing, so the checkout does not wait for it: the
+      // buyer corrects the details or takes another method at once.
+      this.endOpenPayment(
+        input.claims.merchantId,
+        paymentAttemptId,
+        PAYMENT_START_REFUSED,
+      );
+      return {
+        kind: "rejected",
+        error: {
+          code: "resource_relationship_invalid",
+          field: "buyerCheckout.paymentStart",
+        },
       };
     }
     if (providerSession.kind === "unavailable") {
@@ -228,6 +345,33 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
           state: "unavailable",
           checkoutId: input.checkoutId,
           retryAfter: providerSession.retryAfter,
+        },
+      };
+    }
+    // Another tab can end the payment while the provider makes it, and even
+    // pay with another one. Nobody may pay it then, so it ends at the provider
+    // too. Without an answer it is asked again, one time: after that, the
+    // provider's own deadline ends it, and its money would be a staff item.
+    const started = readCheckout(
+      this.options.database,
+      input.claims.merchantId,
+      input.checkoutId,
+    );
+    if (
+      started?.lifecycle.state !== "payment_pending" ||
+      started.lifecycle.paymentAttemptId !== paymentAttemptId
+    ) {
+      if (
+        started?.lifecycle.state !== "accepted" ||
+        started.lifecycle.paymentAttemptId !== paymentAttemptId
+      ) {
+        await this.endForSure(input.claims.merchantId, paymentAttempt);
+      }
+      return {
+        kind: "rejected",
+        error: {
+          code: "resource_relationship_invalid",
+          field: "buyerCheckout.paymentSession",
         },
       };
     }
@@ -253,6 +397,179 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     };
   }
 
+  /** Asks the provider to end a payment that nobody paid (Plan 98). */
+  protected async endAtProvider(
+    merchantId: string,
+    attempt: CheckoutPaymentAttempt,
+  ): Promise<PaymentCancelResult["kind"]> {
+    const { binding } = attempt;
+    if (!isOnlinePaymentBinding(binding.paymentBinding)) return "not_supported";
+    const ended = await this.options.paymentGateway.cancel?.({
+      merchantId,
+      providerRequestId: binding.providerRequestId,
+      paymentAttemptId: attempt.paymentAttemptId,
+      checkoutId: binding.checkoutId,
+      idempotencyKey: binding.idempotencyKey,
+      money: binding.amount,
+      paymentBinding: binding.paymentBinding,
+    });
+    return ended?.kind ?? "not_supported";
+  }
+
+  /** Asks the provider one more time when the first answer does not come. */
+  protected async endForSure(
+    merchantId: string,
+    attempt: CheckoutPaymentAttempt,
+  ): Promise<PaymentCancelResult["kind"]> {
+    const ended = await this.endAtProvider(merchantId, attempt);
+    return ended === "unavailable"
+      ? this.endAtProvider(merchantId, attempt)
+      : ended;
+  }
+
+  /**
+   * Ends the payment that a checkout waits for, after the provider ended it:
+   * while the quote lasts, the checkout is quoted again. False: the checkout
+   * does not wait for it any more.
+   */
+  protected endOpenPayment(
+    merchantId: string,
+    paymentAttemptId: string,
+    reasonCode: string,
+  ): boolean {
+    const merchant = this.options.readMerchant(merchantId);
+    const attempt = readCheckoutPaymentAttempt(
+      this.options.database,
+      merchantId,
+      paymentAttemptId,
+    );
+    const checkout =
+      attempt === undefined
+        ? undefined
+        : readCheckout(
+            this.options.database,
+            merchantId,
+            attempt.binding.checkoutId,
+          );
+    if (
+      merchant === undefined ||
+      attempt === undefined ||
+      checkout?.lifecycle.state !== "payment_pending" ||
+      checkout.lifecycle.paymentAttemptId !== paymentAttemptId
+    )
+      return false;
+    return (
+      this.resolveCheckoutPayment({
+        schemaVersion: "commerce.resolve-checkout-payment.v1",
+        merchantId,
+        expectedMerchantRevision: merchant.revision,
+        idempotencyKey: `payment_end_${paymentAttemptId}_${attempt.revision}`,
+        requestedAt: this.options.now(),
+        checkoutId: checkout.checkoutId,
+        checkoutRevision: checkout.revision,
+        quoteDigest: checkout.lifecycle.quote.quoteDigest,
+        paymentAttemptId,
+        paymentAttemptRevision: attempt.revision,
+        outcome: { kind: "cancelled", reasonCode },
+      }).outcome !== "rejected"
+    );
+  }
+
+  #openStaffItem(
+    merchantId: string,
+    attempt: CheckoutPaymentAttempt,
+    reason: string,
+    providerPaymentReference: string,
+  ): void {
+    openUnplacedCapture(this.options.database, merchantId, {
+      paymentAttemptId: attempt.paymentAttemptId,
+      checkoutId: attempt.binding.checkoutId,
+      amount: attempt.binding.amount,
+      providerPaymentReference,
+      reason,
+      openedAt: this.options.now(),
+    });
+  }
+
+  /** The provider took the money of a payment that has ended meanwhile. */
+  protected async keepLateMoney(
+    merchantId: string,
+    attempt: CheckoutPaymentAttempt,
+    providerPaymentReference: string,
+  ): Promise<void> {
+    this.#openStaffItem(
+      merchantId,
+      attempt,
+      "checkout_expired",
+      providerPaymentReference,
+    );
+    await this.#endOtherPayment(merchantId, attempt.binding.checkoutId);
+  }
+
+  // Money came that has no order. Another payment of the same checkout must
+  // not take more, so it ends too; one that is paid is settled as usual.
+  async #endOtherPayment(
+    merchantId: string,
+    checkoutId: string,
+  ): Promise<void> {
+    const checkout = readCheckout(
+      this.options.database,
+      merchantId,
+      checkoutId,
+    );
+    const attempt =
+      checkout?.lifecycle.state === "payment_pending"
+        ? readCheckoutPaymentAttempt(
+            this.options.database,
+            merchantId,
+            checkout.lifecycle.paymentAttemptId,
+          )
+        : undefined;
+    if (
+      attempt === undefined ||
+      (await this.endForSure(merchantId, attempt)) !== "cancelled"
+    )
+      return;
+    this.endOpenPayment(
+      merchantId,
+      attempt.paymentAttemptId,
+      PAYMENT_METHOD_CHANGED,
+    );
+  }
+
+  /**
+   * The buyer's checkout read, with the methods that the buyer can pay with
+   * now (Plan 98), so the page can draw the list.
+   */
+  async readBuyerCheckout(
+    claims: BuyerCheckoutProfileClaims,
+    checkoutId: string,
+  ): Promise<BuyerCheckoutRecovery | undefined> {
+    const recovery = this.readBuyerRecoverableCheckout(claims, checkoutId);
+    const checkout = readCheckout(
+      this.options.database,
+      claims.merchantId,
+      checkoutId,
+    );
+    if (recovery === undefined || checkout === undefined) return recovery;
+    const reference = requireCheckoutProfile(checkout);
+    const profile = readProfile(
+      this.options.database,
+      claims.merchantId,
+      reference.checkoutProfileId,
+      reference.revision,
+    );
+    if (profile === undefined) return recovery;
+    const paymentMethods = await offeredPaymentMethods(
+      profile.configuration.paymentPolicy,
+      (bindingId) =>
+        this.options.paymentGateway.binding(bindingId, claims.merchantId),
+      checkoutLatestPayBy(checkout),
+      this.options.now(),
+    );
+    return { ...recovery, paymentMethods };
+  }
+
   /**
    * Settles an online payment from a provider notification, or from the
    * `payment_due` pass when the payment is due. A captured payment places the
@@ -266,7 +583,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
   async settleOnlineCheckoutPayment(
     merchantId: string,
     paymentAttemptId: string,
-  ): Promise<Readonly<{ state: OnlineSettlementState }>> {
+  ): Promise<OnlineSettlement> {
     const settlement = this.options.database
       .prepare(
         `SELECT checkout_id AS checkoutId, buyer_json AS buyerJson
@@ -310,20 +627,19 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       !isOnlinePaymentBinding(paymentAttempt.binding.paymentBinding)
     )
       return { state: "not_found" };
-    const binding = paymentAttempt.binding;
+    const attempt = paymentAttempt;
+    const binding = attempt.binding;
     const paymentBinding = binding.paymentBinding;
     const unplaced = (
       reason: string,
       providerPaymentReference: string,
     ): Readonly<{ state: "unplaced" }> => {
-      openUnplacedCapture(this.options.database, merchantId, {
-        paymentAttemptId,
-        checkoutId: settlement.checkoutId,
-        amount: binding.amount,
-        providerPaymentReference,
+      this.#openStaffItem(
+        merchantId,
+        attempt,
         reason,
-        openedAt: this.options.now(),
-      });
+        providerPaymentReference,
+      );
       return { state: "unplaced" };
     };
     const reconcile = async () => {
@@ -342,26 +658,31 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         return undefined;
       }
     };
-    if (checkout.lifecycle.state === "accepted")
-      return checkout.lifecycle.paymentAttemptId === paymentAttemptId
-        ? { state: "placed" }
-        : { state: "not_found" };
+    if (
+      checkout.lifecycle.state === "accepted" &&
+      checkout.lifecycle.paymentAttemptId === paymentAttemptId
+    )
+      return { state: "placed" };
     if (
       checkout.lifecycle.state !== "payment_pending" ||
       checkout.lifecycle.paymentAttemptId !== paymentAttemptId
     ) {
-      // The checkout ended without this payment: it was declined or it
-      // expired. If the buyer paid on the provider after all, the money has
-      // no order.
+      // The checkout went on without this payment: it ended, it is quoted
+      // again, or another payment placed it. If the buyer paid on the
+      // provider after all, the money has no order.
       const late = await reconcile();
-      return late?.kind === "captured"
-        ? unplaced("checkout_expired", late.providerPaymentReference)
-        : { state: "not_found" };
+      if (late?.kind !== "captured") return { state: "not_found" };
+      await this.keepLateMoney(
+        merchantId,
+        attempt,
+        late.providerPaymentReference,
+      );
+      return { state: "unplaced" };
     }
     const quote = checkout.lifecycle.quote;
     const quoteDigest = quote.quoteDigest;
     if (paymentAttempt.lifecycle.state !== "captured") {
-      const provider = await reconcile();
+      let provider = await reconcile();
       if (provider === undefined) return { state: "pending" };
       ({ merchant, checkout, paymentAttempt } = read());
       if (
@@ -370,17 +691,69 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         paymentAttempt === undefined
       )
         return { state: "not_found" };
+      let outcome: DueOutcome | null = null;
+      const dueSince = paymentDueSince(
+        paymentAttempt.lifecycle,
+        quote.expiresAt,
+        this.options.now(),
+      );
+      if (
+        provider.kind !== "captured" &&
+        checkout.lifecycle.state === "payment_pending" &&
+        checkout.lifecycle.paymentAttemptId === paymentAttemptId &&
+        dueSince !== null
+      ) {
+        outcome = dueOutcome(
+          provider,
+          quote.expiresAt,
+          dueRetryAt(dueSince, this.options.now(), paymentBinding.provider),
+          this.options.now(),
+        );
+        if (outcome.kind === "declined") {
+          // The holds go back, so nobody may pay it any more: a page with open
+          // card fields can be anywhere.
+          const ended = await this.endAtProvider(merchantId, paymentAttempt);
+          if (ended === "paid") provider = (await reconcile()) ?? provider;
+          const now = this.options.now();
+          const waited = Date.parse(now) - Date.parse(dueSince);
+          // The first end without an answer is asked again, also when the
+          // reads before it had none for long.
+          const isFirst = !endWasAsked(paymentAttempt.lifecycle);
+          // The provider has the money of a paid payment, so it never ends as
+          // a decline.
+          if (
+            ended === "paid" ||
+            (ended === "unavailable" && (isFirst || waited < END_ABANDONED_MS))
+          )
+            outcome = {
+              kind: "indeterminate",
+              reasonCode: END_UNANSWERED,
+              reconcileAfter: dueRetryAt(
+                isFirst ? now : dueSince,
+                now,
+                paymentBinding.provider,
+              ),
+            };
+          ({ merchant, checkout, paymentAttempt } = read());
+          if (
+            merchant === undefined ||
+            checkout === undefined ||
+            paymentAttempt === undefined
+          )
+            return { state: "not_found" };
+        }
+      }
       // The buyer's own reconcile may have finished while the provider
       // answered.
-      if (checkout.lifecycle.state === "accepted") return { state: "placed" };
+      if (
+        checkout.lifecycle.state === "accepted" &&
+        checkout.lifecycle.paymentAttemptId === paymentAttemptId
+      )
+        return { state: "placed" };
       if (provider.kind !== "captured") {
         const now = this.options.now();
-        if (
-          checkout.lifecycle.state !== "payment_pending" ||
-          !paymentAttemptDue(paymentAttempt.lifecycle, quote.expiresAt, now)
-        )
-          return { state: "pending" };
-        const outcome = dueOutcome(provider, quote.expiresAt, now);
+        if (outcome === null || checkout.lifecycle.state !== "payment_pending")
+          return { state: "pending", provider };
         const resolved = this.resolveCheckoutPayment({
           schemaVersion: "commerce.resolve-checkout-payment.v1",
           merchantId,
@@ -402,7 +775,9 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
           );
           return { state: "pending" };
         }
-        return { state: outcome.kind === "declined" ? "declined" : "pending" };
+        return outcome.kind === "declined"
+          ? { state: "declined" }
+          : { state: "pending", provider };
       }
       if (paymentAttempt.lifecycle.state !== "captured") {
         const recorded = this.recordCheckoutPaymentCapture({
@@ -547,8 +922,25 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
   }
 }
 
-type OnlineSettlementState =
-  "placed" | "pending" | "declined" | "unplaced" | "not_found";
+/**
+ * A pickup promises a time, so a payment that the buyer completes later must
+ * be due before it; nothing is promised for a shipment.
+ */
+export function checkoutLatestPayBy(checkout: Checkout): string | null {
+  const fulfillment = checkout.lifecycle.quote.fulfillment;
+  return fulfillment.kind === "pickup" ? fulfillment.promise.readyAt : null;
+}
+
+/** `provider`: what the provider answered, when it took no money. */
+type OnlineSettlement =
+  | Readonly<{ state: "placed" | "declined" | "unplaced" | "not_found" }>
+  | Readonly<{
+      state: "pending";
+      provider?: Exclude<
+        CommercePaymentCaptureResultV1,
+        Readonly<{ kind: "captured" }>
+      >;
+    }>;
 
 /** The payments that one alarm pass settles; the rest wait for the next. */
 const DUE_PAYMENTS_PER_PASS = 20;
@@ -559,43 +951,6 @@ const DUE_PAYMENTS_PER_PASS = 20;
  */
 const AUTHENTICATION_ABANDONED_MS = 3_600_000;
 
-type PaymentAttemptLifecycle = CheckoutPaymentAttempt["lifecycle"];
-
-// A captured attempt is due at once: only its placement is left. An open
-// attempt is due when its quote expires, and a slow or lost answer not
-// before its `reconcileAfter`.
-function paymentAttemptDueAt(
-  lifecycle: PaymentAttemptLifecycle,
-  quoteExpiresAt: string,
-): string {
-  switch (lifecycle.state) {
-    case "captured":
-      return new Date(0).toISOString();
-    case "processing":
-    case "indeterminate":
-      return new Date(
-        Math.max(
-          Date.parse(quoteExpiresAt),
-          Date.parse(lifecycle.reconcileAfter),
-        ),
-      ).toISOString();
-    case "pending":
-    case "declined":
-      return new Date(Date.parse(quoteExpiresAt)).toISOString();
-  }
-}
-
-function paymentAttemptDue(
-  lifecycle: PaymentAttemptLifecycle,
-  quoteExpiresAt: string,
-  now: string,
-): boolean {
-  return (
-    Date.parse(paymentAttemptDueAt(lifecycle, quoteExpiresAt)) <=
-    Date.parse(now)
-  );
-}
-
 type DueOutcome = ResolveCommerceCheckoutPaymentV1["outcome"];
 
 // What a due attempt records for an answer other than a capture.
@@ -605,21 +960,45 @@ function dueOutcome(
     Readonly<{ kind: "captured" }>
   >,
   quoteExpiresAt: string,
+  retryAt: string,
   now: string,
 ): DueOutcome {
   if (provider.kind === "declined")
     return { kind: "declined", reasonCode: provider.reason };
+  const abandonedAt = new Date(
+    Date.parse(quoteExpiresAt) + AUTHENTICATION_ABANDONED_MS,
+  ).toISOString();
   if (
     provider.kind === "processing" &&
-    provider.reason === "payment_authentication_required" &&
-    Date.parse(now) >= Date.parse(quoteExpiresAt) + AUTHENTICATION_ABANDONED_MS
+    provider.reason === PAYMENT_AUTHENTICATION_REQUIRED &&
+    now >= abandonedAt
   )
-    return { kind: "declined", reasonCode: "payment_authentication_abandoned" };
+    return { kind: "declined", reasonCode: PAYMENT_AUTHENTICATION_ABANDONED };
+  if (
+    provider.kind === "indeterminate" &&
+    provider.reason === PAYMENT_NOT_STARTED
+  )
+    return { kind: "declined", reasonCode: PAYMENT_NOT_STARTED };
+  if (provider.kind === "indeterminate")
+    return {
+      kind: "indeterminate",
+      reasonCode: provider.reason,
+      reconcileAfter: retryAt,
+    };
   return {
-    kind: provider.kind,
+    kind: "processing",
     reasonCode: provider.reason,
-    reconcileAfter: provider.reconcileAfter,
+    reconcileAfter:
+      provider.reason === AWAITING_BUYER_PAYMENT
+        ? provider.reconcileAfter
+        : provider.reason === PAYMENT_AUTHENTICATION_REQUIRED
+          ? earlier(retryAt, abandonedAt)
+          : retryAt,
   };
+}
+
+function earlier(left: string, right: string): string {
+  return left < right ? left : right;
 }
 
 function refusalReason(error: CommerceMutationErrorV1): string {

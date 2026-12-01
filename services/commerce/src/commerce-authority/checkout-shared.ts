@@ -4,17 +4,17 @@ import {
   orderOriginCheckoutId,
   type CommerceProductV1,
   type CommerceVariantV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   CommerceMutationErrorV1,
   CommerceOrderOriginV1,
   CommerceOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   CheckoutQuoteSnapshot,
   CheckoutProfileReference,
-} from "@purin-labs/commerce-contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export function checkCheckoutRevision(
   kind: string,

@@ -4,7 +4,7 @@
 // drop the rest.
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { boundedTextSchema } from "./fields.ts";
 import {
   wireLocationSchema,
@@ -29,7 +29,7 @@ import {
   type ContractDecodeResult,
   PositiveInteger,
   SafeInteger,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { type CommerceEntityPlaneObservationV1 } from "../commerce-entity-plane.ts";
 import { parseCommerceEntityPlaneObservation } from "../entity-plane-observations.ts";
 import {
@@ -57,14 +57,8 @@ const commerceAggregateObservationV1Schema = Type.Union([
   aggregateObservation("sellable_variant", commerceVariantV1Schema),
   aggregateObservation("inventory_item", commerceInventoryItemV1Schema),
   aggregateObservation("offer", wireOfferSchema),
-  aggregateObservation(
-    "inventory_position",
-    commerceInventoryPositionV1Schema,
-  ),
-  aggregateObservation(
-    "inventory_movement",
-    commerceInventoryMovementV1Schema,
-  ),
+  aggregateObservation("inventory_position", commerceInventoryPositionV1Schema),
+  aggregateObservation("inventory_movement", commerceInventoryMovementV1Schema),
   aggregateObservation("inventory_lot", commerceInventoryLotV1Schema),
   aggregateObservation("commerce_order", commerceOrderV1Schema),
   aggregateObservation("payment", commercePaymentV1Schema),
@@ -355,9 +349,7 @@ const commerceObservationV1Schema = Type.Union([
   commerceAggregateObservationV1Schema,
   entityPlaneObservationSchema,
 ]);
-export type CommerceObservationV1 = Static<
-  typeof commerceObservationV1Schema
->;
+export type CommerceObservationV1 = Static<typeof commerceObservationV1Schema>;
 
 const signerSchema = ReadonlyOpenObject({
   keyId: text,
@@ -390,9 +382,7 @@ export const commerceDeliveryV1Schema = Type.Union([
     ...deliveryFields,
   }),
 ]);
-export type CommerceDeliveryV1 = Static<
-  typeof commerceDeliveryV1Schema
->;
+export type CommerceDeliveryV1 = Static<typeof commerceDeliveryV1Schema>;
 
 export type CommerceReceivedDeliveryV1 = CommerceDeliveryV1 &
   Readonly<{ signedObservations: readonly unknown[] }>;
@@ -410,9 +400,7 @@ export const commerceReceivedDeliveryV1Schema =
       .Encode(fromReceivedDelivery),
   );
 
-const parseCommerceDelivery = wireRecordParser(
-  commerceDeliveryV1Schema,
-);
+const parseCommerceDelivery = wireRecordParser(commerceDeliveryV1Schema);
 
 function isCommerceDelivery(value: unknown): boolean {
   return parseCommerceDelivery(value).ok;
@@ -462,9 +450,7 @@ export type CommerceDeliveryAcknowledgementV1 = Static<
 >;
 
 const commerceMigrationInventoryV2Schema = OpenObject({
-  schemaVersion: Type.Readonly(
-    Type.Literal("commerce.migration-inventory.v2"),
-  ),
+  schemaVersion: Type.Readonly(Type.Literal("commerce.migration-inventory.v2")),
   organisationId: Type.Readonly(Type.String()),
   merchantId: Type.Readonly(Type.String()),
   merchantRevision: Type.Readonly(SafeInteger),
@@ -619,6 +605,7 @@ const CORE_COMMAND_KINDS = [
   "cancel_order",
   "refund_order",
   "record_counter_manual_cash_refund",
+  "record_provider_refund",
   "mark_pickup_ready",
   "complete_pickup",
   "resolve_checkout_payment",
@@ -810,8 +797,7 @@ function parseDelivery<T>(
   if (parsed.ok || !isRecord(input) || !Array.isArray(input.observations))
     return parsed;
   for (const observation of input.observations) {
-    if (Value.Check(commerceObservationV1Schema, observation))
-      continue;
+    if (Value.Check(commerceObservationV1Schema, observation)) continue;
     if (
       !isRecord(observation) ||
       !ENTITY_PLANE_OBSERVATION_KINDS.has(observation.kind)

@@ -59,7 +59,17 @@ export function PlaybackScrubber(
   return <input ref={input} type="range" max={end} {...rest} />;
 }
 
-/** A playback time in seconds with two decimals, as the production shows it. */
-export function secondsText(seconds: number): string {
-  return seconds.toFixed(2);
+/**
+ * A playback time as a clock of the time since the run started: "0:42",
+ * "12:05" or "1:10:49". A person reads a production in minutes, not in
+ * raw seconds.
+ */
+export function elapsedText(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = String(whole % 60).padStart(2, "0");
+  return hours === 0
+    ? `${minutes}:${rest}`
+    : `${hours}:${String(minutes).padStart(2, "0")}:${rest}`;
 }

@@ -8,7 +8,11 @@ import {
   type CommerceMutationResultV1,
   type CommerceReceivedDeliveryV1,
 } from "./mutations.ts";
-import { parseCreateCommerceWebhookSubscriptionV1 as parseCreateCommerceWebhookSubscriptionV1Record, parseCommerceFeedConsumerV1 as parseCommerceFeedConsumerV1Record, parseCommerceReceivedEventPageV1 as parseCommerceReceivedEventPageV1Record, parseCommerceWebhookEventV1 as parseCommerceWebhookEventV1Record, parseCommerceWebhookSecretRotatedV1 as parseCommerceWebhookSecretRotatedV1Record, parseCommerceWebhookSubscriptionCommandV1 as parseCommerceWebhookSubscriptionCommandV1Record, parseCommerceWebhookSubscriptionCreatedV1 as parseCommerceWebhookSubscriptionCreatedV1Record, parseCommerceWebhookSubscriptionsV1 as parseCommerceWebhookSubscriptionsV1Record } from "@purin-labs/commerce-contracts/records/api-events";
+import {
+  parseCommerceWebhookSecretShownV1,
+  type CommerceWebhookSecretShownV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-events";
+import { parseCreateCommerceWebhookSubscriptionV1 as parseCreateCommerceWebhookSubscriptionV1Record, parseCommerceFeedConsumerV1 as parseCommerceFeedConsumerV1Record, parseCommerceReceivedEventPageV1 as parseCommerceReceivedEventPageV1Record, parseCommerceWebhookEventV1 as parseCommerceWebhookEventV1Record, parseCommerceWebhookSecretRotatedV1 as parseCommerceWebhookSecretRotatedV1Record, parseCommerceWebhookSubscriptionCommandV1 as parseCommerceWebhookSubscriptionCommandV1Record, parseCommerceWebhookSubscriptionCreatedV1 as parseCommerceWebhookSubscriptionCreatedV1Record, parseCommerceWebhookSubscriptionsV1 as parseCommerceWebhookSubscriptionsV1Record } from "@kiji-kinetics/commerce-contracts/records/api-events";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 export type CommerceEventResourceV1 = Readonly<{
@@ -83,6 +87,8 @@ export type CommerceWebhookSubscriptionV1 = Readonly<{
    * previous secret until this time; null when there is none.
    */
   previousSecretExpiresAt: CommerceEngineTimestamp | null;
+  /** The secret was not shown yet, so an admin can read it one time. */
+  secretUnshown: boolean;
   createdAt: CommerceEngineTimestamp;
   occurredAt: CommerceEngineTimestamp;
 }>;
@@ -96,6 +102,8 @@ export type CreateCommerceWebhookSubscriptionV1 = Readonly<{
   url: string;
   /** Event kinds, or a resource with `*`, such as `order.*`. */
   topics: readonly string[];
+  /** The answer holds no secret; an admin reads it one time (Plan 98). */
+  showSecret?: "later";
 }>;
 
 export type CommerceWebhookSubscriptionCreatedV1 = Readonly<{
@@ -132,6 +140,8 @@ export type RotateCommerceWebhookSecretV1 = WebhookSubscriptionCommandBase &
   Readonly<{
     schemaVersion: "commerce.rotate-webhook-secret.v1";
     keepPreviousSecretSeconds: number;
+    /** The answer holds no secret; an admin reads it one time (Plan 98). */
+    showSecret?: "later";
   }>;
 
 /** Removes a subscription and its deliveries; the feed keeps the events. */
@@ -150,6 +160,15 @@ export type CommerceWebhookSecretRotatedV1 = Readonly<{
   /** The new signing secret, returned once, when the rotation applies. */
   secret: string | null;
 }>;
+
+/** A secret that was kept for later: null when it was shown before. */
+export type { CommerceWebhookSecretShownV1 };
+
+export function parseWebhookSecretShown(
+  value: unknown,
+): CommerceWebhookSecretShownV1 {
+  return decodeRecord(parseCommerceWebhookSecretShownV1, value);
+}
 
 export function parseCreateWebhookSubscriptionCommand(value: unknown): CreateCommerceWebhookSubscriptionV1 {
   return decodeRecord(parseCreateCommerceWebhookSubscriptionV1Record, value);

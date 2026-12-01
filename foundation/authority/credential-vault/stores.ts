@@ -7,14 +7,14 @@ import type {
   VaultStoreKind,
   VaultStoreSummary,
   VaultStoreView,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 import {
   organisationPlacementPredicate,
   type OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseOnePasswordResponse,
   type OnePasswordErrorCode,

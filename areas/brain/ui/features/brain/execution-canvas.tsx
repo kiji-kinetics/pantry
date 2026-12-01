@@ -12,10 +12,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import type { CaseExecutionNode } from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+import type { CaseExecutionNode } from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import {
   EXECUTION_NODE_HEIGHT,
   EXECUTION_NODE_WIDTH,
@@ -29,7 +29,7 @@ import {
   nodeTitle,
   titleNamesKind,
   type CaseExecution,
-} from "@purin-labs/area-brain-contract/ui/features/brain/execution-model";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 
 type StateMark = StatusChipStatus["kind"] | "withheld";
 

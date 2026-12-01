@@ -4,7 +4,7 @@ import {
   contractRefusal,
   parseContract,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import {
   commerceGraphQueryWireSchema,
   aggregationSourceWireSchema,
@@ -12,7 +12,7 @@ import {
 } from "./query-wire.ts";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
-import { assertNever, codePointCount } from "@purin-labs/std";
+import { assertNever, codePointCount } from "@kiji-kinetics/std";
 import {
   selectorIdSchema,
   selectorRevisionSchema,

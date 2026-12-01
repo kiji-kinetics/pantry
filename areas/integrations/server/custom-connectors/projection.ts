@@ -1,23 +1,23 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseCustomConnectorId,
   parseCustomConnectorRevision,
   type CustomConnectorId,
   type CustomConnectorRevision,
-} from "@purin-labs/connections/custom-connectors/identity";
+} from "@kiji-kinetics/connections/custom-connectors/identity";
 import {
   resolveCustomConnectorRevision,
   type CustomConnectorRevisionRecord,
 } from "./revisions";
 import { CUSTOM_CONNECTOR_LIMITS } from "./limits";
-import { isNonNegativeInteger, isPositiveInteger } from "@purin-labs/std";
+import { isNonNegativeInteger, isPositiveInteger } from "@kiji-kinetics/std";
 
 const CUSTOM_CONNECTOR_PROJECTION_LIMIT = 100;
 

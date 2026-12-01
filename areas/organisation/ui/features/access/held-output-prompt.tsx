@@ -9,16 +9,16 @@ import {
   type AgentPermissionDecision,
   type HeldEffectAction,
   type HeldOutputView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
-import { heldOutputPath } from "@purin-labs/control/portal/control-paths";
-import { AGENT_NAME } from "@purin-labs/ui/agent-name";
-import { PermissionRequestDialog, PantryMark } from "@purin-labs/ui/index";
-import { workspaceParty } from "@purin-labs/area-organisation-contract/ui/features/access/agent-permission-request";
+} from "@kiji-kinetics/control/portal/control-client";
+import { heldOutputPath } from "@kiji-kinetics/control/portal/control-paths";
+import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
+import { PermissionRequestDialog, PantryMark } from "@kiji-kinetics/ui/index";
+import { workspaceParty } from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
 
 type Props = Readonly<{
   organisationId: string;
@@ -164,12 +164,12 @@ export function HeldOutputPrompt(props: Props): React.ReactNode {
       }
       footnote={
         view.answer !== null
-          ? "This decision is for this one answer. Purin Pantry asks again for each later answer."
+          ? "This decision is for this one answer. Kiji Pantry asks again for each later answer."
           : view.reason === "outside_written"
-            ? "This decision is for this exact step. Purin Pantry asks again if a value changes."
+            ? "This decision is for this exact step. Kiji Pantry asks again if a value changes."
             : view.covers === "request"
-              ? "This decision is for one request. Purin Pantry asks again for each later request."
-              : "This decision is for this one step. Purin Pantry asks again for each later step."
+              ? "This decision is for one request. Kiji Pantry asks again for each later request."
+              : "This decision is for this one step. Kiji Pantry asks again for each later step."
       }
       signedInAs={null}
     />

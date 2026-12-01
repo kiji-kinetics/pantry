@@ -5,10 +5,10 @@ import {
   SOCKET_SILENCE_LIMIT_MS,
   SOCKET_SWEEP_INTERVAL_MS,
   openSockets,
-} from "@purin-labs/actor-runtime/actors/hibernatable-sockets";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { errorMessage } from "@purin-labs/std";
+} from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { errorMessage } from "@kiji-kinetics/std";
 import { collaborationSocketRoute } from "./collaboration-room";
 
 /** Runs one socket sweep; its failure leaves the other sweeps to run. */

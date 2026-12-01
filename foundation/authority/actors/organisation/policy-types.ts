@@ -1,10 +1,10 @@
 // The types of the policy methods of the Organisation actor.
-import type { RequestId, OrganisationId } from "@purin-labs/kernel/ids";
+import type { RequestId, OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   OrganisationPolicyPlacement,
   OrganisationPolicySnapshot,
 } from "../../policy-snapshot";
-import type { OrganisationStateError } from "@purin-labs/tenancy/actors/organisation/types";
+import type { OrganisationStateError } from "@kiji-kinetics/tenancy/actors/organisation/types";
 
 export type OrganisationPolicyHead = {
   activeVersion: number;

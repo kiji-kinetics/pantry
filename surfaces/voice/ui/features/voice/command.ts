@@ -5,8 +5,8 @@ import {
   VOICE_ENGINES,
   type VoiceEngineId,
   type VoiceRefusalCode,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
 const SAMPLE_RATE = 16_000;
 

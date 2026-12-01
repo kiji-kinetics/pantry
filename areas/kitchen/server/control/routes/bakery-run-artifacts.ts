@@ -3,27 +3,27 @@ import {
   MAX_DOCUMENT_BYTES,
   openSaved,
   type ResumableDocument,
-} from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/production-simulation";
 import {
   parseRunSnapshot,
   type RunSnapshot,
-} from "@purin-labs/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
   hasExactKeys,
   isRecord,
   parseJsonOrNull,
   sha256Hex,
-} from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { bakeryRunSnapshotPrefix } from "../../bakery/saved-runs";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 
 export type BakeryRunArtifactRoute = Readonly<{
   kind: "bakeryRunArtifacts";

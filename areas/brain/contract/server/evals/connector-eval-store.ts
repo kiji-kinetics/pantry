@@ -1,6 +1,6 @@
 import type { SqlStorage } from "@cloudflare/workers-types";
-import { definePort } from "@purin-labs/kernel/port";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
  * The eval runs of one Connector, as its email channel sees them: the

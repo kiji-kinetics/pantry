@@ -3,7 +3,7 @@ import { exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { changeAiAccount } from "./ai-account-support";
 import { preparePortalChatJourney } from "./chat-journey-support";
 import { FakeGemini, type GeminiAnswer } from "./gemini-support";
@@ -28,7 +28,7 @@ import {
  * An open Slack thread keeps the agent's earlier answers when its next
  * message starts a new Session (spec FND-03, spec FND-04, spec FND-05).
  *
- * A thread gets two answers from Purin AI. An admin then changes the AI
+ * A thread gets two answers from Kiji AI. An admin then changes the AI
  * account to the organisation's Gemini key. The change raises the
  * configuration version, so the next message of the thread starts a new
  * Session on the Gemini route. Its model request holds the two earlier
@@ -63,7 +63,7 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
   gemini.issue(SECOND_KEY);
   gemini.install();
   const slack = slackSimulator();
-  const purinAi = {
+  const kijiAi = {
     answers: [CROISSANTS, BAGUETTES],
     requests: [] as string[],
   };
@@ -71,7 +71,7 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
     slack.handler,
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
-      answerOnPurinAi.bind(null, purinAi),
+      answerOnKijiAi.bind(null, kijiAi),
     ),
   );
   /** One mention in the thread, and the texts of the thread after it. */
@@ -109,7 +109,7 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
     return slack.messages.map(textOf);
   }
 
-  // The thread starts on Purin AI and gets two answers.
+  // The thread starts on Kiji AI and gets two answers.
   expect(await askInThread(1, "how many croissants are left?")).toEqual([
     CROISSANTS,
   ]);
@@ -117,7 +117,7 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
     CROISSANTS,
     BAGUETTES,
   ]);
-  expect(purinAi.requests).toHaveLength(2);
+  expect(kijiAi.requests).toHaveLength(2);
 
   // The admin changes the AI account to the organisation's Gemini key.
   expect(
@@ -140,7 +140,7 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
     BAGUETTES,
     BAKE_MORE,
   ]);
-  expect(purinAi.requests).toHaveLength(2);
+  expect(kijiAi.requests).toHaveLength(2);
   expect(gemini.requestKeys).toEqual([FIRST_KEY]);
   const afterSourceChange = JSON.stringify(gemini.requests[0]?.body);
   expect(afterSourceChange).toContain(CROISSANTS);
@@ -172,7 +172,7 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
   expect(afterKeyChange).toContain(CROISSANTS);
   expect(afterKeyChange).toContain(BAGUETTES);
   expect(afterKeyChange).toContain(BAKE_MORE);
-  expect(purinAi.requests).toHaveLength(2);
+  expect(kijiAi.requests).toHaveLength(2);
 
   // An operator joins the thread. The Session of that role reads the
   // messages of the people, and not the answers that the admin's turns got.
@@ -189,7 +189,7 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
   Object.assign(test.task.meta, {
     slackThreadNewSession: {
       slackThread: slack.messages.map(textOf),
-      purinAiRequests: purinAi.requests.length,
+      kijiAiRequests: kijiAi.requests.length,
       geminiRequestsByKey: gemini.requestKeys.map(keyName),
       earlierAnswersInRequestAfterSourceChange: [CROISSANTS, BAGUETTES].filter(
         (answer) => afterSourceChange.includes(answer),
@@ -256,15 +256,15 @@ function keyName(apiKey: string): string {
   return apiKey === FIRST_KEY ? "first key" : "second key";
 }
 
-async function answerOnPurinAi(
-  purinAi: { readonly answers: string[]; readonly requests: string[] },
+async function answerOnKijiAi(
+  kijiAi: { readonly answers: string[]; readonly requests: string[] },
   { request }: Parameters<HttpResponseResolver>[0],
 ): Promise<Response> {
-  purinAi.requests.push(JSON.stringify(await request.json()));
-  const answer = purinAi.answers.shift();
-  if (answer === undefined) throw new Error("No Purin AI answer is prepared");
+  kijiAi.requests.push(JSON.stringify(await request.json()));
+  const answer = kijiAi.answers.shift();
+  if (answer === undefined) throw new Error("No Kiji AI answer is prepared");
   return openRouterText(
     answer,
-    `thread_new_session_${String(purinAi.requests.length)}`,
+    `thread_new_session_${String(kijiAi.requests.length)}`,
   );
 }

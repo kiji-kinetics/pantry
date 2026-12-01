@@ -6,13 +6,13 @@
 import {
   commerceTransition,
   type CommerceInvalidTransition,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseResolveCommerceUnplacedCaptureV1,
   parseCommerceUnplacedCaptureV1,
   type CommerceUnplacedCaptureV1,
   type CommerceUnplacedCapturesV1,
-} from "@purin-labs/commerce-contracts/records/api-unplaced-captures";
+} from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
 
 import type { CommerceDatabase } from "../database.ts";
 
@@ -73,6 +73,23 @@ export function readUnplacedCapture(
     )
     .get<Readonly<{ captureJson: string }>>(merchantId, paymentAttemptId);
   return row === undefined ? undefined : storedCapture(row.captureJson);
+}
+
+/** Whether money of this checkout waits for staff. */
+export function checkoutHasUnplacedCapture(
+  database: CommerceDatabase,
+  merchantId: string,
+  checkoutId: string,
+): boolean {
+  return (
+    database
+      .prepare(
+        `SELECT 1 AS found FROM checkout_capture_unplaced
+         WHERE merchant_id = ? AND checkout_id = ?
+           AND lifecycle_state = 'capture_unplaced'`,
+      )
+      .get(merchantId, checkoutId) !== undefined
+  );
 }
 
 /** The open captures first, then the resolved ones; the newest first. */

@@ -679,7 +679,7 @@ async (page) => {
       );
       await this.owner.getByText("Finished", { exact: true }).waitFor();
       await this.owner
-        .getByText("Purin AI. Proposed memory: passed all 1 scenarios.", {
+        .getByText("Kiji AI. Proposed memory: passed all 1 scenarios.", {
           exact: true,
         })
         .waitFor();
@@ -726,7 +726,7 @@ async (page) => {
           JSON.stringify(compared.columns) ===
             JSON.stringify([
               "Scenario",
-              "Purin AI",
+              "Kiji AI",
               "Your OpenAI key",
               "Memory in use",
               "Proposed memory",

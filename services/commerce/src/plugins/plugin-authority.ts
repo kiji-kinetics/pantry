@@ -37,13 +37,13 @@ import {
   type CommercePluginSettingsV1,
   type RunCommercePluginActionV1,
   type SetCommercePluginFieldValuesV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   BUILT_IN_PLUGINS,
   commerceTransition,
   type PluginDefinition,
   type PluginState,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   listRecentCheckoutIds,

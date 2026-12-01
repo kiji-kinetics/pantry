@@ -3,15 +3,15 @@ import { fileURLToPath, URL as NodeUrl } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import type { JsonRecord } from "@purin-labs/control/worker/http";
+import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   buildCustomConnectorRevisionIdentity,
   parseCustomConnectorDefinition,
   parseCustomConnectorDefinitionDigest,
   parseCustomConnectorId,
   parseCustomConnectorRevision,
-} from "@purin-labs/area-integrations/server/custom-connectors/index";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
+import { isRecord } from "@kiji-kinetics/std";
 
 describe("custom connector definition v1", function definitionSuite() {
   it("accepts two unrelated REST definitions through the same parser", async function acceptsRestDefinitions() {

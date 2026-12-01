@@ -1,8 +1,11 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { parseCaseId, parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { CaseContextCollectionSelection } from "@purin-labs/agent/case-context-discovery/relationships";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import {
+  parseCaseId,
+  parseIntegrationAccountId,
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { CaseContextCollectionSelection } from "@kiji-kinetics/agent/case-context-discovery/relationships";
 import { emailMessageReceiptMatches } from "../data/email-mailbox";
 import {
   resolveVerifiedContactEndpoint,

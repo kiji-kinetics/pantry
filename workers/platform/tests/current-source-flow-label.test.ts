@@ -1,14 +1,14 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 
 import {
   createCurrentSourceFlowLabel,
   integrationResourceScopeForGrant,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import { d1Database } from "./sqlite-d1";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { requireOrganisationId } from "./test-ids";
 
 const ORGANISATION_ID = requireOrganisationId("organisation_source_policy");

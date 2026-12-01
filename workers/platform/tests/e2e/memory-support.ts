@@ -11,22 +11,22 @@ import {
   type MemoryCommand,
   type MemoryView,
   type UserId,
-} from "@purin-labs/control-api";
-import type { ModelRoute } from "@purin-labs/contracts";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Conversation } from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Conversation } from "@kiji-kinetics/conversation/chat/conversation";
 import {
   conversationCaseId,
   initialConversationCaseIdentity,
-} from "@purin-labs/conversation/chat/conversation-actor-identity";
-import { readConversation, saveConversation } from "@purin-labs/conversation/chat/store";
-import { readActiveOrganisationMembership } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { entityRefOrNull } from "@purin-labs/area-brain/server/memory/store";
+} from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
+import { readConversation, saveConversation } from "@kiji-kinetics/conversation/chat/store";
+import { readActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { entityRefOrNull } from "@kiji-kinetics/area-brain/server/memory/store";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceClient, commerceWorkspace } from "./commerce-support";
 import { network } from "./network";
@@ -38,7 +38,7 @@ import {
   type OrganisationClient,
 } from "./organisation-fixture";
 import { openRouterText } from "./slack-journey-support";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 
 const CUTOFF_INSTRUCTION =
   "Remember that our primary supplier closes next-day orders at noon Sydney time.";

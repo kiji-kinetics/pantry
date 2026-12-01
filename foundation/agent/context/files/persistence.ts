@@ -1,19 +1,19 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   FileContextProvider,
   FileGrantAdmission,
   FileGrantSyncState,
   ProviderFileCursor,
   ProviderFileRevision,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   ACTIVE_FILE_GRANT_VISIBILITY_SQL,
   fileExecutionFence,
@@ -25,7 +25,7 @@ import {
   parseProviderFileCursor,
   type FileProjectionCommand,
 } from "./domain";
-import { isPositiveInteger } from "@purin-labs/std";
+import { isPositiveInteger } from "@kiji-kinetics/std";
 
 type FileGrantSyncRow = Readonly<{
   state: unknown;

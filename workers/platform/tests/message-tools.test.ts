@@ -1,13 +1,13 @@
-import type { StoredMessageAttachment } from "@purin-labs/contracts";
+import type { StoredMessageAttachment } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
   createAttachmentInspectionTool,
   createMessageLinkTool,
   userMessageLinks,
-} from "@purin-labs/agent/actors/message-tools";
-import type { EmbeddedHarnessUserInput } from "@purin-labs/agent/actors/embedded-harness";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/agent/actors/message-tools";
+import type { EmbeddedHarnessUserInput } from "@kiji-kinetics/agent/actors/embedded-harness";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 const ORGANISATION = "organisation_tools" as OrganisationId;
 

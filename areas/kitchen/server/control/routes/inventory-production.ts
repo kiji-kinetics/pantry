@@ -1,5 +1,5 @@
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import type { CommerceListEntry } from "@purin-labs/commerce-contracts";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import type { CommerceListEntry } from "@kiji-kinetics/commerce-contracts";
 import {
   parseInventoryProductionCreation,
   parseInventoryProductionTransition,
@@ -7,8 +7,8 @@ import {
   type InventoryProductionTransition,
   type InventoryProductionContext,
   type InventoryProductionRequest,
-} from "@purin-labs/kitchen-control-api";
-import { isNormalizedText, isPositiveInteger } from "@purin-labs/std";
+} from "@kiji-kinetics/kitchen-control-api";
+import { isNormalizedText, isPositiveInteger } from "@kiji-kinetics/std";
 import {
   parseCommerceGraphQuery,
   parseProductionRequestFields,
@@ -16,24 +16,24 @@ import {
   parseListEntryReadRequest,
   CommerceEntityPlaneClient,
   type CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/commerce-client";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   commerceListEntryPatchCommand,
   productionRequestCreateCommand,
-} from "@purin-labs/area-commerce-contract/server/list-entry-commands";
+} from "@kiji-kinetics/area-commerce-contract/server/list-entry-commands";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   finishInventoryOperation,
   resolveInventoryAccess,
   resolveInventoryMutation,
   type InventoryControlMutation,
-} from "@purin-labs/area-kitchen-contract/server/inventory-control";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ProductionAction =
   | Readonly<{ kind: "setup" }>

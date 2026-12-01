@@ -2,19 +2,19 @@ import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Queue } from "@cloudflare/workers-types";
 
 import {
   claimScheduleDispatchWindow,
   listEnabledScheduleBindings,
 } from "../data/agent-operations/schedule-dispatch";
-import { newRequestId } from "@purin-labs/kernel/ids";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import {
   createAgentScheduleDispatchQueueMessage,
   type AgentScheduleDispatchQueueMessage,
 } from "./queue-messages";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { computeScheduleWindowKey } from "./window";
 
 type ScheduleDispatchOutcome = {

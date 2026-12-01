@@ -1,8 +1,8 @@
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type AirtableReadRequest = Readonly<{
   baseId: string;

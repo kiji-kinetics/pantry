@@ -1,14 +1,14 @@
-import type { AuthorizedHarnessToolResult, ModelRoute } from "@purin-labs/contracts";
+import type { AuthorizedHarnessToolResult, ModelRoute } from "@kiji-kinetics/contracts";
 import type {
   ActiveEmbeddedHarnessBackendId,
   EmbeddedHarnessBackendId,
   EmbeddedHarnessModelRouteLease,
   EmbeddedHarnessSource,
   EmbeddedHarnessTurnResult,
-} from "@purin-labs/agent/actors/embedded-harness";
-import type { CanonicalHarnessCheckpointInput } from "@purin-labs/agent/actors/agent-session-harness-checkpoint";
-import type { CommitHarnessCheckpointInput } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+} from "@kiji-kinetics/agent/actors/embedded-harness";
+import type { CanonicalHarnessCheckpointInput } from "@kiji-kinetics/agent/actors/agent-session-harness-checkpoint";
+import type { CommitHarnessCheckpointInput } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const invalidAuthorizedRead: AuthorizedHarnessToolResult = {
   kind: "read",

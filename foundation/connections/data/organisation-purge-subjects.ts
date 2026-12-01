@@ -2,10 +2,10 @@
 // table of connections): the accounts and the connections that the purge
 // batch pseudonymizes, each with the hash of its provider identity. It keeps
 // the two queries, their order and their errors from tenancy.
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { hashOpaqueSecret } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationPurgeSubjects } from "@purin-labs/tenancy/data/organisation-lifecycle-port";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { hashOpaqueSecret } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationPurgeSubjects } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 
 export async function readOrganisationPurgeSubjects(
   db: OrganisationDatabase,

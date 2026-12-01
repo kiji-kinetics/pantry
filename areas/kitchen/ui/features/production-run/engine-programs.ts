@@ -7,11 +7,11 @@ import {
   physicsCellOf,
   type PhysicsReplay,
   type PhysicsRequest,
-} from "@purin-labs/bakery-model/bakery-physics";
-import { parseRobotModel } from "@purin-labs/bakery-model/bakery-robots";
-import { parseNativeContinuation } from "@purin-labs/production-simulation/recipes/bakery/native-continuation";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import { parseRobotModel } from "@kiji-kinetics/bakery-model/bakery-robots";
+import { parseNativeContinuation } from "@kiji-kinetics/production-simulation/recipes/bakery/native-continuation";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The one-shot jobs of the engine worker (Refactor 16, step 5): a robot

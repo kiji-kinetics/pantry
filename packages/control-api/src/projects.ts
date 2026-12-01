@@ -7,8 +7,8 @@ import {
   hasExactKeys,
   isNonNegativeInteger,
   isRecord,
-} from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 // A chat's Project is its Case's Project. The revision is that association's.
 export type ChatPlacement = Readonly<{

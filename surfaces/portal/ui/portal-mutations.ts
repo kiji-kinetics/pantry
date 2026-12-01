@@ -3,9 +3,9 @@ import {
   controlMutation,
   controlSignal,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
-import type { CheckoutProfileMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/checkout-profiles/transport";
-import type { PayoutMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/payouts/transport";
+} from "@kiji-kinetics/control/portal/control-client";
+import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
+import type { PayoutMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/payouts/transport";
 
 export function commerceEntityPlaneControlMutation(
   path: string,

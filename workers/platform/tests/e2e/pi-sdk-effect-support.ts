@@ -4,20 +4,22 @@ import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect } from "vitest";
 import type { HttpResponseResolver } from "msw";
-import { isRecord } from "@purin-labs/std";
-import { CommerceAdminClient } from "@purin-labs/commerce-client";
-import type { CommerceProjection } from "@purin-labs/commerce-contracts";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { isRecord } from "@kiji-kinetics/std";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import { APPROVAL_GRANT_COOKIE } from "@purin-labs/control/worker/authorization";
+import { APPROVAL_GRANT_COOKIE } from "@kiji-kinetics/control/worker/authorization";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { requireUserId } from "../test-ids";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
+import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import {
   ORGANISATION_ID,
   WORKSPACE_ID,
@@ -596,6 +598,109 @@ export async function postControl(
       body: JSON.stringify(body),
     },
   );
+}
+
+/**
+ * The owner's step-up approval of one waiting commerce action. `name` names
+ * the keys.
+ */
+export async function approveAsOwner(
+  session: IssuedControlSession,
+  nonce: string,
+  name: string,
+): Promise<void> {
+  const organisation = await requireActiveOrganisationActor({
+    env,
+    organisationId: ORGANISATION_ID,
+    now: Date.now(),
+  });
+  const action = await organisation.getAction({
+    organisationId: ORGANISATION_ID,
+    nonce,
+    now: Date.now(),
+  });
+  if (!action.ok) throw new Error(action.error.code);
+  const config = googleConfig(env);
+  if (config === null) throw new Error("Missing approval configuration");
+  const grant = await completeCommerceApprovalFixture({
+    db: env.DB,
+    config,
+    action: action.value.action,
+    userId: OWNER,
+    subject: "e2e-slack-actor",
+    email: "e2e-slack-actor@example.invalid",
+    stepUpId: `${name}-step-up`,
+  });
+  const approved = await postControl(
+    session,
+    `/${nonce}/approval`,
+    {},
+    `${name}-approve`,
+    grant,
+  );
+  expect(approved.status, await approved.clone().text()).toBe(200);
+}
+
+/**
+ * The owner's step-up approval of one waiting commerce action, then its
+ * execution; the answer of the execute route.
+ */
+export async function approveAndExecuteAsOwner(
+  session: IssuedControlSession,
+  nonce: string,
+  name: string,
+): Promise<unknown> {
+  await approveAsOwner(session, nonce, name);
+  const executed = await postControl(
+    session,
+    `/${nonce}/execute`,
+    {},
+    `${name}-execute`,
+  );
+  expect(executed.status, await executed.clone().text()).toBe(200);
+  return executed.json();
+}
+
+/**
+ * The tools reach an operator as they reach the owner, so that the role
+ * check of the tools, not a missing grant, refuses the operator.
+ */
+export async function grantOperatorProposals(): Promise<void> {
+  const now = Date.now();
+  await createRequiredGrant({
+    grantId: "grant_pi_context_operator",
+    subject: { kind: "organisation_role", role: "operator" },
+    target: {
+      kind: "platform_capability",
+      capabilityId: "commerce.entity_plane.context",
+      capabilityVersion: 1,
+    },
+    now,
+  });
+  await createRequiredGrant({
+    grantId: "grant_pi_propose_operator",
+    subject: { kind: "organisation_role", role: "operator" },
+    target: {
+      kind: "provider_resource",
+      capabilityId: "commerce.action.propose",
+      capabilityVersion: 1,
+      integrationAccountId: ACCOUNT,
+      resourceScope: "*",
+    },
+    now,
+  });
+  const organisation = await requireActiveOrganisationActor({
+    env,
+    organisationId: ORGANISATION_ID,
+    now,
+  });
+  const published = await compilePublishAndActivateOrganisationPolicy({
+    bindings: { db: fixtureDatabase(), kv: env.POLICY_KV },
+    organisationId: ORGANISATION_ID,
+    organisation,
+    now,
+  });
+  if (!published.ok) throw new Error(published.error.code);
 }
 
 export async function effectEvidence(): Promise<unknown> {

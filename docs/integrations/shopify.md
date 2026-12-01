@@ -10,9 +10,9 @@ and order snapshot into provider-neutral commerce projections.
 
 Create and release an app version with:
 
-- App URL: `https://pantry.purin.io/portal`
+- App URL: `https://pantry.kiji.sh/portal`
 - Redirect URL:
-  `https://pantry.purin.io/v1/control/providers/shopify/callback`
+  `https://pantry.kiji.sh/v1/control/providers/shopify/callback`
 - Required scopes:
   `read_products,read_orders,read_inventory,read_publications,write_orders,write_inventory`
 - Legacy install flow enabled.

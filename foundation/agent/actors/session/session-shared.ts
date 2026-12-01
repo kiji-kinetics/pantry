@@ -3,19 +3,22 @@ import {
   steeringInputsToJournal,
   turnTriggerEntryId,
 } from "../harness-steering";
-import { armAlarmBy } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
-import type { AcceptedInputRef, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
+import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
+import type {
+  AcceptedInputRef,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   parseOrganisationId,
   newRequestId,
   type SessionId,
-} from "@purin-labs/kernel/ids";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveActiveCaseActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveActiveCaseActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { type AgentSessionPersistence } from "../agent-session-schema";
 import { SessionExecutionAdmission } from "../session-execution-admission";
 import { type CanonicalHarnessCheckpointPayload } from "../agent-session-harness-checkpoint";
@@ -23,8 +26,8 @@ import { ActiveAttachmentPreparationControl } from "../message-attachment-prepar
 import { releaseEndedCodeModeExecutions } from "../agent-session-code-mode-settlement";
 import type { EmbeddedHarnessActiveTurn } from "../embedded-harness";
 import { type PortalChatCleanupError } from "../portal-chat-cleanup";
-import type { ActorExportError } from "@purin-labs/actor-runtime/actors/actor-export";
-import { errorMessage } from "@purin-labs/std";
+import type { ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import { errorMessage } from "@kiji-kinetics/std";
 import { deferredExecutionRelease } from "./replay";
 import {
   CODE_MODE_RELEASE_RETRY_MS,

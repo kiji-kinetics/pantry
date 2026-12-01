@@ -1,7 +1,7 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { CueEvent, SurfaceRef } from "@purin-labs/contracts";
-import type { CommerceTypeParts } from "@purin-labs/kernel/commerce-type-parts";
-import { definePort } from "@purin-labs/kernel/port";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { CueEvent, SurfaceRef } from "@kiji-kinetics/contracts";
+import type { CommerceTypeParts } from "@kiji-kinetics/kernel/commerce-type-parts";
+import { definePort } from "@kiji-kinetics/kernel/port";
 
 import {
   parseChannelId,
@@ -16,10 +16,10 @@ import {
   type OrganisationId,
   type ThreadKey,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import type { JsonObject } from "@purin-labs/kernel/http";
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/ids";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   canonicalJson,
@@ -27,7 +27,7 @@ import {
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 type CommerceEntityTypeId = CommerceTypeParts["entityTypeId"];
 type CommerceListEntryRef = CommerceTypeParts["listEntryRef"];
@@ -2123,7 +2123,7 @@ function invalidCueField(field: string): Result<never, CueBoundaryError> {
   return { ok: false, error: { code: "invalid_field", field } };
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     CUE_Q: Queue<CueQueueMessage>;
   }

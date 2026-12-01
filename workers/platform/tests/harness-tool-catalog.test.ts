@@ -1,18 +1,18 @@
-import type { HarnessToolOutput } from "@purin-labs/contracts";
+import type { HarnessToolOutput } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
-import type { AuthorizedHarnessToolResult } from "@purin-labs/contracts";
+import type { AuthorizedHarnessToolResult } from "@kiji-kinetics/contracts";
 import {
   parseCommerceGraphQuery,
   parseCommerceGraphResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { catalogHarnessToolCatalogDigest } from "@purin-labs/agent-tools/catalog/selection";
-import { createCatalogHarnessCodeMode, harnessCapabilitiesFromCapabilityKeys } from "@purin-labs/agent-tools/catalog/code-mode";
+import { catalogHarnessToolCatalogDigest } from "@kiji-kinetics/agent-tools/catalog/selection";
+import { createCatalogHarnessCodeMode, harnessCapabilitiesFromCapabilityKeys } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import {
   TOOL_REGISTRY,
   type PartialToolServices,
 } from "../src/agent-tools/registry";
-import { uncheckedEffect } from "@purin-labs/agent-tools/tool-effect";
+import { uncheckedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import { requireIntegrationAccountId } from "./test-ids";
 
 /**
@@ -335,7 +335,7 @@ function recordBakerySurfaceTool(
   callId: string,
 ): Promise<{
   readonly receiptId: string;
-  readonly receipt: import("@purin-labs/bakery-model/bakery-surface").BakerySurfaceReceiptV1;
+  readonly receipt: import("@kiji-kinetics/bakery-model/bakery-surface").BakerySurfaceReceiptV1;
   readonly saveVerification: { readonly kind: "none" };
   readonly scenarioSaveResult: { readonly kind: "none" };
 }> {
@@ -890,7 +890,7 @@ async function rejectsCatalogMismatch(): Promise<void> {
   });
 }
 
-function fixtureContextRequest(): import("@purin-labs/commerce-contracts").CommerceContextRequest {
+function fixtureContextRequest(): import("@kiji-kinetics/commerce-contracts").CommerceContextRequest {
   const parsed = parseCommerceGraphQuery({
     kind: "commerce_context",
     selection: {
@@ -947,7 +947,7 @@ function rejectInternalEntityContext(): Promise<never> {
 
 function readEntityContext(
   _request: unknown,
-): Promise<import("@purin-labs/commerce-contracts").CommerceGraphQueryResult> {
+): Promise<import("@kiji-kinetics/commerce-contracts").CommerceGraphQueryResult> {
   return Promise.resolve(
     parseCommerceGraphResponse({
       merchantRevision: 1,
@@ -963,8 +963,8 @@ function readEntityContext(
 }
 
 function listIntegrations(
-  request: import("@purin-labs/area-integrations/server/agent-tools/integrations/services").HarnessIntegrationListRequest,
-): Promise<import("@purin-labs/contracts").IntegrationDiscoveryView> {
+  request: import("@kiji-kinetics/area-integrations/server/agent-tools/integrations/services").HarnessIntegrationListRequest,
+): Promise<import("@kiji-kinetics/contracts").IntegrationDiscoveryView> {
   if (request.kind !== "list")
     throw new Error("integration list request invalid");
   return Promise.resolve({
@@ -985,10 +985,10 @@ function listIntegrations(
 
 function recordWhatsAppSupportReplySend(
   sends: unknown[],
-  request: import("@purin-labs/area-inbox/server/agent-tools/channels/services").HarnessWhatsAppSupportReplySend,
+  request: import("@kiji-kinetics/area-inbox/server/agent-tools/channels/services").HarnessWhatsAppSupportReplySend,
 ): Promise<
-  import("@purin-labs/agent-tools/tool-effect").UncheckedEffect<
-    import("@purin-labs/area-inbox/server/agent-tools/channels/services").HarnessWhatsAppSupportReplyReceipt
+  import("@kiji-kinetics/agent-tools/tool-effect").UncheckedEffect<
+    import("@kiji-kinetics/area-inbox/server/agent-tools/channels/services").HarnessWhatsAppSupportReplyReceipt
   >
 > {
   sends.push(request);
@@ -1002,9 +1002,9 @@ function recordWhatsAppSupportReplySend(
 }
 
 function queryWorkspace(
-  input: import("@purin-labs/agent-tools/catalog/types").HarnessWorkspaceQuery,
+  input: import("@kiji-kinetics/agent-tools/catalog/types").HarnessWorkspaceQuery,
 ): Promise<
-  import("@purin-labs/agent-tools/catalog/types").HarnessWorkspaceQueryResult
+  import("@kiji-kinetics/agent-tools/catalog/types").HarnessWorkspaceQueryResult
 > {
   const path = input.kind === "read" ? input.path : "search";
   return Promise.resolve({
@@ -1029,7 +1029,7 @@ function authorizedJson(result: AuthorizedHarnessToolResult): unknown {
   return JSON.parse(result.output.content[0].text);
 }
 
-function permissiveAdmission(): import("@purin-labs/agent-tools/catalog/types").HarnessCodeModeAdmission {
+function permissiveAdmission(): import("@kiji-kinetics/agent-tools/catalog/types").HarnessCodeModeAdmission {
   return {
     begin: beginFixtureExecution,
     claim: acceptFixtureCapability,
@@ -1040,7 +1040,7 @@ function permissiveAdmission(): import("@purin-labs/agent-tools/catalog/types").
 }
 
 function beginFixtureExecution(): Promise<
-  import("@purin-labs/agent-tools/catalog/types").HarnessCodeModeAdmittedExecution
+  import("@kiji-kinetics/agent-tools/catalog/types").HarnessCodeModeAdmittedExecution
 > {
   return Promise.resolve({
     executionId: "cmx-fixture",
@@ -1067,14 +1067,14 @@ function acceptFixtureCapabilityClaim(): Promise<{
 
 function recordAcceptedCapabilityClaim(
   claims: string[],
-  input: import("@purin-labs/agent-tools/catalog/types").HarnessCapabilityClaimInput,
+  input: import("@kiji-kinetics/agent-tools/catalog/types").HarnessCapabilityClaimInput,
 ): Promise<{ readonly ok: true; readonly value: null }> {
   claims.push(`${input.boundary}:${input.capability}`);
   return Promise.resolve({ ok: true, value: null });
 }
 
 function readToolName(
-  definition: import("@purin-labs/agent-tools/catalog/types").HarnessToolDefinition,
+  definition: import("@kiji-kinetics/agent-tools/catalog/types").HarnessToolDefinition,
 ): string {
   return definition.name;
 }

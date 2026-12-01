@@ -1,6 +1,6 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { isNonEmptyString, isNonNegativeInteger } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { isNonEmptyString, isNonNegativeInteger } from "@kiji-kinetics/std";
 
 /**
  * Evidence that one payout rail actually works, for one exact account.

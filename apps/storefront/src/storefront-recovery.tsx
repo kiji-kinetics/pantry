@@ -1,11 +1,10 @@
 import type {
   CommerceBuyerCatalogV1,
-  CommerceBuyerQuotedCheckoutV1,
-  CommerceBuyerQuotedShippingCheckoutV1,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import { buyerClientError, isQuoteExpiredError } from "./checkout-errors.ts";
+  CommerceBuyerCheckoutPaymentProgressV1,
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { buyerClientError } from "./checkout-errors.ts";
 import type { StorefrontApp } from "./storefront.tsx";
 import {
   activeCartForSession,
@@ -20,28 +19,36 @@ import {
   restoredBasket,
   saveOrderStatusUrl,
   saveStoredCheckoutContext,
+  storedBasket,
   submittedCartForSession,
 } from "./checkout-recovery.ts";
 import {
   buyerContactPolicy,
   configurationFulfillment,
-  formatDate,
   invalidOrderAccessMessage,
   isTerminalOrderAccessError,
   profileAllowsFulfillment,
 } from "./order-presentation.ts";
-import { newRunId, quoteHasExpired } from "./shipping-address.ts";
+import {
+  createOrderAccess,
+  newRunId,
+  quoteHasExpired,
+} from "./shipping-address.ts";
+import { squareTakesCard, waitsForSquareCard } from "./storefront-payment.tsx";
 import type {
+  BuyerBasket,
   BuyerCartState,
   BuyerContext,
   BuyerContextRecovery,
+  QuotedCheckout,
   StoredCheckoutRecovery,
   StorefrontConfiguration,
 } from "./storefront-types.ts";
 import { initialBasket } from "./storefront-basket.tsx";
 
 export const storefrontRecovery = {
-  async bootstrap(this: StorefrontApp): Promise<void> {
+  /** Opens the shop. `kept`: the basket of a session that ended meanwhile. */
+  async bootstrap(this: StorefrontApp, kept?: BuyerBasket): Promise<void> {
     this.cafeContactSubmitted = false;
     this.shippingFormSubmitted = false;
     this.setState({ kind: "booting" });
@@ -158,7 +165,7 @@ export const storefrontRecovery = {
         kind: "payment_pickup",
         context: recovered.context,
         quote: recovered.quote,
-        payment: recovered.payment,
+        collection: recovered.collection,
       });
       return;
     }
@@ -167,8 +174,20 @@ export const storefrontRecovery = {
         kind: "payment_shipping",
         context: recovered.context,
         quote: recovered.quote,
-        payment: recovered.payment,
+        collection: recovered.collection,
       });
+      return;
+    }
+    if (recovered.kind === "recovered_square_card") {
+      await this.startSquareCard(recovered.context, recovered.quote);
+      return;
+    }
+    if (recovered.kind === "recovered_order") {
+      // The page opens the order as its private link would.
+      const access = createOrderAccess(recovered.checkoutId, recovered.token);
+      window.history.replaceState(null, "", access.returnUrl);
+      clearStoredCheckoutContext(config);
+      await this.bootstrap();
       return;
     }
     if (recovered.kind === "recovered_declined") {
@@ -264,7 +283,15 @@ export const storefrontRecovery = {
       session: session.value,
       catalog: catalog.value,
       runId: newRunId(),
-      basket: initialBasket(config, catalog.value),
+      basket:
+        kept === undefined
+          ? initialBasket(config, catalog.value)
+          : restoredBasket(
+              config,
+              catalog.value,
+              storedBasket(kept),
+              buyerContactPolicy(session.value),
+            ),
       cart: { kind: "absent" },
     };
     saveStoredCheckoutContext(config, context);
@@ -404,6 +431,18 @@ export const storefrontRecovery = {
         isUnavailableBuyerSession(checkout.error) ||
         isMissingBuyerCheckout(checkout.error)
       ) {
+        const placed = await this.client.readCheckoutPayment(
+          config.merchantId,
+          config.storefrontId,
+          cart.checkoutId,
+          stored.session.token,
+        );
+        if (placed.ok && placed.value.state === "placed")
+          return {
+            kind: "recovered_order",
+            checkoutId: cart.checkoutId,
+            token: placed.value.orderRecovery.token,
+          };
         clearStoredCheckoutContext(config);
         return { kind: "new_session" };
       }
@@ -441,98 +480,68 @@ export const storefrontRecovery = {
         ? { kind: "recovered_pickup_quote", context, quote }
         : { kind: "recovered_shipping_quote", context, quote };
     }
-    switch (checkout.value.progress.payment.state) {
-      case "pending":
-        return this.recoverPendingPaymentSession(config, context, quote);
-      case "captured":
-        return quote.schemaVersion === "commerce.buyer-quoted-checkout.v1"
-          ? {
-              kind: "recovered_pickup_indeterminate",
-              context,
-              quote,
-              reconcileAfter: new Date().toISOString(),
-            }
-          : {
-              kind: "recovered_shipping_indeterminate",
-              context,
-              quote,
-              reconcileAfter: new Date().toISOString(),
-            };
-      case "declined":
-        return {
-          kind: "recovered_declined",
-          context,
-          reasonCode: checkout.value.progress.payment.reasonCode,
-        };
-      case "processing":
-      case "indeterminate":
-        return quote.schemaVersion === "commerce.buyer-quoted-checkout.v1"
-          ? {
-              kind: "recovered_pickup_indeterminate",
-              context,
-              quote,
-              reconcileAfter: checkout.value.progress.payment.reconcileAfter,
-            }
-          : {
-              kind: "recovered_shipping_indeterminate",
-              context,
-              quote,
-              reconcileAfter: checkout.value.progress.payment.reconcileAfter,
-            };
-      default:
-        return assertNever(
-          checkout.value.progress.payment,
-          "Unhandled storefront state",
-        );
-    }
-  },
-
-  async recoverPendingPaymentSession(
-    this: StorefrontApp,
-    config: StorefrontConfiguration,
-    context: BuyerContext,
-    quote:
-      CommerceBuyerQuotedCheckoutV1 | CommerceBuyerQuotedShippingCheckoutV1,
-  ): Promise<BuyerContextRecovery> {
-    const result = await this.client.createPaymentSession(
+    const pickup = quote.schemaVersion === "commerce.buyer-quoted-checkout.v1";
+    const payment = await this.client.readCheckoutPayment(
       config.merchantId,
       config.storefrontId,
       quote.checkoutId,
       context.session.token,
-      {
-        schemaVersion: "commerce.create-buyer-payment-session.v1",
-        idempotencyKey: `${context.runId}_payment`,
-        checkoutRevision: quote.revision,
-        quoteDigest: quote.quote.quoteDigest,
-        returnUrl: window.location.href,
-      },
     );
-    if (!result.ok) {
-      if (isQuoteExpiredError(result.error)) {
-        return quote.schemaVersion === "commerce.buyer-quoted-checkout.v1"
-          ? { kind: "recovered_pickup_quote", context, quote }
-          : { kind: "recovered_shipping_quote", context, quote };
-      }
-      return { kind: "failed", message: buyerClientError(result.error) };
+    if (!payment.ok)
+      return { kind: "failed", message: buyerClientError(payment.error) };
+    // The frame shows each payment that it can take, at the point where the
+    // buyer left it.
+    if (!waitsForSquareCard(payment.value)) {
+      const squareCard = squareTakesCard(payment.value);
+      const collection = { kind: "frame", squareCard } as const;
+      return pickup
+        ? { kind: "recovered_pickup_payment", context, quote, collection }
+        : { kind: "recovered_shipping_payment", context, quote, collection };
     }
-    if (result.value.state === "unavailable") {
-      return {
-        kind: "failed",
-        message: `Payment collection is temporarily unavailable. Try again after ${formatDate(result.value.retryAfter, config.kind, this.cafeLanguage)}.`,
-      };
-    }
-    return quote.schemaVersion === "commerce.buyer-quoted-checkout.v1"
-      ? {
-          kind: "recovered_pickup_payment",
+    return this.recoverSquareCard(
+      context,
+      quote,
+      checkout.value.progress.payment,
+    );
+  },
+
+  /** Square's card after a reload: the fields again, or a question to Square. */
+  recoverSquareCard(
+    this: StorefrontApp,
+    context: BuyerContext,
+    quote: QuotedCheckout,
+    payment: CommerceBuyerCheckoutPaymentProgressV1,
+  ): BuyerContextRecovery {
+    const checkAgain = (reconcileAfter: string): BuyerContextRecovery =>
+      quote.schemaVersion === "commerce.buyer-quoted-checkout.v1"
+        ? {
+            kind: "recovered_pickup_indeterminate",
+            context,
+            quote,
+            reconcileAfter,
+          }
+        : {
+            kind: "recovered_shipping_indeterminate",
+            context,
+            quote,
+            reconcileAfter,
+          };
+    switch (payment.state) {
+      case "pending":
+        return { kind: "recovered_square_card", context, quote };
+      case "captured":
+        return checkAgain(new Date().toISOString());
+      case "declined":
+        return {
+          kind: "recovered_declined",
           context,
-          quote,
-          payment: result.value,
-        }
-      : {
-          kind: "recovered_shipping_payment",
-          context,
-          quote,
-          payment: result.value,
+          reasonCode: payment.reasonCode,
         };
+      case "processing":
+      case "indeterminate":
+        return checkAgain(payment.reconcileAfter);
+      default:
+        return assertNever(payment, "Unhandled storefront state");
+    }
   },
 };

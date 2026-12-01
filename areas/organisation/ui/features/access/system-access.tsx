@@ -1,4 +1,4 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
   Bot,
@@ -17,14 +17,14 @@ import {
 } from "lucide-react";
 import { Link } from "react-router";
 
-import { providerLabel, providerTile } from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
-import { ProviderTile } from "@purin-labs/ui/page-components";
-import { ConfirmInPlace, SideDrawer } from "@purin-labs/ui/index";
+import { providerLabel, providerTile } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import { ProviderTile } from "@kiji-kinetics/ui/page-components";
+import { ConfirmInPlace, SideDrawer } from "@kiji-kinetics/ui/index";
 import type {
   AccessControlGrantView,
   AccessControlSubjectView,
   AccessControlView,
-} from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/control-api/portal/access-models";
 import {
   buildAccessSystems,
   levelLabel,
@@ -430,7 +430,7 @@ function renderSystemTile(system: AccessSystem): React.ReactNode {
         />
       );
     case "commerce":
-      return <ProviderTile provider="builtin_commerce" label="Purin Checkout" />;
+      return <ProviderTile provider="builtin_commerce" label="Kiji Checkout" />;
     case "workspace":
       return (
         <span className="access35-system-tile" aria-hidden="true">

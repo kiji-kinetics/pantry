@@ -6,20 +6,20 @@ import {
   VOICE_MAC_HEARTBEAT_FRESH_MS,
   type DeviceList,
   type DeviceView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   parseMenuBoardSummaries,
   parseMenuScreenPairing,
-} from "@purin-labs/cafe-control-api";
+} from "@kiji-kinetics/cafe-control-api";
 import {
   parseTerminalAssignment,
   type TerminalAssignment,
-} from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { activateTerminalAssignment } from "@purin-labs/area-cafe/server/data/terminal-assignment-store";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { activateTerminalAssignment } from "@kiji-kinetics/area-cafe/server/data/terminal-assignment-store";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   commerceClient,

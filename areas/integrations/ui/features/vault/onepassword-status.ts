@@ -2,10 +2,10 @@ import React from "react";
 import {
   parseVaultStoreSummary,
   type VaultStoreSummary,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { controlRead } from "@purin-labs/control/portal/control-client";
-import { vaultStorePath } from "@purin-labs/control/portal/control-paths";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { vaultStorePath } from "@kiji-kinetics/control/portal/control-paths";
 
 /**
  * The 1Password card's status on Integrations (Plan 79). It reads where the

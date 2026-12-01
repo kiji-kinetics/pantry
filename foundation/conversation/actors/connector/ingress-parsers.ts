@@ -4,9 +4,9 @@ import type {
   ConnectorDeliveryReceipt,
   ConnectorIdentity,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
-import { parseStoredAttachmentList } from "@purin-labs/agent/messages/stored-attachment";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/contracts";
+import { parseStoredAttachmentList } from "@kiji-kinetics/agent/messages/stored-attachment";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   checked,
   connectorDeliveryReceiptSchema,
@@ -16,8 +16,8 @@ import {
   connectorIngressRequestSchema,
   connectorIngressSchema,
   parseConnectorAddressWire,
-} from "@purin-labs/contracts/connector-rpc";
-import { parseJsonOrNull } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts/connector-rpc";
+import { parseJsonOrNull } from "@kiji-kinetics/std";
 import { invalid, parseIngressContent } from "./ingress-content";
 import type {
   ConnectorDeliveryRequest,

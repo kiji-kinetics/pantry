@@ -8,7 +8,7 @@ import {
   type MenuDraftStateVector,
   type MenuDraftUpdate,
   type MenuPresenceSelection,
-} from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftServerMessage,
   FRAME_LIMIT,
@@ -16,26 +16,26 @@ import {
   type MenuDraftClientMessage,
   type MenuDraftFailureCode,
   type MenuRoomMetadata,
-} from "@purin-labs/menu-draft-crdt/protocol";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import type { CollaborationAgent } from "@purin-labs/collaboration";
-import type { SessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
-import { controlError } from "@purin-labs/control/worker/http";
-import { resolveUser } from "@purin-labs/tenancy/data/control-plane";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
+import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   CollaborationRoom,
   type CollaborationRoomBacking,
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
   type CollaborationSocketRoom,
-} from "@purin-labs/collaboration/worker/collaboration-room";
-import { assertNever, sha256Hex } from "@purin-labs/std";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 
 const MENU_DRAFT_ID = "cafe-menu";
 type StoredMenuDraft = Readonly<{ document: MenuDraftDoc; revision: number }>;

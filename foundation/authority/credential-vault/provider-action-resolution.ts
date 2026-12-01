@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   connectionCredentialAuthority,
   resolveActiveProviderAccountContext,
@@ -6,15 +6,15 @@ import {
   type ConnectionCredentialAuthority,
   type IntegrationProvider,
   type ProviderAccountContextError,
-} from "@purin-labs/connections/data/integration-account";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { ExecutingActionLedgerEntry } from "../actors/action-ledger";
 import type {
   IntegrationAccountId,
   SessionId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { recordCredentialAccessDenial } from "./alerts";
 import type { VaultHandle, VaultResolveError, VaultSecret } from "./domain";
 import type { CredentialVaultBindings } from "./keyring";

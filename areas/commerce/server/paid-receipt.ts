@@ -1,7 +1,7 @@
 import {
   d1TransitionApplied,
   prepareD1Transition,
-} from "@purin-labs/tenancy/data/d1-transition";
+} from "@kiji-kinetics/tenancy/data/d1-transition";
 /**
  * The one writer of `paid_receipt` (Refactor 15, refactor 12). The shop's
  * feed records the Slack receipt of each paid online order here and moves on
@@ -15,30 +15,30 @@ import {
   machineTransition,
   type MachineEvent,
   type MachineState,
-} from "@purin-labs/std/state-machine";
-import type { ConnectorDelivery } from "@purin-labs/contracts";
-import type { CanonicalCommerceDelivery } from "@purin-labs/commerce-contracts";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/std/state-machine";
+import type { ConnectorDelivery } from "@kiji-kinetics/contracts";
+import type { CanonicalCommerceDelivery } from "@kiji-kinetics/commerce-contracts";
+import { assertNever } from "@kiji-kinetics/std";
 
-import { resolveActiveConnectorActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import { parseDelivery } from "@purin-labs/conversation/actors/connector/ingress-parsers";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { readOperationsDestination } from "@purin-labs/tenancy/data/operations-destination";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ConnectorActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { parseDelivery } from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { readOperationsDestination } from "@kiji-kinetics/tenancy/data/operations-destination";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ConnectorActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import {
   newRequestId,
   parseConnectorId,
   parseOrganisationId,
   type ConnectorId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { PAID_RECEIPT_MACHINE } from "./paid-receipt.machine";
 import {
   paidPlacementConnectorDelivery,

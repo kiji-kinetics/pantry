@@ -1,9 +1,9 @@
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   CONVERSATION_ID,
   preparePortalChatJourney,
@@ -30,7 +30,7 @@ declare module "vitest" {
  *
  * On 22 November 2026 the first chat turn of a new Organisation on
  * pantry.purin.io used 71,114 tokens: three model calls on the route that
- * Purin pays for, each with the instructions and the tool catalogue, and two
+ * Kiji pays for, each with the instructions and the tool catalogue, and two
  * tool calls between them. The default budget of 64,000 tokens stopped the
  * turn with "This session reached its token limit". Here the model reports
  * the same usage, and the journey does not change the budget. The owner asks

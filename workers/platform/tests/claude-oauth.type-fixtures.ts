@@ -1,5 +1,5 @@
-import type { ModelRoute } from "@purin-labs/contracts";
-import type { ClaudeConnection } from "@purin-labs/agent/models/claude-connection";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
+import type { ClaudeConnection } from "@kiji-kinetics/agent/models/claude-connection";
 
 const claude: ModelRoute = {
   keySource: "organisation_oauth",

@@ -4,37 +4,37 @@ import { DatabaseSync } from "node:sqlite";
 import type {
   HarnessTurnLease,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
-import type { EmbeddedHarnessUserInput } from "@purin-labs/agent/actors/embedded-harness";
+import type { EmbeddedHarnessUserInput } from "@kiji-kinetics/agent/actors/embedded-harness";
 import {
   MESSAGE_PREPARATION_LIMITS,
   type MessagePreparationAttempt,
   messagePreparationIdentity,
   prepareAcceptedMessageAttachment,
   readAcceptedMessageAttachment,
-} from "@purin-labs/agent/actors/message-preparation";
+} from "@kiji-kinetics/agent/actors/message-preparation";
 import {
   beginMessagePreparation,
   createMessagePreparationSchema,
   readMessagePreparation,
-} from "@purin-labs/agent/actors/message-preparation-store";
-import { parseStoredAttachment } from "@purin-labs/agent/messages/stored-attachment";
+} from "@kiji-kinetics/agent/actors/message-preparation-store";
+import { parseStoredAttachment } from "@kiji-kinetics/agent/messages/stored-attachment";
 import {
   emptySqliteFixture,
   sqlStorage,
   TestSqlStorage,
 } from "./sqlite-storage";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 const mocks = vi.hoisted(function createMocks() {
   return { preflight: vi.fn() };
 });
 
 vi.mock(
-  "@purin-labs/agent/actors/agent-session-harness-authority",
+  "@kiji-kinetics/agent/actors/agent-session-harness-authority",
   function mockHarnessAuthority() {
     return { preflightHarnessTurnLease: mocks.preflight };
   },

@@ -24,8 +24,8 @@ Before activation, confirm that the Slack app has:
 For the current Worker origin, the production redirect URLs are:
 
 ```text
-https://pantry.purin.io/slack/install
-https://pantry.purin.io/v1/control/providers/slack/callback
+https://pantry.kiji.sh/slack/install
+https://pantry.kiji.sh/v1/control/providers/slack/callback
 ```
 
 See [Provider callback origins](../runbooks/provider-callback-origins.md) before

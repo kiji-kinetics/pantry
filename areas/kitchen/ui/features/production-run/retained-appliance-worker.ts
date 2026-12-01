@@ -1,16 +1,16 @@
-import { isRecord, sha256Hex } from "@purin-labs/std";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import {
   exchangeNow,
   type CellModule,
-} from "@purin-labs/production-simulation/native/wasm-transport";
+} from "@kiji-kinetics/production-simulation/native/wasm-transport";
 import {
   mountPack,
   type PackFileSystem,
-} from "@purin-labs/production-simulation/native/model-packs";
+} from "@kiji-kinetics/production-simulation/native/model-packs";
 import type {
   ApplianceRuntimeBundle,
   RuntimeFile,
-} from "@purin-labs/production-simulation/simulator/appliance-runtime";
+} from "@kiji-kinetics/production-simulation/simulator/appliance-runtime";
 
 /**
  * One appliance request on a retained older runtime bundle (Plan 70B): a

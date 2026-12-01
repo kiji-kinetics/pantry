@@ -1,7 +1,7 @@
-import { mutateChatDirectory } from "@purin-labs/conversation/chat/projects";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
-import type { ChatDirectoryCommand } from "@purin-labs/control-api";
+import { mutateChatDirectory } from "@kiji-kinetics/conversation/chat/projects";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
+import type { ChatDirectoryCommand } from "@kiji-kinetics/control-api";
 
 declare const placement: OrganisationExecutionScope;
 declare const conversation: ConversationScope;

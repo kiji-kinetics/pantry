@@ -1,4 +1,4 @@
-import type { OrganisationUserAuthority } from "@purin-labs/tenancy/organisation-access/access";
+import type { OrganisationUserAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 
 declare const nativeSession: Extract<
   OrganisationUserAuthority,
@@ -17,5 +17,5 @@ const mixedNativeOrigin = {
 export const mixedOrigin: OrganisationUserAuthority = mixedNativeOrigin;
 
 // @ts-expect-error Membership availability accepts only the explicit wire states.
-export const invalidMembershipAvailability: import("@purin-labs/control-api").ControlMembershipAvailability =
+export const invalidMembershipAvailability: import("@kiji-kinetics/control-api").ControlMembershipAvailability =
   "unknown";

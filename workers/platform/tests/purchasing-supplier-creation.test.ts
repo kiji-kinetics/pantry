@@ -5,12 +5,12 @@ import {
   parseCommerceGraphQuery,
   parseCommerceSnapshotRevision,
   parseListEntryReadRequest,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   createSupplier,
   parseSupplierCreation,
-} from "@purin-labs/area-kitchen/server/purchasing/supplier-creation";
+} from "@kiji-kinetics/area-kitchen/server/purchasing/supplier-creation";
 import {
   startCommerceWorker,
   type CommerceWorker,

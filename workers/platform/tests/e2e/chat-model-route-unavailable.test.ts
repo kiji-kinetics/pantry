@@ -1,10 +1,10 @@
 import { expect, it, type TestContext } from "vitest";
-import type { ConversationId } from "@purin-labs/control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 
 import {
   readOrganisationInferenceSelection,
   selectOrganisationInferenceSelection,
-} from "@purin-labs/agent/data/organisation-inference-selection";
+} from "@kiji-kinetics/agent/data/organisation-inference-selection";
 import {
   controlPaths,
   post,

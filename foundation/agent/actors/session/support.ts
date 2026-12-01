@@ -1,13 +1,13 @@
-import type { ModelRoute } from "@purin-labs/contracts";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
 import type { TurnPageContext, TurnPageState } from "./tool-wiring";
 import type {
   HarnessTurnLease,
   StoredMessageAttachment,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import type { RequestId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { RequestId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CheckpointCommittedSessionCommit } from "../actor-journal";
 import {
   listHarnessCheckpointObjectKeys,
@@ -17,7 +17,7 @@ import {
 import { listMessagePreparationObjectKeys } from "../message-preparation-store";
 import type { EmbeddedHarnessActiveTurn } from "../embedded-harness";
 import type { CanonicalTextTurnCompletionIdentity } from "../agent-session-text-turn";
-import type { ActorExportError } from "@purin-labs/actor-runtime/actors/actor-export";
+import type { ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import {
   beginSessionTurnStream,
   failSessionTurnStream,

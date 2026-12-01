@@ -4,8 +4,8 @@ import type {
   SessionRecoveryAction,
   AcceptedHarnessEventCursor,
   TurnLifecycle,
-} from "@purin-labs/contracts";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 import { readImportedCanonicalSession } from "./agent-session-canonical";
 import { parsePersistedHarnessTurnLease } from "./agent-session-harness-authority";
 import {
@@ -33,9 +33,9 @@ import {
   reserveRunBudget,
 } from "./agent-session-budget";
 import { readPiUsage } from "./pi-durable-usage";
-import type { Env } from "@purin-labs/kernel/env";
-import type { StrictUnion, Variant } from "@purin-labs/type-utils";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { deriveCodeModeLeaseBinding } from "./code-mode-execution-record";
 import {
   adoptCodeModeLeaseRebind,
@@ -50,9 +50,9 @@ import {
 } from "./code-mode-recovery";
 import { PI_DURABLE_BUILD } from "./pi-durable-checkpoint";
 import { mayRerunToolCall, type ToolCaller } from "./pi-tool-replay";
-import type { ToolRegistry } from "@purin-labs/agent-tools/catalog/tool-registry";
+import type { ToolRegistry } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { SessionPageEffects } from "./session/tool-wiring";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /** An unfinished Pi turn that the Session resumes. */
 export type SavedRecovery = {

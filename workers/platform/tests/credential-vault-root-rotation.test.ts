@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -16,10 +16,10 @@ import {
   type VaultHandle,
   type VaultRootRotationId,
   type VaultRotationBatchLimit,
-} from "@purin-labs/authority/credential-vault/index";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
-import type { CredentialVaultBindings } from "@purin-labs/authority/credential-vault/keyring";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
+import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 import { requireOrganisationId, requireVaultHandle } from "./test-ids";
 import { testRoot } from "./secrets-store";

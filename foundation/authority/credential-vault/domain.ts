@@ -1,9 +1,9 @@
-import type { OrganisationId, VaultHandle } from "@purin-labs/kernel/ids";
+import type { OrganisationId, VaultHandle } from "@kiji-kinetics/kernel/ids";
 
 // The Vault handle is an opaque id, so the kernel ids define it.
-export { parseVaultHandle, type VaultHandle } from "@purin-labs/kernel/ids";
+export { parseVaultHandle, type VaultHandle } from "@kiji-kinetics/kernel/ids";
 import type { VaultKeyVersion } from "./keyring";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The formats of an opaque profile: the Codex sign-in and its device code

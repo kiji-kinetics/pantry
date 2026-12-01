@@ -1,15 +1,15 @@
-import { DecisionButtons } from "@purin-labs/ui/index";
+import { DecisionButtons } from "@kiji-kinetics/ui/index";
 import { EMAIL_REPLY_DECISION, SELF_TEST_SEND_LABEL } from "./decision-labels";
 import React from "react";
-import { Notice, StatusChip, formatRelativeTime } from "@purin-labs/ui/page-components";
-import { formatAbsoluteTime } from "@purin-labs/ui/formatting";
-import type { EmailReplyMemory } from "@purin-labs/control-api/portal/agent-mailbox";
+import { Notice, StatusChip, formatRelativeTime } from "@kiji-kinetics/ui/page-components";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
+import type { EmailReplyMemory } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import { emailReplyIsOpenable, emailReplyLifecycleStatus } from "../../pages/agent-mailbox";
-import type { EmailOperationalPreviewResult, EmailOperationalQueueItem, EmailReplyPreviewResult, EmailReplyQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
+import type { EmailOperationalPreviewResult, EmailOperationalQueueItem, EmailReplyPreviewResult, EmailReplyQueueItem } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import type { EmailReviewActions } from "./api";
-import type { EmailReviewQueue } from "@purin-labs/control-api/portal/email-review";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { EmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type EmailReviewMutation =
   | Readonly<{
@@ -230,7 +230,7 @@ function renderReply(
       {reply.lifecycleKind === "send_indeterminate" && props.canManage ? (
         <div className="connection-actions">
           <p className="notice-text">
-            Gmail did not confirm this send. Purin Pantry will not retry it.
+            Gmail did not confirm this send. Kiji Pantry will not retry it.
             Check the exact message in Gmail before reconciling.
           </p>
           <button
@@ -559,7 +559,7 @@ function renderOperational(
       {proposal.lifecycleKind === "send_indeterminate" ? (
         <>
           <p className="notice-text">
-            Gmail did not confirm this send. Purin Pantry will not retry it.
+            Gmail did not confirm this send. Kiji Pantry will not retry it.
             Check Sent Mail for Message-ID{" "}
             {proposal.indeterminateRfcMessageId ?? "(unavailable)"}.
           </p>

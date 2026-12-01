@@ -215,7 +215,7 @@ async function verifyApplianceReportBrowser(page) {
 
 async function buildFinancierRecipePayload() {
   const { financierRecipeInput } =
-    await import("/@id/@purin-labs/production-simulation/recipes/bakery/financier");
+    await import("/@id/@kiji-kinetics/production-simulation/recipes/bakery/financier");
   return JSON.stringify({
     kind: "financier-recipe",
     recipe: financierRecipeInput(2, 2, 15 * 60),

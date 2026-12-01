@@ -1,21 +1,21 @@
-import { commerceSystemSource } from "@purin-labs/contracts";
+import { commerceSystemSource } from "@kiji-kinetics/contracts";
 import {
   type CommerceCueFact,
   type CommerceProjection,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertRequiredColumns } from "@purin-labs/actor-runtime/actors/schema-migrations";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertRequiredColumns } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
   canonicalJson,
   hasExactKeys,
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   type DeliveryReceiptRow,
   type FulfillmentKind,
@@ -34,9 +34,9 @@ import type {
   CommerceProjectionKind,
   CommerceSystemStorageAuthority,
   InventoryQuantity,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
-export type { InventoryQuantity } from "@purin-labs/area-commerce-contract/server/commerce-projection";
+export type { InventoryQuantity } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 import {
   hasInteger,
   hasNonNegativeInteger,

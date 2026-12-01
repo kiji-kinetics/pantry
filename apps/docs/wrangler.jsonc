@@ -1,11 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Plan 93: the docs site has one address, its custom domain on purin.io.
+  // Plan 93: the docs site has one address, its custom domain on kiji.sh.
   "name": "pantry-docs",
+  "account_id": "b381df26ac06e153a7aea0ea5189a23b",
   "compatibility_date": "2026-05-05",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "docs.pantry.purin.io", "custom_domain": true }],
+  "routes": [{ "pattern": "docs.pantry.kiji.sh", "custom_domain": true }],
   "assets": {
     // `vitepress build src --outDir dist` resolves the outDir against the repo
     // package, so the build lands here rather than under src/.

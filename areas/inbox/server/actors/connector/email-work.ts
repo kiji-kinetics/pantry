@@ -1,17 +1,17 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { fetchConnectorMail } from "../../mail-inbox/execution";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   parseIntegrationAccountId,
   type CaseId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { recordEmailMessageReceipt } from "../../data/email-mailbox";
 import { projectEmailOperationalProposal } from "../../data/email-operational";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   completeEmailCaseContextDiscovery,
   retryEmailCaseContextDiscovery,
@@ -33,10 +33,10 @@ import {
   rejectOperationalEmailProposal,
   type OperationalEmailProposalRecord,
 } from "../connector-email-operational";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertNever } from "@purin-labs/std";
-import { invalid } from "@purin-labs/conversation/actors/connector/support";
-import type { ConnectorResult } from "@purin-labs/conversation/actors/connector/types";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
+import { invalid } from "@kiji-kinetics/conversation/actors/connector/support";
+import type { ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 
 type EmailCaseContextCollectionAccess =
   | Readonly<{ kind: "ready"; accessToken: string }>

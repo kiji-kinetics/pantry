@@ -15,12 +15,12 @@ import { http } from "msw";
 import {
   encodeMailboxSetupAgentChoice,
   mailboxModelConsentRequest,
-} from "@purin-labs/control-api";
-import { parseMailAgentState } from "@purin-labs/control-api/portal/mail-agent";
-import { isRecord } from "@purin-labs/std";
-import { PI_PLATFORM_EMBEDDED_HARNESS_ADAPTERS } from "@purin-labs/agent/actors/pi-embedded-adapter";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
-import { setUpMailbox } from "@purin-labs/area-inbox/ui/features/mail-setup/turn-on";
+} from "@kiji-kinetics/control-api";
+import { parseMailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
+import { isRecord } from "@kiji-kinetics/std";
+import { PI_PLATFORM_EMBEDDED_HARNESS_ADAPTERS } from "@kiji-kinetics/agent/actors/pi-embedded-adapter";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 import { installMemoryFixture, type Member } from "./memory-support";
 import { network } from "./network";
@@ -203,12 +203,13 @@ async function mailboxModelChangeJourney({
     .poll(
       async () => {
         await runAlarmHandler(connector);
-        return gmail.drafts.size;
+        // The turn leaves the queue and changes the card after its draft.
+        const waiting = await runInDurableObject(connector, readReplyTurns);
+        return { drafts: gmail.drafts.size, waiting: waiting.length };
       },
       { timeout: 30_000, interval: 200 },
     )
-    .toBe(2);
-  expect(await runInDurableObject(connector, readReplyTurns)).toHaveLength(0);
+    .toEqual({ drafts: 2, waiting: 0 });
   expect(cards()).toHaveLength(1);
   expect(card?.text).toBe(
     `Mail to ${ADDRESS} gets agent replies again. The data terms of Gemini 4 Hydrogen are accepted.`,

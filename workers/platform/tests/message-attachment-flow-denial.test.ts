@@ -1,14 +1,14 @@
-import { defaultDenyPolicy } from "@purin-labs/authority/policy-snapshot";
+import { defaultDenyPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { describe, expect, it } from "vitest";
 
 import {
   FlowLabel,
   evaluateFlowLabelSink,
   organisationAuthzFromPolicy,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { ContextVisibility } from "@purin-labs/authority/authorization/access-grants/types";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { ContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * A file read through `inspect_message_attachment` becomes part of the

@@ -1,17 +1,17 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import { parseRequestId } from "@purin-labs/kernel/ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { parseRequestId } from "@kiji-kinetics/kernel/ids";
 import { processDirectCaseCommand } from "../actors/case-direct-processing";
-import { readOrganisationEnvironment } from "@purin-labs/agent/control/organisation-runtime";
-import { resolveOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
+import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   responsibilityScopeCommerce,
   type PublishedResourceBoundaryError,
-} from "@purin-labs/agent/data/agent-operations/scope-commerce";
+} from "@kiji-kinetics/agent/data/agent-operations/scope-commerce";
 import {
   applyAgentOperation,
   readAgentOperations,
@@ -20,16 +20,16 @@ import {
   type AgentOperationsError,
   type AgentOperationsSnapshot,
   type AgentResponsibilityScopePublicationEvidence,
-} from "@purin-labs/agent/data/agent-operations";
-import { recordCaseAssignmentPin } from "@purin-labs/agent/data/agent-operations/case-assignment-pins";
-import { resolveManualDispatchAutomation } from "@purin-labs/agent/data/agent-operations/automation";
+} from "@kiji-kinetics/agent/data/agent-operations";
+import { recordCaseAssignmentPin } from "@kiji-kinetics/agent/data/agent-operations/case-assignment-pins";
+import { resolveManualDispatchAutomation } from "@kiji-kinetics/agent/data/agent-operations/automation";
 import {
   authorizeOrganisationControl,
   resolveControlSessionById,
   readActiveOrganisationMembershipRevision,
   type ControlRole,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { OperatorExecutionOrigin } from "../chat/turn-access";
 
 /**

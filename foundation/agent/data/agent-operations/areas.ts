@@ -1,7 +1,7 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { responsibilityScopeCommerce } from "./scope-commerce";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { AgentOperationCommand } from "../agent-operations";
 import { AgentOperationFailure, commitWithTrailing } from "./failure";
 import { responsibilityScopeColumns } from "./rows";

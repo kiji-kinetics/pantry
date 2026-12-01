@@ -1,13 +1,13 @@
-import type { JevAllowance } from "@purin-labs/control-api/portal/jev-features";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { JevAllowance } from "@kiji-kinetics/control-api/portal/jev-features";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   JEV_MONTHLY_ALLOWANCE_MICROUSD,
   type TypeSafeUsageLimits,
-} from "@purin-labs/agent/typesafe/evaluation-ledger";
+} from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
 import {
   readMonthlyPantryTypeSafeCost,
   typeSafeMonth,
-} from "@purin-labs/agent/typesafe/usage-store";
+} from "@kiji-kinetics/agent/typesafe/usage-store";
 
 /**
  * Daily limits of Related Cases when the Jev switch turns it on. They stay

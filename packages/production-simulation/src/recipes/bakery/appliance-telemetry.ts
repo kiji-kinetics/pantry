@@ -2,7 +2,7 @@ import type {
   ApplianceBatch,
   ApplianceName,
   ApplianceResult,
-} from "@purin-labs/bakery-model/bakery-appliance-protocol";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import { financierFlavourOf } from "./financier-flavours.ts";
 import {
   computePastryBenchDeformationTelemetry,

@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   CommerceSystemKind,
   CapabilityDefinition,
   OnboardingControlRole,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import type { AccessGrant } from "../authorization/access-grants/types";
 import {
@@ -12,28 +12,28 @@ import {
 } from "../authorization/capability-catalogue";
 import { listAccessGrants } from "../data/access-grants";
 import { readOrganisationCapabilityPolicies } from "../data/capability-policy";
-import { listOrganisationMembers } from "@purin-labs/tenancy/data/control-plane";
+import { listOrganisationMembers } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   listIntegrationAccounts,
   type IntegrationAccount,
   type IntegrationAccountLifecycle,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   resolveOrganisationCommerceSystem,
   resolveOrganisationCommerceSystemAuthority,
-} from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   createCurrentSourceFlowLabel,
   integrationResourceScopeForGrant,
   type CurrentSourceFlowLabelError,
 } from "../policy/information-flow";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   assembleAccessControlView,
   type AccessControlIntegrationProjection,
@@ -48,8 +48,8 @@ import {
   opaqueContextVisibilityReference,
   opaqueInformationSourceReference,
 } from "./references";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isPositiveInteger } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
 
 type AccessControlOrganisationRow = Readonly<{
   organisationId: unknown;
@@ -281,7 +281,7 @@ async function includeCommerceIntegration(
         organisationId: input.organisationId,
         integrationAccountId: binding.value.integrationAccountId,
         provider: "builtin_commerce",
-        displayName: "Purin Checkout",
+        displayName: "Kiji Checkout",
         availability: "available",
         updatedAt: binding.value.updatedAt,
       },
@@ -524,7 +524,7 @@ async function resourceProjections(
             grantId: grant.grantId,
             targetRefId,
             revision: grant.lifecycle.revision,
-            label: `Purin Checkout · ${definition.label}`,
+            label: `Kiji Checkout · ${definition.label}`,
             integrationAccountId: commerceIntegrationAccountId,
           });
           break;

@@ -274,6 +274,8 @@ pub enum ControllerEvent {
         carrier_at: Option<CarrierAt>,
         reason: Option<String>,
         observed_seconds: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        receipt_digest: Option<String>,
         sequence: u64,
         clock_ms: u64,
     },

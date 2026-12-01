@@ -3,7 +3,7 @@ import { OBB } from "three/addons/math/OBB.js";
 import type {
   PhysicsReplay,
   PhysicsMotion,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 
 export type RecordedFitEvent = Readonly<{
   recording: PhysicsReplay;

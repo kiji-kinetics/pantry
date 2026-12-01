@@ -3,8 +3,8 @@ import {
   type VaultContact,
   type VaultItemCreate,
   type VaultItemView,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * The protocol between the Platform and the 1Password store Worker

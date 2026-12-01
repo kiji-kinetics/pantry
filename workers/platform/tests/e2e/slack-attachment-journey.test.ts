@@ -7,8 +7,8 @@ import { HttpResponse, http } from "msw";
 import { docxArchive, h264Fixture, waveHeader } from "../media-fixtures";
 import { network } from "./network";
 import { fixtureDatabase } from "./organisation-database";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   CHANNEL_ID,
   ORGANISATION_ID,

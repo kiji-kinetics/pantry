@@ -1,5 +1,5 @@
-import { isUserId } from "@purin-labs/control-api";
-import { UserPreferencesProvider } from "@purin-labs/ui/preferences/context";
+import { isUserId } from "@kiji-kinetics/control-api";
+import { UserPreferencesProvider } from "@kiji-kinetics/ui/preferences/context";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -8,14 +8,14 @@ import {
   useNavigate,
   type NavigateFunction,
 } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
 import {
   readPortalRoute,
   type WorkspaceDetailPage,
-} from "@purin-labs/ui/route";
-import { ConnectedChatPage as ChatPage } from "@purin-labs/surface-portal/ui/features/chat/route";
-import { UNAVAILABLE_ACCESS } from "@purin-labs/area-organisation-contract/ui/features/access/unavailable-access";
+} from "@kiji-kinetics/ui/route";
+import { ConnectedChatPage as ChatPage } from "@kiji-kinetics/surface-portal/ui/features/chat/route";
+import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
 import { installChatPreviewFetch } from "./chat-preview-data";
 import { ChatExecutionPreviewControls } from "./chat-execution-preview";
 

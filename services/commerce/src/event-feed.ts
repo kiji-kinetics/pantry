@@ -8,7 +8,7 @@ import {
   type CommerceEventResourceV1,
   type CommerceEventV1,
   type CommerceMutationReceiptV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "./database.ts";
 import { COLLECTIONS_COMMAND_EVENTS } from "./plugins/collections/index.ts";
@@ -63,6 +63,7 @@ const COMMAND_EVENTS: Readonly<Partial<Record<CommandKind, string>>> = {
   expire_checkout: "checkout.expired",
   cancel_order: "order.cancelled",
   record_counter_manual_cash_refund: "refund.succeeded",
+  record_provider_refund: "refund.succeeded",
   mark_pickup_ready: "fulfillment.ready",
   complete_pickup: "fulfillment.completed",
   purchase_shipping_label: "fulfillment.label_purchased",
@@ -186,7 +187,9 @@ export function headCursor(
        FROM observation_outbox WHERE merchant_id = ?
        ORDER BY merchant_revision DESC, delivery_id DESC LIMIT 1`,
     )
-    .get<Readonly<{ deliveryId: string; merchantRevision: number }>>(merchantId);
+    .get<Readonly<{ deliveryId: string; merchantRevision: number }>>(
+      merchantId,
+    );
   return row === undefined
     ? formatCursor(0, "")
     : formatCursor(row.merchantRevision, row.deliveryId);

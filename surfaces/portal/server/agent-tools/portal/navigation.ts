@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import {
   PORTAL_OPEN_PAGES,
   PORTAL_PAGE_LABELS,
@@ -7,14 +7,14 @@ import {
   PORTAL_SURFACE,
   isPortalRecordPage,
   type PortalNavigationCommand,
-} from "@purin-labs/control-api";
-import { defineToolFamily } from "@purin-labs/agent-tools/define-tool";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
-import type { PageViewExecute } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
+} from "@kiji-kinetics/control-api";
+import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
+import type { PageViewExecute } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import {
   bakerySurfaceToolSucceeded,
   readBakerySurfaceReceiptId,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 
 /** What a turn gives to the navigation of the Portal frame. */
 export type PortalToolServices = {

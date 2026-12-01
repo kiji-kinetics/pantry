@@ -5,27 +5,27 @@ import {
   type ProductDescriptionSelection,
   type ProductDescriptionStateVector,
   type ProductDescriptionUpdate,
-} from "@purin-labs/product-description-crdt";
+} from "@kiji-kinetics/product-description-crdt";
 import {
   encodeDraftClientMessage,
   type DraftFailureCode,
   type ProductDescriptionRoomMetadata,
-} from "@purin-labs/product-description-crdt/protocol";
+} from "@kiji-kinetics/product-description-crdt/protocol";
 import type {
   CollaborationAgentActivity,
   TextSelectionDirection,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import {
   TextCollaborationClient,
   type TextCollaborationClientMessage,
   type TextCollaborationView,
   type TextDocumentAdapter,
   type TextProtocolAdapter,
-} from "@purin-labs/collaboration/portal/text-client";
-import { webSocketUrl } from "@purin-labs/collaboration/portal/document-client";
-import type { DraftPresenceView } from "@purin-labs/collaboration/portal/draft-presence";
-import { assertNever } from "@purin-labs/std";
-import { parseDescriptionServerMessage } from "@purin-labs/commerce-control-api/portal/description-collaboration";
+} from "@kiji-kinetics/collaboration/portal/text-client";
+import { webSocketUrl } from "@kiji-kinetics/collaboration/portal/document-client";
+import type { DraftPresenceView } from "@kiji-kinetics/collaboration/portal/draft-presence";
+import { assertNever } from "@kiji-kinetics/std";
+import { parseDescriptionServerMessage } from "@kiji-kinetics/commerce-control-api/portal/description-collaboration";
 
 type DescriptionField = "description";
 

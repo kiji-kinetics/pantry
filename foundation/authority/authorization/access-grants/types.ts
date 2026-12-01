@@ -1,4 +1,4 @@
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   AccessGrantLifecycle as ContractAccessGrantLifecycle,
   AccessGrantTarget as ContractAccessGrantTarget,
@@ -6,8 +6,8 @@ import type {
   GrantProvenance as ContractGrantProvenance,
   GrantSubject as ContractGrantSubject,
   WorkflowAuthorityKind as ContractWorkflowAuthorityKind,
-} from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type WorkflowAuthorityKind = ContractWorkflowAuthorityKind;
 export type GrantSubject = Readonly<ContractGrantSubject>;

@@ -1,10 +1,10 @@
-import type { Env } from "@purin-labs/kernel/env";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   parseVaultHandle,
   revokeCredential,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   authorizeCredentialRevocation,
   beginCredentialRotation,
@@ -13,21 +13,21 @@ import {
   markCredentialRotationFailed,
   markCredentialRotationVerified,
   recordCredentialRevocationMutation,
-} from "@purin-labs/area-integrations-contract/server/credential-lifecycle";
-import { activateProviderCredentialCutover } from "@purin-labs/area-integrations-contract/server/credential-cutover";
+} from "@kiji-kinetics/area-integrations-contract/server/credential-lifecycle";
+import { activateProviderCredentialCutover } from "@kiji-kinetics/area-integrations-contract/server/credential-cutover";
 import {
   admitUserMutation,
   controlMutationIdentity,
   projectionReplay,
   projectionResponse,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { activateRevocationPolicy } from "@purin-labs/control/worker/credential-revocation-policy";
+} from "@kiji-kinetics/control/worker/http";
+import { activateRevocationPolicy } from "@kiji-kinetics/control/worker/credential-revocation-policy";
 import { connectionParts } from "../../../contract/connection-parts";
 import {
   credentialRotationSlug,

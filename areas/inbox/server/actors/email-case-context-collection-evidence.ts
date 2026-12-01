@@ -1,26 +1,26 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   parseCaseId,
   parseIntegrationAccountId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { readEmailReplyRecipient } from "../mail-inbox/verified-sender";
-import type { FlowRecipient } from "@purin-labs/authority/policy/information-flow/types";
-import type { Result } from "@purin-labs/kernel/result";
+import type { FlowRecipient } from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   parseCaseContextCollectionEvidenceDependency,
   type CaseContextCollectionEvidenceDependency,
   type CaseContextCollectionEffectAttempt,
-} from "@purin-labs/agent/case-context-discovery/evidence";
-import { caseContextCollectionEvidenceDependency } from "@purin-labs/agent/case-context-discovery/evidence";
+} from "@kiji-kinetics/agent/case-context-discovery/evidence";
+import { caseContextCollectionEvidenceDependency } from "@kiji-kinetics/agent/case-context-discovery/evidence";
 import {
   FlowBinding,
   FlowLabel,
@@ -35,16 +35,16 @@ import {
   digestCanonical,
   digestFlowBinding,
   type SerializedFlowBinding,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
 import {
   extractMailbox,
   type GmailMessageContent,
 } from "../mail/gmail-adapter";
 import { resolveConnectorGmailAccess } from "./connector-email-evaluation";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type MailboxAuthority = Variant<RequestAuthority, "agent_mailbox">;
 type EvidenceError = Readonly<{ code: string }>;
@@ -262,7 +262,7 @@ async function selectedCaseContextCollectionSourceLabels(
   return { ok: true, value: labels };
 }
 function policyReaders(
-  policy: import("@purin-labs/authority/policy/information-flow/index").CanonicalFlowPolicy,
+  policy: import("@kiji-kinetics/authority/policy/information-flow/index").CanonicalFlowPolicy,
 ) {
   return policy.readers;
 }
@@ -735,7 +735,7 @@ export async function emailTurnDestinationMayReceive(
 }
 
 function isRecipientConstraint(
-  policy: import("@purin-labs/authority/policy/information-flow/index").CanonicalFlowPolicy,
+  policy: import("@kiji-kinetics/authority/policy/information-flow/index").CanonicalFlowPolicy,
 ): boolean {
   return policy.owner.kind === "recipient_constraint";
 }
@@ -869,7 +869,7 @@ export async function readEmailProposalEvidence(
   sql: SqlStorage,
   proposalId: string,
 ): Promise<
-  import("@purin-labs/agent/case-context-discovery/evidence").CaseContextCollectionProposalEvidence
+  import("@kiji-kinetics/agent/case-context-discovery/evidence").CaseContextCollectionProposalEvidence
 > {
   const stored = readEmailProposalFlow(sql, proposalId);
   if (stored === null || stored.dependency.kind === "source_only")

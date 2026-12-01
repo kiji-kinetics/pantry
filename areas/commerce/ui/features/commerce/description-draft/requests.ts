@@ -1,8 +1,8 @@
 import {
   controlRead,
   controlWrite,
-} from "@purin-labs/control/portal/control-client";
-import { parseSharedThreadResponse } from "@purin-labs/control-api/portal/slack-thread";
+} from "@kiji-kinetics/control/portal/control-client";
+import { parseSharedThreadResponse } from "@kiji-kinetics/control-api/portal/slack-thread";
 
 /** The Slack thread link of one shared draft: the link, or null for none. */
 export async function readDraftSharedThread(

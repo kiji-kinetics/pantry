@@ -4,24 +4,24 @@ import { env, exports } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { readLatestHarnessCheckpoint } from "@purin-labs/agent/actors/agent-session-harness-authority";
+import { isRecord } from "@kiji-kinetics/std";
+import { readLatestHarnessCheckpoint } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import {
   PACKAGED_PI_CHECKPOINT_FORMAT,
   PACKAGED_PI_HARNESS_BUILD,
-} from "@purin-labs/agent/actors/pi-embedded-adapter";
+} from "@kiji-kinetics/agent/actors/pi-embedded-adapter";
 import {
   CODE_MODE_PILOT_BUDGET,
   type CodeModeOrganisationSettleInput,
-} from "@purin-labs/agent/actors/code-mode-budget";
-import { CodeModePlatformGovernorActor } from "@purin-labs/agent/actors/code-mode-platform-governor";
-import { codeModePlatformGovernor } from "@purin-labs/agent/actors/code-mode-platform-governor-stub";
+} from "@kiji-kinetics/agent/actors/code-mode-budget";
+import { CodeModePlatformGovernorActor } from "@kiji-kinetics/agent/actors/code-mode-platform-governor";
+import { codeModePlatformGovernor } from "@kiji-kinetics/agent/actors/code-mode-platform-governor-stub";
 import {
   startActorRelocation,
   resumeActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
-import { revokeAccessGrant } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import { revokeAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { network } from "./network";
 import {
   ROOT_TS,

@@ -1,5 +1,5 @@
 {
-  "name": "@purin-labs/commerce-client",
+  "name": "@kiji-kinetics/commerce-client",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,10 +15,10 @@
     "check:types": "tsrs --noEmit"
   },
   "dependencies": {
-    "@purin-labs/std": "workspace:*",
-    "@purin-labs/type-utils": "workspace:*",
-    "@purin-labs/commerce-contracts": "workspace:*",
-    "@purin-labs/contract-schema": "workspace:*"
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*",
+    "@kiji-kinetics/commerce-contracts": "workspace:*",
+    "@kiji-kinetics/contract-schema": "workspace:*"
   },
   "devDependencies": {
     "tsrs": "0.18.0-ts7.1.0-dev.20260929"

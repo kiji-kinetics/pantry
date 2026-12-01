@@ -9,24 +9,38 @@ import type {
   CommercePaymentCaptureResultV1,
   CommercePaymentRefundResultV1,
   CommercePaymentSessionResultV1,
-} from "@purin-labs/commerce-client";
-import { CURRENCY_MINOR_UNITS } from "@purin-labs/commerce-client";
-import type { OnlinePaymentBinding } from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import { CURRENCY_MINOR_UNITS } from "@kiji-kinetics/commerce-client";
+import type { OnlinePaymentBinding } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
-import type { CommerceDatabase } from "../../database.ts";
-import type {
-  MerchantPaymentReconciliationCommand,
-  MerchantPaymentRefundCommand,
-  MerchantPaymentSessionCommand,
-  PaymentProvider,
+import { merchantExists, type CommerceDatabase } from "../../database.ts";
+import {
+  isReference,
+  providerRequest,
+  type ProviderResponse,
+} from "../provider-http.ts";
+import {
+  PAYMENT_AUTHENTICATION_REQUIRED,
+  PAYMENT_CANCELLED,
+  PAYMENT_METHOD_REQUIRED,
+  PAYMENT_NOT_STARTED,
+  PAYMENT_START_REFUSED,
+} from "../payment-methods.ts";
+import {
+  ChainedPaymentGateway,
+  type MerchantPaymentCancelCommand,
+  type MerchantPaymentReconciliationCommand,
+  type PaymentCancelResult,
+  type MerchantPaymentRefundCommand,
+  type MerchantPaymentSessionCommand,
+  type PaymentProvider,
 } from "../provider.ts";
 
 // The platform account's default version on 2026-10-21.
 const STRIPE_API_VERSION = "2026-03-25.dahlia";
 const STRIPE_API_ORIGIN = "https://api.stripe.com";
-const RETRY_SECONDS = 60;
 
 type StripeOnlineBinding = VariantBy<
   OnlinePaymentBinding,
@@ -36,10 +50,7 @@ type StripeOnlineBinding = VariantBy<
 
 type StripeEnvironment = "development" | "production";
 
-type StripeResponse =
-  | Readonly<{ kind: "ok"; body: Record<string, unknown> }>
-  | Readonly<{ kind: "refused"; status: number; code: string | null }>
-  | Readonly<{ kind: "unavailable" }>;
+type StripeResponse = ProviderResponse;
 
 /** The platform's Stripe API, acting as itself or as a connected account. */
 export class StripeApi {
@@ -85,36 +96,11 @@ export class StripeApi {
       headers.set("content-type", "application/json");
       body = JSON.stringify(options.json);
     }
-    let response: Response;
-    try {
-      response = await this.#fetch(`${STRIPE_API_ORIGIN}${path}`, {
-        method,
-        headers,
-        ...(body === undefined ? {} : { body }),
-      });
-    } catch {
-      return { kind: "unavailable" };
-    }
-    let payload: unknown;
-    try {
-      payload = await response.json();
-    } catch {
-      return { kind: "unavailable" };
-    }
-    if (response.ok && isRecord(payload)) return { kind: "ok", body: payload };
-    if (
-      response.status >= 500 ||
-      response.status === 408 ||
-      response.status === 429
-    )
-      return { kind: "unavailable" };
-    const code =
-      isRecord(payload) &&
-      isRecord(payload.error) &&
-      typeof payload.error.code === "string"
-        ? payload.error.code
-        : null;
-    return { kind: "refused", status: response.status, code };
+    return providerRequest(this.#fetch, `${STRIPE_API_ORIGIN}${path}`, {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body }),
+    });
   }
 }
 
@@ -188,7 +174,7 @@ export class StripePaymentAccounts {
       return invalid(
         "A Stripe account needs its acct_ id and a payment binding id",
       );
-    if (!this.#merchantExists(merchantId))
+    if (!merchantExists(this.#database, merchantId))
       return { kind: "error", status: 404, message: "Merchant not found" };
     const owner = this.#byAccount(merchantId, body.accountId);
     if (
@@ -265,7 +251,7 @@ export class StripePaymentAccounts {
       return invalid(
         "Onboarding needs a payment binding id, a country and https return and refresh URLs",
       );
-    if (!this.#merchantExists(merchantId))
+    if (!merchantExists(this.#database, merchantId))
       return { kind: "error", status: 404, message: "Merchant not found" };
     let row = this.#row(merchantId, body.paymentProviderBindingId);
     if (row === undefined) {
@@ -409,14 +395,6 @@ export class StripePaymentAccounts {
       );
   }
 
-  #merchantExists(merchantId: string): boolean {
-    return (
-      this.#database
-        .prepare("SELECT 1 AS present FROM merchant WHERE merchant_id = ?")
-        .get<Readonly<{ present: number }>>(merchantId) !== undefined
-    );
-  }
-
   #row(
     merchantId: string,
     paymentProviderBindingId: string,
@@ -472,12 +450,8 @@ export function readStripePaymentIntent(
     .get<StripePaymentIntentRow>(merchantId, paymentAttemptId);
 }
 
-export class StripePaymentGateway implements PaymentProvider {
-  readonly #accounts: StripePaymentAccounts;
-  readonly #database: CommerceDatabase;
+export class StripePaymentGateway extends ChainedPaymentGateway<StripePaymentAccounts> {
   readonly #publishableKey: string;
-  readonly #fallback: PaymentProvider;
-  readonly #now: () => string;
 
   constructor(
     options: Readonly<{
@@ -488,6 +462,7 @@ export class StripePaymentGateway implements PaymentProvider {
       now: () => string;
     }>,
   ) {
+    super(options);
     const mode = /^pk_(test|live)_[A-Za-z0-9_]+$/u.exec(
       options.publishableKey,
     )?.[1];
@@ -499,21 +474,7 @@ export class StripePaymentGateway implements PaymentProvider {
       throw new Error(
         "STRIPE_PUBLISHABLE_KEY must be a key of the same Stripe mode",
       );
-    this.#accounts = options.accounts;
-    this.#database = options.database;
     this.#publishableKey = options.publishableKey;
-    this.#fallback = options.fallback;
-    this.#now = options.now;
-  }
-
-  async binding(
-    paymentProviderBindingId: string,
-    merchantId: string,
-  ): Promise<OnlinePaymentBinding | null> {
-    return (
-      this.#accounts.activeBinding(merchantId, paymentProviderBindingId) ??
-      this.#fallback.binding(paymentProviderBindingId, merchantId)
-    );
   }
 
   async createSession(
@@ -522,42 +483,44 @@ export class StripePaymentGateway implements PaymentProvider {
     const binding = request.paymentBinding;
     if (
       binding.provider !== "stripe_online" ||
-      !this.#accounts.owns(
-        request.merchantId,
-        binding.account.providerAccountId,
-      )
+      !this.accounts.owns(request.merchantId, binding.account.providerAccountId)
     )
-      return this.#fallback.createSession(request);
+      return this.fallback.createSession(request);
     if (
       binding.collection !== "embedded_tokenization" ||
       !chargeable(request.money)
     )
-      return this.#unavailableSession("payment_request_invalid");
+      return this.unavailableSession("payment_request_invalid");
     const account = binding.account.providerAccountId;
     const stored = this.#intent(request.merchantId, request.paymentAttemptId);
     const response =
       stored === undefined
-        ? await this.#accounts.api.request("POST", "/v1/payment_intents", {
+        ? await this.accounts.api.request("POST", "/v1/payment_intents", {
             account,
             idempotencyKey: `commerce_${request.merchantId}_${request.idempotencyKey}`,
             form: {
               amount: String(request.money.amountMinor),
               currency: request.money.currency.toLowerCase(),
-              "automatic_payment_methods[enabled]": "true",
-              "automatic_payment_methods[allow_redirects]": "never",
+              // A card, also through Apple Pay and Google Pay. Every other
+              // method of a checkout is the engine's own (Plan 98).
+              "payment_method_types[0]": "card",
               "metadata[commerce_merchant_id]": request.merchantId,
               "metadata[commerce_checkout_id]": request.checkoutId,
-              "metadata[commerce_payment_attempt_id]":
-                request.paymentAttemptId,
+              "metadata[commerce_payment_attempt_id]": request.paymentAttemptId,
             },
           })
-        : await this.#accounts.api.request(
+        : await this.accounts.api.request(
             "GET",
             `/v1/payment_intents/${encodeURIComponent(stored.paymentIntentId)}`,
             { account },
           );
     if (response.kind !== "ok")
-      return this.#unavailableSession("provider_unavailable");
+      return this.unavailableSession(
+        // A refused start made nothing. A refused read says nothing of it.
+        response.kind === "refused" && stored === undefined
+          ? PAYMENT_START_REFUSED
+          : "provider_unavailable",
+      );
     const intent = parsePaymentIntent(response.body);
     if (
       intent === undefined ||
@@ -566,9 +529,9 @@ export class StripePaymentGateway implements PaymentProvider {
       intent.currency !== request.money.currency ||
       intent.clientSecret === null
     )
-      return this.#unavailableSession("provider_response_invalid");
+      return this.unavailableSession("provider_response_invalid");
     if (stored === undefined)
-      this.#database
+      this.database
         .prepare(
           `INSERT OR IGNORE INTO stripe_payment_intent (
              merchant_id, payment_attempt_id, provider_account_id, payment_intent_id, created_at
@@ -579,7 +542,7 @@ export class StripePaymentGateway implements PaymentProvider {
           request.paymentAttemptId,
           account,
           intent.id,
-          this.#now(),
+          this.now(),
         );
     return {
       schemaVersion: "commerce.payment-session-result.v1",
@@ -604,14 +567,23 @@ export class StripePaymentGateway implements PaymentProvider {
     request: MerchantPaymentReconciliationCommand,
   ): Promise<CommercePaymentCaptureResultV1> {
     const stored = this.#intent(request.merchantId, request.paymentAttemptId);
-    if (stored === undefined) return this.#fallback.reconcile(request);
-    const response = await this.#accounts.api.request(
+    const binding = request.paymentBinding;
+    if (stored === undefined)
+      return binding.provider === "stripe_online" &&
+        this.accounts.owns(
+          request.merchantId,
+          binding.account.providerAccountId,
+        )
+        ? // A start can be running now, so only a due payment ends by this.
+          this.indeterminate(PAYMENT_NOT_STARTED)
+        : this.fallback.reconcile(request);
+    const response = await this.accounts.api.request(
       "GET",
       `/v1/payment_intents/${encodeURIComponent(stored.paymentIntentId)}`,
       { account: stored.providerAccountId },
     );
     if (response.kind !== "ok")
-      return this.#indeterminate("provider_unavailable");
+      return this.indeterminate("provider_unavailable");
     const intent = parsePaymentIntent(response.body);
     if (
       intent === undefined ||
@@ -620,14 +592,14 @@ export class StripePaymentGateway implements PaymentProvider {
       intent.amountMinor !== request.money.amountMinor ||
       intent.currency !== request.money.currency
     )
-      return this.#indeterminate("provider_response_invalid");
+      return this.indeterminate("provider_response_invalid");
     switch (intent.status) {
       case "succeeded":
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "captured",
           providerPaymentReference: intent.id,
-          capturedAt: this.#now(),
+          capturedAt: this.now(),
         };
       case "processing":
       case "requires_confirmation":
@@ -635,27 +607,70 @@ export class StripePaymentGateway implements PaymentProvider {
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "processing",
+          // Only `processing` is at the bank. The other two wait for the buyer.
           reason:
-            intent.status === "requires_action"
-              ? "payment_authentication_required"
-              : "payment_processing",
-          reconcileAfter: this.#later(),
+            intent.status === "processing"
+              ? "payment_processing"
+              : PAYMENT_AUTHENTICATION_REQUIRED,
+          reconcileAfter: this.later(),
         };
       case "requires_payment_method":
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "declined",
-          reason: "payment_method_required",
+          reason: PAYMENT_METHOD_REQUIRED,
         };
       case "canceled":
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "declined",
-          reason: "payment_cancelled",
+          reason: PAYMENT_CANCELLED,
         };
       default:
         // requires_capture: Commerce asks for automatic capture only.
-        return this.#indeterminate("payment_state_unexpected");
+        return this.indeterminate("payment_state_unexpected");
+    }
+  }
+
+  /**
+   * Ends a payment that the buyer did not make (Plan 98). Stripe refuses the
+   * cancel of a payment that is made, so a refusal is read.
+   */
+  override async cancel(
+    request: MerchantPaymentCancelCommand,
+  ): Promise<PaymentCancelResult> {
+    const binding = request.paymentBinding;
+    if (binding.provider !== "stripe_online") return super.cancel(request);
+    // A payment ends on the account that it was made on, also when the
+    // merchant linked another one since.
+    const stored = this.#intent(request.merchantId, request.paymentAttemptId);
+    if (stored === undefined)
+      return this.accounts.owns(
+        request.merchantId,
+        binding.account.providerAccountId,
+      )
+        ? // The buyer never got the secret of a payment whose start was lost,
+          // so nobody can pay it.
+          { kind: "cancelled" }
+        : super.cancel(request);
+    const path = `/v1/payment_intents/${encodeURIComponent(stored.paymentIntentId)}`;
+    const account = stored.providerAccountId;
+    const cancelled = await this.accounts.api.request(
+      "POST",
+      `${path}/cancel`,
+      { account, form: { cancellation_reason: "abandoned" } },
+    );
+    if (cancelled.kind === "ok") return { kind: "cancelled" };
+    if (cancelled.kind === "unavailable") return { kind: "unavailable" };
+    const read = await this.accounts.api.request("GET", path, { account });
+    if (read.kind !== "ok") return { kind: "unavailable" };
+    switch (read.body.status) {
+      case "succeeded":
+        return { kind: "paid" };
+      case "canceled":
+        return { kind: "cancelled" };
+      default:
+        return { kind: "unavailable" };
     }
   }
 
@@ -665,12 +680,9 @@ export class StripePaymentGateway implements PaymentProvider {
     const binding = request.paymentBinding;
     if (
       binding.provider !== "stripe_online" ||
-      !this.#accounts.owns(
-        request.merchantId,
-        binding.account.providerAccountId,
-      )
+      !this.accounts.owns(request.merchantId, binding.account.providerAccountId)
     )
-      return this.#fallback.refund(request);
+      return this.fallback.refund(request);
     if (
       !chargeable(request.refundMoney) ||
       request.refundMoney.currency !== request.money.currency ||
@@ -684,7 +696,7 @@ export class StripePaymentGateway implements PaymentProvider {
     const account = binding.account.providerAccountId;
     const earlier = await this.#earlierRefund(request, account);
     if (earlier !== undefined) return earlier;
-    const response = await this.#accounts.api.request("POST", "/v1/refunds", {
+    const response = await this.accounts.api.request("POST", "/v1/refunds", {
       account,
       idempotencyKey: `commerce_${request.merchantId}_${request.idempotencyKey}`,
       form: {
@@ -716,7 +728,7 @@ export class StripePaymentGateway implements PaymentProvider {
     const earlier = request.earlierTry;
     if (earlier === undefined) return undefined;
     if (earlier.kind === "processing") {
-      const read = await this.#accounts.api.request(
+      const read = await this.accounts.api.request(
         "GET",
         `/v1/refunds/${encodeURIComponent(earlier.providerRefundReference)}`,
         { account },
@@ -727,10 +739,10 @@ export class StripePaymentGateway implements PaymentProvider {
             schemaVersion: "commerce.payment-refund-result.v1",
             kind: "processing",
             reconciliationIdentity: earlier.providerRefundReference,
-            reconcileAfter: this.#later(),
+            reconcileAfter: this.later(),
           };
     }
-    const listed = await this.#accounts.api.request(
+    const listed = await this.accounts.api.request(
       "GET",
       `/v1/refunds?payment_intent=${encodeURIComponent(request.providerPaymentReference)}&limit=100`,
       { account },
@@ -741,8 +753,7 @@ export class StripePaymentGateway implements PaymentProvider {
       (refund: unknown) =>
         isRecord(refund) &&
         isRecord(refund.metadata) &&
-        refund.metadata.commerce_refund_attempt_id ===
-          request.refundAttemptId,
+        refund.metadata.commerce_refund_attempt_id === request.refundAttemptId,
     );
     return isRecord(found) ? this.#refundResult(request, found) : undefined;
   }
@@ -766,7 +777,7 @@ export class StripePaymentGateway implements PaymentProvider {
           kind: "refunded",
           providerRefundReference: refund.id,
           money: request.refundMoney,
-          refundedAt: this.#now(),
+          refundedAt: this.now(),
         };
       case "pending":
       case "requires_action":
@@ -774,7 +785,7 @@ export class StripePaymentGateway implements PaymentProvider {
           schemaVersion: "commerce.payment-refund-result.v1",
           kind: "processing",
           reconciliationIdentity: refund.id,
-          reconcileAfter: this.#later(),
+          reconcileAfter: this.later(),
         };
       default:
         return {
@@ -792,7 +803,7 @@ export class StripePaymentGateway implements PaymentProvider {
       schemaVersion: "commerce.payment-refund-result.v1",
       kind: "indeterminate",
       reconciliationIdentity: request.idempotencyKey,
-      reconcileAfter: this.#later(),
+      reconcileAfter: this.later(),
     };
   }
 
@@ -800,35 +811,7 @@ export class StripePaymentGateway implements PaymentProvider {
     merchantId: string,
     paymentAttemptId: string,
   ): StripePaymentIntentRow | undefined {
-    return readStripePaymentIntent(
-      this.#database,
-      merchantId,
-      paymentAttemptId,
-    );
-  }
-
-  #later(): string {
-    return new Date(
-      Date.parse(this.#now()) + RETRY_SECONDS * 1_000,
-    ).toISOString();
-  }
-
-  #unavailableSession(reason: string): CommercePaymentSessionResultV1 {
-    return {
-      schemaVersion: "commerce.payment-session-result.v1",
-      kind: "unavailable",
-      reason,
-      retryAfter: this.#later(),
-    };
-  }
-
-  #indeterminate(reason: string): CommercePaymentCaptureResultV1 {
-    return {
-      schemaVersion: "commerce.payment-capture-result.v1",
-      kind: "indeterminate",
-      reason,
-      reconcileAfter: this.#later(),
-    };
+    return readStripePaymentIntent(this.database, merchantId, paymentAttemptId);
   }
 }
 
@@ -936,10 +919,6 @@ function chargeable(
     money.amountMinor > 0 &&
     Object.hasOwn(CURRENCY_MINOR_UNITS, money.currency)
   );
-}
-
-function isReference(value: unknown): value is string {
-  return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/u.test(value);
 }
 
 function isHttpsUrl(value: unknown): boolean {

@@ -1,13 +1,13 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseBillingView,
   type BillingView,
-} from "@purin-labs/control-api/portal/billing";
+} from "@kiji-kinetics/control-api/portal/billing";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 
 function billingPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/billing`;

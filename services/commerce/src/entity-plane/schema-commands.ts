@@ -2,7 +2,7 @@ import type {
   AttributeDefinition,
   CommerceCommandResult,
   SystemCommerceEntityRef,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceDatabase } from "../database.ts";
 import {
   createSystemExtensionSchema as createSystemExtensionSchemaRow,

@@ -1,28 +1,28 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   AccessGrant,
   AccessGrantTarget,
   GrantSubject,
 } from "../authorization/access-grants/types";
 import { readAccessGrant } from "../data/access-grants";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { fileGrantParts } from "../authorization/access-grants/file-grant-parts";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   prepareControlMutationReceiptAfterWrite,
   prepareOnboardingAuditEventAfterWrite,
   type ControlMutationIdentity,
   type UnversionedControlMutationBoundary,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { errorMessage, isPositiveInteger } from "@purin-labs/std";
-import { prepareAccessChangeRevision } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { errorMessage, isPositiveInteger } from "@kiji-kinetics/std";
+import { prepareAccessChangeRevision } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 type AccessControlMutationStateRow = Readonly<{
   environment: unknown;

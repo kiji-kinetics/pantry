@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 /// <reference types="@cloudflare/workers-types" />
 
@@ -8,18 +8,18 @@ import { join } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 
-import { encryptVaultPayload } from "@purin-labs/authority/credential-vault/crypto";
-import { type VaultHandle } from "@purin-labs/authority/credential-vault/domain";
+import { encryptVaultPayload } from "@kiji-kinetics/authority/credential-vault/crypto";
+import { type VaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
 import {
   loadCredentialVaultKeyRing,
   vaultRootForVersion,
   type CredentialVaultBindings,
   type VaultKeyVersion,
-} from "@purin-labs/authority/credential-vault/keyring";
-import { inspectRetainedVaultRootClosure } from "@purin-labs/authority/credential-vault/root-closure";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
+} from "@kiji-kinetics/authority/credential-vault/keyring";
+import { inspectRetainedVaultRootClosure } from "@kiji-kinetics/authority/credential-vault/root-closure";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
 import gateway from "../src/integration-gateway";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 import { testRoot } from "./secrets-store";
 import { requireOrganisationId, requireVaultHandle } from "./test-ids";

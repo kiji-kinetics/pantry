@@ -2,8 +2,8 @@ import {
   parseOrder,
   parseSalesChannel,
   type CommerceOrderV1,
-} from "@purin-labs/commerce-client";
-import type { AttributeDefinition } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { AttributeDefinition } from "@kiji-kinetics/commerce-contracts";
 import {
   writeOrder,
   writeSalesChannel,

@@ -3,10 +3,10 @@ import {
   parseContract,
   type ContractDecodeResult,
   type ContractRejection,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
-import type { StrictUnion } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 import { Value } from "typebox/value";
 
 import { trimmedIdentityTextSchema } from "./identity-text.ts";

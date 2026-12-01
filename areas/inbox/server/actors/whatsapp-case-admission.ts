@@ -1,17 +1,17 @@
-import { ensureCaseProject } from "@purin-labs/conversation/projects/case-project";
-import { whatsappConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import { ensureOrganisationDefaultWorkspace } from "@purin-labs/agent/data/organisation-workspace";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
+import { whatsappConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseCaseId,
   parseIntegrationAccountId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { buildWhatsAppSupportAuthority } from "@purin-labs/authority/request-authority/index";
-import type { Result } from "@purin-labs/kernel/result";
-import { resolveActiveCaseActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import { buildWhatsAppSupportAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { resolveActiveCaseActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 /**
  * System-origin WhatsApp Case admission. One support conversationWindow maps to one

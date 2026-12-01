@@ -55,9 +55,9 @@
       ]
     },
     "brand-mark": {
-      "reason": "PurinMark and PurinIcon are the Purin brand mark of the component kit (foundation/ui/README.md, docs/brand/purin-logo). No page draws it yet; the owner decides where it goes.",
+      "reason": "KijiMark and KijiIcon are the Kiji brand mark of the component kit (foundation/ui/README.md, docs/brand/purin-logo). No page draws it yet; the owner decides where it goes.",
       "files": ["foundation/ui/index.ts"],
-      "names": ["PurinIcon", "PurinMark", "PurinMarkProps"]
+      "names": ["KijiIcon", "KijiMark", "KijiMarkProps"]
     },
     "port-interfaces": {
       "reason": "The interface type of a port is the typed shape that its owner implements (definePort<T>, Refactor 17 rule 4). The port value is the import; the type stays public so that an implementation or a test harness can name it.",

@@ -1,4 +1,4 @@
-import type { InventoryProductionRequest } from "@purin-labs/kitchen-control-api";
+import type { InventoryProductionRequest } from "@kiji-kinetics/kitchen-control-api";
 
 const request: InventoryProductionRequest = {
   id: "request",

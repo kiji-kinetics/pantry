@@ -1,7 +1,7 @@
 import type {
   OrganisationDatabase,
   OrganisationStatement,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import {
@@ -9,71 +9,74 @@ import {
   runInDurableObject,
   runDurableObjectAlarm,
 } from "cloudflare:test";
-import { assertNever, encodeBase64Url } from "@purin-labs/std";
+import { assertNever, encodeBase64Url } from "@kiji-kinetics/std";
 import { http, HttpResponse } from "msw";
 import { network } from "./network";
 import { expect, it, vi, type TestContext } from "vitest";
 import {
   requireActiveOrganisationActor,
   resolveActiveConnectorActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { ConnectorDO } from "../../src/actors/connector";
 import {
   activateEmailRuntime,
   recordEmailCaseContextDiscovery,
-} from "@purin-labs/area-inbox/server/actors/connector-email";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-email";
 import type { OrganisationDO } from "../../src/actors/organisation";
 import {
   startActorRelocation,
   resumeActorRelocation,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
-import { publishContactVerification } from "@purin-labs/area-inbox/server/data/contact-verification";
-import { registerOperationalEmailContact } from "@purin-labs/area-inbox/server/data/email-operational";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
+import { publishContactVerification } from "@kiji-kinetics/area-inbox/server/data/contact-verification";
+import { registerOperationalEmailContact } from "@kiji-kinetics/area-inbox/server/data/email-operational";
 import {
   registerEmailMailboxAccount,
   assignAgentMailbox,
   publishMailboxIngressPolicy,
   recordEmailMessageReceipt,
   bindEmailMessageReceiptContact,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import {
   applyAgentOperation,
   type AgentOperationCommand,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   parseVaultHandle,
   storeVaultSecret,
   revokeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { parseCaseId, type IntegrationAccountId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { GMAIL_FULL_MAILBOX_SCOPES } from "@purin-labs/connections/mail/gmail-authorization";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import type { OperationalCaseContextDiscoverySourceRequest } from "@purin-labs/agent/case-context-discovery/operational-evaluation";
-import { readDailyTypeSafeUsage } from "@purin-labs/agent/typesafe/usage-store";
-import { parseCaseContextDiscoveryPolicy } from "@purin-labs/agent/case-context-discovery/policy";
-import { readTypeSafeConnection } from "@purin-labs/agent/typesafe/connection";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import {
+  parseCaseId,
+  type IntegrationAccountId,
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { GMAIL_FULL_MAILBOX_SCOPES } from "@kiji-kinetics/connections/mail/gmail-authorization";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { OperationalCaseContextDiscoverySourceRequest } from "@kiji-kinetics/agent/case-context-discovery/operational-evaluation";
+import { readDailyTypeSafeUsage } from "@kiji-kinetics/agent/typesafe/usage-store";
+import { parseCaseContextDiscoveryPolicy } from "@kiji-kinetics/agent/case-context-discovery/policy";
+import { readTypeSafeConnection } from "@kiji-kinetics/agent/typesafe/connection";
 import {
   readCaseContextDiscoveryPolicy,
   publishCaseContextDiscoveryPolicy,
-} from "@purin-labs/agent/case-context-discovery/evaluation-store";
+} from "@kiji-kinetics/agent/case-context-discovery/evaluation-store";
 import {
   recordCaseContextCollectionSuggestion,
   decideCaseContextCollectionRelationship,
   readCaseContextCollection,
   type CaseContextCollectionScope,
   type CaseContextCollectionSelection,
-} from "@purin-labs/agent/case-context-discovery/relationships";
+} from "@kiji-kinetics/agent/case-context-discovery/relationships";
 import type {
   CaseContextCollectionEffectAttempt,
   CaseContextCollectionEvidence,
   CaseContextCollectionEvidenceDependency,
-} from "@purin-labs/agent/case-context-discovery/evidence";
+} from "@kiji-kinetics/agent/case-context-discovery/evidence";
 import {
   installSlackActorFixture,
   ORGANISATION_ID,

@@ -1,9 +1,9 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveCurrentOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import { commerceGrantSelection } from "@purin-labs/authority/authorization/access-grants/commerce-grant-selection";
-import { integrationResourceScopeForGrant } from "@purin-labs/authority/policy/information-flow/source-labels";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { commerceGrantSelection } from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-selection";
+import { integrationResourceScopeForGrant } from "@kiji-kinetics/authority/policy/information-flow/source-labels";
 import {
   readChatControlAuthority,
   resolveNativeChatAudience,
@@ -13,40 +13,40 @@ import {
   ProjectAudienceProposal,
   type DisclosureDestination,
 } from "../chat/disclosure-evidence";
-import { readGrantedFileMetadata } from "@purin-labs/agent/context/files/tools";
-import { prepareTurnAuthority } from "@purin-labs/agent/context/turn-context";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+import { readGrantedFileMetadata } from "@kiji-kinetics/agent/context/files/tools";
+import { prepareTurnAuthority } from "@kiji-kinetics/agent/context/turn-context";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   parseCaseId,
   parseIntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   audiencesForAdmission,
   createCurrentSourceFlowLabel,
   decideContextAdmission,
   FlowLabel,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import {
   projectReferenceIdentity,
   isConversationId,
   type ProjectReference,
   type ConversationId,
   type ProjectReferenceObservation,
-} from "@purin-labs/control-api";
-import { assertNever, canonicalJson, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import { deriveDirectCaseIdentities } from "../actors/case-direct-processing";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Env } from "@purin-labs/kernel/env";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ConversationScope } from "../chat/store";
 import {
   authorizeConversation,
   VISIBLE_CONVERSATIONS_SQL,
 } from "../chat/conversation-access";
 import { parseConversationActorIdentity } from "../chat/conversation-actor-identity";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * The saved runs of the bakery workflow in the archive, for the Project
@@ -596,7 +596,7 @@ async function admittedReference(
   observedAt: number,
   revision: string,
   inputLabel: FlowLabel,
-  source: import("@purin-labs/authority/policy/information-flow/index").FlowSource,
+  source: import("@kiji-kinetics/authority/policy/information-flow/index").FlowSource,
   sourceRevision: number,
   contentDigest: string,
 ): Promise<ProjectReferenceObservation> {

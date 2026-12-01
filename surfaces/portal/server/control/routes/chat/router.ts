@@ -1,4 +1,4 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { handlePortalChat, type PortalChatExecution } from "../chat";
 import { handlePortalChatCancel } from "./cancel";
 import {
@@ -15,7 +15,7 @@ import { handlePortalChatStream } from "./stream";
 import {
   handlePortalChatSlackMessage,
   type SlackMessageAction,
-} from "@purin-labs/surface-slack/server/control/routes/chat-slack-messages";
+} from "@kiji-kinetics/surface-slack/server/control/routes/chat-slack-messages";
 import {
   handlePortalChatConfigurationDraft,
   type ConfigurationDraftAction,
@@ -25,12 +25,12 @@ import {
   type SideCaseAction,
 } from "../chat-side-cases";
 import { handlePortalChatScreenRelevance } from "../chat-screen-relevance";
-import { assertNever } from "@purin-labs/std";
-import { controlError } from "@purin-labs/control/worker/http";
+import { assertNever } from "@kiji-kinetics/std";
+import { controlError } from "@kiji-kinetics/control/worker/http";
 import {
   decodeSegment as decode,
   matchPath as match,
-} from "@purin-labs/control/worker/path-match";
+} from "@kiji-kinetics/control/worker/path-match";
 
 /**
  * The routes of the Portal chat (Refactor 17). They were in the route file of

@@ -2,14 +2,14 @@ import {
   parseRecipeWrite,
   type RecipeCollection,
   type RecipeItem,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import type {
   CommerceAdminClient,
   CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
-import type { RecipeRevision } from "@purin-labs/commerce-contracts";
-import { canonicalJson } from "@purin-labs/std";
-import type { RecipeDraft } from "@purin-labs/area-kitchen-contract/server/recipe-draft";
+} from "@kiji-kinetics/commerce-client";
+import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
+import { canonicalJson } from "@kiji-kinetics/std";
+import type { RecipeDraft } from "@kiji-kinetics/area-kitchen-contract/server/recipe-draft";
 
 /**
  * The recipe library (Kitchen › Recipes). A person's page and the Portal

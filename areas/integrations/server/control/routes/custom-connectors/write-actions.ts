@@ -2,24 +2,24 @@ import type {
   DecidePendingDecision,
   PendingDecisionAnswer,
   PendingDecisionProof,
-} from "@purin-labs/control/worker/decide-pending-decision";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { controlActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
-import { decideCurrentAuthorityFlowSink } from "@purin-labs/conversation/chat/information-flow";
+} from "@kiji-kinetics/control/worker/decide-pending-decision";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { controlActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
+import { decideCurrentAuthorityFlowSink } from "@kiji-kinetics/conversation/chat/information-flow";
 import { customConnectorFetchOf } from "../../../custom-connectors/egress";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   approvalActionBindingMatches,
   digestApprovalAction,
   type ApprovalEvidence,
   type MerchantActionRejectionEvidence,
-} from "@purin-labs/authority/approval-authentication";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { consumeGoogleApprovalCeremony } from "@purin-labs/control/worker/oidc";
-import { verifyApprovalStepUp } from "@purin-labs/control/worker/approval-step-up";
+} from "@kiji-kinetics/authority/approval-authentication";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { consumeGoogleApprovalCeremony } from "@kiji-kinetics/control/worker/oidc";
+import { verifyApprovalStepUp } from "@kiji-kinetics/control/worker/approval-step-up";
 import {
   executeApprovedCustomConnectorWrite,
   resolveApprovedCustomConnectorWrite,
@@ -28,32 +28,32 @@ import {
 import {
   authorizeOrganisationControl,
   type User,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import type {
   UnversionedControlMutationBoundary,
   ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { FlowBinding } from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { FlowBinding } from "@kiji-kinetics/authority/policy/information-flow/index";
 import {
   controlMutationScope,
   parseMutationBoundary,
   replayControlMutation,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   authenticateControlMutation,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import type { Variant } from "@purin-labs/type-utils";
-import { hasExactKeys } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { hasExactKeys } from "@kiji-kinetics/std";
 import type { CustomConnectorControlRoute } from "../custom-connectors";
 import { customError, requireAdminRole } from "./mutation";
 import {

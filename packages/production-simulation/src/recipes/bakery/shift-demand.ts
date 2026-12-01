@@ -1,4 +1,4 @@
-import { compareCodePoints } from "@purin-labs/std";
+import { compareCodePoints } from "@kiji-kinetics/std";
 import type { BakeryServiceShiftInput } from "./shift-preset.ts";
 import { FINANCIER_FLAVOURS } from "./financier-flavours.ts";
 import { PIE_TYPES } from "./pie-products.ts";

@@ -4,16 +4,16 @@ import {
   type CommerceOrderV1,
   type CommercePaymentV1,
   checkoutOnlineSource,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   Checkout,
   CheckoutPaymentAttempt,
   PaymentDispute,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import { sha256 } from "../checkout-shared.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import { placedPaymentMatches } from "./placements.ts";
 
 export function buyerPaymentDisputeStatuses(

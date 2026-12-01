@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   parseSlackEnvelope,
   type SlackEnvelope,
-} from "@purin-labs/surface-slack/server/events";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/surface-slack/server/events";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 describe("Slack event boundary", function slackEventBoundarySuite() {
   it("parses app uninstall and bot-token revocation as installation events", function parsesInstallationRevocation() {

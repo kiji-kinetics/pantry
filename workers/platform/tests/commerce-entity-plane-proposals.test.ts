@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   parseCommerceEntityPlaneEffect,
   parseCommerceEntityPlaneProposal,
-} from "@purin-labs/area-commerce/server/entity-plane/proposals";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/proposals";
+import { assertNever } from "@kiji-kinetics/std";
 
 type ProposalKind =
   | "patch_custom_entity"

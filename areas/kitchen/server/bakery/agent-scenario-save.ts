@@ -1,9 +1,9 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   agentScenarioSaveManifest,
   type AgentScenarioSaveManifest,
   type AgentScenarioSavePayload,
-} from "@purin-labs/bakery-model/bakery-agent-scenario-save";
+} from "@kiji-kinetics/bakery-model/bakery-agent-scenario-save";
 import {
   parseBakerySurfaceEffect,
   parseBakerySurfaceReceipt,
@@ -11,10 +11,10 @@ import {
   verifyBakerySurfaceAttachment,
   verifyBakerySurfaceEffect,
   verifyBakerySurfaceReceipt,
-} from "@purin-labs/bakery-model/bakery-surface";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { isRecord } from "@purin-labs/std";
-import type { AgentScenarioSaveResult } from "@purin-labs/area-kitchen-contract/server/saved-bakery-runs";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { isRecord } from "@kiji-kinetics/std";
+import type { AgentScenarioSaveResult } from "@kiji-kinetics/area-kitchen-contract/server/saved-bakery-runs";
 
 const PROPOSAL_TTL_MS = 15 * 60_000;
 

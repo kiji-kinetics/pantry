@@ -13,22 +13,22 @@ import type {
   CaseExecutionNodeDetail,
   OpenCaseExecutionNode,
   ConversationId,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
-import { controlRead } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import {
   readChatExecution,
   readExecutionNode,
   executionErrorMessage,
   type ReadCaseExecution,
-} from "@purin-labs/area-brain-contract/ui/execution-client";
+} from "@kiji-kinetics/area-brain-contract/ui/execution-client";
 import {
   nodeTitle,
   nodeStatus,
   nodeFacts,
   contentRoleLabel,
   limitationSentence,
-} from "@purin-labs/area-brain-contract/ui/features/brain/execution-model";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 import {
   Trace,
   TraceCollapsible,
@@ -39,8 +39,8 @@ import {
   TraceIcon,
   TraceDescription,
   type TraceStatus,
-} from "@purin-labs/ui/trace";
-import type { ChatWork } from "@purin-labs/control-api/portal/chat";
+} from "@kiji-kinetics/ui/trace";
+import type { ChatWork } from "@kiji-kinetics/control-api/portal/chat";
 import "./execution-trace.css";
 
 const transport = { read: controlRead };

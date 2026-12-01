@@ -3,7 +3,7 @@ import {
   NODE_HEIGHT,
   NODE_ROW,
   NODE_WIDTH,
-} from "@purin-labs/bakery-workflow/layout";
+} from "@kiji-kinetics/bakery-workflow/layout";
 import React from "react";
 import type { RecipeGraphEdge, RecipeGraphNode } from "./recipe-graph";
 

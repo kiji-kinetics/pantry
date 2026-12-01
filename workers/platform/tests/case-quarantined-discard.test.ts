@@ -18,7 +18,7 @@ vi.mock("cloudflare:workers", function cloudflareWorkersMock() {
   };
 });
 
-import { activateActor } from "@purin-labs/actor-runtime/actors/actor-activation";
+import { activateActor } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import { CaseDO } from "../src/actors/case";
 import {
   actorPhysicalName,
@@ -26,9 +26,9 @@ import {
   parseActorFenceToken,
   parseActorRegistryId,
   type ActorActivationIdentity,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { parseCaseId, parseOrganisationId } from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { parseCaseId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 describe("quarantined Case discard", function quarantinedCaseDiscardSuite() {

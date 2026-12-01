@@ -11,11 +11,11 @@ import {
   parseSoldOutItems,
   type OrderQueueChange,
   type OrderQueueEntry,
-} from "@purin-labs/control-api";
-import { CAFE_STOREFRONT_ID } from "@purin-labs/area-cafe-contract/server/menu-publication";
-import { runScheduledCommerceOutboxReconciliation } from "@purin-labs/area-commerce/server/outbox-worker";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { isRecord } from "@kiji-kinetics/std";
 
 import type { OrganisationDO } from "../../src/actors/organisation";
 import { placePickupOrder } from "./cafe-order-support";

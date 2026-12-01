@@ -1,8 +1,8 @@
 import React from "react";
 import { Link } from "react-router";
 import { readReceiptContext } from "./requests";
-import type { InventoryReceiptContext } from "@purin-labs/kitchen-control-api";
-import type { Variant } from "@purin-labs/type-utils";
+import type { InventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Props = Readonly<{
   organisationId: string;

@@ -6,7 +6,7 @@ import type {
   CheckoutStage,
   PluginDefinition,
   PluginState,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import { type CommerceEngineTimestamp } from "./commerce-resources.ts";
 import { type CommerceMutationErrorV1 } from "./mutations.ts";
@@ -24,7 +24,7 @@ import {
   parseCommercePluginFunctionRunV1 as parseCommercePluginFunctionRunV1Record,
   parseCommercePluginListV1 as parseCommercePluginListV1Record,
   parseCommercePluginPreviewV1 as parseCommercePluginPreviewV1Record,
-} from "@purin-labs/commerce-contracts/records/api-plugins";
+} from "@kiji-kinetics/commerce-contracts/records/api-plugins";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;

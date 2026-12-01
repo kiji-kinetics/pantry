@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 /// <reference types="@cloudflare/workers-types" />
 
@@ -21,26 +21,26 @@ import {
   type ActorActivationResult,
   type ActorRegistryEntry,
   type ActorIdentity,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import {
   parseCaseId,
   parseConnectorId,
   parseSessionId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import { CASE_ACTOR_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
-import { reconcileOrganisationActorRegistry } from "@purin-labs/actor-runtime/actors/actor-registry-reconciliation";
+} from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import { CASE_ACTOR_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
+import { reconcileOrganisationActorRegistry } from "@kiji-kinetics/actor-runtime/actors/actor-registry-reconciliation";
 import {
   resolveActiveCaseSessionActorsAtPlacement,
   publishActorRegistryActivation,
   resolveActiveSessionActor,
   type ActorNamespaces,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { SessionDO } from "../src/actors/agent-session";
 import type { CaseDO } from "../src/actors/case";
-import { CANONICAL_SESSION_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
+import { CANONICAL_SESSION_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
 import {
   d1Database,
   readMigration,

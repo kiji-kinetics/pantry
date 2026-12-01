@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { resolveActorExecutionAdmission } from "./actor-placement-admission";
 import {
   activateActorRegistryEntry,
@@ -9,14 +9,14 @@ import {
   type ActorRegistryError,
   type ActorRegistryId,
 } from "./actor-registry";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   actorStubForRegistryEntry,
   type ActorNamespaces,
 } from "./actor-router";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 type ReservedRegistryEntry = VariantBy<
   ActorRegistryEntry,

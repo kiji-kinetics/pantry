@@ -2,15 +2,15 @@
 // fresh read of one order. The event queue of the webhook surface reads a
 // message through the provider module port, and it acks or retries the
 // message after the handler of this file.
-import type { CanonicalCommerceDelivery } from "@purin-labs/commerce-contracts";
-import { createCommerceDeliveryQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+import type { CanonicalCommerceDelivery } from "@kiji-kinetics/commerce-contracts";
+import { createCommerceDeliveryQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import type {
   ProviderQueueMessages,
   ProviderQueueOutcome,
-} from "@purin-labs/area-integrations/server/contract/provider-modules";
-import type { Env } from "@purin-labs/kernel/env";
-import { traceLog, traceWarn } from "@purin-labs/kernel/observability";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+} from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { resolveShopifyWriteCredential } from "./action-execution";
 import { fetchShopifyOrderCommerceRefresh } from "./connector/initial-sync";
 import {

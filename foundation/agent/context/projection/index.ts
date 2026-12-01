@@ -1,26 +1,26 @@
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { JsonObject } from "@purin-labs/kernel/http";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   CaseContent,
   UserMessage,
   FileContextProvider,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   FlowLabel,
   type SerializedFlowLabel,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import {
   encodeContextVisibility,
   parseContextVisibility as parseStoredContextVisibility,
-} from "@purin-labs/authority/authorization/access-grants/visibility";
-import type { ContextVisibility } from "@purin-labs/authority/authorization/access-grants/types";
+} from "@kiji-kinetics/authority/authorization/access-grants/visibility";
+import type { ContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import { ACTIVE_FILE_GRANT_VISIBILITY_SQL } from "../files/authority-sql";
 import { deriveUserMessageViews } from "../../messages/message-contract";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   isNonBlankString,
   isRecord,
@@ -28,9 +28,9 @@ import {
   nonNegativeIntegerOrNull,
   positiveIntegerOrNull,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
-export type { ContextVisibility } from "@purin-labs/authority/authorization/access-grants/types";
+export type { ContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/types";
 
 const CONTEXT_PROJECTION_COMMAND_TYPE = "context.projection.v1" as const;
 export const MAX_BOUNDED_CONTEXT_TEXT_CHARS = 4_096;

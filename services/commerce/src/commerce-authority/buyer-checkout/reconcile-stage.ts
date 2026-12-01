@@ -1,5 +1,8 @@
-import { type ReconcileCommerceBuyerPaymentV1 } from "@purin-labs/commerce-client";
-import { isOnlinePaymentBinding } from "@purin-labs/commerce-contracts";
+import type {
+  CommercePaymentCaptureResultV1,
+  ReconcileCommerceBuyerPaymentV1,
+} from "@kiji-kinetics/commerce-client";
+import { isOnlinePaymentBinding } from "@kiji-kinetics/commerce-contracts";
 import {
   readCheckout,
   readCheckoutPaymentAttempt,
@@ -14,6 +17,7 @@ import {
 import { orderBuyer } from "./placements.ts";
 import { timestampAfter } from "../checkout-shared.ts";
 import { providerResolutionOutcome } from "../checkout-payment-planning.ts";
+import { END_UNANSWERED, isDuePayment } from "../../payments/due-payments.ts";
 import type {
   BuyerCheckoutProfileClaims,
   BuyerPaymentResult,
@@ -110,10 +114,19 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
       input.claims.sessionId,
       input.claims.storefrontId,
     );
+    const waits =
+      priorResult !== undefined &&
+      priorResult.state !== "declined" &&
+      Date.parse(this.options.now()) < Date.parse(priorResult.reconcileAfter);
+    // A due payment waits longer than its buyer should, so the buyer can ask
+    // at any time. Only a final answer counts before then.
+    const asksEarly =
+      waits &&
+      paymentAttempt !== undefined &&
+      isDuePayment(paymentAttempt.lifecycle);
     if (
       priorResult !== undefined &&
-      (priorResult.state === "declined" ||
-        Date.parse(this.options.now()) < Date.parse(priorResult.reconcileAfter))
+      (priorResult.state === "declined" || (waits && !asksEarly))
     ) {
       return { kind: "resolved", result: priorResult };
     }
@@ -163,24 +176,69 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
       };
     }
     if (paymentAttempt.lifecycle.state !== "captured") {
-      let provider;
-      try {
-        provider = await this.options.paymentGateway.reconcile({
-          merchantId: input.claims.merchantId,
-          providerRequestId: paymentAttempt.binding.providerRequestId,
-          paymentAttemptId,
-          checkoutId: input.checkoutId,
-          idempotencyKey: paymentAttempt.binding.idempotencyKey,
-          paymentBinding,
-          money: paymentAttempt.binding.amount,
-          confirmation: input.command.confirmation,
-        });
-      } catch {
-        provider = {
-          schemaVersion: "commerce.payment-capture-result.v1" as const,
-          kind: "indeterminate" as const,
-          reason: "provider_transport_interrupted",
-          reconcileAfter: timestampAfter(this.options.now(), 60),
+      const { binding } = paymentAttempt;
+      const read = async (): Promise<CommercePaymentCaptureResultV1> => {
+        try {
+          return await this.options.paymentGateway.reconcile({
+            merchantId: input.claims.merchantId,
+            providerRequestId: binding.providerRequestId,
+            paymentAttemptId,
+            checkoutId: input.checkoutId,
+            idempotencyKey: binding.idempotencyKey,
+            paymentBinding,
+            money: binding.amount,
+            confirmation: input.command.confirmation,
+          });
+        } catch {
+          return unanswered("provider_transport_interrupted");
+        }
+      };
+      const unanswered = (reason: string): CommercePaymentCaptureResultV1 => ({
+        schemaVersion: "commerce.payment-capture-result.v1",
+        kind: "indeterminate",
+        reason,
+        reconcileAfter: timestampAfter(this.options.now(), 60),
+      });
+      let provider = await read();
+      if (provider.kind === "declined") {
+        // The stock goes back, so nobody may pay it any more: another page can
+        // have its card fields open.
+        const ended = await this.endForSure(
+          input.claims.merchantId,
+          paymentAttempt,
+        );
+        if (ended === "paid") provider = await read();
+        if (
+          ended === "unavailable" ||
+          (ended === "paid" && provider.kind !== "captured")
+        )
+          provider = unanswered(END_UNANSWERED);
+      }
+      if (asksEarly && provider.kind !== "captured") {
+        if (provider.kind === "declined")
+          this.endOpenPayment(
+            input.claims.merchantId,
+            paymentAttemptId,
+            provider.reason,
+          );
+        return {
+          kind: "resolved",
+          result:
+            buyerPaymentAttemptResult(
+              readCheckout(
+                this.options.database,
+                input.claims.merchantId,
+                input.checkoutId,
+              ),
+              readCheckoutPaymentAttempt(
+                this.options.database,
+                input.claims.merchantId,
+                paymentAttemptId,
+              ),
+              paymentAttemptId,
+              input.claims.sessionId,
+              input.claims.storefrontId,
+            ) ?? priorResult,
         };
       }
       if (provider.kind !== "captured") {
@@ -271,8 +329,16 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
         providerPaymentReference: provider.providerPaymentReference,
         capturedAt: provider.capturedAt,
       });
-      if (recorded.outcome === "rejected")
+      if (recorded.outcome === "rejected") {
+        // The payment ended while the provider took the money.
+        if (paymentAttempt.lifecycle.state === "declined")
+          await this.keepLateMoney(
+            input.claims.merchantId,
+            paymentAttempt,
+            provider.providerPaymentReference,
+          );
         return { kind: "rejected", error: recorded.error };
+      }
     }
     merchant = this.options.readMerchant(input.claims.merchantId);
     checkout = readCheckout(

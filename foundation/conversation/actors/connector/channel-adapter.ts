@@ -2,20 +2,20 @@ import type {
   ConnectorDelivery,
   ConnectorDeliveryReceipt,
   ConnectorIdentity,
-} from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import type { SessionActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { SessionId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { AlarmReconciler } from "@purin-labs/actor-runtime/actors/lifecycle/actor-alarm";
-import type { SessionActorRoute } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { SessionId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { AlarmReconciler } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
+import type { SessionActorRoute } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type {
   CaseWorkCodec,
   CaseWorkCommand,
   CaseWorkOutcome,
   ConnectorCaseWorkClaim,
 } from "../connector-case-work";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   ConnectorDeliveryRequest,
   ConnectorDeliveryResult,

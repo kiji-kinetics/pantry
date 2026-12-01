@@ -1,22 +1,22 @@
 import { SESSION_TOOL_WIRING } from "../agent-tools/session-wiring";
-import { authorizeChatHarnessLease } from "@purin-labs/conversation/chat/turn-access";
+import { authorizeChatHarnessLease } from "@kiji-kinetics/conversation/chat/turn-access";
 import type {
   SessionInboxTurnsRpc,
   TransientEmailTurnRequest,
   TransientEvalTurnRequest,
   TransientMailAssistantRequest,
   TransientWhatsAppTurnRequest,
-} from "@purin-labs/area-inbox/server/actors/inbox-turns/rpc";
+} from "@kiji-kinetics/area-inbox/server/actors/inbox-turns/rpc";
 import {
   prepareTransientEmailTurn,
   prepareTransientEvalTurn,
   prepareTransientMailAssistant,
   prepareTransientWhatsAppTurn,
-} from "@purin-labs/area-inbox/server/actors/inbox-turns/session-turns";
+} from "@kiji-kinetics/area-inbox/server/actors/inbox-turns/session-turns";
 import { ACTOR_MACHINES } from "./actor-machines";
-import { SessionActor } from "@purin-labs/agent/actors/session/session-actor";
-import type { SessionToolWiring } from "@purin-labs/agent/actors/session/tool-wiring";
-import { registerSessionTurnAccess } from "@purin-labs/agent/actors/session-turn-access";
+import { SessionActor } from "@kiji-kinetics/agent/actors/session/session-actor";
+import type { SessionToolWiring } from "@kiji-kinetics/agent/actors/session/tool-wiring";
+import { registerSessionTurnAccess } from "@kiji-kinetics/agent/actors/session-turn-access";
 
 // The conversation module owns the access rule of a Session turn.
 registerSessionTurnAccess(authorizeChatHarnessLease);
@@ -64,7 +64,7 @@ export class SessionDO extends SessionActor implements SessionInboxTurnsRpc {
   }
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     SESSION: DurableObjectNamespace<SessionDO>;
   }

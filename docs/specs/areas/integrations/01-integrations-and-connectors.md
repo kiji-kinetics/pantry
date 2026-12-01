@@ -1,13 +1,13 @@
 # INT-01 — Integrations and connectors
 
-An Organisation in Purin Pantry connects outside services in two ways. A built-in
+An Organisation in Kiji Pantry connects outside services in two ways. A built-in
 provider, such as Gmail, Slack or Stripe, connects through OAuth (or Meta Embedded
 Signup) to the shared Pantry application of that provider. A custom connector connects
 the Organisation's own HTTPS JSON API or MCP server with an API key and a reviewed
 definition. Both give integration accounts, and grants on them give capabilities to
 people and Sous Chef agents. An owner or an admin approves or refuses each custom write.
-Providers send callbacks and webhooks to the public origin `https://pantry.purin.io`.
-Slack sends its events and interactions to `slack.pantry.purin.io`.
+Providers send callbacks and webhooks to the public origin `https://pantry.kiji.sh`.
+Slack sends its events and interactions to `slack.pantry.kiji.sh`.
 
 ## What it does
 
@@ -373,26 +373,26 @@ never becomes error text.
 
 ### The public origin and the provider callbacks
 
-The Platform Worker `pantry` has one custom domain, `pantry.purin.io`
+The Platform Worker `pantry` has one custom domain, `pantry.kiji.sh`
 (`workers/platform/wrangler.jsonc`). `PANTRY_PUBLIC_ORIGIN` and
-`PANTRY_OAUTH_CALLBACK_ORIGIN` are `https://pantry.purin.io` in production and
+`PANTRY_OAUTH_CALLBACK_ORIGIN` are `https://pantry.kiji.sh` in production and
 `https://localhost:3003` locally. A provider redirect URI is
 `<PANTRY_OAUTH_CALLBACK_ORIGIN>/v1/control/providers/<provider>/callback`. A Shopify
 webhook address uses `PANTRY_PROVIDER_INGRESS_ORIGIN` first; only the local profile sets
 it, for a webhook tunnel. A change of an origin or a callback path is a release of its
 own: add each new callback at each provider first (Plan 91, Plan 93).
 
-| Path on `https://pantry.purin.io`                                 | Provider                                        | Owner          |
-| ----------------------------------------------------------------- | ----------------------------------------------- | -------------- |
-| `/v1/control/providers/:provider/callback`                        | The ten providers                               | This spec      |
-| `/slack/install`, `/slack/install/start`                          | Slack app install                               | This spec      |
-| `/v1/control/auth/google/callback`                                | Google sign-in                                  | FND-06         |
-| `/hook/stripe/connect`, `/hook/stripe/:org`                       | Stripe Connect and account events               | COM-03, COM-04 |
-| `/hook/shopify/:org`                                              | Shopify webhooks                                | COM-03         |
-| `/hook/commerce/:org`                                             | The commerce engine                             | COM-01         |
-| `/hook/email/google`, `/hook/whatsapp`                            | Gmail watch through Pub/Sub; WhatsApp Cloud API | INB-01         |
-| `/hook/dropbox`, `/hook/discord/:org`                             | Dropbox file change; Discord interaction        | This spec      |
-| `/slack/events`, `/slack/interactions` on `slack.pantry.purin.io` | Slack, to the Slack ingress Worker              | FND-03         |
+| Path on `https://pantry.kiji.sh`                                 | Provider                                        | Owner          |
+| ---------------------------------------------------------------- | ----------------------------------------------- | -------------- |
+| `/v1/control/providers/:provider/callback`                       | The ten providers                               | This spec      |
+| `/slack/install`, `/slack/install/start`                         | Slack app install                               | This spec      |
+| `/v1/control/auth/google/callback`                               | Google sign-in                                  | FND-06         |
+| `/hook/stripe/connect`, `/hook/stripe/:org`                      | Stripe Connect and account events               | COM-03, COM-04 |
+| `/hook/shopify/:org`                                             | Shopify webhooks                                | COM-03         |
+| `/hook/commerce/:org`                                            | The commerce engine                             | COM-01         |
+| `/hook/email/google`, `/hook/whatsapp`                           | Gmail watch through Pub/Sub; WhatsApp Cloud API | INB-01         |
+| `/hook/dropbox`, `/hook/discord/:org`                            | Dropbox file change; Discord interaction        | This spec      |
+| `/slack/events`, `/slack/interactions` on `slack.pantry.kiji.sh` | Slack, to the Slack ingress Worker              | FND-03         |
 
 **Google.** One client ID serves sign-in, Gmail and Drive in the `local` and `production`
 profiles. `GOOGLE_OIDC_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_ID` and `GDRIVE_OAUTH_CLIENT_ID`

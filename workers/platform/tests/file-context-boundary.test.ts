@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   encodeCapabilityKey,
   parseCapabilityKey,
-} from "@purin-labs/authority/authorization/access-grants/index";
-import { parseAccessGrantTarget } from "@purin-labs/authority/data/access-grants";
-import { FILE_EXTRACTED_TEXT_MAX_BYTES } from "@purin-labs/agent/context/files/domain";
-import { normalizeFileText } from "@purin-labs/agent/context/files/projection";
+} from "@kiji-kinetics/authority/authorization/access-grants/index";
+import { parseAccessGrantTarget } from "@kiji-kinetics/authority/data/access-grants";
+import { FILE_EXTRACTED_TEXT_MAX_BYTES } from "@kiji-kinetics/agent/context/files/domain";
+import { normalizeFileText } from "@kiji-kinetics/agent/context/files/projection";
 
 describe("file context boundaries", () => {
   it("bounds normalized extracted text without splitting UTF-8", () => {

@@ -1,12 +1,12 @@
 import type {
   EvalCommandReceipt,
   MemoryCommandReceipt,
-} from "@purin-labs/control-api";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { CaseExecutionEffectRecords } from "@purin-labs/agent/case-execution/records";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationCommandFailure } from "@purin-labs/tenancy/actors/organisation/types";
+} from "@kiji-kinetics/control-api";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { CaseExecutionEffectRecords } from "@kiji-kinetics/agent/case-execution/records";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationCommandFailure } from "@kiji-kinetics/tenancy/actors/organisation/types";
 import type {
   AcceptedMemoryCursor,
   MemoryCommandError,

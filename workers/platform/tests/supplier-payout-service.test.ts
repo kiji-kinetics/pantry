@@ -1,39 +1,39 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
 import {
   applySupplierPayableCommandWithLexicon,
   validateSupplierPayoutPlanWithLexicon,
-} from "@purin-labs/area-commerce/server/commerce-wasm";
+} from "@kiji-kinetics/area-commerce/server/commerce-wasm";
 import { payoutPlan, wisePayoutPlan } from "./supplier-payout-fixtures";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readSupplierPayable } from "@purin-labs/area-commerce/server/data/supplier-payable-store";
+import { readSupplierPayable } from "@kiji-kinetics/area-commerce/server/data/supplier-payable-store";
 import {
   PAYOUT_CERTIFICATION_CHECKS,
   SUPPLIER_PAYOUT_ADAPTER_VERSIONS,
-} from "@purin-labs/area-commerce/server/data/supplier-payout-certification";
-import { readSupplierPayout } from "@purin-labs/area-commerce/server/data/supplier-payout-store";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payout-certification";
+import { readSupplierPayout } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
 import {
   createSupplierPayoutAttemptStore,
   readSupplierPayoutAttempt,
-} from "@purin-labs/area-commerce/server/data/supplier-payout-attempt";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payout-attempt";
 import type {
   PayoutAttemptStore,
   SupplierPayoutPlanValidator,
   SupplierPayoutProvider,
-} from "@purin-labs/area-commerce/server/payouts/executor";
+} from "@kiji-kinetics/area-commerce/server/payouts/executor";
 import {
   approveSupplierPayout,
   proposeSupplierPayout,
   resumeSupplierPayoutFunding,
   submitSupplierPayout,
   type PayableCommandRunner,
-} from "@purin-labs/area-commerce/server/payouts/supplier-payout-service";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-commerce/server/payouts/supplier-payout-service";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 const ORGANISATION = "organisation_service" as OrganisationId;
 const PLAN = payoutPlan(ORGANISATION);

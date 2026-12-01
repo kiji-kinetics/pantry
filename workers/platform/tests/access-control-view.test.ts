@@ -3,7 +3,7 @@
 import type {
   CapabilityDefinition,
   OrganisationCapabilityPolicy,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -12,11 +12,11 @@ import {
   type AccessControlResourceProjection,
   type AccessControlViewInput,
   type TrustedSourcePolicyProjection,
-} from "@purin-labs/authority/access-control/view";
-import { opaqueContextVisibilityReference } from "@purin-labs/authority/access-control/references";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import { parsePersonId } from "@purin-labs/kernel/ids";
-import { FlowLabel } from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/access-control/view";
+import { opaqueContextVisibilityReference } from "@kiji-kinetics/authority/access-control/references";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { parsePersonId } from "@kiji-kinetics/kernel/ids";
+import { FlowLabel } from "@kiji-kinetics/authority/policy/index";
 import {
   requireUserId,
   requireIntegrationAccountId,

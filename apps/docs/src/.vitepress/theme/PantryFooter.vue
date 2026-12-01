@@ -3,27 +3,27 @@ const year = new Date().getFullYear();
 </script>
 
 <template>
-  <footer class="pantry-docs-footer" aria-label="Purin Pantry footer">
+  <footer class="pantry-docs-footer" aria-label="Kiji Pantry footer">
     <div class="pantry-docs-footer__inner">
       <div class="pantry-docs-footer__brand">
         <a
           class="pantry-docs-footer__brand-link"
           href="/"
-          aria-label="Purin Pantry documentation home"
+          aria-label="Kiji Pantry documentation home"
         >
           <img
             class="pantry-docs-footer__mark pantry-docs-footer__mark--light"
-            src="/brand/purin-mark.svg"
+            src="/brand/kiji-mark.svg"
             alt=""
             aria-hidden="true"
           />
           <img
             class="pantry-docs-footer__mark pantry-docs-footer__mark--dark"
-            src="/brand/purin-icon.svg"
+            src="/brand/kiji-icon.svg"
             alt=""
             aria-hidden="true"
           />
-          <span>Purin Pantry</span>
+          <span>Kiji Pantry</span>
         </a>
         <p class="pantry-docs-footer__legal">© {{ year }} Purin Heavy Industries</p>
       </div>

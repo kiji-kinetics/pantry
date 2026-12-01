@@ -11,10 +11,10 @@ import {
   type OrganisationActions,
   type OrganisationListItem,
   // @ts-expect-error The portal build type-checks this JSX module.
-} from "@purin-labs/area-organisation/ui/pages/workspaces";
-import type { WorkspaceSupportTools } from "@purin-labs/area-organisation-contract/ui/pages/organisations";
+} from "@kiji-kinetics/area-organisation/ui/pages/workspaces";
+import type { WorkspaceSupportTools } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 // @ts-expect-error Platform's test tsconfig intentionally excludes JSX; the portal builds this module separately.
-import { selectPreferredWorkspace } from "@purin-labs/surface-portal/ui/portal";
+import { selectPreferredWorkspace } from "@kiji-kinetics/surface-portal/ui/portal";
 
 describe("Café organisations page ownership", () => {
   it("opens the last valid workspace and falls back to the default workspace", () => {

@@ -1,27 +1,27 @@
-import type { OrganisationModuleHost } from "@purin-labs/tenancy/actors/organisation/module-host";
+import type { OrganisationModuleHost } from "@kiji-kinetics/tenancy/actors/organisation/module-host";
 import {
   authorizeActionMutationExecution,
   type ActionMutationExecution,
-} from "@purin-labs/conversation/actors/action-mutation-execution";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isOrganisationExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import type { CommerceProjection } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/conversation/actors/action-mutation-execution";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 import {
   compileCommerceRelationshipTraversalStepSql,
   compileCommerceQuerySql,
-} from "@purin-labs/commerce-query-sqlite";
+} from "@kiji-kinetics/commerce-query-sqlite";
 import {
   parseRequestId,
   type IntegrationAccountId,
   type RequestId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   listCommerceLabRuns,
   requireCommerceLabOrganisationMarker,
   type CommerceLabMetadataError,
 } from "../../commerce-lab/lab-metadata";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   beginActionExecution,
   completeActionExecution,
@@ -48,7 +48,7 @@ import {
   type ReconcileActionExecutionInput,
   type RetryIndeterminateActionExecutionInput,
   type SignActionInput,
-} from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   claimCueDelivery,
   completeClaimedCueDelivery,
@@ -56,7 +56,7 @@ import {
   type CueClaimInput,
   type CueClaimResult,
   type CueDeliveryError,
-} from "@purin-labs/agent/actors/cue-delivery";
+} from "@kiji-kinetics/agent/actors/cue-delivery";
 import {
   applyCommerceDelivery,
   markCommerceCuesEnqueued,
@@ -93,14 +93,14 @@ import type {
   ReadCommerceQueryPlanValue,
   ReadCommerceRelationshipStepInput,
   ReadExactCommerceProjectionReferenceInput,
-} from "@purin-labs/area-commerce-contract/server/commerce-projection";
-import type { CommerceGraphOrganisationReader } from "@purin-labs/area-commerce-contract/server/graph-reads";
-import type { CommerceSystemSyncStatus } from "@purin-labs/area-commerce-contract/server/system-readiness";
+} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+import type { CommerceGraphOrganisationReader } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
+import type { CommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 import {
   parseCommerceEntityRelationRow,
   parseCommerceRelationshipRelationRow,
 } from "../commerce-query-schema";
-import { admitActorRecovery } from "@purin-labs/actor-runtime/actors/actor-activation";
+import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   abandonCodeModeCapabilityCalls,
   claimCodeModeCapabilityCall,
@@ -127,25 +127,25 @@ import {
   type WorkspaceExecutorAllocationReservation,
   type WorkspaceExecutorAllocationReserveInput,
   type WorkspaceExecutorAllocationSettleInput,
-} from "@purin-labs/agent/actors/code-mode-budget";
+} from "@kiji-kinetics/agent/actors/code-mode-budget";
 import {
   inspectOrganisationCutoverQuiescence,
   type OrganisationCutoverInspectionError,
   type OrganisationCutoverQuiescence,
-} from "@purin-labs/tenancy/actors/organisation-cutover-quiescence";
+} from "@kiji-kinetics/tenancy/actors/organisation-cutover-quiescence";
 import {
   reconcileCommerceProviderReceipt,
   type CommerceProviderReceiptReconciliationError,
 } from "../../action-model";
-import { resolveOrganisationCommerceSystemAuthority } from "@purin-labs/connections/data/organisation-commerce-system";
+import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   digestFlowBinding,
   flowBindingMatchesIdentity,
   FlowBinding,
-} from "@purin-labs/authority/policy/index";
-import { isNonNegativeInteger } from "@purin-labs/std";
-import type { CommerceProviderReceipt } from "@purin-labs/control-api";
-import { settleExpiredOrganisationCutoverCue } from "@purin-labs/agent/actors/cue-delivery";
+} from "@kiji-kinetics/authority/policy/index";
+import { isNonNegativeInteger } from "@kiji-kinetics/std";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
+import { settleExpiredOrganisationCutoverCue } from "@kiji-kinetics/agent/actors/cue-delivery";
 import {
   commerceProjectionKindForRelationType,
   commerceRelationshipTraversalPlan,
@@ -156,19 +156,19 @@ import type {
   CafeCommerceAcceptanceFaultConsumption,
   OrganisationApplyCommerceDeliveryInput,
 } from "./commerce-types";
-import type { CafeCommerceAcceptanceFaultRecord } from "@purin-labs/area-commerce-contract/server/types";
-import type { CodeModeOrganisationActorError } from "@purin-labs/agent/actors/organisation/code-mode-types";
+import type { CafeCommerceAcceptanceFaultRecord } from "@kiji-kinetics/area-commerce-contract/server/types";
+import type { CodeModeOrganisationActorError } from "@kiji-kinetics/agent/actors/organisation/code-mode-types";
 import type {
   OrganisationCutoverCueSettlementError,
   OrganisationCutoverCueSettlementInput,
   OrganisationStateError,
-} from "@purin-labs/tenancy/actors/organisation/types";
-import { armActionExecutionAlarm } from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/tenancy/actors/organisation/types";
+import { armActionExecutionAlarm } from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   organisationPlacementConflict,
   validateActionOrganisation,
-} from "@purin-labs/tenancy/actors/organisation/organisation-record";
-import { validateCodeModeOrganisation } from "@purin-labs/agent/actors/organisation/code-mode-organisation";
+} from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
+import { validateCodeModeOrganisation } from "@kiji-kinetics/agent/actors/organisation/code-mode-organisation";
 
 const CAFE_COMMERCE_ACCEPTANCE_FAULT_KEY = "acceptance:cafe-commerce-fault:v1";
 

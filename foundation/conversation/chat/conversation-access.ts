@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isProjectId,
   isUserId,
@@ -8,13 +8,13 @@ import {
   type ProjectRole,
   type ConversationId,
   type UserId,
-} from "@purin-labs/control-api";
-import { isNonNegativeInteger } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isNonNegativeInteger } from "@kiji-kinetics/std";
 import type { ConversationScope } from "./store";
 import { parseConversationActorIdentity } from "./conversation-actor-identity";
-import { parseCaseId, type CaseId } from "@purin-labs/kernel/ids";
+import { parseCaseId, type CaseId } from "@kiji-kinetics/kernel/ids";
 import { authorizeProject } from "../projects/access";
-import type { NativeChatSourceAccess } from "@purin-labs/authority/policy/information-flow/source-labels";
+import type { NativeChatSourceAccess } from "@kiji-kinetics/authority/policy/information-flow/source-labels";
 
 export type AuthorizedConversation = Readonly<{
   creatorUserId: UserId;

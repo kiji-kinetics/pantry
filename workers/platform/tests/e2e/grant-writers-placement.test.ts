@@ -1,48 +1,48 @@
 import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, vi, type TestContext } from "vitest";
-import { assertNever } from "@purin-labs/std";
-import { CommerceEntityPlaneClient } from "@purin-labs/commerce-client";
+import { assertNever } from "@kiji-kinetics/std";
+import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 import {
   type OrganisationId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   newControlMutationIdentity,
   readControlMutationReplay,
   type ControlMutationIdentity,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   applyVersionedAccessDefaults,
   changeVersionedCapabilityPolicy,
-} from "@purin-labs/authority/access-control/capability-mutations";
+} from "@kiji-kinetics/authority/access-control/capability-mutations";
 import {
   parseSetupSelection,
   selectSetupTemplates,
-} from "@purin-labs/area-organisation/server/data/onboarding";
-import { publishCommerceExportPreset } from "@purin-labs/area-commerce/server/data/export-preset";
+} from "@kiji-kinetics/area-organisation/server/data/onboarding";
+import { publishCommerceExportPreset } from "@kiji-kinetics/area-commerce/server/data/export-preset";
 import {
   assignWhatsAppSupportAgent,
   ensureWhatsAppSupportContextGrant,
   registerWhatsAppPhoneNumberAccount,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
 import {
   parseE164PhoneNumber,
   parseMetaBusinessPortfolioId,
   parseWhatsAppBusinessAccountId,
   parseWhatsAppPhoneNumberId,
-} from "@purin-labs/connections/whatsapp/identifiers";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { resumeActorRelocation } from "@purin-labs/actor-runtime/actors/actor-relocation";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { resumeActorRelocation } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   interceptPlacementSession,

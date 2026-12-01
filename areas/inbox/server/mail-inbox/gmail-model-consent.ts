@@ -2,23 +2,23 @@ import type {
   MailboxModelConsentRequest,
   MailboxModelReview,
   MailboxSetupModel,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import type {
   ControlMutationBoundary,
   ControlMutationIdentity,
   ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { prepareOrganisationControlMutationReceipt } from "@purin-labs/tenancy/data/shared-rows/mutation-receipt";
-import type { Env } from "@purin-labs/kernel/env";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { prepareOrganisationControlMutationReceipt } from "@kiji-kinetics/tenancy/data/shared-rows/mutation-receipt";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   organisationChatModelOptions,
   resolveOrganisationModelRouteAtScope,
   type OrganisationModelRoute,
-} from "@purin-labs/agent/models/route";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/agent/models/route";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   prepareGmailModelConsentAfterReceipt,
   readGmailInferenceEligibility,
@@ -30,7 +30,7 @@ import {
 import { wakeMailboxesAfterModelAcceptance } from "./agent-mailbox-connector";
 
 /**
- * Whether new mail may go to the workspace's present model: Purin reviewed
+ * Whether new mail may go to the workspace's present model: Kiji reviewed
  * the route, and an owner or admin accepted the review's terms. The read
  * changes nothing.
  */
@@ -81,7 +81,7 @@ export type GmailModelConsentReceipt = Readonly<{
 /**
  * Records that one person accepted the data terms of the workspace's
  * present model for new mail. The route that the person read must still be
- * the workspace's route, and Purin's review of it must still stand. The
+ * the workspace's route, and Kiji's review of it must still stand. The
  * acceptance and the mutation's receipt are one batch, and the receipt id
  * is the acceptance's reference.
  *

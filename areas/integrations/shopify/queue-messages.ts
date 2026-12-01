@@ -2,14 +2,14 @@
 // This file holds its type, its constructor and its parser.
 // `refresh-queue.ts` calls the parser when the event queue reads a message.
 
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { JsonObject } from "@purin-labs/kernel/http";
+import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import type {
   IntegrationAccountId,
   OrganisationId,
   RequestId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   readIntegrationAccountId,
   readOrganisationId,
@@ -17,8 +17,8 @@ import {
   readRequiredNumber,
   readRequiredString,
   type IngressQueueMessageError,
-} from "@purin-labs/kernel/queue-fields";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/queue-fields";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 export type ShopifyCommerceRefreshQueueMessage = {
   readonly type: "shopify.commerce_refresh.v1";

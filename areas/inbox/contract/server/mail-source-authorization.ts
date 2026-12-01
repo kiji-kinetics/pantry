@@ -1,38 +1,38 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import {
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
-} from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseOrganisationId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/labels";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import { selectActiveGrants } from "@purin-labs/authority/authorization/access-grants/compiler";
+} from "@kiji-kinetics/kernel/ids";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/labels";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
 import {
   resolveActiveProviderAccountContext,
   resolveIntegrationAccount,
   resolveProviderConnection,
-} from "@purin-labs/connections/data/integration-account";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { validateNativeRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/connections/data/integration-account";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { validateNativeRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   createCurrentSourceFlowLabel,
   evaluateFlowLabelSink,
-} from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/authority/policy/index";
 import {
   parseControlRole,
   roleMayConfigure,
-} from "@purin-labs/tenancy/data/control-plane";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Variant } from "@kiji-kinetics/type-utils";
 export async function authorizeMailSource(
   env: OrganisationPlacementBindings,
   authority: Variant<RequestAuthority, "control">,

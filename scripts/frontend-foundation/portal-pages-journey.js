@@ -1,7 +1,7 @@
-// Run after scripts/plan21/browser-acceptance-fixture.js in the same CLI session.
+// Run after scripts/frontend-foundation/portal-fixture.js in the same CLI session.
+// The main pages and the records at 320 px, and at 720 px in the dark theme.
 // Real routes use the fixture APIs. Dedicated previews cover commerce records.
 async function reviewPortalPages(page) {
-  await page.unrouteAll();
   const origin = new URL(page.url()).origin;
   const workspace = "/portal/cafe-browser-lab/main";
   const artifacts = "output/playwright/ui-full-review";
@@ -9,7 +9,7 @@ async function reviewPortalPages(page) {
     {
       name: "home",
       path: workspace,
-      ready: "#home-commerce-aggregations-title",
+      ready: "#operations-title",
     },
     {
       name: "settings",
@@ -35,11 +35,6 @@ async function reviewPortalPages(page) {
       name: "terminals",
       path: `${workspace}/terminals`,
       ready: ".terminal-row",
-    },
-    {
-      name: "operations",
-      path: `${workspace}/operations?p21_provider=1`,
-      ready: "#operations-approvals-title",
     },
   ];
   const previewPages = [
@@ -91,25 +86,13 @@ async function reviewPortalPages(page) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`${origin}${entry.path}`);
     await page.locator(entry.ready).first().waitFor();
-    if (
-      entry.name === "home" &&
-      (await page
-        .getByRole("heading", { name: "Apps and connectors", exact: true })
-        .count())
-    ) {
-      throw new Error(
-        "Active workspace Home still leads with the app catalog.",
-      );
-    }
     await page.screenshot({
       path: `${artifacts}/${entry.name}-wide-after.png`,
     });
     await page.setViewportSize({ width: 320, height: 800 });
     // Let responsive springs settle before recording the final layout.
     await page.waitForTimeout(450);
-    if (
-      await page.evaluate("document.documentElement.scrollWidth > innerWidth")
-    ) {
+    if (!(await page.evaluate("pageFits()"))) {
       throw new Error(`${entry.name} exceeds the 320px viewport.`);
     }
     await page.screenshot({
@@ -151,6 +134,10 @@ async function reviewPortalPages(page) {
       "document.documentElement.dataset.portalTheme = 'dark'",
     );
     await page.waitForTimeout(450);
+    // The width of a 1440 px screen at 200% zoom.
+    if (!(await page.evaluate("pageFits()"))) {
+      throw new Error(`${entry.name} exceeds the 720px viewport.`);
+    }
     await page.screenshot({
       path: `${artifacts}/${entry.name}-dark-compact.png`,
     });
@@ -159,7 +146,7 @@ async function reviewPortalPages(page) {
     status: "passed",
     pages: results,
     stockSearchAndReturn: "passed",
-    compactDarkLayouts: 7,
+    compactDarkLayouts: workspacePages.length,
     artifacts,
   };
 }

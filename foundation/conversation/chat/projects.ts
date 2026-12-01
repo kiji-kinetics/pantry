@@ -1,8 +1,8 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { UserId } from "@purin-labs/control-api/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { moveChatDirectoryEntry } from "./directory-move";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { authorizeProject } from "../projects/access";
 import { observeProjectReference } from "../projects/references";
 import { VISIBLE_PROJECTS, parseProjectRecord } from "../projects/records";
@@ -14,10 +14,10 @@ import {
   type ChatPlacement,
   type Project,
   type ProjectDirectory,
-} from "@purin-labs/control-api";
-import { assertNever, canonicalJson, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type { ConversationScope } from "./store";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type ConversationPlacementRow = Readonly<{
   project_id: unknown;

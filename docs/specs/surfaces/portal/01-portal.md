@@ -1,6 +1,6 @@
 # PRT-01 — The Portal
 
-The Portal is the operator app of Purin Pantry. A person signs in, chooses an
+The Portal is the operator app of Kiji Pantry. A person signs in, chooses an
 Organisation and a workspace, and runs the shop from one persistent shell. The shell
 holds the navigation, the page search, the account menu, the appearance control and the
 chat beside the page. The Portal shows typed views from the control API, and the server
@@ -51,23 +51,23 @@ them out.
 
 `WORKSPACE_PAGE_DESCRIPTORS` in `foundation/ui/route.ts` is the one list of pages. It
 gives each page its segment, navigation label, title, description, surface area (`group`)
-and optional detail record. It has 32 page values. `WORKSPACE_NAVIGATION` in the same file
-puts 28 of them in the eleven entries of the sidebar, in four groups:
+and optional detail record. It has 33 page values. `WORKSPACE_NAVIGATION` in the same file
+puts 29 of them in the twelve entries of the sidebar, in four groups:
 
-| Group     | Entry     | Pages, with the segment                                                                                                                                                                                           |
-| --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Today     | Today     | Today (none)                                                                                                                                                                                                      |
-| Pantry    | Orders    | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                |
-| Pantry    | Register  | Register `register`                                                                                                                                                                                               |
-| Pantry    | Bakes     | Bakes `bakes`                                                                                                                                                                                                     |
-| Pantry    | Menus     | Menus `menus`                                                                                                                                                                                                     |
-| Pantry    | Products  | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                   |
-| Pantry    | Stock     | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                             |
-| Gantry    | Simulator | Simulator `workflow-simulator`                                                                                                                                                                                    |
-| Gantry    | Devices   | Devices `devices`                                                                                                                                                                                                 |
-| Workspace | Inbox     | Inbox `inbox`                                                                                                                                                                                                     |
-| Workspace | Agents    | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                            |
-| Workspace | Settings  | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
+| Group     | Entry     | Pages, with the segment                                                                                                                                                                                                                |
+| --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today     | Today     | Today (none)                                                                                                                                                                                                                           |
+| Pantry    | Orders    | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                                     |
+| Pantry    | Register  | Register `register`                                                                                                                                                                                                                    |
+| Pantry    | Bakes     | Bakes `bakes`                                                                                                                                                                                                                          |
+| Pantry    | Menus     | Menus `menus`                                                                                                                                                                                                                          |
+| Pantry    | Products  | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                                        |
+| Pantry    | Stock     | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                                                  |
+| Gantry    | Simulator | Simulator `workflow-simulator`                                                                                                                                                                                                         |
+| Gantry    | Devices   | Devices `devices`                                                                                                                                                                                                                      |
+| Workspace | Inbox     | Inbox `inbox`                                                                                                                                                                                                                          |
+| Workspace | Agents    | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                                                 |
+| Workspace | Settings  | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Webhooks `webhooks`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
 
 "Pantry" holds its entries in three sets, one for each job, with a gap between two
 sets: Orders, Register and Bakes (what people order and what the shop still makes), Menus
@@ -96,7 +96,7 @@ type check refuses a page without one. Page code loads on demand.
   starts closed. A navigation link, or a page that the search opens, closes it. The
   opening of the search and the Organisation and workspace switcher do not close it. A click with a modifier key stays with the browser. The drawer does not change the
   stored rail choice.
-- **Sidebar head.** It holds the Purin Pantry brand, the Organisation and workspace
+- **Sidebar head.** It holds the Kiji Pantry brand, the Organisation and workspace
   switcher, and the search button ("Search", `⌘ K`). The brand and the workspace switcher
   open the Organisation list ("All organisations").
 - **Workspace menu.** The switcher opens one list, a little wider than the sidebar: a
@@ -105,7 +105,7 @@ type check refuses a page without one. Page code loads on demand.
   workspaces and opens the Organisation, which opens the workspace that the person used
   last there. The find field finds a workspace in any Organisation, and each result
   names its Organisation.
-- **Entries.** The sidebar shows eleven entries in four groups. The headings "Pantry"
+- **Entries.** The sidebar shows twelve entries in four groups. The headings "Pantry"
   and "Gantry" name the two groups of the shop: the pages of the shop day, then the
   Simulator and the Devices. Today stands above them with no heading. A thin line
   separates Inbox, Agents and Settings, which have no heading. The collapsed rail shows
@@ -145,12 +145,17 @@ type check refuses a page without one. Page code loads on demand.
 - **Focus, title and toasts.** A route change moves focus to the page `h1`, or to the
   main element if the page has no `h1`. While the chat is open, a route change does not
   move focus. Each workspace load moves focus, also on the chat route. A workspace page
-  has the title `<page> · <workspace> · Purin Pantry`. The shell mounts one Sonner stack
+  has the title `<page> · <workspace> · Kiji Pantry`. The shell mounts one Sonner stack
   at the bottom right. A preference failure toast appears at the top center.
 - **Commerce actions.** On each workspace page, a `?commerceAction=<nonce>` link opens
   the action status. An approval can need a step-up sign-in in a popup. If the browser
   blocks the popup, the sign-in uses the full page, and the approval resumes after the
-  return. An approval on the action status also executes the action.
+  return, after the linked action opens. An approval on the action status also executes
+  the action. After a full-page
+  sign-in, the place that began it executes the action: the action status or the chat
+  card.
+  An answer that comes after the person opened another organisation changes nothing on
+  that page: a notice says that the action waits in its own organisation.
 - **Onboarding.** When a workspace opens, the shell evaluates readiness if it needs a
   new check. If a `configuring` workspace is ready, the shell starts activation. During
   activation, it reads the projection at intervals from 500 ms up to 3 s. On Today, the
@@ -166,7 +171,7 @@ type check refuses a page without one. Page code loads on demand.
 ### Page search
 
 The search button in the sidebar head, `⌘K` and `Ctrl+K` open one modal dialog
-(`surfaces/portal/ui/workspace-search.tsx`). It searches the 28 pages of the navigation
+(`surfaces/portal/ui/workspace-search.tsx`). It searches the 29 pages of the navigation
 by label, title, segment, description and entry. Each entry with several pages shows one
 time, as a heading over its pages; the entries with one page (Today, Register, Menus,
 Simulator, Devices and Inbox) share the heading "Pages".
@@ -186,60 +191,103 @@ choice. FND-03 and FND-09 own the conversation and the screen context.
 
 ### Today
 
-Today is the first page of a workspace. It shows the work of the day as four lists, in
-this order. Each list is a `WorkList` (`foundation/ui/work-list.tsx`): a row has a title,
-one note, one number at most and one action at most. An action is a write from this page
-or a link to the page of the work.
+Today is the first page of a workspace. It shows what needs the person, then how the shop
+does. A line above the list says the day and how many rows wait.
 
-1. **Bake**: each fresh product with a stock level, from the Bakes read. A product with
-   an open bake proposal shows its pieces and one action for a person who may decide. The
-   action approves the proposal, as **Approve bake** does on the Bakes page. It reads
+**To do** is one `WorkList` (`foundation/ui/work-list.tsx`). Each source of work gives its
+rows with `WorkRows`, and each row starts with its kind. A row is one line: a title, then
+one note in muted text, one number at most and one action at most. A note that is too
+long for the line ends in an ellipsis; on a phone the note is below the title. An action is a write from this page or a link to
+the page of the work. A row with nothing to do is not in the list, and a list with no row
+says "Nothing needs you now." A source whose read fails is one row that says so. The
+kinds come in this order.
+
+1. **Approve**: the commerce actions in the ledger that wait for a review (the Home
+   attention items with the status `awaiting_review`). The action opens the approval.
+2. **Bake**: each fresh product below its stock level, from the Bakes read. A product
+   with an open bake proposal shows its pieces and one action for a person who may decide.
+   The action approves the proposal, as **Approve bake** does on the Bakes page. It reads
    **Start** where the kitchen is in approval mode, and **Approve** in shadow mode, where
    the oven gets nothing. Each other person, and a proposal with no oven, gets **Open**,
    which opens Bakes. An approved proposal shows the mode and the state of its run, in the
-   words of the Bakes page. Only a product whose counted stock is at its level is a muted
-   row with the number 0. A product of a robot kitchen that is below its level with no
+   words of the Bakes page. A product of a robot kitchen that is below its level with no
    active proposal, or a product with no count, shows no number and **Open**. A product
    that a person bakes by hand shows the number of the Platform and **Bake**, which opens
-   Bakes: Today records no bake. The rows with something to do come first.
-2. **Order**: each ingredient and supply that is low or out, by the rule of the stock
-   pages. The number is the quantity that fills the stock to its target, in the unit of
-   the item. A row opens Purchasing. Products that are low or out are one last row, which
-   opens Products.
-3. **Pack and ship**: the customer orders that are not fulfilled and not cancelled, the
-   oldest first and eight at most, each with its state, its total and its time. A row opens
-   the order. With more orders, a last row opens Orders. Today reads one page of 50 orders
-   and sorts it, because the Shopify read cannot sort by the placed time. With more than 50
-   open orders, the oldest are only on Orders.
-4. **Problems**: the commerce actions in the ledger that wait for a person or need
-   recovery (the states `proposed`, `approval_requested`, `signed`, `failed` and
-   `indeterminate`, with the urgent items first, then the newest), then the blockers from
-   the lifecycle, the readiness check and the action ledger, then one row for payment
-   failures and one for delayed shipments when the count is above zero. When a count
-   could not be read, one muted row says so: a failed read does not look like a day with
-   no problem.
-5. **Source line**: the state and time of the approval workflow and the readiness check.
+   Bakes: Today records no bake. A product whose counted stock is at its level has no row.
+3. **Order**: the ingredients and supplies that are low or out, by the rule of the stock
+   pages. One item is a row with the quantity that fills its stock to its target, in the
+   unit of the item. More items are one row with their number and their names. The row
+   opens Purchasing. Products that are low or out are one last row, which opens Products.
+4. **Pack**: one row with the number of the customer orders that are not fulfilled and
+   not cancelled. Its note names the order that waited longest. With one order the row
+   opens that order, and with more it opens Orders. Today reads one page of 50 orders and
+   sorts it, because the Shopify read cannot sort by the placed time. With more than 50
+   open orders, the row says "More than 50".
+5. **Problem**: the other attention items (`blocked`, `failed` and `uncertain`), then the
+   blockers from the lifecycle, the readiness check and the action ledger, then one row
+   for payment failures and one for delayed shipments when the count is above zero. The
+   payment count is the declined attempts of the browser's day, from the read of the
+   Payments page (`…/commerce/failed-payments`), because a declined Kiji Checkout
+   payment makes no `payment` record (Plan 98). A viewer, who may not read payments, gets
+   no payment row. When a count could not be read, one row with no action says so: a
+   failed read does not look like a day with no problem.
+
+**The board** is one card for each part of the business (`ChartCard`,
+`foundation/ui/charts.tsx`). Each card says its facts in one line of words, at the size
+of the text, and draws them below. No fact is only in a chart.
+
+| Card            | What it shows                                                                                                                                                                                                                                                                | Read                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Sales today     | The sales of the day as they add up (`PaceChart`), against the same weekday of the week before: green where today is ahead, red where it is behind, and a dashed line to the end of the day at the pace of now. A sale is an order that is not cancelled, at its placed time | `GET …/commerce/sales-timeline`: today again each 5 minutes, the 4 weeks before one time    |
+| On the counter  | Each product with a stock level: its photo in a `Ring` that fills with the counter stock against the level, with "Bake N", "Baking", "No bake yet", "Full" or "Good". Eight products at most; the line links to Bakes for the others                                         | The Bakes read of the Bake rows                                                             |
+| Stock to watch  | The five ingredients and supplies with the least stock, each as a `LevelBar` of what is left against the target, with a mark at the reorder point                                                                                                                            | The inventory read of the Order rows                                                        |
+| Money           | The margin of the plan of Costs & margins, as the parts of the planned sales of a day (`ShareBar`): ingredients, packaging, waste, fees and tax, margin. Then the payouts of Stripe and Square that arrive today and in the six days after (`DayBars`)                       | `GET …/commerce/costs` and `GET …/commerce/bank-payouts`, one time when Today opens         |
+| What sold today | The pieces that the shop sold today, as one tile for each product with the size of its pieces (`MixChart`), from the lines of the orders that are not cancelled. The eleven products with the most pieces have a tile, and the others share one                              | `GET …/commerce/order-times` for today, again each 5 minutes; the 200 newest orders at most |
+| Busy hours      | The orders of each hour of each weekday, on average over the four weeks before today (`HeatGrid`). A darker cell has more orders, and a frame marks the hour of now                                                                                                          | The 4 weeks of the sales timeline of the sales card                                         |
+
+Below the board, the **source line** shows the state and time of the approval workflow
+and the readiness check, when one of them is not current.
 
 `GET /v1/control/organisations/:id/home` builds the attention items, the blockers and the
-source line on the server, and a viewer may read it. Kitchen owns the Bake block
-(`areas/kitchen/ui/features/bakes/today-bakes.tsx`), and commerce owns Order and Pack and
-ship (`today-stock.tsx` and `today-orders.tsx` in `areas/commerce/ui/features/commerce/`).
-The page table loads the three blocks, and `pages.tsx` gives them to the page with the
-addresses that their rows open. Each block reads by itself, and again each 60 seconds
+source line on the server, and a viewer may read it. Kitchen owns the Bake rows and the
+counter card (`areas/kitchen/ui/features/bakes/today-bakes.tsx`), and commerce owns the
+Order rows and the stock card (`today-stock.tsx`), the Pack row (`today-orders.tsx`), the
+sales card (`today-sales.tsx`) and the money card (`today-money.tsx`) in
+`areas/commerce/ui/features/commerce/`. The page table loads the blocks, and `pages.tsx`
+gives them to the page with the addresses that they open. A frame around the page holds
+the reads that two blocks share (`TodayBakeBoard`, `TodayInventory`, `TodaySalesRead`).
+The sales card and the busy hours are in `today-sales.tsx`, and the product mix is in
+`today-mix.tsx`. The Bakes, the inventory and the open orders read again each 60 seconds
 while the page is on screen. A block whose read fails says that it could not be read, and
-the other blocks stay.
+the other blocks stay. A closed page reads nothing. No read of Today writes a record in
+the Platform; the bank payouts read keeps a payout in the commerce engine only when the
+provider changed it.
 
-| Lifecycle     | What Today shows                                                                   |
-| ------------- | ---------------------------------------------------------------------------------- |
-| `configuring` | The setup surface of Integrations, then Problems when an action waits              |
-| `activating`  | The setup surface, Problems when it has a row, and the source line                 |
-| `active`      | Bake, Order, Pack and ship, Problems (also when empty), the source line, approvals |
-| `archived`    | Problems when it has a row, the source line and approvals                          |
+`GET …/commerce/sales-timeline?from=&to=` gives what the shop sold for each half hour of
+a window of 32 days at most: the orders, the online orders and the sum of their totals.
+It holds no order and no buyer, an operator may read it, and a viewer may not (COM-04).
 
-"Approvals" is the **Approvals and activity** section below the brief. Its heading has
-the id `OPERATIONS_SECTION_ID` (`foundation/ui/route.ts`). A Problems link to it, such as
-**Review change**, **Review recovery** or **Open operations**, moves the section into view
-and focuses its heading, also when the address with the hash opens Today. While the
+The chat agent reads the same records: `bake_read`, `commerce_merchant_report`
+(`open_orders`, `low_stock_exposure`, `payment_failures`), `costs_read`, `sales_read` and
+`bank_payouts_read` (COM-04). The pieces of each product are in the orders that
+`commerce_entity_context` reads.
+
+| Lifecycle     | What Today shows                                                      |
+| ------------- | --------------------------------------------------------------------- |
+| `configuring` | The setup surface of Integrations, then Problems when an action waits |
+| `activating`  | The setup surface, Problems when it has a row, and the source line    |
+| `active`      | To do (also when empty), the board, the source line, approvals        |
+| `archived`    | Problems when it has a row, the source line and approvals             |
+
+"Problems" for a workspace that is not active is the To do list with the Problem rows
+only. "Approvals" is the section below the board. With a shipment to fix or an approval to
+decide, its heading is **Approvals and activity** and it shows that work first. With no
+such work, its heading is **Recent activity** and it shows the last six commerce actions
+as quiet lines; a line opens the outcome. With no action in the ledger, the section is
+absent. Its heading has the id `OPERATIONS_SECTION_ID` (`foundation/ui/route.ts`). A To
+do link to it, such as **Review change**, **Review recovery** or **Open operations**,
+moves the section into view and focuses its heading, also when the address with the hash
+opens Today. While the
 workspace is `configuring` or `activating`, the section is absent, and Today shows no link
 to it. The client can show a warning for a `delayed` source on an active workspace. The server sends only
 `current` or `unavailable`, so this warning does not appear. During a refresh, Today
@@ -276,6 +324,85 @@ detail 22 px and the button 96 px high. No number is larger than 44 px, and no w
 above 500. The layout follows the width of the list (a container query), so the page
 fits a landscape tablet, a portrait tablet and a phone of 390 px. The page reads again
 each 30 seconds while it is on screen, and each 15 seconds on Robot bakes.
+
+### Orders
+
+Staff who work the orders (operator and above) see three views of Orders: **List**,
+**Timeline** and **Needs review** (`orders/order-time-lanes.tsx`). Needs review
+(`orders/needs-review.tsx`) is one work list of the payments that the provider took and
+that placed no order, and of the open disputes of buyers (`GET …/commerce/needs-review`).
+A dispute row opens its order. For an owner or admin, a payment row has **Resolve**: a
+dialog asks what staff did (refunded in the provider's dashboard, or the order made by
+hand) and sends it for approval. An operator sees the rows with no action.
+
+The page of a Kiji Checkout order has a **Payment** section
+(`entity-plane/order-payments.tsx`, `GET …/commerce/orders/:orderId/payments`, operator):
+the method, the amount, the state, the money refunded and the KOMOJU refunds that staff
+recorded. For a konbini, bank transfer or Pay-easy payment, an owner or admin has
+**Record a refund made in KOMOJU**: a dialog with the amount and KOMOJU's refund id,
+sent for approval. Both proposals use `POST …/commerce/actions` through the request
+module of the Orders feature (`orders/requests.ts`), and each waits for an owner or admin
+approval with a step-up (COM-04).
+
+### Payment setup
+
+- **KOMOJU on Integrations** (Plan 98). For a Kiji Checkout shop, an owner or admin
+  opens the KOMOJU card (`payment-accounts/komoju-account.tsx`, given to the
+  Integrations page as `komojuSetup`, as Stripe is). A flat form takes the publishable
+  key, the secret key, the webhook secret, the methods (a checkbox for each KOMOJU
+  method) and the days to pay a voucher or a bank transfer (1 to 30, default 3). The card
+  says that KOMOJU has no restricted key, so the secret key has full access to the KOMOJU
+  account. `PUT …/commerce/payment-accounts/komoju` (admin, with CSRF) passes the keys to
+  Commerce through `controlSecretMutation`, so the tab keeps no copy. Pantry stores, logs
+  and answers no key. A connected account shows its mode, its methods, its days and the
+  webhook URL to enter in KOMOJU's dashboard, with **Copy webhook URL** and **Replace
+  keys** (the same form again). An operator and a viewer see a sentence, not the form.
+- **Payment methods on Checkout.** Section 4 of the profile editor
+  (`checkout-profiles/payment-routes.tsx`) has a row for each method that an account
+  takes: a checkbox turns the method on, and a `Select` names the account that takes it.
+  The page offers only the bindings that take the method (Stripe and Square: a card;
+  KOMOJU: its methods), from `paymentBindings` of `GET …/commerce/checkout-profiles`
+  (viewer). The editor writes only `method_routes`; a draft of the old `external_provider`
+  kind opens with a route for each method of its binding. A row flags an account that
+  takes no payment now. The review panel of a publication or an activation lists the
+  routes with the same flags. Save needs one method on and no route to an account that
+  does not take its method; publish and activate refuse a route to an account that takes
+  no payment now (`checkout_payment_account_inactive`) or that does not take the method
+  (`checkout_payment_route_invalid`), with a `detail` that names the method and the
+  account.
+- **Sites on Checkout** (Plan 98, `checkout-profiles/site-origins.tsx`). Under the profile,
+  an owner or admin sees the **Sites** of each storefront: the shop's own sites that may
+  show this checkout. The list is here, and not on another page of Settings, because an
+  admin who asks "where may customers buy with this checkout?" opens Checkout. An add or
+  a remove saves the whole list at the revision that the page read. The field gives the
+  rule of the form before it sends a wrong origin: https and the host, with no path, no
+  final slash and no wildcard. When another person changed the list, the page says
+  "Another person changed the list. Read it again.", takes no change until **Read it
+  again**, and keeps the typed site.
+
+### Webhooks
+
+Settings › Webhooks (`webhooks/route.tsx`) is beside API keys, because both give the
+shop's own systems access. It is for owners and admins; another person sees one sentence.
+
+- The list shows each webhook with its address, its events, the posts that wait or
+  failed, and **Failing** or **Secret not read**. Pantry's own subscription is not in it.
+- A row opens a side drawer with the posts, the state, and how long an old secret still
+  signs. It has **Show the secret** (only while nobody read it), **Restart** (only when
+  it is failing), **New secret…** and **Delete…**, which asks again.
+- **Add webhook** takes an https address and the events. **New secret…** takes how many
+  hours the old secret still signs: 0 to 24, and 24 as the default.
+- After an add or a new secret, the page asks for the secret at once
+  (`…/secret-display` through `controlSecretMutation`) and shows it one time
+  (`ShownOnceSecret` in `foundation/ui`, which API keys also uses): a copy button and
+  "Kiji Pantry cannot show it again." The secret is only in the state of the open
+  drawer. **Done**, Escape, the close button and a page that is left take it out of the
+  page. It is in no store of the browser, no address, no log and no screen observation:
+  the page registers no view source.
+- A failed display leaves the secret unread, and **Show the secret** asks again. When
+  another person read it first, the drawer says so and shows nothing.
+- `drawer-form.tsx` is the form of both pages. Its foot shows a failure above the
+  buttons, in view wherever the fields stand.
 
 ### Appearance and preferences
 
@@ -341,7 +468,17 @@ guidance.
 
 The shell changes between the rail and the drawer at 1160 px. `styles.css` has
 `max-width` breakpoints at 360, 420, 520, 560, 680, 720, 760, 900, 1100 and 1160 px. The
-most used are 560 and 680 px. Today is at most 720 px wide, and Integrations 1040 px.
+most used are 560 and 680 px. Today is at most 984 px wide, and Integrations 1040 px.
+
+### Demo
+
+`/demo` opens the real Portal on an example shop, for a presentation. It needs no
+sign-in. The tab answers each request itself: no request to `/v1` and no live socket
+leaves it, and nothing is saved. A sale, a bake or a hand-over changes the shop of the
+tab until the page loads again. The clock starts at 14:20 of the day, and each page says
+"Example data". The chat answers from the shop, and no model runs. `/demo/exit` ends it.
+The code is `apps/portal/src/demo/`, a chunk that only a demo loads. Its README gives
+the rules.
 
 ## Contracts
 
@@ -532,7 +669,6 @@ drawer. It shares the theme tokens.
   for raw shades.
 - The server sends an empty `today` list. Today items have no assignee.
 - Today has no day close: no count of the unsold pieces and no staff hours.
-- A stock quantity has no unit in the stock read, so an Order row shows a bare number.
 - A Pack and ship row shows no order lines and no pickup or ship time: the order list
   holds neither.
 
@@ -555,9 +691,11 @@ drawer. It shares the theme tokens.
 - E2E journeys in `workers/platform/tests/e2e/`: `user-preferences.test.ts`,
   `portal-chat-approval-wait.test.ts`, `portal-chat-finalization.test.ts`,
   `portal-order-cancel.test.ts` and `portal-supplier-payout-read.test.ts`.
-- Browser journeys in `scripts/`: `plan21/browser-acceptance.mjs`,
-  `frontend-foundation/portal-journey.js`, `frontend-foundation/portal-ui-journey.js`,
-  `frontend-foundation/portal-pages-journey.js`,
+- Browser journeys in `scripts/` (`pnpm frontend:journeys --portal` runs the first
+  five on the Portal alone): `frontend-foundation/demo-journey.js`,
+  `frontend-foundation/portal-journey.js`,
+  `frontend-foundation/portal-navigation-journey.js`,
+  `frontend-foundation/portal-pages-journey.js`, `frontend-foundation/portal-ui-journey.js`,
   `frontend-foundation/portal-account-setup-journey.mjs`,
   `frontend-foundation/portal-menu-journey.mjs`,
   `frontend-foundation/chat-trace-journey.js`, `frontend-foundation/trace-journey.js`

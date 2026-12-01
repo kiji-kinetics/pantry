@@ -11,21 +11,21 @@ import type {
   BakeryPlanVsActualsCalculation,
   PlanVsActualVarianceDriver,
   ProductPlanVsActualRow,
-} from "@purin-labs/kitchen-control-api";
-import { formatMoneyMinor } from "@purin-labs/ui/formatting";
+} from "@kiji-kinetics/kitchen-control-api";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   CrmTable,
   Select,
   type CrmColumn,
   type CrmRowAction,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { handleSheetKeyDown } from "./costs-sheet-grid";
 import {
   CellPeerOutline,
   peerCellStyle,
   type PresenceIndex,
 } from "./costs-sheet-presence";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 
 const ACTUALS_WINDOW_ITEMS = [
   { value: "7", label: "Last 7 days" },

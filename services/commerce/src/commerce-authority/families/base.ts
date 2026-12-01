@@ -31,14 +31,14 @@ import {
   type AttachFulfillmentTrackingCommand,
   type RecordShippingTrackingCommand,
   type CancelCommerceOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type {
   Checkout,
   CheckoutPaymentAttempt,
   InventoryAllocation,
   PaymentDispute,
   ShipmentLabelRateSnapshot,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type { CommerceDatabase } from "../../database.ts";
 import { CheckoutProfileService } from "../../checkout-profile-service.ts";
 import { PointOfSaleConfigurationService } from "../../point-of-sale-configuration-service.ts";
@@ -207,7 +207,7 @@ import {
   type RefundReservationPlan,
   type RefundResolutionPlan,
 } from "../after-sale-cancellation.ts";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * The commerce authority's state, which the class assigns, and the commits of every command family (Refactor 14).
@@ -542,9 +542,7 @@ export abstract class CommerceAuthorityBase {
     return this.ledger.commit(returnMutation(request, this.now()));
   }
 
-  protected commitMedia(
-    request: MediaCommitRequest,
-  ): CommerceMutationResultV1 {
+  protected commitMedia(request: MediaCommitRequest): CommerceMutationResultV1 {
     return this.ledger.commit(mediaMutation(request, this.now()));
   }
 
@@ -681,8 +679,7 @@ export abstract class CommerceAuthorityBase {
 
   protected commitCheckoutPaymentStart(
     command:
-      | BeginCommerceCheckoutPaymentV1
-      | CollectCommerceInPersonCheckoutPaymentV1,
+      BeginCommerceCheckoutPaymentV1 | CollectCommerceInPersonCheckoutPaymentV1,
     merchant: MerchantRow,
     plan: CheckoutPaymentStartPlan,
   ): CommerceMutationResultV1 {
@@ -807,8 +804,8 @@ export abstract class CommerceAuthorityBase {
       merchant,
       plan.checkout,
       plan.paymentAttempt,
-      plan.kind === "declined" ? plan.allocations : [],
-      plan.kind === "declined" ? plan.positions : [],
+      plan.kind === "ended" ? plan.allocations : [],
+      plan.kind === "ended" ? plan.positions : [],
       "resolve_checkout_payment",
       "checkout_payment_attempt",
       plan.paymentAttempt.paymentAttemptId,

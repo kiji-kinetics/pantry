@@ -4,7 +4,7 @@ import {
   type CommerceGiftCardBalanceV1,
   type CommerceStoredValueAccountV1,
   type CommerceStoredValueLiabilityV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { CustomerFamily } from "./customers.ts";
 
 /**

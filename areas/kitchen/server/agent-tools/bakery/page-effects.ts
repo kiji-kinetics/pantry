@@ -2,21 +2,21 @@ import {
   parseBakerySurfaceAttachment,
   verifyBakerySurfaceAttachment,
   type BakerySurfaceAttachmentV1,
-} from "@purin-labs/bakery-model/bakery-surface";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import {
   COSTS_VIEW_COMMANDS,
   PASTRY_BENCH_VIEW_COMMANDS,
   PORTAL_NAVIGATION_COMMANDS,
   REGISTER_VIEW_COMMANDS,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   rebindBakerySurfaceRecovery,
   reconcileBakerySurfaceEffects,
   settleBakerySurfaceEffect,
 } from "../../actors/bakery-surface-effect";
-import type { SessionPageEffects } from "@purin-labs/agent/actors/session/tool-wiring";
-import type { Result } from "@purin-labs/kernel/result";
+import type { SessionPageEffects } from "@kiji-kinetics/agent/actors/session/tool-wiring";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { installedBakerySurfaceCommands } from "./surface";
 
 /**

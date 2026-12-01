@@ -1,70 +1,70 @@
 import type {
   OrganisationDatabase,
   OrganisationStatement,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { fixtureDatabase } from "./organisation-database";
-import { readControlMutationReplay } from "@purin-labs/tenancy/data/control-mutation";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { forkChat } from "@purin-labs/conversation/chat/forks";
-import { readChatControlAuthority } from "@purin-labs/conversation/chat/information-flow";
+import { readControlMutationReplay } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { forkChat } from "@kiji-kinetics/conversation/chat/forks";
+import { readChatControlAuthority } from "@kiji-kinetics/conversation/chat/information-flow";
 import {
   changeWorkspaceAiBudget,
   settleWorkspaceAiBudget,
   type WorkspaceAiBudget,
   readWorkspaceAiBudget,
-} from "@purin-labs/tenancy/data/workspace-ai-budget";
-import { readPortalChatAttachmentKeys } from "@purin-labs/conversation/chat/attachments";
-import { parseChat, type ChatTimelineView, type ChatAttachmentView } from "@purin-labs/control-api/portal/chat";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/tenancy/data/workspace-ai-budget";
+import { readPortalChatAttachmentKeys } from "@kiji-kinetics/conversation/chat/attachments";
+import { parseChat, type ChatTimelineView, type ChatAttachmentView } from "@kiji-kinetics/control-api/portal/chat";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   type ActorRelocationId,
   startActorRelocation,
   resumeActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { prepareActorRestoreManifest } from "@purin-labs/actor-runtime/actors/actor-restore-manifest";
-import { loadActorExport } from "@purin-labs/actor-runtime/actors/actor-export";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { prepareActorRestoreManifest } from "@kiji-kinetics/actor-runtime/actors/actor-restore-manifest";
+import { loadActorExport } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import {
   startActorRestore,
   resumeActorRestore,
-} from "@purin-labs/actor-runtime/actors/actor-restore";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/actor-runtime/actors/actor-restore";
+import { sha256Hex } from "@kiji-kinetics/std";
 import { env, exports } from "cloudflare:workers";
 import { evictDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, vi } from "vitest";
-import { decodeBase64, isRecord } from "@purin-labs/std";
-import { parseConversationId } from "@purin-labs/control-api";
-import { MenuDraftDoc, type MenuDraftUpdate } from "@purin-labs/menu-draft-crdt";
+import { decodeBase64, isRecord } from "@kiji-kinetics/std";
+import { parseConversationId } from "@kiji-kinetics/control-api";
+import { MenuDraftDoc, type MenuDraftUpdate } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
   parseMenuDraftServerMessage,
   type MenuDraftServerMessage,
-} from "@purin-labs/menu-draft-crdt/protocol";
-import { parseSessionId } from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   createAccessGrant,
   revokeAccessGrant,
-} from "@purin-labs/authority/data/access-grants";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/authority/data/access-grants";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   requireActiveOrganisationActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { readConversation, type ConversationScope } from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { readConversation, type ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 import {
   chatForkAttachments,
   parseChatForkHistory,
   parseChatHistorySnapshot,
-} from "@purin-labs/agent/chat/fork-history";
+} from "@kiji-kinetics/agent/chat/fork-history";
 import { waveHeader, h264Fixture } from "../media-fixtures";
 import { network } from "./network";
 import {
@@ -79,7 +79,7 @@ import {
   slackSimulator,
   SLACK_ACTOR_USER_ID,
 } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const BRIEF = "CONNECTED_FORK_BRIEF: proofing capacity is twelve trays.";
 const SOURCE_TEXT =

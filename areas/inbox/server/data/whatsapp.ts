@@ -1,14 +1,14 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS,
   type WhatsAppAgentMode,
-} from "@purin-labs/control-api";
-import { listOrganisationActorRegistryEntries } from "@purin-labs/actor-runtime/actors/actor-registry";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/control-api";
+import { listOrganisationActorRegistryEntries } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   D1PreparedStatement,
 } from "@cloudflare/workers-types";
@@ -21,11 +21,11 @@ import {
   type IntegrationAccountId,
   type ProviderConnectionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { whatsappConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import type { WhatsAppWebhookRoute } from "@purin-labs/area-inbox-contract/server/channel-ingress";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { whatsappConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import type { WhatsAppWebhookRoute } from "@kiji-kinetics/area-inbox-contract/server/channel-ingress";
 import {
   parseE164PhoneNumber,
   parseMetaBusinessPortfolioId,
@@ -34,27 +34,27 @@ import {
   parseWhatsAppPhoneNumberId,
   type WhatsAppCustomerId,
   type WhatsAppPhoneNumberId,
-} from "@purin-labs/connections/whatsapp/identifiers";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { prepareSupportBindingContextGrant } from "@purin-labs/authority/data/access-grants";
-import { parseVaultHandle, revokeCredential } from "@purin-labs/authority/credential-vault/index";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/connections/whatsapp/identifiers";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { prepareSupportBindingContextGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { parseVaultHandle, revokeCredential } from "@kiji-kinetics/authority/credential-vault/index";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   exhaustiveList,
   isRecord,
   parseJsonOrNull,
   positiveIntegerOrNull,
-} from "@purin-labs/std";
-import type { WhatsAppProviderHealth } from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/std";
+import type { WhatsAppProviderHealth } from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   WhatsAppAccountError,
   WhatsAppPhoneNumber,
   WhatsAppPhoneNumberRegistration,
   WhatsAppProviderHealthUpdate,
-} from "@purin-labs/area-inbox-contract/server/connection-parts";
+} from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
 
-export type { WhatsAppPhoneNumber } from "@purin-labs/area-inbox-contract/server/connection-parts";
+export type { WhatsAppPhoneNumber } from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
 
 /**
  * Durable WhatsApp metadata. Every row here holds identifiers, digests,

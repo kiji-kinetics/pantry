@@ -1,7 +1,7 @@
-import type { BillingView } from "@purin-labs/control-api/portal/billing";
-import { defineToolFamily } from "@purin-labs/agent-tools/define-tool";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
+import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 /** The logo change that the agent asks for. */
 export type LogoChangeRequest = Readonly<{

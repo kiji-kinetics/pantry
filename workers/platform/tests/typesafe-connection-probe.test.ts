@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { probeTypeSafeConnection } from "@purin-labs/agent/typesafe/connection-probe";
+import { probeTypeSafeConnection } from "@kiji-kinetics/agent/typesafe/connection-probe";
 
 describe("TypeSafe connection probe", suite);
 

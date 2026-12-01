@@ -1,20 +1,20 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { describe, expect, it } from "vitest";
 
 import { handleControlRequest } from "../src/control-router";
-import { issueControlSession, upsertUser } from "@purin-labs/tenancy/data/control-plane";
-import { registerEmailMailboxAccount } from "@purin-labs/area-inbox/server/data/email-mailbox";
+import { issueControlSession, upsertUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import { registerEmailMailboxAccount } from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
 import {
   createConnectedIntegration,
   setIntegrationAccountLifecycle,
   type ConnectedIntegrationSeed,
-} from "@purin-labs/connections/data/integration-account";
-import { type IntegrationAccountId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { type IntegrationAccountId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import { requireIntegrationAccountId, requireVaultHandle } from "./test-ids";

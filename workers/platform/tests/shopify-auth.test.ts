@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   acquireShopifyAdminAccess,
   parseShopifyClientCredentials,
-} from "@purin-labs/area-integrations/shopify/auth";
+} from "@kiji-kinetics/area-integrations/shopify/auth";
 
 let capturedAuthReceiver: unknown = null;
 

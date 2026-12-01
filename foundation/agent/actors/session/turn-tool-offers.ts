@@ -1,4 +1,4 @@
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 
 /**
  * The rules that say if a turn offers a tool by its origin. The Session

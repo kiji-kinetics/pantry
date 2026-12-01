@@ -3,13 +3,13 @@ import React from "react";
 import {
   parseAgentPermissionRequestList,
   type AgentPermissionRequestList,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   controlRead,
   forgetWithControlReads,
-} from "@purin-labs/control/portal/control-client";
-import { permissionRequestsPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/control/portal/control-client";
+import { permissionRequestsPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /**
  * The permission requests that wait for an owner or admin. The navigation

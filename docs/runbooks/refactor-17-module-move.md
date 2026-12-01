@@ -11,7 +11,7 @@ node scripts/refactor-17/move-module.mjs scripts/refactor-17/plans/<module>.json
 ```
 
 The first plan is `scripts/refactor-17/plans/kernel.json`: the module `kernel`
-becomes `@purin-labs/kernel` in `foundation/kernel/`. The head of the script
+becomes `@kiji-kinetics/kernel` in `foundation/kernel/`. The head of the script
 lists what one run does. This runbook covers the day of the move, a branch that
 was cut before the move, the limits, and the plan of the next module.
 
@@ -66,13 +66,13 @@ The quick checks of step 6:
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | `pnpm lint:static`                                                                                                                                                                                                                            | 1 minute |
 | `pnpm --filter <package> check:types`, the new package alone                                                                                                                                                                                  | 1 s      |
-| `pnpm --filter @purin-labs/platform check:types`                                                                                                                                                                                              | 7 s      |
-| `pnpm --filter @purin-labs/platform check:test-types`                                                                                                                                                                                         | 3 s      |
-| `pnpm --filter @purin-labs/portal exec tsc --noEmit -p .`                                                                                                                                                                                     | 34 s     |
+| `pnpm --filter @kiji-kinetics/platform check:types`                                                                                                                                                                                           | 7 s      |
+| `pnpm --filter @kiji-kinetics/platform check:test-types`                                                                                                                                                                                      | 3 s      |
+| `pnpm --filter @kiji-kinetics/portal exec tsc --noEmit -p .`                                                                                                                                                                                  | 34 s     |
 | `pnpm check:packages`                                                                                                                                                                                                                         | 7 s      |
 | `pnpm portal:build`                                                                                                                                                                                                                           | 4 s      |
 | `pnpm exec wrangler deploy --dry-run --env production --outdir <folder>` in `workers/platform`. With Docker, it also builds the three container images                                                                                        | 9 s      |
-| The five other Workers: `pnpm --filter @purin-labs/platform` with `code-mode-sandbox:check`, `model-exit:check`, `chatgpt-exit:check`, `vault-onepassword:check` and `slack-ingress:check`                                                    | 30 s     |
+| The five other Workers: `pnpm --filter @kiji-kinetics/platform` with `code-mode-sandbox:check`, `model-exit:check`, `chatgpt-exit:check`, `vault-onepassword:check` and `slack-ingress:check`                                                 | 30 s     |
 | When the move takes Portal files, one browser journey: start the Portal dev server of the checkout on a free port, then `node scripts/production-simulation/run-journeys.mjs --id persistent-chat-browser --base-url http://127.0.0.1:<port>` | 1 minute |
 
 Rules for the day:
@@ -145,7 +145,7 @@ git rebase -X theirs refactor-17-<module>-after    # 2. across the move
 node scripts/refactor-17/move-module.mjs scripts/refactor-17/plans/<module>.json --stage
 git commit -m "Refactor 17: the <module> move for this branch"   # 3.
 git rebase origin/dev                              # 4. the usual conflicts
-pnpm --filter @purin-labs/platform check:types
+pnpm --filter @kiji-kinetics/platform check:types
 ```
 
 - For a group, do step 3 with each plan of the group, in the order of the
@@ -232,7 +232,7 @@ In each order, git follows the rename: the change of the kernel file arrives in
 lint:layer-debts` counts these merges.
 - A package cannot import a file of the Worker. The script stops and names the
   import. For the group of 2026-11-23, the type `InstallModel` moved to
-  `@purin-labs/contracts`, and the entry of the 1Password store Worker
+  `@kiji-kinetics/contracts`, and the entry of the 1Password store Worker
   (`vault-onepassword/worker.ts`) went to `workers/platform` in
   `scripts/layers.json`. The entries of the other Workers (`model-exit`,
   `chatgpt-exit`, `code-mode-sandbox`) need the same line before the module
@@ -304,7 +304,7 @@ for the cases so far:
 
 Branch `r17-contracts`, on `origin/dev` at `cfc38227`. The public files of each
 area that another area imports, with the public files that they import, are
-its contract package `@purin-labs/area-<area>-contract` in
+its contract package `@kiji-kinetics/area-<area>-contract` in
 `areas/<area>/contract/`, the module `areas/<area>/contract`. A Worker file is
 in `server/` and a Portal file in `ui/`, with its sub-path below `server/` or
 `ui/` of the area, less a folder `contract/`: the file `contract/media.ts` below
@@ -386,7 +386,7 @@ area, a surface, a Worker or the Shopify module import stay public in the area
 Branch `refactor-17-foundation-group-1`, on `origin/dev` at `e4be3233`. Before
 the moves, in their own commits: five corrections of the script, the split-D1
 statement test reads `foundation/`, the knip option, `InstallModel` in
-`@purin-labs/contracts`, the 1Password Worker entry in `workers/platform`, and
+`@kiji-kinetics/contracts`, the 1Password Worker entry in `workers/platform`, and
 the four plans.
 
 | Module          | Files moved | Files changed | Imports changed (by name / relative) | `keepForm`                                           |
@@ -423,7 +423,7 @@ plan still finds its files. Tags `refactor-17-workers-platform-before` and
   containers and of the ChatGPT exit). Plans, evidence and history keep the old
   path in their text.
 - **What did not change.** No Worker name, Durable Object class, binding,
-  route or R2 key. The package is still `@purin-labs/platform`, and CI finds it
+  route or R2 key. The package is still `@kiji-kinetics/platform`, and CI finds it
   by that name. The bundle of the Platform Worker and of the Slack ingress
   Worker has the same bytes before and after, and the four other Worker checks
   pass. So the rename needed no release.
@@ -452,9 +452,9 @@ refactor-17-workers-platform-after`, then the script with `--stage` and one
 
 Branch `refactor-17-surfaces-1`, on `origin/dev` at `c5cabc48`. Tags
 `refactor-17-surfaces-1-before` and `refactor-17-surfaces-1-after`. Each surface
-is one package `@purin-labs/surface-<name>` in `surfaces/<name>/`. The Shopify
+is one package `@kiji-kinetics/surface-<name>` in `surfaces/<name>/`. The Shopify
 module is the folder `areas/integrations/shopify/` of the package
-`@purin-labs/area-integrations`.
+`@kiji-kinetics/area-integrations`.
 
 | Module     | Files to `server/`                   | Files to `ui/` | Files changed | Imports changed (by name / relative) |
 | ---------- | ------------------------------------ | -------------- | ------------- | ------------------------------------ |
@@ -522,7 +522,7 @@ module is the folder `areas/integrations/shopify/` of the package
 
 Branch `refactor-17-areas-group-1`, on `origin/dev` at `316429ba`. Tags
 `refactor-17-areas-1-before` and `refactor-17-areas-1-after`. Each area is one
-package `@purin-labs/area-<name>` in `areas/<name>/`.
+package `@kiji-kinetics/area-<name>` in `areas/<name>/`.
 
 | Area           | Files to `server/` | Files to `ui/` | Files changed | Imports changed (by name / relative) |
 | -------------- | ------------------ | -------------- | ------------- | ------------------------------------ |
@@ -607,7 +607,7 @@ Branch `refactor-17-foundation-group-2`, on `origin/dev` at `5c66062c`. Tags
   corrections of the script; the `contracts` type check reads the Workers
   types; the runtime boundary lint and the Portal lints read the new folders;
   17 `ui` names that only their own file uses lost `export`; the layer check
-  reads `packages/collaboration`, and its core imports only `@purin-labs/std`
+  reads `packages/collaboration`, and its core imports only `@kiji-kinetics/std`
   and `yjs`.
 - Each move commit is the output of the script, and `--check` prints "Nothing
   to change." for each of the 13 plans.

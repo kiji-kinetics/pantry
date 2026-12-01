@@ -1,9 +1,9 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
-import { fetchWithOrganisationPlacement } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { FileResourceAccessGrantTarget } from "@purin-labs/authority/authorization/access-grants/types";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { fetchWithOrganisationPlacement } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { FileResourceAccessGrantTarget } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import {
   readDropboxMetadata,
   type DropboxListEntry,
@@ -13,11 +13,11 @@ import {
   resolveFileProviderAccess,
   storeFilePlacementCredential,
 } from "../../provider-workflows/file-context-credential";
-import type { Result } from "@purin-labs/kernel/result";
-import type { FileContextProvider } from "@purin-labs/contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { FileContextProvider } from "@kiji-kinetics/contracts";
 
-import type { FileGrantValidationError } from "@purin-labs/authority/authorization/access-grants/file-grant-parts";
-export type { FileGrantValidationError } from "@purin-labs/authority/authorization/access-grants/file-grant-parts";
+import type { FileGrantValidationError } from "@kiji-kinetics/authority/authorization/access-grants/file-grant-parts";
+export type { FileGrantValidationError } from "@kiji-kinetics/authority/authorization/access-grants/file-grant-parts";
 
 export async function validateFileGrantTarget(
   input: Readonly<{

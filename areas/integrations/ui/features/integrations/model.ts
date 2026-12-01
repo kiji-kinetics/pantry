@@ -1,4 +1,4 @@
-import type { IntegrationRouteId } from "@purin-labs/area-integrations-contract/ui/features/integrations/route-id";
+import type { IntegrationRouteId } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/route-id";
 
 export type IntegrationRouteSelection =
   | {

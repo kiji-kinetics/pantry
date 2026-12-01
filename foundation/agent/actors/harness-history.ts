@@ -14,7 +14,7 @@ import type {
   HarnessToolOutput,
   Sha256Digest,
   TurnIdentity,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { parseStoredAttachment } from "../messages/stored-attachment";
 import {
@@ -26,13 +26,13 @@ import {
   isSha256Hex,
   nonNegativeIntegerOrNull,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export type {
   HarnessHistoryContent,
   HarnessHistoryCursor,
   HarnessHistoryEntry,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 export type HarnessHistoryAcceptance =
   | { readonly kind: "advanced"; readonly cursor: HarnessHistoryCursor }

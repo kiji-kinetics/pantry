@@ -10,12 +10,12 @@ import {
   createShopifyLocationObservationSchema,
   parseShopifyLocationObservationEnvelope,
   readShopifyLocationObservation,
-} from "@purin-labs/area-integrations/shopify/location-observation";
+} from "@kiji-kinetics/area-integrations/shopify/location-observation";
 import {
   createCommerceProjectionSchema,
   readCurrentCommerceProjection,
-} from "@purin-labs/area-commerce/server/actors/commerce-projection";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 const ORGANISATION_ID = "organisation_shopify_locations";

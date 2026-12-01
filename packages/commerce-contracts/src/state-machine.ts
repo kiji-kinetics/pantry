@@ -4,7 +4,7 @@
 import {
   machineProblems,
   type MachineExit,
-} from "@purin-labs/std/state-machine";
+} from "@kiji-kinetics/std/state-machine";
 
 import { COMMERCE_MACHINES } from "./commerce-machines.ts";
 
@@ -172,7 +172,7 @@ export function readCommerceInvalidTransition(
  * exists, a terminal state leads only to itself, no transition touches an
  * external state, every other state can be reached from an initial state,
  * and one state and one event lead to one target. The rules are the shared
- * ones of `@purin-labs/std/state-machine` (Refactor 15, S1).
+ * ones of `@kiji-kinetics/std/state-machine` (Refactor 15, S1).
  */
 export function commerceMachineProblems(
   machine: CommerceMachineDefinition<string>,

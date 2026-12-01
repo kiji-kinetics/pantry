@@ -1,8 +1,8 @@
-import type { ConnectorIdentity } from "@purin-labs/contracts";
-import type { RequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { CountRow } from "@purin-labs/actor-runtime/actors/sql-rows";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
+import type { RequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { CountRow } from "@kiji-kinetics/actor-runtime/actors/sql-rows";
 import { scheduleCaseWorkAlarm } from "./alarm";
 import type { ChannelAlarmDue } from "./channel-adapter";
 // The pure parsers live in a module with no Actor imports, so that a module

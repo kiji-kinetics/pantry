@@ -4,13 +4,13 @@ import {
   type CommerceOrderV1,
   type ProductSalesWindow,
   type ProductSalesReport,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 export type {
   ProductSalesWindow,
   ProductSalesReport,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ReportedSales = Variant<ProductSalesReport, "reported">;
 type SalesGroup = ReportedSales["groups"][number];

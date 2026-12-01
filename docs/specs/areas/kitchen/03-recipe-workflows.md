@@ -1,7 +1,7 @@
 # KIT-03 — Recipe workflows
 
 A recipe workflow is the task graph of one recipe in the production engine of Kitchen,
-in Purin Pantry. Each recipe compiler makes a `CompiledScenario`, and one importer makes
+in Kiji Pantry. Each recipe compiler makes a `CompiledScenario`, and one importer makes
 a typed document from it: steps, arrows and decision branches. A person sees the graph
 beside the recipe's animation, edits it in a shared draft, runs the draft beside the
 applied revision and applies it as a new immutable revision. A Sous Chef agent reads the
@@ -212,7 +212,7 @@ Every step can take and lose arrows. A new work step gets the first worker of th
 
 ## Contracts
 
-- **Package** `packages/bakery-workflow` (`@purin-labs/bakery-workflow`): `index.ts`
+- **Package** `packages/bakery-workflow` (`@kiji-kinetics/bakery-workflow`): `index.ts`
   (document, importer, lowering, parser), `draft.ts` (seed, `compileDraft`, arm rule,
   `workflowDiff`, step field editors), `changes.ts` (proposal changes, overlap, merge,
   summary), `findings.ts` (`runFindings`, `FINDINGS_LIMIT` 64) and `layout.ts`.

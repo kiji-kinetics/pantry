@@ -3,7 +3,7 @@ import {
   isRecord,
   parseJsonOrNull,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { compareCompletedTasks } from "./completed-task-order.ts";
 import { strFromU8, strToU8 } from "fflate";
 import { exchangeNow, type CellModule } from "../../native/wasm-transport.ts";
@@ -17,8 +17,8 @@ import {
   type ApplianceName,
   type ApplianceRequest,
   type ApplianceResult,
-} from "@purin-labs/bakery-model/bakery-appliance-protocol";
-import { checkpointBody } from "@purin-labs/bakery-model/bakery-checkpoint";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
+import { checkpointBody } from "@kiji-kinetics/bakery-model/bakery-checkpoint";
 import type { CompiledScenario, TaskDefinition } from "../../scenario.ts";
 import type { RunState } from "../../state.ts";
 import {

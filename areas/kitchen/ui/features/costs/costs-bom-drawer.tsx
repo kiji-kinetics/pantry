@@ -5,14 +5,14 @@ import type {
   CalculatedProductMargin,
   CalculatedRecipeCost,
   ProductPlanVsActualRow,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   formatMoneyMinor,
   formatSignedMoneyRounded as formatSignedMinor,
-} from "@purin-labs/ui/formatting";
-import { SideDrawer } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/formatting";
+import { SideDrawer } from "@kiji-kinetics/ui/index";
 import { formatCostQuantity } from "./api";
-import { ProductThumb } from "@purin-labs/ui/index";
+import { ProductThumb } from "@kiji-kinetics/ui/index";
 
 export function CostsBomDrawer(
   props: Readonly<{

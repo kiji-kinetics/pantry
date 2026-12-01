@@ -7,10 +7,10 @@ import {
   type MailAssistantCommand,
   type MailRule,
   type MailDecision,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { mailAssistantRequest } from "./api";
 import { mailRuleLabel } from "./rule-label";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Props = Readonly<{
   organisationId: string;

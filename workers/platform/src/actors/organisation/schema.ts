@@ -1,17 +1,17 @@
-import { createMailEvaluationSchema } from "@purin-labs/area-inbox/server/mail-inbox/evaluation";
-import { createActionLedgerSchema } from "@purin-labs/authority/actors/action-ledger";
-import { createCueDeliverySchema } from "@purin-labs/agent/actors/cue-delivery";
-import { createCommerceProjectionSchema } from "@purin-labs/area-commerce/server/actors/commerce-projection";
-import { schemaTransaction } from "@purin-labs/actor-runtime/actors/schema-migrations";
-import { createCaseContextDiscoveryEvaluationSchema } from "@purin-labs/agent/case-context-discovery/evaluation-store";
-import { createEvalSchema } from "@purin-labs/area-brain/server/evals/store";
-import { createMemorySchema } from "@purin-labs/area-brain/server/memory/store";
-import { createCaseContextCollectionEvidenceSchema } from "@purin-labs/agent/case-context-discovery/evidence";
-import { createTypeSafeConnectionSchema } from "@purin-labs/agent/typesafe/connection";
-import { createJevScreenRelevanceSchema } from "@purin-labs/area-integrations/server/jev-features/screen-relevance";
-import { createJevUsageRecordSchema } from "@purin-labs/area-integrations/server/jev-features/usage-records";
-import { createJevPaidUseSchema } from "@purin-labs/area-integrations/server/jev-features/paid-use";
-import { createCaseContextCollectionRelationshipSchema } from "@purin-labs/agent/case-context-discovery/relationships";
+import { createMailEvaluationSchema } from "@kiji-kinetics/area-inbox/server/mail-inbox/evaluation";
+import { createActionLedgerSchema } from "@kiji-kinetics/authority/actors/action-ledger";
+import { createCueDeliverySchema } from "@kiji-kinetics/agent/actors/cue-delivery";
+import { createCommerceProjectionSchema } from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
+import { schemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
+import { createCaseContextDiscoveryEvaluationSchema } from "@kiji-kinetics/agent/case-context-discovery/evaluation-store";
+import { createEvalSchema } from "@kiji-kinetics/area-brain/server/evals/store";
+import { createMemorySchema } from "@kiji-kinetics/area-brain/server/memory/store";
+import { createCaseContextCollectionEvidenceSchema } from "@kiji-kinetics/agent/case-context-discovery/evidence";
+import { createTypeSafeConnectionSchema } from "@kiji-kinetics/agent/typesafe/connection";
+import { createJevScreenRelevanceSchema } from "@kiji-kinetics/area-integrations/server/jev-features/screen-relevance";
+import { createJevUsageRecordSchema } from "@kiji-kinetics/area-integrations/server/jev-features/usage-records";
+import { createJevPaidUseSchema } from "@kiji-kinetics/area-integrations/server/jev-features/paid-use";
+import { createCaseContextCollectionRelationshipSchema } from "@kiji-kinetics/agent/case-context-discovery/relationships";
 
 export function createOrganisationSchema(storage: DurableObjectStorage): void {
   const sql = storage.sql;

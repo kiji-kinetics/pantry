@@ -6,7 +6,7 @@ import {
   isRecord,
   canonicalJson,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   parseProjectContent,
   parseProjectReference,

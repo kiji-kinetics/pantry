@@ -4,13 +4,13 @@ import type {
   RequestAuthority,
   UserMessage,
   UserMessagePart,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import {
   assertNever,
   canonicalJson,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 /**
  * The steering inputs of a Session's turns (Plan 71). A steering input is a

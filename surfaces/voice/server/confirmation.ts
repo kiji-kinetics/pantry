@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isVoiceEngineId,
   normalizeVoicePhrase,
@@ -8,10 +8,10 @@ import {
   type VoiceConfirmationCheck,
   type VoiceConfirmationReceipts,
   type VoiceConfirmationTarget,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 
 /**
  * Spoken confirmation of approval cards (Plan 82 Phase 3). A receipt names the

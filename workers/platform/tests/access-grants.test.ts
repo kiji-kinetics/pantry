@@ -1,42 +1,42 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { DatabaseSync } from "node:sqlite";
 
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceCommandAuthorityContext,
   CommerceAuthorityScope,
   CommerceEntityAuthority,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceEntityPlaneCommand,
   parseCommerceGraphQuery,
   parseEntityPlaneCommand,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { describe, expect, it } from "vitest";
 
 import {
   compileCommerceReadAuthorities,
   commerceCommandGrantMatches,
-} from "@purin-labs/area-commerce/server/entity-plane/grant-authorities";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/grant-authorities";
 import {
   compileEffectiveGrantSet,
   encodeProviderCapabilityKey,
   parseCapabilityKey,
   type AccessGrant,
   type ImmutableCapabilityDefinition,
-} from "@purin-labs/authority/authorization/access-grants/index";
+} from "@kiji-kinetics/authority/authorization/access-grants/index";
 import {
   createAccessGrant,
   parseAccessGrantRow,
   revokeAccessGrant,
   readAccessGrant,
   listAccessGrants,
-} from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/authority/data/access-grants";
 import { d1Database } from "./sqlite-d1";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { requireOrganisationId } from "./test-ids";
 
 const baselineSql = singleDatabaseSchema();

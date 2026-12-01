@@ -1,4 +1,4 @@
-import { assertNever, rustTrim } from "@purin-labs/std";
+import { assertNever, rustTrim } from "@kiji-kinetics/std";
 import {
   type BoundaryContext,
   commerceTimestamp,

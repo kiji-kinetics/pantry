@@ -1,20 +1,20 @@
 import { authorizeMailAssistant } from "../../mail-inbox/assistant-eligibility";
-import { parseMailAssistantCommand } from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
+import { parseMailAssistantCommand } from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   parseIntegrationAccountId,
   type OrganisationId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson, readBoundedJsonRecord } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/kernel/ids";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson, readBoundedJsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
   mailControlAuthority,
-} from "@purin-labs/area-inbox-contract/server/control-authority";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import { resolveActiveConnectorActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { resolveActiveConnectorActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 
 export type MailAssistantRoute = Readonly<{
   kind: "mailAssistant";

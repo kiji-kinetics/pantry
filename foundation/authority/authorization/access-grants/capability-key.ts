@@ -1,9 +1,9 @@
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   FileResourceGrantTarget,
   FileResourceScope,
-} from "@purin-labs/contracts";
-import { hasExactKeys, isNonBlankString, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts";
+import { hasExactKeys, isNonBlankString, isRecord } from "@kiji-kinetics/std";
 
 type PlatformCapabilityDefinition = Readonly<{
   readonly kind: "platform_capability";

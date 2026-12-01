@@ -1,10 +1,13 @@
 import React from "react";
 
 import type { ReviewAction } from "./model";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
+import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
+import { PaymentRoutesSummary } from "./payment-routes";
 
 export function ReviewPanel(props: {
   readonly review: ReviewAction;
+  readonly paymentBindings: readonly CheckoutPaymentBinding[];
   readonly busy: boolean;
   readonly onClose: React.MouseEventHandler<HTMLButtonElement>;
   readonly onConfirm: React.MouseEventHandler<HTMLButtonElement>;
@@ -42,6 +45,17 @@ export function ReviewPanel(props: {
             <dd>{props.review.storefrontId}</dd>
           </div>
         ) : null}
+        {props.review.kind === "retire" ? null : (
+          <div>
+            <dt>Payment methods</dt>
+            <dd>
+              <PaymentRoutesSummary
+                configuration={props.review.profile.profile.configuration}
+                bindings={props.paymentBindings}
+              />
+            </dd>
+          </div>
+        )}
       </dl>
       <div className="checkout-profile-review-actions">
         <button type="button" onClick={props.onClose} disabled={props.busy}>

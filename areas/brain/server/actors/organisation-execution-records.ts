@@ -2,12 +2,12 @@ import {
   isNonNegativeInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
-import type { CaseExecutionEffectState } from "@purin-labs/control-api";
+} from "@kiji-kinetics/std";
+import type { CaseExecutionEffectState } from "@kiji-kinetics/control-api";
 import type {
   CaseExecutionEffectRecord,
   CaseExecutionEffectRecords,
-} from "@purin-labs/agent/case-execution/records";
+} from "@kiji-kinetics/agent/case-execution/records";
 
 type Row = Record<string, SqlStorageValue>;
 

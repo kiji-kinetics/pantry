@@ -1,11 +1,11 @@
 import type { WorkspaceCameraView } from "./simulator-state";
-import { ROBOTS } from "@purin-labs/bakery-model/bakery-robots";
-import { physicsOutcome } from "@purin-labs/production-simulation/recipes/bakery/physics-playback";
+import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
+import { physicsOutcome } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import React from "react";
 import {
   continuationPrefix,
   type NativeBakeryTask,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { PhysicsSceneHost } from "./spatial/physics-scene-host";
 import { PlaybackTimeContext } from "./simulator-playback";
 import { LiveText } from "../production-run/shared/live";
@@ -15,8 +15,8 @@ import {
   loadWorkcellReplay,
   seekActivePlayback,
   recordingReplayView,
-} from "@purin-labs/production-simulation/simulator/playback-state";
-import { workcellView } from "@purin-labs/production-simulation/simulator/workcell-view";
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
+import { workcellView } from "@kiji-kinetics/production-simulation/simulator/workcell-view";
 
 type Props = Readonly<{
   cameraView: WorkspaceCameraView;

@@ -1,8 +1,8 @@
-import { parseUserId } from "@purin-labs/control-api/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import type {
   SlackIdentityLinks,
   SlackLinkedMember,
-} from "@purin-labs/conversation/actors/action-mutation-execution";
+} from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 
 // The reads of the Slack identity links that the conversation module makes
 // (Refactor 17). The Worker registers them (`worker-ports.ts`). Each one is

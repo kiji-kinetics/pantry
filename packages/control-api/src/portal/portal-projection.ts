@@ -10,7 +10,7 @@ import type {
   OnboardingStepProjection,
   OnboardingWebhookHealth,
   OrganisationOnboardingLifecycle,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   ApprovalAuthenticationReport,
   CapabilityProfile,
@@ -21,14 +21,14 @@ import type {
   OrganisationInvitation,
   OrganisationMember,
 } from "./settings.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   exhaustiveList,
   isNonEmptyString,
   isRecord,
   isString,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { parseOrganisationEnvironment } from "./organisation-environment.ts";
 import type {
   IntegrationLifecycleKind,

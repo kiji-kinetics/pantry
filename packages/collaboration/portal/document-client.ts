@@ -4,8 +4,8 @@ import {
   type CollaborationParticipant,
   type CollaborationPointerPosition,
   type SyncClientMessage,
-} from "@purin-labs/collaboration";
-import { assertNever, backoffDelay } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import { assertNever, backoffDelay } from "@kiji-kinetics/std";
 import { SocketLiveness } from "./socket-liveness";
 
 /**

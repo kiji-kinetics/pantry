@@ -1,0 +1,526 @@
+/* The menu of a QR order page (order-menu.tsx). The ground, the section bar,
+   the drawer and the checkout are in patisserie.css. Most buyers scan the
+   code with a phone, so the phone comes first and a wide screen adds. */
+
+/* The masthead holds the shop's name, so the header keeps only the language
+   menu and lies over the masthead's end. */
+.storefront-order-menu .site-header {
+  position: absolute;
+  z-index: 7;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.storefront-order-menu .site-actions {
+  width: auto;
+  pointer-events: auto;
+}
+.storefront-order-menu .patisserie-shell {
+  padding-block-start: 0;
+}
+.order-menu {
+  display: grid;
+  gap: 0;
+}
+.order-menu-masthead {
+  justify-items: start;
+  gap: 0.35rem;
+  padding: 1.1rem clamp(1rem, 4vw, 3rem) 1rem;
+  text-align: start;
+}
+.storefront-shop .order-menu-masthead h1 {
+  max-width: none;
+  /* The language menu shares the first line. */
+  padding-inline-end: 7.5rem;
+  font-size: 1.75rem;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.order-menu-masthead .order-menu-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--pat-small);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.order-menu-status span {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 50%;
+  background: #2f6b46;
+}
+
+/* Section bar: plain links, the current one underlined. The bar at the
+   bottom of a phone holds the cart, so the bar has none there. */
+.order-menu .patisserie-sections a {
+  border: 0;
+  border-block-end: 2px solid transparent;
+  color: var(--pat-muted);
+  white-space: nowrap;
+}
+.order-menu .patisserie-sections a[aria-current] {
+  border-block-end-color: var(--pat-ink);
+  color: var(--pat-ink);
+  font-weight: 500;
+}
+.order-menu-count {
+  display: grid;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--pat-ground);
+  color: var(--pat-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Sections */
+.order-menu-section {
+  padding-block-start: 1.75rem;
+  scroll-margin-block-start: 2.75rem;
+}
+.order-menu-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.storefront-shop .order-menu-heading h2 {
+  margin: 0;
+  font-family: var(--pat-serif);
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+.order-menu-heading span {
+  flex: none;
+  color: var(--pat-muted);
+  font-size: var(--pat-small);
+}
+/* Japanese has no capitals, and its serif is another font. */
+.storefront-shop :lang(ja) .order-menu-heading h2 {
+  font-family: var(--pat-japanese);
+}
+
+/* A phone lists the items as rows: the words, then the photograph with the
+   Add control over its lower edge. */
+.order-menu-item {
+  display: grid;
+  grid-template-areas: "copy control" "price control";
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  gap: 0.4rem 1rem;
+  padding-block: 1.1rem;
+  border-block-end: 1px solid var(--pat-rule);
+  scroll-margin-block-start: 3.5rem;
+}
+.order-menu-copy {
+  display: grid;
+  grid-area: copy;
+  align-content: start;
+  gap: 0.3rem;
+}
+.storefront-shop .order-menu-copy h3 {
+  margin: 0;
+  font-family: var(--pat-serif);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.order-menu-copy > p {
+  margin: 0;
+  color: var(--pat-muted);
+  font-size: var(--pat-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.order-menu-price {
+  grid-area: price;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.order-menu-photo {
+  width: 7.75rem;
+  height: auto;
+  grid-area: control;
+  align-self: start;
+  border-radius: 6px;
+  aspect-ratio: 4 / 3;
+  background: var(--pat-band);
+  object-fit: cover;
+}
+.order-menu-control {
+  display: flex;
+  grid-area: control;
+  align-items: center;
+  align-self: start;
+  justify-content: flex-end;
+}
+.order-menu-photo ~ .order-menu-control {
+  /* Half of the control lies over the photograph. */
+  margin-block-start: calc(7.75rem * 3 / 4 - 1.375rem);
+}
+[data-sold-out] .order-menu-photo {
+  opacity: 0.5;
+}
+.order-menu-photo ~ .order-menu-control .patisserie-sold-out {
+  margin-block-start: 1.75rem;
+}
+
+/* Add and the quantity */
+.order-menu .quantity-add {
+  width: auto;
+  min-width: 0;
+  height: 2.75rem;
+  border: 1px solid var(--pat-ink);
+  background: var(--pat-ground);
+  color: var(--pat-ink);
+  font-size: var(--pat-small);
+  font-weight: 500;
+  padding-inline: 1.4rem;
+}
+@media (hover: hover) {
+  .order-menu .quantity-add:hover:not(:disabled) {
+    background: var(--pat-ink);
+    color: var(--pat-ground);
+  }
+}
+.storefront-shop .order-menu .quantity-stepper {
+  border: 0;
+  background: var(--pat-ink);
+  grid-template-columns: 2.75rem 1.75rem 2.75rem;
+}
+.storefront-shop .order-menu .quantity-stepper :is(button, output) {
+  color: var(--pat-ground);
+}
+.storefront-shop .order-menu .quantity-stepper button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 14%);
+}
+.storefront-shop .order-menu .quantity-stepper button:disabled {
+  opacity: 0.45;
+}
+.order-menu .modifier-group {
+  margin-block-start: 0.35rem;
+}
+.order-menu .modifier-control {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 6px;
+  background: var(--pat-band);
+  box-shadow: none;
+  font-size: var(--pat-small);
+}
+.order-menu .modifier-control:has(input:checked) {
+  box-shadow: 0 0 0 1px var(--pat-ink) inset;
+}
+
+/* A section with one item: a band at the full width. */
+.order-menu-feature .order-menu-heading span {
+  display: none;
+}
+.order-menu-feature .order-menu-item {
+  border-block-end: 0;
+}
+
+@media (max-width: 47rem) {
+  .order-menu .patisserie-sections-cart {
+    display: none;
+  }
+  .order-menu .patisserie-sections-links a {
+    flex: none;
+  }
+  .order-menu .patisserie-sections-links {
+    padding-inline: clamp(0rem, 4vw - 1rem, 0.5rem);
+  }
+  .order-menu-feature {
+    margin-block-start: 1.75rem;
+    margin-inline: calc(50% - 50vw);
+    padding: 1.5rem calc(50vw - 50%) 0.5rem;
+    background: var(--pat-band);
+  }
+  /* The bar lies over the end of the page. */
+  .storefront-order-menu:has(.mobile-checkout-bar) .site-footer {
+    padding-block-end: 6.5rem;
+  }
+  /* Over a photograph the control is round, and its plus replaces the word. */
+  .order-menu-photo ~ .order-menu-control .quantity-add {
+    position: relative;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-inline-end: 0.4rem;
+    padding: 0;
+    font-size: 0;
+  }
+  .order-menu-photo ~ .order-menu-control .quantity-add::before,
+  .order-menu-photo ~ .order-menu-control .quantity-add::after {
+    position: absolute;
+    width: 0.8rem;
+    height: 1.5px;
+    background: currentcolor;
+    content: "";
+  }
+  .order-menu-photo ~ .order-menu-control .quantity-add::after {
+    rotate: 90deg;
+  }
+  .order-menu-photo ~ .order-menu-control .quantity-stepper {
+    width: 7.75rem;
+    grid-template-columns: 2.75rem 1fr 2.75rem;
+  }
+}
+
+@media (min-width: 47.01rem) {
+  .order-menu-masthead {
+    justify-items: center;
+    gap: 0.9rem;
+    padding-block: 4rem 2.5rem;
+    text-align: center;
+  }
+  .storefront-shop .order-menu-masthead h1 {
+    padding-inline: 0;
+    font-size: 3.25rem;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  .order-menu .patisserie-sections {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    padding-inline: max(clamp(1.5rem, 3vw, 2.75rem), 50vw - 41rem + 2.75rem);
+  }
+  .order-menu .patisserie-sections-links {
+    display: flex;
+    min-width: 0;
+    gap: 2.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .order-menu .patisserie-sections a {
+    min-height: 3.75rem;
+    flex: none;
+  }
+  .order-menu .patisserie-sections-cart {
+    min-height: 2.75rem;
+    flex: none;
+    gap: 0.75rem;
+    padding-inline: 1.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--pat-ink);
+    color: var(--pat-ground);
+    font-size: var(--pat-small);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .order-menu .patisserie-sections-cart:has(.order-menu-count) {
+    padding-inline-start: 0.55rem;
+  }
+  .order-menu .patisserie-sections-cart:hover {
+    background: #000;
+    text-decoration: none;
+  }
+  .order-menu-section {
+    padding-block-start: 4.5rem;
+    scroll-margin-block-start: 1rem;
+  }
+  .order-menu-heading {
+    padding-block-end: 1rem;
+    border-block-end: 1px solid var(--pat-rule);
+  }
+  .storefront-shop .order-menu-heading h2 {
+    font-size: 2.25rem;
+  }
+  .order-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 3rem 2rem;
+    margin-block-start: 2rem;
+  }
+  .order-menu-item {
+    grid-template-areas: "copy copy" "price control";
+    grid-template-rows: 1fr auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0;
+    border: 0;
+    scroll-margin-block-start: 5rem;
+  }
+  .order-menu-grid-photos .order-menu-item {
+    grid-template-areas: "photo photo" "copy copy" "price control";
+    grid-template-rows: auto 1fr auto;
+  }
+  .order-menu-photo {
+    width: 100%;
+    grid-area: photo;
+  }
+  /* A grid of photographs stays even where one item has none yet. */
+  .order-menu-grid-photos
+    .order-menu-item:not(:has(.order-menu-photo))::before {
+    grid-area: photo;
+    border-radius: 6px;
+    aspect-ratio: 4 / 3;
+    background: var(--pat-band);
+    content: "";
+  }
+  .order-menu-copy {
+    align-self: start;
+  }
+  .storefront-shop .order-menu-copy h3 {
+    font-size: 1.45rem;
+  }
+  .order-menu-price {
+    font-size: 1rem;
+  }
+  .order-menu-photo ~ .order-menu-control,
+  .order-menu-photo ~ .order-menu-control .patisserie-sold-out {
+    margin-block-start: 0;
+  }
+  .order-menu-control {
+    min-height: 2.75rem;
+    align-self: center;
+  }
+
+  /* The band: the photograph beside the section's name and its item. */
+  .order-menu-feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-block-start: 4.5rem;
+    padding: 2.5rem;
+    border-radius: 8px;
+    background: var(--pat-band);
+    scroll-margin-block-start: 5rem;
+  }
+  .order-menu-feature:has(.order-menu-photo) {
+    grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: 3.5rem;
+  }
+  .order-menu-feature .order-menu-heading {
+    padding: 0;
+    border: 0;
+  }
+  .order-menu-feature:has(.order-menu-photo) .order-menu-heading {
+    grid-area: 2 / 2;
+  }
+  .order-menu-feature .order-menu-grid,
+  .order-menu-feature:has(.order-menu-photo) .order-menu-item {
+    display: contents;
+  }
+  .order-menu-feature .order-menu-item {
+    grid-template-columns: auto auto 1fr;
+    grid-template-areas: "copy copy copy" "price control .";
+    margin-block-start: 1rem;
+  }
+  .order-menu-feature .order-menu-photo {
+    grid-area: 1 / 1 / 5 / 2;
+    align-self: center;
+  }
+  .order-menu-feature:has(.order-menu-photo) .order-menu-copy {
+    grid-area: 3 / 2;
+    max-width: 28rem;
+    margin-block-start: 1rem;
+  }
+  .order-menu-feature .order-menu-copy > p {
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .order-menu-feature:has(.order-menu-photo) .order-menu-price,
+  .order-menu-feature:has(.order-menu-photo) .order-menu-control {
+    grid-area: 4 / 2;
+    align-self: start;
+    margin-block-start: 1.5rem;
+  }
+  .order-menu-feature:has(.order-menu-photo) .order-menu-price {
+    line-height: 2.75rem;
+  }
+  .order-menu-feature:has(.order-menu-photo) .order-menu-control {
+    justify-content: flex-start;
+    margin-inline-start: 5.5rem;
+  }
+}
+
+/* The skeleton of the menu */
+.order-menu.skeleton .skeleton-tab {
+  border: 0;
+  padding-inline: 1rem;
+}
+
+/* The drawer on an order page: a line is one row, the photograph, the name
+   over the price, and the quantity at the end. */
+.storefront-order-menu .basket-summary li {
+  display: grid;
+  grid-template-areas:
+    "photo name stepper"
+    "photo detail stepper"
+    "photo price stepper";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.85rem;
+}
+.storefront-order-menu .basket-summary li > :is(img, .basket-line-mark) {
+  grid-area: photo;
+}
+.storefront-order-menu .basket-summary li > img {
+  width: 4rem;
+  height: 3rem;
+  object-fit: cover;
+}
+.storefront-order-menu .basket-summary li > div {
+  display: contents;
+}
+.storefront-order-menu
+  .basket-summary
+  li
+  > div:not(.basket-line-meta)
+  > strong {
+  grid-area: name;
+  font-family: var(--pat-serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.storefront-order-menu .basket-summary li small {
+  grid-area: detail;
+}
+.storefront-order-menu .basket-line-meta strong {
+  grid-area: price;
+  color: var(--pat-muted);
+  font-size: var(--pat-small);
+  font-weight: 400;
+}
+.storefront-order-menu .basket-line-stepper {
+  margin: 0;
+  grid-area: stepper;
+}
+.storefront-order-menu .basket-line-stepper .quantity-stepper {
+  grid-template-columns: 2.75rem 1.25rem 2.75rem;
+}
+.storefront-order-menu .basket-line-stepper .quantity-stepper button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.storefront-order-menu .cafe-basket #pickup-summary-heading {
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0;
+  text-transform: none;
+}

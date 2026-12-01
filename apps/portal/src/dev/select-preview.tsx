@@ -1,5 +1,5 @@
 import React from "react";
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 
 const PASTRIES = [
   { value: "financier", label: "Brown butter financier · Tokyo boutique" },

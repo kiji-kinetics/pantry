@@ -1,12 +1,12 @@
 // The health check of a Shopify connection: the webhooks of the shop are
 // registered, and the shop answers with the stored credential.
-import type { ProviderManifestEvidence } from "@purin-labs/connections/data/provider-attempt";
-import type { ProviderObservationRequest } from "@purin-labs/area-integrations-contract/server/provider-adapter";
-import { providerIngressOrigin } from "@purin-labs/area-integrations/server/contract/provider-ingress";
+import type { ProviderManifestEvidence } from "@kiji-kinetics/connections/data/provider-attempt";
+import type { ProviderObservationRequest } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
+import { providerIngressOrigin } from "@kiji-kinetics/area-integrations/server/contract/provider-ingress";
 import {
   blockedEvidence,
   resolveStoredObservationBearer,
-} from "@purin-labs/area-integrations/server/contract/observation-evidence";
+} from "@kiji-kinetics/area-integrations/server/contract/observation-evidence";
 import { isShopifyAdminDomain } from "./auth";
 import { registerShopifyWebhooks } from "./connector/webhook-registration";
 

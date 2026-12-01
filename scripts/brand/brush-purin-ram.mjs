@@ -1,7 +1,7 @@
 // node scripts/brand/brush-purin-ram.mjs JOB.json OUT.json BRUSH.ts
 //
 // Paints the centre lines of the Purin ram with the bristle brush of the company site
-// (apps/seams-site/src/components/h2/ink/brush.ts in purin-labs/purin-monorepo), so the
+// (apps/seams-site/src/components/h2/ink/brush.ts in kiji-kinetics/kiji-monorepo), so the
 // brushed ram has the same hand as the front page drawings. Each item starts the brush
 // noise from the same fixed seed, so a run always paints the same marks. The output is
 // the bristle marks as line segments; trace-purin-ram.py draws them and traces them.

@@ -1,11 +1,11 @@
-import { textLimit } from "@purin-labs/contract-schema";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import type { RecipeSaveRequest } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import type { RecipeDraft } from "@purin-labs/area-kitchen-contract/server/recipe-draft";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { defineKitchenTool } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { RecipeSaveRequest } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import type { RecipeDraft } from "@kiji-kinetics/area-kitchen-contract/server/recipe-draft";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 
 type RecipeQuantity = RecipeDraft["inputs"][number]["quantity"];
 

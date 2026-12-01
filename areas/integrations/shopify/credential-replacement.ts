@@ -3,8 +3,8 @@
 import type {
   BegunCredentialRotation,
   CredentialRotationFailureCode,
-} from "@purin-labs/area-integrations-contract/server/credential-lifecycle";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+} from "@kiji-kinetics/area-integrations-contract/server/credential-lifecycle";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { discoverShopifyIdentity } from "./provider-adapter";
 
 export async function validateShopifyReplacementCredential(

@@ -1,12 +1,12 @@
-import { createPortalChatStreamResponse } from "@purin-labs/surface-portal/server/chat/portal-stream";
-import type { AdmittedConversationExecution } from "@purin-labs/surface-portal/server/chat/application";
+import { createPortalChatStreamResponse } from "@kiji-kinetics/surface-portal/server/chat/portal-stream";
+import type { AdmittedConversationExecution } from "@kiji-kinetics/surface-portal/server/chat/application";
 import {
   saveConversation,
   reconcileRevokedConversationRun,
-} from "@purin-labs/conversation/chat/store";
-import type { Conversation } from "@purin-labs/conversation/chat/conversation";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/conversation/chat/store";
+import type { Conversation } from "@kiji-kinetics/conversation/chat/conversation";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 declare const identity: ConversationScope;
 declare const placement: OrganisationExecutionScope;

@@ -20,7 +20,7 @@ use the same HTTPS origin for both values.
 | Environment                     | Public and callback origin                |
 | ------------------------------- | ----------------------------------------- |
 | Staging target                  | `https://staging.console.seams.sh`        |
-| Current production              | `https://pantry.purin.io` |
+| Current production              | `https://pantry.kiji.sh` |
 | Production custom-domain target | `https://console.seams.sh`                |
 
 Use an origin only after its DNS, TLS certificate, Worker route, and Portal are
@@ -31,10 +31,10 @@ For each active origin, the provider URLs are:
 
 | Provider                    | Staging                                                                       | Current production                                                                   |
 | --------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Dropbox OAuth callback      | `https://staging.console.seams.sh/v1/control/providers/dropbox/callback`      | `https://pantry.purin.io/v1/control/providers/dropbox/callback`      |
-| Dropbox webhook             | `https://staging.console.seams.sh/hook/dropbox`                               | `https://pantry.purin.io/hook/dropbox`                               |
-| Google Drive OAuth callback | `https://staging.console.seams.sh/v1/control/providers/google_drive/callback` | `https://pantry.purin.io/v1/control/providers/google_drive/callback` |
-| Google JavaScript origin    | `https://staging.console.seams.sh`                                            | `https://pantry.purin.io`                                            |
+| Dropbox OAuth callback      | `https://staging.console.seams.sh/v1/control/providers/dropbox/callback`      | `https://pantry.kiji.sh/v1/control/providers/dropbox/callback`      |
+| Dropbox webhook             | `https://staging.console.seams.sh/hook/dropbox`                               | `https://pantry.kiji.sh/hook/dropbox`                               |
+| Google Drive OAuth callback | `https://staging.console.seams.sh/v1/control/providers/google_drive/callback` | `https://pantry.kiji.sh/v1/control/providers/google_drive/callback` |
+| Google JavaScript origin    | `https://staging.console.seams.sh`                                            | `https://pantry.kiji.sh`                                            |
 
 See [Provider callback origins](../runbooks/provider-callback-origins.md) before
 adding an environment or changing a hostname.
@@ -210,8 +210,8 @@ application's secret.
    For current production:
 
    ```text
-   https://pantry.purin.io
-   https://pantry.purin.io/*
+   https://pantry.kiji.sh
+   https://pantry.kiji.sh/*
    ```
 
 5. Set **API restrictions** to **Restrict key** and allow the **Google Picker
@@ -254,15 +254,15 @@ Enter secrets interactively so they do not appear in shell history.
 Current production, which is Wrangler's default environment:
 
 ```bash
-pnpm --filter @purin-labs/platform exec wrangler secret put DROPBOX_OAUTH_CLIENT_SECRET
-pnpm --filter @purin-labs/platform exec wrangler secret put GDRIVE_OAUTH_CLIENT_SECRET
+pnpm --filter @kiji-kinetics/platform exec wrangler secret put DROPBOX_OAUTH_CLIENT_SECRET
+pnpm --filter @kiji-kinetics/platform exec wrangler secret put GDRIVE_OAUTH_CLIENT_SECRET
 ```
 
 Staging, after `env.staging` and its isolated resources exist:
 
 ```bash
-pnpm --filter @purin-labs/platform exec wrangler secret put DROPBOX_OAUTH_CLIENT_SECRET --env staging
-pnpm --filter @purin-labs/platform exec wrangler secret put GDRIVE_OAUTH_CLIENT_SECRET --env staging
+pnpm --filter @kiji-kinetics/platform exec wrangler secret put DROPBOX_OAUTH_CLIENT_SECRET --env staging
+pnpm --filter @kiji-kinetics/platform exec wrangler secret put GDRIVE_OAUTH_CLIENT_SECRET --env staging
 ```
 
 Once an integration is intentionally enabled in an environment, include its
@@ -272,8 +272,8 @@ closed if the secret is absent.
 List configured secret names without reading their values:
 
 ```bash
-pnpm --filter @purin-labs/platform exec wrangler secret list
-pnpm --filter @purin-labs/platform exec wrangler secret list --env staging
+pnpm --filter @kiji-kinetics/platform exec wrangler secret list
+pnpm --filter @kiji-kinetics/platform exec wrangler secret list --env staging
 ```
 
 ## Deployment preflight
@@ -286,14 +286,14 @@ pnpm --filter @purin-labs/platform exec wrangler secret list --env staging
 3. Run the migration and integration checks:
 
    ```bash
-   pnpm --filter @purin-labs/platform test:migrations
-   pnpm --filter @purin-labs/platform d1:schema:remote:check
-   pnpm --filter @purin-labs/platform exec vitest run \
+   pnpm --filter @kiji-kinetics/platform test:migrations
+   pnpm --filter @kiji-kinetics/platform d1:schema:remote:check
+   pnpm --filter @kiji-kinetics/platform exec vitest run \
      tests/dropbox-provider-adapter.test.ts \
      tests/dropbox-file-context-webhook.test.ts \
      tests/google-drive-provider-adapter.test.ts \
      tests/provider-callback-authority.test.ts
-   pnpm --filter @purin-labs/platform check:types
+   pnpm --filter @kiji-kinetics/platform check:types
    pnpm portal:build
    ```
 

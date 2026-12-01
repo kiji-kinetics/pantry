@@ -1,11 +1,11 @@
-import type { CaseAssignmentLifecycle, CaseLifecycle } from "@purin-labs/contracts";
+import type { CaseAssignmentLifecycle, CaseLifecycle } from "@kiji-kinetics/contracts";
 import type {
   MailWorkAssignment,
   MailWorkCaseState,
   MailWorkReply,
   MailWorkReplyState,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 import type { CaseGmailReplyProposal } from "../actors/case-inbox/email-proposals";
 import type { EmailReplyProposalLifecycle } from "../data/email-mailbox";
 

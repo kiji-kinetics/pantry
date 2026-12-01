@@ -1,19 +1,19 @@
 import {
   parseSessionTurnExecution,
   type SessionTurnExecution,
-} from "@purin-labs/conversation/chat/turn-access";
-import type { ConnectorIdentity } from "@purin-labs/contracts";
+} from "@kiji-kinetics/conversation/chat/turn-access";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
 import {
   parseIntegrationAccountId,
   parseRequestId,
   type IntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
+} from "@kiji-kinetics/kernel/ids";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import { parseEmailProposalTarget } from "../../data/email-operational";
 import {
   CAPABILITY_KEYS,
   capabilityDefinitionById,
-} from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { EmailIngressLimits } from "../connector-email";
 import type { GmailMessageContent } from "../../mail/gmail-adapter";
 import {
@@ -46,7 +46,7 @@ import {
   emailRevocationFieldsSchema,
   textFieldSchema,
   whatsappIdentityRequestSchema,
-} from "@purin-labs/contracts/connector-rpc";
+} from "@kiji-kinetics/contracts/connector-rpc";
 import type {
   ConnectorEmailIdentityRequest,
   EmailMailboxRevocationRequest,

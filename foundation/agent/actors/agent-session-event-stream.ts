@@ -1,7 +1,7 @@
-import type { AgentEventEnvelope } from "@purin-labs/contracts";
+import type { AgentEventEnvelope } from "@kiji-kinetics/contracts";
 
-import type { RequestId, OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { RequestId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   advanceSessionTurnStream,
   parseAgentEventEnvelope,

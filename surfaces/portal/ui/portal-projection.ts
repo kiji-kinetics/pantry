@@ -1,8 +1,8 @@
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import type { CapabilityProfile, ControlRole, IntegrationAccount, ReadinessAssessment, SetupSelection } from "@purin-labs/control-api/portal/settings";
-import type { SetupFormDefaults } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { Membership, OrganisationWorkspace, ReadinessBlocker } from "@purin-labs/control-api/portal/portal-types";
-import { isPortalHandle } from "@purin-labs/control-api/portal/portal-projection";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import type { CapabilityProfile, ControlRole, IntegrationAccount, ReadinessAssessment, SetupSelection } from "@kiji-kinetics/control-api/portal/settings";
+import type { SetupFormDefaults } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { Membership, OrganisationWorkspace, ReadinessBlocker } from "@kiji-kinetics/control-api/portal/portal-types";
+import { isPortalHandle } from "@kiji-kinetics/control-api/portal/portal-projection";
 
 const LAST_USED_WORKSPACE_STORAGE_PREFIX = "pantry.portal.last-used-workspace:";
 

@@ -1,4 +1,4 @@
-import { isNonNegativeInteger, isRecord, isString } from "@purin-labs/std";
+import { isNonNegativeInteger, isRecord, isString } from "@kiji-kinetics/std";
 
 type CredentialGenerationLifecycle =
   "staged" | "active" | "superseded" | "revoked" | "failed";

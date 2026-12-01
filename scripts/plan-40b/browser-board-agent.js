@@ -39,7 +39,7 @@ async (page) => {
   const STOP = "Add a long welcome note under the board heading.";
   const STOP_TEXT = "Welcome to our café.";
   const AGAIN = "Ask again: I allowed it.";
-  const ASKED = "Purin Pantry asked you for approval in this chat. Ask me again after you allow it.";
+  const ASKED = "Kiji Pantry asked you for approval in this chat. Ask me again after you allow it.";
   const DONE = "I changed the board.";
   const NOTE = "Oat milk is free today";
   const NOTE_AFTER = "Oat milk is free until 11:00";
@@ -275,7 +275,7 @@ async (page) => {
     await page.goto(url);
     const start = page.getByRole("form", { name: "Design a menu" });
     await start.waitFor({ timeout: 60_000 });
-    await start.locator(`input[value="canvas_landscape:espresso_bar"]`).check();
+    await start.locator(`input[value="canvas_landscape:poster"]`).check();
     await start.getByLabel("Name", { exact: true }).fill("Spring board");
     await start.getByRole("button", { name: "Create menu", exact: true }).click();
     await page.locator(".menu-canvas-hit").first().waitFor({ timeout: 30_000 });

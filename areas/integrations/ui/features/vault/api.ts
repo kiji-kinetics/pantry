@@ -10,22 +10,22 @@ import {
   type VaultItemResult,
   type VaultStoreCommand,
   type VaultStoreResult,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   ControlApiError,
   controlMutation,
   controlRead,
   controlSecretMutation,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   inferencePath,
   vaultEventsPath,
   vaultItemsPath,
   vaultStorePath,
-} from "@purin-labs/control/portal/control-paths";
-import { parseCredentialInventoryResponse } from "@purin-labs/control-api/portal/credential-inventory";
+} from "@kiji-kinetics/control/portal/control-paths";
+import { parseCredentialInventoryResponse } from "@kiji-kinetics/control-api/portal/credential-inventory";
 import {
   keysOfInferenceSelection,
   keysOfInventory,

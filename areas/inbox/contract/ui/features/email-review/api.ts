@@ -1,16 +1,16 @@
-import type { EmailOperationalPreviewResult, EmailReplyPreviewResult } from "@purin-labs/control-api/portal/agent-mailbox";
-import type { MailReplyEdit } from "@purin-labs/control-api";
+import type { EmailOperationalPreviewResult, EmailReplyPreviewResult } from "@kiji-kinetics/control-api/portal/agent-mailbox";
+import type { MailReplyEdit } from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
   controlRead,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control/portal/control-client";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseEmailOperationalPreviewResponse,
   parseEmailReplyPreviewResponse,
-} from "@purin-labs/control-api/portal/email-review";
+} from "@kiji-kinetics/control-api/portal/email-review";
 
 export type EmailReviewActions = Readonly<{
   loadEmailReply: (proposalId: string) => Promise<EmailReplyPreviewResult>;

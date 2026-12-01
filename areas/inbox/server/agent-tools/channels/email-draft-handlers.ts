@@ -1,32 +1,35 @@
-import { resolveCollaborationAgent } from "@purin-labs/collaboration/worker/collaboration-agent";
-import { sessionTurnExecution } from "@purin-labs/conversation/chat/turn-access";
+import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import type {
   EmailDraftEditRequest,
   EmailDraftRead,
 } from "../../actors/email-draft";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { InboxOrganisationActor } from "../../actors/organisation/organisation-inbox-rpc";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
-import { readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding } from "@purin-labs/agent/actors/agent-session-information-flow";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
+import { readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   listOrganisationMembers,
   type OrganisationMember,
-} from "@purin-labs/tenancy/data/control-plane";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   type DraftThreadLink,
   collaborationEditDeadline,
   storedAccessEnded,
   type StoredAccessEnded,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
 export async function readEmailDraftForEmbeddedHarness(
   context: SessionToolContext,

@@ -1,21 +1,21 @@
-import { SLACK_APP_NAME } from "@purin-labs/control-api";
-import { Select } from "@purin-labs/ui/select";
+import { SLACK_APP_NAME } from "@kiji-kinetics/control-api";
+import { Select } from "@kiji-kinetics/ui/select";
 import type {
   FirstOperationalTask,
   OnboardingActivation,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import { Link } from "react-router";
 import {
   Combobox,
   type ComboboxOption,
-} from "@purin-labs/ui/combobox";
-import { workspacePagePath } from "@purin-labs/ui/route";
-import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
+} from "@kiji-kinetics/ui/combobox";
+import { workspacePagePath } from "@kiji-kinetics/ui/route";
+import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import { ProviderConnectAction } from "../../provider-onboarding";
-import { formatLifecycle } from "@purin-labs/ui/formatting";
-import { assertNever } from "@purin-labs/std";
+import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   mutationBlocked,
   providerConnectionBusy,
@@ -26,8 +26,8 @@ import {
   setupFieldHasError,
   setupFormHasError,
 } from "./settings-support";
-import type { IntegrationAccount, ProviderResource, SlackRoutingConnection } from "@purin-labs/control-api/portal/settings";
-import type { IntegrationsPageActions, IntegrationsPageProps, SettingsMutationFeedback, SetupFeedback, SetupFormDefaults, SlackWorkspaceCatalog } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import type { IntegrationAccount, ProviderResource, SlackRoutingConnection } from "@kiji-kinetics/control-api/portal/settings";
+import type { IntegrationsPageActions, IntegrationsPageProps, SettingsMutationFeedback, SetupFeedback, SetupFormDefaults, SlackWorkspaceCatalog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 /**
  * When Slack connects while this panel shows, the Connect button that had

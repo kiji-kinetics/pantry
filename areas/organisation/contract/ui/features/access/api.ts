@@ -1,10 +1,10 @@
-import { parseCaseScreenObservationsResponse } from "@purin-labs/control-api";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+import { parseCaseScreenObservationsResponse } from "@kiji-kinetics/control-api";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   parseAiBudgetView,
   type AiBudgetLimits,
   type AiBudgetView,
-} from "@purin-labs/control-api/portal/ai-budget";
+} from "@kiji-kinetics/control-api/portal/ai-budget";
 import type {
   AccessControlView,
   AccessExplainResult,
@@ -12,19 +12,19 @@ import type {
   AccessResult,
   AccessOptionsPage,
   AccessRouteTransport,
-} from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/control-api/portal/access-models";
 import {
   parseAccessControlResponse,
   parseAccessExplanationResponse,
   parseAccessOptionsResponse,
-} from "@purin-labs/control-api/portal/access-boundary";
-import { parseDropboxResourcePage, parseGoogleDrivePickerConfig } from "@purin-labs/control-api/portal/file-resources";
-import type { GoogleDrivePickedFile, GoogleDrivePickerConfig } from "@purin-labs/control-api/portal/access-models";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api/portal/access-boundary";
+import { parseDropboxResourcePage, parseGoogleDrivePickerConfig } from "@kiji-kinetics/control-api/portal/file-resources";
+import type { GoogleDrivePickedFile, GoogleDrivePickerConfig } from "@kiji-kinetics/control-api/portal/access-models";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   parseCaseContextCollectionMetadataResponse,
   type CaseContextCollectionReviewCommand,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 type ControlRead = (path: string) => Promise<unknown>;
 type ControlMutation = (

@@ -1,5 +1,9 @@
-import type { Variant } from "@purin-labs/type-utils";
-import { canonicalJson, sha256HexSync, utf8ByteLength } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import {
+  canonicalJson,
+  sha256HexSync,
+  utf8ByteLength,
+} from "@kiji-kinetics/std";
 import { slotAfter } from "../engine-carriers.ts";
 import {
   acceptRest,

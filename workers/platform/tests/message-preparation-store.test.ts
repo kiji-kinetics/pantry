@@ -7,7 +7,7 @@ import type {
   MessageAttachmentPreparationReceipt,
   MessageAttachmentPreparationState,
   OrganisationAttachmentObjectKey,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -16,13 +16,13 @@ import {
   createMessagePreparationSchema,
   listMessagePreparationObjectKeys,
   readMessagePreparation,
-} from "@purin-labs/agent/actors/message-preparation-store";
+} from "@kiji-kinetics/agent/actors/message-preparation-store";
 import {
   emptySqliteFixture,
   sqlStorage,
   TestSqlStorage,
 } from "./sqlite-storage";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const ORGANISATION = "organisation_preparation";
 const SESSION = "session_preparation";

@@ -1,6 +1,29 @@
-/* Today: the blocks of the day in one column. Each block is a work list. */
+/* Today: what needs the person, then one card for each part of the business. */
 .today {
   display: grid;
   gap: 28px;
-  max-width: 720px;
+  max-width: 984px;
+}
+
+/* The day and the count of the work, one quiet line above the list. */
+.today-brief {
+  margin: -12px 0 -8px;
+  color: var(--ink-2);
+}
+
+/* Two cards beside each other; a wide card takes the row. */
+.today-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.today-board > [data-wide="true"] {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .today-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

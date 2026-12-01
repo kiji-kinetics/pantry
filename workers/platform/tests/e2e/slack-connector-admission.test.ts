@@ -3,14 +3,14 @@ import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, vi, type TestContext } from "vitest";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
 import {
   listPlacementActorRegistryEntries,
   type ActorRegistryEntry,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
-import { resumeActorRelocation } from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { actorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { resumeActorRelocation } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { network } from "./network";
 import { freezePlacement, type PlacementRace } from "./placement-race-support";
 import {

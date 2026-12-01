@@ -1,17 +1,17 @@
-import { CommerceAdminClient } from "@purin-labs/commerce-client";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   createAccessGrant,
   readAccessGrant,
   type CreateAccessGrantInput,
-} from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/authority/data/access-grants";
 import {
   readOrganisationCapabilityPolicies,
   writeOrganisationCapabilityPolicy,
-} from "@purin-labs/authority/data/capability-policy";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/authority/data/capability-policy";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 export async function seedMerchantFixture(
   env: Env,

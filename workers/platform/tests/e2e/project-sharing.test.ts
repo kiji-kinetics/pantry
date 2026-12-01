@@ -6,18 +6,18 @@ import {
   publishGlobalOrganisation,
   rootPlacement,
 } from "./organisation-database";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
-import { newConversationId } from "@purin-labs/control-api";
-import { parseSessionId } from "@purin-labs/kernel/ids";
-import type { Conversation } from "@purin-labs/conversation/chat/conversation";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
+import { newConversationId } from "@kiji-kinetics/control-api";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
+import type { Conversation } from "@kiji-kinetics/conversation/chat/conversation";
 import {
   readConversation,
   saveConversation,
-} from "@purin-labs/conversation/chat/store";
-import { readProjectDirectory } from "@purin-labs/conversation/chat/projects";
-import { conversationCaseIdentity } from "@purin-labs/conversation/chat/conversation-access";
-import { prepareProjectSnapshot } from "@purin-labs/conversation/projects/context";
-import { storedProjectPlacement } from "@purin-labs/conversation/chat/project-context-binding";
+} from "@kiji-kinetics/conversation/chat/store";
+import { readProjectDirectory } from "@kiji-kinetics/conversation/chat/projects";
+import { conversationCaseIdentity } from "@kiji-kinetics/conversation/chat/conversation-access";
+import { prepareProjectSnapshot } from "@kiji-kinetics/conversation/projects/context";
+import { storedProjectPlacement } from "@kiji-kinetics/conversation/chat/project-context-binding";
 import {
   insertDefaultProject,
   requireDefaultProjectId,
@@ -25,15 +25,18 @@ import {
 import {
   bindConversationTurnAccess,
   authorizeChatTurnAccess,
-} from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/conversation/chat/turn-access";
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { newProjectId, type UserId } from "@purin-labs/control-api";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
+import { newProjectId, type UserId } from "@kiji-kinetics/control-api";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { platformConversation } from "./chat-journey-support";
 import { commerceClient } from "./commerce-support";
 import { type OrganisationClient } from "./organisation-fixture";
-import { newOrganisationId, type OrganisationId } from "@purin-labs/kernel/ids";
+import {
+  newOrganisationId,
+  type OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
 
 it(
   "shares project context with explicit roles, protects the last owner, and revokes live member access",

@@ -1,19 +1,19 @@
-import type { CommerceSystemKind } from "@purin-labs/contracts";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   resolveOrganisationCommerceSystemAuthority,
   type CommerceSystemRevision,
-} from "@purin-labs/connections/data/organisation-commerce-system";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
-import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 declare const capabilityActivationIdBrand: unique symbol;
 declare const capabilityContractRevisionBrand: unique symbol;

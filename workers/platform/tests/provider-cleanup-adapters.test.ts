@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { airtableCleanupAdapter } from "@purin-labs/area-integrations/server/provider-adapters/airtable";
-import { gmailCleanupAdapter } from "@purin-labs/area-integrations/server/provider-adapters/gmail";
-import { notionCleanupAdapter } from "@purin-labs/area-integrations/server/provider-adapters/notion";
-import { shopifyCleanupAdapter } from "@purin-labs/area-integrations/shopify/provider-adapter";
-import { slackCleanupAdapter } from "@purin-labs/area-integrations/server/provider-adapters/slack";
-import { stripeCleanupAdapter } from "@purin-labs/area-integrations/server/provider-adapters/stripe";
-import { whatsappCleanupAdapter } from "@purin-labs/area-integrations/server/provider-adapters/whatsapp";
-import type { ProviderCleanupCredentials } from "@purin-labs/area-integrations-contract/server/provider-adapter";
+import { airtableCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/airtable";
+import { gmailCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/gmail";
+import { notionCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/notion";
+import { shopifyCleanupAdapter } from "@kiji-kinetics/area-integrations/shopify/provider-adapter";
+import { slackCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/slack";
+import { stripeCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/stripe";
+import { whatsappCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/whatsapp";
+import type { ProviderCleanupCredentials } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import { requireIntegrationAccountId, requireOrganisationId } from "./test-ids";
 
 const ORGANISATION_ID = requireOrganisationId("organisation_cleanup_adapters");

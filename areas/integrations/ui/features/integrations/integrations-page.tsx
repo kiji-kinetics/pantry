@@ -1,43 +1,35 @@
 import {
   useClaudeConnection,
-  type ClaudeConnectionState,
 } from "./claude-connection";
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import {
   useTypeSafeConnection,
   type TypeSafeConnectionState,
 } from "./typesafe-connection";
-import {
-  useLocation,
-  useNavigate,
-  type NavigateFunction,
-} from "react-router";
+import { useLocation, useNavigate, type NavigateFunction } from "react-router";
 import {
   PageSkeleton,
   ProviderTile,
   RecoverableError,
   type ProviderTileName,
   type StatusChipStatus,
-} from "@purin-labs/ui/page-components";
-import { workspacePagePath } from "@purin-labs/ui/route";
-import { isPrimaryNavigationClick } from "@purin-labs/ui/page-address";
+} from "@kiji-kinetics/ui/page-components";
+import { workspacePagePath } from "@kiji-kinetics/ui/route";
+import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
 import {
   providerLabel,
   providerSearchAliases,
   providerTile,
-} from "@purin-labs/area-integrations-contract/ui/integration-catalogue";
+} from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import {
   announceSupportDiagnostics,
   ownSupportDiagnostics,
 } from "../../pages/integration-support-toast";
-import type {
-  ConnectedAppItem,
-  IntegrationCatalogItem,
-} from "./overview";
-import type { IntegrationRouteId } from "@purin-labs/area-integrations-contract/ui/features/integrations/route-id";
+import type { ConnectedAppItem, IntegrationCatalogItem } from "./overview";
+import type { IntegrationRouteId } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/route-id";
 import { CustomConnectorsWorkspace } from "./custom-connectors";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   useOnePasswordStatus,
   type OnePasswordStatus,
@@ -46,15 +38,19 @@ import {
   compareIntegrationAccountUrgency,
   connectionNeedsAttention,
 } from "./accounts";
-import {
-  ActivationBand,
-  setupLiveState,
-} from "./activation";
+import { ActivationBand, setupLiveState } from "./activation";
 import { autoSyncCommerce } from "./commerce-system";
 import { buildIntegrationEntries } from "./entries";
 import { isSlackAccount } from "./settings-support";
-import type { IntegrationAccount, IntegrationAccountLifecycle, OrganisationCodexConnection, OrganisationInferenceSelection, ReadinessAssessment } from "@purin-labs/control-api/portal/settings";
-import type { IntegrationsPageProps, SelectedIntegrationDetailContent } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import type {
+  IntegrationAccount,
+  IntegrationAccountLifecycle,
+  ReadinessAssessment,
+} from "@kiji-kinetics/control-api/portal/settings";
+import type {
+  IntegrationsPageProps,
+  SelectedIntegrationDetailContent,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import {
   announceConnectionAttention,
   connectionAttentionMessage,
@@ -67,6 +63,8 @@ export type IntegrationEntry = {
   /** The shop works without it; the catalog says so in the place of the state. */
   readonly optional?: true;
   readonly tile: ProviderTileName;
+  /** The panel names its providers itself: its sheet has no mark above it. */
+  readonly panelShowsMarks?: true;
   readonly accounts: readonly IntegrationAccount[];
   readonly connected: boolean;
   readonly status?: IntegrationRailStatus;
@@ -228,7 +226,7 @@ export function IntegrationsPage(
             kind: "directory",
             title: active?.label ?? null,
             tile:
-              active === null ? null : (
+              active === null || active.panelShowsMarks === true ? null : (
                 <ProviderTile provider={active.tile} label={active.label} />
               ),
             description: active?.description ?? null,
@@ -469,9 +467,7 @@ function renderSelectedIntegrationDetail(
           message={content.problem}
           action={
             retry === undefined ? null : (
-              <Button onClick={retry}>
-                Try again
-              </Button>
+              <Button onClick={retry}>Try again</Button>
             )
           }
         />
@@ -585,6 +581,8 @@ function integrationSearchAliases(integrationId: string): readonly string[] {
   if (integrationId === "commerce") {
     return ["commerce", "products", "inventory", "orders"];
   }
+  if (integrationId === "komoju")
+    return ["payments", "konbini", "bank transfer", "paypay", "japan"];
   return providerSearchAliases(integrationId);
 }
 
@@ -782,50 +780,4 @@ function integrationStatus(
     return { kind: "attention", label: "Needs attention" };
   if (connected) return { kind: "connected", label: "Connected" };
   return { kind: "idle", label: "Not connected" };
-}
-
-function codexIntegrationStatus(
-  connection: OrganisationCodexConnection,
-): IntegrationRailStatus {
-  switch (connection.kind) {
-    case "disconnected":
-      return { kind: "idle", label: "Not connected" };
-    case "authorizing":
-      return { kind: "attention", label: "Finish sign-in" };
-    case "connected":
-      return { kind: "connected", label: "Connected" };
-    case "action_required":
-      return { kind: "attention", label: "Needs attention" };
-    default:
-      return assertNever(connection, "Unexpected settings state");
-  }
-}
-
-export function inferenceIntegrationStatus(
-  selection: OrganisationInferenceSelection,
-  connection: OrganisationCodexConnection,
-  claudeState: ClaudeConnectionState,
-): IntegrationRailStatus {
-  switch (selection.kind) {
-    case "claude_oauth":
-      if (claudeState.kind === "loading")
-        return { kind: "attention", label: "Check Claude connection" };
-      if (claudeState.kind === "failed")
-        return { kind: "attention", label: "Connection unavailable" };
-      return claudeState.view.connection.kind === "connected"
-        ? { kind: "connected", label: "Claude connected" }
-        : { kind: "attention", label: "Claude sign-in required" };
-    case "codex_subscription":
-      return codexIntegrationStatus(connection);
-    case "pantry_platform":
-      return { kind: "connected", label: "Provided by Purin" };
-    case "organisation_openai_api_key":
-      return { kind: "connected", label: "OpenAI key" };
-    case "organisation_anthropic_api_key":
-      return { kind: "connected", label: "Anthropic key" };
-    case "organisation_google_api_key":
-      return { kind: "connected", label: "Gemini key" };
-    default:
-      return assertNever(selection, "Unexpected settings state");
-  }
 }

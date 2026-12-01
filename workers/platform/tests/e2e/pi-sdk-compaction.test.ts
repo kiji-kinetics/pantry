@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   RecordingBoundary,
   sdkInput,
@@ -15,7 +15,7 @@ import {
   openRouterToolCall,
   openRouterStream,
 } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const LARGE_ACCEPTED_RESPONSE = "Accepted batch evidence. ".repeat(5_000);
 

@@ -4,7 +4,7 @@ import {
   type PublishMenuCommand,
   type CommerceCommandInput,
   type CommerceMerchantSnapshotV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { configurePhase4Shipping } from "./configure-plan22-phase4-shipping.ts";
 import {

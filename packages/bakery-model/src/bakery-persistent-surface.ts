@@ -3,8 +3,8 @@ import {
   isNonNegativeInteger,
   isRecord,
   isSha256Hex,
-} from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { identifier } from "./bakery-surface-text.ts";
 
 /** Every command names one live continuation and its reviewed control state. */

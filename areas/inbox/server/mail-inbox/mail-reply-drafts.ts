@@ -1,18 +1,18 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseMailReplyEdit } from "@purin-labs/control-api";
-import type { Result } from "@purin-labs/kernel/result";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseMailReplyEdit } from "@kiji-kinetics/control-api";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { EmailReplyProposalProjection } from "../data/email-mailbox";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { InboxOrganisationActor } from "../actors/organisation/organisation-inbox-rpc";
 import type { AgentMailboxConnectorHandle } from "./agent-mailbox-connector";
 import { emailApprovalChallenge } from "./email-approval-challenge";
 import { recordEmailReplyRevision } from "./email-reply-lifecycle";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** Plan 40D: the Organisation Actor that holds a reply's shared draft. */
 export async function mailReplyDraftActor(

@@ -2,7 +2,6 @@ import {
   MAX_CASE_EXECUTION_CASES,
   MAX_CASE_EXECUTION_PAGE,
   MAX_CASE_TIMELINE_SPANS,
-  type CaseExecutionCaseRef,
   type CaseExecutionNode,
   type CaseTimelineCase,
   type CaseTimelineDay,
@@ -10,26 +9,22 @@ import {
   type OpenCaseExecutionNode,
   type ScheduleRun,
   type ScheduleRunsDay,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { assertNever, parseJsonOrNull } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 
-import type { AuthorizedConversationScope as ConversationScope } from "@purin-labs/tenancy/organisation-access/access";
-import { listVisibleChatTitles } from "@purin-labs/conversation/chat/store";
-import type { Env } from "@purin-labs/kernel/env";
-import {
-  resolveMemoryViewer,
-  viewerMayRead,
-  type MemoryViewer,
-} from "../memory/access";
-import { FlowBinding } from "@purin-labs/authority/policy/information-flow/index";
-import type { Result } from "@purin-labs/kernel/result";
+import type { AuthorizedConversationScope as ConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveMemoryViewer, type MemoryViewer } from "../memory/access";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   listCaseExecutionCases,
   readCaseExecutionPage,
   type CaseExecutionReadError,
+  type ListedCase,
 } from "./access";
-import type { Variant } from "@purin-labs/type-utils";
+import { readCaseNames, type CaseName } from "./case-names";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The Cases one timeline read summarises. Each costs a projection read. */
 const MAX_TIMELINE_CASES = 30;
@@ -44,9 +39,6 @@ type OpenNode<Kind extends OpenCaseExecutionNode["kind"]> = Variant<
   OpenCaseExecutionNode,
   Kind
 >;
-
-/** What a Case is called for one reader, and the Case that proposed it. */
-type CaseName = Readonly<{ title: string | null; sideCaseOf: string | null }>;
 
 /**
  * The Cases filed in a window, each as one timeline event. The set is the
@@ -189,7 +181,7 @@ async function summariseCases(
   env: Env,
   scope: ConversationScope,
   viewer: MemoryViewer,
-  refs: readonly CaseExecutionCaseRef[],
+  refs: readonly ListedCase[],
   known: ReadonlySet<string>,
 ): Promise<ReadonlyMap<string, CaseTimelineCase> | "unavailable"> {
   const names = await readCaseNames(
@@ -219,72 +211,6 @@ async function summariseCases(
   return cases;
 }
 
-/**
- * The title of each Case that this reader may see. A side Case shows its
- * title and the Case that proposed it only when the reader may see the
- * proposing turn in the Portal (Plan 27C), so a private source hides both. Any other chat shows its title as the chat list does,
- * to a person who can open it. Every other Case is named by its own records:
- * the title its open trigger or commerce proposal shows.
- */
-async function readCaseNames(
-  viewer: MemoryViewer,
-  scope: ConversationScope,
-  caseIds: readonly string[],
-  known: ReadonlySet<string>,
-): Promise<ReadonlyMap<string, CaseName>> {
-  const names = new Map<string, CaseName>();
-  if (caseIds.length === 0) return names;
-  const db = viewer.execution.database;
-  const [chats, proposals] = await Promise.all([
-    listVisibleChatTitles(db, scope, caseIds),
-    db
-      .prepare(
-        `SELECT source_case_id, destination_case_id, title, flow_binding_json
-         FROM side_case_proposal
-         WHERE organisation_id = ? AND status IN ('starting', 'started')
-           AND destination_case_id IN (${caseIds.map(() => "?").join(", ")})`,
-      )
-      .bind(viewer.execution.organisationId, ...caseIds)
-      .all<Record<string, unknown>>(),
-  ]);
-  const sideCases = new Set<string>();
-  for (const row of proposals.results) {
-    if (typeof row.destination_case_id !== "string") continue;
-    sideCases.add(row.destination_case_id);
-    // A side Case that this reader may not receive has no title at all: its
-    // records came from the proposing turn, so none of them may name it.
-    names.set(
-      row.destination_case_id,
-      typeof row.source_case_id === "string" &&
-        typeof row.title === "string" &&
-        (await mayReceiveProposal(viewer, row.flow_binding_json))
-        ? {
-            title: chats.get(row.destination_case_id) ?? row.title,
-            sideCaseOf: known.has(row.source_case_id)
-              ? row.source_case_id
-              : null,
-          }
-        : { title: null, sideCaseOf: null },
-    );
-  }
-  for (const caseId of caseIds) {
-    const title = chats.get(caseId);
-    if (!sideCases.has(caseId) && title !== undefined)
-      names.set(caseId, { title, sideCaseOf: null });
-  }
-  return names;
-}
-
-/** Whether this reader may see the turn that proposed a side Case now. */
-async function mayReceiveProposal(
-  viewer: MemoryViewer,
-  bindingJson: unknown,
-): Promise<boolean> {
-  if (typeof bindingJson !== "string") return false;
-  const binding = await FlowBinding.restore(parseJsonOrNull(bindingJson));
-  return binding.ok && viewerMayRead(viewer, binding.value.flowLabel);
-}
-
 type CaseSummary = Omit<CaseTimelineCase, keyof CaseName> &
   Readonly<{
     /** The title an open trigger or commerce proposal of the Case shows. */
@@ -310,7 +236,7 @@ function withRecordTitle(
 async function readCase(
   env: Env,
   scope: ConversationScope,
-  ref: CaseExecutionCaseRef,
+  ref: ListedCase,
 ): Promise<CaseSummary | null | "unavailable"> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const nodes: CaseExecutionNode[] = [];
@@ -341,7 +267,7 @@ async function readCase(
 
 /** One Case's summary from the nodes of its projection that one person read. */
 function summariseCase(
-  ref: CaseExecutionCaseRef,
+  ref: ListedCase,
   nodes: readonly CaseExecutionNode[],
 ): CaseSummary {
   const open = nodes.filter(

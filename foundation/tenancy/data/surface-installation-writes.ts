@@ -4,7 +4,7 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
 

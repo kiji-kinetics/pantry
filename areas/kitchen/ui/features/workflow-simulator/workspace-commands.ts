@@ -4,18 +4,18 @@ import {
   fields,
   sampleSettings,
   type Settings,
-} from "@purin-labs/bakery-model/bakery";
-import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
+} from "@kiji-kinetics/bakery-model/bakery";
+import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
   parseScenarioCopy,
   type ScenarioCopy,
-} from "@purin-labs/bakery-model/bakery-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-scenario";
 
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import type { ProcedureRun } from "@purin-labs/production-simulation/simulator/procedure";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type { ProcedureRun } from "@kiji-kinetics/production-simulation/simulator/procedure";
 import { readScenario, type ScenarioRead } from "./scenario-api";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type WorkspaceCommandConnection = Readonly<{
   organisationId: string;

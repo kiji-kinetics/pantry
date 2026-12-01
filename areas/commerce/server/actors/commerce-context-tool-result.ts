@@ -1,10 +1,10 @@
 import { Type, type Static } from "typebox";
-import { StructuredToolResult } from "@purin-labs/agent-tools/structured-result";
-import { isSystemCommerceEntity } from "@purin-labs/commerce-contracts";
-import type { HarnessToolOutput } from "@purin-labs/contracts";
-import type { CommerceGraphQueryResult } from "@purin-labs/commerce-contracts";
-import type { StrictUnion } from "@purin-labs/type-utils";
-import { assertNever, sha256Hex } from "@purin-labs/std";
+import { StructuredToolResult } from "@kiji-kinetics/agent-tools/structured-result";
+import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
+import type { HarnessToolOutput } from "@kiji-kinetics/contracts";
+import type { CommerceGraphQueryResult } from "@kiji-kinetics/commerce-contracts";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 
 const revision = Type.Integer({ minimum: 0 });
 const integerText = Type.String({ pattern: "^-?[0-9]+$" });
@@ -329,7 +329,7 @@ function entityJson(
 }
 
 function attributeJson(
-  value: import("@purin-labs/commerce-contracts").AttributeValueAssignment,
+  value: import("@kiji-kinetics/commerce-contracts").AttributeValueAssignment,
 ): Static<typeof attribute> {
   return {
     attributeId: value.attributeId,
@@ -341,7 +341,7 @@ function attributeJson(
 }
 
 function attributeValueJson(
-  value: import("@purin-labs/commerce-contracts").AttributeValue,
+  value: import("@kiji-kinetics/commerce-contracts").AttributeValue,
 ): Static<typeof attributeValue> {
   switch (value.kind) {
     case "integer":
@@ -394,14 +394,14 @@ function aggregationJson(
   }
 }
 
-function groupJson(group: import("@purin-labs/commerce-contracts").CommerceAggregationGroup) {
+function groupJson(group: import("@kiji-kinetics/commerce-contracts").CommerceAggregationGroup) {
   return {
     value: attributeValueJson(group.value),
     count: group.count.toString(),
   };
 }
 
-function bucketJson(bucket: import("@purin-labs/commerce-contracts").CommerceAgeBucket) {
+function bucketJson(bucket: import("@kiji-kinetics/commerce-contracts").CommerceAgeBucket) {
   return {
     minimumAgeDays: bucket.minimumAgeDays,
     maximumAgeDays: bucket.maximumAgeDays,

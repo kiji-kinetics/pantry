@@ -1,23 +1,23 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   decidePendingDecision,
   type DecidePendingDecision,
   type PendingDecisionDeciders,
-} from "@purin-labs/control/worker/decide-pending-decision";
-import type { PendingDecisionSources } from "@purin-labs/control/worker/pending-decisions";
-import { readPendingGovernedActions } from "@purin-labs/control/worker/pending-governed-actions";
-import { pendingEmailReviews } from "@purin-labs/area-inbox/server/control/pending-email-reviews";
-import { decideEmailReview } from "@purin-labs/area-inbox/server/control/routes/agents/email-review-decision";
-import { decideCommerceAction } from "@purin-labs/area-commerce/server/control/routes/commerce/actions";
-import { decideCustomConnectorWriteAction } from "@purin-labs/area-integrations/server/control/routes/custom-connectors/write-actions";
+} from "@kiji-kinetics/control/worker/decide-pending-decision";
+import type { PendingDecisionSources } from "@kiji-kinetics/control/worker/pending-decisions";
+import { readPendingGovernedActions } from "@kiji-kinetics/control/worker/pending-governed-actions";
+import { pendingEmailReviews } from "@kiji-kinetics/area-inbox/server/control/pending-email-reviews";
+import { decideEmailReview } from "@kiji-kinetics/area-inbox/server/control/routes/agents/email-review-decision";
+import { decideCommerceAction } from "@kiji-kinetics/area-commerce/server/control/routes/commerce/actions";
+import { decideCustomConnectorWriteAction } from "@kiji-kinetics/area-integrations/server/control/routes/custom-connectors/write-actions";
 import {
   decideAgentPermission,
   pendingPermissionRequests,
-} from "@purin-labs/conversation/control/routes/agent-permission-requests";
+} from "@kiji-kinetics/conversation/control/routes/agent-permission-requests";
 import {
   decideHeldOutput,
   pendingHeldOutputs,
-} from "@purin-labs/conversation/control/routes/held-output-requests";
+} from "@kiji-kinetics/conversation/control/routes/held-output-requests";
 
 /**
  * The readers of the stores of the decisions that wait for a person. The

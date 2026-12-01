@@ -1,4 +1,4 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   authorizeEmailDraftRequest,
   matchEmailDraftRoute,
@@ -10,7 +10,7 @@ import {
 import type {
   CollaborationRoomRoute,
   CollaborationSocketRooms,
-} from "@purin-labs/collaboration/worker/collaboration-room-dispatch";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room-dispatch";
 import type { EmailDraftRooms } from "./email-draft";
 import type { MailReplyDraftRooms } from "./mail-reply-draft";
 

@@ -1,5 +1,5 @@
-import { Select } from "@purin-labs/ui/select";
-import { ROBOTS } from "@purin-labs/bakery-model/bakery-robots";
+import { Select } from "@kiji-kinetics/ui/select";
+import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import {
   SPANNER_ROBOT_ITEMS,
   isSpannerRobot,
@@ -9,21 +9,19 @@ import {
   type SpannerRunMode,
   type SpannerScenario,
 } from "../production-run/spanner-oven-cobot";
-import type { ScheduleSpatialLayout } from "@purin-labs/production-simulation/recipes/bakery/schedule";
-import { BakeryAppearanceControl } from "@purin-labs/ui/preferences/appearance-controls";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import { SegmentedControl } from "./docks/shared";
 import { RobotComparison } from "./robot-comparison";
 import type { EngineJobs } from "../production-run/engine-jobs";
 import type {
   BakeryWorkspaceViewAction,
   BakeryRecordingCameraView,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { WorkspaceCameraView } from "./simulator-state";
 import type { PhysicsFrame } from "./spatial/physics-inspection";
 import { PhysicsSceneHost } from "./spatial/physics-scene-host";
 import React from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
 import { PlaybackToggle } from "./playback-toggle";
 import {
   PlaybackScrubber,
@@ -31,9 +29,9 @@ import {
   PlaybackTimeText,
 } from "./playback-cursor";
 import { Live, LiveText } from "../production-run/shared/live";
-import type { Settings } from "@purin-labs/bakery-model/bakery";
-import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
-import { MAX_RUN_FILE_BYTES } from "@purin-labs/bakery-model/bakery-run-snapshot";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
+import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
+import { MAX_RUN_FILE_BYTES } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
   ArrowLeft,
   ArrowRight,
@@ -41,13 +39,12 @@ import {
   RotateCcw,
   StepForward,
   ChevronDown,
-  Check,
 } from "lucide-react";
 import type {
   PhysicsOutcome,
   PhysicsReplay as PhysicsReplayData,
   PhysicsRequest,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   recordingDuration as duration,
   recordingReplayStart,
@@ -60,7 +57,7 @@ import {
   type ReplayState,
   type RecordingSource,
   type RecordingReplayView,
-} from "@purin-labs/production-simulation/simulator/playback-state";
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import type {
   BrowserRunActions,
   RecordingReplayActions,
@@ -74,9 +71,9 @@ import {
   physicsTasks,
   type RecordedTransfer,
   type PhysicsReplayEvent,
-} from "@purin-labs/production-simulation/recipes/bakery/physics-playback";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import type { RecordedFitEvent } from "./spatial/floor-plan-geometry";
-import type { WorkcellSelection } from "@purin-labs/production-simulation/simulator/selection";
+import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type {
   BakeryWorkspaceAction,
   BakeryWorkspaceState,
@@ -86,15 +83,16 @@ import type {
 import {
   SAVED_RUN_MESSAGE,
   parseRehearsalFile,
-} from "@purin-labs/production-simulation/simulator/rehearsal-file";
+} from "@kiji-kinetics/production-simulation/simulator/rehearsal-file";
 import { readExample } from "./rehearsal-examples";
 import "./physics-replay.css";
 import { ProductionWorkspace } from "./production-workspace";
 import type { CatalogSection } from "./workflow-catalog";
 import type { ProductionSession } from "./production-session";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
-import type { Variant } from "@purin-labs/type-utils";
-import { physicsEvidenceVisible } from "@purin-labs/production-simulation/runs/physics-evidence";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
+import { ActionMenu } from "@kiji-kinetics/ui/index";
 
 type Progress =
   | Readonly<{ kind: "idle" }>
@@ -1144,32 +1142,29 @@ export class PhysicsReplay extends React.Component<Props, State> {
               <StepForward size={16} aria-hidden="true" />
               Next event
             </button>
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
+            <ActionMenu
+              label="Playback speed"
+              side="top"
+              align="end"
+              trigger={
                 <button className="workflow-playback-speed">
                   <span>Speed</span>
                   <span>{replay.speed}×</span>
                   <ChevronDown aria-hidden="true" />
                 </button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content
-                  className="workflow-more-menu workflow-speed-menu"
-                  side="top"
-                  align="end"
-                  sideOffset={8}
-                  collisionPadding={12}
-                  aria-label="Playback speed"
-                >
-                  <GlideHighlight target="[data-highlighted]" />
-                  <DropdownMenu.RadioGroup value={String(replay.speed)}>
-                    {recordingSpeeds(source).map(
-                      renderSpeed.bind(null, this.props.actions),
-                    )}
-                  </DropdownMenu.RadioGroup>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
+              }
+              sections={[
+                {
+                  id: "speed",
+                  choice: String(replay.speed),
+                  items: recordingSpeeds(source).map((speed) => ({
+                    id: String(speed),
+                    label: `${speed}×`,
+                    onSelect: this.props.actions.changeSpeed.bind(null, speed),
+                  })),
+                },
+              ]}
+            />
           </div>
         </div>
         <label className="physics-scrubber">
@@ -1418,26 +1413,6 @@ function recordingClockText(end: number, seconds: number): string {
 
 function recordingValueText(seconds: number): string {
   return `${seconds.toFixed(2)} seconds`;
-}
-
-function renderSpeed(
-  actions: RecordingReplayActions,
-  speed: number,
-): React.ReactNode {
-  return (
-    <DropdownMenu.RadioItem
-      key={speed}
-      value={String(speed)}
-      onSelect={actions.changeSpeed.bind(null, speed)}
-    >
-      <span className="workflow-speed-indicator">
-        <DropdownMenu.ItemIndicator>
-          <Check size={16} aria-hidden="true" />
-        </DropdownMenu.ItemIndicator>
-      </span>
-      {speed}×
-    </DropdownMenu.RadioItem>
-  );
 }
 
 function formatCoordinate(value: number): string {

@@ -1,8 +1,8 @@
 import {
   contractRefusal,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
-import { utf8ByteLength } from "@purin-labs/std";
+} from "@kiji-kinetics/contract-schema";
+import { utf8ByteLength } from "@kiji-kinetics/std";
 
 import type { CommerceCursor } from "./query-pagination.ts";
 

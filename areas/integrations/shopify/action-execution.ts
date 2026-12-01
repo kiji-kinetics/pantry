@@ -1,26 +1,26 @@
 import {
   OrganisationExecutionScope,
   type OrganisationExecutionScopeError,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { CanonicalAction } from "@purin-labs/contracts";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { CanonicalAction } from "@kiji-kinetics/contracts";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   resolveActiveProviderAccountContext,
   type ProviderAccountContextError,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   buildGeneratedActionDraft,
   buildGeneratedShopifyRequest,
   type GeneratedActionDraft,
   type GeneratedShopifyActionCall,
   type ShopifyOrderCancelReason,
-} from "@purin-labs/authority/generated/action-registry";
+} from "@kiji-kinetics/authority/generated/action-registry";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   acquireShopifyAdminAccess,
   isShopifyAdminDomain,
@@ -35,9 +35,9 @@ import {
   type ProviderActionResolutionError,
   type VaultResolveError,
   type VaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord, isString } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord, isString } from "@kiji-kinetics/std";
 
 export type ShopifyExecutionReceipt =
   | {

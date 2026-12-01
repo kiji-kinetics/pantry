@@ -1,10 +1,10 @@
-import type { FileContextProvider } from "@purin-labs/contracts";
-import { assertNever } from "@purin-labs/std";
+import type { FileContextProvider } from "@kiji-kinetics/contracts";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   PORTAL_PAGE_LABELS,
   surfaceAreaTitle,
   type PortalPage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 export type WorkspaceDetailPage = PortalPage;
 
@@ -79,7 +79,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     segment: "",
     navigationLabel: PORTAL_PAGE_LABELS.overview,
     title: "Today",
-    description: "See what to bake, order and pack today, and what went wrong.",
+    description: "See what needs you today, and how the shop does.",
     titleOnly: true,
     group: "Workspace",
     resource: { kind: "none" },
@@ -338,13 +338,23 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     group: "Settings",
     resource: { kind: "none" },
   },
+  webhooks: {
+    page: "webhooks",
+    segment: "webhooks",
+    navigationLabel: PORTAL_PAGE_LABELS.webhooks,
+    title: "Webhooks",
+    description:
+      "Posts of the shop's events to your own systems, each with a signature.",
+    group: "Settings",
+    resource: { kind: "none" },
+  },
   jev: {
     page: "jev",
     segment: "jev",
     navigationLabel: PORTAL_PAGE_LABELS.jev,
     title: "Jev",
     description:
-      "Choose which Purin Pantry features may send data to TypeSafe Jev.",
+      "Choose which Kiji Pantry features may send data to TypeSafe Jev.",
     group: "Settings",
     resource: { kind: "none" },
   },
@@ -544,6 +554,7 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
             "terminals",
             "vault",
             "api-keys",
+            "webhooks",
             "jev",
             "billing",
             "access",
@@ -625,7 +636,7 @@ export function workspacePageDocumentTitle(
   workspaceName: string,
   resourceId: string | null,
 ): string {
-  return `${workspacePageHeader(descriptor, resourceId).title} · ${workspaceName} · Purin Pantry`;
+  return `${workspacePageHeader(descriptor, resourceId).title} · ${workspaceName} · Kiji Pantry`;
 }
 
 export function organisationPath(organisationHandle: string): string {

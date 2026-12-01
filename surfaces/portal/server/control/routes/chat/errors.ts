@@ -1,5 +1,5 @@
-import { controlJson } from "@purin-labs/control/worker/http";
-import { saveConversation } from "@purin-labs/conversation/chat/store";
+import { controlJson } from "@kiji-kinetics/control/worker/http";
+import { saveConversation } from "@kiji-kinetics/conversation/chat/store";
 
 export function chatError(
   code: string,

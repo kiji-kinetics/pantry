@@ -6,53 +6,53 @@ import {
   isConversationId,
   parseChatSignal,
   SURFACE_EFFECT_SIGNAL,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import { openSocket } from "./hibernatable-socket-support";
-import { parseStoredAttachment } from "@purin-labs/agent/messages/stored-attachment";
+import { parseStoredAttachment } from "@kiji-kinetics/agent/messages/stored-attachment";
 import {
   parseChatForkHistory,
   chatForkHistoryDigest,
-} from "@purin-labs/agent/chat/fork-history";
+} from "@kiji-kinetics/agent/chat/fork-history";
 import {
   parseProjectReference,
   type ProjectSnapshot,
-} from "@purin-labs/control-api";
-import { currentProjectSnapshot } from "@purin-labs/conversation/chat/project-context-binding";
-import { conversationCaseId } from "@purin-labs/conversation/chat/conversation-actor-identity";
+} from "@kiji-kinetics/control-api";
+import { currentProjectSnapshot } from "@kiji-kinetics/conversation/chat/project-context-binding";
+import { conversationCaseId } from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
 import { requireDefaultProjectId } from "../fixtures/default-project";
-import { parseContinuation } from "@purin-labs/agent/actors/agent-session-continuation";
-import { parsePersistedHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import { readProjectDirectory } from "@purin-labs/conversation/chat/projects";
-import { bakeryRunSnapshotPrefix } from "@purin-labs/area-kitchen/server/bakery/saved-runs";
-import { writeOrganisationCapabilityPolicy } from "@purin-labs/authority/data/capability-policy";
+import { parseContinuation } from "@kiji-kinetics/agent/actors/agent-session-continuation";
+import { parsePersistedHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import { readProjectDirectory } from "@kiji-kinetics/conversation/chat/projects";
+import { bakeryRunSnapshotPrefix } from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
+import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 import { connectCommerceFixture } from "./commerce-support";
-import { CommerceAdminClient } from "@purin-labs/commerce-client";
-import { commerceCanonicalResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import { sampleSettings } from "@purin-labs/bakery-model/bakery";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import { sampleSettings } from "@kiji-kinetics/bakery-model/bakery";
 import {
   rehearsalFromRecording,
   rehearsalSettings,
-} from "@purin-labs/production-simulation/simulator/rehearsal-presets";
-import { isRecord, sha256Hex } from "@purin-labs/std";
-import { prepareRehearsalRunWorkspace } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/workspace-runs-api";
-import { responseJson } from "@purin-labs/control/portal/control-client";
-import { timelineVisibleMessages } from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+import { prepareRehearsalRunWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/workspace-runs-api";
+import { responseJson } from "@kiji-kinetics/control/portal/control-client";
+import { timelineVisibleMessages } from "@kiji-kinetics/conversation/chat/conversation";
 import {
   captureBakerySurface,
   prepareBakerySurfaceCommand,
   commitBakerySurfaceCommand,
   bakerySurfaceCommandSucceeded,
-} from "@purin-labs/area-kitchen/ui/features/workflow-simulator/bakery-surface";
+} from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/bakery-surface";
 import {
   initialSimulatorState,
   simulatorPlaybackSnapshot,
   applyBakeryWorkspaceAction,
   applySimulatorReplayAction,
   applySimulatorViewAction,
-} from "@purin-labs/area-kitchen/ui/features/workflow-simulator/simulator-state";
-import { applyPlaybackAction } from "@purin-labs/area-kitchen/ui/features/workflow-simulator/playback-actions";
+} from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/simulator-state";
+import { applyPlaybackAction } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/playback-actions";
 import ovenCycle from "../../../../assets/bakery-mujoco/fr10-workcell/recordings/oven-cycle.json";
-import { parsePhysicsReplay } from "@purin-labs/bakery-model/bakery-physics";
+import { parsePhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   parseBakerySurfaceAttachment,
   createBakerySurfaceAttachment,
@@ -63,7 +63,7 @@ import {
   type BakerySurfaceAttachmentV1,
   type BakerySurfaceEffectV1,
   type BakerySurfaceReceiptV1,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import { env, exports } from "cloudflare:workers";
 import {
   evictDurableObject,
@@ -91,36 +91,36 @@ import {
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseSessionId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
   readConversation,
   saveConversation,
   type ConversationScope,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import {
   resolveActiveCaseActor,
   resolveActiveSessionActor,
   requireActiveOrganisationActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import { deriveDirectCaseIdentities } from "@purin-labs/conversation/actors/case-direct-processing";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { SessionDO } from "../../src/actors/agent-session";
 import type { CaseDO } from "../../src/actors/case";
-import { readLatestHarnessCheckpoint } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import { ObservationEvidence } from "@purin-labs/authority/policy/information-flow/oac";
+import { readLatestHarnessCheckpoint } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import { ObservationEvidence } from "@kiji-kinetics/authority/policy/information-flow/oac";
 import { requireConversationId } from "../test-ids";
 import {
   installMerchantAgent,
   merchantAgentDefaultSkills,
   merchantAgentInstallationId,
-} from "@purin-labs/area-commerce/server/data/merchant-agent-preset";
-import { runAgentOperation } from "@purin-labs/conversation/data/agent-operation-runner";
+} from "@kiji-kinetics/area-commerce/server/data/merchant-agent-preset";
+import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operation-runner";
 import { readPortalOutput } from "./full-worker";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
 
 const CONVERSATION_ID = "conv_cc97400f-2eb9-52d3-b35e-56a9ef3e6085";
@@ -4811,7 +4811,7 @@ type SourceCheckpointEvidence = Readonly<{
 }>;
 
 function checkpointSourceBinding(
-  binding: import("@purin-labs/agent/chat/fork-history").ChatHistoryBinding,
+  binding: import("@kiji-kinetics/agent/chat/fork-history").ChatHistoryBinding,
 ): boolean {
   return (
     binding.requestId === "project_autumn_request" &&
@@ -4821,7 +4821,7 @@ function checkpointSourceBinding(
 
 async function provePiSourceCheckpoint(
   scope: ConversationScope,
-  cutoff: import("@purin-labs/agent/chat/fork-history").ChatHistoryBinding,
+  cutoff: import("@kiji-kinetics/agent/chat/fork-history").ChatHistoryBinding,
   evidence: ProjectProviderEvidence,
 ): Promise<Extract<SourceCheckpointEvidence, { kind: "checkpointed" }>> {
   const sessionId = parseSessionId(cutoff.sessionId);
@@ -4867,7 +4867,7 @@ function readForkCheckpoint(
 async function proveUnavailableForkPrefix(
   session: IssuedControlSession,
   scope: ConversationScope,
-  source: import("@purin-labs/conversation/chat/conversation").Conversation,
+  source: import("@kiji-kinetics/conversation/chat/conversation").Conversation,
   evidence: ProjectProviderEvidence,
 ): Promise<void> {
   const first = source.historyBindings[0];
@@ -4934,8 +4934,8 @@ async function proveUnavailableForkPrefix(
 }
 
 function corruptForkCursor(
-  binding: import("@purin-labs/agent/chat/fork-history").ChatHistoryBinding,
-): import("@purin-labs/agent/chat/fork-history").ChatHistoryBinding {
+  binding: import("@kiji-kinetics/agent/chat/fork-history").ChatHistoryBinding,
+): import("@kiji-kinetics/agent/chat/fork-history").ChatHistoryBinding {
   return {
     requestId: binding.requestId,
     responseId: binding.responseId,
@@ -4982,7 +4982,7 @@ function hasPendingNested(prompt: string): boolean {
   return prompt.includes("NESTED_UNFINISHED_FORK");
 }
 function isForkCancellation(
-  event: import("@purin-labs/conversation/chat/timeline").ChatTimelineEvent,
+  event: import("@kiji-kinetics/conversation/chat/timeline").ChatTimelineEvent,
 ): boolean {
   return (
     event.kind === "run_cancelled" && event.eventId === "cancel_fork_source"
@@ -5033,7 +5033,7 @@ function hasStopSource(prompt: string): boolean {
 }
 
 function isStoppedSourceBinding(
-  binding: import("@purin-labs/agent/chat/fork-history").ChatHistoryBinding,
+  binding: import("@kiji-kinetics/agent/chat/fork-history").ChatHistoryBinding,
 ): boolean {
   return binding.requestId === "fork_stop_source";
 }

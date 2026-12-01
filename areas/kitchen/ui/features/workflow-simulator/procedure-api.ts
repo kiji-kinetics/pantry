@@ -1,12 +1,12 @@
 import {
   readBakeryProcedure,
   type ProcedureResult,
-} from "@purin-labs/bakery-model/bakery-procedure";
-import type { Settings } from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery-procedure";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
 import {
   customEntityRef,
   readCommerceGraph,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 
 export async function readProcedure(
   organisationId: string,

@@ -1,17 +1,17 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type {
   DeviceAlertSetting,
   DeviceConnection,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { deliverOperationsCard } from "@purin-labs/actor-runtime/actors/operations-channel";
+import { deliverOperationsCard } from "@kiji-kinetics/actor-runtime/actors/operations-channel";
 import {
   readOperationsDestination,
   type OperationsDestination,
-} from "@purin-labs/tenancy/data/operations-destination";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/tenancy/data/operations-destination";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   deviceAlertNoticeDeliveryId,
   deviceAlertUpdateDeliveryId,
@@ -157,7 +157,7 @@ export async function syncGatewayAlerts(
         organisationId,
         subjectId: gateway.gatewayId,
         kind: "task_connection_lost",
-        text: `Purin Pantry cannot hear ${gateway.name}, and ${taskCountText(tasks.length)} on it. New work on it has stopped. Check the machines in the shop.`,
+        text: `Kiji Pantry cannot hear ${gateway.name}, and ${taskCountText(tasks.length)} on it. New work on it has stopped. Check the machines in the shop.`,
         closedText: `${gateway.name} is connected again. Check the task result in the run.`,
         now,
       });
@@ -226,7 +226,7 @@ export async function openResultUnknownAlert(
     organisationId: scope.organisationId,
     subjectId: device.deviceId,
     kind: "task_result_unknown",
-    text: `Purin Pantry does not know if the last task of ${device.name} finished. Do not repeat it until a person checks the machine.`,
+    text: `Kiji Pantry does not know if the last task of ${device.name} finished. Do not repeat it until a person checks the machine.`,
     closedText: `The last task of ${device.name} is settled.`,
     now,
   });

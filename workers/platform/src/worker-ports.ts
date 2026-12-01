@@ -1,126 +1,126 @@
 // The Worker registers each port of a lower module here, once, when its
 // entry module loads (Refactor 17). A port reads its implementation at the
 // call, so each part names its function when it runs.
-import { listVerifiedContactEndpoints } from "@purin-labs/area-inbox/server/data/contact-verification";
-import { admitJevPaidUse } from "@purin-labs/area-integrations/server/jev-features/paid-use";
-import { typeSafePaidUse } from "@purin-labs/agent/typesafe/evaluation-ledger";
-import { provideOrganisationLifecycleParts } from "@purin-labs/tenancy/data/organisation-lifecycle-port";
+import { listVerifiedContactEndpoints } from "@kiji-kinetics/area-inbox/server/data/contact-verification";
+import { admitJevPaidUse } from "@kiji-kinetics/area-integrations/server/jev-features/paid-use";
+import { typeSafePaidUse } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
+import { provideOrganisationLifecycleParts } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 import { ORGANISATION_LIFECYCLE_PARTS } from "./organisation-lifecycle-parts";
 import {
   readEmailMailboxIdentityClaimant,
   registerEmailMailboxAccount,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
 import {
   readEmailSenderIdentityClaimant,
   registerEmailSenderAccount,
-} from "@purin-labs/area-inbox/server/data/email-operational";
+} from "@kiji-kinetics/area-inbox/server/data/email-operational";
 import {
   registerWhatsAppPhoneNumberAccount,
   routeWhatsAppWebhookAccount,
   setWhatsAppProviderHealth,
-} from "@purin-labs/area-inbox/server/data/whatsapp";
-import { proposeEvalFromCorrection } from "@purin-labs/area-brain/server/evals/access";
-import { commerceAccessTargets } from "@purin-labs/authority/access-control/commerce-access-targets";
-import { actionLedgerCommerce } from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/area-inbox/server/data/whatsapp";
+import { proposeEvalFromCorrection } from "@kiji-kinetics/area-brain/server/evals/access";
+import { commerceAccessTargets } from "@kiji-kinetics/authority/access-control/commerce-access-targets";
+import { actionLedgerCommerce } from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   parseCommerceActionPath,
   slackMayApproveAction,
-} from "@purin-labs/area-commerce/server/action-model";
-import { commerceActionApprovals } from "@purin-labs/area-commerce-contract/server/action-approvals";
+} from "@kiji-kinetics/area-commerce/server/action-model";
+import { commerceActionApprovals } from "@kiji-kinetics/area-commerce-contract/server/action-approvals";
 import {
   acceptAndDeliverCommerceOutcome,
   executeCommerceAction,
-} from "@purin-labs/area-commerce/server/actions";
-import { syncCaseApprovalWait } from "@purin-labs/area-commerce/server/case-approval-sync";
-import { supplierPayoutReads } from "@purin-labs/area-commerce-contract/server/supplier-payouts";
+} from "@kiji-kinetics/area-commerce/server/actions";
+import { syncCaseApprovalWait } from "@kiji-kinetics/area-commerce/server/case-approval-sync";
+import { supplierPayoutReads } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 import {
   listSupplierPayoutsForSupplier,
   listUnresolvedSupplierPayouts,
-} from "@purin-labs/area-commerce/server/data/supplier-payout-store";
-import { supplierPayoutLabel } from "@purin-labs/area-commerce/server/payouts/supplier-payout-access";
+} from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
+import { supplierPayoutLabel } from "@kiji-kinetics/area-commerce/server/payouts/supplier-payout-access";
 import {
   failCommerceLabRun,
   listCommerceLabRuns,
-} from "@purin-labs/area-commerce/server/commerce-lab/lab-metadata";
-import { reconcileCommerceOutbox } from "@purin-labs/area-commerce/server/outbox-worker";
-import { parseCommerceEntityPlaneEffect } from "@purin-labs/area-commerce/server/entity-plane/proposals";
-import { commerceGrantSelection } from "@purin-labs/authority/authorization/access-grants/commerce-grant-selection";
-import { COMMERCE_ACCESS_TARGETS } from "@purin-labs/area-commerce/server/entity-plane/access-targets";
-import { RESPONSIBILITY_SCOPE_COMMERCE } from "@purin-labs/area-commerce/server/entity-plane/responsibility-scopes";
-import { responsibilityScopeCommerce } from "@purin-labs/agent/data/agent-operations/scope-commerce";
-import { commerceGrantTargets } from "@purin-labs/authority/authorization/access-grants/commerce-grant-targets";
-import { COMMERCE_GRANT_TARGETS } from "@purin-labs/area-commerce/server/entity-plane/grant-targets";
-import { connectedCommerceProviders } from "@purin-labs/area-commerce-contract/server/commerce-provider";
-import { COMMERCE_GRANT_SELECTION } from "@purin-labs/area-commerce/server/entity-plane/grant-selection";
-import { commerceGraphReads } from "@purin-labs/area-commerce-contract/server/graph-reads";
-import { parseEntityPlaneObservation } from "@purin-labs/commerce-client";
-import { entityPlaneObservationParser } from "@purin-labs/agent/cues/engine";
-import { CommerceEngineSource } from "@purin-labs/area-commerce/server/entity-plane/commerce-source";
-import { readCommerceExceptionInbox } from "@purin-labs/area-commerce/server/operations-workbench";
-import { commerceExceptionInbox } from "@purin-labs/agent/control/agent-operation-activity";
-import { onboardingProjection } from "@purin-labs/control/worker/admission/control-mutation";
-import { buildOnboardingProjection } from "@purin-labs/area-organisation/server/data/onboarding-projection";
+} from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
+import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
+import { parseCommerceEntityPlaneEffect } from "@kiji-kinetics/area-commerce/server/entity-plane/proposals";
+import { commerceGrantSelection } from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-selection";
+import { COMMERCE_ACCESS_TARGETS } from "@kiji-kinetics/area-commerce/server/entity-plane/access-targets";
+import { RESPONSIBILITY_SCOPE_COMMERCE } from "@kiji-kinetics/area-commerce/server/entity-plane/responsibility-scopes";
+import { responsibilityScopeCommerce } from "@kiji-kinetics/agent/data/agent-operations/scope-commerce";
+import { commerceGrantTargets } from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-targets";
+import { COMMERCE_GRANT_TARGETS } from "@kiji-kinetics/area-commerce/server/entity-plane/grant-targets";
+import { connectedCommerceProviders } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
+import { COMMERCE_GRANT_SELECTION } from "@kiji-kinetics/area-commerce/server/entity-plane/grant-selection";
+import { commerceGraphReads } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
+import { parseEntityPlaneObservation } from "@kiji-kinetics/commerce-client";
+import { entityPlaneObservationParser } from "@kiji-kinetics/agent/cues/engine";
+import { CommerceEngineSource } from "@kiji-kinetics/area-commerce/server/entity-plane/commerce-source";
+import { readCommerceExceptionInbox } from "@kiji-kinetics/area-commerce/server/operations-workbench";
+import { commerceExceptionInbox } from "@kiji-kinetics/agent/control/agent-operation-activity";
+import { onboardingProjection } from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { buildOnboardingProjection } from "@kiji-kinetics/area-organisation/server/data/onboarding-projection";
 import {
   bakeryRunSnapshotPrefix,
   bakeryRunSnapshotSummary,
-} from "@purin-labs/area-kitchen/server/bakery/saved-runs";
-import { bakeryRunSnapshots } from "@purin-labs/conversation/projects/references";
+} from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
+import { bakeryRunSnapshots } from "@kiji-kinetics/conversation/projects/references";
 import {
   readNamedCommerceQuery,
   selectNamedCommerceQuerySourceGrant,
-} from "@purin-labs/area-commerce/server/entity-plane/context-read";
-import { createCommerceGraphReader } from "@purin-labs/area-commerce/server/entity-plane/selected-graph-reader";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/context-read";
+import { createCommerceGraphReader } from "@kiji-kinetics/area-commerce/server/entity-plane/selected-graph-reader";
 import {
   commerceGraphControlAuthority,
   controlCommerceSensitivityCeiling,
   openControlCommerceGraph,
-} from "@purin-labs/area-commerce/server/control/commerce-graph";
-import { commerceDeliveryIntake } from "@purin-labs/area-commerce-contract/server/delivery-intake";
+} from "@kiji-kinetics/area-commerce/server/control/commerce-graph";
+import { commerceDeliveryIntake } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 import {
   applyCommerceDelivery,
   parseCanonicalCommerceDelivery,
   parseCommerceCueFacts,
-} from "@purin-labs/area-commerce/server/actors/commerce-projection";
-import { buildSavedSelectorCommerceReadAuthority } from "@purin-labs/area-commerce/server/entity-plane/authority";
-import { normalizeCommerceDelivery } from "@purin-labs/area-commerce/server/commerce-wasm";
-import { connectionParts } from "@purin-labs/area-integrations/server/contract/connection-parts";
-import { providerModules } from "@purin-labs/area-integrations/server/contract/provider-modules";
-import { providerServices } from "@purin-labs/area-integrations-contract/server/provider-services";
-import { readProviderCleanupContext } from "@purin-labs/area-integrations/server/provider-adapters/catalogue";
-import { reconcileProviderManifestObservations } from "@purin-labs/area-integrations/server/provider-lifecycle/observation";
-import { shopifyCommerceProvider } from "@purin-labs/area-integrations/shopify/commerce-provider";
-import { SHOPIFY_PROVIDER_MODULE } from "@purin-labs/area-integrations/shopify/provider-module";
-import { tearDownAgentMailboxForRemoval } from "@purin-labs/area-inbox/server/mail-inbox/agent-mailbox-teardown";
-import { verifiedContacts } from "@purin-labs/area-inbox-contract/server/verified-contacts";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
+import { buildSavedSelectorCommerceReadAuthority } from "@kiji-kinetics/area-commerce/server/entity-plane/authority";
+import { normalizeCommerceDelivery } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
+import { connectionParts } from "@kiji-kinetics/area-integrations/server/contract/connection-parts";
+import { providerModules } from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
+import { providerServices } from "@kiji-kinetics/area-integrations-contract/server/provider-services";
+import { readProviderCleanupContext } from "@kiji-kinetics/area-integrations/server/provider-adapters/catalogue";
+import { reconcileProviderManifestObservations } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/observation";
+import { shopifyCommerceProvider } from "@kiji-kinetics/area-integrations/shopify/commerce-provider";
+import { SHOPIFY_PROVIDER_MODULE } from "@kiji-kinetics/area-integrations/shopify/provider-module";
+import { tearDownAgentMailboxForRemoval } from "@kiji-kinetics/area-inbox/server/mail-inbox/agent-mailbox-teardown";
+import { verifiedContacts } from "@kiji-kinetics/area-inbox-contract/server/verified-contacts";
 import {
   createTurnMemoryReader,
   proposeMemoryFromCorrection,
   readMemoryViews,
   readShownMemoryStanding,
-} from "@purin-labs/area-brain/server/memory/access";
-import { memoryService } from "@purin-labs/area-brain-contract/server/memory/memory-service";
-import { connectorEvalStore } from "@purin-labs/area-brain-contract/server/evals/connector-eval-store";
+} from "@kiji-kinetics/area-brain/server/memory/access";
+import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+import { connectorEvalStore } from "@kiji-kinetics/area-brain-contract/server/evals/connector-eval-store";
 import {
   createConnectorEvalSchema,
   nextEvalWorkAt,
-} from "@purin-labs/area-brain/server/actors/connector-eval";
-import { CARD_ONLY_REPLY_INSTRUCTION } from "@purin-labs/surface-slack/server/card-only-reply";
+} from "@kiji-kinetics/area-brain/server/actors/connector-eval";
+import { CARD_ONLY_REPLY_INSTRUCTION } from "@kiji-kinetics/surface-slack/server/card-only-reply";
 import {
   readSlackConversationFact,
   slackConversationReachesOutside,
-} from "@purin-labs/surface-slack/server/conversation-facts";
+} from "@kiji-kinetics/surface-slack/server/conversation-facts";
 import {
   heldEffectNoticeText,
   heldOutputNoticeText,
-} from "@purin-labs/surface-slack/server/held-output-notice";
-import { releaseHeldOutputDecision } from "@purin-labs/surface-slack/server/held-output-release";
-import { slackDmSelection } from "@purin-labs/authority/slack/installation-store";
-import { permissionRequestNoticeText } from "@purin-labs/surface-slack/server/permission-request-notice";
-import { releaseAgentPermissionDecision } from "@purin-labs/surface-slack/server/permission-request-release";
-import { slackSurfaceParts } from "@purin-labs/authority/slack/surface-parts";
-import { shopMacDevices } from "@purin-labs/area-devices/server/contract/shop-mac-devices";
-import { readShopMacDevices } from "@purin-labs/surface-voice/server/mac-devices";
-import { commerceApprovalCardTexts } from "@purin-labs/area-commerce/server/contract/approval-card-texts";
+} from "@kiji-kinetics/surface-slack/server/held-output-notice";
+import { releaseHeldOutputDecision } from "@kiji-kinetics/surface-slack/server/held-output-release";
+import { slackDmSelection } from "@kiji-kinetics/authority/slack/installation-store";
+import { permissionRequestNoticeText } from "@kiji-kinetics/surface-slack/server/permission-request-notice";
+import { releaseAgentPermissionDecision } from "@kiji-kinetics/surface-slack/server/permission-request-release";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
+import { shopMacDevices } from "@kiji-kinetics/area-devices/server/contract/shop-mac-devices";
+import { readShopMacDevices } from "@kiji-kinetics/surface-voice/server/mac-devices";
+import { commerceApprovalCardTexts } from "@kiji-kinetics/area-commerce/server/contract/approval-card-texts";
 import {
   commerceActionCardText,
   commerceActionPortalUrl,
@@ -128,35 +128,35 @@ import {
   commerceCardSummary,
   commerceChangeSummary,
   commerceWaitingCardText,
-} from "@purin-labs/surface-slack/server/commerce-approval-card";
-import { cafeServices } from "@purin-labs/area-cafe-contract/server/cafe-services";
-import { resolveCafeBuyer } from "@purin-labs/area-cafe/server/control/routes/menu-screens";
-import { readCounterSaleView } from "@purin-labs/area-cafe/server/counter-register";
-import { readMenuScreenList } from "@purin-labs/area-cafe/server/control/routes/menu-boards";
-import { readTerminalOperations } from "@purin-labs/area-cafe/server/data/terminal-operations-readback";
-import { inboxServices } from "@purin-labs/area-inbox-contract/server/inbox-services";
+} from "@kiji-kinetics/surface-slack/server/commerce-approval-card";
+import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
+import { resolveCafeBuyer } from "@kiji-kinetics/area-cafe/server/control/routes/menu-screens";
+import { readCounterSaleView } from "@kiji-kinetics/area-cafe/server/counter-register";
+import { readMenuScreenList } from "@kiji-kinetics/area-cafe/server/control/routes/menu-boards";
+import { readTerminalOperations } from "@kiji-kinetics/area-cafe/server/data/terminal-operations-readback";
+import { inboxServices } from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
 import {
   findEmailMailboxByAddress,
   readGmailPilotBudget,
-} from "@purin-labs/area-inbox/server/data/email-mailbox";
-import { channelIngress } from "@purin-labs/area-inbox-contract/server/channel-ingress";
+} from "@kiji-kinetics/area-inbox/server/data/email-mailbox";
+import { channelIngress } from "@kiji-kinetics/area-inbox-contract/server/channel-ingress";
 import {
   whatsAppOperatorNoticeRecords,
   whatsAppOperatorNotices,
-} from "@purin-labs/area-inbox-contract/server/whatsapp-operator-notices";
+} from "@kiji-kinetics/area-inbox-contract/server/whatsapp-operator-notices";
 import {
   markWhatsAppNoticeDelivered,
   readWhatsAppOperatorNotice,
-} from "@purin-labs/area-inbox/server/actors/connector-whatsapp";
-import { readLatestEmailReviewProjectionForCase } from "@purin-labs/area-inbox/server/data/email-review";
-import { readConversationEmailReviews } from "@purin-labs/area-inbox/server/mail-inbox/conversation-email-reviews";
-import { deliverWhatsAppOperatorNotice } from "@purin-labs/surface-slack/server/actors/whatsapp-operator-notice";
-import { registerSupplierOperationalEmailContact } from "@purin-labs/area-inbox/server/data/email-operational";
-import { organisationServices } from "@purin-labs/area-organisation-contract/server/organisation-services";
-import { removeIntegrationAccount } from "@purin-labs/area-organisation/server/data/account-removal";
-import { readOrganisationOperationsDestination } from "@purin-labs/area-organisation/server/data/operations-destination";
-import { operationsDestinationRead } from "@purin-labs/tenancy/data/operations-destination";
-import { prepareEmailWatchReconciliationRun } from "@purin-labs/area-organisation/server/data/onboarding-reconciliation-run";
+} from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
+import { readLatestEmailReviewProjectionForCase } from "@kiji-kinetics/area-inbox/server/data/email-review";
+import { readConversationEmailReviews } from "@kiji-kinetics/area-inbox/server/mail-inbox/conversation-email-reviews";
+import { deliverWhatsAppOperatorNotice } from "@kiji-kinetics/surface-slack/server/actors/whatsapp-operator-notice";
+import { registerSupplierOperationalEmailContact } from "@kiji-kinetics/area-inbox/server/data/email-operational";
+import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
+import { removeIntegrationAccount } from "@kiji-kinetics/area-organisation/server/data/account-removal";
+import { readOrganisationOperationsDestination } from "@kiji-kinetics/area-organisation/server/data/operations-destination";
+import { operationsDestinationRead } from "@kiji-kinetics/tenancy/data/operations-destination";
+import { prepareEmailWatchReconciliationRun } from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation-run";
 import {
   cancelOperatorConfigurationDraft,
   confirmOperatorConfigurationDraft,
@@ -164,126 +164,126 @@ import {
   readLatestDecidedOperatorDraft,
   readOperatorDraft,
   readPendingOperatorDraft,
-} from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
-import { previewCode } from "@purin-labs/area-organisation-contract/server/operator-drafts";
-import { workflowChanges } from "@purin-labs/area-kitchen-contract/server/workflow-changes";
+} from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
+import { previewCode } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
+import { workflowChanges } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import {
   applyApprovedWorkflowChange,
   parseWorkflowChangeCommand,
-} from "@purin-labs/area-kitchen/server/bakery/workflow-proposals";
-import { deviceCommands } from "@purin-labs/area-devices-contract/server/device-commands";
-import { runDeviceCommand } from "@purin-labs/area-devices/server/commands";
-import { bakeParts } from "@purin-labs/area-kitchen/server/bakes/parts";
+} from "@kiji-kinetics/area-kitchen/server/bakery/workflow-proposals";
+import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
+import { runDeviceCommand } from "@kiji-kinetics/area-devices/server/commands";
+import { bakeParts } from "@kiji-kinetics/area-kitchen/server/bakes/parts";
 import {
   findActiveDeviceWithCapability,
   listDevices,
   listGateways,
-} from "@purin-labs/area-devices/server/store";
-import { readKitchenDeviceViews } from "@purin-labs/area-devices/server/views";
+} from "@kiji-kinetics/area-devices/server/store";
+import { readKitchenDeviceViews } from "@kiji-kinetics/area-devices/server/views";
 import {
   changeDeviceWork,
   reserveDeviceWork,
-} from "@purin-labs/area-devices/server/work";
+} from "@kiji-kinetics/area-devices/server/work";
 import {
   listCountedProducts,
   pieceCount,
   readInventoryItemStock,
-} from "@purin-labs/area-commerce/server/actors/commerce-projection/stock-changes";
-import { announceBakeProposal } from "@purin-labs/surface-slack/server/bake-proposal-announce";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection/stock-changes";
+import { announceBakeProposal } from "@kiji-kinetics/surface-slack/server/bake-proposal-announce";
 import {
   announceBakeRun,
   tellBakeRunOverBake,
-} from "@purin-labs/surface-slack/server/bake-run-announce";
-import { bakeProposalRecords } from "@purin-labs/area-kitchen-contract/server/bake-proposals";
+} from "@kiji-kinetics/surface-slack/server/bake-run-announce";
+import { bakeProposalRecords } from "@kiji-kinetics/area-kitchen-contract/server/bake-proposals";
 import {
   markBakeProposalAnnounced,
   readBakeProposal,
   readBakeProposalCardTs,
-} from "@purin-labs/area-kitchen/server/bakes/records";
-import { bakerySurfaceReads } from "@purin-labs/area-kitchen-contract/server/bakery-surface-reads";
+} from "@kiji-kinetics/area-kitchen/server/bakes/records";
+import { bakerySurfaceReads } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
 import {
   listBakerySurfaceTimelineEvents,
   listPendingBakerySurfaceEffects,
   readBakerySurfaceDeliveryTarget,
   readLatestBakerySurfaceOfRequests,
-} from "@purin-labs/area-kitchen/server/actors/bakery-surface-effect";
-import { deviceReads } from "@purin-labs/area-devices-contract/server/device-reads";
-import { customConnectorChat } from "@purin-labs/area-integrations-contract/server/custom-connector-chat";
-import { readChatConnectorSetup } from "@purin-labs/area-integrations/server/custom-connectors/setup";
+} from "@kiji-kinetics/area-kitchen/server/actors/bakery-surface-effect";
+import { deviceReads } from "@kiji-kinetics/area-devices-contract/server/device-reads";
+import { customConnectorChat } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-chat";
+import { readChatConnectorSetup } from "@kiji-kinetics/area-integrations/server/custom-connectors/setup";
 import {
   listCustomConnectorSummaries,
   readCustomConnectorHeadRevision,
-} from "@purin-labs/area-integrations/server/custom-connectors/projection";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/projection";
 import {
   parseConnectorAuthoringOutput,
   readConnectorDocumentation,
-} from "@purin-labs/area-integrations/server/custom-connectors/authoring";
-import { connectionFlowParts } from "@purin-labs/connections/data/connection-flow-parts";
-import { prepareCredentialRefReplacement } from "@purin-labs/authority/credential-vault/service";
-import { prepareCommunicationDestinationAccount } from "@purin-labs/area-organisation/server/data/onboarding";
+} from "@kiji-kinetics/area-integrations/server/custom-connectors/authoring";
+import { connectionFlowParts } from "@kiji-kinetics/connections/data/connection-flow-parts";
+import { prepareCredentialRefReplacement } from "@kiji-kinetics/authority/credential-vault/service";
+import { prepareCommunicationDestinationAccount } from "@kiji-kinetics/area-organisation/server/data/onboarding";
 import {
   prepareProviderAttemptSupportReference,
   prepareResolveOpenSupportReferences,
-} from "@purin-labs/area-organisation-contract/server/provider-support-references";
-import { fileGrantParts } from "@purin-labs/authority/authorization/access-grants/file-grant-parts";
+} from "@kiji-kinetics/area-organisation-contract/server/provider-support-references";
+import { fileGrantParts } from "@kiji-kinetics/authority/authorization/access-grants/file-grant-parts";
 import {
   prepareChangedFileGrantSync,
   prepareNewFileGrantSync,
   prepareRevokedFileGrantCleanup,
   prepareRevokedFileGrantRows,
   supersedeUnadmittedFileProjectionsStatement,
-} from "@purin-labs/agent/context/files/persistence";
-import { validateFileGrantTarget } from "@purin-labs/agent/context/files/grant-validation";
-import { nativeChatAudience } from "@purin-labs/agent/context/assembly/native-chat-audience";
-import { resolveNativeChatAudience } from "@purin-labs/conversation/chat/information-flow";
+} from "@kiji-kinetics/agent/context/files/persistence";
+import { validateFileGrantTarget } from "@kiji-kinetics/agent/context/files/grant-validation";
+import { nativeChatAudience } from "@kiji-kinetics/agent/context/assembly/native-chat-audience";
+import { resolveNativeChatAudience } from "@kiji-kinetics/conversation/chat/information-flow";
 import {
   prepareRevokedDmSelectionRelease,
   selectSlackDmOrganisation,
-} from "@purin-labs/surface-slack/server/organisation-routing";
-import { chatSurfaces } from "@purin-labs/conversation/chat/surface-registry";
-import { KITCHEN_CHAT_SURFACES } from "@purin-labs/surface-portal/server/chat/kitchen-observation";
+} from "@kiji-kinetics/surface-slack/server/organisation-routing";
+import { chatSurfaces } from "@kiji-kinetics/conversation/chat/surface-registry";
+import { KITCHEN_CHAT_SURFACES } from "@kiji-kinetics/surface-portal/server/chat/kitchen-observation";
 import {
   conversationSubjectReads,
   inboxSubjectReads,
   workflowSubjectReads,
-} from "@purin-labs/authority/access-control/subject-reads";
+} from "@kiji-kinetics/authority/access-control/subject-reads";
 import {
   INBOX_AUTOMATION_RECORDS,
   INBOX_SUBJECT_READS,
-} from "@purin-labs/area-inbox/server/data/authority-subject-reads";
+} from "@kiji-kinetics/area-inbox/server/data/authority-subject-reads";
 import {
   WORKFLOW_AUTOMATION_RECORDS,
   WORKFLOW_SUBJECT_READS,
-} from "@purin-labs/agent/data/workflow-subject-reads";
+} from "@kiji-kinetics/agent/data/workflow-subject-reads";
 import {
   inboxAutomationRecords,
   workflowAutomationRecords,
-} from "@purin-labs/tenancy/organisation-access/automation-records";
-import { CONVERSATION_SUBJECT_READS } from "@purin-labs/area-organisation/server/data/authority-subject-reads";
-import { providerWorkReads } from "@purin-labs/actor-runtime/data/provider-work-reads";
+} from "@kiji-kinetics/tenancy/organisation-access/automation-records";
+import { CONVERSATION_SUBJECT_READS } from "@kiji-kinetics/area-organisation/server/data/authority-subject-reads";
+import { providerWorkReads } from "@kiji-kinetics/actor-runtime/data/provider-work-reads";
 import {
   PROVIDER_WORK_FREEZE_HOLDS,
   PROVIDER_WORK_READS,
-} from "@purin-labs/area-integrations/server/provider-lifecycle/provider-work";
-import { placementMoveConditions } from "@purin-labs/tenancy/data/placement-move-conditions";
+} from "@kiji-kinetics/area-integrations/server/provider-lifecycle/provider-work";
+import { placementMoveConditions } from "@kiji-kinetics/tenancy/data/placement-move-conditions";
 import {
   RELOCATION_JOURNAL_CONDITIONS,
   RESERVED_ACTOR_FREEZE_HOLD,
-} from "@purin-labs/actor-runtime/data/placement-move-conditions";
-import { integrationCredentialReads } from "@purin-labs/authority/credential-vault/integration-reads";
-import { INTEGRATION_CREDENTIAL_READS } from "@purin-labs/area-integrations/server/data/vault-reads";
-import { externalRecordsDiscovery } from "@purin-labs/connections/external-records/records";
-import { discoverAirtableBases } from "@purin-labs/area-integrations/server/external-records/records";
-import { organisationConnectionReads } from "@purin-labs/connections/data/organisation-reads";
-import { ORGANISATION_CONNECTION_READS } from "@purin-labs/area-organisation/server/data/connection-reads";
-import { agentInstallationPinReads } from "@purin-labs/control/worker/installation-pins";
-import { AGENT_INSTALLATION_PIN_READS } from "@purin-labs/agent/data/installation-pin-reads";
-import { slackIdentityLinks } from "@purin-labs/conversation/actors/action-mutation-execution";
-import { SLACK_IDENTITY_LINKS } from "@purin-labs/surface-slack/server/data/identity-link-reads";
-import { chatForkHistoryReads } from "@purin-labs/agent/chat/fork-history";
-import { CHAT_FORK_HISTORY_READS } from "@purin-labs/conversation/chat/fork-history-reads";
-import { organisationSlackChannels } from "@purin-labs/collaboration/worker/collaboration-slack-thread";
-import { ORGANISATION_SLACK_CHANNELS } from "@purin-labs/area-organisation/server/data/slack-channel-reads";
+} from "@kiji-kinetics/actor-runtime/data/placement-move-conditions";
+import { integrationCredentialReads } from "@kiji-kinetics/authority/credential-vault/integration-reads";
+import { INTEGRATION_CREDENTIAL_READS } from "@kiji-kinetics/area-integrations/server/data/vault-reads";
+import { externalRecordsDiscovery } from "@kiji-kinetics/connections/external-records/records";
+import { discoverAirtableBases } from "@kiji-kinetics/area-integrations/server/external-records/records";
+import { organisationConnectionReads } from "@kiji-kinetics/connections/data/organisation-reads";
+import { ORGANISATION_CONNECTION_READS } from "@kiji-kinetics/area-organisation/server/data/connection-reads";
+import { agentInstallationPinReads } from "@kiji-kinetics/control/worker/installation-pins";
+import { AGENT_INSTALLATION_PIN_READS } from "@kiji-kinetics/agent/data/installation-pin-reads";
+import { slackIdentityLinks } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
+import { SLACK_IDENTITY_LINKS } from "@kiji-kinetics/surface-slack/server/data/identity-link-reads";
+import { chatForkHistoryReads } from "@kiji-kinetics/agent/chat/fork-history";
+import { CHAT_FORK_HISTORY_READS } from "@kiji-kinetics/conversation/chat/fork-history-reads";
+import { organisationSlackChannels } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
+import { ORGANISATION_SLACK_CHANNELS } from "@kiji-kinetics/area-organisation/server/data/slack-channel-reads";
 
 memoryService.register({
   readMemoryViews: (...input) => readMemoryViews(...input),

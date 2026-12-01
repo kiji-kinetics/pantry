@@ -1,19 +1,21 @@
 import qrcode from "qrcode-generator";
 import React from "react";
-import { formatMoneyMinorEnglish } from "@purin-labs/ui/formatting";
+import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 import type {
   MenuBoardReleaseItem,
   MenuBoardReleaseSection,
   MenuScreenEntry,
   MenuScreenFacts,
   MenuScreenPhoto,
-} from "@purin-labs/cafe-control-api";
-import type { MenuScreenPickup } from "@purin-labs/control-api";
+} from "@kiji-kinetics/cafe-control-api";
+import type { MenuScreenPickup } from "@kiji-kinetics/control-api";
 import {
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
   MENU_BOARD_STYLE_PRESETS,
   frameElements,
+  menuBoardBandCells,
+  menuBoardBandItemsWidth,
   menuBoardCanvasRects,
   type MenuBoardElement,
   type MenuBoardFrameId,
@@ -23,8 +25,8 @@ import {
   type MenuBoardItemRow,
   type MenuBoardScreenShape,
   type MenuBoardStyle,
-} from "@purin-labs/menu-board-crdt/board";
-import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-board-crdt/board";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import "./board-view.css";
 
 /**
@@ -174,11 +176,18 @@ function BoardSurface(props: Readonly<{
     pickup: props.facts.pickup ?? null,
     selectedElementId: props.selectedElementId ?? null,
     onSelectElement: props.onSelectElement,
+    photoColumns: photoColumns(content, props.facts.facts === null ? null : entries),
   };
-  const variables = styleVariables(content.style);
+  const variables = {
+    ...styleVariables(content.style),
+    "--board-columns": String(context.photoColumns),
+  } as React.CSSProperties;
+  // The board's own item row lets a design style its heading too.
+  const itemRow = content.style?.itemRow;
   if (shape.canvas) return <div
     className={`menu-board menu-board-canvas menu-board-${shape.orientation}`}
     data-verified={props.facts.verified ? "true" : "false"}
+    data-item-row={itemRow}
     style={{ ...variables, width: props.size.width, height: props.size.height }}
   >
     {notServing ? <p className="menu-board-not-serving" role="status">Not serving now</p> : null}
@@ -191,6 +200,7 @@ function BoardSurface(props: Readonly<{
   return <div
     className={`menu-board menu-board-${shape.orientation} menu-board-${content.layout}`}
     data-verified={props.facts.verified ? "true" : "false"}
+    data-item-row={itemRow}
     style={variables}
   >
     <header className="menu-board-header" data-frame="header">
@@ -221,6 +231,8 @@ type RenderContext = Readonly<{
   pickup: MenuScreenPickup | null;
   selectedElementId: string | null;
   onSelectElement: ((elementId: string) => void) | undefined;
+  /** The most items in one band of photos on the board. */
+  photoColumns: number;
 }>;
 
 function isColumnFrame(frame: MenuBoardFrameId): boolean {
@@ -286,11 +298,32 @@ function renderCanvasElement(
     className={`menu-board-element menu-board-canvas-element menu-board-element-${element.kind}`}
     data-element-id={element.id}
     data-selected={context.selectedElementId === element.id ? "true" : undefined}
-    style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: Math.floor(placed.layer) + 1 }}
+    style={{
+      left: rect.x,
+      top: rect.y,
+      width: rect.width,
+      height: rect.height,
+      zIndex: Math.floor(placed.layer) + 1,
+      ...bandCells(context, element, rect),
+    }}
     onClick={select === undefined ? undefined : selectElement.bind(null, select, element.id)}
   >
     {renderElementBody(context, element)}
   </div>;
+}
+
+/**
+ * The cells of a band of photos on the free canvas: every band of the
+ * board has the same columns and rows (`menuBoardBandCells`), so that its
+ * photos have one size and line up although the bands hold different
+ * numbers of items. A fixed layout leaves them to the CSS.
+ */
+function bandCells(context: RenderContext, element: MenuBoardElement, rect: MenuBoardRect): React.CSSProperties {
+  if (element.kind !== "section") return {};
+  const row = element.row ?? context.content.style?.itemRow ?? "line";
+  if (!PHOTO_ROWS.has(row)) return {};
+  const cells = menuBoardBandCells(row, menuBoardBandItemsWidth(row, rect.width), context.photoColumns);
+  return { "--band-cells": String(cells.columns), "--band-rows": String(cells.rows) } as React.CSSProperties;
 }
 
 function selectElement(select: (elementId: string) => void, elementId: string, event: React.MouseEvent): void {
@@ -336,6 +369,7 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement): R
           src={`${context.content.mediaBase}${encodeURIComponent(element.mediaId)}`}
           alt={element.altText}
           data-fit={element.fit}
+          style={imageStyle(element)}
           loading="eager"
           decoding="async"
           draggable={false}
@@ -346,6 +380,17 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement): R
     default:
       return element satisfies never;
   }
+}
+
+/** The opacity and the corners of an image; an image with neither has no style. */
+function imageStyle(
+  element: Readonly<{ opacity?: string; radius?: string }>,
+): React.CSSProperties | undefined {
+  if (element.opacity === undefined && element.radius === undefined) return undefined;
+  return {
+    ...(element.opacity === undefined ? {} : { opacity: Number(element.opacity) / 100 }),
+    ...(element.radius === undefined ? {} : { borderRadius: `${element.radius}px` }),
+  };
 }
 
 function renderPickupCodes(
@@ -369,27 +414,72 @@ function renderPickupCode(code: string, index: number): React.ReactNode {
 
 function renderSection(context: RenderContext, sectionId: string, note: string, row: MenuBoardItemRow): React.ReactNode {
   const section = context.content.sections.find((candidate) => candidate.sectionId === sectionId);
-  if (section === undefined) return <p className="menu-board-missing">This menu section is not on the menu.</p>;
-  const items = section.itemIds.flatMap((itemId) => {
-    const item = context.content.items.find((candidate) => candidate.itemId === itemId);
-    // With live facts, the board shows only the items on the published menu.
-    if (item === undefined || (context.entries !== null && !context.entries.has(itemId))) return [];
-    return [item];
-  });
+  if (section === undefined) return <p className="menu-board-missing">This section is not in Menu items.</p>;
+  const items = shownItems(context.content, context.entries, section);
+  // A band of photos takes as many cells as the board's longest band, so
+  // that every band has the same grid: the cells past its items are empty.
+  const fillers = PHOTO_ROWS.has(row) ? Math.max(0, context.photoColumns - items.length) : 0;
   return <>
     <h2 className="menu-board-section-title">{section.title}</h2>
     {note.length > 0 ? <span className="menu-board-note">{note}</span> : null}
     <ul className="menu-board-items" data-row={row}>
       {items.map(renderItem.bind(null, context, row))}
+      {Array.from({ length: fillers }, renderFiller.bind(null, row))}
     </ul>
   </>;
 }
 
+/** The items of a section that the board shows, in menu order. */
+function shownItems(
+  content: BoardContent,
+  entries: ReadonlyMap<string, MenuScreenEntry> | null,
+  section: MenuBoardReleaseSection,
+): readonly MenuBoardReleaseItem[] {
+  return section.itemIds.flatMap((itemId) => {
+    const item = content.items.find((candidate) => candidate.itemId === itemId);
+    // With live facts, the board shows only the items on the published menu.
+    if (item === undefined || (entries !== null && !entries.has(itemId))) return [];
+    return [item];
+  });
+}
+
+/**
+ * The number of columns of every band of photos on the board: the most
+ * items in one band. Every band takes this many equal columns, so that the
+ * photos of all bands have one size and line up, and a band with fewer
+ * items leaves its last columns empty.
+ */
+function photoColumns(content: BoardContent, entries: ReadonlyMap<string, MenuScreenEntry> | null): number {
+  let most = 1;
+  for (const element of content.elements) {
+    if (element.kind !== "section" || !PHOTO_ROWS.has(element.row ?? content.style?.itemRow ?? "line")) continue;
+    const section = content.sections.find((candidate) => candidate.sectionId === element.sectionId);
+    if (section !== undefined) most = Math.max(most, shownItems(content, entries, section).length);
+  }
+  return most;
+}
+
+/** The item rows that put each item's photo first, over its label. */
+const PHOTO_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["poster", "catalogue", "gallery", "round"]);
+
+/** The item rows that show the product's photo when it has one. */
+const PHOTO_SHOWN_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([...PHOTO_ROWS, "tiles", "thumbnail"]);
+
+/** The item rows that show an item's description under its name. */
+const DESCRIBED_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([
+  "stacked", "tiles", "catalogue", "gallery", "thumbnail", "round", "compact",
+]);
+
+/** The item rows that set the name and notes beside the price. */
+const COPY_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["stacked", "tiles", "thumbnail", "compact"]);
+
 /**
  * One instance of the item-row component (Plan 40B phase 5). Every variant
  * shows the same facts: the name, the live price or deal, and the sold-out
- * mark; "stacked" and "tiles" also show the description, and "tiles"
- * shows the product's photo.
+ * mark. Most rows also show the description. A tile and a thumbnail show
+ * the product's photo when it has one; a photo row always keeps a photo's
+ * place, so that the cards of a band line up. A round photo sits in a
+ * square frame, so that it stays a circle in a cell of any shape.
  */
 function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoardReleaseItem): React.ReactNode {
   const entry = context.entries?.get(item.itemId);
@@ -400,26 +490,40 @@ function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoa
     : entry === undefined
       ? null
       : renderPrice(context, entry);
-  const description = (row === "stacked" || row === "tiles") && item.description.length > 0
+  const description = DESCRIBED_ROWS.has(row) && item.description.length > 0
     ? <span className="menu-board-item-description">{item.description}</span>
     : null;
-  // A tile shows the product's photo from the shop (Plan 40B), when it has one.
-  const photo = row === "tiles" && entry?.image != null ? renderPhoto(entry.image, item.name) : null;
+  const photoRow = PHOTO_ROWS.has(row);
+  const image = PHOTO_SHOWN_ROWS.has(row) && entry?.image != null ? renderPhoto(entry.image, item.name) : null;
+  const photo = image ?? (photoRow ? <span className="menu-board-photo menu-board-photo-empty" aria-hidden="true" /> : null);
   return <li
     key={item.itemId}
     className="menu-board-item"
     data-row={row}
-    data-photo={photo === null ? undefined : "true"}
+    data-photo={image === null ? undefined : "true"}
     data-sold-out={soldOut ? "true" : undefined}
   >
-    {photo}
+    {row === "round" ? <span className="menu-board-photo-frame">{photo}</span> : photo}
+    {photoRow ? <span className="menu-board-item-label">
+      <span className="menu-board-item-copy">{name}{description}</span>
+      {price}
+    </span> : null}
     {row === "price_first" ? <>{price}{name}</> : null}
     {row === "line" ? <>{name}{price}</> : null}
     {row === "leader" ? <>{name}<span className="menu-board-item-leader" aria-hidden="true" />{price}</> : null}
-    {row === "stacked" || row === "tiles" ? <>
+    {COPY_ROWS.has(row) ? <>
       <span className="menu-board-item-copy">{name}{description}</span>
       {price}
     </> : null}
+  </li>;
+}
+
+/** An empty cell of a band of photos, with the room of a photo and a label. */
+function renderFiller(row: MenuBoardItemRow, _value: unknown, index: number): React.ReactNode {
+  const photo = <span className="menu-board-photo menu-board-photo-empty" />;
+  return <li key={`filler:${index}`} className="menu-board-item" data-row={row} data-filler="true" aria-hidden="true">
+    {row === "round" ? <span className="menu-board-photo-frame">{photo}</span> : photo}
+    <span className="menu-board-item-label"><span className="menu-board-item-copy" /></span>
   </li>;
 }
 
@@ -433,7 +537,7 @@ function renderProduct(context: RenderContext, itemId: string, look: "row" | "ti
   const entry = context.entries?.get(itemId);
   if (context.notServing) return null;
   if (item === undefined || (context.entries !== null && entry === undefined))
-    return <p className="menu-board-missing">This product is not on the menu.</p>;
+    return <p className="menu-board-missing">This product is not in Menu items.</p>;
   if (look !== "price") {
     const row = look === "row" ? "leader" : "tiles";
     return <ul className="menu-board-items menu-board-product-items" data-row={row}>
@@ -456,7 +560,7 @@ function renderFeatured(context: RenderContext, itemId: string, label: string, n
   const entry = context.entries?.get(itemId);
   if (context.notServing) return null;
   if (item === undefined || (context.entries !== null && entry === undefined))
-    return <p className="menu-board-missing">The featured item is not on the menu.</p>;
+    return <p className="menu-board-missing">The featured item is not in Menu items.</p>;
   const soldOut = entry?.availability === "unavailable";
   const photo = entry?.image != null ? renderPhoto(entry.image, item.name) : null;
   return <div

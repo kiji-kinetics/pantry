@@ -1,41 +1,41 @@
-import { workspaceCanvasLabelAllowsReaders } from "@purin-labs/conversation/chat/conversation-disclosure";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { decideChatFlowDelivery } from "@purin-labs/conversation/chat/information-flow";
-import { authorizeConversation } from "@purin-labs/conversation/chat/conversation-access";
-import type { ConversationId } from "@purin-labs/control-api";
-import { applyAgentMessageAssemblyEvent } from "@purin-labs/agent/actors/agent-message-assembly";
-import { resolveActiveSessionActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { SessionActor } from "@purin-labs/agent/actors/session/session-actor";
+import { workspaceCanvasLabelAllowsReaders } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { decideChatFlowDelivery } from "@kiji-kinetics/conversation/chat/information-flow";
+import { authorizeConversation } from "@kiji-kinetics/conversation/chat/conversation-access";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import { applyAgentMessageAssemblyEvent } from "@kiji-kinetics/agent/actors/agent-message-assembly";
+import { resolveActiveSessionActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { SessionActor } from "@kiji-kinetics/agent/actors/session/session-actor";
 import {
   parseSessionTurnStreamRecord,
   type SessionTurnStreamRecord,
-} from "@purin-labs/agent/actors/agent-session-turn-stream";
-import type { Env } from "@purin-labs/kernel/env";
-import type { AgentEvent, RequestAuthority } from "@purin-labs/contracts";
-import { FlowBinding } from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/agent/actors/agent-session-turn-stream";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { AgentEvent, RequestAuthority } from "@kiji-kinetics/contracts";
+import { FlowBinding } from "@kiji-kinetics/authority/policy/information-flow/index";
 import {
   conversationTimeline,
   type ConversationStream,
-} from "@purin-labs/conversation/chat/conversation";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 import {
   readConversation,
   readConversationStatus,
   reconcileRevokedConversationRun,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import { projectReplyStreamText } from "./reply-stream-projector";
 
-import type { PortalChatStreamRecord } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { PortalChatStreamRecord } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   backoffDelay,
   errorMessage,
   parseJsonOrNull,
-} from "@purin-labs/std";
-import { parseRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { authorizeSessionTurnOrigin } from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/std";
+import { parseRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { authorizeSessionTurnOrigin } from "@kiji-kinetics/conversation/chat/turn-access";
 
 type StreamInput = {
   readonly env: Env;

@@ -2,25 +2,25 @@ import type { UnitTestEnv } from "./worker-fakes";
 import {
   shareConversation,
   type ConversationSharingCommand,
-} from "@purin-labs/conversation/chat/conversation-sharing";
-import { mutateProjectAccess } from "@purin-labs/conversation/projects/membership";
+} from "@kiji-kinetics/conversation/chat/conversation-sharing";
+import { mutateProjectAccess } from "@kiji-kinetics/conversation/projects/membership";
 import {
   deleteArchivedChat,
   type ChatDeletionCommand,
-} from "@purin-labs/conversation/chat/deletion";
+} from "@kiji-kinetics/conversation/chat/deletion";
 import type {
   ProjectAccessCommand,
   ProjectId,
   ConversationId,
-} from "@purin-labs/control-api";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/control-api";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   forkChat,
   type ChatForkCommand,
-} from "@purin-labs/conversation/chat/forks";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/conversation/chat/forks";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 declare const env: UnitTestEnv;
 declare const identity: ConversationScope;

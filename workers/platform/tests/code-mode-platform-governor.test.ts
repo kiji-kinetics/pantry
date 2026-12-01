@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CodeModePlatformGovernorActor,
   type CodeModePlatformReservation,
-} from "@purin-labs/agent/actors/code-mode-platform-governor";
+} from "@kiji-kinetics/agent/actors/code-mode-platform-governor";
 import {
   CODE_MODE_ENGINE_RESERVED_COST_MICROS,
   CODE_MODE_PRICE_BOOK_REVISION_V2,
@@ -16,12 +16,12 @@ import {
   type CodeModeOrganisationReserveInput,
   type WorkspaceExecutorAllocationReservation,
   type WorkspaceExecutorAllocationReserveInput,
-} from "@purin-labs/agent/actors/code-mode-budget";
+} from "@kiji-kinetics/agent/actors/code-mode-budget";
 import {
   parseRequestId,
   parseSessionId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
 const DIGEST = "a".repeat(64);

@@ -1,6 +1,6 @@
 # FND-01 — Tenancy and placement
 
-Purin Pantry serves many Organisations from one set of Workers. An Organisation is the
+Kiji Pantry serves many Organisations from one set of Workers. An Organisation is the
 tenant: each record, each Actor name and each object key belongs to one Organisation.
 Each Organisation has a placement, which names the cell that holds its records and runs
 its Actors. A cell is one regional D1 database and one location hint for Durable
@@ -298,7 +298,7 @@ cast to a handle type outside `database-handles.ts`. It refuses a new plain `D1D
 above the count in `scripts/database-handles-ratchet.json`. It refuses SQL text that
 writes a shared table outside `data/shared-rows/`. `pnpm lint:d1-patch` refuses a
 baseline change without a patch script in `workers/platform/scripts/`.
-`pnpm --filter @purin-labs/platform d1:schema:remote:check` runs
+`pnpm --filter @kiji-kinetics/platform d1:schema:remote:check` runs
 `scripts/check-d1-schema.mjs` for production. It fails when a bound database lacks a
 table, a column, an index or a trigger of its baseline.
 
@@ -359,9 +359,9 @@ The boundaries:
   (`data/organisation-regional-copy.ts`) and the item tables of a move. This spec owns
   the placement rows and the journal state.
 - FND-04 owns the model routes and their funding. FND-06 owns identity, roles, control
-  sessions, policy and the AI budget routes. FND-08 owns Purin Vault.
+  sessions, policy and the AI budget routes. FND-08 owns Kiji Vault.
 - ORG-01 owns creation, setup, archive, restore, deletion and purge of an Organisation,
-  and its invitations. ORG-02 owns the monthly allowance of Jev from Purin.
+  and its invitations. ORG-02 owns the monthly allowance of Jev from Kiji.
 - DEV-01 places each `DeviceFleetActor` with its Organisation. ENG-04 owns the test
   rules.
 - ENG-03 owns the names of the deployed stack: `pantry-global-apac`,
@@ -380,7 +380,7 @@ The boundaries:
 - No code writes the status `suspended` to the `organisation` row. The plan is always
   `beta`.
 - Subscription plans are not built. The two baselines have no table for a plan tier or
-  a quota. Other modules have spend limits: the monthly allowance of Jev from Purin
+  a quota. Other modules have spend limits: the monthly allowance of Jev from Kiji
   (ORG-02), and the daily and monthly Code Mode cost limits of each Organisation
   (`actors/code-mode-budget.ts`) and of the whole platform
   (`actors/code-mode-platform-governor.ts`). `economics-costs.md` gives plan tiers,

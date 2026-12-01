@@ -21,6 +21,7 @@ const SOURCES = [
   "packages/commerce-contracts/src",
   "packages/commerce-client/src",
   "packages/commerce-query-sqlite/src",
+  "packages/checkout/src",
   "packages/std/src",
   "packages/type-utils/src",
 ];

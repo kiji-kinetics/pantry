@@ -1,15 +1,15 @@
-import { textLimit } from "@purin-labs/contract-schema";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import { parseReplyCitations } from "../../mail-inbox/reply-sources";
 import {
   parseIntegrationAccountReference,
-} from "@purin-labs/authority/access-control/integration-discovery";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/authority/access-control/integration-discovery";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { parseOperationalEmailTarget } from "../../data/email-operational";
 import {
   parseEmailSelfTestRequest,
   validEmailSelfTestContent,
 } from "../../data/email-self-test";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type {
   HarnessEmailMailboxSearch,
   HarnessEmailOperationalPropose,
@@ -19,9 +19,9 @@ import type {
   HarnessWhatsAppSupportRead,
   HarnessWhatsAppSupportReplySend,
 } from "./services";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { jsonSchema } from "@purin-labs/agent-tools/define-tool";
-import { STORED_ACCESS_ENDED_NOTE } from "@purin-labs/agent-tools/tool-effect";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
 import { defineChannelTool } from "./services";
 
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;

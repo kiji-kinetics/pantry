@@ -1,7 +1,7 @@
 import type {
   PhysicsRecording,
   PhysicsSequence,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
   loadPhysicsReplay,
   navigateRecording,
@@ -10,9 +10,9 @@ import {
   type RecordingSource,
   type RecordingDocument,
   type RecordingNavigation,
-} from "@purin-labs/production-simulation/simulator/playback-state";
-import type { TransferInput } from "@purin-labs/production-simulation/recipes/bakery/workcell-input";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
+import type { TransferInput } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 declare const recording: PhysicsRecording;
 declare const activeRecording: Variant<PlaybackSession, "recording">;

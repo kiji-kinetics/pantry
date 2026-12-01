@@ -19,7 +19,7 @@ The production Pub/Sub half is built in Google Cloud project `purin-pantry`
 | Push identity   | `pantry-gmail-push@purin-pantry.iam.gserviceaccount.com` (no key issued)     |
 | Token minting   | Pub/Sub service agent granted `roles/iam.serviceAccountTokenCreator`         |
 | Subscription    | `pantry-gmail-push-sub`, OIDC, audience = push endpoint, no expiry           |
-| Push endpoint   | `https://pantry.purin.io/hook/email/google`                  |
+| Push endpoint   | `https://pantry.kiji.sh/hook/email/google`                  |
 
 Gmail API and Pub/Sub API are enabled on that project.
 
@@ -49,7 +49,7 @@ Without an OAuth client no mailbox can be connected, so every canary step below
 is blocked until these exist.
 
 The Worker must also be deployed with the Gmail routes. As of this writing
-`POST https://pantry.purin.io/hook/email/google` answers 404,
+`POST https://pantry.kiji.sh/hook/email/google` answers 404,
 so production is serving a build that predates the mailbox work: the push
 subscription is wired correctly and delivers, but there is nothing to receive
 it yet. Verify the endpoint answers 503 (configuration missing) or 401 (bad
@@ -82,7 +82,7 @@ Plan 93 step 4 set up project `purin-pantry` on 22 November 2026: an External
 consent screen "In production" with the scopes `openid`, `userinfo.email`,
 `userinfo.profile`, `gmail.readonly`, `gmail.compose`, `gmail.send` and
 `drive.file`, and one web client, "Purin Pantry web", whose redirect URIs are
-the sign-in, Gmail and Drive callbacks on `https://pantry.purin.io`. The
+the sign-in, Gmail and Drive callbacks on `https://pantry.kiji.sh`. The
 client id is in `env.production.vars` as `GOOGLE_OIDC_CLIENT_ID`,
 `GMAIL_OAUTH_CLIENT_ID` and `GDRIVE_OAUTH_CLIENT_ID`, and its secret is the
 Worker secret of each. Open: Google verification of the restricted Gmail

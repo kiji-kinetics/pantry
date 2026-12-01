@@ -4,14 +4,14 @@
 import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { advanceOrderQueueEntry } from "@purin-labs/area-cafe-contract/server/order-queue-commands";
-import { googleConfig } from "@purin-labs/control/worker/google-oidc-config";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { parseIntegrationAccountId, parseRequestId } from "@purin-labs/kernel/ids";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { reconcileCommerceOutbox } from "@purin-labs/area-commerce/server/outbox-worker";
+import { isRecord } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { advanceOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseIntegrationAccountId, parseRequestId } from "@kiji-kinetics/kernel/ids";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import {
   placeCafeOrder,
   publishCafeMenu,

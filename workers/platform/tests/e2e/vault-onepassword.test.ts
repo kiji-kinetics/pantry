@@ -4,9 +4,9 @@ import {
   parseVaultEventList,
   parseVaultItemList,
   parseVaultStoreResult,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { installMemoryFixture, post, type Member } from "./memory-support";
 import {

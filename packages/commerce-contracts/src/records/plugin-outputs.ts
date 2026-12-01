@@ -8,8 +8,8 @@ import { Value } from "typebox/value";
 import {
   NonNegativeInteger,
   PositiveInteger,
-} from "@purin-labs/contract-schema";
-import { decodeValue } from "@purin-labs/contract-schema/sorted-unions";
+} from "@kiji-kinetics/contract-schema";
+import { decodeValue } from "@kiji-kinetics/contract-schema/sorted-unions";
 
 /** A message for a buyer or staff: not blank, at most 300 characters. */
 const messageSchema = Type.Refine(Type.String(), isMessage, messageError);

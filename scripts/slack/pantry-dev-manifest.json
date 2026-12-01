@@ -1,6 +1,6 @@
 {
   "display_information": {
-    "name": "Purin Pantry Dev",
+    "name": "Kiji Pantry Dev",
     "description": "Bakery operating system"
   },
   "features": {
@@ -25,7 +25,7 @@
   },
   "settings": {
     "event_subscriptions": {
-      "request_url": "https://slack.pantry.purin.io/slack/events",
+      "request_url": "https://slack.pantry.kiji.sh/slack/events",
       "bot_events": [
         "app_uninstalled",
         "app_mention",
@@ -37,7 +37,7 @@
     },
     "interactivity": {
       "is_enabled": true,
-      "request_url": "https://slack.pantry.purin.io/slack/interactions"
+      "request_url": "https://slack.pantry.kiji.sh/slack/interactions"
     },
     "socket_mode_enabled": false,
     "org_deploy_enabled": false,

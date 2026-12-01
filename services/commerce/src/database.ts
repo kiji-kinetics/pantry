@@ -15,6 +15,18 @@ export interface CommerceStatement {
   run(...bindings: readonly CommerceSqlValue[]): CommerceRunResult;
 }
 
+/** Whether the database holds this merchant. */
+export function merchantExists(
+  database: CommerceDatabase,
+  merchantId: string,
+): boolean {
+  return (
+    database
+      .prepare("SELECT 1 AS present FROM merchant WHERE merchant_id = ?")
+      .get<Readonly<{ present: number }>>(merchantId) !== undefined
+  );
+}
+
 export interface CommerceDatabase {
   exec(query: string): void;
   prepare(query: string): CommerceStatement;

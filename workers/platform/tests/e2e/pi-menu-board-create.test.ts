@@ -1,23 +1,25 @@
 // Plan 40B, the start screen: a new board starts from a layout's template,
-// a blank free canvas or a designed menu. The owner makes a blank canvas
-// and a Night market board through the Portal's route; a viewer is
-// refused, and a design on a fixed layout is refused. Sous Chef makes a Matcha
+// a blank free canvas or a designed menu. The owner makes a blank canvas,
+// a Night market board, a Price list and a Leaflet through the Portal's
+// route; a viewer is refused, and a design on a fixed layout is refused. Sous Chef makes a Gallery
 // board for a portrait TV with menu_board_create: a wrong start comes back
-// in words that it can act on, and the board that it makes has the Matcha
-// style, tiles, and the elements of the template of its shape. People open the board
-// in its room and see what Sous Chef made.
+// in words that it can act on, and the board that it makes has the Gallery
+// style, its photo row, and one band of the same size for each section,
+// which together fill the board's width. People open the board in its room
+// and see what Sous Chef made.
 import { expect, it, type TestContext } from "vitest";
 import {
   MENU_BOARD_STYLE_PRESETS,
   type MenuBoardSnapshot,
-} from "@purin-labs/menu-board-crdt";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/menu-board-crdt";
+import { isRecord } from "@kiji-kinetics/std";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
   BASE,
   BoardPeer,
   boardIdOf,
   delivered,
+  addDraftSections,
   installBoardJourney,
   redactIds,
   send,
@@ -55,9 +57,12 @@ it(
     const fixed = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
       title: "Wrong",
       layout: "three_columns",
-      start: "matcha_bar",
+      start: "gallery",
     });
     expect([fixed.status, fixed.body]).toEqual([422, { ok: false, error: "menu_board_invalid" }]);
+
+    // The menu gets two more sections, so that a design has three bands.
+    await addDraftSections(journey.owner, ["Coffee", "Pastries"]);
 
     // The owner makes a blank canvas and a Night market board.
     const blank = await made(journey.owner, { title: "Blank", layout: "canvas_tablet", start: "blank" });
@@ -76,12 +81,27 @@ it(
     ]);
     expect(night.elements.every((element) => element.placement.frameId === "canvas")).toBe(true);
 
-    // Sous Chef makes a Matcha board for the window TV.
+    // The Price list sets the three sections side by side in three columns.
+    const prices = await made(journey.owner, { title: "Prices", layout: "canvas_landscape", start: "price_list" });
+    expect(prices.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.newsprint.style, itemRow: "thumbnail" });
+    const priceColumns = sectionsOf(prices);
+    expect(priceColumns).toHaveLength(3);
+    expect(new Set(priceColumns.map((section) => section.rect.x)).size).toBe(3);
+    // The Leaflet shows two bands of round photos, and the third section as a
+    // short list in a column at their right.
+    const leaflet = await made(journey.owner, { title: "Leaflet", layout: "canvas_landscape", start: "leaflet" });
+    expect(leaflet.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.white.style, itemRow: "round" });
+    const leafletSections = sectionsOf(leaflet);
+    expect(leafletSections.map((section) => section.row)).toEqual(["board", "board", "compact"]);
+    const [firstBand, , list] = leafletSections;
+    expect(list !== undefined && firstBand !== undefined && list.rect.x >= firstBand.rect.x + firstBand.rect.width).toBe(true);
+
+    // Sous Chef makes a Gallery board for the window TV.
     await sendListingMessage(
       "app_mention",
       "EvCreateUrk",
       ROOT_TS,
-      "<@U0PANTRY> Make a Matcha menu board for the portrait TV in the window. Call it Window.",
+      "<@U0PANTRY> Make a Gallery menu board for the portrait TV in the window. Call it Window.",
     );
     await expect
       .poll(delivered.bind(null, journey.slack), { timeout: 45_000 })
@@ -94,10 +114,24 @@ it(
     try {
       const board = peer.read();
       expect(board.layout).toBe("canvas_portrait");
-      expect(board.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.matcha.style, itemRow: "tiles" });
-      // The design places the same elements as the template, in its style.
-      expect(board.elements.map((element) => element.kind)).toEqual(templateKinds);
-      expect(board.elements.at(-1)?.kind).toBe("order_qr");
+      expect(board.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.gallery.style, itemRow: "gallery" });
+      // The design shows each section of the template as one band, with no
+      // featured item, and the QR code beside the heading.
+      const sections = templateKinds.filter((kind) => kind === "section").length;
+      // A new draft starts with one section; the journey added two.
+      expect(sections).toBe(3);
+      expect(board.elements.map((element) => element.kind)).toEqual([
+        "heading",
+        ...Array.from({ length: sections }, () => "section"),
+        "order_qr",
+      ]);
+      const bands = board.elements.flatMap((element) =>
+        element.kind === "section" && element.placement.frameId === "canvas" ? [element.placement.rect] : []);
+      // Every band has the same size, so the photos of all bands line up, and
+      // the columns of bands span the board from margin to margin.
+      expect(new Set(bands.map((rect) => `${rect.width}x${rect.height}`)).size).toBe(1);
+      expect(Math.min(...bands.map((rect) => rect.x))).toBe(48);
+      expect(Math.max(...bands.map((rect) => rect.x + rect.width))).toBeGreaterThanOrEqual(720 - 48 - 1);
       task.meta.menuBoardCreate = {
         substituted: [
           "model provider (deterministic OpenRouter transport)",
@@ -107,7 +141,10 @@ it(
         refused: { viewer: viewer.status, designOnFixedLayout: fixed.status },
         blank: { layout: blank.layout, elements: blank.elements.length },
         nightMarket: night.elements.map((element) => element.kind),
+        priceList: priceColumns.map((section) => section.rect),
+        leaflet: leafletSections,
         urk: {
+          bands,
           layout: board.layout,
           itemRow: board.style.itemRow,
           background: board.style.background,
@@ -136,6 +173,16 @@ async function made(
   }
 }
 
+/** The sections of a canvas board in their order, with their row and rect. */
+function sectionsOf(
+  board: MenuBoardSnapshot,
+): readonly Readonly<{ row: string; rect: Readonly<{ x: number; y: number; width: number; height: number }> }>[] {
+  return board.elements.flatMap((element) =>
+    element.kind === "section" && element.placement.frameId === "canvas"
+      ? [{ row: element.row ?? "board", rect: element.placement.rect }]
+      : []);
+}
+
 function boardsOf(body: unknown): readonly Readonly<{ boardId: string; title: string }>[] {
   if (!isRecord(body) || !Array.isArray(body.boards)) throw new Error(`No boards: ${JSON.stringify(body)}`);
   return body.boards as Readonly<{ boardId: string; title: string }>[];
@@ -156,14 +203,14 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       // A designed menu on a fixed layout: the tool says what fits.
       return openRouterToolCall(
         "menu_board_create",
-        { title: "Window", layout: "portrait_list", start: "matcha_bar" },
+        { title: "Window", layout: "portrait_list", start: "gallery" },
         "cr_wrong",
       );
     case 3:
       expect(last).toContain("need a canvas_* layout");
       return openRouterToolCall(
         "menu_board_create",
-        { title: "Window", layout: "canvas_portrait", start: "matcha_bar" },
+        { title: "Window", layout: "canvas_portrait", start: "gallery" },
         "cr_make",
       );
     case 4:

@@ -1,7 +1,7 @@
 import { Container } from "@cloudflare/containers";
 
-import { eraseIdleContainerState } from "@purin-labs/actor-runtime/actors/unregistered-actor-erasure";
-import type { Env } from "@purin-labs/kernel/env";
+import { eraseIdleContainerState } from "@kiji-kinetics/actor-runtime/actors/unregistered-actor-erasure";
+import type { Env } from "@kiji-kinetics/kernel/env";
 
 const CUSTOM_CONNECTOR_FETCH_PORT = 8080;
 
@@ -27,7 +27,7 @@ export class CustomConnectorFetchContainer extends Container<Env> {
   }
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     CUSTOM_CONNECTOR_FETCH: DurableObjectNamespace<CustomConnectorFetchContainer>;
   }

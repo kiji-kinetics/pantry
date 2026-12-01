@@ -1,23 +1,23 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@purin-labs/std";
-import { createEmbeddedHarnessModelRouteLease } from "@purin-labs/agent/actors/session/model-route";
-import { resolveClaudeAccessToken } from "@purin-labs/agent/models/claude-connection";
+import { isRecord } from "@kiji-kinetics/std";
+import { createEmbeddedHarnessModelRouteLease } from "@kiji-kinetics/agent/actors/session/model-route";
+import { resolveClaudeAccessToken } from "@kiji-kinetics/agent/models/claude-connection";
 import {
   parseVaultHandle,
   storeVaultSecret,
-} from "@purin-labs/authority/credential-vault/index";
-import { resolveVaultHandle } from "@purin-labs/authority/credential-vault/service";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/service";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseSessionId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { resolveOrganisationModelRouteAtScope } from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { resolveOrganisationModelRouteAtScope } from "@kiji-kinetics/agent/models/route";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { network } from "./network";
 import {

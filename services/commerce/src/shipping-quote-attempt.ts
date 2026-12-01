@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-import type { ShippingQuoteSnapshot } from "@purin-labs/commerce-contracts";
-import { parseShippingQuoteSnapshot } from "@purin-labs/commerce-client";
+import type { ShippingQuoteSnapshot } from "@kiji-kinetics/commerce-contracts";
+import { parseShippingQuoteSnapshot } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "./database.ts";
 import {
@@ -13,8 +13,8 @@ import type {
   ShippingQuoteRequest,
   ShippingQuoteResult,
 } from "./regional-shipping.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { hasExactKeys, isNormalizedText, isRecord } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { hasExactKeys, isNormalizedText, isRecord } from "@kiji-kinetics/std";
 
 type ShippingQuoteAttemptBase = Readonly<{
   attemptId: string;

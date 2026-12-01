@@ -1,23 +1,23 @@
-import { hasExactKeys } from "@purin-labs/std";
-import { isChatEffort, type ChatEffort } from "@purin-labs/control-api";
+import { hasExactKeys } from "@kiji-kinetics/std";
+import { isChatEffort, type ChatEffort } from "@kiji-kinetics/control-api";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   admitUserMutation,
   controlMutationIdentity,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { organisationPath } from "@purin-labs/control/worker/path-match";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { organisationPath } from "@kiji-kinetics/control/worker/path-match";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { prepareControlMutationReceipt } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/control/worker/http";
+import { prepareControlMutationReceipt } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   prepareOrganisationSlackReasoningEffortWrite,
   readOrganisationInferenceSelection,
-} from "@purin-labs/agent/data/organisation-inference-selection";
+} from "@kiji-kinetics/agent/data/organisation-inference-selection";
 
 /** The route of the level of Slack answers of one Organisation. */
 export type SlackReasoningEffortRoute = Readonly<{ organisationIdRaw: string }>;

@@ -3,7 +3,7 @@ import {
   COLLABORATION_PING_INTERVAL_MS,
   COLLABORATION_PONG,
   COLLABORATION_PONG_TIMEOUT_MS,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 
 /** How often a page pings its socket, and how long it waits for an answer. */
 export type SocketPings = Readonly<{ everyMs: number; timeoutMs: number }>;

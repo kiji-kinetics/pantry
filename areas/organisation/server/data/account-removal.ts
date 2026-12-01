@@ -2,53 +2,53 @@ import type {
   GlobalDatabase,
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   parseVaultHandle,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/domain";
+} from "@kiji-kinetics/authority/credential-vault/domain";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   prepareAccountContactVerificationsDelete,
   whatsappErasureStatements,
-} from "@purin-labs/area-inbox-contract/server/account-erasure";
-import { prepareProviderAccountCleanup } from "@purin-labs/area-integrations-contract/server/provider-account-cleanup";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/area-inbox-contract/server/account-erasure";
+import { prepareProviderAccountCleanup } from "@kiji-kinetics/area-integrations-contract/server/provider-account-cleanup";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   resolveIntegrationAccount,
   resolveProviderConnection,
   type IntegrationAccountMutation,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   prepareControlMutationReceipt,
   prepareOnboardingAuditEvent,
   prepareOnboardingEvent,
-} from "@purin-labs/tenancy/data/control-mutation";
-import { providerServices } from "@purin-labs/area-integrations-contract/server/provider-services";
-import { parseActiveIntegrationProvider } from "@purin-labs/connections/data/integration-provider-directory";
-import { fileAccountErasureStatements } from "@purin-labs/agent/context/files/index";
-import { sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import { providerServices } from "@kiji-kinetics/area-integrations-contract/server/provider-services";
+import { parseActiveIntegrationProvider } from "@kiji-kinetics/connections/data/integration-provider-directory";
+import { fileAccountErasureStatements } from "@kiji-kinetics/agent/context/files/index";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   prepareRemovedAccountPseudonymization,
   prepareRemovedAccountWebhooksDelete,
-} from "@purin-labs/connections/data/integration-account-writes";
-import { prepareRemovedAccountResourcesErasure } from "@purin-labs/connections/data/provider-resource";
-import { prepareRemovedAccountInstallationDelete } from "@purin-labs/tenancy/data/surface-installation-writes";
-import { prepareRemovedConnectionRevocation } from "@purin-labs/connections/data/provider-connection-writes";
-import { prepareRemovedConnectionGenerationsRevocation } from "@purin-labs/connections/data/provider-credential-generation";
+} from "@kiji-kinetics/connections/data/integration-account-writes";
+import { prepareRemovedAccountResourcesErasure } from "@kiji-kinetics/connections/data/provider-resource";
+import { prepareRemovedAccountInstallationDelete } from "@kiji-kinetics/tenancy/data/surface-installation-writes";
+import { prepareRemovedConnectionRevocation } from "@kiji-kinetics/connections/data/provider-connection-writes";
+import { prepareRemovedConnectionGenerationsRevocation } from "@kiji-kinetics/connections/data/provider-credential-generation";
 import {
   hasSlackOrganisationConnection,
   revokeDisabledSlackOrganisationConnection,
-} from "@purin-labs/authority/slack/installation-store";
-import { prepareConfigurationVersionBump } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/authority/slack/installation-store";
+import { prepareConfigurationVersionBump } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import type {
   RemoveIntegrationAccountError,
   RemoveIntegrationAccountResult,
-} from "@purin-labs/area-organisation-contract/server/organisation-services";
+} from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
 
 type OrganisationStateRow = {
   readonly configurationVersion: unknown;

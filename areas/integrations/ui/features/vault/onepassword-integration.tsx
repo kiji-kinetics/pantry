@@ -1,14 +1,14 @@
 import React from "react";
-import type { VaultItemList } from "@purin-labs/control-api";
+import type { VaultItemList } from "@kiji-kinetics/control-api";
 
-import { Button } from "@purin-labs/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import { VAULT_TRANSPORT, vaultErrorMessage, type VaultTransport } from "./api";
 import {
   ConnectForm,
   StoreDetails,
   type OnePasswordVaultChoice,
 } from "./store-panel";
-import "@purin-labs/area-integrations-contract/ui/features/vault/styles.css";
+import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 
 /**
  * The panel of the 1Password card on Integrations (Plan 79). Integrations
@@ -120,7 +120,7 @@ export function OnePasswordIntegrationPanel(props: {
   return (
     <section className="vault-integration" aria-label="1Password">
       <p className="vault-integration-lead">
-        Agents use the items through Purin Pantry and never see a password.
+        Agents use the items through Kiji Pantry and never see a password.
       </p>
       <p className="vault-notice" role="status">
         {notice}

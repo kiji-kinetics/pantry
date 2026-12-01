@@ -1,5 +1,5 @@
-import type { CommerceEntity } from "@purin-labs/commerce-contracts";
-import { SUPPLIER_DIRECTORY_LIST_ID } from "@purin-labs/commerce-client";
+import type { CommerceEntity } from "@kiji-kinetics/commerce-contracts";
+import { SUPPLIER_DIRECTORY_LIST_ID } from "@kiji-kinetics/commerce-client";
 import { commerceRecordLabel } from "./presentation";
 import type { CommerceEntityPlaneRouteProps } from "./entity-plane-types";
 import type { CommerceGraphPage } from "./route";

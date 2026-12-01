@@ -5,7 +5,7 @@ import {
   WORKSPACE_NAVIGATION_ENTRIES,
   workspacePagePath,
   workspaceResourcePath,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 
 const ORGANISATION_HANDLE = "pantry-cafes";
 const WORKSPACE_HANDLE = "cafe-central";

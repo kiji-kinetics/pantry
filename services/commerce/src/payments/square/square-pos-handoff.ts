@@ -16,10 +16,11 @@ import { createHash } from "node:crypto";
 import type {
   CommerceInPersonCollectionResultV1,
   CommercePaymentCaptureResultV1,
-} from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 
 import type { CommerceDatabase } from "../../database.ts";
+import { PAYMENT_CANCELLED } from "../payment-methods.ts";
 import type {
   InPersonClientHandoffOutcome,
   InPersonClientHandoffResult,
@@ -205,7 +206,7 @@ export async function reconcileSquarePosHandoff(
       kind: "declined",
       reason:
         row.errorCode === "payment_canceled"
-          ? "payment_cancelled"
+          ? PAYMENT_CANCELLED
           : `square_pos_${row.errorCode ?? "error"}`,
     };
   const indeterminate = (reason: string): CommercePaymentCaptureResultV1 => ({

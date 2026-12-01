@@ -104,3 +104,15 @@
 .menu-board-looks[aria-label="Fit"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
+/* The opacity and the corners of a selected image, in the element drawer. */
+.menu-board-image-style {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.menu-board-image-style .menu-board-looks[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

@@ -4,7 +4,7 @@
 // on the discounted amounts. A code use is held by the checkout and counted
 // when the order is placed.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
-import { parseCreateCommerceDiscountV1 as parseCreateCommerceDiscountV1Record, parseDeactivateCommerceDiscountV1 as parseDeactivateCommerceDiscountV1Record, parseCommerceDiscountV1 as parseCommerceDiscountV1Record, parseCommerceDiscountsV1 as parseCommerceDiscountsV1Record } from "@purin-labs/commerce-contracts/records/api-discounts";
+import { parseCreateCommerceDiscountV1 as parseCreateCommerceDiscountV1Record, parseDeactivateCommerceDiscountV1 as parseDeactivateCommerceDiscountV1Record, parseCommerceDiscountV1 as parseCommerceDiscountV1Record, parseCommerceDiscountsV1 as parseCommerceDiscountsV1Record } from "@kiji-kinetics/commerce-contracts/records/api-discounts";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;

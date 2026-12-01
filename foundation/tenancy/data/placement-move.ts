@@ -11,10 +11,10 @@
  * `quarantined`. A start of either kind refuses while a move of the other
  * kind is open, in the same statement that inserts the row.
  */
-import type { MachineEvent } from "@purin-labs/std/state-machine";
+import type { MachineEvent } from "@kiji-kinetics/std/state-machine";
 
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { GlobalQuerySource } from "./query-source";
 import { PLACEMENT_MOVE_MACHINE } from "./placement-move.machine";
 import { placementMoveConditions } from "./placement-move-conditions";

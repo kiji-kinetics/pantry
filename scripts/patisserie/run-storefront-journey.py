@@ -2,10 +2,10 @@
 
 The runner starts Commerce on a free port with fresh storage (the storefront
 proxies /v1 there) and provisions a café shop as Pantry provisions one: it has
-products but no menu yet, like the live shop on shop.purin.io. It runs the
+products but no menu yet, like the live shop on shop.kiji.sh. It runs the
 pâtisserie menu setup two times (the first run publishes the shop's first menu;
 a second run must leave one menu of twenty-four items), starts the storefront
-as shop.purin.io builds it, and drives it with the Playwright CLI. Screenshots
+as shop.kiji.sh builds it, and drives it with the Playwright CLI. Screenshots
 and the result go to output/playwright/patisserie-storefront.
 """
 
@@ -106,6 +106,13 @@ def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     if not (COMMERCE / ".dev.vars.local").exists():
         raise SystemExit("services/commerce/.dev.vars.local is missing")
+    # The engine serves the script of the payment frame as an asset.
+    subprocess.run(
+        ["pnpm", "--filter", "@kiji-kinetics/checkout", "build:frame"],
+        cwd=ROOT,
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
     run_id = uuid.uuid4().hex[:8]
     port = free_port()
     commerce = subprocess.Popen(
@@ -181,11 +188,14 @@ def run_journey(cli: Path, run_id: str, commerce: str) -> None:
         journey = (ROOT / "scripts/patisserie/storefront-journey.js").read_text()
         journey = journey.strip().removesuffix(";")
         journey = journey.replace("JOURNEY_SITE", json.dumps(site_url))
+        journey = journey.replace(
+            "JOURNEY_ORDER_PAGE", json.dumps(f"{site_url}shops/{MERCHANT}")
+        )
         journey = journey.replace("JOURNEY_ARTIFACTS", json.dumps(str(ARTIFACTS)))
         output = run_cli(cli, session, ["run-code", journey], "journey")
         evidence = {
             "backend": "local Commerce Worker with its own storage",
-            "site": "the storefront built as shop.purin.io builds it",
+            "site": "the storefront built as shop.kiji.sh builds it",
             "menuSetup": runs,
             "journey": result_json(output),
         }

@@ -1,10 +1,10 @@
 import React from "react";
 import { ThreadTitle } from "./thread-title";
 import { Check } from "lucide-react";
-import { DashboardSidebarToggleIcon } from "@purin-labs/ui/dashboard-sidebar-toggle-icon";
+import { DashboardSidebarToggleIcon } from "@kiji-kinetics/ui/dashboard-sidebar-toggle-icon";
 import { ChatContextChip } from "./context";
-import type { ChatModelOption } from "@purin-labs/control-api/portal/chat";
-import type { ChatEffort } from "@purin-labs/control-api";
+import type { ChatModelOption } from "@kiji-kinetics/control-api/portal/chat";
+import type { ChatEffort } from "@kiji-kinetics/control-api";
 import {
   chooseSupportedEffort,
   modelOptionHasId,

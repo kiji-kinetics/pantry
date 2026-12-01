@@ -1,17 +1,17 @@
-import { controlRead } from "@purin-labs/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import type {
   TerminalConfigurationRequest,
   TerminalCounterReadback,
   TerminalPairingReadback,
   TerminalPairingRequest,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   type TerminalOperations,
   type TerminalOperationsView,
   parseOperationsEnvelope,
   parseOperationsOnlyEnvelope,
   parsePairingEnvelope,
-} from "@purin-labs/control-api/portal/terminals";
+} from "@kiji-kinetics/control-api/portal/terminals";
 
 export type TerminalMutationTransport = (
   path: string,

@@ -1,7 +1,7 @@
-import type { OrganisationHomeRegions } from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+import type { OrganisationHomeRegions } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { OrganisationPlacementBindings } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   nearestOrganisationPlacementCell,
   parseOrganisationPlacementCells,
@@ -9,8 +9,8 @@ import {
   type InitialOrganisationPlacement,
   type OrganisationPlacementCell,
   type RequestLocation,
-} from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 type OrganisationHomeRegionError = {
   readonly code: "organisation_placement_configuration_invalid";

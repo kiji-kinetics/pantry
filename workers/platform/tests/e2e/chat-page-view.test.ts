@@ -9,8 +9,8 @@ import {
   newProjectId,
   type ConversationId,
   type SurfaceObservationV2,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { answers } from "./chat-permission-support";
 import {

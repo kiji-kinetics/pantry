@@ -39,9 +39,9 @@ import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
-import { PiToolArgumentStream } from "@purin-labs/agent/actors/pi-tool-argument-stream";
-import { menuBoardEdit } from "@purin-labs/area-cafe/server/agent-tools/drafts/drafts";
-import { draftEdit } from "@purin-labs/area-cafe/server/agent-tools/drafts/board-draft-edit";
+import { PiToolArgumentStream } from "@kiji-kinetics/agent/actors/pi-tool-argument-stream";
+import { menuBoardEdit } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/drafts";
+import { draftEdit } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/board-draft-edit";
 
 type Route = "openrouter" | "openai" | "openai-codex" | "anthropic";
 

@@ -1,28 +1,28 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { fetchConnectorMail, type MailConnectorContext } from "./execution";
-import { isActorExecutionActive } from "@purin-labs/actor-runtime/actors/actor-execution-quiescence";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   MailOrganizationCommand,
   MailOrganizationView,
   MailClassifiedFilter,
   MailRule,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   IntegrationAccountId,
   OrganisationId,
   ConnectorId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type { InboxOrganisationActor } from "../actors/organisation/organisation-inbox-rpc";
 import { establishConnectorEmailWatch } from "../actors/connector-email-evaluation";
 import { readEmailMailboxAccount } from "../data/email-mailbox";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import { digestCanonical } from "@purin-labs/authority/policy/information-flow/digest";
-import { authorizeMailSource } from "@purin-labs/area-inbox-contract/server/mail-source-authorization";
-import { mailInferenceEligible } from "@purin-labs/area-inbox-contract/server/mail-inference-eligibility";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
+import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
+import { mailInferenceEligible } from "@kiji-kinetics/area-inbox-contract/server/mail-inference-eligibility";
 import {
   mailOrganizationReadiness,
   queueSelectedMail,
@@ -38,7 +38,7 @@ import {
   writeMailHead,
 } from "./store";
 import type { MailOrganizationHead } from "./types";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type MailOrganizationActorInput = Readonly<{
   identity: Readonly<{

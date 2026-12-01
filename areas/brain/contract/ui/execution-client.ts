@@ -6,9 +6,9 @@ import {
   type CaseExecutionEdge,
   type CaseExecutionLimitation,
   type CaseExecutionNodeDetail,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 
 type ExecutionTransport = Readonly<{
   read: (path: string) => Promise<unknown>;

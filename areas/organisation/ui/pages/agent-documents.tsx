@@ -4,14 +4,16 @@ import type {
   AgentDocumentRevision,
   AgentOperationKind,
   AgentRevisionTarget,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { Notice, RecoverableError } from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { Button } from "@kiji-kinetics/ui/index";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
+import { Notice, RecoverableError } from "@kiji-kinetics/ui/page-components";
 import {
   MutationFeedback,
   type AgentOperationMutationState,
   type AgentOperationSubmitter,
-} from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type AgentRevisionLoader = (
   target: AgentRevisionTarget,
@@ -219,9 +221,9 @@ export function DocumentEditor(props: {
           />
         </label>
         {props.formId === undefined ? (
-          <button type="submit" disabled={props.busy}>
+          <Button type="submit" disabled={props.busy}>
             {props.submitLabel}
-          </button>
+          </Button>
         ) : null}
       </form>
       <MutationFeedback mutation={props.mutation} formKey={props.formKey} />
@@ -238,13 +240,9 @@ export function DocumentEditor(props: {
             after={draft}
             label="Draft compared with the latest published text"
           />
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={discardDraft.bind(null, setDraft)}
-          >
+          <Button onClick={discardDraft.bind(null, setDraft)}>
             Discard my draft and use the latest text
-          </button>
+          </Button>
         </div>
       ) : null}
       {props.history === null ? null : (
@@ -427,7 +425,7 @@ function renderRevision(
           Revision {revision.revision}
           {revision.revision === props.currentRevision ? " · current" : ""}
         </h5>
-        <span>{new Date(revision.createdAt).toLocaleString()}</span>
+        <span>{formatAbsoluteTime(revision.createdAt)}</span>
       </div>
       <details>
         <summary>Show text</summary>
@@ -435,14 +433,12 @@ function renderRevision(
       </details>
       {props.onRestore === null ||
       revision.revision === props.currentRevision ? null : (
-        <button
-          type="button"
-          className="secondary-button"
+        <Button
           aria-label={`Load into editor: revision ${revision.revision}`}
           onClick={restoreRevision.bind(null, props.onRestore, revision.body)}
         >
           Load into editor
-        </button>
+        </Button>
       )}
     </article>
   );

@@ -2,7 +2,7 @@ import type {
   Money,
   RefundAllocation,
   RefundAttempt,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   type CommerceMutationErrorV1,
@@ -12,11 +12,15 @@ import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import {
   parseCancelCommerceOrderV1 as parseCancelCommerceOrderV1Record,
   parseRecordCounterManualCashRefundV1 as parseRecordCounterManualCashRefundV1Record,
+  parseRecordCommerceProviderRefundV1 as parseRecordCommerceProviderRefundV1Record,
   parseRefundCommerceOrderTendersV1 as parseRefundCommerceOrderTendersV1Record,
   parseRefundCommerceOrderV1 as parseRefundCommerceOrderV1Record,
   parseCommerceTenderRefundV1 as parseCommerceTenderRefundV1Record,
   parseWireRefundAttempt as parseRefundAttemptRecord,
-} from "@purin-labs/commerce-contracts/records/api-after-sale";
+  type RecordCommerceProviderRefundV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-after-sale";
+
+export type { RecordCommerceProviderRefundV1 };
 
 export type CancelCommerceOrderV1 = Readonly<{
   schemaVersion: "commerce.cancel-order.v1";
@@ -140,6 +144,12 @@ export function parseRecordCounterManualCashRefundCommand(
   raw: unknown,
 ): RecordCommerceCounterManualCashRefundV1 {
   return decodeRecord(parseRecordCounterManualCashRefundV1Record, raw);
+}
+
+export function parseRecordProviderRefundCommand(
+  raw: unknown,
+): RecordCommerceProviderRefundV1 {
+  return decodeRecord(parseRecordCommerceProviderRefundV1Record, raw);
 }
 
 export function parseRefundAttempt(raw: unknown): RefundAttempt {

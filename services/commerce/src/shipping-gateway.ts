@@ -2,7 +2,7 @@ import type {
   ShipmentLabelRateSnapshot,
   ShippingQuoteSnapshot,
   ShippingRouteBinding,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 type ShippingRouteAuthority = Readonly<{
   routeBinding: ShippingRouteBinding;

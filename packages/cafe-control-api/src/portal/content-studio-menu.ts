@@ -2,8 +2,8 @@ import type {
   MenuDraftSnapshot,
   MenuItem,
   MenuSection,
-} from "@purin-labs/menu-draft-crdt";
-import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/menu-draft-crdt";
+import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 export type MenuDraftReview = Readonly<{
   reviewId: string;

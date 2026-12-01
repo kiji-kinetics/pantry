@@ -1,6 +1,6 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
-import type { MailSenderLink } from "@purin-labs/control-api";
+import type { MailSenderLink } from "@kiji-kinetics/control-api";
 import {
   linkMailSender,
   readMailSenderLink,

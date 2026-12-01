@@ -1,35 +1,35 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   ChatOrigin,
   ScreenRelevanceChoice,
   ScreenRelevanceRequest,
   ScreenRelevanceView,
-} from "@purin-labs/control-api";
-import { surfaceAreaTitle } from "@purin-labs/control-api";
-import { bytesToHex } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import { requireActiveOrganisationActorAtScope } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { PlacedActorRpc } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { SerializedFlowLabel } from "@purin-labs/authority/policy/information-flow/types";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { OrganisationCommandFailure } from "@purin-labs/tenancy/actors/organisation/types";
-import type { Env } from "@purin-labs/kernel/env";
-import type { ScreenRelevanceState } from "@purin-labs/area-integrations-contract/server/screen-relevance";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { createCurrentSourceFlowLabel } from "@purin-labs/authority/policy/information-flow/source-labels";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/control-api";
+import { surfaceAreaTitle } from "@kiji-kinetics/control-api";
+import { bytesToHex } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { requireActiveOrganisationActorAtScope } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { SerializedFlowLabel } from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationCommandFailure } from "@kiji-kinetics/tenancy/actors/organisation/types";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ScreenRelevanceState } from "@kiji-kinetics/area-integrations-contract/server/screen-relevance";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { createCurrentSourceFlowLabel } from "@kiji-kinetics/authority/policy/information-flow/source-labels";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   timelineVisibleMessages,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
-import type { AuthorizedConversation } from "@purin-labs/conversation/chat/conversation-access";
-import { checkConversationDisclosure } from "@purin-labs/conversation/chat/conversation-disclosure";
-import { conversationOrigin } from "@purin-labs/conversation/chat/origin";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import type { AuthorizedConversation } from "@kiji-kinetics/conversation/chat/conversation-access";
+import { checkConversationDisclosure } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
+import { conversationOrigin } from "@kiji-kinetics/conversation/chat/origin";
 import { admitScreenObservation } from "./screen-observation-admission";
 import type {
   ConversationScope,
   StoredConversation,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 
 /** The last answer of the chat that Jev reads, in characters. */
 const LAST_ANSWER_CHARACTERS = 1_000;

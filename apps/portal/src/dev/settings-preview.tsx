@@ -1,28 +1,31 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-import "@purin-labs/surface-portal/ui/styles.css";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 import {
   EMPTY_AGENT_OPERATIONS_SNAPSHOT,
   type AgentOperationsSnapshot,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import type { CommerceApiKey } from "@purin-labs/control-api/portal/api-keys";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { CommerceApiKey } from "@kiji-kinetics/control-api/portal/api-keys";
 import type {
   OrganisationInvitation,
   OrganisationMember,
-} from "@purin-labs/control-api/portal/settings";
+} from "@kiji-kinetics/control-api/portal/settings";
 import {
   AgentOperationsRoute,
   CommerceApiKeysRoute,
+  WebhooksRoute,
   WorkspaceSettingsRoute,
-} from "@purin-labs/surface-portal/ui/page-code";
-import { WorkspacePageHeading } from "@purin-labs/surface-portal/ui/workspace-navigation";
-import { SignIn } from "@purin-labs/surface-portal/ui/portal-shell";
-import { PortalFrame } from "@purin-labs/surface-portal/ui/shell";
+} from "@kiji-kinetics/surface-portal/ui/page-code";
+import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
+import { SignIn } from "@kiji-kinetics/surface-portal/ui/portal-shell";
+import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
+import { previewWebhooks } from "./merchant-settings-preview";
 
 /*
- * API keys, Workspace settings and the sign-in page with example data.
+ * API keys, Webhooks, Workspace settings and the sign-in page with example data.
  *   ?page=api-keys   ?scenario=populated (default) | empty | viewer
+ *   ?page=webhooks   ?scenario=populated (default) | empty | viewer
  *   ?page=settings   ?scenario=owner (default) | admin | viewer | archived
  *   ?page=sign-in
  * The preview answers the reads of each page; a change answers at once and
@@ -149,6 +152,8 @@ window.fetch = async function previewFetch(
     window.location.origin,
   );
   const post = (init?.method ?? "GET") === "POST";
+  const webhooks = previewWebhooks(url.pathname, init, scenario === "empty");
+  if (webhooks !== null) return webhooks;
   if (url.pathname.endsWith("/commerce/api-keys")) {
     if (post)
       return json({
@@ -225,7 +230,7 @@ const SETTINGS_TRANSPORT = {
 };
 
 function Frame(props: {
-  readonly page: "api-keys" | "settings";
+  readonly page: "api-keys" | "webhooks" | "settings";
   readonly children: React.ReactNode;
 }): React.ReactNode {
   return (
@@ -294,6 +299,15 @@ function PreviewPage(): React.ReactNode {
         </Frame>
       );
     }
+    case "webhooks":
+      return (
+        <Frame page="webhooks">
+          <WebhooksRoute
+            organisationId="organisation_preview"
+            canManage={scenario !== "viewer"}
+          />
+        </Frame>
+      );
     default:
       return (
         <Frame page="api-keys">

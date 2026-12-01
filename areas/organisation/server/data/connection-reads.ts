@@ -1,4 +1,4 @@
-import type { OrganisationConnectionReads } from "@purin-labs/connections/data/organisation-reads";
+import type { OrganisationConnectionReads } from "@kiji-kinetics/connections/data/organisation-reads";
 
 // The reads of the Organisation records that a connection flow of the
 // connections module makes (Refactor 17). The Worker registers them

@@ -1,8 +1,8 @@
 import type {
   CheckoutProfileConfiguration,
   Storefront,
-} from "@purin-labs/commerce-contracts";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { assertNever } from "@kiji-kinetics/std";
 
 import { TEMPLATE_PAYMENT_BINDING_ID } from "./working-payment-bindings.ts";
 
@@ -43,9 +43,14 @@ export function buildStorefrontCheckoutProfileTemplate(
       fulfillmentPolicy: templateFulfillmentPolicy(input.storefront),
       taxPolicy: templateTaxPolicy(input.storefront),
       paymentPolicy: {
-        kind: "external_provider",
-        paymentProviderBindingId:
-          input.paymentProviderBindingId ?? TEMPLATE_PAYMENT_BINDING_ID,
+        kind: "method_routes",
+        routes: [
+          {
+            method: "card",
+            paymentProviderBindingId:
+              input.paymentProviderBindingId ?? TEMPLATE_PAYMENT_BINDING_ID,
+          },
+        ],
       },
       afterSalePolicy: {
         cancellationPolicyId: "cancellation_policy_standard",

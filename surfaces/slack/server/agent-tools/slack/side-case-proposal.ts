@@ -1,28 +1,34 @@
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import { assertNever } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import { resolveActiveConnectorActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { SlackConnectorActor } from "../../actors/slack-connector-rpc";
-import { readSessionTurnFlowBinding } from "@purin-labs/agent/actors/agent-session-information-flow";
-import { decideCaseConversationSink } from "@purin-labs/conversation/actors/case-conversation-sink";
+import { readSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import { decideCaseConversationSink } from "@kiji-kinetics/conversation/actors/case-conversation-sink";
 import {
   SLACK_TURN_PREFIX,
   turnMayScheduleFollowUp,
-} from "@purin-labs/agent/actors/session/turn-tool-offers";
+} from "@kiji-kinetics/agent/actors/session/turn-tool-offers";
 import {
   requireSessionExecution,
   type SessionExecutionAdmission,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { sideCaseProposalId } from "@purin-labs/conversation/chat/side-cases";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseConnectorId, parseStrictPersonId } from "@purin-labs/kernel/ids";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { validateLiveRequestAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { sideCaseProposalId } from "@kiji-kinetics/conversation/chat/side-cases";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import {
+  parseConnectorId,
+  parseStrictPersonId,
+} from "@kiji-kinetics/kernel/ids";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { storeSlackSideCaseProposal } from "../../side-cases";
 import type {
   HarnessSideCaseProposalRequest,
   HarnessSideCaseProposalResult,
-} from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/agent-tools/catalog/types";
 
 /**
  * The agent's proposal in a Slack thread. The thread's Connector keeps this
@@ -84,7 +90,7 @@ export async function proposeSlackSideCaseForHarness(
   );
   if (!sink.ok)
     return notProposed(
-      "What this turn read may not be shown in this channel, so Purin Pantry did not post a proposal. Tell the person in plain words what you found instead.",
+      "What this turn read may not be shown in this channel, so Kiji Pantry did not post a proposal. Tell the person in plain words what you found instead.",
     );
   const connectorId = parseConnectorId(String(authority.connectorId));
   if (!connectorId.ok)
@@ -157,10 +163,10 @@ export async function proposeSlackSideCaseForHarness(
         ? {
             kind: "side_case_proposed",
             detail:
-              "Purin Pantry posted the proposal with a Start button in this thread. A person who starts it gets a new thread for it. Tell them in one sentence what you proposed. Do not do that work in this turn.",
+              "Kiji Pantry posted the proposal with a Start button in this thread. A person who starts it gets a new thread for it. Tell them in one sentence what you proposed. Do not do that work in this turn.",
           }
         : notProposed(
-            "Purin Pantry kept the proposal, but this thread does not show it now. Tell the person in plain words what you found instead.",
+            "Kiji Pantry kept the proposal, but this thread does not show it now. Tell the person in plain words what you found instead.",
           );
     }
     case "limit_reached":

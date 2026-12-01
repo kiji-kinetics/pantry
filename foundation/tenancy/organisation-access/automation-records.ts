@@ -1,6 +1,6 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Variant } from "@purin-labs/type-utils";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * A condition of one SELECT of tenancy, with its bind values in the order

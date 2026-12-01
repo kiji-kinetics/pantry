@@ -1,6 +1,6 @@
-import type { EmbeddedHarnessTurnError } from "@purin-labs/agent/actors/embedded-harness";
-import type { TransientEmailTurnError } from "@purin-labs/area-inbox/server/actors/inbox-turns/transient-email-turn";
-import type { EmbeddedHarnessModelUsage } from "@purin-labs/contracts";
+import type { EmbeddedHarnessTurnError } from "@kiji-kinetics/agent/actors/embedded-harness";
+import type { TransientEmailTurnError } from "@kiji-kinetics/area-inbox/server/actors/inbox-turns/transient-email-turn";
+import type { EmbeddedHarnessModelUsage } from "@kiji-kinetics/contracts";
 
 declare const modelUsage: EmbeddedHarnessModelUsage;
 

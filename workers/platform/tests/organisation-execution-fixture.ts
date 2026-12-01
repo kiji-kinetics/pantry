@@ -1,4 +1,4 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   reserveActor,
   actorActivationRequest,
@@ -6,9 +6,9 @@ import {
   type ActorIdentity,
   type ActorActivationRequest,
   type ActorActivationResult,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import { requireActorExecutionAdmission } from "./sqlite-d1";
-import { ensureInitialOrganisationPlacement } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+import { ensureInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
@@ -16,24 +16,24 @@ import {
 import {
   bootstrapOrganisation,
   type OrganisationBootstrap,
-} from "@purin-labs/tenancy/data/control-plane";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { UnitTestEnv } from "./worker-fakes";
 import {
   parseSessionId,
   parseOrganisationId,
   type ControlSessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { RequestAuthority } from "@purin-labs/contracts";
+} from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import {
   bindOperatorTurnAccess,
   type SessionTurnExecution,
-} from "@purin-labs/conversation/chat/turn-access";
+} from "@kiji-kinetics/conversation/chat/turn-access";
 import "./provide-organisation-lifecycle-parts";
 
 export async function requireOrganisationExecutionScope(

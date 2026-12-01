@@ -1,19 +1,19 @@
-import { currentProjectSnapshot } from "@purin-labs/conversation/chat/project-context-binding";
+import { currentProjectSnapshot } from "@kiji-kinetics/conversation/chat/project-context-binding";
 import {
   latestPublicTimelineSequence,
   conversationTimeline,
   timelineVisibleMessages,
   type ChatMessage,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/conversation/chat/conversation";
 import {
   attachmentParts,
   type ChatInputPart,
   type ChatTimelineEvent,
-} from "@purin-labs/conversation/chat/timeline";
-import type { ConversationMetadata } from "@purin-labs/conversation/chat/store";
-import { assertNever } from "@purin-labs/std";
-import { conversationOrigin } from "@purin-labs/conversation/chat/origin";
+} from "@kiji-kinetics/conversation/chat/timeline";
+import type { ConversationMetadata } from "@kiji-kinetics/conversation/chat/store";
+import { assertNever } from "@kiji-kinetics/std";
+import { conversationOrigin } from "@kiji-kinetics/conversation/chat/origin";
 
 function visibleMessage(message: ChatMessage): boolean {
   return message.kind !== "context";

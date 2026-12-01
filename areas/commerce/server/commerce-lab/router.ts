@@ -1,11 +1,11 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { prepareCommerceCueLogDelete } from "@purin-labs/agent/cues/cue-log";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { prepareCommerceCueLogDelete } from "@kiji-kinetics/agent/cues/cue-log";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   LabCatalogOptionV1,
   LabEventEnvelopeV1,
   LabEventV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   COMMERCE_LAB_CATALOG_VERSION,
@@ -38,9 +38,9 @@ import type {
   CommerceLabRunVerification,
   CommerceLabVerification,
 } from "../actors/commerce-projection";
-import type { ApplyCommerceDeliveryInput } from "@purin-labs/area-commerce-contract/server/commerce-projection";
-import type { Env } from "@purin-labs/kernel/env";
-import { authorizeConfiguredBearer } from "@purin-labs/kernel/fault-injection-auth";
+import type { ApplyCommerceDeliveryInput } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { authorizeConfiguredBearer } from "@kiji-kinetics/kernel/fault-injection-auth";
 import {
   errorResponse,
   jsonResponse,
@@ -48,23 +48,23 @@ import {
   notFound,
   readJsonObject,
   type JsonObject,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   cueSnapshotKey,
   parseCueSnapshot,
-} from "@purin-labs/agent/cues/engine";
-import { createCommerceDeliveryQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+} from "@kiji-kinetics/agent/cues/engine";
+import { createCommerceDeliveryQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   newRequestId,
   parseIntegrationAccountId,
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { requireActiveOrganisationActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 
 type CommerceLabRoute =
   | {

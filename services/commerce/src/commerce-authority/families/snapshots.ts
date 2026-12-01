@@ -12,10 +12,11 @@ import {
   type CommerceFailedPaymentsV1,
   type CommercePaymentsV1,
   type CommerceOrderTimesV1,
+  type CommerceSalesTimelineV1,
   type CommercePickupQueueV2,
   type CommerceCounterCashTenderV1,
-} from "@purin-labs/commerce-client";
-import type { Checkout, CheckoutPaymentAttempt } from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-client";
+import type { Checkout, CheckoutPaymentAttempt } from "@kiji-kinetics/commerce-contracts";
 import type { FailedPaymentsWindow } from "../../payments/failed-payments.ts";
 import { readManualTender } from "../../payments/manual-tender.ts";
 import {
@@ -235,6 +236,13 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     window: FailedPaymentsWindow,
   ): CommerceOrderTimesV1 | undefined {
     return this.commerceSnapshots.readOrderTimes(merchantId, window);
+  }
+
+  readSalesTimeline(
+    merchantId: string,
+    window: FailedPaymentsWindow,
+  ): CommerceSalesTimelineV1 | undefined {
+    return this.commerceSnapshots.readSalesTimeline(merchantId, window);
   }
 
   readFailedPayments(

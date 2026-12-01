@@ -1,12 +1,12 @@
 import { signalChat } from "../../chat/signals";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readConversationStatus,
   reconcileRevokedConversationRun,
 } from "../../chat/store";
-import { isProjectId, isConversationId } from "@purin-labs/control-api";
-import { hasExactKeys, isNonNegativeInteger, isRecord } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
+import { isProjectId, isConversationId } from "@kiji-kinetics/control-api";
+import { hasExactKeys, isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { authorizeConversation } from "../../chat/conversation-access";
 import {
   authorizeProject,
@@ -16,8 +16,8 @@ import {
   shareConversation,
   type ConversationSharingCommand,
 } from "../../chat/conversation-sharing";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlJson, controlError, readBoundedJsonRecord } from "@purin-labs/control/worker/http";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlJson, controlError, readBoundedJsonRecord } from "@kiji-kinetics/control/worker/http";
 
 export type ChatSharingRoute = Readonly<{
   kind: "chatSharing";

@@ -7,17 +7,17 @@ import { describe, expect, it } from "vitest";
 import {
   hashOpaqueSecret,
   upsertUser,
-} from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   createConnectedIntegration,
   finalizeConnectedIntegrationAccount,
   upsertSurfaceInstallation,
-} from "@purin-labs/connections/data/integration-account";
-import { buildOnboardingProjection } from "@purin-labs/area-organisation/server/data/onboarding-projection";
-import { createAuthorizingProviderAttempt } from "@purin-labs/connections/data/provider-attempt";
-import { persistProviderResourceSnapshot } from "@purin-labs/connections/data/provider-resource";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { buildOnboardingProjection } from "@kiji-kinetics/area-organisation/server/data/onboarding-projection";
+import { createAuthorizingProviderAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
+import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import { createMigratedDatabase } from "./sqlite-d1";

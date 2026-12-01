@@ -1,20 +1,20 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { UserId } from "@purin-labs/control-api/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { verifyStoredDisclosureProof } from "./disclosure-evidence";
 import {
   DISCLOSURE_STATE_FENCE_SQL,
   disclosureStateFenceBindings,
   type DisclosureProof,
 } from "./disclosure-evidence";
-import type { ChatDisclosureFailure } from "@purin-labs/control-api";
+import type { ChatDisclosureFailure } from "@kiji-kinetics/control-api";
 import {
   isConversationId,
   type ProjectId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { canonicalJson, isNonNegativeInteger, sha256Hex } from "@purin-labs/std";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/control-api";
+import { canonicalJson, isNonNegativeInteger, sha256Hex } from "@kiji-kinetics/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ConversationScope } from "./store";
 import { readConversation } from "./store";
 import { holdsAdmittedWork } from "./conversation";
@@ -273,7 +273,7 @@ export async function checkProjectHistoryDisclosure(
   execution: OrganisationExecutionScope,
   scope: ConversationScope,
   projectId: ProjectId,
-  audience: readonly import("@purin-labs/control-api").UserId[],
+  audience: readonly import("@kiji-kinetics/control-api").UserId[],
   destination: import("./disclosure-evidence").DisclosureDestination,
 ): Promise<
   | Readonly<{
@@ -340,8 +340,8 @@ export async function checkProjectHistoryDisclosure(
 }
 
 function memberUserId(member: {
-  userId: import("@purin-labs/control-api").UserId;
-}): import("@purin-labs/control-api").UserId {
+  userId: import("@kiji-kinetics/control-api").UserId;
+}): import("@kiji-kinetics/control-api").UserId {
   return member.userId;
 }
 

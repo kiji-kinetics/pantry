@@ -1,18 +1,18 @@
-import { assertNever, isRecord, parseJsonOrNull, sha256Hex } from "@purin-labs/std";
+import { assertNever, isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
 import {
   MAX_RUN_SNAPSHOT_BYTES,
   isRunSnapshotId,
   parseRunSnapshot,
   parseRunSnapshotSummary,
   type RunSnapshotSummary,
-} from "@purin-labs/bakery-model/bakery-run-snapshot";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   SavedBakeryRunQuery,
   SavedBakeryRunResult,
-} from "@purin-labs/area-kitchen-contract/server/saved-bakery-runs";
+} from "@kiji-kinetics/area-kitchen-contract/server/saved-bakery-runs";
 
-export type { SavedBakeryRunQuery } from "@purin-labs/area-kitchen-contract/server/saved-bakery-runs";
+export type { SavedBakeryRunQuery } from "@kiji-kinetics/area-kitchen-contract/server/saved-bakery-runs";
 
 export function bakeryRunSnapshotPrefix(
   organisationId: OrganisationId,

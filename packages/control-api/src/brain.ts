@@ -1,4 +1,8 @@
-import { hasExactKeys, isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import {
+  hasExactKeys,
+  isNonNegativeInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 
 /**
  * What waits for one person's decision in the Brain. Each number counts

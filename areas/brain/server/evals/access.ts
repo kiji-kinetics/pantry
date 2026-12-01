@@ -1,4 +1,7 @@
-import { parseEvalCommand, parseEvalRunCommand } from "@purin-labs/control-api";
+import {
+  parseEvalCommand,
+  parseEvalRunCommand,
+} from "@kiji-kinetics/control-api";
 import type {
   EvalCommandErrorCode,
   EvalCommandReceipt,
@@ -10,17 +13,17 @@ import type {
   EvalRunResult,
   EvalRunView,
   EvalView,
-} from "@purin-labs/control-api";
-import { assertNever, sameJson } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever, sameJson } from "@kiji-kinetics/std";
 
 import {
   requireActiveOrganisationActorAtPlacement,
   resolveActiveConnectorActorAtPlacement,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import type { AuthorizedConversationScope as ConversationScope } from "@purin-labs/tenancy/organisation-access/access";
-import { verifiedContacts } from "@purin-labs/area-inbox-contract/server/verified-contacts";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { AuthorizedConversationScope as ConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { verifiedContacts } from "@kiji-kinetics/area-inbox-contract/server/verified-contacts";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   BrainOrganisationActor,
   BrainOrganisationStub,
@@ -28,7 +31,7 @@ import type {
 import {
   parseIntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   citedRecord,
   inspectableMemory,
@@ -46,19 +49,19 @@ import type {
   EvalCorrectionProposal,
   EvalCorrectionProposalResult,
   MemoryAccessError,
-} from "@purin-labs/area-brain-contract/server/memory/memory-service";
+} from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 import type {
   EvalRunFixtureRead,
   EvalRunFixtureRequest,
-} from "@purin-labs/area-brain-contract/server/evals/eval-task";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/area-brain-contract/server/evals/eval-task";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   canonicalFlowLabel,
   digestCanonical,
   FlowLabel,
   joinFlowLabels,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   restoreSerializedEval,
   restoreSerializedEvalRunResult,

@@ -1,6 +1,6 @@
 /** Builds the one-recipient, plain-text message used by the send-only path. */
 
-import { encodeBase64, encodeBase64Url } from "@purin-labs/std";
+import { encodeBase64, encodeBase64Url } from "@kiji-kinetics/std";
 import { wrapBase64 } from "./reply-target";
 
 export function buildOperationalEmailRaw(

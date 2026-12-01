@@ -48,7 +48,7 @@ async function verifySharedArtifactsBrowser(page) {
     .getByRole("status")
     .filter({ hasText: "save response is uncertain" })
     .waitFor();
-  await shared.getByRole("button", { name: /^Check saved run / }).click();
+  await shared.getByRole("button", { name: "Check the saved run", exact: true }).click();
   await shared
     .getByRole("status")
     .filter({ hasText: "was not found" })
@@ -65,7 +65,7 @@ async function verifySharedArtifactsBrowser(page) {
     .getByRole("status")
     .filter({ hasText: "save response is uncertain" })
     .waitFor();
-  await shared.getByRole("button", { name: /^Check saved run / }).click();
+  await shared.getByRole("button", { name: "Check the saved run", exact: true }).click();
   await shared
     .getByRole("status")
     .filter({ hasText: "verified by exact readback" })

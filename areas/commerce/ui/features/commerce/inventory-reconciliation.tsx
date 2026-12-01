@@ -1,17 +1,21 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
   parseInventoryQuantityText as inventoryQuantityInput,
   type InventoryReceiptContext,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   parseMutationResult,
   type ReconcileCommerceInventoryV1,
-} from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 import { readReconciliationContext, reconciliationPath } from "./requests";
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
   StockDialogCancel,
   StockDialogContext,

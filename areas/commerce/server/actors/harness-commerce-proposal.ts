@@ -1,20 +1,19 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { sessionActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { sessionActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import {
   requireSessionExecution,
   admittedSessionOperation,
-} from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type {
   CommerceProjection,
   SourceProvenance,
-} from "@purin-labs/commerce-contracts";
-import { sha256Hex } from "@purin-labs/std";
-import type { CommerceOrderV1 } from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/commerce-contracts";
+import { sha256Hex } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   newRequestId,
   parseCaseId,
@@ -22,22 +21,22 @@ import {
   parseSessionId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   ACTION_PROPOSAL_EXPIRY_MS,
   type CanonicalActionDraft,
-} from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   requireActiveOrganisationActor,
   resolveActiveCaseActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import type { CommerceActionProposalOrigin } from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
 import {
   readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding,
   sessionObservedCommerceEntity,
   sessionObservedCommerceEntityId,
   type CommerceObservationEntity,
-} from "@purin-labs/agent/actors/agent-session-information-flow";
+} from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   merchantPluginInstallation,
   type MerchantPluginDraft,
@@ -56,6 +55,7 @@ import {
   commerceTrackingAttachmentTargetMatches,
   slackMayApproveAction,
 } from "../action-model";
+import { isEngineAction } from "../engine-action";
 import type {
   ChangeMenuPriceAction,
   CommerceActionError,
@@ -63,49 +63,50 @@ import type {
   InstallMerchantPluginAction,
   OrderRefundAction,
   PublishCafeMenuAction,
-} from "@purin-labs/area-commerce-contract/server/action-requests";
-import { commerceProjectionRevision } from "@purin-labs/area-commerce-contract/server/commerce-provider";
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   resolveOrganisationCommerceSystemAuthority,
   type CommerceSystemProviderAuthority,
-} from "@purin-labs/connections/data/organisation-commerce-system";
-import { resolveCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
+} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
-} from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/area-commerce-contract/server/client";
 import { deliverCommerceCaseOutput } from "../case-commerce-delivery";
 import {
   CAFE_MENU_ID,
   CAFE_STOREFRONT_ID,
   planCafeMenu,
-} from "@purin-labs/area-cafe-contract/server/menu-publication";
-import { MenuDraftRequestError } from "@purin-labs/area-cafe-contract/server/request-errors";
-import { MenuBoardRequestError } from "@purin-labs/area-cafe-contract/server/request-errors";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
+import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
   OrderRefundRequestError,
+  orderRefundPolicyId,
   planOrderRefund,
   type OrderRefundLineRequest,
 } from "../order-refund-action";
 import {
   planStockOperation,
   type StockProposalRequest,
-} from "@purin-labs/area-kitchen-contract/server/stock-action-plan";
-import { stockOperationResourceId } from "@purin-labs/area-kitchen-contract/server/stock-action";
-import { traceWarn } from "@purin-labs/kernel/observability";
+} from "@kiji-kinetics/area-kitchen-contract/server/stock-action-plan";
+import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { resolveCommerceCancellationAuthority } from "../provider";
-import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { ProviderCapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
-import { readOrganisationDefaultWorkspacePortalAddress } from "@purin-labs/agent/data/organisation-workspace";
-import { readOfferPriceAllowanceView } from "@purin-labs/area-commerce-contract/server/offer-price-allowance";
+import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import { readOrganisationDefaultWorkspacePortalAddress } from "@kiji-kinetics/agent/data/organisation-workspace";
+import { readOfferPriceAllowanceView } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import {
   commerceApprovalCardTexts,
   type CommerceChangeFacts,
 } from "../contract/approval-card-texts";
-import { slackSurfaceParts } from "@purin-labs/authority/slack/surface-parts";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import type { MenuPriceProposalRequest } from "@purin-labs/area-commerce-contract/server/types";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import type { MenuPriceProposalRequest } from "@kiji-kinetics/area-commerce-contract/server/types";
 
 type CommerceCancellationDraftError =
   | { readonly code: "commerce_projection_mismatch" }
@@ -128,9 +129,7 @@ async function buildCommerceCancellationActionDraftForAgent(
     readonly current: Variant<CommerceProjection, "commerce_order">;
     readonly actionNow: number;
   }>,
-): Promise<
-  Result<CanonicalActionDraft, CommerceCancellationDraftError>
-> {
+): Promise<Result<CanonicalActionDraft, CommerceCancellationDraftError>> {
   if (
     input.current.projection.provenance.source !== "commerce" ||
     input.current.projection.provenance.integrationAccountId !==
@@ -408,10 +407,7 @@ export async function proposeCommerceActionForHarness(
     resourceId,
     changeFacts,
     buildDraft: async (actionNow) => {
-      let draft: Result<
-        CanonicalActionDraft,
-        CommerceCancellationDraftError
-      >;
+      let draft: Result<CanonicalActionDraft, CommerceCancellationDraftError>;
       if (
         request.kind === "cancel_order" &&
         currentProjection.projection.provenance.source === "commerce"
@@ -473,7 +469,7 @@ async function agentTrackingRequest(
     organisationId,
   });
   if (!authority.ok || authority.value.provider !== "commerce")
-    throw new Error("tracking proposal needs Purin Checkout");
+    throw new Error("tracking proposal needs Kiji Checkout");
   const binding = await resolveCommerceMerchantBinding({
     db: input.execution.scope.database,
     organisationId,
@@ -489,7 +485,8 @@ async function agentTrackingRequest(
     ),
     { kind: "organisation", organisationId: String(organisationId) },
   );
-  if (client === null) throw new Error("tracking proposal Commerce unavailable");
+  if (client === null)
+    throw new Error("tracking proposal Commerce unavailable");
   await requireSessionExecution(input.execution, input.lease);
   const snapshot = await client.readSnapshot(binding.value.merchantId);
   await requireSessionExecution(input.execution, input.lease);
@@ -512,16 +509,13 @@ async function agentTrackingRequest(
 }
 
 /**
- * Proposes a merchant plugin that the agent wrote (Plan 77 step 4). Platform
- * reads the plugin's current version from Commerce, runs the draft over the
- * merchant's recent checkouts, and records the installation for approval.
- * The agent gets the counts of the preview, not the checkouts themselves.
+ * The start of an agent proposal: the session still runs, and the active
+ * Organisation sells through Kiji Checkout.
  */
-export async function proposeMerchantPluginForHarness(
+async function openCommerceProposal(
   input: AgentProposalInput,
-  draft: MerchantPluginDraft,
-  origin?: CommerceActionProposalOrigin,
-): Promise<unknown> {
+  purpose: string,
+) {
   await requireSessionExecution(input.execution, input.lease);
   const organisationId = input.execution.scope.organisationId;
   const organisation = await requireActiveOrganisationActor({
@@ -533,19 +527,28 @@ export async function proposeMerchantPluginForHarness(
     db: input.execution.scope.database,
     organisationId,
   });
-  if (
-    !commerceAuthority.ok ||
-    commerceAuthority.value.provider !== "commerce"
-  )
-    throw new Error("merchant plugin proposal needs Purin Checkout");
+  if (!commerceAuthority.ok || commerceAuthority.value.provider !== "commerce")
+    throw new Error(`${purpose} needs Kiji Checkout`);
+  return {
+    organisationId,
+    organisation,
+    commerceAuthority: commerceAuthority.value,
+  };
+}
+
+/** As `openCommerceProposal`, with the merchant and a Commerce client. */
+async function openMerchantProposal(
+  input: AgentProposalInput,
+  purpose: string,
+) {
+  const opened = await openCommerceProposal(input, purpose);
   const merchantBinding = await resolveCommerceMerchantBinding({
     db: input.execution.scope.database,
-    organisationId,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
+    organisationId: opened.organisationId,
+    integrationAccountId: opened.commerceAuthority.integrationAccountId,
   });
   if (!merchantBinding.ok)
-    throw new Error("merchant plugin proposal merchant binding unavailable");
-  const merchantId = merchantBinding.value.merchantId;
+    throw new Error(`${purpose} merchant binding unavailable`);
   const client = createCommerceClient(
     input.env,
     admittedSessionOperation(
@@ -553,10 +556,25 @@ export async function proposeMerchantPluginForHarness(
       input.lease,
       input.env.COMMERCE.fetch.bind(input.env.COMMERCE),
     ),
-    { kind: "organisation", organisationId: String(organisationId) },
+    { kind: "organisation", organisationId: String(opened.organisationId) },
   );
-  if (client === null)
-    throw new Error("merchant plugin proposal Commerce unavailable");
+  if (client === null) throw new Error(`${purpose} Commerce unavailable`);
+  return { ...opened, merchantId: merchantBinding.value.merchantId, client };
+}
+
+/**
+ * Proposes a merchant plugin that the agent wrote (Plan 77 step 4). Platform
+ * reads the plugin's current version from Commerce, runs the draft over the
+ * merchant's recent checkouts, and records the installation for approval.
+ * The agent gets the counts of the preview, not the checkouts themselves.
+ */
+export async function proposeMerchantPluginForHarness(
+  input: AgentProposalInput,
+  draft: MerchantPluginDraft,
+  origin?: CommerceActionProposalOrigin,
+): Promise<unknown> {
+  const { organisation, commerceAuthority, merchantId, client } =
+    await openMerchantProposal(input, "merchant plugin proposal");
   await requireSessionExecution(input.execution, input.lease);
   const listed = await client.listPlugins(merchantId);
   await requireSessionExecution(input.execution, input.lease);
@@ -588,8 +606,8 @@ export async function proposeMerchantPluginForHarness(
   const recorded = await recordCommerceProposal(input, origin, {
     organisation,
     request,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
-    commerceAuthority: commerceAuthority.value,
+    integrationAccountId: commerceAuthority.integrationAccountId,
+    commerceAuthority,
     provenance: null,
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
     resourceId: draft.pluginId,
@@ -619,41 +637,13 @@ export async function proposeCafeMenuPublicationForHarness(
   request: Readonly<{ documentRevision: number }>,
   origin?: CommerceActionProposalOrigin,
 ): Promise<unknown> {
-  await requireSessionExecution(input.execution, input.lease);
-  const organisationId = input.execution.scope.organisationId;
-  const organisation = await requireActiveOrganisationActor({
-    env: input.env,
+  const {
     organisationId,
-    now: Date.now(),
-  });
-  const commerceAuthority = await resolveOrganisationCommerceSystemAuthority({
-    db: input.execution.scope.database,
-    organisationId,
-  });
-  if (
-    !commerceAuthority.ok ||
-    commerceAuthority.value.provider !== "commerce"
-  )
-    throw new Error("menu publication proposal needs Purin Checkout");
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.execution.scope.database,
-    organisationId,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
-  });
-  if (!merchantBinding.ok)
-    throw new Error("menu publication merchant binding unavailable");
-  const merchantId = merchantBinding.value.merchantId;
-  const client = createCommerceClient(
-    input.env,
-    admittedSessionOperation(
-      input.execution,
-      input.lease,
-      input.env.COMMERCE.fetch.bind(input.env.COMMERCE),
-    ),
-    { kind: "organisation", organisationId: String(organisationId) },
-  );
-  if (client === null)
-    throw new Error("menu publication Commerce unavailable");
+    organisation,
+    commerceAuthority,
+    merchantId,
+    client,
+  } = await openMerchantProposal(input, "menu publication proposal");
   await requireSessionExecution(input.execution, input.lease);
   const stored = await organisation.readMenuDraft({ organisationId });
   await requireSessionExecution(input.execution, input.lease);
@@ -700,8 +690,8 @@ export async function proposeCafeMenuPublicationForHarness(
   return recordCommerceProposal(input, origin, {
     organisation,
     request: action,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
-    commerceAuthority: commerceAuthority.value,
+    integrationAccountId: commerceAuthority.integrationAccountId,
+    commerceAuthority,
     provenance: null,
     resourceId: CAFE_MENU_ID,
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
@@ -720,40 +710,13 @@ export async function proposeMenuPriceForHarness(
   request: MenuPriceProposalRequest,
   origin?: CommerceActionProposalOrigin,
 ): Promise<unknown> {
-  await requireSessionExecution(input.execution, input.lease);
-  const organisationId = input.execution.scope.organisationId;
-  const organisation = await requireActiveOrganisationActor({
-    env: input.env,
+  const {
     organisationId,
-    now: Date.now(),
-  });
-  const commerceAuthority = await resolveOrganisationCommerceSystemAuthority({
-    db: input.execution.scope.database,
-    organisationId,
-  });
-  if (
-    !commerceAuthority.ok ||
-    commerceAuthority.value.provider !== "commerce"
-  )
-    throw new Error("menu price proposal needs Purin Checkout");
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.execution.scope.database,
-    organisationId,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
-  });
-  if (!merchantBinding.ok)
-    throw new Error("menu price merchant binding unavailable");
-  const merchantId = merchantBinding.value.merchantId;
-  const client = createCommerceClient(
-    input.env,
-    admittedSessionOperation(
-      input.execution,
-      input.lease,
-      input.env.COMMERCE.fetch.bind(input.env.COMMERCE),
-    ),
-    { kind: "organisation", organisationId: String(organisationId) },
-  );
-  if (client === null) throw new Error("menu price Commerce unavailable");
+    organisation,
+    commerceAuthority,
+    merchantId,
+    client,
+  } = await openMerchantProposal(input, "menu price proposal");
   await requireSessionExecution(input.execution, input.lease);
   const [stock, draft] = await Promise.all([
     client.readStockSnapshot(merchantId),
@@ -832,8 +795,8 @@ export async function proposeMenuPriceForHarness(
   const recorded = await recordCommerceProposal(input, origin, {
     organisation,
     request: action,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
-    commerceAuthority: commerceAuthority.value,
+    integrationAccountId: commerceAuthority.integrationAccountId,
+    commerceAuthority,
     provenance: null,
     resourceId: offer.id,
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
@@ -880,11 +843,8 @@ export async function proposeOrderRefundForHarness(
     db: input.execution.scope.database,
     organisationId,
   });
-  if (
-    !commerceAuthority.ok ||
-    commerceAuthority.value.provider !== "commerce"
-  )
-    throw new Error("order refund proposal needs Purin Checkout");
+  if (!commerceAuthority.ok || commerceAuthority.value.provider !== "commerce")
+    throw new Error("order refund proposal needs Kiji Checkout");
   const merchantBinding = await resolveCommerceMerchantBinding({
     db: input.execution.scope.database,
     organisationId,
@@ -956,26 +916,12 @@ export async function proposeStockActionForHarness(
   request: StockProposalRequest,
   origin?: CommerceActionProposalOrigin,
 ): Promise<unknown> {
-  await requireSessionExecution(input.execution, input.lease);
-  const organisationId = input.execution.scope.organisationId;
-  const organisation = await requireActiveOrganisationActor({
-    env: input.env,
-    organisationId,
-    now: Date.now(),
-  });
-  const commerceAuthority = await resolveOrganisationCommerceSystemAuthority({
-    db: input.execution.scope.database,
-    organisationId,
-  });
-  if (
-    !commerceAuthority.ok ||
-    commerceAuthority.value.provider !== "commerce"
-  )
-    throw new Error("stock proposal needs Purin Checkout");
+  const { organisationId, organisation, commerceAuthority } =
+    await openCommerceProposal(input, "stock proposal");
   const merchantBinding = await resolveCommerceMerchantBinding({
     db: input.execution.scope.database,
     organisationId,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
+    integrationAccountId: commerceAuthority.integrationAccountId,
   });
   if (!merchantBinding.ok)
     throw new Error("stock proposal merchant binding unavailable");
@@ -1020,45 +966,13 @@ export async function proposeStockActionForHarness(
   return recordCommerceProposal(input, origin, {
     organisation,
     request: action,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
-    commerceAuthority: commerceAuthority.value,
+    integrationAccountId: commerceAuthority.integrationAccountId,
+    commerceAuthority,
     provenance: null,
     resourceId: stockOperationResourceId(action.operation),
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
     buildDraft: () => buildStockOperationActionDraft(action),
   });
-}
-
-/** The refund policy that the sale's own configuration names. */
-async function orderRefundPolicyId(
-  client: NonNullable<ReturnType<typeof createCommerceClient>>,
-  merchantId: string,
-  order: CommerceOrderV1,
-): Promise<string> {
-  if (
-    order.origin.kind === "online" &&
-    order.origin.configuration.kind === "checkout_profile"
-  ) {
-    const profile = await client.readCheckoutProfile(
-      merchantId,
-      order.origin.configuration.checkoutProfile.checkoutProfileId,
-      order.origin.configuration.checkoutProfile.revision,
-    );
-    if (!profile.ok) throw new Error("order refund profile unavailable");
-    return profile.value.configuration.afterSalePolicy.refundPolicyId;
-  }
-  if (order.origin.kind === "point_of_sale") {
-    const configuration = await client.readPointOfSaleConfiguration(
-      merchantId,
-      order.origin.locationId,
-    );
-    if (!configuration.ok)
-      throw new Error("order refund point of sale configuration unavailable");
-    return configuration.value.afterSalePolicy.refundPolicyId;
-  }
-  throw new OrderRefundRequestError(
-    "This order has no refund policy that Purin Pantry can read. A person must refund it from the order in the Portal.",
-  );
 }
 
 /**
@@ -1143,6 +1057,38 @@ async function proposalProductTitle(
 type AgentProposalInput = SessionToolContext;
 
 /**
+ * Records a proposal of a Kiji Checkout change that names no projection,
+ * such as a checkout's payment routes (Plan 98). The caller has frozen the
+ * change from current Commerce reads.
+ */
+export async function recordBuiltinCommerceProposal(
+  input: AgentProposalInput,
+  origin: CommerceActionProposalOrigin | undefined,
+  proposal: Readonly<{
+    request: CommerceActionRequest;
+    resourceId: string;
+    buildDraft: () => Promise<
+      Result<CanonicalActionDraft, CommerceActionError>
+    >;
+  }>,
+): ReturnType<typeof recordCommerceProposal> {
+  const { organisation, commerceAuthority } = await openCommerceProposal(
+    input,
+    `${proposal.request.kind} proposal`,
+  );
+  return recordCommerceProposal(input, origin, {
+    organisation,
+    request: proposal.request,
+    integrationAccountId: commerceAuthority.integrationAccountId,
+    commerceAuthority,
+    provenance: null,
+    resourceId: proposal.resourceId,
+    changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
+    buildDraft: proposal.buildDraft,
+  });
+}
+
+/**
  * Records one agent proposal in its Case and the action ledger, and waits for
  * the approval. The caller has checked the target and the commerce authority.
  */
@@ -1159,9 +1105,7 @@ async function recordCommerceProposal(
     changeFacts: CommerceChangeFacts;
     buildDraft: (
       actionNow: number,
-    ) => Promise<
-      Result<CanonicalActionDraft, CommerceCancellationDraftError>
-    >;
+    ) => Promise<Result<CanonicalActionDraft, CommerceCancellationDraftError>>;
   }>,
 ) {
   const caseId = parseCaseId(String(input.assignment.caseId));
@@ -1377,8 +1321,7 @@ async function recordCommerceProposal(
     approval: cardPosted
       ? {
           portalUrl: null,
-          instruction:
-            `The thread now shows an approval card with this change and its buttons. Do not repeat the change's details, give a link or say who must approve it. ${slackSurfaceParts.use().cardOnlyReplyInstruction}`,
+          instruction: `The thread now shows an approval card with this change and its buttons. Do not repeat the change's details, give a link or say who must approve it. ${slackSurfaceParts.use().cardOnlyReplyInstruction}`,
         }
       : portalUrl !== null
         ? {
@@ -1405,11 +1348,7 @@ function commerceProposalObservedTargets(
   request: CommerceActionRequest,
 ): readonly CommerceObservationEntity[] {
   if (
-    request.kind === "install_merchant_plugin" ||
-    request.kind === "publish_cafe_menu" ||
-    request.kind === "change_menu_price" ||
-    request.kind === "refund_order" ||
-    request.kind === "stock_operation" ||
+    isEngineAction(request) ||
     request.kind === "submit_supplier_payout" ||
     request.kind === "resume_supplier_payout_funding"
   ) {

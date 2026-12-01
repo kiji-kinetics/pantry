@@ -2,7 +2,7 @@ import type {
   ApplianceAction,
   ApplianceBatch,
   ApplianceName,
-} from "@purin-labs/bakery-model/bakery-appliance-protocol";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import {
   batchSpec,
   blendActions,

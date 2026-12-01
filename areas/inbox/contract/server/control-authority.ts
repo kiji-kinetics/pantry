@@ -1,8 +1,8 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 
 /**
  * The control authority of a member request: the person, the role and the

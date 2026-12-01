@@ -1,10 +1,10 @@
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationId, WorkspaceId } from "@purin-labs/kernel/ids";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationId, WorkspaceId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import {
   prepareOrganisationLogoDigest,
   readOrganisationLogoDigest,
-} from "@purin-labs/tenancy/data/organisation-logo-row";
+} from "@kiji-kinetics/tenancy/data/organisation-logo-row";
 
 /**
  * The logo of an organisation or of one of its workspaces. The bytes are in

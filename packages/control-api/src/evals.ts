@@ -3,7 +3,7 @@ import {
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   isIanaTimezone,
   isReviewedRecordId,

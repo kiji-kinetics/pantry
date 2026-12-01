@@ -34,7 +34,7 @@ each source file its module.
 - A new comment in code names a spec id.
 - An old comment names a plan number. The table below gives its spec.
   `pnpm lint:plan-numbers` fails when code names a number that the table lacks.
-- New work gets a plan in `docs/` with the next number: Plan 97, or Refactor 18.
+- New work gets a plan in `docs/` with the next number: Plan 99, or Refactor 18.
   When the work is in production, its content goes into a spec.
 
 ## The specs
@@ -67,7 +67,7 @@ each source file its module.
 | INT-01  | [Integrations and connectors](areas/integrations/01-integrations-and-connectors.md)    | `areas/integrations/` | `architecture/integrations.md`, `integrations/google-oauth.md`                        | Written 2026-11-23 |
 | DEV-01  | [Devices](areas/devices/01-devices.md)                                                 | `areas/devices/`      | Plan 85                                                                               | Written 2026-11-22 |
 | ORG-01  | [Onboarding and lifecycle](areas/organisation/01-onboarding-and-lifecycle.md)          | `areas/organisation/` | `architecture/onboarding.md`, `history/organisation-setup-flow.md`                    | Written 2026-11-23 |
-| ORG-02  | [Jev from Seams](areas/organisation/02-jev-from-purin.md)                              | `areas/organisation/` | Plan 88                                                                               | Written 2026-11-23 |
+| ORG-02  | [Jev from Seams](areas/organisation/02-jev-from-kiji.md)                               | `areas/organisation/` | Plan 88                                                                               | Written 2026-11-23 |
 | PRT-01  | [The Portal](surfaces/portal/01-portal.md)                                             | `surfaces/portal/`    | Plan 21, `history/portal-ui-inventory.md`, `style-guide.md`                           | Written 2026-11-23 |
 | VOX-01  | [Voice control](surfaces/voice/01-voice-control.md)                                    | `surfaces/voice/`     | Plans 82 and 82C, the voice handover                                                  | Written 2026-11-23 |
 | ENG-01  | [Decision log](engineering/01-decision-log.md)                                         | `engineering/`        | Plan 3                                                                                | Written 2026-11-23 |
@@ -186,6 +186,9 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 95     | A plan      | [plan-95-pantry-own-accounts.md](../plan-95-pantry-own-accounts.md)                                                       |        0 |
 | Plan 96     | A plan      | [plan-96-gemini-models.md](../plan-96-gemini-models.md)                                                                   |        0 |
 | Plan 97     | A plan      | [plan-97-kitchen-order-screen.md](../plan-97-kitchen-order-screen.md)                                                     |        9 |
+| Plan 98     | A plan      | [plan-98-seams-checkout-joins-purin-checkout.md](../plan-98-seams-checkout-joins-purin-checkout.md)                       |        0 |
+| Plan 99     | A plan      | [plan-99-kiji-migration.md](../plan-99-kiji-migration.md)                                                                 |        7 |
+| Plan 100    | A plan      | [plan-100-kiji-rename.md](../plan-100-kiji-rename.md)                                                                     |        0 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |

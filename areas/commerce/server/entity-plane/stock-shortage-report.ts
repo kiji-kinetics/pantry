@@ -1,14 +1,14 @@
-import type { CommerceAdminClient } from "@purin-labs/commerce-client";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 
-import { normalizeUntrustedText } from "@purin-labs/agent-tools/context/untrusted-text";
-import { connectedStockOverview } from "@purin-labs/area-kitchen-contract/server/inventory-overview";
+import { normalizeUntrustedText } from "@kiji-kinetics/agent-tools/context/untrusted-text";
+import { connectedStockOverview } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 import {
   merchantReportDefinition,
   POPULATION_LIMIT,
   type MerchantReportRecord,
   type MerchantReportResult,
 } from "./merchant-reports";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The record type whose read grant covers the stock shortage report. */
 export const STOCK_SHORTAGE_SOURCE_TYPE = "inventory_position";

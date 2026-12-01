@@ -6,8 +6,8 @@ import type {
   CommerceBankPayoutsV1,
   CommerceBankPayoutSourceV1,
   CommerceBankPayoutV1,
-} from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 
 import type { CommerceDatabase } from "../database.ts";
 import type { SquareConnectionV1 } from "./square/square-connection.ts";
@@ -135,9 +135,15 @@ export class BankPayouts {
     });
     await this.#readSales(merchantId, sources, window);
     const rows = this.#rows(merchantId, window);
+    const merchant = this.#database
+      .prepare("SELECT revision FROM merchant WHERE merchant_id = ?")
+      .get<{ revision: number }>(merchantId);
     return {
       schemaVersion: "commerce.bank-payouts.v1",
       merchantId,
+      ...(merchant === undefined
+        ? {}
+        : { merchantRevision: merchant.revision }),
       sources: sourceStates(sources, answers),
       truncated:
         rows.length > PAYOUT_LIMIT || answers.some((answer) => answer.more),
@@ -257,6 +263,10 @@ export class BankPayouts {
     return { state: "read", payouts, more: true };
   }
 
+  /**
+   * Keeps what the provider answered. A payout that the provider did not
+   * change writes no row: each read lists the payouts of its window again.
+   */
   #keep(merchantId: string, source: Source, payout: Listed): void {
     this.#database
       .prepare(
@@ -269,7 +279,11 @@ export class BankPayouts {
            currency = excluded.currency,
            status = excluded.status,
            arrival_date = excluded.arrival_date,
-           read_at = excluded.read_at`,
+           read_at = excluded.read_at
+         WHERE bank_payout.amount_minor IS NOT excluded.amount_minor
+            OR bank_payout.currency IS NOT excluded.currency
+            OR bank_payout.status IS NOT excluded.status
+            OR bank_payout.arrival_date IS NOT excluded.arrival_date`,
       )
       .run(
         merchantId,

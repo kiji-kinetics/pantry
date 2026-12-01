@@ -54,7 +54,7 @@ function checkoutUrl(path) {
   return `/@fs${evidence.slice(0, evidence.lastIndexOf("/output/"))}/${path}`;
 }
 
-// The Portal imports @purin-labs/production-simulation as /@fs/<checkout>/... and
+// The Portal imports @kiji-kinetics/production-simulation as /@fs/<checkout>/... and
 // keeps state in some of its modules (the live floor plan's walk routes, the
 // evidence views). A journey that reads or sets that state imports the same
 // module instance through this path, not through /@id/.
@@ -103,8 +103,9 @@ async function openRecipeAuthors(page) {
 // The root of the production's Workflow panel: its catalog and the picker
 // "Open recipe, oven route or saved production run".
 async function showProductionCatalog(page) {
+  // The arrow beside the production's name, not one of its views.
   await page
-    .getByRole("navigation", { name: "Production workcell views" })
+    .locator(".production-topbar .workflow-title-picker")
     .getByRole("button", { name: "Workflow", exact: true })
     .click();
 }
@@ -137,7 +138,7 @@ async function openSimulatorInputs(page) {
   await dock.waitFor();
 }
 
-// The label of the More menu states the run's finish: "Finish ~07:42 · 0
+// The heading of the More menu states the run's finish: "Finish ~07:42 · 0
 // unfinished".
 async function simulatorFinish(page) {
   await page.locator("#workflow-more").click();
@@ -145,7 +146,7 @@ async function simulatorFinish(page) {
     name: "More simulator tools",
     exact: true,
   });
-  const text = await menu.locator(".workflow-more-summary").innerText();
+  const text = await menu.locator(".action-menu-heading").first().innerText();
   await page.keyboard.press("Escape");
   // A click during the close animation does not open the menu again.
   await menu.waitFor({ state: "detached" });

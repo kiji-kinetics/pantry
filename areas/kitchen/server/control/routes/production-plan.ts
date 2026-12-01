@@ -1,14 +1,14 @@
 import type {
   CommerceCommandResult,
   Quantity,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseInventoryProductionPlanAcceptance,
   parseInventoryQuantityText,
   type InventoryProductionPlanAcceptance,
   type InventoryProductionPlanLine,
   type InventoryProductionPlanOutcome,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   parseEntityPlaneCommand,
   parseListEntryReadRequest,
@@ -16,25 +16,28 @@ import {
   productionRequestAttributes,
   type ProductionRequestFields,
   type CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/commerce-client";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import { controlError, readJsonRecord } from "@purin-labs/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  controlError,
+  readJsonRecord,
+} from "@kiji-kinetics/control/worker/http";
 import {
   finishInventoryOperation,
   resolveInventoryAccess,
   resolveInventoryMutation,
   type InventoryControlMutation,
-} from "@purin-labs/area-kitchen-contract/server/inventory-control";
+} from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 import { productionClient } from "./inventory-production";
 import {
   type ProductionPlanRoute,
   authorizeProductionPlanSocket,
 } from "../admission/production-plan";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export async function handleProductionPlanRoute(
   request: Request,

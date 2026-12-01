@@ -2,11 +2,11 @@ import {
   jevFeatureSendsSentence,
   parseJevFeatureCommand,
   type JevFeatureCommand,
-} from "@purin-labs/control-api/portal/jev-features";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/control-api/portal/jev-features";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * A change to a Jev switch that the chat agent proposed (Plan 88 section 6).
@@ -54,7 +54,7 @@ export function presentJevDraftCommand(command: JevDraftCommand): Readonly<{
         summary: `Turn off ${name} in Settings › Jev.`,
         actionLabel: `Turn off ${name}`,
         consequence:
-          "Purin Pantry stops new Jev calls for this feature at once. Calls that started finish.",
+          "Kiji Pantry stops new Jev calls for this feature at once. Calls that started finish.",
       };
 }
 

@@ -27,11 +27,15 @@ import type { BakeryPlaybackAction } from "./bakery-playback.ts";
 import type { RunSnapshotPage } from "./bakery-run-snapshot.ts";
 import type { AgentScenarioSaveManifest } from "./bakery-agent-scenario-save.ts";
 import type { BakerySimulationOutput } from "./bakery-simulation-output.ts";
-import type { StrictUnion, Variant, VariantBy } from "@purin-labs/type-utils";
+import type {
+  StrictUnion,
+  Variant,
+  VariantBy,
+} from "@kiji-kinetics/type-utils";
 import type {
   SurfaceObservationV2,
   SurfacePageCommandV1,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 export type BakerySurfaceCommandName =
   | "prepare_workcell"

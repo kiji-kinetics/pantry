@@ -1,5 +1,5 @@
-import type { PortalChatStreamRecord as ChatStreamRecord } from "@purin-labs/contracts";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import type { PortalChatStreamRecord as ChatStreamRecord } from "@kiji-kinetics/contracts";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 export function parseChatStreamRecord(raw: unknown): ChatStreamRecord {
   if (

@@ -1,38 +1,41 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationAccess } from "@purin-labs/tenancy/organisation-access/access";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { decideChatFlowDelivery } from "./information-flow";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   VISIBLE_CONVERSATIONS_SQL,
   conversationCaseIdentity,
 } from "./conversation-access";
 import { initialConversationCaseIdentity } from "./conversation-actor-identity";
-import { parseConversationId, isConversationId } from "@purin-labs/control-api";
-import type { ConversationId } from "@purin-labs/control-api";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+import {
+  parseConversationId,
+  isConversationId,
+} from "@kiji-kinetics/control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   compileTurnAuthority,
   CONTEXT_CASE_READ_CAPABILITY,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { canonicalJson, sha256Hex, isRecord } from "@purin-labs/std";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { canonicalJson, sha256Hex, isRecord } from "@kiji-kinetics/std";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import {
   resolveActiveSessionActor,
   type ActorResolutionError,
-} from "@purin-labs/actor-runtime/actors/actor-router";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { deriveDirectCaseIdentities } from "../actors/case-direct-processing";
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
-import type { Env } from "@purin-labs/kernel/env";
-import type { SessionActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
-import { parseSessionId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { parseSessionId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   FlowBinding,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   normalizeConversationTimeline,
   parseConversation,
@@ -52,7 +55,7 @@ import {
   parseChatForkHistory,
   type ChatForkHistory,
   type ChatHistoryBinding,
-} from "@purin-labs/agent/chat/fork-history";
+} from "@kiji-kinetics/agent/chat/fork-history";
 
 export type ChatForkCommand = Readonly<{
   operationId: string;
@@ -812,14 +815,14 @@ export async function listDerivedChats(
   scope: ConversationScope,
   sourceId: ConversationId,
   authority: Variant<RequestAuthority, "control">,
-): Promise<readonly import("@purin-labs/control-api").ChatDerivedThread[]> {
+): Promise<readonly import("@kiji-kinetics/control-api").ChatDerivedThread[]> {
   const rows = await placement.database
     .prepare(
       `SELECT c.conversation_id AS id, json_extract(c.state_json, '$.title') AS title, f.source_message_id AS sourceMessageId FROM portal_chat_fork f JOIN portal_conversation c ON c.organisation_id = f.organisation_id AND c.user_id = f.user_id AND c.conversation_id = f.destination_conversation_id WHERE f.organisation_id = ? AND f.user_id = ? AND f.source_conversation_id = ? AND f.status = 'ready' AND NOT EXISTS (SELECT 1 FROM portal_chat_deletion d WHERE d.organisation_id = c.organisation_id AND d.conversation_id = c.conversation_id) ORDER BY c.updated_at DESC LIMIT 50`,
     )
     .bind(scope.organisationId, scope.userId, sourceId)
     .all<{ id: string; title: string; sourceMessageId: string }>();
-  const visible: import("@purin-labs/control-api").ChatDerivedThread[] = [];
+  const visible: import("@kiji-kinetics/control-api").ChatDerivedThread[] = [];
   for (const row of rows.results) {
     if (!isConversationId(row.id)) throw new Error("chat_fork_storage_invalid");
     const stored = await readConversation(placement.database, scope, row.id);
@@ -920,7 +923,7 @@ export async function authorizeForkHistoryAccess(
   return decisionDigests;
 }
 function isCaseReadCapability(
-  capability: import("@purin-labs/authority/authorization/access-grants/compiler").EffectiveCapability,
+  capability: import("@kiji-kinetics/authority/authorization/access-grants/compiler").EffectiveCapability,
 ): boolean {
   return (
     capability.definition.kind === "platform_capability" &&

@@ -1,5 +1,5 @@
 import React from "react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import { VoiceBeam, type VoiceBeamLevel } from "voice-glow";
 import "./voice-assistant-card.css";
 

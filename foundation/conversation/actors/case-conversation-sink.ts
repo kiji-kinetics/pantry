@@ -1,15 +1,15 @@
-import type { AuthorityPartition, RequestAuthority } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { AuthorityPartition, RequestAuthority } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   decideFlowSink,
   type CaseConversationSinkRefusal,
   type FlowBinding,
-} from "@purin-labs/authority/policy/index";
-import type { FlowDecision } from "@purin-labs/authority/policy/index";
-import type { Result } from "@purin-labs/kernel/result";
-import { slackSurfaceParts } from "@purin-labs/authority/slack/surface-parts";
+} from "@kiji-kinetics/authority/policy/index";
+import type { FlowDecision } from "@kiji-kinetics/authority/policy/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 
 export type AllowFlowDecision = Variant<FlowDecision, "allow">;
 

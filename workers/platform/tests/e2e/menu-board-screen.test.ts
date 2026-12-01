@@ -10,27 +10,27 @@ import {
   parseMenuScreenSummaries,
   type MenuScreenFeed,
   type MenuScreenSummary,
-} from "@purin-labs/cafe-control-api";
-import { parseInventoryReceiptContext } from "@purin-labs/kitchen-control-api";
-import { MenuBoardDoc, type MenuBoardUpdate } from "@purin-labs/menu-board-crdt";
+} from "@kiji-kinetics/cafe-control-api";
+import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
+import { MenuBoardDoc, type MenuBoardUpdate } from "@kiji-kinetics/menu-board-crdt";
 import {
   encodeMenuBoardClientMessage,
   parseMenuBoardServerMessage,
-} from "@purin-labs/menu-board-crdt/protocol";
-import { MenuDraftDoc, type MenuDraftUpdate } from "@purin-labs/menu-draft-crdt";
+} from "@kiji-kinetics/menu-board-crdt/protocol";
+import { MenuDraftDoc, type MenuDraftUpdate } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
   parseMenuDraftServerMessage,
-} from "@purin-labs/menu-draft-crdt/protocol";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
-import type { IssuedControlSession } from "@purin-labs/tenancy/data/control-plane";
-import { runScheduledCommerceOutboxReconciliation } from "@purin-labs/area-commerce/server/outbox-worker";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import {
   commerceClient,
   commerceHeaders,

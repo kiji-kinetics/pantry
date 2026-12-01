@@ -1,30 +1,30 @@
-import { resolveCommerceMerchant } from "@purin-labs/area-commerce-contract/server/square-link";
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { resolveCommerceMerchant } from "@kiji-kinetics/area-commerce-contract/server/square-link";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   fetchWithOrganisationPlacement,
   OrganisationExecutionScope,
-} from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
-import { resolveActiveSlackOrganisationCredential } from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { resolveActiveSlackOrganisationCredential } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   resolveActiveProviderAccountContext,
   resolveIntegrationAccount,
-} from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/connections/data/integration-account";
 import {
   listProviderResourcePage,
   refreshProviderResourceSnapshot,
   type DiscoveredProviderResource,
-} from "@purin-labs/connections/data/provider-resource";
-import { discoverFileResources } from "@purin-labs/agent/context/files/index";
+} from "@kiji-kinetics/connections/data/provider-resource";
+import { discoverFileResources } from "@kiji-kinetics/agent/context/files/index";
 import {
   parseIntegrationAccountId,
   parseWorkspaceId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   resolveFileProviderAccess,
   storeFilePlacementCredential,
-} from "@purin-labs/agent/provider-workflows/file-context-credential";
-import { configuredValue } from "@purin-labs/connections/provider-adapters/authorization";
+} from "@kiji-kinetics/agent/provider-workflows/file-context-credential";
+import { configuredValue } from "@kiji-kinetics/connections/provider-adapters/authorization";
 import { discoverSlackChannels } from "../../../provider-adapters/slack";
 import { discoverSquareTerminalResources } from "../../../provider-adapters/square";
 import {
@@ -32,15 +32,15 @@ import {
   controlMutationIdentity,
   projectionReplay,
   projectionResponse,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { resolveConfiguredSlackInstallationIdentity } from "@purin-labs/connections/slack/installation-identity";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import { assertNever } from "@kiji-kinetics/std";
 import { account } from "../integrations";
 import { authorizeAccountRequest } from "./account-request";
 import { providerErrorStatus } from "./provider-start";

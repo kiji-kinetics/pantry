@@ -6,22 +6,22 @@ const TEST_ORGANISATION_PLACEMENT_PROFILE = JSON.stringify({
 });
 /// <reference types="@cloudflare/workers-types" />
 
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
 import {
   applyAgentOperation,
   type AgentOperationCommand,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   claimScheduleDispatchWindow,
   listEnabledScheduleBindings,
   readScheduleDispatchReceipt,
   recordScheduleDispatchReceipt,
-} from "@purin-labs/agent/data/agent-operations/schedule-dispatch";
-import { resolveManualDispatchAutomation } from "@purin-labs/agent/data/agent-operations/automation";
-import type { IngressQueueMessage } from "@purin-labs/surface-webhooks/server/ingress-queue";
-import { runScheduleDispatch } from "@purin-labs/agent/schedules/dispatch";
+} from "@kiji-kinetics/agent/data/agent-operations/schedule-dispatch";
+import { resolveManualDispatchAutomation } from "@kiji-kinetics/agent/data/agent-operations/automation";
+import type { IngressQueueMessage } from "@kiji-kinetics/surface-webhooks/server/ingress-queue";
+import { runScheduleDispatch } from "@kiji-kinetics/agent/schedules/dispatch";
 import {
   createAgentOperationsDatabase,
   proposalFixtureAuthority,

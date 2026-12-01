@@ -28,9 +28,7 @@ import {
   orderObservation,
   paymentObservation,
 } from "./observations.ts";
-import {
-  type CancelCommerceOrderV1,
-} from "@purin-labs/commerce-client";
+import { type CancelCommerceOrderV1 } from "@kiji-kinetics/commerce-client";
 import type { CustomerAuthority } from "../plugins/customers/index.ts";
 import { creditStoredValueRefund } from "../plugins/stored-value/index.ts";
 import {
@@ -160,7 +158,9 @@ export function refundResolutionMutation(
     customers,
     command.schemaVersion === "commerce.record-counter-manual-cash-refund.v1"
       ? "record_counter_manual_cash_refund"
-      : "refund_order",
+      : command.schemaVersion === "commerce.record-provider-refund.v1"
+        ? "record_provider_refund"
+        : "refund_order",
     "Successful refund plan lost terminal evidence",
   );
 }
@@ -174,7 +174,8 @@ function refundResolution(
   commandKind:
     | "cancel_order"
     | "refund_order"
-    | "record_counter_manual_cash_refund",
+    | "record_counter_manual_cash_refund"
+    | "record_provider_refund",
   lostEvidence: string,
 ): CommerceMutation {
   return {

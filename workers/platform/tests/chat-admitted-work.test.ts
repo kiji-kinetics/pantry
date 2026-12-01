@@ -3,8 +3,8 @@ import {
   holdsAdmittedWork,
   type ConversationStream,
   type ConversationWork,
-} from "@purin-labs/conversation/chat/conversation";
-import { parseSessionId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import { parseSessionId } from "@kiji-kinetics/kernel/ids";
 
 it("keeps a chat in its Project while a retryable turn or a queued message remains", function admittedWork() {
   const sessionId = parseSessionId("session_admitted_work");

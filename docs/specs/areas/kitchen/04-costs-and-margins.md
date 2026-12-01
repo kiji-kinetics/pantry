@@ -1,6 +1,6 @@
 # KIT-04 — Costs and margins
 
-The Costs & margins page of Purin Pantry is one shared workbook of an Organisation. It is
+The Costs & margins page of Kiji Pantry is one shared workbook of an Organisation. It is
 a tab of the Products sidebar entry. It prices the supplier packs of each stock item and plans the
 units of each product for each weekday. It enters the fixed daily labor and rent, and it
 shows the net margin of each product after waste, channel fees and included consumption
@@ -10,7 +10,7 @@ with the page open sees the same draft cells and the cursors of the others. **Sa
 changes** writes the draft to the commerce engine and to the regional D1 database. Sous
 Chef agents read the same model, edit the same draft and save through the same stores,
 with the person's role checks and receipts. One deterministic engine in
-`@purin-labs/kitchen-control-api` computes every number for the page and for the agent.
+`@kiji-kinetics/kitchen-control-api` computes every number for the page and for the agent.
 
 ## What it does
 
@@ -273,9 +273,9 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   most 262,144 bytes. `CostsSheetRooms` holds the `CollaborationRoom` of route kind
   `costs_sheet` (FND-10). The RPC methods are `readCostsSheetDraft`,
   `editCostsSheetDraft` and `settleCostsSheetDraft`.
-- `@purin-labs/costs-sheet-crdt` (`packages/costs-sheet-crdt`) defines the cell keys,
+- `@kiji-kinetics/costs-sheet-crdt` (`packages/costs-sheet-crdt`) defines the cell keys,
   the value checks and the sync protocol `costs_sheet_sync.v1`.
-- `@purin-labs/kitchen-control-api` holds the TypeBox contracts and the engines:
+- `@kiji-kinetics/kitchen-control-api` holds the TypeBox contracts and the engines:
   `costs.ts`, `costs-formulas.ts`, `costs-actuals.ts` and `costs-forecast.ts`.
 - `areas/kitchen/server/cost-commands.ts` reads the overview and saves the
   pack prices. `cost-plan-store.ts` reads and writes the three D1 tables and the offer
@@ -314,26 +314,31 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
 
 - `POST`, `kind: "save_sheet"` saves the price, supply, lot and plan writes of **Save
   changes**. When a Google Sheet is linked with **Push on Save changes** on, it then
-  pushes the updated 6-tab formula workbook to Google Sheets. A failed push does not
+  pushes the updated 7-tab accounting formula workbook to Google Sheets. A failed push does not
   undo the committed save: the answer names the failure in `googleSheetSyncError`, and
   the link keeps it in `lastSyncError`.
 - **Google Sheets sync.** An Organisation with an active `google_drive` (`drive.file`)
-  connection can create a live 6-tab Google Sheet (`Assumptions`, `Menu`, `Weekly`,
-  `Supplies`, `BOM`, `Forecast_12w`) or link an existing Sheet from the **Sheets**
-  popover (`POST` kinds `google_sheets_create`, `google_sheets_link`,
-  `google_sheets_push`, `google_sheets_pull`, `google_sheets_settings`; operator). The
-  sync is two-way and on demand: a push writes the saved model with live formulas, and a
-  pull brings the edited Sheet cells back into the shared Yjs draft for review, undo and
-  **Save changes**. The link metadata lives in `OrganisationDO` Actor SQLite
-  (`costs_google_sheet_link`, one row). `GET` adds `googleSheet`: whether Drive is
-  connected, its account name and the link.
+  connection can create a live 7-tab Google Sheet (`Income_Statement`, `Assumptions`,
+  `Menu`, `Weekly`, `Supplies`, `BOM`, `Forecast_12w`) or link an existing Sheet from the
+  **Sheets** popover (`POST` kinds `google_sheets_create`, `google_sheets_link`,
+  `google_sheets_push`, `google_sheets_pull`, `google_sheets_settings`; operator).
+  `Income_Statement` opens first with a traditional vertical P&L (Gross Sales,
+  Consumption Tax, Net Revenue, COGS split by ingredients, packaging and spoilage,
+  Gross Profit, OpEx split by payment fees, base payroll, peak extra shifts and rent,
+  Operating Income), unit economics memo, category P&L breakdown, 12-week cash bridge
+  and 7-day supply spend split. The sync is two-way and on demand: a push writes the
+  saved model with live formulas, and a pull brings the edited Sheet cells back into
+  the shared Yjs draft for review, undo and **Save changes**. The link metadata lives
+  in `OrganisationDO` Actor SQLite (`costs_google_sheet_link`, one row). `GET` adds
+  `googleSheet`: whether Drive is connected, its account name and the link.
 - With `drive.file`, Pantry reaches only a Sheet that it created or that the person
   opened with Pantry. A link to another Sheet gets 404 from Google, and the route gives
   502 `google_sheets_api_failed`.
 - A pull takes only valid cell entries (the table above): numbers, units, curve and terms
   names, `default` and blank overrides. It counts each other value and each row of an
   unknown product or supply as `skippedCount`, and puts no free text of the Sheet into
-  the draft. It reads the five editable tabs; `BOM` is a view of the recipes.
+  the draft. It reads the five editable tabs; `Income_Statement` and `BOM` are read-only
+  outputs.
 
 The `POST` routes of `control/routes/costs.ts` pass `admitUserMutation`, so the
 same `Idempotency-Key` replays the same receipt. Each route parses the body, admits the

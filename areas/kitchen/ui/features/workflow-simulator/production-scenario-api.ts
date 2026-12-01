@@ -1,4 +1,4 @@
-import { bakeryFingerprint, fields } from "@purin-labs/bakery-model/bakery";
+import { bakeryFingerprint, fields } from "@kiji-kinetics/bakery-model/bakery";
 import {
   parseProductionScenario,
   productionAssignmentId,
@@ -6,18 +6,18 @@ import {
   productionScenarioFromGraph,
   productionSettingsMatchProcedure,
   type ProductionScenario,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
-import type { CompiledProcedure } from "@purin-labs/bakery-model/bakery-procedure";
-import type { CustomCommerceEntity } from "@purin-labs/commerce-contracts";
-import { parseCommerceGraphQuery } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
+import type { CustomCommerceEntity } from "@kiji-kinetics/commerce-contracts";
+import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
 import {
   customEntityRef,
   readCommerceGraph,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { readProcedure } from "./procedure-api.ts";
 import { scenarioSaveRejection } from "./workspace-commands.ts";
-import { isRecord, sameJson } from "@purin-labs/std";
+import { isRecord, sameJson } from "@kiji-kinetics/std";
 
 export type ProductionScenarioRead =
   | Readonly<{

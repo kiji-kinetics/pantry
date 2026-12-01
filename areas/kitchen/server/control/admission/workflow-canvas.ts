@@ -1,15 +1,15 @@
 import {
   parseWorkflowCanvasSource,
   type WorkflowCanvasSource,
-} from "@purin-labs/bakery-model/bakery-canvas-source";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/bakery-model/bakery-canvas-source";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
-import { authorizeOrganisationSocket } from "@purin-labs/control/worker/admission/organisation-socket";
+} from "@kiji-kinetics/kernel/ids";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import { authorizeOrganisationSocket } from "@kiji-kinetics/control/worker/admission/organisation-socket";
 
 export type WorkflowCanvasRoute = Readonly<{
   kind: "workflowCanvas";

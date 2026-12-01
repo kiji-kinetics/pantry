@@ -5,7 +5,7 @@ import type {
   HarnessHistoryEntry,
   HarnessOpaqueContinuation,
   HarnessToolOutput,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { renderHarnessHistoryContent } from "./harness-history";
 import type {
   AssistantMessage,
@@ -20,8 +20,8 @@ import type {
   ToolResultMessage,
   Usage,
 } from "@earendil-works/pi-ai";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 
 type PiMaterializedHistory = {
   readonly systemPrompt: string;

@@ -18,17 +18,17 @@ import type {
   CaseExecutionLimitation,
   CaseExecutionNode,
   CaseExecutionNodeDetail,
-} from "@purin-labs/control-api";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { assertNever } from "@kiji-kinetics/std";
 
-import { formatAbsoluteTime } from "@purin-labs/ui/formatting";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 import {
   EmptyState,
   Notice,
   PageSkeleton,
   RecoverableError,
   StatusChip,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   executionErrorMessage,
   readCaseExecution,
@@ -36,14 +36,14 @@ import {
   readExecutionCases,
   readExecutionNode,
   type BrainTransport,
-} from "@purin-labs/area-brain-contract/ui/features/brain/api";
-import { ViewSwitch } from "@purin-labs/ui/time-lanes-frame";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
+import { ViewSwitch } from "@kiji-kinetics/ui/time-lanes-frame";
 import {
   SideDrawer,
   usePeriod,
   useWiderWhenEmpty,
   type PeriodControl,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { CaseTimeline, type ActivityTimeline } from "./case-timeline";
 import { ExecutionCanvas } from "./execution-canvas";
 import {
@@ -63,7 +63,7 @@ import {
   titleNamesKind,
   type CaseExecution,
   type PlacedNode,
-} from "@purin-labs/area-brain-contract/ui/features/brain/execution-model";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 
 const CASE_VIEWS = [
   { view: "list", name: "List" },
@@ -432,13 +432,21 @@ function CaseRow(props: {
       onClick={props.onOpen.bind(null, entry.caseId)}
     >
       <Icon className="brain-case-icon" size={16} aria-hidden="true" />
-      <span className="brain-case-main">
-        <span className="brain-case-title">{originLabel(entry.origin)}</span>
-        {/* The end of the identity tells two Cases of one origin apart. */}
-        <code className="brain-case-id" title={entry.caseId}>
-          …{entry.caseId.slice(-8)}
-        </code>
-      </span>
+      {entry.title === null ? (
+        <span className="brain-case-main">
+          <span className="brain-case-title">{originLabel(entry.origin)}</span>
+          {/* With no title that this reader may see, the end of the identity
+              tells two Cases of one origin apart. */}
+          <code className="brain-case-id" title={entry.caseId}>
+            …{entry.caseId.slice(-8)}
+          </code>
+        </span>
+      ) : (
+        <span className="brain-case-main">
+          <span className="brain-case-title">{entry.title}</span>
+          <span className="brain-case-origin">{originLabel(entry.origin)}</span>
+        </span>
+      )}
       <time
         className="brain-case-time"
         dateTime={new Date(entry.filedAt).toISOString()}

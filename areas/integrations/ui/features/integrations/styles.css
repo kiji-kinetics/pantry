@@ -507,6 +507,53 @@ body:has(.connection-dialog[open]) {
   overscroll-behavior: var(--portal-contained-overscroll);
   padding: 32px 24px 24px;
 }
+/* Content that goes on past an edge of the sheet fades at that edge, so a
+   title under the close button or a cut line reads as "scroll". A browser
+   without scroll timelines shows the plain edge. */
+@property --sheet-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --sheet-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll()) {
+  .connection-dialog-content {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--sheet-fade-top),
+      #000 calc(100% - var(--sheet-fade-bottom)),
+      transparent
+    );
+    animation:
+      sheet-fade-top linear both,
+      sheet-fade-bottom linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range:
+      0 56px,
+      calc(100% - 40px) 100%;
+  }
+}
+@keyframes sheet-fade-top {
+  from {
+    --sheet-fade-top: 0px;
+  }
+  to {
+    --sheet-fade-top: 56px;
+  }
+}
+@keyframes sheet-fade-bottom {
+  from {
+    --sheet-fade-bottom: 40px;
+  }
+  to {
+    --sheet-fade-bottom: 0px;
+  }
+}
 /* The content at its own height, which the sheet follows. */
 .connection-dialog-body {
   display: flow-root;
@@ -532,7 +579,8 @@ body:has(.connection-dialog[open]) {
   width: 32px;
   height: 32px;
 }
-.connection-dialog-head h2 {
+/* The page's own heading rules also reach a sheet inside a page panel. */
+.connection-dialog .connection-dialog-head h2 {
   margin: 0;
   font-family: var(--display);
   font-size: 24px;
@@ -680,15 +728,6 @@ label.mailbox-model-consent input[type="checkbox"] {
 .connection-dialog .connection-card {
   padding: 14px 16px;
   background: none;
-}
-.connection-dialog .codex-integration {
-  gap: 24px;
-}
-.connection-dialog .codex-integration .codex-connection-state {
-  padding: 16px;
-  border-radius: 14px;
-  background: none;
-  box-shadow: 0 0 0 1px var(--border) inset;
 }
 /* The plan and the last check are plain facts of the card, not a box in it. */
 .connection-dialog .codex-connection-details {

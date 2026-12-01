@@ -2,14 +2,14 @@ import {
   stepWorkers,
   type DraftProblem,
   type WorkflowDiff,
-} from "@purin-labs/bakery-workflow/draft";
-import type { RunFinding } from "@purin-labs/bakery-workflow/findings";
-import type { TaskView } from "@purin-labs/production-simulation";
+} from "@kiji-kinetics/bakery-workflow/draft";
+import type { RunFinding } from "@kiji-kinetics/bakery-workflow/findings";
+import type { TaskView } from "@kiji-kinetics/production-simulation";
 import {
   draftNodeId,
   type DraftNode,
   type DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft";
 import {
   Bot,
   Check,

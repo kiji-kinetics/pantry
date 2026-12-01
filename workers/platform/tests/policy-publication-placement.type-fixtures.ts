@@ -1,5 +1,5 @@
-import type { OrganisationActivatePolicyInput } from "@purin-labs/authority/actors/organisation/policy-types";
-import type { OrganisationPolicyPlacement } from "@purin-labs/authority/policy-snapshot";
+import type { OrganisationActivatePolicyInput } from "@kiji-kinetics/authority/actors/organisation/policy-types";
+import type { OrganisationPolicyPlacement } from "@kiji-kinetics/authority/policy-snapshot";
 
 declare const input: OrganisationActivatePolicyInput;
 

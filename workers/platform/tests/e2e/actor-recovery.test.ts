@@ -12,24 +12,24 @@ import {
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 
-import { CONTEXT_CASE_READ_CAPABILITY } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { SessionDO } from "../../src/actors/agent-session";
-import type { SessionCheckpointInspection } from "@purin-labs/agent/actors/session/types";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+import type { SessionCheckpointInspection } from "@kiji-kinetics/agent/actors/session/types";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { CaseDO } from "../../src/actors/case";
 import type { ConnectorDO } from "../../src/actors/connector";
 import type { OrganisationDO } from "../../src/actors/organisation";
 import {
   resumeActorRelocation,
   startActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import { freezePlacement, type PlacementRace } from "./placement-race-support";
-import { storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { createOrganisationInstall } from "@purin-labs/tenancy/data/organisation";
-import { type SessionId } from "@purin-labs/kernel/ids";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
+import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
+import { type SessionId } from "@kiji-kinetics/kernel/ids";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { network } from "./network";
 import {
   seedSlackActorOwner,
@@ -38,14 +38,14 @@ import {
   signedSlackRequest,
   slackPostFields,
 } from "./slack-journey-support";
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 import {
   requireSessionId,
   requireOrganisationId,
   requireVaultHandle,
   requireWorkspaceId,
 } from "../test-ids";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 
 const ORGANISATION_ID = requireOrganisationId(

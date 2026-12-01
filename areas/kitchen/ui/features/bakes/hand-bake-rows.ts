@@ -5,7 +5,7 @@ import {
   type BakeProposalView,
   type BakeStockLevelView,
   type HandBakeInput,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
 /**
  * What each row of the Bake tab shows. The Platform gives the number to bake

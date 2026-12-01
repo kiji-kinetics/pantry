@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { buildOnboardingProjection } from "@purin-labs/area-organisation/server/data/onboarding-projection";
+import { buildOnboardingProjection } from "@kiji-kinetics/area-organisation/server/data/onboarding-projection";
 import {
   prepareFirstOperationalTask,
   readFirstOperationalTask,
-} from "@purin-labs/area-organisation/server/data/first-operational-task";
+} from "@kiji-kinetics/area-organisation/server/data/first-operational-task";
 import {
   newActivationAttemptId,
   newActivationReceiptId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   createOnboardingDatabase,
   createOnboardingOrganisation,

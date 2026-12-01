@@ -61,7 +61,7 @@ async function stageArtifactLifetime(mode) {
         "areas/kitchen/ui/features/production-run/run-artifact-store.ts",
       )
     );
-    const { sha256Hex } = await import("/@id/@purin-labs/std");
+    const { sha256Hex } = await import("/@id/@kiji-kinetics/std");
     const store = await RunArtifactStore.create();
     const digest = await sha256Hex(new TextEncoder().encode(content));
     await store.retain(digest, new Blob([JSON.stringify({ digest, content })]));
@@ -86,14 +86,14 @@ function addArchiveInput() {
 async function importStoredRun(snapshot) {
   const { sourceUrl } = await import("/source-url.js");
   const { readSavedRunFile } =
-    await import("/@id/@purin-labs/production-simulation/runs/run-file-reader");
+    await import("/@id/@kiji-kinetics/production-simulation/runs/run-file-reader");
   const { RunArtifactStore } = await import(
     sourceUrl("areas/kitchen/ui/features/production-run/run-artifact-store.ts")
   );
   const { OvenRecordings } =
-    await import("/@id/@purin-labs/production-simulation/runs/oven-recordings");
+    await import("/@id/@kiji-kinetics/production-simulation/runs/oven-recordings");
   const { openResumable } =
-    await import("/@id/@purin-labs/production-simulation");
+    await import("/@id/@kiji-kinetics/production-simulation");
   const input = document.querySelector("#archive-input");
   const file = input.files[0];
   // At twice the 128 MiB heap ceiling below, an import that read the file as

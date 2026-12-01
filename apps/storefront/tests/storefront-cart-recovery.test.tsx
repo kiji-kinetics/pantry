@@ -3,8 +3,8 @@ import type {
   CommerceBuyerOrderV1,
   CommerceBuyerPaymentDisputeStatusV1,
   CommerceBuyerSessionV4,
-} from "@purin-labs/commerce-client";
-import { parseCommerceBuyerSessionV4 } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
+import { parseCommerceBuyerSessionV4 } from "@kiji-kinetics/commerce-client";
 
 import {
   parseStoredCheckoutRecovery,
@@ -14,7 +14,7 @@ import {
   StorefrontApp,
   storefrontConfiguration,
 } from "../src/storefront.tsx";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 const SESSION_TOKEN = "buyer_session_recovery_token";
 const OPERATION_ID = "storefront_recovery_operation";
@@ -22,6 +22,7 @@ const CART_ID = "cart_recovered";
 const CHECKOUT_ID = "checkout_recovered";
 const capturedRequests: Request[] = [];
 let cartLifecycle: "active" | "submitted" = "active";
+let cardProvider: "stripe_online" | "square_online" = "square_online";
 let checkoutHasExtraField = false;
 let checkoutProgress: Readonly<Record<string, unknown>> = { state: "quoted" };
 let checkoutExpiresAt = "2020-08-29T10:00:00.000Z";
@@ -719,7 +720,7 @@ it("recovers a quote directly from a persisted submitted Cart reference", async 
   }
 });
 
-it("reopens the same pending provider payment session after reload", async () => {
+it("shows the payment frame again after a reload, or Square's card", async () => {
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;
   const storage = new MemoryStorage();
@@ -747,7 +748,6 @@ it("reopens the same pending provider payment session after reload", async () =>
     },
   });
   globalThis.fetch = recoveryFetch;
-  capturedRequests.length = 0;
   checkoutExpiresAt = "2099-08-29T10:00:00.000Z";
   checkoutProgress = {
     state: "payment_pending",
@@ -757,23 +757,28 @@ it("reopens the same pending provider payment session after reload", async () =>
     },
   };
   try {
+    // The frame starts nothing until the buyer sees it.
+    capturedRequests.length = 0;
+    cardProvider = "stripe_online";
     const app = new StorefrontApp({ config });
     expect(await app.recoverBuyerContext(config)).toMatchObject({
       kind: "recovered_pickup_payment",
       context: { runId: OPERATION_ID },
-      payment: { paymentAttemptId: "payment_attempt_recovered" },
+      collection: { kind: "frame", squareCard: false },
     });
+    const checkout = `/v1/public/merchants/merchant_nuki_cafe_demo/storefronts/storefront_cafe/checkouts/${CHECKOUT_ID}`;
     expect(capturedRequests.map(requestSummary)).toEqual([
       "GET /v1/public/merchants/merchant_nuki_cafe_demo/storefronts/storefront_cafe/catalog",
-      `GET /v1/public/merchants/merchant_nuki_cafe_demo/storefronts/storefront_cafe/checkouts/${CHECKOUT_ID}`,
-      `POST /v1/public/merchants/merchant_nuki_cafe_demo/storefronts/storefront_cafe/checkouts/${CHECKOUT_ID}/payment-sessions`,
+      `GET ${checkout}`,
+      `GET ${checkout}/payment`,
     ]);
-    const request = capturedRequests.at(-1);
-    await expect(request?.clone().json()).resolves.toMatchObject({
-      idempotencyKey: `${OPERATION_ID}_payment`,
-      checkoutRevision: 1,
-      quoteDigest: "quote_digest_recovered",
+    cardProvider = "square_online";
+    expect(await app.recoverBuyerContext(config)).toMatchObject({
+      kind: "recovered_square_card",
+      context: { runId: OPERATION_ID },
+      quote: { checkoutId: CHECKOUT_ID },
     });
+    expect(capturedRequests.some(isPaymentSessionRequest)).toBe(false);
   } finally {
     checkoutProgress = { state: "quoted" };
     checkoutExpiresAt = "2020-08-29T10:00:00.000Z";
@@ -785,7 +790,7 @@ it("reopens the same pending provider payment session after reload", async () =>
   }
 });
 
-it("restores indeterminate and declined payment outcomes without reopening collection", async () => {
+it("restores indeterminate and declined payments of Square without reopening collection", async () => {
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;
   const storage = new MemoryStorage();
@@ -1053,9 +1058,8 @@ async function recoveryFetch(
   if (pathname.endsWith(`/carts/${CART_ID}`) && request.method === "PUT") {
     return replacedCartResponse(request);
   }
-  if (pathname.endsWith(`/checkouts/${CHECKOUT_ID}/payment-sessions`)) {
-    return paymentSessionResponse();
-  }
+  if (pathname.endsWith(`/checkouts/${CHECKOUT_ID}/payment`))
+    return checkoutPaymentResponse();
   if (pathname.endsWith(`/checkouts/${CHECKOUT_ID}`)) return checkoutResponse();
   if (pathname.endsWith(`/carts/${CART_ID}`)) return cartResponse();
   return Response.json({ message: "Route not found" }, { status: 404 });
@@ -1282,24 +1286,22 @@ function checkoutResponse(): Response {
   });
 }
 
-function paymentSessionResponse(): Response {
+function checkoutPaymentResponse(): Response {
+  const amount = (amountMinor: number) => ({ amountMinor, currency: "JPY" });
   return Response.json({
-    schemaVersion: "commerce.buyer-payment-session.v1",
-    state: "ready",
+    schemaVersion: "commerce.buyer-checkout-payment.v1",
     checkoutId: CHECKOUT_ID,
+    amountDue: amount(1_320),
+    lines: [{ title: "Sencha", quantity: 1, lineTotal: amount(1_200) }],
+    charges: [{ kind: "tax", amount: amount(120) }],
+    state: "paying",
     checkoutRevision: 1,
+    quoteDigest: "quote_digest_recovered",
+    quoteExpiresAt: checkoutExpiresAt,
+    methods: [{ method: "card", provider: cardProvider }],
     paymentAttemptId: "payment_attempt_recovered",
-    session: {
-      kind: "embedded_public_session",
-      providerSessionReference: "provider_session_recovered",
-      publicConfiguration: {
-        provider: "stripe_online",
-        clientSecret: "pi_recovered_secret_test",
-        publishableKey: "pk_test_recovered",
-        connectedAccountId: "acct_recovered",
-      },
-      expiresAt: "2099-08-29T10:00:00.000Z",
-    },
+    method: "card",
+    received: false,
   });
 }
 

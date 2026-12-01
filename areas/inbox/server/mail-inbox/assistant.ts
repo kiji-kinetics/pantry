@@ -1,8 +1,8 @@
-import { runtimeFetch } from "@purin-labs/kernel/runtime-fetch";
+import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   turnMemoryReaderWithoutSubjects,
-} from "@purin-labs/area-brain-contract/server/memory/turn-memory";
-import { ensureCaseProject } from "@purin-labs/conversation/projects/case-project";
+} from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
+import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
 import type { MailConnectorContext } from "./execution";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
 import type {
@@ -10,36 +10,36 @@ import type {
   MailAssistantResult,
   MailAssistantStatus,
   MailDecision,
-} from "@purin-labs/control-api";
-import type { SessionProposal } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/control-api";
+import type { SessionProposal } from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   newRequestId,
   parseCaseId,
   parseSessionId,
   parseAssignmentId,
   type ControlSessionId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   loadOrganisationPolicyOrDefaultDeny,
   type PinnedSessionPolicy,
-} from "@purin-labs/authority/policy-snapshot";
-import { ensureOrganisationDefaultWorkspace } from "@purin-labs/agent/data/organisation-workspace";
+} from "@kiji-kinetics/authority/policy-snapshot";
+import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
 import { readMailboxIngressPolicy } from "../data/email-mailbox";
-import { gmailConnectorIdValue } from "@purin-labs/area-inbox-contract/server/connector-ids";
+import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import {
   resolveActiveCaseActor,
   resolveActiveSessionActor,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   prepareTransientEmailAssignment,
   settleTransientEmailAssignment,
-} from "@purin-labs/conversation/actors/case-walking-path";
+} from "@kiji-kinetics/conversation/actors/case-walking-path";
 import {
   prepareTurnContext,
   prepareTurnAuthority,
-} from "@purin-labs/agent/context/turn-context";
+} from "@kiji-kinetics/agent/context/turn-context";
 import {
   reserveEmailTokens,
   settleEmailReservation,
@@ -51,7 +51,7 @@ import {
   FlowBinding,
   InformationFlowContext,
   digestCanonical,
-} from "@purin-labs/authority/policy/information-flow/index";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import type { MailOrganizationActorInput } from "./commands";
 import {
   authorizeMailAssistant,
@@ -59,8 +59,8 @@ import {
 } from "./assistant-eligibility";
 import { readDecision } from "./reads";
 import { mailClassificationEvidence } from "./evidence";
-import { bindOperatorTurnAccess } from "@purin-labs/conversation/chat/turn-access";
-import type { Variant } from "@purin-labs/type-utils";
+import { bindOperatorTurnAccess } from "@kiji-kinetics/conversation/chat/turn-access";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type MailAssistantActorInput = MailOrganizationActorInput &
   Readonly<{

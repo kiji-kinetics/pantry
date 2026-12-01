@@ -2,12 +2,12 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse } from "msw";
 import { expect } from "vitest";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   handleSlackIngress,
   type SlackIngressEnv,
-} from "@purin-labs/surface-slack/server/slack-ingress/handler";
+} from "@kiji-kinetics/surface-slack/server/slack-ingress/handler";
 import { commerceClient } from "./commerce-support";
 import {
   ORGANISATION_ID,

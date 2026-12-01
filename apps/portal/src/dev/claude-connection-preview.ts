@@ -5,7 +5,7 @@
  * any pasted `code#state` value then connects. Paste `expired#…` or
  * `refused#…` to see the sign-in end. Nothing is saved.
  */
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 type PreviewConnection =
   | Readonly<{ kind: "disconnected" }>

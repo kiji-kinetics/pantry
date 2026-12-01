@@ -8,22 +8,22 @@ import type {
   SessionIdentity,
   VerifiedSessionCheckpoint,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import { validateCanonicalSessionRestore } from "../actor-wasm";
-import { parseSessionModelRoute } from "@purin-labs/authority/policy-snapshot";
-import type { Result } from "@purin-labs/kernel/result";
+import { parseSessionModelRoute } from "@kiji-kinetics/authority/policy-snapshot";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { parseWorkspaceReceipt } from "../workspace-revision-store";
 import { type AgentSessionPersistence } from "./agent-session-schema";
-import { CANONICAL_SESSION_SCHEMA_VERSION } from "@purin-labs/actor-runtime/actors/actor-schema-versions";
-import type { Variant } from "@purin-labs/type-utils";
+import { CANONICAL_SESSION_SCHEMA_VERSION } from "@kiji-kinetics/actor-runtime/actors/actor-schema-versions";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   isNonNegativeInteger,
   hasExactKeys,
   isRecord,
   positiveIntegerOrNull,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 export type ImportedCanonicalSessionLifecycle = AgentSessionLifecycle;
 

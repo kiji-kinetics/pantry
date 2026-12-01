@@ -1,18 +1,18 @@
 import React from "react";
-import { newConversationId, type ConversationId } from "@purin-labs/control-api";
-import type { CollaborationAgentActivity } from "@purin-labs/collaboration";
+import { newConversationId, type ConversationId } from "@kiji-kinetics/control-api";
+import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import {
   menuBoardElementProps,
   type MenuBoardElement,
   type MenuBoardSnapshot,
-} from "@purin-labs/menu-board-crdt/board";
-import { captureBakeryBrowserContext } from "@purin-labs/area-kitchen-contract/ui/features/bakery-browser-context";
-import { boardChat } from "@purin-labs/area-cafe-contract/ui/features/menu-boards/board-chat";
-import { controlAnswer, controlRead, controlWrite } from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+} from "@kiji-kinetics/menu-board-crdt/board";
+import { captureBakeryBrowserContext } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-browser-context";
+import { boardChat } from "@kiji-kinetics/area-cafe-contract/ui/features/menu-boards/board-chat";
+import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import type { MenuBoardClient } from "./board-client";
 import "./prompt-edit.css";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * Prompt to edit (Plan 40B phase 5, slice 9): the person selects elements

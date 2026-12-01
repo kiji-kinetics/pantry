@@ -1,6 +1,6 @@
-import type { ConversationId } from "@purin-labs/control-api";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { CaseExecutionRoute } from "@purin-labs/area-brain/server/control/routes/case-execution";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { CaseExecutionRoute } from "@kiji-kinetics/area-brain/server/control/routes/case-execution";
 
 declare const organisationId: OrganisationId;
 declare const conversationId: ConversationId;

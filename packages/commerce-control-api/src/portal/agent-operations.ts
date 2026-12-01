@@ -4,7 +4,7 @@ import type {
   CommerceListEntryRef,
   CommerceRelationshipRef,
   PublishedCommerceSelector,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceEntityPlaneCommand,
   parseCommerceGraphQuery,
@@ -13,14 +13,14 @@ import {
   parsePublishedCommerceSelector,
   parseEntityPlaneCommandResult,
   type CommerceEntityPlanePublishedResourceMetadataResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   parseCommerceActionAmount,
   type CommerceActionRecord,
 } from "./commerce-actions.ts";
 import { parseCommerceExceptionInbox } from "./commerce-operations.ts";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, isRecord, isString } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, isRecord, isString } from "@kiji-kinetics/std";
 import type {
   AgentOperationCommandOf,
   AgentSkillRef,
@@ -28,8 +28,8 @@ import type {
   ScheduleWeekday,
   Skill,
   SkillBinding,
-} from "@purin-labs/control-api";
-import type { CommerceExceptionInbox } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
+import type { CommerceExceptionInbox } from "@kiji-kinetics/control-api";
 
 export type AgentOperationsSnapshot = {
   readonly areas: readonly OperationalArea[];

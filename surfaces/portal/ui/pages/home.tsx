@@ -1,43 +1,44 @@
 import React from "react";
 
-import type { HomeSnapshot } from "@purin-labs/control-api/portal/home";
-import { parseHomeResponse } from "@purin-labs/control-api/portal/home";
+import type { HomeSnapshot } from "@kiji-kinetics/control-api/portal/home";
+import { parseHomeResponse } from "@kiji-kinetics/control-api/portal/home";
 import {
   ControlApiError,
   controlRead,
   lastControlRead,
-} from "@purin-labs/control/portal/control-client";
-import { homePath } from "@purin-labs/control/portal/control-paths";
-import type { ControlErrorKind } from "@purin-labs/control-api/portal/errors";
-import type { PageContent } from "@purin-labs/control/portal/page-content";
+} from "@kiji-kinetics/control/portal/control-client";
+import { homePath } from "@kiji-kinetics/control/portal/control-paths";
+import type { ControlErrorKind } from "@kiji-kinetics/control-api/portal/errors";
+import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import {
   EmptyState,
   Notice,
   RecoverableError,
   formatRelativeTime,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   OPERATIONS_SECTION_ID,
   workspacePagePath,
   workspaceResourcePath,
-} from "@purin-labs/ui/route";
+} from "@kiji-kinetics/ui/route";
 import {
   readCommerceProblemCounts,
   type CommerceProblemCount,
-} from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
   WorkList,
+  WorkRows,
   type WorkListAction,
   type WorkListRow,
-} from "@purin-labs/ui/index";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/ui/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   HomeAttentionItem,
   HomeBlocker,
   HomeDestination,
   HomeSourceObservation,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import "./home.css";
 
 /**
@@ -53,20 +54,31 @@ type HomeLinks = Readonly<{
 
 /**
  * The blocks of Today that an area owns. The page table loads each one, so
- * this page imports no area code: Bake from Kitchen, Order and Pack and ship
- * from commerce.
+ * this page imports no area code. `bake`, `order` and `pack` are the rows of
+ * the To do list (`WorkRows`); `sales`, `counter`, `stock`, `money`, `mix`
+ * and `hours` are the cards of the board. `frame` goes around them all: it
+ * holds the reads that two blocks share.
  */
 export type TodayBlocks = Readonly<{
+  frame: (content: React.ReactNode) => React.ReactNode;
   bake: React.ReactNode;
   order: React.ReactNode;
   pack: React.ReactNode;
+  sales: React.ReactNode;
+  counter: React.ReactNode;
+  stock: React.ReactNode;
+  money: React.ReactNode;
+  mix: React.ReactNode;
+  hours: React.ReactNode;
 }>;
 
 /**
- * Today, the first page of a workspace: what to bake, what to order, what to
- * pack and ship, and what went wrong. Each block is one list of work with one
- * action for each row (`WorkList`). The blocks show for an active workspace;
- * while a workspace sets up, the checklist above this page owns the story.
+ * Today, the first page of a workspace: what needs the person, then how the
+ * shop does. To do is one list of work with one action for each row
+ * (`WorkList`): what to approve, bake, order and pack, and what went wrong.
+ * The board below it is one card for each part of the business. Both show for
+ * an active workspace; while a workspace sets up, the checklist above this
+ * page owns the story.
  */
 export function HomePage(props: {
   readonly organisationId: string;
@@ -365,28 +377,89 @@ function HomeReady(props: {
           .map(blockerRow.bind(null, props.links))),
     ...(active ? commerceProblemRows(props.links, props.commerceProblems) : []),
   ];
-  /* The order is fixed: the work of the day in the order of the day (bake,
-   * order, pack and ship), then what went wrong (style-guide.md, Today). */
-  return (
+  const [waiting, setWaiting] = React.useState(0);
+  const problemRows = (
+    <WorkRows
+      kind="Problem"
+      name="Problems"
+      content={{ kind: "ready", rows: problems }}
+    />
+  );
+  if (!active)
+    return (
+      <div className="today">
+        {renderHomeFreshness(props.content, active)}
+        {problems.length === 0 ? null : (
+          <WorkList title="To do" empty="Nothing needs you now.">
+            {problemRows}
+          </WorkList>
+        )}
+        {settingUp ? null : renderHomeSources(snapshot.sourceObservations)}
+      </div>
+    );
+  /* The order is fixed: what needs the person first, in the order of the day
+   * (approve, bake, order, pack), then what went wrong; then how the shop
+   * does (style-guide.md, Today). */
+  const { blocks } = props;
+  return blocks.frame(
     <div className="today">
       {renderHomeFreshness(props.content, active)}
-      {active ? (
-        <>
-          {props.blocks.bake}
-          {props.blocks.order}
-          {props.blocks.pack}
-        </>
-      ) : null}
-      {problems.length === 0 && !active ? null : (
-        <WorkList
-          title="Problems"
-          content={{ kind: "ready", rows: problems }}
-          empty="No problems."
+      <p className="today-brief">
+        {todayWords(props.content.data.generatedAt)}
+        {waiting === 0
+          ? null
+          : waiting === 1
+            ? " 1 thing needs you."
+            : ` ${waiting} things need you.`}
+      </p>
+      <WorkList
+        title="To do"
+        empty="Nothing needs you now."
+        onCount={setWaiting}
+      >
+        <WorkRows
+          kind="Approve"
+          name="Approvals"
+          content={{ kind: "ready", rows: problems.filter(isApproval) }}
         />
-      )}
-      {settingUp ? null : renderHomeSources(snapshot.sourceObservations)}
-    </div>
+        {blocks.bake}
+        {blocks.order}
+        {blocks.pack}
+        <WorkRows
+          kind="Problem"
+          name="Problems"
+          content={{
+            kind: "ready",
+            rows: problems.filter((row) => !isApproval(row)),
+          }}
+        />
+      </WorkList>
+      <div className="today-board">
+        {blocks.sales}
+        {blocks.counter}
+        {blocks.stock}
+        {blocks.money}
+        {blocks.mix}
+        {blocks.hours}
+      </div>
+      {renderHomeSources(snapshot.sourceObservations)}
+    </div>,
   );
+}
+
+const APPROVE = "Approve";
+
+function isApproval(row: WorkListRow): boolean {
+  return row.kind === APPROVE;
+}
+
+/** The day of the read, in the words of the reader: "Monday 30 November." */
+function todayWords(generatedAt: number): string {
+  return `${new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date(generatedAt))}.`;
 }
 
 function isPantryHomeAttention(item: HomeAttentionItem): boolean {
@@ -408,6 +481,7 @@ function attentionRow(links: HomeLinks, item: HomeAttentionItem): WorkListRow {
   return {
     id: `${item.kind}:${item.resource.kind}:${item.observedAt}`,
     title: item.title,
+    ...(item.status === "awaiting_review" ? { kind: APPROVE } : {}),
     note,
     amount: null,
     quiet: false,
@@ -431,7 +505,7 @@ function blockerRow(links: HomeLinks, blocker: HomeBlocker): WorkListRow {
 /**
  * The commerce counts as rows: a count above zero is a problem with the page
  * that shows it, and a zero is no row. A count that could not be read is one
- * quiet row, so a failed read does not look like a day with no problem.
+ * row with no action, so a failed read does not look like a day with no problem.
  */
 function commerceProblemRows(
   links: HomeLinks,
@@ -465,7 +539,7 @@ function commerceProblemRows(
       title: "Payments and shipments could not be checked",
       note: null,
       amount: null,
-      quiet: true,
+      quiet: false,
       action: null,
       problem: null,
     });

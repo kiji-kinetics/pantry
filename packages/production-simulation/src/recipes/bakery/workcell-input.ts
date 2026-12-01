@@ -2,7 +2,7 @@ import type {
   PhysicsRequest,
   PhysicsCyclePlan,
   PhysicsRackPlan,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 
 import {
   COLD_CELL,
@@ -13,8 +13,8 @@ import {
   type ResourceInstance,
   type ResourceInstanceId,
 } from "./workcell-instances.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 const compiled: unique symbol = Symbol("compiled cold-tray input");
 

@@ -1,9 +1,9 @@
 import React from "react";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   CommerceActivityCaseState,
   CommerceActivityResult,
-} from "@purin-labs/commerce-control-api/portal/entity-plane";
+} from "@kiji-kinetics/commerce-control-api/portal/entity-plane";
 import { formatCommerceTimestamp } from "./presentation";
 import "./activity-panel.css";
 

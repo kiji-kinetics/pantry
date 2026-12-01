@@ -1,16 +1,17 @@
 import React from "react";
-import { Select } from "@purin-labs/ui/select";
-import type { GrinderModel } from "@purin-labs/production-simulation/native/cell-adapter";
+import { Select } from "@kiji-kinetics/ui/select";
+import type { GrinderModel } from "@kiji-kinetics/production-simulation/native/cell-adapter";
 import {
   morningShiftRecipeInput,
   sixHourShiftRecipeInput,
   type BakeryShiftOptions,
   type BakeryServiceShiftInput,
-} from "@purin-labs/production-simulation/recipes/bakery/bakery-shift";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/bakery-shift";
 import { prepareNativeRecipe } from "./oven-recipe-file";
-import type { OvenRunSource } from "@purin-labs/production-simulation/runs/oven-run-file";
+import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { buildShiftFloorPlanTravel } from "./floor-plan-shift-travel";
 import { floorPlanWorkspace } from "../workflow-simulator/floor-plan-workspace";
+import "./bakery-shift-author.css";
 
 type Props = Readonly<{ prepared(source: OvenRunSource): void }>;
 type ShiftScope = "bounded" | "morning-shift" | "six-hour-shift";

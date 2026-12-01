@@ -1,11 +1,11 @@
-import type { SupplierPayoutExecutionPlan } from "@purin-labs/commerce-contracts";
+import type { SupplierPayoutExecutionPlan } from "@kiji-kinetics/commerce-contracts";
 import {
   assertSupplierPayoutPlanWithLexicon,
   validateSupplierPayoutPlanWithLexicon,
 } from "../commerce-wasm";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { SupplierPayoutRow } from "./supplier-payout-store";
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 export function payoutPlanMatchesRow(
   plan: SupplierPayoutExecutionPlan,

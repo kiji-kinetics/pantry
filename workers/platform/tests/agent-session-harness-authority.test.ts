@@ -7,7 +7,7 @@ import type {
   HarnessTurnLease,
   ProcessingSession,
   TurnIdentity,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { describe, expect, test } from "vitest";
 import {
   acceptHarnessEvent,
@@ -26,14 +26,14 @@ import {
   readHarnessHistoryUsage,
   type CommitHarnessCheckpointInput,
   type HarnessAuthorityStorage,
-} from "@purin-labs/agent/actors/agent-session-harness-authority";
-import { createSessionSchema } from "@purin-labs/agent/actors/agent-session-schema";
+} from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import { createSessionSchema } from "@kiji-kinetics/agent/actors/agent-session-schema";
 import {
   beginSessionTurnStream,
   readSessionTurnReplay,
-} from "@purin-labs/agent/actors/agent-session-turn-stream";
+} from "@kiji-kinetics/agent/actors/agent-session-turn-stream";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   requireRequestId,
   requireSessionTurnInputDigest,

@@ -1,10 +1,10 @@
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 import type {
   DeviceCommand,
   DeviceCommandResult,
   Run,
-} from "@purin-labs/area-devices-contract/server/device-commands";
-import type { ControlRole } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/area-devices-contract/server/device-commands";
+import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import { closeResultUnknownAlert, openResultUnknownAlert } from "./alerts";
 import {
   eventStatement,
@@ -16,7 +16,7 @@ import {
   type GatewayRecord,
 } from "./store";
 
-export type { DeviceCommand } from "@purin-labs/area-devices-contract/server/device-commands";
+export type { DeviceCommand } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 
 /**
  * What a person or an agent can do to a gateway or a device (Plan 85). The

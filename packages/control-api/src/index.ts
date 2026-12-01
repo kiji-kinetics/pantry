@@ -37,7 +37,7 @@ export * from "./permission-required.ts";
 export * from "./projects.ts";
 export * from "./project-context.ts";
 export type * from "./commerce-exceptions.ts";
-export type * from "./commerce-receipts.ts";
+export * from "./commerce-receipts.ts";
 export * from "./supplier-id.ts";
 export type * from "./home.ts";
 export type * from "./payouts.ts";
@@ -160,8 +160,10 @@ export {
   type FailedPaymentsDay,
 } from "./failed-payments.ts";
 export * from "./payments.ts";
+export * from "./order-review.ts";
 export * from "./bank-payouts.ts";
 export * from "./order-queue.ts";
+export * from "./sales-timeline.ts";
 export * from "./counter-register.ts";
 export * from "./counter-receipt.ts";
 export * from "./brain.ts";

@@ -2,39 +2,43 @@ import {
   parseCheckoutProfileConfiguration,
   type CheckoutProfile,
   type CheckoutProfileConfiguration,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   type CommerceActiveCheckoutProfileV1,
   type CommerceAdminClient,
   type CommerceClientError,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   ControlMutationReceiptScope,
   UnversionedControlMutationBoundary,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   admitControlMutation,
   resolveMutationUser,
-} from "@purin-labs/control/worker/admission/control-mutation";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   resolveMerchantControlContext,
   type MerchantControlContext,
-} from "@purin-labs/area-commerce-contract/server/merchant-control";
+} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
   type JsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
-import type { Variant } from "@purin-labs/type-utils";
-import { hasExactKeys, sha256Hex } from "@purin-labs/std";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { hasExactKeys, sha256Hex } from "@kiji-kinetics/std";
+import {
+  checkoutPaymentRoutingRefusal,
+  readCheckoutPaymentBindings,
+} from "../../checkout-payment-routing";
 
 export type CheckoutProfileControlRoute =
   | Readonly<{ kind: "checkoutProfiles"; organisationIdRaw: string }>
@@ -186,20 +190,27 @@ async function handleProfileList(
     organisationIdRaw,
   );
   if (context instanceof Response) return context;
-  const [profiles, activations, storefrontIds] = await Promise.all([
-    context.client.listCheckoutProfiles(context.merchantId),
-    context.client.listCheckoutProfileActivations(context.merchantId),
-    context.client.listStorefrontIds(context.merchantId),
-  ]);
+  const [profiles, activations, storefrontIds, paymentBindings] =
+    await Promise.all([
+      context.client.listCheckoutProfiles(context.merchantId),
+      context.client.listCheckoutProfileActivations(context.merchantId),
+      context.client.listStorefrontIds(context.merchantId),
+      readCheckoutPaymentBindings(context.client, context.merchantId),
+    ]);
   if (!profiles.ok) return checkoutProfileErrorResponse(profiles.error);
   if (!activations.ok) return checkoutProfileErrorResponse(activations.error);
   if (!storefrontIds.ok)
     return checkoutProfileErrorResponse(storefrontIds.error);
+  if (!paymentBindings.ok)
+    return checkoutProfileErrorResponse(paymentBindings.error);
+  // The editor offers each binding for the methods that it takes; a binding
+  // holds no key.
   return controlJson({
     ok: true,
     profiles: await Promise.all(profiles.value.map(profileSummary)),
     activations: activations.value,
     storefrontIds: storefrontIds.value,
+    paymentBindings: paymentBindings.value,
   });
 }
 
@@ -323,14 +334,11 @@ async function handleProfilePublication(
     expectedRevision,
   );
   if (!draft.ok) return checkoutProfileErrorResponse(draft.error);
-  if (
-    !(await checkoutProfilePaymentBindingIsPublishable(
-      started.context,
-      draft.value.configuration,
-    ))
-  ) {
-    return controlError("checkout_payment_account_inactive", 409);
-  }
+  const draftRouting = await checkoutProfilePaymentRouting(
+    started.context,
+    draft.value.configuration,
+  );
+  if (draftRouting !== null) return draftRouting;
   const published = await started.context.client.publishCheckoutProfile({
     schemaVersion: "commerce.publish-checkout-profile.v1",
     merchantId: started.context.merchantId,
@@ -407,14 +415,11 @@ async function handleProfileActivation(
     activation.checkoutProfileRevision,
   );
   if (!profile.ok) return checkoutProfileErrorResponse(profile.error);
-  if (
-    !(await checkoutProfilePaymentBindingIsPublishable(
-      started.context,
-      profile.value.configuration,
-    ))
-  ) {
-    return controlError("checkout_payment_account_inactive", 409);
-  }
+  const routing = await checkoutProfilePaymentRouting(
+    started.context,
+    profile.value.configuration,
+  );
+  if (routing !== null) return routing;
   const activated = await started.context.client.activateCheckoutProfile({
     schemaVersion: "commerce.activate-checkout-profile.v1",
     merchantId: started.context.merchantId,
@@ -432,22 +437,26 @@ async function handleProfileActivation(
   return completeCheckoutProfileMutation(request, env, started, responseBody);
 }
 
-// A profile may go live only on a binding that Commerce can charge now: an
-// active Stripe account or a linked Square location (Plan 80 step 5).
-async function checkoutProfilePaymentBindingIsPublishable(
+// A profile may go live only when each method goes to a binding that
+// Commerce can charge now and that takes the method: an active Stripe
+// account, a linked Square location or a KOMOJU account (Plan 80 step 5,
+// Plan 98). Null when it may.
+async function checkoutProfilePaymentRouting(
   context: Readonly<{ client: CommerceAdminClient; merchantId: string }>,
   configuration: CheckoutProfileConfiguration,
-): Promise<boolean> {
-  const accounts = await context.client.listPaymentAccounts(context.merchantId);
-  return (
-    accounts.ok &&
-    accounts.value.accounts.some(
-      (account) =>
-        account.paymentProviderBindingId ===
-          configuration.paymentPolicy.paymentProviderBindingId &&
-        account.state === "active",
-    )
+): Promise<Response | null> {
+  const bindings = await readCheckoutPaymentBindings(
+    context.client,
+    context.merchantId,
   );
+  if (!bindings.ok) return checkoutProfileErrorResponse(bindings.error);
+  const refusal = checkoutPaymentRoutingRefusal(configuration, bindings.value);
+  return refusal === null
+    ? null
+    : controlJson(
+        { ok: false, error: refusal.error, detail: refusal.detail },
+        409,
+      );
 }
 
 async function resolveCheckoutProfileReadContext(
@@ -596,10 +605,10 @@ function parseDraftCreation(
     return null;
   const checkoutProfileId = parseText(raw.checkoutProfileId);
   const name = parseText(raw.name);
-  const configuration = parseCheckoutProfileConfiguration(raw.configuration);
-  return checkoutProfileId === null || name === null || !configuration.ok
+  const configuration = parseEditableConfiguration(raw.configuration);
+  return checkoutProfileId === null || name === null || configuration === null
     ? null
-    : { checkoutProfileId, name, configuration: configuration.value };
+    : { checkoutProfileId, name, configuration };
 }
 
 function parseDraftReplacement(
@@ -609,10 +618,23 @@ function parseDraftReplacement(
     return null;
   const expectedRevision = parseRevision(raw.expectedRevision);
   const name = parseText(raw.name);
-  const configuration = parseCheckoutProfileConfiguration(raw.configuration);
-  return expectedRevision === null || name === null || !configuration.ok
+  const configuration = parseEditableConfiguration(raw.configuration);
+  return expectedRevision === null || name === null || configuration === null
     ? null
-    : { expectedRevision, name, configuration: configuration.value };
+    : { expectedRevision, name, configuration };
+}
+
+// A draft names a binding for each method (Plan 98). Published revisions of
+// the old `external_provider` kind stay readable, but Pantry writes no new
+// one.
+function parseEditableConfiguration(
+  raw: unknown,
+): CheckoutProfileConfiguration | null {
+  const configuration = parseCheckoutProfileConfiguration(raw);
+  return configuration.ok &&
+    configuration.value.paymentPolicy.kind === "method_routes"
+    ? configuration.value
+    : null;
 }
 
 function parseActivationRequest(raw: JsonRecord): Readonly<{

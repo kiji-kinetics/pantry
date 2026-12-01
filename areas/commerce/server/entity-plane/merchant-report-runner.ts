@@ -1,17 +1,17 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceGraphQueryResult,
   CommerceSensitivity,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import {
   readNamedCommerceQuery,
   type CommerceContextAssemblyError,
 } from "./context-read";
-import { normalizeUntrustedText } from "@purin-labs/agent-tools/context/untrusted-text";
-import type { Result } from "@purin-labs/kernel/result";
-import type { CommerceGraphQueryReader } from "@purin-labs/area-commerce-contract/server/graph-reads";
+import { normalizeUntrustedText } from "@kiji-kinetics/agent-tools/context/untrusted-text";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { CommerceGraphQueryReader } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 import {
   merchantReportDefinition,
   type MerchantReportName,

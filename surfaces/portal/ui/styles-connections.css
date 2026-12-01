@@ -24,11 +24,12 @@ a.commerce-count:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* A long source wraps, so the line fits a phone of 320 pixels. */
 .home-source {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .home-source-dot {
@@ -384,7 +385,8 @@ a.commerce-count:hover {
 /* Action feedback on a card is an alert, not a bare red line. */
 .connection-body > .error-text,
 .connection-card > .error-text,
-.codex-integration > .error-text {
+.inference-choice-setup > .error-text,
+.inference-choice-setup form > .error-text {
   max-width: 70ch;
   margin: 0;
   padding: 12px 16px;
@@ -956,24 +958,6 @@ a.commerce-count:hover {
   }
 }
 
-.codex-integration,
-.codex-connection-state {
-  display: grid;
-  gap: 16px;
-}
-
-/* The connection itself is live state, so it reads as a white card like the
-   account cards elsewhere; only the setup controls stay on the quiet surface. */
-.codex-integration .codex-connection-state {
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
-}
-
-.codex-connection-state > p {
-  max-width: 64ch;
-  margin: 0;
-}
-
 .codex-device-code {
   display: flex;
   align-items: center;
@@ -1008,7 +992,8 @@ a.commerce-count:hover {
 }
 
 /* Every choice shows what it costs, as a soft card. The chosen card takes a
-   dark outline; the native radio stays, at the end of the row. */
+   dark outline. The radio sits at the end of the row. A card can hold the
+   setup of its choice under the row (.inference-choice). */
 .inference-choices {
   display: grid;
   gap: 8px;
@@ -1025,38 +1010,76 @@ a.commerce-count:hover {
   font-weight: 500;
 }
 
-.integration-setup .inference-choices > label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
+.integration-setup .inference-choices > label,
+.inference-choice {
   border-radius: 14px;
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--border) inset;
   font-weight: 400;
+}
+
+.integration-setup .inference-choices > label,
+.inference-choice-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.integration-setup .inference-choices > label,
+label.inference-choice-row {
   cursor: pointer;
 }
 
-.integration-setup .inference-choices > label:hover {
+.integration-setup .inference-choices > label:hover,
+.inference-choice:has(> label:hover):not(:has(> label input:checked)) {
   background: var(--surface);
 }
 
-.integration-setup .inference-choices > label:has(input:checked) {
+.integration-setup .inference-choices > label:has(input:checked),
+.inference-choice:has(> label input:checked) {
   background: var(--paper);
   box-shadow: 0 0 0 1.5px var(--ink) inset;
 }
 
-.inference-choices input[type="radio"] {
+/* Painted here, because the browser fills an empty dark radio with a brown
+   grey of its own. */
+.inference-choices :is(label, .inference-choice-row) > input[type="radio"] {
   order: 1;
+  display: grid;
+  place-items: center;
   width: 18px;
   height: 18px;
   min-height: 0;
   margin: 0;
   padding: 0;
-  border: 0;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 9999px;
   flex: 0 0 auto;
-  accent-color: var(--ink);
+  background: transparent;
+  appearance: none;
+  cursor: inherit;
+}
+
+.inference-choices
+  :is(label, .inference-choice-row)
+  > input[type="radio"]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: inherit;
+  background: currentColor;
+  transform: scale(0);
+  transition: transform var(--pantry-motion-fast) ease;
+}
+
+.inference-choices :is(label, .inference-choice-row) > input:checked {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.inference-choices :is(label, .inference-choice-row) > input:checked::before {
+  transform: scale(1);
 }
 
 .inference-choices input[type="radio"]:focus-visible {
@@ -1064,16 +1087,24 @@ a.commerce-count:hover {
   outline-offset: 3px;
 }
 
-.inference-choices > label > span {
+@media (forced-colors: active) {
+  .inference-choices input[type="radio"]::before {
+    background: CanvasText;
+  }
+}
+
+.inference-choices > label > span,
+.inference-choice-text {
   display: grid;
   gap: 2px;
   min-width: 0;
+  flex: 1;
 }
 
 .inference-choice-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   flex-wrap: wrap;
 }
 
@@ -1081,9 +1112,66 @@ a.commerce-count:hover {
   font-weight: 500;
 }
 
+.inference-choice-title .status-chip {
+  margin-block: -2px;
+}
+
 .inference-choices small {
   color: var(--ink-2);
   font-size: 13px;
+  line-height: 1.5;
+}
+
+.inference-choice-mark {
+  display: flex;
+}
+
+.inference-choice-mark > .provider-tile {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.inference-choice-mark > .provider-tile :is(svg, img) {
+  width: 20px;
+  height: 20px;
+}
+
+/* The setup of the chosen account: in its card, flat, at the card's width. */
+.inference-choice-setup {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 4px 16px 16px;
+}
+
+.inference-choice-setup:empty {
+  display: none;
+}
+
+.inference-choice-setup :is(p, .field-hint) {
+  max-width: none;
+  margin: 0;
+}
+
+.inference-choice-setup .stacked-form {
+  gap: 12px;
+}
+
+.inference-choice-setup .connection-actions {
+  margin: 0;
+}
+
+/* The account's state, such as its plan and its actions. */
+.ai-account-state {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ai-account-state > p {
+  color: var(--ink-2);
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -1143,11 +1231,6 @@ a.commerce-count:hover {
   margin-top: 6px;
 }
 
-.codex-callback-form input {
-  width: 100%;
-  min-width: 0;
-}
-
 /* Claude account sign-in ------------------------------------------------ */
 
 /*
@@ -1156,10 +1239,6 @@ a.commerce-count:hover {
  * action of the stage, and text for the rest, as in the Portal's other
  * stepped dialogs.
  */
-.claude-sign-in .setup-heading {
-  min-height: 24px;
-}
-
 .claude-sign-in-steps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1270,11 +1349,9 @@ a.commerce-count:hover {
 .claude-sign-in-title {
   margin: 0;
   color: var(--ink-strong);
-  font-family: var(--display);
-  font-size: 22px;
-  font-weight: 400;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .claude-sign-in-lead {
@@ -1303,7 +1380,7 @@ a.commerce-count:hover {
   font-size: 13px;
 }
 
-.claude-sign-in-field input {
+:is(.claude-sign-in-field, .codex-callback-form) input {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -1316,7 +1393,7 @@ a.commerce-count:hover {
   font-size: 14px;
 }
 
-.claude-sign-in-field input:focus-visible {
+:is(.claude-sign-in-field, .codex-callback-form) input:focus-visible {
   border-color: var(--ink-strong);
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in oklch, var(--ink) 10%, transparent);
@@ -1350,6 +1427,12 @@ a.commerce-count:hover {
   gap: 8px;
 }
 
+/* The one filled action takes the width that the text beside it leaves. */
+.claude-sign-in-actions > .pantry-button[data-variant="primary"] {
+  flex: 1;
+  white-space: nowrap;
+}
+
 /* The link that opens Claude again steps back: text on the card, as high
    as the button beside it, a surface on hover. */
 .claude-sign-in-actions a {
@@ -1376,8 +1459,13 @@ a.commerce-count:hover {
     justify-content: center;
   }
 
-  .claude-sign-in-actions > :first-child {
-    flex: 1 1 100%;
+  .claude-sign-in-actions > .pantry-button[data-variant="primary"] {
+    flex-basis: 100%;
+  }
+
+  .inference-choice-setup .connection-actions .button-link {
+    width: 100%;
+    justify-content: center;
   }
 }
 
@@ -2018,6 +2106,18 @@ a.commerce-count:hover {
   background: var(--provider-tile-bg);
 }
 
+.provider-tile-claude {
+  --provider-tile-bg: #f5f0e8;
+
+  color: #c6613f;
+}
+
+.provider-tile-gemini {
+  --provider-tile-bg: #fff;
+
+  color: #3b73f0;
+}
+
 .provider-tile-onepassword {
   --provider-tile-bg: #0572ec;
 
@@ -2026,6 +2126,7 @@ a.commerce-count:hover {
 }
 
 .provider-tile-builtin_commerce,
+.provider-tile-api_key,
 .provider-tile-generic {
   --provider-tile-bg: var(--surface);
 

@@ -1,4 +1,4 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import type { CommerceGraphQuery } from "./graph-query-schema.ts";
 import type { CommerceQueryCapabilityProfile } from "./query-capabilities.ts";
 import type { CommerceQueryPlanOperation } from "./query-operation.ts";

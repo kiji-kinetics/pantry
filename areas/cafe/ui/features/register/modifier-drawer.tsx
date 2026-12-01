@@ -2,9 +2,9 @@ import React from "react";
 import type {
   CounterRegisterMenuEntry,
   CounterRegisterModifierGroup,
-} from "@purin-labs/control-api";
-import { formatMoneyMinorEnglish } from "@purin-labs/ui/formatting";
-import { Button, SideDrawer } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/control-api";
+import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
+import { Button, SideDrawer } from "@kiji-kinetics/ui/index";
 import { QuantityStepper } from "./quantity-stepper";
 
 export type ModifierDrawerSelection = Readonly<{

@@ -1,8 +1,8 @@
-import type { CobotReport, CobotTaskMessage } from "@purin-labs/control-api";
+import type { CobotReport, CobotTaskMessage } from "@kiji-kinetics/control-api";
 import type {
   CobotDispatchRecord,
   CobotDispatchState,
-} from "@purin-labs/area-devices-contract/server/fleet-stub";
+} from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 
 /**
  * The cobot dispatch ledger of one shop location inside DeviceFleetActor

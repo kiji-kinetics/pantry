@@ -3,10 +3,10 @@ import {
   type ChatTimelineEvent,
   surfaceObservationField,
   type PendingChatInput,
-} from "@purin-labs/conversation/chat/timeline";
+} from "@kiji-kinetics/conversation/chat/timeline";
 import { chatInputParts, pendingInputSurfaceContext } from "../input-parts";
-import { initialConversationCaseIdentity } from "@purin-labs/conversation/chat/conversation-actor-identity";
-import { canonicalJson } from "@purin-labs/std";
+import { initialConversationCaseIdentity } from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
+import { canonicalJson } from "@kiji-kinetics/std";
 import {
   browserContextFromParts,
   addPendingChatInput,
@@ -17,14 +17,14 @@ import {
   type ChatMessage,
   type Conversation,
   type ChatCommand,
-} from "@purin-labs/conversation/chat/conversation";
-import type { OrganisationModelRoute } from "@purin-labs/agent/models/route";
+} from "@kiji-kinetics/conversation/chat/conversation";
+import type { OrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
 import type {
   ConversationScope,
   StoredConversation,
-} from "@purin-labs/conversation/chat/store";
-import type { Variant } from "@purin-labs/type-utils";
-import { defaultChatEffort } from "@purin-labs/conversation/chat/turn/model";
+} from "@kiji-kinetics/conversation/chat/store";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { defaultChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
 import { conversationStreamIdentity } from "./run";
 import { pendingInputHasRequestId } from "./steering";
 import { appendMessageTimelineEvents } from "./timeline";

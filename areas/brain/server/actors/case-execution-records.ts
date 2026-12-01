@@ -1,10 +1,10 @@
-import { isAgentRole } from "@purin-labs/contracts";
+import { isAgentRole } from "@kiji-kinetics/contracts";
 import {
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   ExecutionLabelTable,
   MAX_EXECUTION_ASSIGNMENTS,
@@ -23,7 +23,7 @@ import {
   type CaseOutputRecord,
   type CaseSessionProposalRecord,
   type CaseTriggerRecord,
-} from "@purin-labs/agent/case-execution/records";
+} from "@kiji-kinetics/agent/case-execution/records";
 
 type Row = Record<string, SqlStorageValue>;
 

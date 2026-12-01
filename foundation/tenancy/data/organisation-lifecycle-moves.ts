@@ -8,12 +8,15 @@
  * move that `ORGANISATION_LIFECYCLE_MACHINE` does not allow is a programmer
  * error, so it throws.
  */
-import type { MachineEvent, MachineState } from "@purin-labs/std/state-machine";
+import type {
+  MachineEvent,
+  MachineState,
+} from "@kiji-kinetics/std/state-machine";
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationQuerySource } from "./query-source";
 import type { RowGuard } from "./shared-rows/organisation-row";
 import { ORGANISATION_LIFECYCLE_MACHINE } from "./organisation-lifecycle.machine";

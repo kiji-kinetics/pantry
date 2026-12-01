@@ -1,6 +1,6 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
-import type { ControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+import type { ControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { DatabaseSync } from "node:sqlite";
@@ -10,18 +10,18 @@ import { describe, expect, it } from "vitest";
 import {
   applyVersionedAccessDefaults,
   changeVersionedCapabilityPolicy,
-} from "@purin-labs/authority/access-control/capability-mutations";
+} from "@kiji-kinetics/authority/access-control/capability-mutations";
 import {
   CAPABILITY_CATALOGUE,
   CAPABILITY_KEYS,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { prepareReadAndProposeCapabilityPolicies } from "@purin-labs/authority/data/capability-policy";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { prepareReadAndProposeCapabilityPolicies } from "@kiji-kinetics/authority/data/capability-policy";
 import {
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import { prepareInitialOrganisationPlacementInsert } from "@purin-labs/tenancy/data/shared-rows/placement-row";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import { prepareInitialOrganisationPlacementInsert } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import { d1Database } from "./sqlite-d1";
 const baselineSql = singleDatabaseSchema();

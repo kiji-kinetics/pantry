@@ -1,4 +1,4 @@
-import type { CheckoutProfileSummary } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
+import type { CheckoutProfileSummary } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
 import type { CreateDraftCommand, SaveDraftCommand } from "./controller";
 import type {
   CheckoutProfilesReadyState,
@@ -31,7 +31,12 @@ const activateDraft: ReviewAction = {
 const readyWithoutDraft: CheckoutProfilesReadyState = {
   kind: "ready",
   organisationId: "organisation-a",
-  collection: { profiles: [profile], activations: [], storefrontIds: [] },
+  collection: {
+    profiles: [profile],
+    activations: [],
+    storefrontIds: [],
+    paymentBindings: [],
+  },
   selectedProfileId: profile.profile.checkoutProfileId,
   createForm: { checkoutProfileId: "", name: "" },
   activationStorefrontId: "",
@@ -43,6 +48,7 @@ const createFromDraft: CreateDraftCommand = {
   source: draft,
   checkoutProfileId: "replacement",
   name: "Replacement",
+  paymentBindings: [],
 };
 
 const savePublished: SaveDraftCommand = {
@@ -54,6 +60,7 @@ const savePublished: SaveDraftCommand = {
     name: published.profile.name,
     configuration: published.profile.configuration,
   },
+  paymentBindings: [],
 };
 
 void activationWithoutStorefront;

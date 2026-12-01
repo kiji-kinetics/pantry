@@ -33,8 +33,61 @@ the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
 4. Deploy:
 
    ```bash
-   pnpm --filter @purin-labs/platform run deploy
+   pnpm --filter @kiji-kinetics/platform run deploy
    ```
+
+## The commerce engine and the payment frame
+
+The Worker `pantry-commerce` has its own deploy, which builds the payment frame
+first (`packages/checkout/dist/frame`, the asset of `CHECKOUT_ASSETS`):
+
+```bash
+pnpm --filter @kiji-kinetics/commerce-worker run deploy
+```
+
+- Plan 98 deploys with the cutover of Plan 99 or after it, and never before it.
+  Without Plan 99 in the tree, the release guard refuses each production Worker,
+  because the hosts are in two zones. The first deploy makes the custom domain
+  `checkout.kiji.sh`. A new public origin is a release of its own (`AGENTS.md`,
+  "Persistence and deployment"). After it, read
+  `https://checkout.kiji.sh/frame/<merchant>/<storefront>/` and check that its
+  `content-security-policy` names `https://shop.kiji.sh` in `frame-ancestors`.
+- Deploy the engine before the shop Worker (`deploy:shop`), because the shop's
+  payment step opens the frame. Each merchant database upgrades to schema 95 at
+  its first request.
+
+## The CI gate of a release
+
+A release needs one passed run of the workflow Pantry on the exact release commit. Choose
+the tier ([ENG-04](../specs/engineering/04-testing.md) gives what each tier tests):
+
+| Tier       | When                                                                     | Time                                                          |
+| ---------- | ------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `quick`    | Each development release. This is the default                            | 3 to 5 minutes (measured: docs 2.7, Portal 4.7, Platform 4.5) |
+| `affected` | A release with a large change of the foundation, the Worker or a package | About 12 minutes (estimate, not measured)                     |
+| `full`     | A promotion of `dev` to `main`, and when you want the complete proof     | 30 to 38 minutes (measured)                                   |
+
+1. Read the commit that production runs. It is the base of the run.
+2. Start the run on the release commit:
+
+   ```bash
+   gh workflow run pantry.yml -R kiji-kinetics/pantry --ref dev -f tier=quick -f base=<commit that production runs>
+   ```
+
+3. Wait for the run, then read it:
+
+   ```bash
+   gh run view <id> -R kiji-kinetics/pantry --json displayTitle,conclusion,headSha
+   ```
+
+   The run passed when `conclusion` is `success`, `headSha` is the release commit, and
+   the title names the tier and the base that you chose. A run with an older base tests
+   more, and it is also valid.
+
+- A run with no base is `full`.
+- The nightly run tests `dev` in full. If it failed, find the fault before the next
+  release: a `quick` run does not test every journey.
+- Run the long Kitchen journeys on a Mac before a Kitchen release (ENG-04).
 
 ## Guards before the upload
 

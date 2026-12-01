@@ -2,7 +2,7 @@ import {
   memoryObservationRecordId,
   type ContextBundle,
 } from "../context/assembly";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   advanceInformationFlowContext,
   FlowBinding,
@@ -10,8 +10,8 @@ import {
   flowBindingForContext,
   InformationFlowContext,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/policy/index";
+import { isRecord } from "@kiji-kinetics/std";
 
 const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
 

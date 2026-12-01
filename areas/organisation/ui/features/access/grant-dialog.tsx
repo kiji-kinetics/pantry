@@ -1,11 +1,11 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import type {
   CommerceEntityTypeId,
   SystemCommerceEntityKind,
-} from "@purin-labs/commerce-contracts";
-import type { StrictUnion } from "@purin-labs/type-utils";
-import { parseEntityTypeId, SYSTEM_KINDS } from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-contracts";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import { parseEntityTypeId, SYSTEM_KINDS } from "@kiji-kinetics/commerce-client";
 import {
   CustomOperationPicker,
   type CustomConnectorAccessHandoff,
@@ -33,7 +33,7 @@ import type {
   AccessControlOption,
   FileResourceAccount,
   FileResourceSelection,
-} from "@purin-labs/control-api/portal/access-models";
+} from "@kiji-kinetics/control-api/portal/access-models";
 import {
   categoryLabel,
   connectIntegrationHref,
@@ -155,7 +155,7 @@ export function GrantAccessDialog(
       <div className="access35-grant-dialog">
         <DialogHeading
           id="access35-grant-dialog-title"
-          title={fileFlow ? "Choose files for Purin Pantry" : "Grant access"}
+          title={fileFlow ? "Choose files for Kiji Pantry" : "Grant access"}
           close={props.close}
         />
         {fileFlow ? (

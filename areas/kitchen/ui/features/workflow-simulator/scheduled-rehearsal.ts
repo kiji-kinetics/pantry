@@ -1,14 +1,14 @@
-import { physicsOutcome } from "@purin-labs/production-simulation/recipes/bakery/physics-playback";
+import { physicsOutcome } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import type {
   BakerySimulationMode,
   BakerySurfacePendingOperation,
-} from "@purin-labs/bakery-model/bakery-surface";
-import type { ProductionPresentation } from "@purin-labs/bakery-model/bakery-production-scenario";
-import type { BrowserPhysicsTask } from "@purin-labs/production-simulation/simulator/browser-physics-task";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { ProductionPresentation } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import type { BrowserPhysicsTask } from "@kiji-kinetics/production-simulation/simulator/browser-physics-task";
 import {
   nextProductionExecution,
   type ExecutableProductionOperation,
-} from "@purin-labs/production-simulation/simulator/production-execution";
+} from "@kiji-kinetics/production-simulation/simulator/production-execution";
 import type {
   ProductionPending,
   ProductionReady,
@@ -21,15 +21,15 @@ import {
   type ProductionWorkcell,
   type ProductionWorkcells,
   type ProductionWorkcellsResult,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import { supportsRackLayout } from "./rack-layout.ts";
 import {
   simulateProduction,
   type Run,
   type ScheduleSpatialLayout,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
-import type { WorkcellInput } from "@purin-labs/production-simulation/recipes/bakery/workcell-input";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { WorkcellInput } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 // A rehearsal on the production scheduler, as the workspace, chat commands
 // and the browser runner all see it: the step it awaits, the tray a layout

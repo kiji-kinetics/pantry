@@ -1,18 +1,18 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
-import { isRecord } from "@purin-labs/std";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   configurationVersionPredicate,
   prepareInferenceSelectionRevision,
-} from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import {
   prepareOtherModelCredentialsRevocation,
   type ModelKeyProvider,
-} from "@purin-labs/authority/credential-vault/index";
-import { isChatEffort, type ChatEffort } from "@purin-labs/control-api";
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { isChatEffort, type ChatEffort } from "@kiji-kinetics/control-api";
 
 export type OrganisationInferenceSelection =
   | { readonly kind: "claude_oauth" }

@@ -1,8 +1,8 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { readAdmittedChatInput } from "../../chat/turn-access";
-import { parseGoalIdentity } from "@purin-labs/agent/actors/case-goals";
+import { parseGoalIdentity } from "@kiji-kinetics/agent/actors/case-goals";
 import { parseSourceProvenance } from "./source-provenance";
-import { parseCaseEvidenceDependency } from "@purin-labs/agent/case-context-discovery/evidence";
+import { parseCaseEvidenceDependency } from "@kiji-kinetics/agent/case-context-discovery/evidence";
 import { parseMessageCaseContent } from "../case-content";
 import type {
   AuthorityPartition,
@@ -22,19 +22,19 @@ import type {
   SessionProposal,
   SessionProposalDisposition,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
-import { isAgentRole } from "@purin-labs/contracts";
-import { parseStoredAttachmentList } from "@purin-labs/agent/messages/stored-attachment";
-import { parseStoredAuthorityPartition } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
-import { FlowLabel } from "@purin-labs/authority/policy/index";
+} from "@kiji-kinetics/contracts";
+import { isAgentRole } from "@kiji-kinetics/contracts";
+import { parseStoredAttachmentList } from "@kiji-kinetics/agent/messages/stored-attachment";
+import { parseStoredAuthorityPartition } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { FlowLabel } from "@kiji-kinetics/authority/policy/index";
 import { caseParts } from "./parts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   checked,
   connectorDeliverySchema,
   parseConnectorAddressWire,
-} from "@purin-labs/contracts/connector-rpc";
+} from "@kiji-kinetics/contracts/connector-rpc";
 import {
   assignmentLifecycleSchema,
   assignmentStartSchema,
@@ -59,8 +59,8 @@ import {
   proposedEntrySchema,
   sessionProposalSchema,
   terminalDispositionSchema,
-} from "@purin-labs/contracts/case-rpc";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/contracts/case-rpc";
+import { isRecord } from "@kiji-kinetics/std";
 import { flowLabelForAuthority } from "./context-source";
 import {
   type CaseContributionSource,

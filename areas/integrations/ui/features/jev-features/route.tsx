@@ -6,26 +6,26 @@ import {
   type JevFeatureCommand,
   type JevFeaturesView,
   type JevRelatedCasesMode,
-} from "@purin-labs/control-api/portal/jev-features";
-import { Select } from "@purin-labs/ui/index";
-import { Switch } from "@purin-labs/ui/toggle-switch";
+} from "@kiji-kinetics/control-api/portal/jev-features";
+import { Select } from "@kiji-kinetics/ui/index";
+import { Switch } from "@kiji-kinetics/ui/toggle-switch";
 import {
   changeJevFeature,
   jevFeatureErrorMessage,
   readJevFeatures,
-} from "@purin-labs/area-integrations-contract/ui/features/jev-features/api";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
 import {
   JEV_PAID_USE_ID,
   JevUsePrompt,
   PaidUseSection,
   microDollars,
   resetDate,
-} from "@purin-labs/area-integrations-contract/ui/features/jev-features/paid-use";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/paid-use";
 import {
   JevFacts,
   type JevFact,
-} from "@purin-labs/area-integrations-contract/ui/features/jev-features/facts";
-import "@purin-labs/area-integrations-contract/ui/features/jev-features/styles.css";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/facts";
+import "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/styles.css";
 
 /**
  * Settings › Jev (Plan 88 section 2): one switch for each Pantry feature that
@@ -227,7 +227,7 @@ function FundingLine(props: {
         <JevFacts
           label="Who pays for Jev"
           rows={[
-            ["Paid by", "The Purin TypeSafe key"],
+            ["Paid by", "The Kiji TypeSafe key"],
             ...(allowance === null ? [] : [allowanceFact(allowance)]),
             [
               "Feature use",
@@ -237,7 +237,7 @@ function FundingLine(props: {
         />
         {view.keyAvailable ? null : (
           <p className="jev-warning" role="status">
-            The Purin key is not set. Jev calls stop until the key is set.
+            The Kiji key is not set. Jev calls stop until the key is set.
           </p>
         )}
         {allowance?.reached !== true ? null : view.paidUse.enabled ? (

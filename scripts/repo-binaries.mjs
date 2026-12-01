@@ -14,9 +14,11 @@
 //                                                        --dry-run lists what an upload sends and contacts nothing
 //   node scripts/repo-binaries.mjs ignore                write the .gitignore block from the manifest
 //
-// Upload uses Wrangler with the Cloudflare sign-in of this machine. Fetch uses the
-// R2 S3 API when R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_ENDPOINT are set
-// (CI, or `node --env-file=.env.local.production ...`), and Wrangler otherwise.
+// Upload uses Wrangler with the Cloudflare sign-in of this machine, and only in the
+// account of scripts/repo-files/wrangler.jsonc. In a GitHub job that may ask for an
+// identity token, fetch reads through the Worker of scripts/repo-files, with no key.
+// It uses the R2 S3 API when R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_ENDPOINT
+// are set (`node --env-file=.env.local.production ...`), and Wrangler otherwise.
 //
 // Upload and fetch run N transfers at the same time (default 8). Each file that
 // passes through this machine also goes into a local cache under its SHA-256
@@ -40,6 +42,7 @@ import { homedir } from "node:os";
 import { promisify } from "node:util";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { ORIGIN as READER_ORIGIN } from "./repo-files/origin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST = join(root, "repo-binaries.json");
@@ -206,6 +209,57 @@ const s3 =
       }
     : null;
 
+const githubIdentity =
+  process.env.ACTIONS_ID_TOKEN_REQUEST_URL &&
+  process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN
+    ? {
+        url: process.env.ACTIONS_ID_TOKEN_REQUEST_URL,
+        token: process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,
+      }
+    : null;
+
+/** An identity token is used until this long before its end, because a transfer takes time. */
+const IDENTITY_MARGIN_MS = 60_000;
+let identity = null;
+
+/** The token that GitHub signs for this job. All transfers share one request for it. */
+function identityToken() {
+  if (identity === null || Date.now() > identity.until) {
+    const asked = { until: Infinity, token: askIdentityToken() };
+    identity = asked;
+    asked.token.then(
+      (token) => {
+        const { exp } = JSON.parse(
+          Buffer.from(token.split(".")[1], "base64url").toString(),
+        );
+        asked.until = exp * 1000 - IDENTITY_MARGIN_MS;
+      },
+      () => {
+        if (identity === asked) identity = null;
+      },
+    );
+  }
+  return identity.token;
+}
+
+async function askIdentityToken() {
+  const url = new URL(githubIdentity.url);
+  url.searchParams.set("audience", READER_ORIGIN);
+  const response = await fetch(url, {
+    headers: { authorization: `Bearer ${githubIdentity.token}` },
+  });
+  if (!response.ok)
+    throw new Error(`the identity token of GitHub: HTTP ${response.status}`);
+  return (await response.json()).value;
+}
+
+/** One file from the Worker of scripts/repo-files. */
+async function readerRequest(key) {
+  return fetch(`${READER_ORIGIN}/${key}`, {
+    headers: { authorization: `Bearer ${await identityToken()}` },
+  });
+}
+
 function hmac(key, text) {
   return createHmac("sha256", key).update(text).digest();
 }
@@ -305,7 +359,7 @@ async function withTransferRetry(task) {
 }
 
 async function downloadOnce(manifest, entry, absolute) {
-  if (s3 === null) {
+  if (githubIdentity === null && s3 === null) {
     await wranglerTransfer([
       "r2",
       "object",
@@ -320,7 +374,11 @@ async function downloadOnce(manifest, entry, absolute) {
   let response;
   let body;
   try {
-    response = await s3Request(manifest, "GET", `sha256/${entry.sha256}`);
+    const key = `sha256/${entry.sha256}`;
+    response =
+      githubIdentity === null
+        ? await s3Request(manifest, "GET", key)
+        : await readerRequest(key);
     // The body can break in the middle too, so it is read inside the try.
     if (response.ok) body = new Uint8Array(await response.arrayBuffer());
   } catch (error) {
@@ -396,6 +454,8 @@ async function upload(manifest, args, dryRun, jobs) {
           "--file",
           join(root, file.path),
           "--remote",
+          "--config",
+          join(root, "scripts/repo-files/wrangler.jsonc"),
         ]),
       ),
     );

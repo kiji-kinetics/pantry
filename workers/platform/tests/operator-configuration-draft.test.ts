@@ -1,16 +1,16 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
-import { readAgentOperations } from "@purin-labs/agent/data/agent-operations";
+import { readAgentOperations } from "@kiji-kinetics/agent/data/agent-operations";
 import {
   presentConfigurationCommand,
   previewCode,
-} from "@purin-labs/surface-slack/server/configuration-presentation";
+} from "@kiji-kinetics/surface-slack/server/configuration-presentation";
 import {
   confirmOperatorConfigurationDraft,
   createOperatorConfigurationDraft,
   readPendingOperatorDraft,
-} from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
+} from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import {
   createAgentOperationsDatabase,
   proposalFixtureAuthority,
@@ -610,5 +610,5 @@ function fixtureEnv(db: SingleDatabase) {
       placementCellId: "test",
       locationHint: "wnam",
     }),
-  } as unknown as import("@purin-labs/kernel/env").Env;
+  } as unknown as import("@kiji-kinetics/kernel/env").Env;
 }

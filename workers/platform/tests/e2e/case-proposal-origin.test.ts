@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   installSlackActorFixture,
   ORGANISATION_ID,
@@ -15,21 +15,21 @@ import {
 import {
   issueControlSession,
   type ActiveControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseCaseId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { authorityPartitionKey } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseCaseId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { authorityPartitionKey } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { fixtureFlowBinding } from "../fixtures/plan25-turn";
 import {
   controlActionMutationExecution,
   type ActionMutationExecution,
-} from "@purin-labs/conversation/actors/action-mutation-execution";
+} from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import {
   startActorRelocation,
   resumeActorRelocation,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 
 type Boundary = "session_origin" | "placement" | "approval_wait";
 type Pause = {

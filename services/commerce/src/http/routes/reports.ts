@@ -1,10 +1,10 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import { parseProductSalesWindow } from "../../commerce-authority/product-sales.ts";
 import { parseBankPayoutWindow } from "../../payments/bank-payouts.ts";
-import { errorMessage } from "@purin-labs/std";
+import { errorMessage } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
 import { jsonResponse } from "../responses.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export async function readProductSalesRoute(
   ctx: HttpRouteContext,
@@ -80,6 +80,25 @@ export async function readOrderTimesRoute(
   return times === undefined
     ? jsonResponse(404, { message: "Merchant not found" })
     : jsonResponse(200, times);
+}
+
+export async function readSalesTimelineRoute(
+  ctx: HttpRouteContext,
+  url: URL,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_sales_timeline">,
+): Promise<Response> {
+  const window = parseProductSalesWindow(
+    url.searchParams.get("start"),
+    url.searchParams.get("end"),
+  );
+  if (window === null)
+    return jsonResponse(422, {
+      message: "A valid half-open UTC start/end window is required",
+    });
+  const timeline = ctx.authority.readSalesTimeline(route.merchantId, window);
+  return timeline === undefined
+    ? jsonResponse(404, { message: "Merchant not found" })
+    : jsonResponse(200, timeline);
 }
 
 export async function readBankPayoutsRoute(

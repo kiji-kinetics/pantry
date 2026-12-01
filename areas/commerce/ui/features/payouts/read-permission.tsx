@@ -10,14 +10,14 @@ import { Users } from "lucide-react";
 import type {
   AccessControlOption,
   AccessRouteTransport,
-} from "@purin-labs/control-api/portal/access-models";
-import { workspaceParty } from "@purin-labs/area-organisation-contract/ui/features/access/agent-permission-request";
+} from "@kiji-kinetics/control-api/portal/access-models";
+import { workspaceParty } from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
 import {
   accessErrorMessage,
   createGrants,
   enableCapabilities,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-enable";
-import { PermissionRequestDialog } from "@purin-labs/ui/index";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-enable";
+import { PermissionRequestDialog } from "@kiji-kinetics/ui/index";
 
 export type PayoutReadRole = "owner" | "admin";
 

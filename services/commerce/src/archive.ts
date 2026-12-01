@@ -25,8 +25,8 @@ import {
   type CommerceArchiveRunV1,
   type CommerceEventV1,
   type CommerceOrderRecordV1,
-} from "@purin-labs/commerce-client";
-import { canonicalJson } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { canonicalJson } from "@kiji-kinetics/std";
 
 import type { CommerceDatabase, CommerceSqlValue } from "./database.ts";
 import { refreshCommerceRelationshipRelation } from "./entity-plane/commerce-relationship-relation.ts";

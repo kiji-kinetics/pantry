@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
-import { sha256Hex } from "@purin-labs/std";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   installSlackActorFixture,
   ORGANISATION_ID,
@@ -15,15 +15,18 @@ import {
 import {
   issueControlSession,
   type ActiveControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseCaseId, parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { authorityPartitionKey } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import {
+  parseCaseId,
+  parseIntegrationAccountId,
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { authorityPartitionKey } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { fixtureFlowBinding } from "../fixtures/plan25-turn";
-import { FlowLabel } from "@purin-labs/authority/policy/information-flow/index";
-import type { ProposeActionInput } from "@purin-labs/authority/actors/action-ledger";
-import type { ActionMutationExecution } from "@purin-labs/conversation/actors/action-mutation-execution";
+import { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { ProposeActionInput } from "@kiji-kinetics/authority/actors/action-ledger";
+import type { ActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 
 type Pause = {
   phase: "armed" | "paused" | "released";

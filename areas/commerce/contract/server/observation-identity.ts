@@ -1,8 +1,8 @@
 import type {
   CanonicalCommerceDelivery,
   CommerceResourceType,
-} from "@purin-labs/commerce-contracts";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import { assertNever } from "@kiji-kinetics/std";
 import type { CommerceProjectionKind } from "./commerce-projection";
 
 /**

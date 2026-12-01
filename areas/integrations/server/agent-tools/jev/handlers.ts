@@ -1,7 +1,7 @@
-import type { JevFeaturesView } from "@purin-labs/control-api/portal/jev-features";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
-import { readMemberRecord } from "@purin-labs/tool-handlers/agent-tools/member-record-read";
+import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 import { JevFeatureRequestError } from "./services";
 
 /**

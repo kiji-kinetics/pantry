@@ -14,22 +14,22 @@ import {
   type AgentOperationsSnapshot,
   type AgentOperationsTransport,
   type AgentRevisionTarget,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { commerceActionTitle, commerceActionStateLabel, formatCommerceActionAmount } from "@purin-labs/area-commerce-contract/ui/features/governed-actions/commerce";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { commerceActionTitle, commerceActionStateLabel, formatCommerceActionAmount } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
 import {
   parseCommerceActionRecordResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import {
   parseTrackingBatchPreviewResponse,
-} from "@purin-labs/commerce-control-api/portal/commerce-operations";
-import type { CommerceOperationsTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/operations";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-operations";
+import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
-} from "@purin-labs/area-organisation-contract/ui/features/access/permission-required-prompt";
-import type { ControlErrorKind } from "@purin-labs/control-api/portal/errors";
-import type { PageContent } from "@purin-labs/control/portal/page-content";
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
+import type { ControlErrorKind } from "@kiji-kinetics/control-api/portal/errors";
+import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import {
   EmptyState,
   Notice,
@@ -38,7 +38,7 @@ import {
   WorkQueue,
   type WorkItemData,
   type WorkItemState,
-} from "@purin-labs/ui/page-components";
+} from "@kiji-kinetics/ui/page-components";
 import {
   AgentsPage,
   AgentsPageHeading,
@@ -47,31 +47,32 @@ import {
   OperationalAreasSection,
   SkillsLibraryPage,
 } from "./agent-console";
+import { Button } from "@kiji-kinetics/ui/index";
 import { useLocation, useNavigate } from "react-router";
-import { pageAddress, pageLink } from "@purin-labs/ui/page-address";
-import { OPERATIONS_SECTION_ID } from "@purin-labs/ui/route";
+import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
+import { OPERATIONS_SECTION_ID } from "@kiji-kinetics/ui/route";
 import { AgentSchedulesPanel } from "../features/agent-schedules/route";
-import type { BrainTransport } from "@purin-labs/area-brain-contract/ui/features/brain/api";
+import type { BrainTransport } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 import {
   runAsync,
   type AgentOperationMutationState,
   type AgentOperationRunner,
   type AgentOperationStep,
   type AgentOperationSubmitter,
-} from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import type { TrackingBatchPreview } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { TrackingBatchPreview } from "@kiji-kinetics/commerce-control-api";
 import type {
   MissingTrackingException,
   TrackingActionTarget,
-} from "@purin-labs/control-api";
-import type { PermissionRequired } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
+import type { PermissionRequired } from "@kiji-kinetics/control-api";
 export type {
   AgentOperationMutationState,
   AgentOperationRunner,
   AgentOperationSubmitter,
-} from "@purin-labs/area-organisation-contract/ui/pages/agent-console-shared";
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
 
 type AgentOperationsPage =
   | "operations"
@@ -697,32 +698,46 @@ type OperationsPageProps = {
   readonly refresh: () => void;
 };
 
+/**
+ * The approvals and the activity below Today. Work shows first: the shipments
+ * to fix and the approvals to decide, when there are some. What happened
+ * recently is a list of quiet lines. With no work and no activity, the
+ * section is not on the page.
+ */
 function OperationsPage(props: OperationsPageProps): React.ReactNode {
   const heading = useHashTarget(OPERATIONS_SECTION_ID);
+  const { commerceExceptions, actionLedger } = props.snapshot;
+  const exceptions =
+    commerceExceptions.kind !== "unavailable" &&
+    commerceExceptions.items.length > 0;
+  const approvals = actionLedger.some(actionLedgerNeedsAttention);
+  if (!exceptions && actionLedger.length === 0) return null;
+  const work = exceptions || approvals;
   return (
     <section
-      className="portal-band commerce-panel"
+      className={
+        work ? "portal-band commerce-panel" : "operations-activity-section"
+      }
       aria-labelledby={OPERATIONS_SECTION_ID}
     >
       <div className="section-heading">
         <div>
           <h2 id={OPERATIONS_SECTION_ID} ref={heading} tabIndex={-1}>
-            Approvals and activity
+            {work ? "Approvals and activity" : "Recent activity"}
           </h2>
-          <p>
-            Shipments to fix, approvals to decide, and what happened recently.
-          </p>
         </div>
       </div>
-      <CommerceExceptionWorkbench
-        organisationId={props.organisationId}
-        inbox={props.snapshot.commerceExceptions}
-        transport={props.commerceOperations}
-        canResolve={props.canDecide}
-        refresh={props.refresh}
-      />
+      {exceptions ? (
+        <CommerceExceptionWorkbench
+          organisationId={props.organisationId}
+          inbox={commerceExceptions}
+          transport={props.commerceOperations}
+          canResolve={props.canDecide}
+          refresh={props.refresh}
+        />
+      ) : null}
       <OperationsQueue
-        actionLedger={props.snapshot.actionLedger}
+        actionLedger={actionLedger}
         loadAction={props.loadAction}
         canDecide={props.canDecide}
         busy={props.busy}
@@ -1324,54 +1339,53 @@ function OperationsQueue(props: {
   readonly canDecide: boolean;
   readonly busy: boolean;
 }): React.ReactNode {
-  if (props.actionLedger.length === 0) {
-    return (
-      <EmptyState
-        title="Nothing to approve yet"
-        detail="Changes that need your approval appear here, with the recent activity behind them."
-      />
-    );
-  }
   const attention = props.actionLedger.filter(actionLedgerNeedsAttention);
-  const recent = props.actionLedger.filter(actionLedgerIsRecent).slice(0, 8);
+  const recent = props.actionLedger.filter(actionLedgerIsRecent).slice(0, 6);
   const expired = props.actionLedger.filter(actionLedgerIsExpired);
   return (
     <div className="action-inbox">
-      <section aria-labelledby="operations-approvals-title">
-        <div className="action-section-heading">
-          <h3 id="operations-approvals-title">Approvals</h3>
-          <span>{attention.length}</span>
-        </div>
-        <WorkQueue
-          label="Approvals needing a decision"
-          items={attention.map(
-            buildActionLedgerItem.bind(
-              null,
-              props.loadAction,
-              props.canDecide,
-              props.busy,
-            ),
-          )}
-          empty={<p className="quiet-success">You’re all caught up.</p>}
-        />
-      </section>
-      <section aria-labelledby="operations-recent-title">
-        <div className="action-section-heading">
-          <h3 id="operations-recent-title">Recent activity</h3>
-        </div>
-        <WorkQueue
-          label="Recent operations"
-          items={recent.map(
-            buildActionLedgerItem.bind(
-              null,
-              props.loadAction,
-              props.canDecide,
-              props.busy,
-            ),
-          )}
-          empty={<p className="empty-state">No completed actions yet.</p>}
-        />
-      </section>
+      {attention.length === 0 ? null : (
+        <section aria-labelledby="operations-approvals-title">
+          <div className="action-section-heading">
+            <h3 id="operations-approvals-title">Approvals</h3>
+            <span>{attention.length}</span>
+          </div>
+          <WorkQueue
+            label="Approvals needing a decision"
+            items={attention.map(
+              buildActionLedgerItem.bind(
+                null,
+                props.loadAction,
+                props.canDecide,
+                props.busy,
+              ),
+            )}
+            empty={null}
+          />
+        </section>
+      )}
+      {recent.length === 0 ? null : (
+        <ul className="operations-activity" aria-label="Recent activity">
+          {recent.map((item) => (
+            <li key={item.action.nonce.value}>
+              <time dateTime={new Date(item.updatedAt).toISOString()}>
+                {formatOperationsDate(new Date(item.updatedAt).toISOString())}
+              </time>
+              <Button
+                variant="link"
+                disabled={props.busy}
+                onClick={runAsync.bind(
+                  null,
+                  props.loadAction.bind(null, item.action.nonce.value),
+                )}
+              >
+                {commerceActionTitle(item.action.verb)}
+              </Button>
+              <span>{commerceActionStateLabel(item.state)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {expired.length === 0 ? null : (
         <details className="past-actions">
           <summary>
@@ -1420,7 +1434,7 @@ function buildActionLedgerItem(
     state: actionLedgerItemState(item),
     due: {
       kind: "scheduled",
-      label: new Date(item.updatedAt).toLocaleString(),
+      label: formatOperationsDate(new Date(item.updatedAt).toISOString()),
       dateTime: new Date(item.updatedAt).toISOString(),
     },
     facts: [],

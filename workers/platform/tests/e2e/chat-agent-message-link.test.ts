@@ -11,8 +11,8 @@ import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { answers, ask } from "./chat-permission-support";
 import { registeredActors } from "./held-exit-support";

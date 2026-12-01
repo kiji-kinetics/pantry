@@ -5,12 +5,12 @@ import {
   type ContractDecodeResult,
   type ContractRejection,
   SafeInteger as signed,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type StaticDecode } from "typebox";
 import { Value } from "typebox/value";
-import { decodeChecked } from "@purin-labs/contract-schema/sorted-unions";
-import { assertNever, isRecord, isString } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import { decodeChecked } from "@kiji-kinetics/contract-schema/sorted-unions";
+import { assertNever, isRecord, isString } from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 import {
   commerceIntegerSchema,

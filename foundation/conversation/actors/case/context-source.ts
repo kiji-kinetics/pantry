@@ -1,5 +1,5 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { deriveUserMessageViews } from "@purin-labs/agent/messages/message-contract";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { deriveUserMessageViews } from "@kiji-kinetics/agent/messages/message-contract";
 import type {
   CaseAssignment,
   CaseAssignmentLifecycle,
@@ -8,13 +8,13 @@ import type {
   AuthorityPartition,
   RequestAuthority,
   UserMessage,
-} from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { caseParts } from "./parts";
 import type {
   CaseContextReplayAuthority,
@@ -22,39 +22,39 @@ import type {
   CaseContextSource,
   CaseContextSourceReader,
   CaseContextSourceReaderError,
-} from "@purin-labs/agent/context/projection/index";
+} from "@kiji-kinetics/agent/context/projection/index";
 import {
   createContextProjectionCommand,
   MAX_BOUNDED_CONTEXT_TEXT_CHARS,
-} from "@purin-labs/agent/context/projection/index";
+} from "@kiji-kinetics/agent/context/projection/index";
 import type {
   CaseContextTailCandidate,
   CaseContextTailReader,
-} from "@purin-labs/agent/context/assembly/index";
+} from "@kiji-kinetics/agent/context/assembly/index";
 import {
   encodeContextVisibility,
   parseContextVisibility as parseStoredContextVisibility,
-} from "@purin-labs/authority/authorization/access-grants/visibility";
-import { parseStoredRequestAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/authorization/access-grants/visibility";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   isPartitionAtOtherRevision,
   partitionDigestAtRevision,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   createCurrentSourceFlowLabel,
   FlowBinding,
   flowBindingMatchesTurn,
   FlowLabel,
-} from "@purin-labs/authority/policy/index";
-import { sourceReaderForAuthority } from "@purin-labs/authority/policy/information-flow/source-readers";
+} from "@kiji-kinetics/authority/policy/index";
+import { sourceReaderForAuthority } from "@kiji-kinetics/authority/policy/information-flow/source-readers";
 import {
   assertNever,
   isNonBlankString,
   isRecord,
   isSha256Hex,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import {
   equal,
   invalid,

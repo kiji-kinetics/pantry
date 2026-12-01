@@ -17,7 +17,7 @@ import {
   type CommerceAdminClient,
   type CommerceEventV1,
   type CommerceOrderRecordV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import type { ArchiveStore } from "../src/archive.ts";

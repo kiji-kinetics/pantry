@@ -8,14 +8,14 @@ import {
   type PhysicsView,
   type RunState,
 } from "../index.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   isRecord,
   isNonNegativeInteger,
   parseJsonOrNull,
   sha256Hex,
   assertNever,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 import { nativeIdentity } from "../native/cell-adapter.ts";
 import {
   parsePersistentPhysicsScene,
@@ -24,8 +24,8 @@ import {
   type PersistentPhysicsScene,
   type PersistentPhysicsMotion,
   type PhysicsSample,
-} from "@purin-labs/bakery-model/bakery-physics";
-import type { StrictUnion } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 type Frame = Readonly<{ cell: string; committedAt: number; at: number }>;
 type OvenSlot = StrictUnion<

@@ -21,9 +21,9 @@ import {
   type StockPolicy,
   type Storefront,
   type VariantShippingSpecification,
-} from "@purin-labs/commerce-contracts";
-import { parseCommerceStockSnapshotV1Record } from "@purin-labs/commerce-contracts/records/api-stock";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import { parseCommerceStockSnapshotV1Record } from "@kiji-kinetics/commerce-contracts/records/api-stock";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { type CommerceFoodServiceSnapshotV1 } from "./food-service.ts";
 import {
   parseCart as parseCartRecord,
@@ -35,8 +35,8 @@ import {
   parseShippingQuoteSnapshot as parseShippingQuoteSnapshotRecord,
   parseStorefront as parseStorefrontRecord,
   parseVariantShippingSpecification as parseVariantShippingSpecificationRecord,
-} from "@purin-labs/commerce-contracts/records/commerce-records";
-import { parsePointOfSaleConfiguration as parsePointOfSaleConfigurationRecord } from "@purin-labs/commerce-contracts/records/point-of-sale-configuration";
+} from "@kiji-kinetics/commerce-contracts/records/commerce-records";
+import { parsePointOfSaleConfiguration as parsePointOfSaleConfigurationRecord } from "@kiji-kinetics/commerce-contracts/records/point-of-sale-configuration";
 import {
   fieldRecordParser,
   parseCommerceFulfillmentV1 as parseCommerceFulfillmentV1Record,
@@ -54,14 +54,14 @@ import {
   parseCommerceSalesChannelV1 as parseCommerceSalesChannelV1Record,
   parseCommerceShipmentV1 as parseCommerceShipmentV1Record,
   parseCommerceVariantV1 as parseCommerceVariantV1Record,
-} from "@purin-labs/commerce-contracts/records/api-resources";
+} from "@kiji-kinetics/commerce-contracts/records/api-resources";
 import {
   wireMoneySchema,
   wireQuantitySchema,
-} from "@purin-labs/commerce-contracts/records/api-common";
+} from "@kiji-kinetics/commerce-contracts/records/api-common";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
-import type * as ApiResources from "@purin-labs/commerce-contracts/records/api-resources";
-import type * as ApiResourcesB from "@purin-labs/commerce-contracts/records/api-common";
+import type * as ApiResources from "@kiji-kinetics/commerce-contracts/records/api-resources";
+import type * as ApiResourcesB from "@kiji-kinetics/commerce-contracts/records/api-common";
 
 export type CommerceEngineTimestamp = string;
 

@@ -1,5 +1,5 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
-import type { Env } from "@purin-labs/kernel/env";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
 
 /**
  * A unit test's `Env`: its one database holds both schemas, so `DB` serves

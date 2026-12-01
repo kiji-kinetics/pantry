@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   composeCommerceActivity,
   readCommerceActivity,
-} from "@purin-labs/area-commerce/server/entity-plane/activity";
-import { parseCommerceEntityPlaneEffect } from "@purin-labs/area-commerce/server/entity-plane/proposals";
-import type { CommerceActivityResource } from "@purin-labs/commerce-control-api";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/activity";
+import { parseCommerceEntityPlaneEffect } from "@kiji-kinetics/area-commerce/server/entity-plane/proposals";
+import type { CommerceActivityResource } from "@kiji-kinetics/commerce-control-api";
 import { requireOrganisationId } from "./test-ids";
 
 describe("commerce entity-plane activity", () => {

@@ -1,4 +1,4 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 
 /** Settings › AI features › Jev (Plan 88 section 2). */
 export type JevFeature =

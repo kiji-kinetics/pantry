@@ -76,10 +76,21 @@ wait in a view.
   label="Bakes views"
   tabs={[
     { id: "bake", label: "Bake", selected: true, select: openBake },
-    { id: "levels", label: "Stock levels", selected: false, select: openLevels },
+    {
+      id: "levels",
+      label: "Stock levels",
+      selected: false,
+      select: openLevels,
+    },
   ]}
 />
 ```
+
+### SegmentedChoice
+
+`SegmentedChoice` is one choice of two to four short options in a form, as a
+pill of native radios. Its `label` names the choice for a screen reader. Use
+`Select` for more options, and `ViewTabs` for the views of a page.
 
 ### Select
 
@@ -110,7 +121,7 @@ const LOCATIONS = [
       ))}
     </Select.Popup>
   </Select.Root>
-</label>
+</label>;
 ```
 
 - Pass `items` to `Select.Root`. Without it, `Select.Value` shows the raw
@@ -205,9 +216,9 @@ action that reads its record from the button.
 ```tsx
 <ConfirmInPlace
   label="Remove this Stripe account…"
-  question="Remove Purin Café?"
-  consequence="Purin Pantry stops using it at once and deletes its access."
-  confirmLabel="Remove Purin Café"
+  question="Remove Kiji Café?"
+  consequence="Kiji Pantry stops using it at once and deletes its access."
+  confirmLabel="Remove Kiji Café"
   busy={busy}
   onConfirm={removeAccount}
   data={{ "account-id": account.integrationAccountId }}
@@ -255,6 +266,29 @@ The preview at `/gradients-preview.html` shows both on a hero panel.
 (`Switch.Root` + `Switch.Thumb`) for accessible boolean toggles with form input
 support. Import both from `../../ui`.
 
+### Canvas pages
+
+A canvas page gives its whole window to one working surface, such as the menu
+editor or the Simulator. The page calls `useCanvasChrome()` (`console-tools.tsx`).
+On a wide screen the shell then draws no rail and no top bar, and the hook
+returns what the page draws in their place. `CanvasMenu` and `CanvasConsole`
+(`canvas-chrome.tsx`) draw it: a menu with the way home and the search, and the
+console's tools. The page places the two containers with `className`; add the
+page's own menu items with `sections`. On a narrow screen the hook returns
+null and the shell draws its own bar.
+
+```tsx
+const chrome = useCanvasChrome();
+{
+  chrome === null ? null : (
+    <>
+      <CanvasMenu className="my-page-menu" chrome={chrome} label="Simulator" />
+      <CanvasConsole className="my-page-console" chrome={chrome} />
+    </>
+  );
+}
+```
+
 ### Side drawer
 
 `SideDrawer` (`side-drawer.tsx` + `side-drawer.css`) is the one Portal drawer.
@@ -267,15 +301,45 @@ needs a swipe or drag gesture, add it to `SideDrawer`.
 
 ### Work list
 
-`WorkList` is a titled list of work for a person, as the four blocks of the
-Today page: Bake, Order, Pack and ship, Problems. A row is one thing to do. It
-has a title, one note, one number at most and one action at most. An action is
-`write` (a button that changes a record from this page, with `busy` while the
+`WorkList` is one list of work for a person, as To do on the Today page. Its
+children are `WorkRows`, one for each source of work: Approve, Bake, Order,
+Pack, Problem. A row is one thing to do, on one line. It starts with the kind
+of its source and has a title, one note in muted text after it, one number at
+most and one action at most. On a phone the note is below the title. An action
+is `write` (a button that changes a record from this page, with `busy` while the
 write runs) or `open` (a link to the page where the person does the work). A
-`quiet` row has nothing to do and reads muted. `content` is `loading`,
-`unavailable` or `ready` with the rows; a list with no rows shows the `empty`
-line. Do not put a second number or a second action in a row: open the page of
-the work instead.
+`quiet` row has nothing to do, so the list does not show it. The `content` of a
+source is `loading`, `unavailable` or `ready` with the rows; an `unavailable`
+source is one row that says so. A list with no rows shows the `empty` line, and
+`onCount` gives the page the number of rows. Do not put a second number or a
+second action in a row: open the page of the work instead.
+
+### Charts
+
+`@kiji-kinetics/ui/charts` holds the charts of the Portal, drawn with
+[visx](https://visx.airbnb.tech/). Import them from that entry, not from the
+index, so that a page with no chart loads no chart code. A chart takes numbers
+that the page calculated and reads nothing.
+
+- `ChartCard` is the frame: a title, the facts of the chart in one line of
+  words (`line`), a `ChartLegend`, and the chart. `wide` takes a full row of a
+  board. `ChartLine` is a second line of facts inside a card.
+- `PaceChart` shows how a total grows through a period against an earlier
+  period, with a dashed projection. The space between the lines is green where
+  the current period is ahead and red where it is behind.
+- `Ring` fills with a share around a picture, in the tone `accent`, `ok` or
+  `bad`.
+- `LevelBar` is a level against a target, with a mark.
+- `ShareBar` is the parts of one whole as one bar, with their names below; the
+  `accent` part is the one that the bar is about.
+- `DayBars` is one bar for each day of a week.
+- `MixChart` is the parts of one whole as tiles, each with the size of its
+  value; a tile that is too small for its words shows none.
+- `HeatGrid` is a grid of shares, one cell for each row and column, with a
+  frame around one cell.
+
+Say each fact of a chart in words beside it, at the size of the text. Do not
+add a second chart library; build a new chart in `charts.tsx` on visx.
 
 ### Trace
 
@@ -644,32 +708,32 @@ changed, so a save cannot replace the newer body.
 each one in the timeline at the time of its draft. The chat preview shows both
 at `/chat-preview.html?scenario=drafts&conversation=conv_00000000-0000-0000-0000-000000000001`.
 
-### Purin mark
+### Kiji mark
 
-`PurinMark` and `PurinIcon` draw the Purin cat mark as inline SVG: a cat that
-looks at a custard pudding. `PurinMark` has a transparent ground and a dark
-cat, so it belongs on a light surface. `PurinIcon` puts the mark on its cream
+`KijiMark` and `KijiIcon` draw the Kiji cat mark as inline SVG: a cat that
+looks at you, with no pudding since Plan 100 (N4). `KijiMark` has a transparent ground and a dark
+cat, so it belongs on a light surface. `KijiIcon` puts the mark on its cream
 tile, so it reads on a light surface and on a dark surface.
 
 ```tsx
-<PurinIcon size={32} label="Purin" />
-<PurinMark animated className="welcome-mark" />
+<KijiIcon size={32} label="Kiji" />
+<KijiMark animated className="welcome-mark" />
 ```
 
-- `animated` makes the cat sway, the pudding jiggle and the ears flick, one
-  then the other. The less-motion setting of the device stops the motion.
+- `animated` makes the cat sway and the ears flick, one then the other. The less-motion setting of the device stops the motion.
 - `label` gives the accessible name. Without it, the mark is decoration.
 - `size` sets the width and the height in pixels. Without it, CSS sets them.
 
-`purin-mark-paths.ts` and `purin-mark.css` are generated. To change the
-curves, the colours or the motion, edit `scripts/brand/build-purin-logo.mjs`
-and run it. [The Purin logo folder](../../docs/brand/purin-logo/README.md)
-holds the SVG files and the icon pack.
+`kiji-mark-paths.ts` and `kiji-mark.css` are generated. To change the
+curves, the colours or the motion, edit `scripts/brand/build-kiji-logo.mjs`
+and run it. `docs/brand/kiji-mark` holds the SVG files and the icon pack of the cat alone;
+[the older folder](../../docs/brand/purin-logo/README.md) holds the cat with the pudding.
 
 `PantryMark` is the Portal brand: the sidebar, the sign-in page, the policy
-pages and the avatar of the agent. It shows `PurinMark` on the light theme and
-`PurinIcon` on the dark theme. A caller's class sets its size; without one, it
-fills its box.
+pages and the avatar of the agent. It shows `KijiMark` on the light theme and
+`KijiIcon` on the dark theme. `tone="mono"` draws the one-colour cat of
+`docs/brand/kiji-mark/kiji-mark-mono.svg` in the text colour; the sidebar
+uses it. A caller's class sets its size; without one, it fills its box.
 
 ### Identity tiles
 
@@ -743,7 +807,25 @@ motion the menu closes at once.
 `id`, an optional heading, and items with an `id`, `label`, and `onSelect`. Items
 also take an optional `description`, `icon`, `shortcut` (display text only; the
 menu does not bind the key), `tone: "danger"`, and `disabled`. `side` and `align`
-place the menu against its trigger.
+place the menu against its trigger, and `onOpenChange` runs when it opens or
+closes.
+
+A section with `choice` is a set of choices, such as a playback speed: each
+item's `id` is a value, the item whose `id` equals `choice` has a check, and a
+screen reader hears radio items. A section's `note` is a quiet line under its
+items, such as the keys of the menu.
+
+```tsx
+{
+  id: "speed",
+  choice: String(speed),
+  items: [30, 120].map((value) => ({
+    id: String(value),
+    label: `${value}×`,
+    onSelect: () => setSpeed(value),
+  })),
+}
+```
 
 ```tsx
 <ActionMenu
@@ -922,8 +1004,12 @@ const advance = useMutation(
   reload,
 );
 const state = advance.state(entry.fulfillmentId);
-<Button disabled={state.kind === "running"}
-  onClick={() => void advance.run(entry.fulfillmentId, "ready")}>Ready</Button>;
+<Button
+  disabled={state.kind === "running"}
+  onClick={() => void advance.run(entry.fulfillmentId, "ready")}
+>
+  Ready
+</Button>;
 ```
 
 The Organisation settings keep their writes in the `MutationLedger` of the

@@ -5,15 +5,15 @@ import type {
   MessageAttachmentPreparationReceipt,
   MessageAttachmentPreparationState,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import { newRequestId } from "@purin-labs/kernel/ids";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { validateMessageAttachmentPreparationReceipt } from "../messages/message-contract";
-import { traceLog } from "@purin-labs/kernel/observability";
+import { traceLog } from "@kiji-kinetics/kernel/observability";
 import { MAX_SAMPLED_FRAMES } from "../messages/attachment-inspection";
-import { attachmentManifestLine } from "@purin-labs/contracts/message";
-import { MESSAGE_ATTACHMENT_POLICY } from "@purin-labs/control-api";
-import type { Result } from "@purin-labs/kernel/result";
+import { attachmentManifestLine } from "@kiji-kinetics/contracts/message";
+import { MESSAGE_ATTACHMENT_POLICY } from "@kiji-kinetics/control-api";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { parseStoredAttachment } from "../messages/stored-attachment";
 import type { EmbeddedHarnessUserInput } from "./embedded-harness";
 import { preflightHarnessTurnLease } from "./agent-session-harness-authority";
@@ -22,8 +22,8 @@ import {
   completeMessagePreparation,
   readMessagePreparation,
 } from "./message-preparation-store";
-import type { Variant } from "@purin-labs/type-utils";
-import { isRecord, sha256Hex } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 
 const MESSAGE_PREPARATION_HANDLER_REVISION = "message-preparation.v1";
 export const MESSAGE_PREPARATION_LIMITS: MessageAttachmentPreparationLimits = {

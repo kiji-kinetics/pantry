@@ -1,70 +1,73 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import { normalizeUntrustedText } from "@purin-labs/agent-tools/context/untrusted-text";
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
-import { evaluateChatFlowLabelSink } from "@purin-labs/conversation/chat/information-flow";
-import { isConversationId, isProjectId } from "@purin-labs/control-api";
-import { validateLiveRequestAuthority } from "@purin-labs/authority/request-authority/index";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { normalizeUntrustedText } from "@kiji-kinetics/agent-tools/context/untrusted-text";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
+import { evaluateChatFlowLabelSink } from "@kiji-kinetics/conversation/chat/information-flow";
+import { isConversationId, isProjectId } from "@kiji-kinetics/control-api";
+import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   exitApprovalPassReady,
   passOrAskForExitApproval,
 } from "../actors/harness-follow-up";
-import type { HeldOutputReason } from "@purin-labs/authority/data/held-output-request";
-import type { EffectAction } from "@purin-labs/agent-tools/effect-action";
+import type { HeldOutputReason } from "@kiji-kinetics/authority/data/held-output-request";
+import type { EffectAction } from "@kiji-kinetics/agent-tools/effect-action";
 import type {
   HarnessCapabilityName,
   StaffPageToolReceipt,
-} from "@purin-labs/agent-tools/catalog/types";
-import { StaffPageRequestError } from "@purin-labs/agent-tools/errors";
-import type { UncheckedEffect } from "@purin-labs/agent-tools/tool-effect";
+} from "@kiji-kinetics/agent-tools/catalog/types";
+import { StaffPageRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { UncheckedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import {
   currentFlowSinkCheck,
   evaluateFlowLabelSink,
   emptyFlowLabel,
   FlowLabel as StoredFlowLabel,
   toolEffectAsksAfterOutsideText,
-} from "@purin-labs/authority/policy/information-flow/index";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   type CaseId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { preflightHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
-import { CODE_MODE_PILOT_BUDGET } from "@purin-labs/agent/actors/code-mode-budget";
-import { admittedExecutionDeadline } from "@purin-labs/agent/actors/code-mode-admission";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
+import { CODE_MODE_PILOT_BUDGET } from "@kiji-kinetics/agent/actors/code-mode-budget";
+import { admittedExecutionDeadline } from "@kiji-kinetics/agent/actors/code-mode-admission";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import {
   readControlMutationReplay,
   recordOrganisationCommerceMutationReceipt,
-} from "@purin-labs/tenancy/data/control-mutation";
-import type { CapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { CapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import {
   readSessionInformationFlow,
   readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding,
-} from "@purin-labs/agent/actors/agent-session-information-flow";
+} from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   labelAllowsAudiences,
   type FlowLabel,
-} from "@purin-labs/authority/policy/index";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
+} from "@kiji-kinetics/authority/policy/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import {
   listOrganisationMembers,
   readActiveOrganisationMembershipRevision,
   resolveUser,
   type OrganisationMember,
-} from "@purin-labs/tenancy/data/control-plane";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { heldEffectCoversRequest } from "@purin-labs/authority/data/held-output-request";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { heldEffectCoversRequest } from "@kiji-kinetics/authority/data/held-output-request";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 export async function collaborationMember(
   db: OrganisationDatabase,
@@ -151,7 +154,7 @@ type StaffPageMember = Readonly<{ member: OrganisationMember }>;
 
 type StaffPageEffect = Readonly<{
   flowLabel: StoredFlowLabel;
-  sink: import("@purin-labs/authority/policy/information-flow/index").ToolEffectSink;
+  sink: import("@kiji-kinetics/authority/policy/information-flow/index").ToolEffectSink;
   route: string;
   operation: string;
   body: unknown;
@@ -328,7 +331,7 @@ async function draftSharedReaders(
   lease: HarnessTurnLease,
   edit: SharedDraftEdit,
 ): Promise<
-  | readonly import("@purin-labs/authority/policy/information-flow/index").FlowAudience[]
+  | readonly import("@kiji-kinetics/authority/policy/information-flow/index").FlowAudience[]
   | null
 > {
   const authority = lease.requestAuthority;
@@ -389,7 +392,7 @@ export async function passSharedDraftExit(
     "draft" | "capabilityId" | "integrationAccountId" | "resourceScope"
   >,
   flowLabel: StoredFlowLabel,
-  sharedWith: readonly import("@purin-labs/authority/policy/information-flow/index").FlowAudience[],
+  sharedWith: readonly import("@kiji-kinetics/authority/policy/information-flow/index").FlowAudience[],
   /**
    * `check` asks nobody and takes no approval pass: a draft preview (Plan
    * 40B phase 7) shows only an edit that would pass the exit now.
@@ -535,8 +538,8 @@ async function toolEffectPassesExit(
   lease: HarnessTurnLease,
   input: {
     decision: Awaited<ReturnType<typeof evaluateHarnessFlowSink>>;
-    flowLabel: import("@purin-labs/authority/policy/information-flow/index").FlowLabel;
-    sink: import("@purin-labs/authority/policy/information-flow/index").ToolEffectSink;
+    flowLabel: import("@kiji-kinetics/authority/policy/information-flow/index").FlowLabel;
+    sink: import("@kiji-kinetics/authority/policy/information-flow/index").ToolEffectSink;
     repeatInRequest?: boolean;
     /**
      * The operation and its arguments. A Session that read outside-written
@@ -615,11 +618,11 @@ async function toolEffectPassesExit(
 
 async function evaluateHarnessFlowSink(
   db: OrganisationDatabase,
-  accountAccess: import("@purin-labs/tenancy/organisation-access/access").OrganisationAccess,
-  userAuthority: import("@purin-labs/tenancy/organisation-access/access").OrganisationUserAuthority,
+  accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess,
+  userAuthority: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationUserAuthority,
   input: {
-    flowLabel: import("@purin-labs/authority/policy/information-flow/index").FlowLabel;
-    sink: import("@purin-labs/authority/policy/information-flow/index").ToolEffectSink;
+    flowLabel: import("@kiji-kinetics/authority/policy/information-flow/index").FlowLabel;
+    sink: import("@kiji-kinetics/authority/policy/information-flow/index").ToolEffectSink;
   },
 ) {
   const authority = input.sink.destinationAuthority;
@@ -718,7 +721,7 @@ export type ToolEffect<Result = unknown> =
        * label of the Session. `unavailable` is the error with no label.
        */
       label: Readonly<{ source: "turn" | "work"; unavailable: string }>;
-      sink: import("@purin-labs/authority/policy/information-flow/index").ToolEffectSink;
+      sink: import("@kiji-kinetics/authority/policy/information-flow/index").ToolEffectSink;
       /** The operation and its arguments, when the person's Allow shows them. */
       action?: EffectAction;
       /** The error of a check that does not pass, from the decision kind. */
@@ -846,7 +849,7 @@ export async function settleToolEffect(
     case "shared_draft": {
       const flowLabel = await turnFlowLabel(context, effect.unavailable);
       const { draft } = effect;
-      let sharedWith: readonly import("@purin-labs/authority/policy/information-flow/index").FlowAudience[] =
+      let sharedWith: readonly import("@kiji-kinetics/authority/policy/information-flow/index").FlowAudience[] =
         [];
       if (draft.shared === "lookup") {
         const everyRoleReads = (

@@ -1,0 +1,287 @@
+import { CostsSheetDoc } from "@kiji-kinetics/costs-sheet-crdt";
+import {
+  encodeCostsSheetServerMessage,
+  parseCostsSheetClientMessage,
+} from "@kiji-kinetics/costs-sheet-crdt/protocol";
+import { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
+import {
+  menuBoardStartStyle,
+  type MenuBoardDesign,
+} from "@kiji-kinetics/menu-board-crdt/board";
+import {
+  encodeMenuBoardServerMessage,
+  parseMenuBoardClientMessage,
+} from "@kiji-kinetics/menu-board-crdt/protocol";
+import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
+import { MenuDraftDoc } from "@kiji-kinetics/menu-draft-crdt";
+import {
+  encodeMenuDraftServerMessage,
+  parseMenuDraftClientMessage,
+} from "@kiji-kinetics/menu-draft-crdt/protocol";
+
+import { isRead, ok, type DemoArea } from "./answers";
+import { ITEMS, MENU_SECTIONS } from "./catalogue";
+import { DAY, HOUR } from "./clock";
+import { documentRoom, ROOM_SESSION, type Room } from "./rooms";
+import { DEMO_PERSON } from "./shop";
+
+/* The menu draft, the boards and the costs sheet: the shared documents. */
+
+const LAYOUT = "canvas_landscape";
+const ORDER_URL = "https://demo.example/";
+
+const BOARDS: readonly Readonly<{
+  boardId: string;
+  title: string;
+  design: MenuBoardDesign;
+  /** The sections of the menu that the board shows. */
+  sections: readonly string[];
+  screens: number;
+  published: boolean;
+}>[] = [
+  {
+    boardId: "board_main",
+    title: "Main menu",
+    design: "catalogue",
+    sections: ["financiers", "drinks"],
+    screens: 2,
+    published: true,
+  },
+  {
+    boardId: "board_evening",
+    title: "Evening menu",
+    design: "night_market",
+    sections: ["pies", "drinks"],
+    screens: 1,
+    published: true,
+  },
+  {
+    boardId: "board_gifts",
+    title: "Gifts",
+    design: "gallery",
+    sections: ["financiers", "hotcake"],
+    screens: 0,
+    published: false,
+  },
+];
+
+function menuDocument(): MenuDraftDoc {
+  const created = MenuDraftDoc.create("Shop menu");
+  if (!created.ok) throw new Error("The demo menu could not be made.");
+  MENU_SECTIONS.forEach((section, order) =>
+    created.value.addSection({ id: section.id, title: section.name, order }),
+  );
+  for (const section of MENU_SECTIONS)
+    ITEMS.filter((item) => item.item.section === section.id).forEach(
+      (item, order) =>
+        created.value.addItem({
+          id: item.menuEntryId,
+          productId: item.productId,
+          displayName: item.title,
+          description: item.item.description,
+          placement: { sectionId: section.id, order },
+        }),
+    );
+  return created.value;
+}
+
+let menu: MenuDraftDoc | null = null;
+function theMenu(): MenuDraftDoc {
+  menu ??= menuDocument();
+  return menu;
+}
+
+const documents = new Map<string, MenuBoardDoc>();
+function boardDocument(boardId: string): MenuBoardDoc | null {
+  const board = BOARDS.find((found) => found.boardId === boardId);
+  if (board === undefined) return null;
+  const known = documents.get(boardId);
+  if (known !== undefined) return known;
+  const created = MenuBoardDoc.create(board.title, LAYOUT);
+  if (!created.ok) return null;
+  const style = menuBoardStartStyle(board.design);
+  if (style !== null) created.value.setStyle(style);
+  const whole = theMenu().read();
+  const shown = {
+    ...whole,
+    sections: whole.sections.filter(({ id }) => board.sections.includes(id)),
+  };
+  for (const element of templateElements(
+    board.title,
+    LAYOUT,
+    shown,
+    board.design,
+  ))
+    created.value.addElement(element);
+  documents.set(boardId, created.value);
+  return created.value;
+}
+
+function participant() {
+  return {
+    sessionId: ROOM_SESSION,
+    userId: DEMO_PERSON.userId,
+    displayName: DEMO_PERSON.displayName,
+    state: "viewing" as const,
+    selection: null,
+    activeAt: Date.now(),
+    pointer: null,
+  };
+}
+
+function menuRoom(): Room {
+  return documentRoom({
+    document: theMenu(),
+    revision: 7,
+    parse: parseMenuDraftClientMessage,
+    encode: encodeMenuDraftServerMessage,
+    presence: () =>
+      encodeMenuDraftServerMessage({
+        kind: "presence_changed",
+        participants: [participant()],
+        agents: [],
+      }),
+  });
+}
+
+function boardRoom(boardId: string): Room | null {
+  const document = boardDocument(boardId);
+  return document === null
+    ? null
+    : documentRoom({
+        document,
+        revision: 4,
+        parse: parseMenuBoardClientMessage,
+        encode: encodeMenuBoardServerMessage,
+        presence: () =>
+          encodeMenuBoardServerMessage({
+            kind: "presence_changed",
+            participants: [participant()],
+            agents: [],
+          }),
+      });
+}
+
+let costs: CostsSheetDoc | null = null;
+function costsRoom(): Room {
+  costs ??= CostsSheetDoc.create();
+  return documentRoom({
+    document: costs,
+    revision: 3,
+    parse: parseCostsSheetClientMessage,
+    encode: (message) =>
+      encodeCostsSheetServerMessage(
+        message.kind === "sync_response"
+          ? { ...message, generation: 1 }
+          : message,
+      ),
+    presence: () =>
+      encodeCostsSheetServerMessage({
+        kind: "presence_changed",
+        participants: [participant()],
+        agents: [],
+      }),
+  });
+}
+
+/** The room behind a socket address of the demo, or none. */
+export function demoRoom(path: string): Room | null {
+  if (path.endsWith("/collaboration/menu-draft/socket")) return menuRoom();
+  if (path.endsWith("/commerce/costs/sheet/socket")) return costsRoom();
+  const board = /\/menu-boards\/([^/]+)\/socket$/u.exec(path)?.[1];
+  return board === undefined ? null : boardRoom(decodeURIComponent(board));
+}
+
+function picture(boardId: string): object | null {
+  const board = boardDocument(boardId)?.read();
+  return board === undefined
+    ? null
+    : {
+        boardId,
+        documentRevision: 4,
+        title: board.title,
+        layout: board.layout,
+        style: board.style,
+        elements: board.elements,
+      };
+}
+
+export const menusArea: DemoArea = ({ path, ...request }) => {
+  if (!isRead({ path, ...request })) return null;
+  const { shop } = request;
+  switch (path) {
+    case "/menu-boards":
+      return ok({
+        boards: BOARDS.map((board) => ({
+          boardId: board.boardId,
+          title: board.title,
+          layout: LAYOUT,
+          documentRevision: 4,
+          release: board.published
+            ? {
+                releaseRevision: 2,
+                documentRevision: 4,
+                publishedAt: Date.now() - 6 * HOUR,
+              }
+            : null,
+          screens: board.screens,
+        })),
+        archivedBoards: [],
+      });
+    case "/menu-boards/facts":
+      return ok({
+        facts: {
+          observedAt: Date.now(),
+          entries: ITEMS.map((item) => ({
+            menuEntryId: item.menuEntryId,
+            price: { amountMinor: item.priceMinor, currency: "JPY" },
+            availability:
+              shop.soldOut.has(item.variantId) ||
+              (item.stocked && shop.counter(item) === 0)
+                ? "unavailable"
+                : "available",
+            image: item.image,
+          })),
+          orderUrl: ORDER_URL,
+        },
+      });
+    case "/menu-boards/screens":
+      return ok({
+        screens: [
+          ["screen_counter", "Counter TV", "board_main"],
+          ["screen_window", "Window TV", "board_main"],
+          ["screen_evening", "Bar screen", "board_evening"],
+        ].map(([screenId, name, boardId]) => ({
+          screenId,
+          name,
+          boardId,
+          pairedAt: Date.now() - 30 * DAY,
+          lastSeenAt: Date.now(),
+          connected: true,
+        })),
+      });
+    case "/collaboration/menu-draft":
+      return ok({ value: { revision: 7, draft: theMenu().read() } });
+    case "/commerce/media":
+      return ok({ mediaBase: null, images: [] });
+    case "/commerce/menu-publication":
+      return ok({
+        products: ITEMS.map((item) => ({
+          productId: item.productId,
+          title: item.title,
+          image: item.image,
+        })),
+        published: { revision: 5, entries: ITEMS.length },
+        hours: null,
+        shopUrl: ORDER_URL,
+        shopName: { name: "demo", prefix: "https://", suffix: ".example" },
+      });
+    default: {
+      const board = /^\/menu-boards\/([^/]+)\/(picture|comments)$/u.exec(path);
+      if (board?.[2] === "comments") return ok({ threads: [] });
+      const shown =
+        board === null ? null : picture(decodeURIComponent(board[1] ?? ""));
+      return shown === null ? null : ok({ picture: shown });
+    }
+  }
+};

@@ -1,45 +1,39 @@
 import React from "react";
-import { formatRelativeTime } from "@purin-labs/ui/page-components";
-import { formatAbsoluteTime } from "@purin-labs/ui/formatting";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import { Button, ConfirmInPlace } from "@purin-labs/ui/index";
-import type { CodexAllowance } from "@purin-labs/control-api";
-import {
-  InferenceIntegrationPanel,
-  codexPanelHeading,
-} from "./inference";
+import { formatRelativeTime } from "@kiji-kinetics/ui/page-components";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
+import type { CodexAllowance } from "@kiji-kinetics/control-api";
 import { emptySettingsCleanup } from "./provider-authorization";
-import type { IntegrationsPageActions } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
-import type { OrganisationCodexConnection, OrganisationInferenceSelection } from "@purin-labs/control-api/portal/settings";
+import type { IntegrationsPageActions } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { OrganisationCodexConnection } from "@kiji-kinetics/control-api/portal/settings";
 
-export function renderCodexConnection(
-  props: Parameters<typeof InferenceIntegrationPanel>[0],
-  draft: OrganisationInferenceSelection["kind"],
-  primary: boolean,
-  copyStatus: string,
-  setCopyStatus: React.Dispatch<React.SetStateAction<string>>,
+type CodexConnectionProps = Readonly<{
+  connection: OrganisationCodexConnection;
+  /** The saved source is ChatGPT, so agents need this account. */
+  inUse: boolean;
+  canConnect: boolean;
+  busy: boolean;
+  actions: IntegrationsPageActions;
+}>;
+
+/** The setup of the ChatGPT account, under its row in the account list. */
+export function CodexConnectionPanel(
+  props: CodexConnectionProps,
 ): React.ReactNode {
-  const inUse = props.selection.kind === "codex_subscription";
   switch (props.connection.kind) {
     case "disconnected":
       return (
-        <div className="integration-setup codex-connection-state">
-          {codexPanelHeading(
-            "ChatGPT",
-            { kind: "neutral", label: "Not connected" },
-            { provider: "codex", label: "ChatGPT" },
-          )}
+        <div className="ai-account-state">
           <p>
-            Sign in with the ChatGPT account that pays for Purin Pantry.
-            {inUse
-              ? " Agents can start after OpenAI confirms the sign-in."
-              : ""}
+            Sign in with the ChatGPT account that pays for Kiji Pantry.
+            {props.inUse ? " Agents cannot work until you sign in." : ""}
           </p>
           {props.canConnect ? (
             <div className="connection-actions">
               <Button
-                variant={primary ? "primary" : "secondary"}
+                variant="primary"
                 onClick={props.actions.connectCodex}
                 disabled={props.busy}
               >
@@ -53,30 +47,13 @@ export function renderCodexConnection(
       );
     case "authorizing":
       return props.connection.attempt.method === "pasted_callback" ? (
-        <ChatGptPastedSignIn
-          attempt={props.connection.attempt}
-          canConnect={props.canConnect}
-          busy={props.busy}
-          actions={props.actions}
-        />
+        <ChatGptPastedSignIn {...props} attempt={props.connection.attempt} />
       ) : (
-        <CodexSignIn
-          attempt={props.connection.attempt}
-          canConnect={props.canConnect}
-          busy={props.busy}
-          actions={props.actions}
-          copyStatus={copyStatus}
-          setCopyStatus={setCopyStatus}
-        />
+        <CodexSignIn {...props} attempt={props.connection.attempt} />
       );
     case "connected":
       return (
-        <div className="integration-setup codex-connection-state">
-          {codexPanelHeading(
-            "ChatGPT",
-            { kind: "success", label: "Connected" },
-            { provider: "codex", label: "ChatGPT" },
-          )}
+        <div className="ai-account-state">
           <dl className="codex-connection-details">
             <div>
               <dt>ChatGPT plan</dt>
@@ -90,9 +67,8 @@ export function renderCodexConnection(
           {renderCodexAllowance(props.connection.allowance)}
           {props.connection.signIn === "codex_device" ? (
             <p className="field-hint">
-              This connection uses the old ChatGPT sign-in, which OpenAI now
-              refuses for Purin Pantry. Select Reconnect to sign in with
-              ChatGPT again.
+              OpenAI no longer accepts the old sign-in of this connection.
+              Select Reconnect to sign in with ChatGPT again.
             </p>
           ) : null}
           {props.canConnect ? (
@@ -106,22 +82,13 @@ export function renderCodexConnection(
       );
     case "action_required":
       return (
-        <div className="integration-setup codex-connection-state">
-          {codexPanelHeading(
-            "ChatGPT",
-            { kind: "warning", label: "Action required" },
-            { provider: "codex", label: "ChatGPT" },
-          )}
-          <p>
-            {draft === "codex_subscription"
-              ? codexActionRequiredMessage(props.connection)
-              : "Repair this ChatGPT connection before you use it again."}
-          </p>
+        <div className="ai-account-state">
+          <p>{codexActionRequiredMessage(props.connection)}</p>
           {renderCodexAllowance(props.connection.allowance)}
           {props.canConnect ? (
             <div className="connection-actions">
               <Button
-                variant={primary ? "primary" : "secondary"}
+                variant="primary"
                 onClick={props.actions.reconnectCodex}
                 disabled={props.busy}
               >
@@ -150,25 +117,19 @@ function CodexSignIn(props: {
   readonly canConnect: boolean;
   readonly busy: boolean;
   readonly actions: IntegrationsPageActions;
-  readonly copyStatus: string;
-  readonly setCopyStatus: React.Dispatch<React.SetStateAction<string>>;
 }): React.ReactNode {
+  const [copyStatus, setCopyStatus] = React.useState("");
   const code = props.attempt.userCode;
-  const copied = props.copyStatus === CODEX_CODE_COPIED;
+  const copied = copyStatus === CODEX_CODE_COPIED;
   const ref = React.useRef<HTMLDivElement>(null);
-  // The sign-in starts below the list of sources; it is the task now.
+  // The sign-in is taller than the button it replaces; it is the task now.
   React.useEffect(revealCodexSignIn.bind(null, ref), []);
   React.useEffect(
-    clearCodexCopyStatus.bind(null, copied, props.setCopyStatus),
+    clearCodexCopyStatus.bind(null, copied, setCopyStatus),
     [copied],
   );
   return (
-    <div ref={ref} className="integration-setup codex-connection-state">
-      {codexPanelHeading(
-        "ChatGPT",
-        { kind: "info", label: "Finish sign-in" },
-        { provider: "codex", label: "ChatGPT" },
-      )}
+    <div ref={ref} className="ai-account-state">
       <ol className="codex-sign-in-steps">
         {code === null ? null : (
           <li>
@@ -179,7 +140,7 @@ function CodexSignIn(props: {
             >
               <code>{code}</code>
               <Button
-                onClick={copyCodexCode.bind(null, code, props.setCopyStatus)}
+                onClick={copyCodexCode.bind(null, code, setCopyStatus)}
               >
                 {copied ? "Copied" : "Copy"}
               </Button>
@@ -191,7 +152,7 @@ function CodexSignIn(props: {
             {code === null ? "Open OpenAI" : "Open OpenAI and enter the code"}
           </span>
           <small>
-            Sign in with the ChatGPT account that pays for Purin Pantry
+            Sign in with the ChatGPT account that pays for Kiji Pantry
             {code === null ? ", then approve the access." : "."}
           </small>
         </li>
@@ -214,7 +175,7 @@ function CodexSignIn(props: {
           onClick={
             code === null
               ? undefined
-              : copyCodexCodeOnOpen.bind(null, code, props.setCopyStatus)
+              : copyCodexCodeOnOpen.bind(null, code, setCopyStatus)
           }
         >
           {code === null ? "Open OpenAI" : "Copy code and open OpenAI"}
@@ -232,6 +193,9 @@ function CodexSignIn(props: {
           </Button>
         ) : null}
       </div>
+      <p className="visually-hidden" aria-live="polite">
+        {copyStatus}
+      </p>
     </div>
   );
 }
@@ -251,20 +215,14 @@ function ChatGptPastedSignIn(props: {
   const ref = React.useRef<HTMLDivElement>(null);
   React.useEffect(revealCodexSignIn.bind(null, ref), []);
   return (
-    <div ref={ref} className="integration-setup codex-connection-state">
-      {codexPanelHeading(
-        "ChatGPT",
-        { kind: "info", label: "Finish sign-in" },
-        { provider: "codex", label: "ChatGPT" },
-      )}
+    <div ref={ref} className="ai-account-state">
       <ol className="codex-sign-in-steps">
         <li>
           <span className="codex-sign-in-step-title">
-            Allow Purin Pantry in ChatGPT
+            Allow Kiji Pantry in ChatGPT
           </span>
           <small>
-            Sign in with the ChatGPT account that pays for Purin Pantry, then
-            allow the access.
+            Use the ChatGPT account that pays for Kiji Pantry.
           </small>
         </li>
         <li>
@@ -272,8 +230,8 @@ function ChatGptPastedSignIn(props: {
             Copy the address of the next page
           </span>
           <small>
-            Your browser then shows a page at 127.0.0.1 that does not load. This
-            is expected. Copy the full address from the address bar.
+            A page at 127.0.0.1 that does not load is expected. Copy its full
+            address from the address bar.
           </small>
         </li>
         <li>
@@ -387,7 +345,7 @@ function formatClockTime(value: number): string {
 }
 
 function renderCodexConnectedActions(
-  props: Parameters<typeof InferenceIntegrationPanel>[0],
+  props: CodexConnectionProps,
 ): React.ReactNode {
   return (
     <div className="connection-actions">
@@ -398,11 +356,12 @@ function renderCodexConnectedActions(
         label="Disconnect"
         question="Disconnect ChatGPT?"
         consequence={
-          props.selection.kind === "codex_subscription"
+          props.inUse
             ? "Agents stop until you sign in again."
             : "You can sign in again later."
         }
         confirmLabel="Disconnect"
+        labelVariant="secondary"
         busy={props.busy}
         onConfirm={props.actions.disconnectCodex}
       />

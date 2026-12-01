@@ -1,6 +1,6 @@
 // The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
-import { COMMERCE_API_SCOPES } from "@purin-labs/commerce-client";
+import { COMMERCE_API_SCOPES } from "@kiji-kinetics/commerce-client";
 import {
   TEST_ACTIVE_ORGANISATION_PLACEMENT_ROW,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
@@ -33,46 +33,46 @@ const integrationAccountMocks = vi.hoisted(() => ({
   listIntegrationAccounts: vi.fn(),
 }));
 
-vi.mock("@purin-labs/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-plane")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
   authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
   resolveUser: controlMocks.resolveUser,
   resolveControlSession: controlMocks.resolveControlSession,
   validateControlCsrf: controlMocks.validateControlCsrf,
 }));
-vi.mock("@purin-labs/actor-runtime/actors/actor-router", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/actor-runtime/actors/actor-router")>()),
+vi.mock("@kiji-kinetics/actor-runtime/actors/actor-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/actor-runtime/actors/actor-router")>()),
   requireActiveOrganisationActorAtPlacement: actorMocks.requireActiveOrganisationActor,
   requireActiveOrganisationActor: actorMocks.requireActiveOrganisationActor,
 }));
-vi.mock("@purin-labs/tenancy/data/control-mutation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/tenancy/data/control-mutation")>()),
+vi.mock("@kiji-kinetics/tenancy/data/control-mutation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-mutation")>()),
   prepareControlMutationReceipt: mutationMocks.prepareControlMutationReceipt,
   readControlMutationReplay: mutationMocks.readControlMutationReplay,
 }));
-vi.mock("@purin-labs/connections/data/commerce-merchant-binding", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/connections/data/commerce-merchant-binding", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/connections/data/commerce-merchant-binding")
+    typeof import("@kiji-kinetics/connections/data/commerce-merchant-binding")
   >()),
   resolveOrganisationCommerceMerchantBinding:
     bindingMocks.resolveOrganisationCommerceMerchantBinding,
 }));
-vi.mock("@purin-labs/connections/data/organisation-commerce-system", async (importOriginal) => ({
+vi.mock("@kiji-kinetics/connections/data/organisation-commerce-system", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@purin-labs/connections/data/organisation-commerce-system")
+    typeof import("@kiji-kinetics/connections/data/organisation-commerce-system")
   >()),
   resolveOrganisationCommerceSystem: commerceSystemMocks.resolveOrganisationCommerceSystem,
   selectOrganisationCommerceSystem: commerceSystemMocks.selectOrganisationCommerceSystem,
 }));
-vi.mock("@purin-labs/connections/data/integration-account", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@purin-labs/connections/data/integration-account")>()),
+vi.mock("@kiji-kinetics/connections/data/integration-account", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@kiji-kinetics/connections/data/integration-account")>()),
   listIntegrationAccounts: integrationAccountMocks.listIntegrationAccounts,
 }));
 
-vi.mock("@purin-labs/agent/control/organisation-runtime", mockOrganisationRuntime);
+vi.mock("@kiji-kinetics/agent/control/organisation-runtime", mockOrganisationRuntime);
 
 async function mockOrganisationRuntime(
-  importOriginal: () => Promise<typeof import("@purin-labs/agent/control/organisation-runtime")>,
+  importOriginal: () => Promise<typeof import("@kiji-kinetics/agent/control/organisation-runtime")>,
 ) {
   return {
     ...(await importOriginal()),
@@ -81,14 +81,14 @@ async function mockOrganisationRuntime(
 }
 
 import { handleControlRequest } from "../src/control-router";
-import { parseIntegrationAccountId, parseOrganisationId } from "@purin-labs/kernel/ids";
+import { parseIntegrationAccountId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
 const ORGANISATION_ID = "organisation_demo_profiles";
 const INTEGRATION_ACCOUNT_ID = "integration_commerce_demo_profiles";
 const MERCHANT_ID = "merchant_pantry_demo_profiles";
 
-describe("Purin Checkout demo profile route", () => {
+describe("Kiji Checkout demo profile route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prepareAuthorizedControlMocks();

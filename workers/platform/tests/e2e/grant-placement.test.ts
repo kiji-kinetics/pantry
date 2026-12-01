@@ -4,17 +4,17 @@ import { expect, it, vi, type TestContext } from "vitest";
 import {
   createVersionedAccessGrant,
   revokeVersionedAccessGrant,
-} from "@purin-labs/authority/access-control/grant-mutations";
-import { readAccessGrant } from "@purin-labs/authority/data/access-grants";
-import { readControlMutationReplay } from "@purin-labs/tenancy/data/control-mutation";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import { parseOrganisationPlacementMoveTarget } from "@purin-labs/tenancy/data/organisation-placement";
+} from "@kiji-kinetics/authority/access-control/grant-mutations";
+import { readAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { readControlMutationReplay } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
   startActorRelocation,
   resumeActorRelocation,
   type ActorRelocationId,
-} from "@purin-labs/actor-runtime/actors/actor-relocation";
+} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import {
   installDiscoveryActorFixture,
   ORGANISATION_ID,

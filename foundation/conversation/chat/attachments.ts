@@ -1,17 +1,17 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { ConversationId } from "@purin-labs/control-api";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { StoredMessageAttachment, UserMessage } from "@purin-labs/contracts";
-import { assertNever, sha256Hex } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import { readJsonRecord } from "@purin-labs/control/worker/http";
-import { MESSAGE_ATTACHMENT_POLICY } from "@purin-labs/control-api";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { StoredMessageAttachment, UserMessage } from "@kiji-kinetics/contracts";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { readJsonRecord } from "@kiji-kinetics/control/worker/http";
+import { MESSAGE_ATTACHMENT_POLICY } from "@kiji-kinetics/control-api";
 import {
   buildStoredMessageAttachment,
   deriveUserMessageViews,
   validateStoredMessageAttachment,
-} from "@purin-labs/agent/messages/message-contract";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/agent/messages/message-contract";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseChatCommand,
   parseConversation,

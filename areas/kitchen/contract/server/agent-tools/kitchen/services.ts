@@ -1,5 +1,5 @@
-import type { WorkflowChange } from "@purin-labs/bakery-workflow/changes";
-import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
+import type { WorkflowChange } from "@kiji-kinetics/bakery-workflow/changes";
+import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import type {
   BakeryFileAction,
   BakeryFloorPlanResetAction,
@@ -16,13 +16,13 @@ import type {
   BakerySurfaceSelectionTarget,
   BakeryWorkcellPreparation,
   BakeryWorkspaceViewAction,
-} from "@purin-labs/bakery-model/bakery-surface";
-import type { PageViewCommand } from "@purin-labs/control-api";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { PageViewCommand } from "@kiji-kinetics/control-api";
 import type {
   BakeStockLevelInput,
   HandBakeDraft,
   RecipeItem,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import type {
   AgentRunSaveVerification,
   AgentScenarioSaveResult,
@@ -34,9 +34,9 @@ import type {
   WorkflowCanvasMoveTool,
   WorkflowCanvasReadTool,
 } from "../../workflow-canvas";
-import type { CatalogExecutionContext } from "@purin-labs/agent-tools/catalog/execute";
-import { defineToolFamily } from "@purin-labs/agent-tools/define-tool";
-import { ToolRequestError } from "@purin-labs/agent-tools/errors";
+import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
+import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type {
   CostsGoogleSheetPullTool,
   CostsGoogleSheetPushTool,
@@ -46,9 +46,9 @@ import type {
   LotCostSaveTool,
   SupplyCostSaveTool,
 } from "../../costs-tools";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
-import type { CommerceToolReads } from "@purin-labs/area-commerce-contract/server/tool-reads";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
+import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
 /**
  * The bake stock level and the hand bake that the agent stages, for the drafts
@@ -57,7 +57,7 @@ import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
 export type {
   BakeStockLevelInput,
   HandBakeDraft,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 
 export type HarnessBakerySurfaceToolRequest =
   | Readonly<{ kind: "file_action"; action: BakeryFileAction }>

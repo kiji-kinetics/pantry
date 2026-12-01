@@ -1,9 +1,23 @@
-import { type PaymentEnvironment } from "@purin-labs/commerce-contracts";
+import type {
+  CommerceKonbiniStoreV1,
+  CommercePaymentMethodV1,
+  PaymentEnvironment,
+} from "@kiji-kinetics/commerce-contracts";
 import {
+  parseCancelCommerceBuyerPaymentV1,
+  parseCommerceBuyerCheckoutPaymentV1,
+  parseCommerceBuyerPaymentCancellationV1,
+  parseCommerceBuyerPaymentRefreshV1,
+  parseRefreshCommerceBuyerPaymentV1,
+  type CancelCommerceBuyerPaymentV1,
+  type CommerceBuyerCheckoutPaymentV1,
+  type CommerceBuyerPaymentCancellationV1,
+  type CommerceBuyerPaymentRefreshV1,
+  type RefreshCommerceBuyerPaymentV1,
   parseCreateCommerceBuyerPaymentSessionV1 as parseCreateCommerceBuyerPaymentSessionV1Record,
   parseReconcileCommerceBuyerPaymentV1 as parseReconcileCommerceBuyerPaymentV1Record,
   parseCommerceBuyerPaymentSessionV1 as parseCommerceBuyerPaymentSessionV1Record,
-} from "@purin-labs/commerce-contracts/records/api-payment-session";
+} from "@kiji-kinetics/commerce-contracts/records/api-payment-session";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 export type CommercePaymentMoneyV1 = Readonly<{
@@ -27,6 +41,11 @@ export type CommercePaymentPublicConfigurationV1 =
       applicationId: string;
       locationId: string;
       environment: PaymentEnvironment;
+    }>
+  | Readonly<{
+      provider: "komoju_online";
+      publishableKey: string;
+      sessionId: string;
     }>;
 
 export type CommercePaymentPublicSessionV1 =
@@ -42,6 +61,28 @@ export type CommercePaymentPublicSessionV1 =
       redirectUrl: string;
       returnUrl: string;
       expiresAt: string;
+    }>
+  | Readonly<{
+      kind: "voucher";
+      providerSessionReference: string;
+      payBy: string;
+      instructionsUrl: string | null;
+      codes: Readonly<{
+        stores: CommerceKonbiniStoreV1[];
+        paymentCode: string | null;
+        confirmationCode: string | null;
+      }>[];
+    }>
+  | Readonly<{
+      kind: "bank_details";
+      providerSessionReference: string;
+      payBy: string | null;
+      instructionsUrl: string | null;
+      bankName: string;
+      branchName: string;
+      accountType: string;
+      accountNumber: string;
+      accountHolder: string;
     }>;
 
 export type CommercePaymentSessionResultV1 =
@@ -128,12 +169,24 @@ export type CommercePaymentRefundResultV1 =
       reconcileAfter: string;
     }>;
 
+export type CommerceBuyerPayerV1 = Readonly<{
+  familyName?: string;
+  givenName?: string;
+  familyNameKana?: string;
+  givenNameKana?: string;
+  email?: string;
+  phone?: string;
+  konbiniStore?: CommerceKonbiniStoreV1;
+}>;
+
 export type CreateCommerceBuyerPaymentSessionV1 = Readonly<{
   schemaVersion: "commerce.create-buyer-payment-session.v1";
   idempotencyKey: string;
   checkoutRevision: number;
   quoteDigest: string;
   returnUrl: string;
+  method?: CommercePaymentMethodV1;
+  payer?: CommerceBuyerPayerV1;
 }>;
 
 export type ReconcileCommerceBuyerPaymentV1 = Readonly<{
@@ -170,6 +223,49 @@ export function parseReconcileBuyerPaymentCommand(
   raw: unknown,
 ): ReconcileCommerceBuyerPaymentV1 {
   return decodeRecord(parseReconcileCommerceBuyerPaymentV1Record, raw);
+}
+
+// A change of method (Plan 98): the buyer ends a payment that waits.
+export type {
+  CancelCommerceBuyerPaymentV1,
+  CommerceBuyerPaymentCancellationV1,
+};
+
+export function parseCancelBuyerPaymentCommand(
+  raw: unknown,
+): CancelCommerceBuyerPaymentV1 {
+  return decodeRecord(parseCancelCommerceBuyerPaymentV1, raw);
+}
+
+export function parseBuyerPaymentCancellation(
+  raw: unknown,
+): CommerceBuyerPaymentCancellationV1 {
+  return decodeRecord(parseCommerceBuyerPaymentCancellationV1, raw);
+}
+
+export type {
+  CommerceBuyerCheckoutPaymentV1,
+  CommerceBuyerPaymentRefreshV1,
+  RefreshCommerceBuyerPaymentV1,
+};
+
+/** Where the payment of a buyer's checkout stands, for the payment frame. */
+export function parseBuyerCheckoutPayment(
+  raw: unknown,
+): CommerceBuyerCheckoutPaymentV1 {
+  return decodeRecord(parseCommerceBuyerCheckoutPaymentV1, raw);
+}
+
+export function parseRefreshBuyerPaymentCommand(
+  raw: unknown,
+): RefreshCommerceBuyerPaymentV1 {
+  return decodeRecord(parseRefreshCommerceBuyerPaymentV1, raw);
+}
+
+export function parseBuyerPaymentRefresh(
+  raw: unknown,
+): CommerceBuyerPaymentRefreshV1 {
+  return decodeRecord(parseCommerceBuyerPaymentRefreshV1, raw);
 }
 
 export function parseBuyerPaymentSession(

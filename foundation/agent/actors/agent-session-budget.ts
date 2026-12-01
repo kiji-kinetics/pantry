@@ -1,4 +1,4 @@
-import type { HarnessTurnLease } from "@purin-labs/contracts";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import type {
   RunBudgetIndeterminateReason,
   RunBudgetReservation,
@@ -10,17 +10,17 @@ import type {
   SessionBudgetExhaustion,
   SessionBudgetUsage,
   Sha256Digest,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
   isNonNegativeInteger,
   isRecord,
   sha256Hex,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 const NONE_RESERVATION: RunBudgetReservationState = { kind: "none" };
 const ZERO_USAGE: SessionBudgetUsage = {

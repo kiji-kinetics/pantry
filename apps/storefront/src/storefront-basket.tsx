@@ -13,8 +13,8 @@ import {
   type CommerceBuyerShippingCheckoutLineV1,
   type CommerceBuyerShippingServiceV1,
   CURRENCY_MINOR_UNITS,
-} from "@purin-labs/commerce-client";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { assertNever } from "@kiji-kinetics/std";
 import { patisserieProduct, type PatisserieProductId } from "./patisserie.tsx";
 import type { CafeLanguage } from "./checkout-errors.ts";
 import type {
@@ -1075,7 +1075,7 @@ export function cafeProductPreparation(
 export function cafeMenuItemCount(copy: CafeInterfaceCopy, count: number): string {
   return copy.htmlLanguage === "ja"
     ? `${count}商品`
-    : `${count} menu ${count === 1 ? "item" : "items"}`;
+    : `${count} ${count === 1 ? "item" : "items"}`;
 }
 
 export function cafeCategoryItemCount(

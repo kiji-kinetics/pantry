@@ -13,7 +13,7 @@ import {
   openRouterToolCall,
   slackSimulator,
 } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 declare module "vitest" {
   interface TaskMeta {

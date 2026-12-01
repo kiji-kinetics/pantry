@@ -2,21 +2,21 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
-import { parsePhysicsRecording } from "@purin-labs/bakery-model/bakery-physics";
+import { parsePhysicsRecording } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { PhysicsModel } from "./spatial/physics-model.ts";
-import { compileWorkcellInput } from "@purin-labs/production-simulation/recipes/bakery/workcell-input";
+import { compileWorkcellInput } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
 import {
   reserveWorkcell,
   settleWorkcell,
   workcellAt,
-} from "@purin-labs/production-simulation/recipes/bakery/workcell-attempt";
-import { workcellView } from "@purin-labs/production-simulation/simulator/workcell-view";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-attempt";
+import { workcellView } from "@kiji-kinetics/production-simulation/simulator/workcell-view";
 import {
   initialPlaybackSession,
   loadWorkcellReplay,
   recordingReplayView,
   seekActivePlayback,
-} from "@purin-labs/production-simulation/simulator/playback-state";
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
 
 const raw = JSON.parse(
   readFileSync(

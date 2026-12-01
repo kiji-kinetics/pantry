@@ -1,8 +1,12 @@
-import type { ProviderFileRevision } from "@purin-labs/contracts";
+import type { ProviderFileRevision } from "@kiji-kinetics/contracts";
 
-import type { Result } from "@purin-labs/kernel/result";
-import type { Variant } from "@purin-labs/type-utils";
-import { isNonBlankString, isPositiveInteger, isRecord } from "@purin-labs/std";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import {
+  isNonBlankString,
+  isPositiveInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 
 const GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";

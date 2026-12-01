@@ -1,9 +1,9 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   ApplianceAction,
   ApplianceBatch,
   ApplianceResult,
-} from "@purin-labs/bakery-model/bakery-appliance-protocol";
+} from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 
 export type PastryBenchDeformationTelemetry = Readonly<{
   taskMode: "press-dough-block" | "sheet-shortcrust" | "drape-puff-lid";

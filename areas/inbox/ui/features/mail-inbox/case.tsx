@@ -1,6 +1,6 @@
 import React from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import type { MailInboxThreadMessage } from "@purin-labs/control-api";
+import type { MailInboxThreadMessage } from "@kiji-kinetics/control-api";
 import {
   ChevronDown,
   ChevronUp,
@@ -10,13 +10,13 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
+import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
 import {
   OverflowToolbar,
   type ToolbarItem,
   type ToolbarMenuEntry,
-} from "@purin-labs/ui/overflow-toolbar";
-import "@purin-labs/ui/action-menu.css";
+} from "@kiji-kinetics/ui/overflow-toolbar";
+import "@kiji-kinetics/ui/action-menu.css";
 import { MailConversation, type MailDraftDecision } from "./conversation";
 import { conversationSender } from "./thread";
 

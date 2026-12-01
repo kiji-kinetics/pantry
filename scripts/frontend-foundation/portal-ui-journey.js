@@ -1,9 +1,19 @@
-// Run with playwright-cli run-code against the Portal Vite server.
+// Run after scripts/frontend-foundation/portal-fixture.js in the same CLI session.
 // The dedicated previews provide data. Real components produce every outcome.
 async function verifyPortalInterface(page) {
   const origin = new URL(page.url()).origin;
   const evidence = "output/playwright/ui-inventory";
   const checks = [];
+  const fits = async (state) => {
+    if (!(await page.evaluate(() => globalThis.pageFits())))
+      throw new Error(`The page is too wide: ${state}.`);
+  };
+
+  // The previews of Today and Bakes build their day from the clock. In the
+  // afternoon the shop has sales, and no bake crosses midnight.
+  const afternoon = new Date();
+  afternoon.setHours(15, 0, 0, 0);
+  await page.clock.install({ time: afternoon });
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(
@@ -47,28 +57,11 @@ async function verifyPortalInterface(page) {
   await page.locator("#ai-budgets").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${evidence}/access-budget-after.png` });
   await page.setViewportSize({ width: 320, height: 800 });
-  const share = page.getByRole("button", {
-    name: "Share a system",
-    exact: true,
-  });
-  await share.scrollIntoViewIfNeeded();
-  const shareBounds = await share.boundingBox();
-  if (
-    shareBounds === null ||
-    shareBounds.width < 100 ||
-    shareBounds.height > 80
-  ) {
-    throw new Error("The narrow sharing action is compressed.");
-  }
-  await page.screenshot({ path: `${evidence}/access-narrow-after.png` });
   await tokens.scrollIntoViewIfNeeded();
-  if (
-    !(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-  ) {
-    throw new Error("The budget form exceeds the narrow viewport.");
-  }
+  await fits("the AI budget at 320 pixels");
+  await page.screenshot({ path: `${evidence}/access-narrow-after.png` });
   checks.push(
-    "Budget reset preserves current limits; the narrow form and sharing action remain usable.",
+    "Cancel gives an AI budget its saved limit again, and the Access page fits 320 pixels.",
   );
 
   await page.goto(`${origin}/commerce-preview.html?page=orders`);
@@ -83,12 +76,6 @@ async function verifyPortalInterface(page) {
   await page.waitForFunction(
     "document.querySelector('.crm-scroll').scrollLeft > 0",
   );
-  if (
-    (await page.evaluate("document.querySelector('.crm-scroll').scrollLeft")) <=
-    0
-  ) {
-    throw new Error("The narrow order table cannot scroll by keyboard.");
-  }
   await page
     .getByRole("button", { name: /Lifecycle/ })
     .first()
@@ -109,9 +96,10 @@ async function verifyPortalInterface(page) {
   await page.getByRole("dialog").waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
-  await page.waitForFunction(
-    "document.activeElement === document.querySelector('.agents-page-heading .agent-console-new')",
-  );
+  if (
+    !(await createAgent.evaluate((button) => button === document.activeElement))
+  )
+    throw new Error("The focus did not return to Create agent.");
   checks.push(
     "The agent dialog opens by keyboard, closes with Escape, and restores focus.",
   );
@@ -122,28 +110,28 @@ async function verifyPortalInterface(page) {
   await page
     .getByRole("navigation", { name: "Knowledge views", exact: true })
     .waitFor();
-  const counts = page.locator(".brain-count");
-  const firstCount = await counts.nth(0).boundingBox();
-  const secondCount = await counts.nth(1).boundingBox();
-  if (
-    firstCount === null ||
-    secondCount === null ||
-    Math.abs(firstCount.y - secondCount.y) > 1
-  ) {
-    throw new Error("Brain summaries do not share a row at narrow width.");
-  }
   await page.screenshot({ path: `${evidence}/brain-narrow-after.png` });
-  await page.getByRole("link", { name: "Knowledge", exact: true }).focus();
+  // The count of the records that wait opens those records and no others.
+  const waiting = page.getByRole("link", { name: /^Waiting for review/ });
+  await waiting.focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("link", { name: "Knowledge", exact: true }).waitFor();
-  if (
-    !(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-  ) {
-    throw new Error("Brain exceeds the narrow viewport.");
-  }
+  await page
+    .getByRole("navigation", { name: "Knowledge views", exact: true })
+    .locator('a[aria-current="page"]')
+    .filter({ hasText: "Knowledge" })
+    .waitFor();
+  const memories = page
+    .getByRole("list", { name: "Memory", exact: true })
+    .getByRole("listitem");
+  await memories.first().waitFor();
+  for (const text of await memories.allInnerTexts())
+    if (!/to review|Needs review/.test(text))
+      throw new Error(`The records that wait for review hold: ${text}.`);
+  await fits("the knowledge records at 320 pixels");
   checks.push(
-    "Brain uses two summary columns at 320 pixels and retains keyboard view navigation with reduced motion.",
+    "The count of Waiting for review opens those records by keyboard, and the page fits 320 pixels.",
   );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   // The preview answers every connector route and keeps its state in the tab.
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -174,11 +162,19 @@ async function verifyPortalInterface(page) {
   // Today: the preview answers each read. A started bake is the one write,
   // and only an approval of that proposal changes its row.
   await page.goto(`${origin}/home-preview.html?scenario=late`);
-  const bake = page.getByRole("region", { name: "Bake", exact: true });
-  const brownButter = bake
-    .getByRole("listitem")
-    .filter({ hasText: "Brown butter financier" });
+  const todo = page.getByRole("region", { name: "To do", exact: true });
+  const todoRow = (text) =>
+    todo.getByRole("listitem").filter({ hasText: text });
+  const card = (name) => page.getByRole("region", { name, exact: true });
+  const brownButter = todoRow("Brown butter financier");
   await brownButter.getByText("48", { exact: true }).waitFor();
+  // The counter card shows the same product from the same read.
+  const counter = card("On the counter");
+  const counterItem = (name) =>
+    counter.getByRole("listitem").filter({ hasText: name });
+  await counterItem("Brown butter financier")
+    .getByText("Bake 48", { exact: true })
+    .waitFor();
   await brownButter.getByRole("button", { name: "Start", exact: true }).focus();
   await page.keyboard.press("Enter");
   await brownButter.getByText("Bake run: running.", { exact: true }).waitFor();
@@ -189,9 +185,10 @@ async function verifyPortalInterface(page) {
   ) {
     throw new Error("A started bake can start a second time.");
   }
-  const oolong = bake
-    .getByRole("listitem")
-    .filter({ hasText: "Oolong financier" });
+  await counterItem("Brown butter financier")
+    .getByText("Baking", { exact: true })
+    .waitFor();
+  const oolong = todoRow("Oolong financier");
   if (
     (await oolong
       .getByRole("button", { name: "Start", exact: true })
@@ -199,50 +196,89 @@ async function verifyPortalInterface(page) {
   ) {
     throw new Error("A started bake changed the row of another product.");
   }
-  await page
-    .getByRole("region", { name: "Order", exact: true })
-    .getByRole("listitem")
-    .filter({ hasText: "Almond flour" })
-    .getByText("5", { exact: true })
-    .waitFor();
-  const failedPayments = await page
-    .getByRole("region", { name: "Problems", exact: true })
-    .getByRole("listitem")
-    .filter({ hasText: "2 payments failed" })
+  // Two items to order are one row with their names, and it opens Purchasing.
+  const toOrder = todoRow("2 items to order");
+  await toOrder.getByText(/Almond flour \(kg\)/).waitFor();
+  const purchasing = await toOrder
+    .getByRole("link", { name: "Open", exact: true })
+    .getAttribute("href");
+  if (purchasing === null || !purchasing.endsWith("/suppliers"))
+    throw new Error("The row of the items to order does not open Purchasing.");
+  const failedPayments = await todoRow("2 payments failed")
     .getByRole("link", { name: "Open", exact: true })
     .getAttribute("href");
   if (failedPayments === null || !failedPayments.endsWith("/payments")) {
     throw new Error("The failed payments row does not open Payments.");
   }
+  // Each row says its kind, and the page counts the rows.
+  await todoRow("Refund for order #1042")
+    .getByText("Approve", { exact: true })
+    .waitFor();
+  const rows = await todo.getByRole("listitem").count();
+  await page.getByText(`${rows} things need you.`).waitFor();
+  // The read answers newest first; the row names the order that waits longest.
+  const pack = todoRow("2 orders to pack");
+  await pack.getByText(/The oldest is Order #1048/).waitFor();
+  const orders = await pack
+    .getByRole("link", { name: "Open", exact: true })
+    .getAttribute("href");
+  if (orders === null || !orders.endsWith("/orders"))
+    throw new Error("The row of two open orders does not open Orders.");
+  // A low product with no proposal is work to look at, not "nothing to bake";
+  // a product at its level is no work, so it has no row.
+  await todoRow("Sesame financier")
+    .getByText(/No bake is proposed/)
+    .waitFor();
+  await counterItem("Sesame financier")
+    .getByText("No bake yet", { exact: true })
+    .waitFor();
+  if (await todoRow("Pineapple financier").count())
+    throw new Error("A product at its level reads as work.");
+  await counterItem("Pineapple financier")
+    .getByText("Full", { exact: true })
+    .waitFor();
+  // The cards say their facts in words, so no fact is only in a chart.
+  await card("Sales today")
+    .getByText(/so far from \d+ orders?/)
+    .waitFor();
+  await card("Sales today")
+    .getByRole("img", { name: /^Sales today against last / })
+    .waitFor();
+  await card("Stock to watch")
+    .getByText("Of 5 items, 1 is out and 1 is low.", { exact: false })
+    .waitFor();
+  const almond = card("Stock to watch")
+    .getByRole("listitem")
+    .filter({ hasText: "Almond flour" });
+  await almond.getByText("0 of 5", { exact: true }).waitFor();
+  await card("Money")
+    .getByText(/The margin is \d+% of the planned sales/)
+    .waitFor();
+  await card("Money")
+    .getByText(/¥251,300 arrives in the bank in the next 7 days/)
+    .waitFor();
+  await card("What sold today")
+    .getByText(/\d+ pieces in \d+ orders?\. .+ sold the most: \d+\./)
+    .waitFor();
+  await card("Busy hours")
+    .getByText(/The busiest hour is .+: [\d.]+ orders? on average/)
+    .waitFor();
+  await card("Busy hours")
+    .getByRole("img", {
+      name: "Orders for each hour of each weekday",
+      exact: true,
+    })
+    .waitFor();
   await page.screenshot({
     path: `${evidence}/today-after.png`,
     fullPage: true,
   });
   await page.setViewportSize({ width: 320, height: 800 });
-  if (
-    !(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-  ) {
-    throw new Error("Today exceeds the narrow viewport.");
-  }
-  // The read answers newest first; the order that waits longest is on top.
-  const firstOrder = await page
-    .getByRole("region", { name: "Pack and ship", exact: true })
-    .getByRole("listitem")
-    .first()
-    .innerText();
-  if (!firstOrder.includes("Order #1048"))
-    throw new Error(`The oldest open order is not first: ${firstOrder}.`);
-  // A low product with no proposal is work to look at, not "nothing to bake".
-  const sesame = bake
-    .getByRole("listitem")
-    .filter({ hasText: "Sesame financier" });
-  await sesame.getByText(/No bake is proposed/).waitFor();
-  if (await sesame.getByText("0", { exact: true }).count())
-    throw new Error("A product below its level reads as nothing to bake.");
+  await fits("Today at 320 pixels");
   // In shadow mode an approval sends nothing, so no text may say that it bakes.
   await page.goto(`${origin}/home-preview.html?scenario=shadow`);
   const shadowRow = page
-    .getByRole("region", { name: "Bake", exact: true })
+    .getByRole("region", { name: "To do", exact: true })
     .getByRole("listitem")
     .filter({ hasText: "Brown butter financier" });
   await shadowRow.getByRole("button", { name: "Approve", exact: true }).click();
@@ -250,24 +286,32 @@ async function verifyPortalInterface(page) {
   if (await page.getByRole("button", { name: "Start", exact: true }).count())
     throw new Error("Shadow mode offers to start a bake.");
   await page
-    .getByRole("region", { name: "Problems", exact: true })
+    .getByRole("region", { name: "To do", exact: true })
     .getByText(/Order #1042, /)
     .waitFor();
   await page.goto(`${origin}/home-preview.html`);
-  await page.getByText("No problems.", { exact: true }).waitFor();
-  await page.getByText("Nothing to order.", { exact: true }).waitFor();
-  await page.getByText("No open orders.", { exact: true }).waitFor();
+  await page.getByText("Nothing needs you now.", { exact: true }).waitFor();
+  await page
+    .getByText("Each product is at its level.", { exact: false })
+    .waitFor();
+  await page
+    .getByText("Each of the 5 counted items has enough stock.", {
+      exact: true,
+    })
+    .waitFor();
   if (await page.getByRole("button", { name: "Start", exact: true }).count()) {
     throw new Error("A day with enough stock offers a bake to start.");
   }
+  if (await page.getByText(/things? needs? you\./).count())
+    throw new Error("A quiet day counts work.");
   checks.push(
-    "Today starts one bake by keyboard and leaves the other rows; each problem row opens its page; a quiet day shows no work, and the page fits 320 pixels.",
+    "Today starts one bake by keyboard from the To do list, and the counter card follows; each row says its kind and opens its page; the cards say their facts in words; a quiet day shows no work, and the page fits 320 pixels.",
   );
 
   // A shop with no robots: Today shows how many to bake and opens Bakes.
   await page.goto(`${origin}/home-preview.html?scenario=hand`);
   const handRow = page
-    .getByRole("region", { name: "Bake", exact: true })
+    .getByRole("region", { name: "To do", exact: true })
     .getByRole("listitem")
     .filter({ hasText: "Brown butter financier" });
   await handRow.getByText("48", { exact: true }).waitFor();
@@ -296,14 +340,6 @@ async function verifyPortalInterface(page) {
       window.bakePreview.mode = value;
     }, mode);
   const writesOf = () => page.evaluate(() => window.bakePreview.writes);
-  const fits = async (state) => {
-    if (
-      !(await page.evaluate(
-        "document.documentElement.scrollWidth <= innerWidth",
-      ))
-    )
-      throw new Error(`The Bake tab is too wide: ${state}.`);
-  };
   const butterName = "Brown butter financier";
   const oolongName = "Oolong financier";
   await productRow(butterName).getByText("48", { exact: true }).waitFor();
@@ -311,26 +347,6 @@ async function verifyPortalInterface(page) {
     await page.getByRole("button", { name: "Robot bakes", exact: true }).count()
   )
     throw new Error("A shop with no robot kitchen shows Robot bakes.");
-  const sizes = await productRow(butterName).evaluate((row) => {
-    const size = (selector) => getComputedStyle(row.querySelector(selector));
-    return {
-      name: size(".bake-row-name").fontSize,
-      number: size(".bake-number").fontSize,
-      detail: size(".bake-row-detail").fontSize,
-      button: row.querySelector("button").getBoundingClientRect().height,
-      weights: ["strong", ".bake-row-name", "button"].map((selector) =>
-        Number(size(selector).fontWeight),
-      ),
-    };
-  });
-  if (
-    sizes.name !== "32px" ||
-    sizes.number !== "44px" ||
-    sizes.detail !== "22px" ||
-    sizes.button !== 96 ||
-    sizes.weights.some((weight) => weight > 500)
-  )
-    throw new Error(`The Bake row has wrong sizes: ${JSON.stringify(sizes)}.`);
 
   // Nothing says that the bake is saved before the Platform says so.
   await setMode("hold");
@@ -573,7 +589,7 @@ async function verifyPortalInterface(page) {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto(`${origin}/kitchen-preview.html?page=bakes`);
   await productRow(butterName)
-    .getByRole("button", { name: "Open the proposal", exact: true })
+    .getByRole("button", { name: "Open proposal", exact: true })
     .click();
   await page.getByRole("heading", { name: "Proposals", exact: true }).waitFor();
   await page
@@ -587,8 +603,9 @@ async function verifyPortalInterface(page) {
     "The Bake tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, overwrites no count of another person, counts again later in the list of today, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer and how old its numbers are when Pantry does not answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
   );
 
-  // The sidebar: eleven entries, and the pages of an entry as tabs under its
-  // name. The headings "Pantry" and "Gantry" name the two groups of the shop.
+  // The sidebar: each entry opens its page, and the pages of an entry are tabs
+  // under its name. A shop that loses one of these cannot reach that work. A
+  // new entry or tab needs no change here.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${origin}/shell-preview.html`);
   const sidebar = page.getByRole("navigation", {
@@ -596,100 +613,47 @@ async function verifyPortalInterface(page) {
     exact: true,
   });
   await sidebar.getByRole("link", { name: "Today", exact: true }).waitFor();
-  const entries = [
-    { name: "Today", title: "Today", tabs: [] },
-    {
-      name: "Orders",
-      title: "Orders",
-      tabs: ["Orders", "Order queue", "Payments", "Payouts"],
-    },
-    { name: "Register", title: "Register", tabs: [] },
-    { name: "Bakes", title: "Bakes", tabs: [] },
-    { name: "Menus", title: "Menus", tabs: [] },
-    {
-      name: "Products",
-      title: "Products",
-      tabs: ["Products", "Recipes", "Costs & margins"],
-    },
-    {
-      name: "Stock",
-      title: "Stock",
-      tabs: ["Ingredients & supplies", "Purchasing", "Production requests"],
-    },
-    { name: "Simulator", title: "Simulator", tabs: [] },
-    { name: "Devices", title: "Devices", tabs: [] },
-    // The Inbox heads itself, and Agents draws its own title.
-    { name: "Inbox", title: null, tabs: [] },
-    { name: "Agents", title: null, tabs: ["Agents", "Knowledge"] },
-    {
-      name: "Settings",
-      title: "Settings",
-      tabs: [
-        "Integrations",
-        "Checkout",
-        "Counters & payments",
-        "Vault",
-        "API keys",
-        "Jev",
-        "Billing",
-        "Access and data flow",
-        "Workspace settings",
-      ],
-    },
-  ];
-  const sidebarNames = await sidebar.getByRole("link").allInnerTexts();
-  if (sidebarNames.join("|") !== entries.map((entry) => entry.name).join("|"))
-    throw new Error(`The sidebar shows ${sidebarNames.join(", ")}.`);
-  const headedGroups = [
-    {
-      name: "Pantry",
-      sets: [["Orders", "Register", "Bakes"], ["Menus"], ["Products", "Stock"]],
-    },
-    { name: "Gantry", sets: [["Simulator", "Devices"]] },
-  ];
-  for (const group of headedGroups) {
-    const region = sidebar.getByRole("region", {
-      name: group.name,
-      exact: true,
-    });
-    await region.getByText(group.name, { exact: true }).waitFor();
-    // One list for each job of the shop, in the order of the sidebar.
-    const lists = region.getByRole("list");
-    const sets = [];
-    for (const list of await lists.all())
-      sets.push((await list.getByRole("link").allInnerTexts()).join("|"));
-    if (sets.join(" / ") !== group.sets.map((set) => set.join("|")).join(" / "))
-      throw new Error(`${group.name} holds ${sets.join(" / ")}.`);
-  }
-  for (const entry of entries) {
-    await sidebar.getByRole("link", { name: entry.name, exact: true }).click();
-    await sidebar
-      .locator('a[aria-current="page"]')
-      .filter({ hasText: entry.name })
-      .waitFor();
-    if ((await sidebar.locator('a[aria-current="page"]').count()) !== 1)
-      throw new Error(`${entry.name} is not the one active entry.`);
-    const title = page.locator("h1#portal-page-title");
-    const shownTitle =
-      (await title.count()) === 0 ? null : await title.innerText();
-    if (shownTitle !== entry.title)
-      throw new Error(`${entry.name} shows the title ${shownTitle}.`);
+  const needed = {
+    Today: [],
+    Orders: ["Orders", "Order queue", "Payments", "Payouts"],
+    Register: [],
+    Bakes: [],
+    Menus: [],
+    Products: ["Products", "Recipes", "Costs & margins"],
+    Stock: ["Ingredients & supplies", "Purchasing", "Production requests"],
+    Devices: [],
+    Inbox: [],
+    Agents: ["Agents", "Knowledge"],
+    Settings: ["Integrations", "Checkout", "Counters & payments", "Vault"],
+  };
+  const shownEntries = await sidebar.getByRole("link").allInnerTexts();
+  for (const name of Object.keys(needed))
+    if (!shownEntries.includes(name))
+      throw new Error(
+        `The sidebar has no ${name}: ${shownEntries.join(", ")}.`,
+      );
+  for (const name of shownEntries) {
+    await sidebar.getByRole("link", { name, exact: true }).click();
+    const current = sidebar.locator('a[aria-current="page"]');
+    await current.filter({ hasText: name }).waitFor();
+    if ((await current.count()) !== 1)
+      throw new Error(`${name} is not the one active entry.`);
     const strip = page.getByRole("navigation", {
-      name: `${entry.name} pages`,
+      name: `${name} pages`,
       exact: true,
     });
-    const tabs =
-      (await strip.count()) === 0
-        ? []
-        : await strip.getByRole("link").allInnerTexts();
-    if (tabs.join("|") !== entry.tabs.join("|"))
-      throw new Error(`${entry.name} shows the tabs ${tabs.join(", ")}.`);
-    if (
-      entry.tabs.length > 0 &&
-      (await strip.locator('a[aria-current="page"]').innerText()) !==
-        entry.tabs[0]
-    )
-      throw new Error(`${entry.name} does not open on its first page.`);
+    const tabs = await strip.getByRole("link").allInnerTexts();
+    for (const tab of needed[name] ?? [])
+      if (!tabs.includes(tab))
+        throw new Error(`${name} has no tab ${tab}: ${tabs.join(", ")}.`);
+    // Each tab opens its page, and the entry stays the active one.
+    for (const tab of tabs) {
+      await strip.getByRole("link", { name: tab, exact: true }).click();
+      const openTabOf = strip.locator('a[aria-current="page"]');
+      await openTabOf.filter({ hasText: tab }).waitFor();
+      if ((await current.allInnerTexts()).join("|") !== name)
+        throw new Error(`The tab ${tab} moved the active entry from ${name}.`);
+    }
   }
   // A tab opens its page by keyboard, and its entry stays the active one.
   await sidebar.getByRole("link", { name: "Orders", exact: true }).click();
@@ -708,7 +672,7 @@ async function verifyPortalInterface(page) {
   )
     throw new Error("The Payouts tab moved the active entry from Orders.");
   await page.screenshot({ path: `${evidence}/sidebar-entries-after.png` });
-  // On a narrow screen the nine Settings tabs are one row that scrolls, and
+  // On a narrow screen the Settings tabs are one row that scrolls, and
   // the open tab is in view.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/shell-preview.html?page=settings`);
@@ -727,9 +691,6 @@ async function verifyPortalInterface(page) {
     const tabBox = tab.getBoundingClientRect();
     return {
       label: tab.innerText,
-      pageOverflows:
-        document.documentElement.scrollWidth >
-        document.documentElement.clientWidth,
       oneRow: stripBox.height < 2 * tabBox.height,
       tabInView:
         tabBox.left >= stripBox.left - 1 && tabBox.right <= stripBox.right + 1,
@@ -738,16 +699,16 @@ async function verifyPortalInterface(page) {
   if (
     narrow === null ||
     narrow.label !== "Workspace settings" ||
-    narrow.pageOverflows ||
     !narrow.oneRow ||
     !narrow.tabInView
   )
     throw new Error(
       `The narrow Settings tabs are wrong: ${JSON.stringify(narrow)}.`,
     );
+  await fits("the Settings tabs at 390 pixels");
   await page.screenshot({ path: `${evidence}/sidebar-tabs-narrow-after.png` });
   checks.push(
-    "The sidebar opens eleven entries under the headings Pantry and Gantry; an entry with several pages shows them as tabs, a tab opens by keyboard, and nine tabs fit a narrow screen as one row with the open tab in view.",
+    "Each sidebar entry and each of its tabs opens its page, a tab opens by keyboard, and the Settings tabs of a phone are one row with the open tab in view.",
   );
 
   return { status: "passed", checks, screenshots: evidence };

@@ -1,9 +1,9 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
-import { Button } from "@purin-labs/ui/index";
-import { MutationLedger } from "@purin-labs/control/portal/mutation-state";
-import { ArchiveConfirm } from "@purin-labs/area-integrations-contract/ui/features/integrations/archive-confirm";
-import type { Variant } from "@purin-labs/type-utils";
+import { Button } from "@kiji-kinetics/ui/index";
+import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
+import { ArchiveConfirm } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/archive-confirm";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   formatControlRole,
   isInvitationMutation,
@@ -16,13 +16,13 @@ import {
 import type {
   OrganisationInvitation,
   OrganisationMember,
-} from "@purin-labs/control-api/portal/settings";
+} from "@kiji-kinetics/control-api/portal/settings";
 import type {
   SettingsMouseHandler,
   SettingsMutationFeedback,
   SettingsSelectHandler,
   WorkspaceSettingsPageProps,
-} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 const INVITE_ROLES = [
   { value: "admin", label: "Admin" },

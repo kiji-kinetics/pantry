@@ -1,12 +1,12 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { CaseId, OrganisationId } from "@purin-labs/kernel/ids";
-import { definePort } from "@purin-labs/kernel/port";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { CaseId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { EmailOperationalDirectoryError } from "./connection-parts";
 import type { EmailReviewProjection } from "./email-review";
-import type { Conversation } from "@purin-labs/conversation/chat/conversation";
-import type { ConversationScope } from "@purin-labs/conversation/chat/store";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { Conversation } from "@kiji-kinetics/conversation/chat/conversation";
+import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 export type GmailPilotBudget = {
   readonly environment: string;

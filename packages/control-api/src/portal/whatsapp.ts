@@ -1,4 +1,4 @@
-import { isNonEmptyString, isRecord, positiveIntegerOrNull } from "@purin-labs/std";
+import { isNonEmptyString, isRecord, positiveIntegerOrNull } from "@kiji-kinetics/std";
 import type {
   WhatsAppAgentMode,
   WhatsAppCasePanelEntry,

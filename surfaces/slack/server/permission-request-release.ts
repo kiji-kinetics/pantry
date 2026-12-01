@@ -1,14 +1,14 @@
-import { resolveActiveConnectorActorAtPlacement } from "@purin-labs/actor-runtime/actors/actor-router";
+import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { SlackConnectorActor } from "./actors/slack-connector-rpc";
 import {
   listHeldAgentPermissionDecisions,
   markAgentPermissionRequestReleased,
   type AgentPermissionRequest,
-} from "@purin-labs/authority/data/agent-permission-request";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseConnectorId } from "@purin-labs/kernel/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { refreshSlackRequestAuthority } from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/data/agent-permission-request";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseConnectorId } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { refreshSlackRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { permissionDecisionNoticeText } from "./permission-request-notice";
 
 /**

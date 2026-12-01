@@ -1,7 +1,7 @@
-import { textLimit } from "@purin-labs/contract-schema";
-import { parseIntegrationAccountId } from "@purin-labs/kernel/ids";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type {
   FileRead,
   FileSearch,

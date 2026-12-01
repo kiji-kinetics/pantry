@@ -31,16 +31,16 @@ import {
   parseContract,
   type ContractDecodeResult,
   NonNegativeInteger as revision,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { cleanValue } from "@purin-labs/contract-schema/sorted-unions";
+import { cleanValue } from "@kiji-kinetics/contract-schema/sorted-unions";
 import {
   assertNever,
   canonicalJsonByCodePoint,
   isRecord,
-} from "@purin-labs/std";
-import { type StrictUnion } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/std";
+import { type StrictUnion } from "@kiji-kinetics/type-utils";
 import {
   commerceCommandAuthorityContextSchema,
   commerceAuthorityContextWireSchema,

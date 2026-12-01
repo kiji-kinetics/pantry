@@ -5,13 +5,13 @@ import { describe, expect, it } from "vitest";
 import {
   parseDiscordApplicationId,
   parseDiscordGuildId,
-} from "@purin-labs/area-integrations/server/data/discord-install";
+} from "@kiji-kinetics/area-integrations/server/data/discord-install";
 import {
   parseDiscordInteraction,
   parseDiscordPublicKey,
   verifyDiscordInteractionSignature,
-} from "@purin-labs/area-integrations/server/gateway/discord-interactions";
-import { bytesToHex } from "@purin-labs/std";
+} from "@kiji-kinetics/area-integrations/server/gateway/discord-interactions";
+import { bytesToHex } from "@kiji-kinetics/std";
 
 describe("Discord interactions boundary", function discordInteractionSuite() {
   it("parses the explicit /pantry link command", function parsesLinkCommand() {

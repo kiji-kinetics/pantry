@@ -3,9 +3,9 @@ import {
   parseCommerceGraphQuery,
   parseEntityPlaneCapabilityMetadataResponse,
   parseCommerceSnapshotRevision,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { planSafeCommerceQuery } from "@purin-labs/area-commerce/server/entity-plane/planner";
+import { planSafeCommerceQuery } from "@kiji-kinetics/area-commerce/server/entity-plane/planner";
 
 describe("commerce entity-plane planner surface", () => {
   it("lets Lexicon seal exact-definition relationship traversal", () => {

@@ -1,4 +1,4 @@
-import { hasExactKeys, isNonEmptyString, isRecord } from "@purin-labs/std";
+import { hasExactKeys, isNonEmptyString, isRecord } from "@kiji-kinetics/std";
 
 /** The browser tab and the conversation that a person's page is bound to. */
 export type PageBrowserBinding = Readonly<{

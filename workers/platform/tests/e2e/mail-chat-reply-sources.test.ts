@@ -8,35 +8,35 @@ import {
   newProjectId,
   parseMailReplySources,
   type MemoryCommand,
-} from "@purin-labs/control-api";
-import { assertNever, encodeBase64Url, isRecord } from "@purin-labs/std";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/control-api";
+import { assertNever, encodeBase64Url, isRecord } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   readEmailProposalChatContext,
   readEmailProposalChatSources,
   readEmailProposalSourceOutcome,
   readEmailProposalSources,
-} from "@purin-labs/area-inbox/server/actors/email-proposal-sources";
+} from "@kiji-kinetics/area-inbox/server/actors/email-proposal-sources";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
   type ActiveCapabilityId,
-} from "@purin-labs/authority/authorization/capability-catalogue";
-import { storeVaultSecret } from "@purin-labs/authority/credential-vault/index";
-import { parseVaultHandle } from "@purin-labs/authority/credential-vault/domain";
-import { createAccessGrant } from "@purin-labs/authority/data/access-grants";
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
+import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import {
   readOrganisationCapabilityPolicies,
   writeOrganisationCapabilityPolicy,
-} from "@purin-labs/authority/data/capability-policy";
-import { createActiveConnectedIntegration } from "@purin-labs/connections/data/integration-account";
+} from "@kiji-kinetics/authority/data/capability-policy";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { compilePublishAndActivateOrganisationPolicy } from "@purin-labs/authority/policy-snapshot";
-import { readDefaultProjectId } from "@purin-labs/conversation/projects/case-project";
+} from "@kiji-kinetics/kernel/ids";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { readDefaultProjectId } from "@kiji-kinetics/conversation/projects/case-project";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   grantOrderRead,
@@ -621,7 +621,7 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   // The JSON reporter writes this record, so a run leaves its evidence.
   task.meta.chatReplySources = {
     repeat:
-      "pnpm --filter @purin-labs/platform exec vitest run --config vitest.e2e.config.ts tests/e2e/mail-chat-reply-sources.test.ts --reporter=json --outputFile=<file>",
+      "pnpm --filter @kiji-kinetics/platform exec vitest run --config vitest.e2e.config.ts tests/e2e/mail-chat-reply-sources.test.ts --reporter=json --outputFile=<file>",
     route: route.model,
     proposalId,
     citationsMade: 2,

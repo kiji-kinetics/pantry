@@ -5,17 +5,17 @@ import {
   type PortalPageViewFact,
   type PortalPageViewSection,
   type SurfaceObservationV2,
-} from "@purin-labs/control-api";
-import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
+} from "@kiji-kinetics/control-api";
+import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import {
   bakerySurfaceAttachmentFromState,
   type BakerySurfaceAttachmentV1,
   type BakerySurfaceContextV1,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import type {
   ChatSurfaceState,
   ChatSurfaces,
-} from "@purin-labs/conversation/chat/surface-registry";
+} from "@kiji-kinetics/conversation/chat/surface-registry";
 
 /**
  * The Kitchen behind the v2 screen observation (Plan 87 phase 2). The

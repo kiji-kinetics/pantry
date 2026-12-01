@@ -2,8 +2,8 @@ import React from "react";
 import type {
   PlaybackSnapshot,
   PlaybackUpdate,
-} from "@purin-labs/production-simulation/simulator/playback-state";
-import type { Run } from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { PlaybackController } from "./playback-controller";
 import {
   LiveValue,

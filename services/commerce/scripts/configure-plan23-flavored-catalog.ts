@@ -1,11 +1,11 @@
-import type { CommerceCommandInput } from "@purin-labs/commerce-client";
+import type { CommerceCommandInput } from "@kiji-kinetics/commerce-client";
 import {
   CommerceAdminClient,
   type CreateCommerceInventoryItemV1,
   type OpenCommerceInventoryPositionV1,
   type PlaceCommerceChannelListingV1,
   type ReceiveCommerceInventoryV3,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   applyAtRevision,
   clientFailure,

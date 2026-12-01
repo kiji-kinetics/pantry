@@ -1,10 +1,10 @@
-import type { SurfaceSource } from "@purin-labs/control-api";
-import type { CommerceEntity } from "@purin-labs/commerce-contracts";
+import type { SurfaceSource } from "@kiji-kinetics/control-api";
+import type { CommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import {
   pageSurfaceRecord,
   useSurfaceRecord,
   useSurfaceSources,
-} from "@purin-labs/ui/features/surface-observation";
+} from "@kiji-kinetics/ui/features/surface-observation";
 import type { CommerceEntityDossierModel } from "./models";
 
 /**

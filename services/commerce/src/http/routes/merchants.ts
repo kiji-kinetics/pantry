@@ -1,6 +1,8 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
-import { parseSetCommerceStorefrontShopNameV1 } from "@purin-labs/commerce-contracts/records/api-shop-names";
-import { errorMessage } from "@purin-labs/std";
+import { parseSetCommerceStorefrontShopNameV1 } from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
+import { parseSetCommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
+import { errorMessage } from "@kiji-kinetics/std";
+import { frameAncestors } from "../buyer-origin.ts";
 import type { HttpRouteContext } from "../context.ts";
 import {
   hasDeliveryId,
@@ -9,7 +11,7 @@ import {
   readJsonBody,
 } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** A storefront's shop name: read it, or take a new one. */
 export async function handleShopName(
@@ -44,6 +46,49 @@ export async function handleShopName(
   );
   // A refused name is an answer for the caller to show, not an error.
   return jsonResponse(200, change);
+}
+
+/** The sites that may embed a storefront's payment frame: read or set them. */
+export async function handleSiteOrigins(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<
+    CommerceRoute,
+    | "read_storefront_site_origins"
+    | "set_storefront_site_origins"
+    | "read_frame_ancestors"
+  >,
+): Promise<Response> {
+  if (
+    ctx.authority.readStorefront(route.merchantId, route.storefrontId) ===
+    undefined
+  )
+    return jsonResponse(404, { message: "Storefront not found" });
+  if (route.kind === "read_frame_ancestors")
+    return jsonResponse(200, { origins: frameAncestors(ctx, route) });
+  if (route.kind === "read_storefront_site_origins")
+    return jsonResponse(
+      200,
+      ctx.authority.readSiteOrigins(route.merchantId, route.storefrontId),
+    );
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+  const input = parseSetCommerceStorefrontSiteOriginsV1(body.value);
+  if (!input.ok)
+    return jsonResponse(400, {
+      message:
+        "Each site must be an https origin, such as https://shop.example",
+      code: "site_origins_invalid",
+    });
+  // A stale list is an answer for the caller to show, not an error.
+  return jsonResponse(
+    200,
+    ctx.authority.setSiteOrigins(
+      route.merchantId,
+      route.storefrontId,
+      input.value,
+    ),
+  );
 }
 
 export async function closeMerchantRoute(

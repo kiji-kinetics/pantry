@@ -5,12 +5,12 @@ import type {
   LabShipmentV1,
   LabTrackingEventKindV1,
   LabTrackingEventV1,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { COMMERCE_LAB_CATALOG_VERSION, COMMERCE_LAB_PRODUCTS } from "./catalog";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { exhaustiveList } from "@purin-labs/std";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { exhaustiveList } from "@kiji-kinetics/std";
 
 export const COMMERCE_LAB_SCENARIO_VERSION = 1 as const;
 

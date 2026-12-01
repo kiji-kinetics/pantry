@@ -1,7 +1,7 @@
 # ORG-01 — Onboarding and lifecycle
 
-Purin Pantry makes each Organisation itself, with no outside account. A signed-in person
-names the Organisation in the **Set up Purin Pantry** dialog and becomes its owner. The
+Kiji Pantry makes each Organisation itself, with no outside account. A signed-in person
+names the Organisation in the **Set up Kiji Pantry** dialog and becomes its owner. The
 Organisation then starts in the lifecycle `configuring`. A Slack install for an unknown
 workspace also makes an Organisation, with no owner, in `active`. An admin connects
 Slack and a commerce system, saves one setup, reads the readiness assessment and starts
@@ -18,7 +18,7 @@ it only through the same domain functions.
 ### Sign-up
 
 Google sign-in makes the `app_user` row and a control session (FND-06). The
-Organisations page shows a **Set up Purin Pantry** button to each person, also to a
+Organisations page shows a **Set up Kiji Pantry** button to each person, also to a
 person who has Organisations. A click opens the dialog. A saved setup record opens the
 dialog with no click. The dialog has a segmented bar with `aria-current="step"` on the
 current segment. The step names are text for screen readers only:
@@ -124,7 +124,7 @@ and the `configuration_version` that it used. Each new assessment writes one
 | A policy snapshot and a cue snapshot                                                                                        | `policy_snapshot_missing`, `cue_snapshot_missing` |
 | The model route resolves (FND-04)                                                                                           | `runtime_admission_unavailable`                   |
 
-- A ready commerce system is Purin Checkout (`builtin_commerce`) with a commerce binding
+- A ready commerce system is Kiji Checkout (`builtin_commerce`) with a commerce binding
   in the environment, or Shopify with a live webhook and exactly one commerce binding.
 - The checked accounts are the Slack account of the destination and the selected
   Shopify account. Other accounts do not block activation.
@@ -457,7 +457,7 @@ The routes are in `control/routes/onboarding.ts` and `control/routes/operators.t
 - **Labels that differ.** The tombstone names the first active owner, also when an admin
   archives. `OrganisationOnboardingLifecycle` has no `purging` or `purged`.
 - **Billing** (Plan 95 step 6) is built for paid Jev use (ORG-02) and closed on every
-  deployment until the Purin Stripe account exists. The plan is always `beta`; the plan
+  deployment until the Kiji Stripe account exists. The plan is always `beta`; the plan
   catalog is `foundation/tenancy/plans.ts`. An archive or a purge does not cancel the
   Stripe subscription of an Organisation.
 
@@ -482,6 +482,6 @@ The routes are in `control/routes/onboarding.ts` and `control/routes/operators.t
   `gmail-after-deletion.test.ts`, `whatsapp-erasure.test.ts`,
   `kitchen-files-erasure.test.ts`, `device-fleet-end.test.ts` and
   `idle-tenant-cost.test.ts`. The closure suite is
-  `pnpm --filter @purin-labs/platform test:onboarding-closure`.
+  `pnpm --filter @kiji-kinetics/platform test:onboarding-closure`.
 - Browser journey: `scripts/frontend-foundation/portal-account-setup-journey.mjs`, and
   the preview `apps/portal/organisations-preview.html?setup=live`.

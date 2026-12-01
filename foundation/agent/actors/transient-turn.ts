@@ -1,12 +1,12 @@
-import type { EmbeddedHarnessModelUsage, TurnIdentity } from "@purin-labs/contracts";
+import type { EmbeddedHarnessModelUsage, TurnIdentity } from "@kiji-kinetics/contracts";
 import {
   createCancellableTask,
   type CancellableTask,
   type TaskCancellationReason,
-} from "@purin-labs/async-control/cancellable-task";
-import { runTaskBeforeDeadline } from "@purin-labs/async-control/deadline";
+} from "@kiji-kinetics/async-control/cancellable-task";
+import { runTaskBeforeDeadline } from "@kiji-kinetics/async-control/deadline";
 
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   AcceptHarnessEventInput,
   AppendHarnessHistoryInput,

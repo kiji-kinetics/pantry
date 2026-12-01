@@ -3,9 +3,9 @@ import type {
   CommerceBuyerOrderV1,
   CommerceBuyerPaymentDisputeStatusV1,
   CommerceBuyerSessionV4,
-} from "@purin-labs/commerce-client";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import type { CafeLanguage } from "./checkout-errors.ts";
 import type {
   BuyerContactPolicy,

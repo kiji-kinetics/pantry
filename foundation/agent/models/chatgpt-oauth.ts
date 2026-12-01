@@ -1,8 +1,8 @@
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
-import type { CodexAllowance } from "@purin-labs/control-api";
-import { jwtClaims } from "@purin-labs/kernel/lenient-base64";
-import type { Result } from "@purin-labs/kernel/result";
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
+import type { CodexAllowance } from "@kiji-kinetics/control-api";
+import { jwtClaims } from "@kiji-kinetics/kernel/lenient-base64";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 
 // The ChatGPT sign-in of the Codex CLI, which pi-ai's legacy `openai-codex`
 // provider also uses. pi-ai keeps these flows internal, so Pantry owns them.

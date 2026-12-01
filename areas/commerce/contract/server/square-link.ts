@@ -7,15 +7,15 @@ import type {
   CommerceAdminClient,
   CommerceClientError,
   CommerceSquareConnectionV1,
-} from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { VaultSecret } from "@purin-labs/authority/credential-vault/domain";
-import { resolveOrganisationCommerceSystem } from "@purin-labs/connections/data/organisation-commerce-system";
-import type { Env } from "@purin-labs/kernel/env";
-import { newRequestId, type OrganisationId } from "@purin-labs/kernel/ids";
-import { traceWarn } from "@purin-labs/kernel/observability";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { VaultSecret } from "@kiji-kinetics/authority/credential-vault/domain";
+import { resolveOrganisationCommerceSystem } from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { createCommerceClient } from "./client";
 
 /** The organisation's Commerce merchant, reached with Pantry's app token. */

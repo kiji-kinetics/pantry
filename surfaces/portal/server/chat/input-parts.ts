@@ -1,11 +1,11 @@
-import type { ChatInputMode, SurfaceObservationV2 } from "@purin-labs/control-api";
-import type { BakeryBrowserContext } from "@purin-labs/bakery-model/bakery-context";
-import { surfaceStateOf, type ChatSurfaceState } from "@purin-labs/conversation/chat/surface-registry";
+import type { ChatInputMode, SurfaceObservationV2 } from "@kiji-kinetics/control-api";
+import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
+import { surfaceStateOf, type ChatSurfaceState } from "@kiji-kinetics/conversation/chat/surface-registry";
 import type {
   ChatAttachmentPart,
   ChatInputPart,
   PendingChatInput,
-} from "@purin-labs/conversation/chat/timeline";
+} from "@kiji-kinetics/conversation/chat/timeline";
 
 /**
  * The content of one user message, from a command or a stored message. The

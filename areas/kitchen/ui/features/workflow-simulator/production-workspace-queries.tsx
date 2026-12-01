@@ -1,25 +1,25 @@
 import type { BatchWaitSummary } from "./production-workspace-helpers";
-import { ROBOTS } from "@purin-labs/bakery-model/bakery-robots";
-import type { BakeryProductionReplacementSource } from "@purin-labs/bakery-model/bakery-surface";
+import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
+import type { BakeryProductionReplacementSource } from "@kiji-kinetics/bakery-model/bakery-surface";
 import React from "react";
-import type { ProductionMaterialState } from "@purin-labs/production-simulation/recipes/bakery/production-material";
-import type { Settings } from "@purin-labs/bakery-model/bakery";
-import { fields } from "@purin-labs/bakery-model/bakery";
+import type { ProductionMaterialState } from "@kiji-kinetics/production-simulation/recipes/bakery/production-material";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
+import { fields } from "@kiji-kinetics/bakery-model/bakery";
 import {
   productionAssignmentId,
   type ProductionTaskChoice,
   type ProductionManualTask,
   type ProductionAssignment,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import {
   parsePhysicsReplay,
   type PhysicsReplay,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import type {
   PlannedProductionWorkcell,
   ProductionWorkcells,
   ProductionWorkcell,
-} from "@purin-labs/production-simulation/recipes/bakery/production-workcells";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import { newDraftIdentity } from "./production-draft";
 import {
   taskAt,
@@ -29,7 +29,7 @@ import {
   type Interval,
   type NativeBakeryTask,
   type Batch,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type {
   ProductionDraftIdentity as DraftIdentity,
   ProductionReady as Ready,
@@ -39,19 +39,19 @@ import { stepName } from "./scheduled-rehearsal";
 import {
   parseCellId,
   resourceInstance,
-} from "@purin-labs/production-simulation/recipes/bakery/workcell-instances";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import type { SelectChoice } from "./production-workspace-choices";
 import {
   REHEARSAL_PRESETS,
   type ReadExample,
-} from "@purin-labs/production-simulation/simulator/rehearsal-presets";
+} from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import {
   outageResourceName,
   type OutageResource,
-} from "@purin-labs/production-simulation/recipes/bakery/run-faults";
-import type { RunSummary } from "@purin-labs/production-simulation/simulator/run-comparison";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever, errorMessage } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/run-faults";
+import type { RunSummary } from "@kiji-kinetics/production-simulation/simulator/run-comparison";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever, errorMessage } from "@kiji-kinetics/std";
 
 export function activeMaterialReservation(
   materialId: ProductionWorkcell["material"]["materialId"],
@@ -406,7 +406,7 @@ export function reservedCellNames(
 }
 
 export function cellRobotLabel(
-  cell: import("@purin-labs/production-simulation/recipes/bakery/production-workcells").CellRobot,
+  cell: import("@kiji-kinetics/production-simulation/recipes/bakery/production-workcells").CellRobot,
 ): string {
   switch (cell.kind) {
     case "unused":

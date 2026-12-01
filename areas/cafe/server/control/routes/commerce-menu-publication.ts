@@ -1,16 +1,16 @@
-import { parseMenuHours } from "@purin-labs/control-api";
+import { parseMenuHours } from "@kiji-kinetics/control-api";
 
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { MenuBoardOrganisationActor } from "@purin-labs/area-cafe-contract/server/menu-board-commands";
-import type { Env } from "@purin-labs/kernel/env";
-import { sha256Hex } from "@purin-labs/std";
-import { resolveMerchantControlContext } from "@purin-labs/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationRequest } from "@purin-labs/control/worker/authorization";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { sha256Hex } from "@kiji-kinetics/std";
+import { resolveMerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/http";
 import {
   CAFE_MENU_ID,
   CAFE_STOREFRONT_ID,
@@ -18,12 +18,12 @@ import {
   cafeProductPhotos,
   planCafeMenu,
   publishedCafeMenu,
-} from "@purin-labs/area-cafe-contract/server/menu-publication";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
 export {
   CAFE_MENU_ID,
   CAFE_STOREFRONT_ID,
-} from "@purin-labs/area-cafe-contract/server/menu-publication";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
 /**
  * Publishes the shop's café menu from the Portal's shared menu draft. An
@@ -290,7 +290,7 @@ function hostedShopUrl(env: Env, merchantId: string): string | null {
 
 /**
  * The address of a shop's QR order page (Plan 40B phase 2): its shop name
- * in the order page address (`https://menu.purin.io/{name}`), or the hosted
+ * in the order page address (`https://menu.kiji.sh/{name}`), or the hosted
  * page while it has no name.
  */
 export function orderPageUrl(

@@ -3,7 +3,7 @@ import {
   restoreStoredProjectSnapshot,
   verifyProjectSnapshot,
   type ProjectSnapshot,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   AcceptedInputRef,
   AgentSessionLifecycle,
@@ -17,14 +17,14 @@ import type {
   SessionTransition,
   Sha256Digest,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CodeModeOrganisationReserveInput } from "./code-mode-budget";
 import type { SessionBudgetError } from "./agent-session-budget";
 import type { HarnessAuthorityError } from "./agent-session-harness-authority";
 import type { SessionTurnStreamError } from "./agent-session-turn-stream";
 import type { SessionTurnInputDigest } from "./agent-session-turn-input-digest";
-import type { RequestId, OrganisationId } from "@purin-labs/kernel/ids";
+import type { RequestId, OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { SessionInformationFlowCommit } from "./agent-session-information-flow";
 import {
   digestContextBundle,
@@ -33,8 +33,8 @@ import {
   type ContextBundle,
   type ModelContextBundle,
 } from "../context/assembly";
-import type { Variant } from "@purin-labs/type-utils";
-import { hasExactKeys, isRecord } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   CompositeCommitAbort,
   JournalTransitionAbort,

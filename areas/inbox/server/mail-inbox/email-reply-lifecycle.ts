@@ -1,11 +1,11 @@
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Env } from "@purin-labs/kernel/env";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   memoryService,
   type MemoryReadScope,
-} from "@purin-labs/area-brain-contract/server/memory/memory-service";
-import { type ShownMemoryRevision } from "@purin-labs/area-brain-contract/server/memory/turn-memory";
-import { resolveActiveCaseActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+import { type ShownMemoryRevision } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
+import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   projectEmailReplyProposal,
   type EmailReplyProposalProjection,
@@ -15,8 +15,8 @@ import {
   parseCaseId,
   parseIntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/ids";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export async function syncEmailProposalLifecycle(
   input: Readonly<{

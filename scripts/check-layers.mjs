@@ -175,7 +175,7 @@ const throughContracts = { files: 0, packages: 0 };
  * True when the contract module `from` may not import the module `to`: an
  * area module that is not a contract (its own area too), a surface or a
  * Worker. `library` is true for a workspace package outside `covers`, such
- * as `@purin-labs/commerce-client`: it is no `server/` or `ui/` of an area.
+ * as `@kiji-kinetics/commerce-client`: it is no `server/` or `ui/` of an area.
  */
 function contractMayNotImport(from, to, library) {
   if (!isContractModule(from) || to === from) return false;

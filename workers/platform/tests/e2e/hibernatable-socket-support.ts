@@ -2,7 +2,7 @@
 // hibernatable sockets (collaboration rooms and chat signals).
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import { COLLABORATION_PING, COLLABORATION_PONG } from "@purin-labs/collaboration";
+import { COLLABORATION_PING, COLLABORATION_PONG } from "@kiji-kinetics/collaboration";
 
 import type { OrganisationDO } from "../../src/actors/organisation";
 import {
@@ -10,7 +10,7 @@ import {
   upsertUser,
   type IssuedControlSession,
   type User,
-} from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/tenancy/data/control-plane";
 
 export const PUBLIC_ORIGIN = "https://localhost";
 /** The close code of a socket whose Actor no longer serves the Organisation. */

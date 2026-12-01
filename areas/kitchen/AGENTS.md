@@ -10,8 +10,8 @@ particular to this area.
   and equipment models), [KIT-03](../../docs/specs/areas/kitchen/03-recipe-workflows.md)
   (Recipe workflows), [KIT-04](../../docs/specs/areas/kitchen/04-costs-and-margins.md) (Costs
   and margins). A spec says what is built; change it in the same commit as the behavior.
-- **Packages:** `@purin-labs/area-kitchen` (`server/` for the Worker, `ui/` for the Portal) and
-  `@purin-labs/area-kitchen-contract` (`contract/`).
+- **Packages:** `@kiji-kinetics/area-kitchen` (`server/` for the Worker, `ui/` for the Portal) and
+  `@kiji-kinetics/area-kitchen-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `bakery`, `costs`, `kitchen`.
 - **Portal features** (`ui/features/`): `bakes`, `costs`, `production-run`, `recipes`,
   `workflow-simulator`.
@@ -38,4 +38,4 @@ particular to this area.
 scripts/repo-binaries.mjs fetch` before a Portal build or a Kitchen journey.
 - The cobot journeys of [Plan 24](../../docs/plan-24-cafeos-bakery-automation.md) need
   `MUJOCO_DIR` (see the Testing part of the root guide).
-- Kitchen reads commerce records through `@purin-labs/area-commerce-contract`.
+- Kitchen reads commerce records through `@kiji-kinetics/area-commerce-contract`.

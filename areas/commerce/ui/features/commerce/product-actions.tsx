@@ -1,7 +1,11 @@
 import React from "react";
-import { cancelDialog, DialogHeading, syncDialog } from "@purin-labs/ui/dialog";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
-import type { CommerceMutationTransport } from "@purin-labs/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 
 /** What the Products page knows about one product when a person acts on it. */
 export type ProductRecord = Readonly<{

@@ -8,7 +8,7 @@
   //
   // It has no route and no credential. Deploy this Worker before the
   // platform Worker that binds it.
-  // `pnpm --filter @purin-labs/platform chatgpt-exit:check` checks this profile.
+  // `pnpm --filter @kiji-kinetics/platform chatgpt-exit:check` checks this profile.
   "main": "src/chatgpt-exit/worker.ts",
   "compatibility_date": "2026-07-07",
   "workers_dev": false,
@@ -60,6 +60,7 @@
     },
     "production": {
       "name": "pantry-chatgpt-exit",
+      "account_id": "b381df26ac06e153a7aea0ea5189a23b",
       "vars": { "PANTRY_DEPLOYMENT_PROFILE": "production" },
       "containers": [
         {

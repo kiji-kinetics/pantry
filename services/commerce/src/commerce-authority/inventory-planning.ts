@@ -8,12 +8,12 @@ import {
   type CommerceLotAllocationV1,
   type CommerceMutationErrorV1,
   type CommerceQuantityV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   commerceTransition,
   type InventoryAllocation,
-} from "@purin-labs/commerce-contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CommerceDatabase } from "../database.ts";
 import {
   listUsableInventoryLots,

@@ -9,8 +9,11 @@ import type {
   CommercePluginFieldV1,
   CommercePluginHandlerV1,
   PublishMenuCommand,
-} from "@purin-labs/commerce-client";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-client";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import type { SiteOriginsChangeDetails } from "@kiji-kinetics/control-api/portal/site-origins-change";
+import type { WebhookChangeDetails } from "@kiji-kinetics/control-api/portal/webhook-change";
+import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
 
 export type MerchantPluginSettingKind =
   "integer" | "text" | "boolean" | "text_list";
@@ -65,7 +68,55 @@ export type OrderRefundAction = Readonly<{
   lines: readonly OrderRefundLine[];
   taxes: readonly Readonly<{ orderLineId: string; amountMinor: number }>[];
   shippingMinor: number;
+  /**
+   * KOMOJU's id of a refund that staff made in KOMOJU's dashboard (Plan 98).
+   * With it, the approval records that refund in Commerce and moves no money;
+   * without it, Commerce refunds through the provider.
+   */
+  providerRefundReference?: string;
 }>;
+
+/**
+ * Staff record what they did for a capture that placed no order (Plan 98):
+ * the money went back in the provider's dashboard, or staff made the order
+ * by hand. The amount and the provider's payment are for the approval card.
+ */
+export type ResolveUnplacedCaptureAction = Readonly<{
+  kind: "resolve_unplaced_capture";
+  paymentAttemptId: string;
+  /** The capture revision that the proposal read; a later one is refused. */
+  expectedRevision: number;
+  resolution: "refunded" | "placed_by_hand";
+  note: string | null;
+  amountMinor: number;
+  currency: string;
+  providerPaymentReference: string;
+}>;
+
+/**
+ * A new payment route for each method of a storefront's checkout (Plan 98).
+ * The approval writes the routes into a new draft of the active profile,
+ * publishes it and activates it, as the Checkout page does.
+ */
+export type ChangeCheckoutPaymentRoutesAction = Readonly<{
+  kind: "change_checkout_payment_routes";
+  storefrontId: string;
+  /** The active profile revision that the proposal read; a later one is refused. */
+  checkoutProfileId: string;
+  checkoutProfileRevision: number;
+  profileName: string;
+  before: readonly CheckoutPaymentMethodRoute[];
+  after: readonly CheckoutPaymentMethodRoute[];
+}>;
+
+/**
+ * One change of a webhook subscription (Plan 98). An add and a rotation make a
+ * secret that no answer of the approval holds: an admin shows it one time.
+ */
+export type ChangeWebhookSubscriptionAction = WebhookChangeDetails;
+
+/** A new whole list of the sites that may show a storefront's checkout (Plan 98). */
+export type ChangeSiteOriginsAction = SiteOriginsChangeDetails;
 
 export type MenuPriceMoney = Readonly<{
   amountMinor: number;
@@ -110,6 +161,10 @@ export type CommerceActionRequest =
   | PublishCafeMenuAction
   | ChangeMenuPriceAction
   | OrderRefundAction
+  | ResolveUnplacedCaptureAction
+  | ChangeCheckoutPaymentRoutesAction
+  | ChangeWebhookSubscriptionAction
+  | ChangeSiteOriginsAction
   | StockOperationAction
   | {
       readonly kind: "publish_catalog_listing";

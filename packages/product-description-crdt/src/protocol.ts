@@ -4,7 +4,7 @@ import {
   type SyncClientMessage,
   type SyncFailureCode,
   type SyncServerMessage,
-} from "@purin-labs/collaboration";
+} from "@kiji-kinetics/collaboration";
 import {
   productDescriptionDocument,
   type ProductDescriptionUpdate,
@@ -12,7 +12,7 @@ import {
   type ProductDescriptionCrdtError,
   type ProductDescriptionPresenceSelection,
 } from "./index.ts";
-import { exhaustiveList, isPositiveInteger } from "@purin-labs/std";
+import { exhaustiveList, isPositiveInteger } from "@kiji-kinetics/std";
 
 const DESCRIPTION_PROTOCOL = "product_description_sync.v2";
 export const FRAME_LIMIT = COLLABORATION_FRAME_LIMIT;

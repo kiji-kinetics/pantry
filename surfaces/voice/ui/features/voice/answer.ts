@@ -1,4 +1,4 @@
-import type { Chat } from "@purin-labs/control-api/portal/chat";
+import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 
 import { finishedSentences, spokenAnswer } from "./command";
 import type { VoiceSession } from "./session";

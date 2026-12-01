@@ -5,7 +5,11 @@
 // one currency whose parts add up to the refund.
 import { Type, type Static } from "typebox";
 import { boundedTextSchema } from "./fields.ts";
-import { NonNegativeInteger, PositiveInteger } from "@purin-labs/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+  textLimit,
+} from "@kiji-kinetics/contract-schema";
 import type { RefundAllocation, RefundAttempt } from "../commerce-domain.ts";
 import type { Money } from "./money.ts";
 import {
@@ -141,9 +145,7 @@ const cancelCommerceOrderV1Schema = ReadonlyStrictObject({
   refundAttemptId: text,
   reason: boundedTextSchema(512),
 });
-export type CancelCommerceOrderV1 = Static<
-  typeof cancelCommerceOrderV1Schema
->;
+export type CancelCommerceOrderV1 = Static<typeof cancelCommerceOrderV1Schema>;
 
 const refundCommerceOrderV1Schema = Type.Refine(
   ReadonlyStrictObject({
@@ -166,13 +168,13 @@ const refundCommerceOrderV1Schema = Type.Refine(
   allocationMatchesAmount,
   allocationMismatch,
 );
-export type RefundCommerceOrderV1 = Static<
-  typeof refundCommerceOrderV1Schema
->;
+export type RefundCommerceOrderV1 = Static<typeof refundCommerceOrderV1Schema>;
 
 const recordCounterManualCashRefundV1Schema = Type.Refine(
   ReadonlyStrictObject({
-    schemaVersion: Type.Literal("commerce.record-counter-manual-cash-refund.v1"),
+    schemaVersion: Type.Literal(
+      "commerce.record-counter-manual-cash-refund.v1",
+    ),
     merchantId: text,
     expectedMerchantRevision: NonNegativeInteger,
     idempotencyKey: text,
@@ -190,6 +192,43 @@ const recordCounterManualCashRefundV1Schema = Type.Refine(
   allocationMatchesAmount,
   allocationMismatch,
 );
+
+/**
+ * A refund that staff made on the provider's own dashboard (Plan 98): KOMOJU
+ * refunds a konbini, bank transfer or Pay-easy payment only by hand. Commerce
+ * records it as a succeeded refund and calls no provider.
+ */
+const recordCommerceProviderRefundV1Schema = Type.Refine(
+  ReadonlyStrictObject({
+    schemaVersion: Type.Literal("commerce.record-provider-refund.v1"),
+    merchantId: text,
+    expectedMerchantRevision: NonNegativeInteger,
+    idempotencyKey: text,
+    requestedAt: timestampSchema,
+    orderId: text,
+    orderRevision: PositiveInteger,
+    paymentId: text,
+    paymentRevision: PositiveInteger,
+    refundAttemptId: text,
+    refundPolicyId: text,
+    amount: positiveMoneySchema,
+    allocation: wireRefundAllocationSchema,
+    reason: boundedTextSchema(512),
+    /** The provider's id of the refund, as its dashboard shows it. */
+    providerRefundReference: textLimit(
+      Type.String({
+        minLength: 1,
+        maxLength: 128,
+        pattern: "^[^\\s]+$",
+      }),
+    ),
+  }),
+  allocationMatchesAmount,
+  allocationMismatch,
+);
+export type RecordCommerceProviderRefundV1 = Static<
+  typeof recordCommerceProviderRefundV1Schema
+>;
 
 const tenderSchema = ReadonlyStrictObject({
   paymentId: text,
@@ -340,6 +379,9 @@ export const parseRefundCommerceOrderV1 = wireRecordParser(
 );
 export const parseRecordCounterManualCashRefundV1 = wireRecordParser(
   recordCounterManualCashRefundV1Schema,
+);
+export const parseRecordCommerceProviderRefundV1 = wireRecordParser(
+  recordCommerceProviderRefundV1Schema,
 );
 export const parseCommerceTenderRefundV1 = wireRecordParser(
   commerceTenderRefundV1Schema,

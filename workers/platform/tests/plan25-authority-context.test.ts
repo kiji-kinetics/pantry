@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath, URL as NodeUrl } from "node:url";
 
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,20 +9,20 @@ import {
   compileEffectiveGrantSet,
   type AccessGrant,
   type EffectiveGrantSet,
-} from "@purin-labs/authority/authorization/access-grants/index";
-import { digestSelectedGrantSet } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/authority/authorization/access-grants/index";
+import { digestSelectedGrantSet } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   buildDirectSlackAuthority,
   buildSharedSlackAuthority,
   buildWorkflowAuthority,
-} from "@purin-labs/authority/request-authority/index";
+} from "@kiji-kinetics/authority/request-authority/index";
 import {
   parseIntegrationAccountId,
   parseOrganisationId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import { isRecord } from "@kiji-kinetics/std";
 
 type Plan25AuthorityFixture = {
   readonly organisationId: OrganisationId;

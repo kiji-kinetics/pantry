@@ -1,5 +1,5 @@
-import { assertNever, sameJson } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import { assertNever, sameJson } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { requireValue } from "./document-values.ts";
 import {
   batchDuration,

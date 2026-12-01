@@ -1,14 +1,14 @@
 import { HUMAN_CELL_TRANSFER } from "./human-cell-transfer.ts";
-import type { ProductionManualTask } from "@purin-labs/bakery-model/bakery-production-scenario";
+import type { ProductionManualTask } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import type {
   StationId,
   Operation,
   Settings,
-} from "@purin-labs/bakery-model/bakery";
+} from "@kiji-kinetics/bakery-model/bakery";
 import type {
   PhysicsOutcome,
   PhysicsReplay,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import type {
   ProductionWorkcell,
   PlannedProductionWorkcell,
@@ -21,7 +21,7 @@ import type {
 } from "./workcell-instances.ts";
 import type { RunFaults } from "./run-faults.ts";
 import type { WorkcellResource, WorkcellResourceId } from "./workcell-input.ts";
-import type { VariantBy } from "@purin-labs/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { Point, ResolvedScheduleLayout } from "./schedule-layout.ts";
 
 export type ScheduleVariant = "normal" | "outage";

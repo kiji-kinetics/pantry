@@ -1,18 +1,18 @@
-import type { GlobalDatabase } from "@purin-labs/kernel/database-handles";
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   hashOpaqueSecret,
   type VerifiedOidcIdentity,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   parseApprovalProofDigest,
   type ApprovalActionBinding,
-} from "@purin-labs/authority/approval-authentication";
-import type { Result } from "@purin-labs/kernel/result";
-import type { VariantBy } from "@purin-labs/type-utils";
-import { decodeBase64Url, encodeBase64Url, isRecord } from "@purin-labs/std";
-import { paddedStandardBase64 } from "@purin-labs/kernel/lenient-base64";
+} from "@kiji-kinetics/authority/approval-authentication";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { decodeBase64Url, encodeBase64Url, isRecord } from "@kiji-kinetics/std";
+import { paddedStandardBase64 } from "@kiji-kinetics/kernel/lenient-base64";
 
 export type GoogleOidcConfig = {
   readonly clientId: string;

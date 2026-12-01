@@ -1,12 +1,12 @@
 import type {
   ShopifyFulfillmentStatusV202607,
   ShopifyResourceEnvelopeV202607,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { VaultResolveError } from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/kernel/ids";
+import type { VaultResolveError } from "@kiji-kinetics/authority/credential-vault/index";
 import type { ShopifyRegistrationOperation } from "./connector/webhook-registration";
 
 export type ShopifyWebhookError =

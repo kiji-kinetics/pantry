@@ -1,8 +1,8 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
-import { readCustomConnectorCatalog, readCustomConnectorDetail, type CustomConnectorDetail } from "@purin-labs/area-integrations-contract/ui/features/integrations/custom-connector-api";
-import type { CustomConnectorSummary } from "@purin-labs/control-api/portal/custom-connectors";
-import { isRecord } from "@purin-labs/std";
+import { readCustomConnectorCatalog, readCustomConnectorDetail, type CustomConnectorDetail } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/custom-connector-api";
+import type { CustomConnectorSummary } from "@kiji-kinetics/control-api/portal/custom-connectors";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type CustomConnectorAccessHandoff = Readonly<{
   connectorId: string;

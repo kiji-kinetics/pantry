@@ -60,7 +60,7 @@ cake crumb. A paste-like or doughy centre after cooling needs investigation.
 
 ## Shop flavours
 
-The shop at shop.purin.io sells eight financiers. This guide covers four of
+The shop at shop.kiji.sh sells eight financiers. This guide covers four of
 them. Each is "brown butter and almond financier" with one flavour:
 
 | Shop name | Shop description | Price |

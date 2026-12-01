@@ -3,8 +3,8 @@ import {
   type SyncClientMessage,
   type SyncFailureCode,
   type SyncServerMessage,
-} from "@purin-labs/collaboration";
-import { isPositiveInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/collaboration";
+import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import {
   isPlanRequestId,
   PLAN_STATE_VECTOR_LIMIT,

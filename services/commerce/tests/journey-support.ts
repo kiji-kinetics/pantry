@@ -2,7 +2,7 @@
 // seeded by seed-local-commerce.ts at a fixed clock, with the deterministic
 // payment gateway as the only provider fake. Staff use the admin client and
 // buyers the storefront client, both through the HTTP API.
-import type { OnlinePaymentBinding } from "@purin-labs/commerce-contracts";
+import type { OnlinePaymentBinding } from "@kiji-kinetics/commerce-contracts";
 import {
   createHash,
   createPrivateKey,
@@ -22,7 +22,7 @@ import {
   type CommerceMutationErrorV1,
   type CommerceMutationResultV1,
   type CommerceVariantV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import { ApiAccess } from "../src/api-access.ts";
 import { handleMcpRequest, mcpMerchantId } from "../src/mcp-server.ts";
@@ -47,6 +47,11 @@ import {
   StripePaymentGateway,
 } from "../src/payments/stripe/stripe-payments.ts";
 import { BankPayouts } from "../src/payments/bank-payouts.ts";
+import {
+  KomojuApi,
+  KomojuPaymentAccounts,
+} from "../src/payments/komoju/komoju-accounts.ts";
+import { KomojuPaymentGateway } from "../src/payments/komoju/komoju-payments.ts";
 import {
   SquarePaymentAccounts,
   SquarePaymentGateway,
@@ -427,9 +432,7 @@ export class Buyer {
       throw new Error(`${this.#name} payment is not ready`);
   }
 
-  async tryPay(
-    checkout: Quoted,
-  ): Promise<CommerceMutationErrorV1 | undefined> {
+  async tryPay(checkout: Quoted): Promise<CommerceMutationErrorV1 | undefined> {
     const session = await this.#paymentSession(checkout);
     return session.ok ? undefined : rejectionOf(session);
   }
@@ -604,7 +607,22 @@ export async function startBackend(
       fetch?: typeof fetch;
       oauth?: Readonly<{ clientId: string; clientSecret: string }>;
     }>;
+    /**
+     * KOMOJU inside Commerce: payments of a merchant's own KOMOJU account run
+     * here, and any other payment fails, as with Platform stopped. `fetch`
+     * stands in for KOMOJU's API.
+     */
+    komoju?: Readonly<{
+      fetch: typeof fetch;
+      /**
+       * Cards go to the deterministic test gateway, under its own binding,
+       * so one checkout can route a card there and konbini to KOMOJU.
+       */
+      testCard?: boolean;
+    }>;
     media?: MediaStore;
+    /** Kiji's own pages, which may embed the payment frame of every shop. */
+    firstPartyOrigins?: readonly string[];
   }> = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), "commerce-catalog-editing-"));
@@ -646,26 +664,51 @@ export async function startBackend(
           }),
           now,
         });
+  const komojuAccounts =
+    options.komoju === undefined
+      ? undefined
+      : new KomojuPaymentAccounts({
+          database,
+          vault: new CustomerVault(CUSTOMER_DATA_ROOT),
+          api: new KomojuApi({ fetch: options.komoju.fetch }),
+          now,
+        });
+  // The Worker's chain: each gateway claims only its own bindings, and the
+  // journeys with no provider take the test gateway.
+  const stripeGateway =
+    options.stripe !== undefined && stripeAccounts !== undefined
+      ? new StripePaymentGateway({
+          accounts: stripeAccounts,
+          database,
+          publishableKey: options.stripe.publishableKey,
+          fallback: new UnavailablePaymentGateway(),
+          now,
+        })
+      : squareAccounts !== undefined ||
+          (komojuAccounts !== undefined && options.komoju?.testCard !== true)
+        ? new UnavailablePaymentGateway()
+        : new DeterministicPaymentGateway(now, options.paymentBinding);
+  const providerGateway =
+    squareAccounts === undefined
+      ? stripeGateway
+      : new SquarePaymentGateway({
+          accounts: squareAccounts,
+          database,
+          fallback: stripeGateway,
+          now,
+        });
   const authority = new CommerceAuthority({
     database,
     signer: new JourneySigner(),
     paymentGateway:
-      squareAccounts !== undefined
-        ? new SquarePaymentGateway({
-            accounts: squareAccounts,
+      komojuAccounts === undefined
+        ? providerGateway
+        : new KomojuPaymentGateway({
+            accounts: komojuAccounts,
             database,
-            fallback: new UnavailablePaymentGateway(),
+            fallback: providerGateway,
             now,
-          })
-        : options.stripe === undefined || stripeAccounts === undefined
-          ? new DeterministicPaymentGateway(now, options.paymentBinding)
-          : new StripePaymentGateway({
-              accounts: stripeAccounts,
-              database,
-              publishableKey: options.stripe.publishableKey,
-              fallback: new UnavailablePaymentGateway(),
-              now,
-            }),
+          }),
     ...(squareAccounts === undefined
       ? {}
       : {
@@ -709,6 +752,7 @@ export async function startBackend(
       ? {}
       : { paymentAccounts: stripeAccounts }),
     ...(squareAccounts === undefined ? {} : { squareAccounts }),
+    ...(komojuAccounts === undefined ? {} : { komojuAccounts }),
     bankPayouts: new BankPayouts({
       database,
       ...(stripeAccounts === undefined ? {} : { stripe: stripeAccounts }),
@@ -719,6 +763,9 @@ export async function startBackend(
     ...(options.webhooks === undefined ? {} : { webhooks: options.webhooks }),
     ...(options.archive === undefined ? {} : { archive: options.archive }),
     ...(options.media === undefined ? {} : { media: options.media }),
+    ...(options.firstPartyOrigins === undefined
+      ? {}
+      : { firstPartyOrigins: options.firstPartyOrigins }),
   });
   // The Worker sends queued email after each response; so does this fetch.
   const databasePath = join(directory, "commerce.sqlite3");

@@ -1,12 +1,12 @@
 import type {
   AccessGrantTarget,
   CommerceReadGrantScope,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type {
   CommerceGraphQuery,
   PublishedCommerceSelector,
-} from "@purin-labs/commerce-contracts";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 declare const selector: PublishedCommerceSelector;
 declare const context: Variant<CommerceGraphQuery, "commerce_context">;
 const invalidScope: CommerceReadGrantScope = {

@@ -1,13 +1,13 @@
 import type {
   GatewayMessage,
   TerminalPaymentMethod,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import type {
   StartTerminalCollectionInput,
   StartTerminalCollectionResult,
   TerminalCollectionRecord,
   TerminalCollectionState,
-} from "@purin-labs/area-devices-contract/server/fleet-stub";
+} from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 
 type TerminalCollectionRow = Readonly<{
   gateway_id: string;

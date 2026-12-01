@@ -4,21 +4,21 @@ import {
   COLLABORATION_PING,
   COLLABORATION_PONG,
   type CollaborationParticipant,
-} from "@purin-labs/collaboration";
-import type { InventoryProductionRequest } from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/collaboration";
+import type { InventoryProductionRequest } from "@kiji-kinetics/kitchen-control-api";
 import {
   ProductionPlanDoc,
   type ProductionPlanSelection,
-} from "@purin-labs/production-plan-crdt";
+} from "@kiji-kinetics/production-plan-crdt";
 import {
   encodePlanServerMessage,
   parsePlanClientMessage,
   type PlanServerMessage,
-} from "@purin-labs/production-plan-crdt/protocol";
-import { isRecord } from "@purin-labs/std";
-import { ProductionPlanPanel } from "@purin-labs/area-commerce/ui/features/commerce/production-plan";
-import { usePortalTheme } from "@purin-labs/ui/use-portal-theme";
-import "@purin-labs/surface-portal/ui/styles.css";
+} from "@kiji-kinetics/production-plan-crdt/protocol";
+import { isRecord } from "@kiji-kinetics/std";
+import { ProductionPlanPanel } from "@kiji-kinetics/area-commerce/ui/features/commerce/production-plan";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
 
 /**
  * Plan 40D preview: two people on one location's plan. The page answers the

@@ -1,12 +1,12 @@
 import { chatOriginField, conversationOrigin } from "./origin";
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { ConversationExecution } from "./execution";
 import {
   chatThreadActivity,
   type ChatThreadActivity,
-} from "@purin-labs/control-api";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { isProjectRole, type ProjectRole } from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { isProjectRole, type ProjectRole } from "@kiji-kinetics/control-api";
 import { VISIBLE_CONVERSATIONS_SQL } from "./conversation-access";
 import {
   conversationCaseId,
@@ -14,9 +14,9 @@ import {
   parseConversationActorIdentity,
 } from "./conversation-actor-identity";
 import { prepareMemberCaseProject } from "../projects/case-project";
-import { isConversationId } from "@purin-labs/control-api";
-import { isNonNegativeInteger } from "@purin-labs/std";
-import type { ChatOrigin, ConversationId } from "@purin-labs/control-api";
+import { isConversationId } from "@kiji-kinetics/control-api";
+import { isNonNegativeInteger } from "@kiji-kinetics/std";
+import type { ChatOrigin, ConversationId } from "@kiji-kinetics/control-api";
 import { signalChat } from "./signals";
 import {
   PERMISSION_EXPIRED_MESSAGE,
@@ -25,8 +25,8 @@ import {
 } from "./conversation-machine";
 import { conversationProjectSnapshots } from "./project-context-binding";
 import type { D1Database } from "@cloudflare/workers-types";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { UserId } from "@purin-labs/control-api/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   latestPublicTimelineSequence,
   normalizeConversationTimeline,
@@ -40,7 +40,7 @@ import type {
   ArchivedConversationMetadata,
   ChatPlacement,
   ChatDestination,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   prepareChatDirectoryInitialization,
   parseConversationPlacement,

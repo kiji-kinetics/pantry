@@ -10,19 +10,19 @@ import { UserRound } from "lucide-react";
 import {
   parsePermissionRequiredProblem,
   type PermissionRequired,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
   controlMutation,
   controlRead,
-} from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   PermissionRequestDialog,
   PantryMark,
   type PermissionRequestDecision,
-} from "@purin-labs/ui/index";
+} from "@kiji-kinetics/ui/index";
 import { createAccessRouteTransport } from "./api";
-import type { AccessRouteTransport } from "@purin-labs/control-api/portal/access-models";
+import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import {
   createGrants,
   enableCapabilities,
@@ -124,7 +124,7 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
       open={true}
       onClose={props.onClose}
       requester={{ name: "You", icon: <UserRound aria-hidden="true" /> }}
-      target={{ name: "Purin Pantry", icon: <PantryMark /> }}
+      target={{ name: "Kiji Pantry", icon: <PantryMark /> }}
       title={`${props.action} needs permission to ${label}`}
       subtitle={subtitle(permission, props.grantScope)}
       listHeading="This will allow you to:"

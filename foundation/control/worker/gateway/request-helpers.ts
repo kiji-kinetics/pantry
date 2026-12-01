@@ -1,5 +1,5 @@
-import type { SurfaceKind } from "@purin-labs/contracts";
-import { assertNever } from "@purin-labs/std";
+import type { SurfaceKind } from "@kiji-kinetics/contracts";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   parseSurfaceKind,
   readChannelIdPath,
@@ -7,12 +7,12 @@ import {
   readStringField,
   readWorkspaceIdField,
   type FieldError,
-} from "@purin-labs/contracts/boundary";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/contracts/boundary";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   authorizeConfiguredBearer,
   authorizeFaultInjectionBearer,
-} from "@purin-labs/kernel/fault-injection-auth";
+} from "@kiji-kinetics/kernel/fault-injection-auth";
 import {
   errorResponse,
   methodNotAllowed,
@@ -20,7 +20,7 @@ import {
   readJsonObject,
   type JsonBodyError,
   type JsonObject,
-} from "@purin-labs/kernel/http";
+} from "@kiji-kinetics/kernel/http";
 import {
   parseOrganisationId,
   parseThreadKey,
@@ -29,9 +29,9 @@ import {
   type OrganisationId,
   type ThreadKey,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * The request helpers of a gateway route (Refactor 17): the path segments, the

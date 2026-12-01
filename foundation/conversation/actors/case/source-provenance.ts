@@ -1,10 +1,10 @@
-import type { CaseContent } from "@purin-labs/contracts";
-import type { Variant } from "@purin-labs/type-utils";
+import type { CaseContent } from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   parseOrganisationId,
   parseIntegrationAccountId,
-} from "@purin-labs/kernel/ids";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/kernel/ids";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * The source record of a commerce reference or a record message in a Case

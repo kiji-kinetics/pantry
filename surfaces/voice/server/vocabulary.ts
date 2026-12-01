@@ -1,18 +1,18 @@
-import { VOICE_VOCABULARY_TERM_LIMIT } from "@purin-labs/control-api";
+import { VOICE_VOCABULARY_TERM_LIMIT } from "@kiji-kinetics/control-api";
 
 import {
   CAFE_MENU_ID,
   CAFE_STOREFRONT_ID,
-} from "@purin-labs/area-cafe-contract/server/menu-publication";
+} from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 import {
   cafeServices,
   type CafeShop,
-} from "@purin-labs/area-cafe-contract/server/cafe-services";
-import { deviceReads } from "@purin-labs/area-devices-contract/server/device-reads";
-import type { Env } from "@purin-labs/kernel/env";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { createCommerceClient } from "@purin-labs/area-commerce-contract/server/client";
+} from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
+import { deviceReads } from "@kiji-kinetics/area-devices-contract/server/device-reads";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 
 const CACHE_MS = 5 * 60_000;
 /** A prompt of this length stays well inside Whisper's 224 tokens. */
@@ -21,7 +21,7 @@ const TERM_CHARACTER_LIMIT = 80;
 /**
  * The names that a person says to the agent, first in the list. "Sous Chef" is
  * the agent and the wake phrase's name (Plan 91 phase 6), and "Pantry" the
- * short name of Purin Pantry.
+ * short name of Kiji Pantry.
  */
 const ASSISTANT_NAMES = ["Sous Chef", "Pantry"] as const;
 

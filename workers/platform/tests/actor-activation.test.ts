@@ -8,14 +8,14 @@ import {
   parseActorRegistryId,
   actorPhysicalName,
   type ActorActivationIdentity,
-} from "@purin-labs/actor-runtime/actors/actor-registry";
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import {
   activateActor,
   createActorActivationSchema,
   inspectActorActivation,
-} from "@purin-labs/actor-runtime/actors/actor-activation";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { emptySqliteFixture } from "./sqlite-storage";
 
 describe("actor activation", function actorActivationSuite() {

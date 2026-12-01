@@ -15,12 +15,12 @@ import {
   type CommerceNotificationV1,
   type CommerceOrderV1,
   type CommerceShipmentV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   commerceTransition,
   type CommerceMachineEvent,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import { readRefundAttempt } from "../../payments/payment-records.ts";
 import { listOrders, listShipments } from "../../commerce-persistence.ts";

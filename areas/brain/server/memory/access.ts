@@ -1,8 +1,8 @@
 import {
   organisationAccessOfOneRead,
   type AuthorizedConversationScope,
-} from "@purin-labs/tenancy/organisation-access/access";
-import { parseMemoryCommand } from "@purin-labs/control-api";
+} from "@kiji-kinetics/tenancy/organisation-access/access";
+import { parseMemoryCommand } from "@kiji-kinetics/control-api";
 import type {
   MemoryCommand,
   MemoryCommandErrorCode,
@@ -11,10 +11,10 @@ import type {
   MemoryRevisionView,
   MemoryValidity,
   MemoryView,
-} from "@purin-labs/control-api";
-import type { RequestAuthority } from "@purin-labs/contracts";
-import { assertNever, canonicalJson, parseJsonOrNull } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/control-api";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { assertNever, canonicalJson, parseJsonOrNull } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 import {
   requireActiveOrganisationActorAtPlacement,
@@ -22,22 +22,22 @@ import {
   resolveActiveCaseActorAtPlacement,
   resolveActiveConnectorActorAtPlacement,
   type ActorResolutionError,
-} from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   authorizeCapabilityUse,
   compileTurnAuthority,
   CONTEXT_CASE_READ_CAPABILITY,
-} from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import { readChatControlAuthority } from "@purin-labs/conversation/chat/information-flow";
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import { readChatControlAuthority } from "@kiji-kinetics/conversation/chat/information-flow";
 import type {
   TurnMemoryCandidate,
   TurnMemoryRead,
   TurnMemoryReader,
   TurnMemoryReadRequest,
-} from "@purin-labs/agent/context/assembly/index";
-import { gmailConnectorId } from "@purin-labs/area-inbox-contract/server/connector-ids";
-import type { Env } from "@purin-labs/kernel/env";
-import type { CaseActorStub } from "@purin-labs/actor-runtime/actors/actor-stubs";
+} from "@kiji-kinetics/agent/context/assembly/index";
+import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { CaseActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type {
   BrainOrganisationActor,
   BrainOrganisationStub,
@@ -46,9 +46,9 @@ import {
   parseCaseId,
   parseIntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { readCurrentOrganisationPolicySnapshot } from "@purin-labs/authority/policy-snapshot";
+} from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   canonicalFlowLabel,
   createCurrentSourceFlowLabel,
@@ -56,13 +56,13 @@ import {
   FlowBinding,
   FlowLabel,
   joinFlowLabels,
-} from "@purin-labs/authority/policy/information-flow/index";
-import type { Result } from "@purin-labs/kernel/result";
-import { memberMaySee } from "@purin-labs/conversation/chat/member-view";
+} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { memberMaySee } from "@kiji-kinetics/conversation/chat/member-view";
 import {
   readNoTurnMemory,
   type ShownMemoryRevision,
-} from "@purin-labs/area-brain-contract/server/memory/turn-memory";
+} from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
 import {
   entityRefOrNull,
   memoryApplicabilityKey,
@@ -80,12 +80,12 @@ import type {
   MemoryCorrectionProposalResult,
   RecordScope,
   TurnMemoryReaderInput,
-} from "@purin-labs/area-brain-contract/server/memory/memory-service";
+} from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 
 export type {
   MemoryAccessError,
   TurnMemoryDestination,
-} from "@purin-labs/area-brain-contract/server/memory/memory-service";
+} from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 
 /**
  * A signed-in person whose live authority may read accepted Case context. It

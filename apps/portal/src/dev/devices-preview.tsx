@@ -6,10 +6,10 @@ import type {
   DeviceList,
   DeviceSnapshotList,
   KitchenDeviceView,
-} from "@purin-labs/control-api";
-import "@purin-labs/surface-portal/ui/styles.css";
-import { PageHeader } from "@purin-labs/ui/page-components";
-import { DevicesRoute } from "@purin-labs/area-devices/ui/features/devices/route";
+} from "@kiji-kinetics/control-api";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { PageHeader } from "@kiji-kinetics/ui/page-components";
+import { DevicesRoute } from "@kiji-kinetics/area-devices/ui/features/devices/route";
 
 // The Devices page with a stand-in list. `?role=viewer` removes the network
 // facts, `?list=empty` shows no device, `?list=partial` leaves out a kind and

@@ -7,8 +7,8 @@
 // WALLET payment with `wallet_details.brand` (PAYPAY, D_BARAI, RAKUTEN_PAY,
 // AU_PAY, MERPAY, ALIPAY and others).
 // https://developer.squareup.com/docs/international-development/japan
-import type { InPersonPaymentMethod } from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+import type { InPersonPaymentMethod } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
 export type SquareTenderEvidence = Readonly<{
   paymentMethod: InPersonPaymentMethod;

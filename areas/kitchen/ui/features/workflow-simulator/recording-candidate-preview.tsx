@@ -2,28 +2,28 @@ import React from "react";
 import type {
   PhysicsOutcome,
   PhysicsReplay,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import { PlaybackController } from "./playback-controller";
 import type {
   PlaybackSnapshot,
   PlaybackUpdate,
-} from "@purin-labs/production-simulation/simulator/playback-state";
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import {
   physicsDuration,
   physicsLegAt,
   physicsOutcome,
-} from "@purin-labs/production-simulation/recipes/bakery/physics-playback";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import { PhysicsSceneHost } from "./spatial/physics-scene-host";
-import type { WorkcellSelection } from "@purin-labs/production-simulation/simulator/selection";
+import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { RecordedFitEvent } from "./spatial/floor-plan-geometry";
 import "./recording-candidate-preview.css";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import { LiveValue } from "../production-run/shared/live-value";
 import { LiveText } from "../production-run/shared/live";
 import {
   PlaybackScrubber,
   PlaybackTimeContext,
-  secondsText,
+  elapsedText,
 } from "./playback-cursor";
 
 type Props = Readonly<{ recording: PhysicsReplay }>;
@@ -196,8 +196,8 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
               source={this.time}
               text={legLabel.bind(null, recording)}
             />{" "}
-            · <LiveText source={this.time} text={secondsText} /> /{" "}
-            {duration.toFixed(2)} s
+            · <LiveText source={this.time} text={elapsedText} /> /{" "}
+            {elapsedText(duration)}
           </output>
         </section>
       </PlaybackTimeContext.Provider>

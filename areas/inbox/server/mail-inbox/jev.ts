@@ -1,19 +1,19 @@
-import type { MailMatch, MailRule } from "@purin-labs/control-api";
-import { mailMatch } from "@purin-labs/control-api";
-import { isRecord, isNonNegativeInteger } from "@purin-labs/std";
+import type { MailMatch, MailRule } from "@kiji-kinetics/control-api";
+import { mailMatch } from "@kiji-kinetics/control-api";
+import { isRecord, isNonNegativeInteger } from "@kiji-kinetics/std";
 import {
   TypeSafeDisclosure,
   type TypeSafeDisclosureDenied,
-} from "@purin-labs/agent/typesafe/disclosure";
-import type { TypeSafeInferenceSink } from "@purin-labs/authority/policy/information-flow/types";
-import type { FlowLabel } from "@purin-labs/authority/policy/information-flow/labels";
-import type { TypeSafeCredential } from "@purin-labs/agent/typesafe/credential";
+} from "@kiji-kinetics/agent/typesafe/disclosure";
+import type { TypeSafeInferenceSink } from "@kiji-kinetics/authority/policy/information-flow/types";
+import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/labels";
+import type { TypeSafeCredential } from "@kiji-kinetics/agent/typesafe/credential";
 import {
   jevInputCostMicrousd,
   type JevError,
-} from "@purin-labs/agent/typesafe/system-one-client";
-import type { Result } from "@purin-labs/kernel/result";
-import type { TypeSafeUsageMeasurement } from "@purin-labs/agent/typesafe/evaluation-ledger";
+} from "@kiji-kinetics/agent/typesafe/system-one-client";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { TypeSafeUsageMeasurement } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
 
 type MailDecision = Readonly<{ ruleId: string; outcome: MailMatch }>;
 type MailEvaluation = Readonly<{

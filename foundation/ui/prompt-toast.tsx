@@ -22,7 +22,7 @@ import {
   Maximize2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import "./prompt-toast.css";
 
 type PromptToastTone = "waiting" | "loading" | "success" | "denied" | "failure";

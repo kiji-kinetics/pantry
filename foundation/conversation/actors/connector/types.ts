@@ -4,7 +4,7 @@ import type {
   ConnectorIdentity,
   ConnectorIngress,
   StoredMessageAttachment,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import type { ConnectorCaseWorkEfficiency } from "../connector-case-work";
 
 export type ConnectorResult<T> =

@@ -4,7 +4,7 @@ import type {
   ContextProjectionSearchResult,
   ContextVisibility as ProjectionContextVisibility,
 } from "../projection";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   digestContextBundle,
   materializeContextBundle,
@@ -23,9 +23,9 @@ import {
   decideAutomaticContextAdmission,
   FlowLabel,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import type { FlowRecipient } from "@purin-labs/authority/policy/information-flow/types";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/authority/policy/index";
+import type { FlowRecipient } from "@kiji-kinetics/authority/policy/information-flow/types";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   CanonicalContextSourceRef,
   ContextBundle,
@@ -39,9 +39,9 @@ import type {
   Sha256Digest,
   Timestamp,
 } from "./types";
-import type { ContextVisibility } from "@purin-labs/authority/authorization/access-grants/types";
-import { isPartitionAtOtherRevision } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { ContextVisibility } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { isPartitionAtOtherRevision } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 
 type AssemblyCandidate = {
   readonly organisationId: string;

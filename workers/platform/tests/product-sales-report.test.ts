@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   CommerceAdminClient,
   type ProductSalesReport,
-} from "@purin-labs/commerce-client";
-import type { AccessGrant } from "@purin-labs/authority/authorization/access-grants/types";
-import { selectNamedCommerceQuerySourceGrant } from "@purin-labs/area-commerce/server/entity-plane/context-read";
+} from "@kiji-kinetics/commerce-client";
+import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
+import { selectNamedCommerceQuerySourceGrant } from "@kiji-kinetics/area-commerce/server/entity-plane/context-read";
 import {
   PRODUCT_SALES_SOURCE_TYPES,
   productSalesGrantProbe,
   readBoundProductSales,
-} from "@purin-labs/area-commerce/server/entity-plane/product-sales-report";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/product-sales-report";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { fixtureRequestAuthority } from "./fixtures/plan25-turn";
 
 const NOW = "2026-09-08T00:00:00.000Z";

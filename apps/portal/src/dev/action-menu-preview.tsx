@@ -7,7 +7,7 @@ import {
   Printer,
   Trash2,
 } from "lucide-react";
-import { ActionMenu, type ActionMenuSection } from "@purin-labs/ui/index";
+import { ActionMenu, type ActionMenuSection } from "@kiji-kinetics/ui/index";
 
 type State = { readonly receipt: string };
 

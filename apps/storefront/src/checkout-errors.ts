@@ -1,9 +1,9 @@
 // What the buyer reads when the commerce engine refuses a checkout step.
-import type { CommerceClientError } from "@purin-labs/commerce-client";
+import type { CommerceClientError } from "@kiji-kinetics/commerce-client";
 
 export type CafeLanguage = "en" | "ja";
 
-const PAYMENT_UNAVAILABLE: Readonly<Record<CafeLanguage, string>> = {
+export const PAYMENT_UNAVAILABLE: Readonly<Record<CafeLanguage, string>> = {
   en: "This shop cannot take card payments right now. Your order was not placed, and you were not charged.",
   ja: "このお店では現在カード決済をご利用いただけません。ご注文は確定しておらず、請求もされていません。",
 };

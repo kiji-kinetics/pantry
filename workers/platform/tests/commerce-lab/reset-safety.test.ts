@@ -9,8 +9,8 @@ import {
   parseCanonicalCommerceDelivery,
   resetCommerceLab,
   seedCommerceLab,
-} from "@purin-labs/area-commerce/server/actors/commerce-projection";
-import { createCueDeliverySchema } from "@purin-labs/agent/actors/cue-delivery";
+} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
+import { createCueDeliverySchema } from "@kiji-kinetics/agent/actors/cue-delivery";
 import { emptySqliteFixture, sqlStorage } from "../sqlite-storage";
 import {
   requireIntegrationAccountId,

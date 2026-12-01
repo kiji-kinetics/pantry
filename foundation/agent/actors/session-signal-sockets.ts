@@ -1,13 +1,13 @@
-import type { AuthorizedOrganisationRequest } from "@purin-labs/control/worker/authorization";
-import { controlError } from "@purin-labs/control/worker/http";
-import type { Env } from "@purin-labs/kernel/env";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { controlError } from "@kiji-kinetics/control/worker/http";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseControlSessionId,
   type ControlSessionId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
-import type { ControlRole } from "@purin-labs/tenancy/data/control-plane";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   SOCKET_SILENCE_LIMIT_MS,
   acceptSocket,
@@ -15,8 +15,8 @@ import {
   openSockets,
   socketLastSeenAt,
   socketRouteTag,
-} from "@purin-labs/actor-runtime/actors/hibernatable-sockets";
-import { isNonNegativeInteger, isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
+import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import { socketSessionAccess } from "./socket-session-access";
 
 const ACCESS_REVOKED_CODE = 4403;

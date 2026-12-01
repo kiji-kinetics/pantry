@@ -3,14 +3,14 @@ import type {
   CommerceEntityRevision,
   CommerceSnapshotRevision,
   CustomCommerceEntityRef,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import {
   parseCommerceEntityRevision,
   parseCommerceGraphQuery,
   parseCommerceSnapshotRevision,
   parseEntityPlaneCommand,
   type CommerceEntityPlaneClient,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 const validated: unique symbol = Symbol("bakery operation edit");
 

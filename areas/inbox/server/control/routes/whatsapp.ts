@@ -1,9 +1,9 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   decodeCapture,
   organisationPath,
   pathCaptures,
-} from "@purin-labs/control/worker/path-match";
+} from "@kiji-kinetics/control/worker/path-match";
 import {
   handleWhatsAppAccount,
   handleWhatsAppAccounts,
@@ -17,8 +17,8 @@ import {
   type WhatsAppCaseAction,
   type WhatsAppReplyAction,
 } from "./agents/whatsapp";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 /**
  * The control routes of the WhatsApp accounts, the reply queue and the

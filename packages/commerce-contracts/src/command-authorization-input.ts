@@ -1,10 +1,10 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import {
   StrictObject,
   normalizeContractInput,
   type ContractDecodeResult,
-} from "@purin-labs/contract-schema";
+} from "@kiji-kinetics/contract-schema";
 import { cursorRefusal } from "./cursor-values.ts";
 
 // The request admits an unknown authority; the selected authority parser checks it next.

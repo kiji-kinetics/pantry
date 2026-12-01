@@ -1,29 +1,29 @@
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
-} from "@purin-labs/area-commerce-contract/server/client";
-import { commerceProviderResourceId } from "@purin-labs/area-commerce-contract/server/resource-ids";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
-import { deviceCommands } from "@purin-labs/area-devices-contract/server/device-commands";
-import { deviceFleetStub } from "@purin-labs/area-devices-contract/server/fleet-stub";
+} from "@kiji-kinetics/area-commerce-contract/server/client";
+import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 import {
   executeStockOperation,
   readStockMutation,
-} from "@purin-labs/area-kitchen-contract/server/stock-action-execution";
+} from "@kiji-kinetics/area-kitchen-contract/server/stock-action-execution";
 import type {
   CommerceMutationErrorV1,
   CommerceStockSnapshot,
-} from "@purin-labs/commerce-client";
-import { resolveCurrentOrganisationCommerceMerchantBinding } from "@purin-labs/connections/data/commerce-merchant-binding";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/commerce-client";
+import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { scaledQuantityAmount } from "@purin-labs/kitchen-control-api";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { scaledQuantityAmount } from "@kiji-kinetics/kitchen-control-api";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { readWorkflowDocument } from "../bakery/workflow-revisions";
 import type {
   BakeKitchenPorts,

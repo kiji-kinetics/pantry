@@ -8,9 +8,9 @@ import type {
   CommerceRelationship,
   SourceProvenance,
   SystemCommerceEntityRef,
-} from "@purin-labs/commerce-contracts";
-import type { Result } from "@purin-labs/kernel/result";
-import type { CommerceWasmError } from "@purin-labs/area-commerce-contract/server/delivery-intake";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { CommerceWasmError } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 import { commerceBlotterSystemAttributeIds } from "../actors/commerce-query-schema";
 import type { BlotterQueryPlanResult } from "./blotter-source";
 import { buildCommerceGraphQueryPlanRequest } from "./planner";
@@ -32,13 +32,13 @@ import type {
   CommerceGraphSourceQueryOptions,
   CommerceGraphSourceResult,
   CommerceGraphSourceValue,
-} from "@purin-labs/area-commerce-contract/server/graph-reads";
+} from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 import type {
   CommerceGraphReaderError,
   CommerceGraphSourceError,
-} from "@purin-labs/area-commerce-contract/server/read-errors";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-commerce-contract/server/read-errors";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 const SQLITE_TEXT_ENCODER = new TextEncoder();
 
@@ -73,7 +73,7 @@ export type CommerceGraphCommerceSource = CommerceGraphQuerySource &
       Result<CommerceGraphCapabilityMetadata, CommerceGraphSourceError>
     >;
     queryPlanned: (
-      request: import("@purin-labs/commerce-contracts").CommerceGraphQueryPlanRequest,
+      request: import("@kiji-kinetics/commerce-contracts").CommerceGraphQueryPlanRequest,
     ) => Promise<CommerceGraphPlannedSourceResult>;
     readRelationshipStep?: (
       input: CommerceGraphRelationshipStepInput,
@@ -921,7 +921,7 @@ function staleReaderError(
 
 function relationshipStepReaderFailure(
   query: CommerceGraphQuery,
-  error: import("@purin-labs/area-commerce-contract/server/graph-reads").CommerceGraphRelationshipStepError,
+  error: import("@kiji-kinetics/area-commerce-contract/server/graph-reads").CommerceGraphRelationshipStepError,
 ): Result<never, CommerceGraphReaderError> {
   switch (error.code) {
     case "source_unavailable":

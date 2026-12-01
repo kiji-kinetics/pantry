@@ -1,4 +1,4 @@
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import * as d from "../../document-values.ts";
 import { authoredId } from "../../identity.ts";
 import type { GrinderModel, NativeCell } from "../../native/cell-adapter.ts";

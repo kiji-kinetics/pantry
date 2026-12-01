@@ -2,11 +2,11 @@ import {
   parseCreatedOrganisation,
   type CreatedOrganisation,
   type OrganisationCreationRequest,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
-import { controlMutation } from "@purin-labs/control/portal/control-client";
-import { controlPath } from "@purin-labs/control/portal/control-paths";
+import { controlMutation } from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /**
  * The calls of the setup dialog and the invitation page (Plan 95 step 2).

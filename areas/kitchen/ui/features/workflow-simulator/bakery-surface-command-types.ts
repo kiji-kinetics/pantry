@@ -1,7 +1,7 @@
 import type { BakeryExportFile } from "./production-files.ts";
 import type { ProductionPending } from "./production-session.ts";
 import type { ScenarioRead } from "./scenario-api.ts";
-import type { RunSnapshotPage } from "@purin-labs/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotPage } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import type { ProductionNavigation } from "./production-navigation.ts";
 import type { PreparedProductionReplacement } from "./production-draft.ts";
 import type { PreparedRehearsalReview } from "./rehearsal-edits.ts";
@@ -11,7 +11,7 @@ import type {
   BakeryRunSaveInspection,
   BakeryScenarioSaveInspection,
   BakeryFileManifest,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import type {
   ProductionReady,
   ProductionSession,
@@ -28,10 +28,10 @@ import type {
   BakerySurfaceEditProposalV1,
   BakerySurfaceProductionDraft,
   BakerySurfaceTaskDetail,
-} from "@purin-labs/bakery-model/bakery-surface";
-import type { RecordingNavigation } from "@purin-labs/production-simulation/simulator/playback-state";
-import type { Settings } from "@purin-labs/bakery-model/bakery";
-import type { Run } from "@purin-labs/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { RecordingNavigation } from "@kiji-kinetics/production-simulation/simulator/playback-state";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type {
   RecordingAcceptanceTarget,
   PreparedRecordingAcceptance,
@@ -39,15 +39,15 @@ import type {
   SimulatorState,
   WorkspaceRunSaveStatus,
 } from "./simulator-state.ts";
-import type { Selection } from "@purin-labs/production-simulation/simulator/selection";
+import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { PreparedWorkspaceRun } from "./workspace-runs-api.ts";
 import type { WorkspaceRunReview } from "./workspace-run-review.ts";
 import type { ProductionScenarioRead } from "./production-scenario-api";
 import type {
   AgentScenarioSavePayload,
   AgentScenarioSaveManifest,
-} from "@purin-labs/bakery-model/bakery-agent-scenario-save";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/bakery-model/bakery-agent-scenario-save";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type BakerySurfaceCommandTransition =
   | Readonly<{ kind: "applied"; state: SimulatorState }>

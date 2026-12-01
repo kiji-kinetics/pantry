@@ -3,7 +3,7 @@
  * the connection attempts in flight and the provider cleanups. The Worker
  * registers them for the Actor runtime (`worker-ports.ts`).
  */
-import type { ProviderWorkReads } from "@purin-labs/actor-runtime/data/provider-work-reads";
+import type { ProviderWorkReads } from "@kiji-kinetics/actor-runtime/data/provider-work-reads";
 
 export const PROVIDER_WORK_READS: ProviderWorkReads = {
   pendingOperation: (db, organisationId) =>

@@ -1,4 +1,4 @@
-import { canonicalJson } from "@purin-labs/std";
+import { canonicalJson } from "@kiji-kinetics/std";
 
 /** A shared physical resource or product must have one consistent definition. */
 export function sharedRecipeRecords<T extends Readonly<{ id: string }>>(

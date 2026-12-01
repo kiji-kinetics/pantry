@@ -14,9 +14,9 @@ import {
   type CommerceReturnCommandV1,
   type CommerceReturnLineV1,
   type CommerceReturnV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
-import { commerceTransition } from "@purin-labs/commerce-contracts";
+import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
 import { listRefundAttemptsForOrder } from "../../payments/payment-records.ts";
 import type { CommerceDatabase } from "../../database.ts";
 import type { ReceiptPurchaseCheck } from "../built-in-ports.ts";

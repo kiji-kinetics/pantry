@@ -20,8 +20,8 @@ import type {
   CommerceAdminClient,
   CommerceBuyerPaymentResultV1,
   CommercePaymentClientConfirmationV1,
-} from "@purin-labs/commerce-client";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { isRecord } from "@kiji-kinetics/std";
 import { expect, it } from "vitest";
 
 import { SquareApi } from "../src/payments/square/square-api.ts";

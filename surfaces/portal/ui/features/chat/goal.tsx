@@ -5,14 +5,14 @@ import {
   type ChatGoalView,
   type ChatGoalCommand,
   type ConversationId,
-} from "@purin-labs/control-api";
-import { errorMessage } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { errorMessage } from "@kiji-kinetics/std";
 import {
   controlRead,
   controlWrite,
   readCookie,
-} from "@purin-labs/control/portal/control-client";
-import { syncDialog, cancelDialog } from "@purin-labs/ui/dialog";
+} from "@kiji-kinetics/control/portal/control-client";
+import { syncDialog, cancelDialog } from "@kiji-kinetics/ui/dialog";
 import "./goal.css";
 
 /** Token budget that `/goal <objective>` uses when the chat has no goal yet. */

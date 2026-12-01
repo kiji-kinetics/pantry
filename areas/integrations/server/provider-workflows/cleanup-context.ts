@@ -1,12 +1,12 @@
-import type { OrganisationDatabaseSession } from "@purin-labs/kernel/database-handles";
-import type { VaultHandle } from "@purin-labs/authority/credential-vault/index";
-import type { ProviderCleanupByProvider } from "@purin-labs/area-integrations-contract/server/provider-adapter";
+import type { OrganisationDatabaseSession } from "@kiji-kinetics/kernel/database-handles";
+import type { VaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
+import type { ProviderCleanupByProvider } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import type {
   IntegrationAccountId,
   OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { isRecord } from "@purin-labs/std";
-import { readWhatsAppBusinessAccountId } from "@purin-labs/area-inbox-contract/server/account-erasure";
+} from "@kiji-kinetics/kernel/ids";
+import { isRecord } from "@kiji-kinetics/std";
+import { readWhatsAppBusinessAccountId } from "@kiji-kinetics/area-inbox-contract/server/account-erasure";
 
 export type ProviderCleanupBaseInput<
   P extends keyof ProviderCleanupByProvider,

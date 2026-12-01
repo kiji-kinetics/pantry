@@ -10,10 +10,10 @@ import {
   type CommerceApiCredentialsV1,
   type CommerceIssuedApiKeyV1,
   type CommerceMerchantClosureV1,
-} from "@purin-labs/commerce-contracts/records/api-access";
+} from "@kiji-kinetics/commerce-contracts/records/api-access";
 import {
   parseCommerceInPersonCheckoutPaymentCollectionV1 as parseCommerceInPersonCheckoutPaymentCollectionV1Record,
-} from "@purin-labs/commerce-contracts/records/api-payment-session";
+} from "@kiji-kinetics/commerce-contracts/records/api-payment-session";
 import {
   commerceBearerToken,
   type CommerceApiScope,
@@ -22,14 +22,15 @@ import {
 import {
   type CheckoutProfile,
   type PointOfSaleConfiguration,
-} from "@purin-labs/commerce-contracts";
-import { errorMessage } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/commerce-contracts";
+import { errorMessage } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   parseTenderRefund,
   type CancelCommerceOrderV1,
   type RefundCommerceOrderTendersV1,
   type RecordCommerceCounterManualCashRefundV1,
+  type RecordCommerceProviderRefundV1,
   type RefundCommerceOrderV1,
   type CommerceTenderRefundV1,
 } from "./after-sale.ts";
@@ -48,31 +49,41 @@ import {
   type CommerceCheckoutProfileActivationV1,
 } from "./checkout-profile.ts";
 import {
-  parseCommerceStorefrontShopNameChangeV1,
-  parseCommerceStorefrontShopNameV1,
+  parseStorefrontShopName,
+  parseStorefrontShopNameChange,
+  parseStorefrontSiteOrigins,
+  parseStorefrontSiteOriginsChange,
+  storefrontSettingPath,
   type CommerceStorefrontShopNameChangeV1,
   type CommerceStorefrontShopNameV1,
-} from "@purin-labs/commerce-contracts/records/api-shop-names";
+  type CommerceStorefrontSiteOriginsChangeV1,
+  type CommerceStorefrontSiteOriginsV1,
+  type SetCommerceStorefrontSiteOriginsV1,
+} from "./storefront-settings.ts";
 import {
   parseCommerceFailedPaymentsV1,
   type CommerceFailedPaymentsV1,
-} from "@purin-labs/commerce-contracts/records/api-failed-payments";
+} from "@kiji-kinetics/commerce-contracts/records/api-failed-payments";
 import {
   parseCommercePaymentsV1,
   type CommercePaymentsV1,
-} from "@purin-labs/commerce-contracts/records/api-payments";
+} from "@kiji-kinetics/commerce-contracts/records/api-payments";
 import {
   parseCommerceOrderTimesV1,
   type CommerceOrderTimesV1,
-} from "@purin-labs/commerce-contracts/records/api-order-times";
+} from "@kiji-kinetics/commerce-contracts/records/api-order-times";
+import {
+  parseCommerceSalesTimelineV1,
+  type CommerceSalesTimelineV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-sales-timeline";
 import {
   parseCommerceBankPayoutsV1,
   type CommerceBankPayoutsV1,
-} from "@purin-labs/commerce-contracts/records/api-bank-payouts";
+} from "@kiji-kinetics/commerce-contracts/records/api-bank-payouts";
 import {
   parseCommercePickupQueue,
   type CommercePickupQueueV2,
-} from "@purin-labs/commerce-contracts/records/api-pickup-queue";
+} from "@kiji-kinetics/commerce-contracts/records/api-pickup-queue";
 import {
   parseMerchantSnapshot,
   parsePointOfSaleConfiguration,
@@ -112,7 +123,16 @@ import {
   type CommerceMutationReceiptV1,
   type CommerceMutationResultV1,
 } from "./mutations.ts";
-import type { ObserveCommercePaymentDisputeV1 } from "./payment-dispute.ts";
+import {
+  parsePaymentDisputes,
+  parseUnplacedCapture,
+  parseUnplacedCaptures,
+  type CommercePaymentDisputesV1,
+  type CommerceUnplacedCaptureV1,
+  type CommerceUnplacedCapturesV1,
+  type ObserveCommercePaymentDisputeV1,
+  type ResolveCommerceUnplacedCaptureV1,
+} from "./payment-dispute.ts";
 import type {
   UpdateCommerceOfferV1,
   UpdateCommerceStorefrontTaxV1,
@@ -222,6 +242,7 @@ import {
   parseEventPage,
   parseFeedConsumer,
   parseWebhookSecretRotated,
+  parseWebhookSecretShown,
   parseWebhookSubscriptionCreated,
   parseWebhookSubscriptions,
   type CreateCommerceWebhookSubscriptionV1,
@@ -231,6 +252,7 @@ import {
   type CommerceFeedConsumerV1,
   type CommerceReceivedEventPageV1,
   type CommerceWebhookSecretRotatedV1,
+  type CommerceWebhookSecretShownV1,
   type CommerceWebhookSubscriptionCreatedV1,
   type CommerceWebhookSubscriptionV1,
 } from "./events.ts";
@@ -277,49 +299,24 @@ import {
   responseMessage,
 } from "./wire-readers.ts";
 import {
-  parseAdjustOfferPriceCommandRecord,
-  parseBeginCheckoutPaymentCommandRecord,
-  parseCollectInPersonCheckoutPaymentCommandRecord,
-  parseCompletePickupCommandRecord,
-  parseConfigurePickupStorefrontCommandRecord,
-  parseConfigureShippingStorefrontCommandRecord,
   parseCounterSaleRecord,
-  parseCreateInPersonCheckoutCommandRecord,
-  parseCreateInventoryItemCommandRecord,
-  parseCreateLocationCommandRecord,
-  parseCreatePickupCheckoutCommandRecord,
   parseDemoProfileRecord,
-  parseExpireCheckoutCommandRecord,
   parseInventoryReconciliationChangeRecord,
   parseInventoryReconciliationTargetRecord,
-  parseMarkPickupReadyCommandRecord,
   parseMerchantProvisioningResultRecord,
   parseMigrationInventoryRecord,
   parseOfferPriceResultRecord,
-  parseOpenInventoryPositionCommandRecord,
-  parsePlaceChannelListingCommandRecord,
-  parsePlacePaidCheckoutCommandRecord,
-  parsePrepareCatalogListingCommandRecord,
-  parseProvisionDemoCommandRecord,
-  parseProvisionMerchantCommandRecord,
-  parsePublishCatalogListingCommandRecord,
-  parsePublishPointOfSaleConfigurationCommandRecord,
-  parseReceiveInventoryCommandRecord,
-  parseReconcileInventoryCommandRecord,
-  parseRecordCheckoutPaymentCaptureCommandRecord,
-  parseRecordCounterCashPaymentCommandRecord,
-  parseResolveCheckoutPaymentCommandRecord,
   parseCommerceSquarePaymentAccountV1Record,
   parseCommerceStripePaymentAccountV1Record,
   parseCommerceStripeOnboardingV1Record,
   parseCommercePaymentAccountsV1Record,
+  parseCommerceKomojuPaymentAccountV1Record,
   parseCommerceSquareConnectionV1Record,
   parseCommerceSquareLocationsV1Record,
   parseCommerceSquareDevicesV1Record,
   parseCommerceSquareDeviceCodeV1Record,
-  parseUpdateProductDescriptionCommandRecord,
-} from "@purin-labs/commerce-contracts/records/api-admin";
-import type * as WireAdmin from "@purin-labs/commerce-contracts/records/api-admin";
+} from "@kiji-kinetics/commerce-contracts/records/api-admin";
+import type * as WireAdmin from "@kiji-kinetics/commerce-contracts/records/api-admin";
 
 /**
  * Lets a location of the merchant's connected Square account take payments
@@ -356,6 +353,16 @@ type CommerceStripePaymentAccountV1 =
 type CommerceStripeOnboardingV1 =
   WireAdmin.CommerceStripeOnboardingV1;
 type CommercePaymentAccountsV1 = WireAdmin.CommercePaymentAccountsV1;
+/** The keys and methods of a merchant's own KOMOJU account (Plan 98). */
+export type ConnectCommerceKomojuAccountV1 = Readonly<{
+  paymentProviderBindingId: string;
+  publishableKey: string;
+  secretKey: string;
+  webhookSecret: string;
+  methods: readonly WireAdmin.CommerceKomojuPaymentAccountV1["methods"][number][];
+  /** Whole days, 1 to 30, that a voucher or a bank transfer waits; default 3. */
+  offlinePaymentDays?: number;
+}>;
 export type CommerceSquareConnectionV1 = WireAdmin.CommerceSquareConnectionV1;
 type CommerceSquareLocationsV1 = WireAdmin.CommerceSquareLocationsV1;
 type CommerceSquareDevicesV1 = WireAdmin.CommerceSquareDevicesV1;
@@ -408,10 +415,6 @@ export type AdjustCommerceOfferPriceV1 = WireAdmin.AdjustCommerceOfferPriceV1;
  * Commerce carries the revisions the approval was bound to rather than
  * whatever is current.
  */
-export function parseAdjustOfferPriceCommand(value: unknown): AdjustCommerceOfferPriceV1 {
-  return decodeRecord(parseAdjustOfferPriceCommandRecord, value);
-}
-
 type SetCommerceOfferPricePolicyV1 = Readonly<{
   merchantId: string;
   offerId: string;
@@ -769,8 +772,32 @@ export class CommerceAdminClient {
     storefrontId: string,
   ): Promise<CommerceClientResult<CommerceStorefrontShopNameV1>> {
     return this.#read(
-      storefrontShopNamePath(merchantId, storefrontId),
+      storefrontSettingPath(merchantId, storefrontId, "shop-name"),
       parseStorefrontShopName,
+    );
+  }
+
+  /** The sites that may embed a storefront's payment frame (Plan 98). */
+  async readStorefrontSiteOrigins(
+    merchantId: string,
+    storefrontId: string,
+  ): Promise<CommerceClientResult<CommerceStorefrontSiteOriginsV1>> {
+    return this.#read(
+      storefrontSettingPath(merchantId, storefrontId, "site-origins"),
+      parseStorefrontSiteOrigins,
+    );
+  }
+
+  /** Replaces the list; a list read at an older revision answers `stale`. */
+  async setStorefrontSiteOrigins(
+    merchantId: string,
+    storefrontId: string,
+    input: SetCommerceStorefrontSiteOriginsV1,
+  ): Promise<CommerceClientResult<CommerceStorefrontSiteOriginsChangeV1>> {
+    return this.#request(
+      storefrontSettingPath(merchantId, storefrontId, "site-origins"),
+      { method: "PUT", body: JSON.stringify(input) },
+      parseStorefrontSiteOriginsChange,
     );
   }
 
@@ -784,7 +811,7 @@ export class CommerceAdminClient {
     name: string,
   ): Promise<CommerceClientResult<CommerceStorefrontShopNameChangeV1>> {
     return this.#request(
-      storefrontShopNamePath(merchantId, storefrontId),
+      storefrontSettingPath(merchantId, storefrontId, "shop-name"),
       { method: "PUT", body: JSON.stringify({ name }) },
       parseStorefrontShopNameChange,
     );
@@ -1531,6 +1558,27 @@ export class CommerceAdminClient {
     );
   }
 
+  /**
+   * Shows a secret that was kept for later, one time (Plan 98): null when it
+   * was shown before, or when the subscription changed.
+   */
+  async showWebhookSecret(
+    input: Readonly<{
+      merchantId: string;
+      subscriptionId: string;
+      expectedRevision: number;
+    }>,
+  ): Promise<CommerceClientResult<CommerceWebhookSecretShownV1>> {
+    return this.#request(
+      `${webhookSubscriptionPath(input)}/secret-display`,
+      {
+        method: "POST",
+        body: JSON.stringify({ expectedRevision: input.expectedRevision }),
+      },
+      parseWebhookSecretShown,
+    );
+  }
+
   async deleteWebhookSubscription(
     command: CommerceCommandInput<DeleteCommerceWebhookSubscriptionV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -1589,6 +1637,18 @@ export class CommerceAdminClient {
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-accounts/stripe/onboarding`,
       { method: "POST", body: JSON.stringify(input) },
       (value) => decodeRecord(parseCommerceStripeOnboardingV1Record, value),
+    );
+  }
+
+  /** Connects or replaces a KOMOJU account; the answer holds no secret. */
+  async connectKomojuAccount(
+    merchantId: string,
+    input: ConnectCommerceKomojuAccountV1,
+  ): Promise<CommerceClientResult<WireAdmin.CommerceKomojuPaymentAccountV1>> {
+    return this.#request(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-accounts/komoju`,
+      { method: "PUT", body: JSON.stringify(input) },
+      (value) => decodeRecord(parseCommerceKomojuPaymentAccountV1Record, value),
     );
   }
 
@@ -2110,6 +2170,51 @@ export class CommerceAdminClient {
     );
   }
 
+  /** Records a refund made on the provider's dashboard; calls no provider. */
+  async recordProviderRefund(
+    command: CommerceCommandInput<RecordCommerceProviderRefundV1>,
+  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
+    return this.#command(
+      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/orders/${encodeURIComponent(command.orderId)}/provider-refunds`,
+      "POST",
+      command,
+      ["orderId"],
+    );
+  }
+
+  /** Captures that placed no order: the open ones first. */
+  async listUnplacedCaptures(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceUnplacedCapturesV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/unplaced-captures`,
+      parseUnplacedCaptures,
+    );
+  }
+
+  /** A stale `expectedRevision` answers HTTP 409. */
+  async resolveUnplacedCapture(
+    merchantId: string,
+    paymentAttemptId: string,
+    command: ResolveCommerceUnplacedCaptureV1,
+  ): Promise<CommerceClientResult<CommerceUnplacedCaptureV1>> {
+    return this.#request(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/unplaced-captures/${encodeURIComponent(paymentAttemptId)}/resolution`,
+      { method: "POST", body: JSON.stringify(command) },
+      parseUnplacedCapture,
+    );
+  }
+
+  /** The merchant's payment disputes: the open ones first. */
+  async listPaymentDisputes(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommercePaymentDisputesV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-disputes`,
+      parsePaymentDisputes,
+    );
+  }
+
   async resolveCheckoutPayment(
     command: CommerceCommandInput<ResolveCommerceCheckoutPaymentV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -2414,6 +2519,21 @@ export class CommerceAdminClient {
     );
   }
 
+  /** The sales of a window as totals for each half hour; it names no buyer. */
+  async readSalesTimeline(
+    merchantId: string,
+    window: Readonly<{ start: string; end: string }>,
+  ): Promise<CommerceClientResult<CommerceSalesTimelineV1>> {
+    const params = new URLSearchParams({
+      start: window.start,
+      end: window.end,
+    });
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/reports/sales-timeline?${params.toString()}`,
+      parseSalesTimeline,
+    );
+  }
+
   /** `start` and `end` are calendar days; `end` is not part of the window. */
   async readBankPayouts(
     merchantId: string,
@@ -2687,15 +2807,12 @@ export class CommerceAdminClient {
   }
 }
 
-function storefrontShopNamePath(
-  merchantId: string,
-  storefrontId: string,
-): string {
-  return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/storefronts/${encodeURIComponent(requireText(storefrontId, "storefrontId"))}/shop-name`;
-}
-
 function parseOrderTimes(value: unknown): CommerceOrderTimesV1 {
   return decodeRecord(parseCommerceOrderTimesV1, value);
+}
+
+function parseSalesTimeline(value: unknown): CommerceSalesTimelineV1 {
+  return decodeRecord(parseCommerceSalesTimelineV1, value);
 }
 
 function parseBankPayouts(value: unknown): CommerceBankPayoutsV1 {
@@ -2712,26 +2829,6 @@ function parsePayments(value: unknown): CommercePaymentsV1 {
 
 function parsePickupQueue(value: unknown): CommercePickupQueueV2 {
   return decodeRecord(parseCommercePickupQueue, value);
-}
-
-function parseStorefrontShopName(
-  value: unknown,
-): CommerceStorefrontShopNameV1 {
-  return decodeRecord(parseCommerceStorefrontShopNameV1, value);
-}
-
-function parseStorefrontShopNameChange(
-  value: unknown,
-): CommerceStorefrontShopNameChangeV1 {
-  return decodeRecord(parseCommerceStorefrontShopNameChangeV1, value);
-}
-
-export function parseProvisionMerchantCommand(value: unknown): ProvisionCommerceMerchantV1 {
-  return decodeRecord(parseProvisionMerchantCommandRecord, value);
-}
-
-export function parseProvisionDemoCommand(value: unknown): ProvisionCommerceDemoV1 {
-  return decodeRecord(parseProvisionDemoCommandRecord, value);
 }
 
 export function parseCommerceDemoProfile(value: unknown): CommerceDemoProfile {
@@ -2757,102 +2854,10 @@ function parseMerchantProvisioningResult(value: unknown): CommerceMerchantProvis
   return decodeRecord(parseMerchantProvisioningResultRecord, value);
 }
 
-export function parseCreateLocationCommand(value: unknown): CreateCommerceLocationV1 {
-  return decodeRecord(parseCreateLocationCommandRecord, value);
-}
-
-export function parsePrepareCatalogListingCommand(value: unknown): PrepareCommerceCatalogListingV1 {
-  return decodeRecord(parsePrepareCatalogListingCommandRecord, value);
-}
-
-export function parseUpdateProductDescriptionCommand(value: unknown): UpdateCommerceProductDescriptionV1 {
-  return decodeRecord(parseUpdateProductDescriptionCommandRecord, value);
-}
-
-export function parseConfigurePickupStorefrontCommand(value: unknown): ConfigureCommercePickupStorefrontV1 {
-  return decodeRecord(parseConfigurePickupStorefrontCommandRecord, value);
-}
-
-export function parseConfigureShippingStorefrontCommand(value: unknown): ConfigureCommerceShippingStorefrontV1 {
-  return decodeRecord(parseConfigureShippingStorefrontCommandRecord, value);
-}
-
-export function parsePlaceChannelListingCommand(value: unknown): PlaceCommerceChannelListingV1 {
-  return decodeRecord(parsePlaceChannelListingCommandRecord, value);
-}
-
-export function parseCreatePickupCheckoutCommand(value: unknown): CreateCommercePickupCheckoutV1 {
-  return decodeRecord(parseCreatePickupCheckoutCommandRecord, value);
-}
-
-export function parsePublishPointOfSaleConfigurationCommand(value: unknown): PublishCommercePointOfSaleConfigurationV1 {
-  return decodeRecord(parsePublishPointOfSaleConfigurationCommandRecord, value);
-}
-
-export function parseCreateInPersonCheckoutCommand(value: unknown): CreateCommerceInPersonCheckoutV1 {
-  return decodeRecord(parseCreateInPersonCheckoutCommandRecord, value);
-}
-
-export function parseBeginCheckoutPaymentCommand(value: unknown): BeginCommerceCheckoutPaymentV1 {
-  return decodeRecord(parseBeginCheckoutPaymentCommandRecord, value);
-}
-
-export function parseCollectInPersonCheckoutPaymentCommand(value: unknown): CollectCommerceInPersonCheckoutPaymentV1 {
-  return decodeRecord(parseCollectInPersonCheckoutPaymentCommandRecord, value);
-}
-
-export function parseRecordCounterCashPaymentCommand(value: unknown): RecordCommerceCounterCashPaymentV1 {
-  return decodeRecord(parseRecordCounterCashPaymentCommandRecord, value);
-}
-
 function parseInPersonCheckoutPaymentCollection(
   value: unknown,
 ): CommerceInPersonCheckoutPaymentCollectionV1 {
   return decodeRecord(parseCommerceInPersonCheckoutPaymentCollectionV1Record, value);
-}
-
-export function parseRecordCheckoutPaymentCaptureCommand(value: unknown): RecordCommerceCheckoutPaymentCaptureV1 {
-  return decodeRecord(parseRecordCheckoutPaymentCaptureCommandRecord, value);
-}
-
-export function parsePlacePaidCheckoutCommand(value: unknown): PlaceCommercePaidCheckoutV1 {
-  return decodeRecord(parsePlacePaidCheckoutCommandRecord, value);
-}
-
-export function parseMarkPickupReadyCommand(value: unknown): MarkCommercePickupReadyV1 {
-  return decodeRecord(parseMarkPickupReadyCommandRecord, value);
-}
-
-export function parseCompletePickupCommand(value: unknown): CompleteCommercePickupV1 {
-  return decodeRecord(parseCompletePickupCommandRecord, value);
-}
-
-export function parseResolveCheckoutPaymentCommand(value: unknown): ResolveCommerceCheckoutPaymentV1 {
-  return decodeRecord(parseResolveCheckoutPaymentCommandRecord, value);
-}
-
-export function parseExpireCheckoutCommand(value: unknown): ExpireCommerceCheckoutV1 {
-  return decodeRecord(parseExpireCheckoutCommandRecord, value);
-}
-
-export function parsePublishCatalogListingCommand(value: unknown): PublishCommerceCatalogListingV1 {
-  return decodeRecord(parsePublishCatalogListingCommandRecord, value);
-}
-
-export function parseCreateInventoryItemCommand(value: unknown): CreateCommerceInventoryItemV1 {
-  return decodeRecord(parseCreateInventoryItemCommandRecord, value);
-}
-
-export function parseOpenInventoryPositionCommand(value: unknown): OpenCommerceInventoryPositionV1 {
-  return decodeRecord(parseOpenInventoryPositionCommandRecord, value);
-}
-
-export function parseReceiveInventoryCommand(value: unknown): ReceiveCommerceInventoryV3 {
-  return decodeRecord(parseReceiveInventoryCommandRecord, value);
-}
-
-export function parseReconcileInventoryCommand(value: unknown): ReconcileCommerceInventoryV1 {
-  return decodeRecord(parseReconcileInventoryCommandRecord, value);
 }
 
 export function parseInventoryReconciliationTarget(value: unknown): ReconcileCommerceInventoryV1["target"] {

@@ -1,7 +1,7 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { PlaybackCursor } from "./playback-cursor";
-import type { StationId } from "@purin-labs/bakery-model/bakery";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import {
   clock,
   getActiveVitrineChannelFilter,
@@ -16,14 +16,14 @@ import {
   type Run,
   type Station,
   type VitrineStockSnapshot,
-} from "@purin-labs/production-simulation/recipes/bakery/schedule";
-import type { Selection } from "@purin-labs/production-simulation/simulator/selection";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import {
   equipmentAt,
   equipmentSummary,
   equipmentTimeline,
   type EquipmentSpan,
-} from "@purin-labs/production-simulation/simulator/equipment-timeline";
+} from "@kiji-kinetics/production-simulation/simulator/equipment-timeline";
 import "./equipment-lanes.css";
 
 type Props = Readonly<{

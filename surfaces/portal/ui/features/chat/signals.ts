@@ -2,12 +2,12 @@ import {
   parseChatSignal,
   SURFACE_EFFECT_SIGNAL,
   type ChatSignal,
-} from "@purin-labs/control-api";
-import { SignalSocket } from "@purin-labs/collaboration/portal/signal-socket";
+} from "@kiji-kinetics/control-api";
+import { SignalSocket } from "@kiji-kinetics/collaboration/portal/signal-socket";
 import {
   announceSurfaceEffect,
   setSurfaceSignalsLive,
-} from "@purin-labs/ui/features/surface-effect-signals";
+} from "@kiji-kinetics/ui/features/surface-effect-signals";
 
 /**
  * The chat page's signal socket. While the socket is down, `live()` is false

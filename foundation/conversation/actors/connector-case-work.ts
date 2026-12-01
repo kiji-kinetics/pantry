@@ -1,4 +1,4 @@
-import type { ConnectorIdentity } from "@purin-labs/contracts";
+import type { ConnectorIdentity } from "@kiji-kinetics/contracts";
 
 import {
   parseConnectorId,
@@ -6,17 +6,17 @@ import {
   parseOrganisationId,
   type OrganisationId,
   type RequestId,
-} from "@purin-labs/kernel/ids";
-import { parseOrganisationPlacement } from "@purin-labs/tenancy/placement";
-import type { Result } from "@purin-labs/kernel/result";
-import type { SessionActorRoute } from "@purin-labs/actor-runtime/actors/actor-router";
-import type { CountRow } from "@purin-labs/actor-runtime/actors/sql-rows";
+} from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { SessionActorRoute } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { CountRow } from "@kiji-kinetics/actor-runtime/actors/sql-rows";
 import {
   isNonBlankString,
   isNonNegativeInteger,
   isRecord,
   parseJsonOrNull,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 /**
  * What the queue reads of a command. A command is stored as its JSON, and

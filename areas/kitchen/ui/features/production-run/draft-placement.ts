@@ -1,8 +1,8 @@
-import { NODE_COLUMN, NODE_ROW } from "@purin-labs/bakery-workflow/layout";
+import { NODE_COLUMN, NODE_ROW } from "@kiji-kinetics/bakery-workflow/layout";
 import {
   DRAFT_BOUNDS,
   type DraftSnapshot,
-} from "@purin-labs/workflow-canvas-crdt/draft";
+} from "@kiji-kinetics/workflow-canvas-crdt/draft";
 
 /** Where the workflow draft canvas places a step. */
 

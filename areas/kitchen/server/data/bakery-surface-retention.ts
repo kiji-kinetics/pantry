@@ -1,5 +1,5 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 /** A finished page effect stays this long after its last change. */
 const ENDED_SURFACE_EFFECT_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;

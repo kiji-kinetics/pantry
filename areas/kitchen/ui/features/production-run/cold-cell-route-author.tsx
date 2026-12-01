@@ -1,21 +1,21 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
   recurringColdCellScenario,
   type ColdCellComparison,
-} from "@purin-labs/production-simulation/recipes/recurring-cold-cell";
-import { parseNativeCell } from "@purin-labs/production-simulation/native/cell-adapter";
+} from "@kiji-kinetics/production-simulation/recipes/recurring-cold-cell";
+import { parseNativeCell } from "@kiji-kinetics/production-simulation/native/cell-adapter";
 import {
   authoredId,
   type PhysicalCellDefinition,
-} from "@purin-labs/production-simulation";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/production-simulation";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parsePersistentCell,
   type PersistentRackCell,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
-import type { OvenRunSource } from "@purin-labs/production-simulation/runs/oven-run-file";
+import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 
 const CASES: readonly Readonly<{
   id: string;

@@ -1,4 +1,4 @@
-import type { ChatForkHistoryReads } from "@purin-labs/agent/chat/fork-history";
+import type { ChatForkHistoryReads } from "@kiji-kinetics/agent/chat/fork-history";
 
 // The read of the chat forks that the agent module makes when it collects
 // the attachments that a fork still holds (Refactor 17). The Worker

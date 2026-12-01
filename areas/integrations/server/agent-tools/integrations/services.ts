@@ -1,4 +1,4 @@
-import type { IntegrationDiscoveryView } from "@purin-labs/contracts";
+import type { IntegrationDiscoveryView } from "@kiji-kinetics/contracts";
 import type {
   AirtableReadInput,
   AirtableWriteInput,
@@ -7,8 +7,8 @@ import type {
   CustomConnectorReadCatalogEntry,
   CustomConnectorWriteCatalogEntry,
 } from "../../custom-connectors";
-import { defineToolFamily } from "@purin-labs/agent-tools/define-tool";
-import type { PreparedEffect } from "@purin-labs/agent-tools/tool-effect";
+import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 type HarnessCustomConnectorRead = (
   entry: CustomConnectorReadCatalogEntry,

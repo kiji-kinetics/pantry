@@ -4,11 +4,11 @@
 // answer is a hint: Commerce reads the payment from Square before it places
 // the order.
 // https://developer.squareup.com/docs/pos-api/web-technical-reference
-import { isRecord, parseJsonOrNull } from "@purin-labs/std";
+import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
 /**
- * The one callback URL path that Purin's Square application must list. The
- * Purin operator sets it in the Square Developer Console; the shop cannot.
+ * The one callback URL path that Kiji's Square application must list. The
+ * Kiji operator sets it in the Square Developer Console; the shop cannot.
  */
 const SQUARE_POS_CALLBACK_PATH = "/portal/square-pos-return";
 

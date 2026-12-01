@@ -1,17 +1,27 @@
 import React from "react";
-import { Copy, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import {
   Button,
   ConfirmInPlace,
   EmptyState,
+  ShownOnceSecret,
   SideDrawer,
-} from "@purin-labs/ui/index";
-import { apiKeyErrorMessage, GRANTABLE_SCOPE_LABELS, GRANTABLE_SCOPES, issueCommerceApiKey, readCommerceApiKeys, revokeCommerceApiKey, type GrantableScope } from "./api";
-import type { CommerceApiKey } from "@purin-labs/control-api/portal/api-keys";
-import "@purin-labs/area-integrations-contract/ui/features/vault/styles.css";
+} from "@kiji-kinetics/ui/index";
+import {
+  apiKeyErrorMessage,
+  GRANTABLE_SCOPE_LABELS,
+  GRANTABLE_SCOPES,
+  issueCommerceApiKey,
+  readCommerceApiKeys,
+  revokeCommerceApiKey,
+  type GrantableScope,
+} from "./api";
+import type { CommerceApiKey } from "@kiji-kinetics/control-api/portal/api-keys";
+import { DrawerFailure, DrawerForm } from "../drawer-form";
+import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 import "./styles.css";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
  * Commerce API keys (Plan 80 step 3): an owner or admin gives the shop's own
@@ -42,7 +52,6 @@ export function CommerceApiKeysRoute(props: {
   const [drawer, setDrawer] = React.useState<Drawer | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [failure, setFailure] = React.useState<string | null>(null);
-  const [copied, setCopied] = React.useState(false);
   const dialog = React.useRef<HTMLDialogElement>(null);
 
   const reload = React.useCallback(async () => {
@@ -63,15 +72,12 @@ export function CommerceApiKeysRoute(props: {
   const open = (next: Drawer | null): void => {
     setDrawer(next);
     setFailure(null);
-    setCopied(false);
   };
   const close = (): void => {
     if (!busy) open(null);
   };
 
-  const create = async (
-    draft: Variant<Drawer, "create">,
-  ): Promise<void> => {
+  const create = async (draft: Variant<Drawer, "create">): Promise<void> => {
     if (draft.label.trim() === "" || draft.scopes.length === 0) {
       setFailure("Give the key a name and at least one scope.");
       return;
@@ -126,10 +132,7 @@ export function CommerceApiKeysRoute(props: {
       <div className="vault-toolbar">
         {load.kind === "ready" && keys.length > 0 ? (
           <div className="vault-add">
-            <Button
-              variant="primary"
-              onClick={startCreate}
-            >
+            <Button variant="primary" onClick={startCreate}>
               <Plus size={16} aria-hidden="true" />
               New key
             </Button>
@@ -155,10 +158,7 @@ export function CommerceApiKeysRoute(props: {
         <EmptyState
           title="No API keys"
           actions={
-            <Button
-              variant="primary"
-              onClick={startCreate}
-            >
+            <Button variant="primary" onClick={startCreate}>
               <Plus size={16} aria-hidden="true" />
               New key
             </Button>
@@ -214,125 +214,66 @@ export function CommerceApiKeysRoute(props: {
         {drawer === null ? null : (
           <>
             {drawer.kind === "create" ? (
-              <form
-                className="vault-edit-form"
-                noValidate
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void create(drawer);
-                }}
+              <DrawerForm
+                busy={busy}
+                failure={failure}
+                submitLabel={busy ? "Creating…" : "Create key"}
+                onSubmit={() => void create(drawer)}
+                onCancel={close}
               >
-                <div className="side-drawer-body vault-form-scroll">
-                  <div className="vault-form-fields">
-                    <div className="vault-field">
-                      <label htmlFor="api-key-label">Name</label>
-                      <input
-                        id="api-key-label"
-                        value={drawer.label}
-                        maxLength={100}
-                        placeholder="For example, Online shop"
-                        onChange={(event) =>
-                          setDrawer({
-                            ...drawer,
-                            label: event.currentTarget.value,
-                          })
-                        }
-                      />
-                    </div>
-                    <fieldset className="vault-field-group">
-                      <legend>What the key can do</legend>
-                      <div className="api-keys-scopes">
-                        {GRANTABLE_SCOPES.map((scope) => (
-                          <label key={scope} className="api-keys-scope">
-                            <input
-                              type="checkbox"
-                              checked={drawer.scopes.includes(scope)}
-                              onChange={(event) =>
-                                setDrawer({
-                                  ...drawer,
-                                  scopes: event.currentTarget.checked
-                                    ? [...drawer.scopes, scope]
-                                    : drawer.scopes.filter(
-                                        (item) => item !== scope,
-                                      ),
-                                })
-                              }
-                            />
-                            <span>{GRANTABLE_SCOPE_LABELS[scope]}</span>
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
+                <div className="vault-field">
+                  <label htmlFor="api-key-label">Name</label>
+                  <input
+                    id="api-key-label"
+                    value={drawer.label}
+                    maxLength={100}
+                    placeholder="For example, Online shop"
+                    onChange={(event) =>
+                      setDrawer({
+                        ...drawer,
+                        label: event.currentTarget.value,
+                      })
+                    }
+                  />
+                </div>
+                <fieldset className="vault-field-group">
+                  <legend>What the key can do</legend>
+                  <div className="vault-checks">
+                    {GRANTABLE_SCOPES.map((scope) => (
+                      <label key={scope} className="vault-check">
+                        <input
+                          type="checkbox"
+                          checked={drawer.scopes.includes(scope)}
+                          onChange={(event) =>
+                            setDrawer({
+                              ...drawer,
+                              scopes: event.currentTarget.checked
+                                ? [...drawer.scopes, scope]
+                                : drawer.scopes.filter(
+                                    (item) => item !== scope,
+                                  ),
+                            })
+                          }
+                        />
+                        <span>{GRANTABLE_SCOPE_LABELS[scope]}</span>
+                      </label>
+                    ))}
                   </div>
-                  {failure === null ? null : (
-                    <p className="vault-failure" role="alert">
-                      {failure}
-                    </p>
-                  )}
-                </div>
-                <div className="vault-actions vault-form-footer">
-                  <Button
-                    variant="primary"
-                    type="submit"
-                    disabled={busy}
-                  >
-                    {busy ? "Creating…" : "Create key"}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={close}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
+                </fieldset>
+              </DrawerForm>
             ) : drawer.kind === "issued" ? (
               <div className="side-drawer-body">
-                {drawer.key === null ? (
-                  <p className="vault-secret-note">
-                    Purin Pantry created this key earlier and cannot show it
-                    again. If you did not copy it, revoke it and create a new
-                    key.
-                  </p>
-                ) : (
-                  <>
-                    <p className="vault-secret-note">
-                      Copy this key now. Purin Pantry does not show it again.
-                    </p>
-                    <div className="api-keys-secret">
-                      <code aria-label="API key">{drawer.key}</code>
-                      <Button
-                        variant="secondary"
-                        onClick={() => {
-                          const key = drawer.key;
-                          if (key === null) return;
-                          void navigator.clipboard
-                            .writeText(key)
-                            .then(() => setCopied(true))
-                            .catch(() =>
-                              setFailure(
-                                "Copy failed. Select the key and copy it.",
-                              ),
-                            );
-                        }}
-                      >
-                        <Copy size={16} aria-hidden="true" />
-                        {copied ? "Copied" : "Copy"}
-                      </Button>
-                    </div>
-                  </>
-                )}
+                <ShownOnceSecret
+                  secret={drawer.key}
+                  label="API key"
+                  note="Copy this key now. Kiji Pantry does not show it again."
+                  gone="Kiji Pantry created this key earlier and cannot show it again. If you did not copy it, revoke it and create a new key."
+                  onLeave={() => open(null)}
+                />
                 <KeyDetails apiKey={drawer.apiKey} />
-                {failure === null ? null : (
-                  <p className="vault-failure" role="alert">
-                    {failure}
-                  </p>
-                )}
+                <DrawerFailure message={failure} />
                 <div className="vault-actions">
-                  <Button
-                    variant="primary"
-                    onClick={() => open(null)}
-                  >
+                  <Button variant="primary" onClick={() => open(null)}>
                     Done
                   </Button>
                 </div>
@@ -342,11 +283,7 @@ export function CommerceApiKeysRoute(props: {
             ) : (
               <div className="side-drawer-body">
                 <KeyDetails apiKey={viewed} />
-                {failure === null ? null : (
-                  <p className="vault-failure" role="alert">
-                    {failure}
-                  </p>
-                )}
+                <DrawerFailure message={failure} />
                 {viewed.revokedAt !== null ? null : (
                   <div className="vault-actions">
                     <ConfirmInPlace

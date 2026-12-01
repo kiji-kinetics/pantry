@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeUntrustedText } from "@purin-labs/agent-tools/context/untrusted-text";
+import { normalizeUntrustedText } from "@kiji-kinetics/agent-tools/context/untrusted-text";
 
 const BIDI_OVERRIDE = String.fromCodePoint(0x202e);
 const ZERO_WIDTH = String.fromCodePoint(0x200b);

@@ -1,12 +1,12 @@
 import { coldCell } from "./workcell-instances.ts";
-import { isCompletedLoading } from "@purin-labs/bakery-model/bakery-physics";
+import { isCompletedLoading } from "@kiji-kinetics/bakery-model/bakery-physics";
 import type {
   PhysicsRecording,
   PhysicsReplay,
   PhysicsSequence,
   PhysicsOutcome,
   PhysicsRackSequence,
-} from "@purin-labs/bakery-model/bakery-physics";
+} from "@kiji-kinetics/bakery-model/bakery-physics";
 import type {
   WorkcellInput,
   WorkcellResource,
@@ -16,8 +16,8 @@ import type {
   RackCycleInput,
 } from "./workcell-input.ts";
 import { physicsDuration, physicsOutcome } from "./physics-playback.ts";
-import type { Variant, VariantBy } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 const lifecycle: unique symbol = Symbol("workcell attempt lifecycle");
 type WorkcellResourceStatus =

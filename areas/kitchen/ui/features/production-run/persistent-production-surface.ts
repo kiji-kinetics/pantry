@@ -1,6 +1,9 @@
-import type { StrictUnion } from "@purin-labs/type-utils";
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
-import type { HostIdentity, HostView } from "@purin-labs/production-simulation";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
+import type {
+  HostIdentity,
+  HostView,
+} from "@kiji-kinetics/production-simulation";
 import {
   createBakerySurfaceAttachment,
   type BakeryPersistentSurface,
@@ -12,7 +15,7 @@ import {
   type BakerySurfaceCommandResultV1,
   type BakerySurfaceEffectV1,
   type ExecutableBakerySurfaceEffectV1,
-} from "@purin-labs/bakery-model/bakery-surface";
+} from "@kiji-kinetics/bakery-model/bakery-surface";
 import {
   bakerySurfaceEffectIsPending,
   bakerySurfaceConversationId,
@@ -22,11 +25,11 @@ import {
   registerBakerySurface,
   notifySurfaceListeners,
   type MountedBakerySurface,
-} from "@purin-labs/area-kitchen-contract/ui/features/bakery-surface-registry";
+} from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
 import {
   APPLIANCE_FOOTPRINTS,
   isApplianceId,
-} from "@purin-labs/production-simulation/floor/appliance-catalogue";
+} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 
 type ExecutionOwner = Readonly<{
   kind: "execution";

@@ -1,8 +1,8 @@
 import React from "react";
-import type { ChatTimelineView } from "@purin-labs/control-api/portal/chat";
-import { VoiceMessageMark } from "@purin-labs/surface-voice/ui/features/voice/control";
+import type { ChatTimelineView } from "@kiji-kinetics/control-api/portal/chat";
+import { VoiceMessageMark } from "@kiji-kinetics/surface-voice/ui/features/voice/control";
 import "./screen-chip.css";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type UserEvent = Variant<ChatTimelineView, "user">;
 

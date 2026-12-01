@@ -1,18 +1,18 @@
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { HarnessToolHost } from "@purin-labs/agent/actors/embedded-harness";
-import type { HarnessTurnLease } from "@purin-labs/contracts";
-import type { SessionId } from "@purin-labs/kernel/ids";
-import { bindConversationTurnAccess } from "@purin-labs/conversation/chat/turn-access";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { HarnessToolHost } from "@kiji-kinetics/agent/actors/embedded-harness";
+import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type { SessionId } from "@kiji-kinetics/kernel/ids";
+import { bindConversationTurnAccess } from "@kiji-kinetics/conversation/chat/turn-access";
 import type {
   OperatorExecutionOrigin,
   SessionTurnExecution,
-} from "@purin-labs/conversation/chat/turn-access";
-import type { MailDraftOrigin } from "@purin-labs/area-inbox/server/actors/email-case-processing";
-import { processDirectCaseCommand } from "@purin-labs/conversation/actors/case-direct-processing";
+} from "@kiji-kinetics/conversation/chat/turn-access";
+import type { MailDraftOrigin } from "@kiji-kinetics/area-inbox/server/actors/email-case-processing";
+import { processDirectCaseCommand } from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import {
   SessionExecutionAdmission,
   admittedSessionToolHost,
-} from "@purin-labs/agent/actors/session-execution-admission";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
 
 declare const scope: OrganisationExecutionScope;
 declare const storage: DurableObjectStorage;
@@ -110,7 +110,7 @@ const mixedMailOrigin: MailDraftOrigin = {
 };
 void mixedMailOrigin;
 
-import type { HarnessExecutionAuthority } from "@purin-labs/agent/actors/session-execution-admission";
+import type { HarnessExecutionAuthority } from "@kiji-kinetics/agent/actors/session-execution-admission";
 // @ts-expect-error Transient execution must retain its in-memory lifecycle authority.
 const missingTransientLifecycle: HarnessExecutionAuthority = {
   kind: "transient",

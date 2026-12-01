@@ -1,5 +1,9 @@
-import { hasExactKeys, isNonNegativeInteger, isRecord } from "@purin-labs/std";
-import type { StrictUnion } from "@purin-labs/type-utils";
+import {
+  hasExactKeys,
+  isNonNegativeInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 export type ContactShape = Readonly<{ geometry: string; body: string }>;
 export type ContactPair = Readonly<{

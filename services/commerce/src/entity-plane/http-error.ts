@@ -1,4 +1,4 @@
-import type { CommerceEntityPlaneError } from "@purin-labs/commerce-contracts";
+import type { CommerceEntityPlaneError } from "@kiji-kinetics/commerce-contracts";
 
 export class EntityPlaneHttpError extends Error {
   readonly status: number;

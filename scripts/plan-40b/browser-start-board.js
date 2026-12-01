@@ -6,8 +6,8 @@ async (page) => {
   // A shop with no board opens on the start screen, with the Menu items and
   // Screens buttons and no Cancel. The owner says where people see the menu;
   // each use has its own styles, and each style card draws the board with the
-  // name that the owner types. The Matcha style makes a free canvas in the
-  // Matcha colours. The editor opens with no rulers and no layout select; the
+  // name that the owner types. The Price list style makes a free canvas in
+  // the Newsprint colours. The editor opens with no rulers and no layout select; the
   // Design tools switch brings them, and the choice stays after a reload. The
   // screen switch shows the board as a tablet shows it. The pickup use makes
   // a pickup board. A blank canvas has no element, and a Cancel leaves the
@@ -86,8 +86,8 @@ async (page) => {
       await start.getByRole("button", { name: "Screens", exact: true }).isVisible());
   check("the page has one Menu items button",
     (await page.getByRole("button", { name: "Menu items", exact: true }).count()) === 1);
-  check("the counter use has the three menu styles and the blank canvas", (await styles()).join() ===
-    "canvas_landscape:espresso_bar,canvas_landscape:bakery_counter,canvas_landscape:matcha_bar,canvas_landscape:blank", await styles());
+  check("the counter use has the five designed menus and the blank canvas", (await styles()).join() ===
+    "canvas_landscape:poster,canvas_landscape:catalogue,canvas_landscape:gallery,canvas_landscape:price_list,canvas_landscape:leaflet,canvas_landscape:blank", await styles());
   await capture("01-start");
 
   // 2. The pickup use has its own styles; the counter use comes back.
@@ -97,20 +97,20 @@ async (page) => {
   await capture("02-pickup-styles");
   await start.locator('input[name="menu-board-use"][value="counter"]').check();
 
-  // 3. The Matcha style. Its card draws the board with the typed name.
-  await start.locator('input[value="canvas_landscape:matcha_bar"]').check();
+  // 3. The Price list style. Its card draws the board with the typed name.
+  await start.locator('input[value="canvas_landscape:price_list"]').check();
   await start.getByLabel("Name", { exact: true }).fill("Window");
-  check("the Matcha style is the choice", await start.locator('input[value="canvas_landscape:matcha_bar"]').isChecked());
-  const card = start.locator(".menu-board-start-card").filter({ has: page.locator('input[value="canvas_landscape:matcha_bar"]') });
+  check("the Price list style is the choice", await start.locator('input[value="canvas_landscape:price_list"]').isChecked());
+  const card = start.locator(".menu-board-start-card").filter({ has: page.locator('input[value="canvas_landscape:price_list"]') });
   await until("the style card draws the board with its name",
     async () => (await card.locator(".menu-board-start-picture").evaluate((node) => node.textContent ?? "")).includes("Window"), true);
   const pictured = await card.locator(".menu-board-start-picture .menu-board").evaluate((node) => getComputedStyle(node).backgroundColor);
-  check("the style card has the Matcha background", pictured === "rgb(29, 43, 31)", pictured);
-  await capture("03-matcha");
+  check("the style card has the Price list background", pictured === "rgb(243, 243, 242)", pictured);
+  await capture("03-price-list");
   await start.getByRole("button", { name: "Create menu", exact: true }).click();
   await start.waitFor({ state: "detached", timeout: 15_000 });
   await page.locator(".menu-canvas-hit").first().waitFor({ timeout: 15_000 });
-  check("the board has the Matcha background", (await background()) === "rgb(29, 43, 31)", await background());
+  check("the board has the Price list background", (await background()) === "rgb(243, 243, 242)", await background());
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
 
   // 4. The editor opens simple. The Design tools switch brings the rulers

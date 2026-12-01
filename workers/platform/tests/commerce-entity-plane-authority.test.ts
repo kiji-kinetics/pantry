@@ -4,26 +4,26 @@ import {
   parseCommerceGraphResponse,
   parseCommerceSnapshotRevision,
   parseEntityPlaneCapabilityMetadataResponse,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 import {
   buildSavedSelectorCommerceReadAuthority,
   filterCommerceGraphSensitivity,
   type CommerceGraphReadAuthority,
-} from "@purin-labs/area-commerce/server/entity-plane/authority";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/authority";
 import {
   CommerceGraphReader,
   type CommerceGraphBlotterSource,
   type CommerceGraphHydratingSource,
   type CommerceGraphSource,
   type CommerceGraphCommerceSource,
-} from "@purin-labs/area-commerce/server/entity-plane/graph-reader";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/graph-reader";
 import type {
   CommerceGraphPlannedSourceResult,
   CommerceGraphSourceResult,
-} from "@purin-labs/area-commerce/server/entity-plane/commerce-source";
-import { planCommerceGraphQuery } from "@purin-labs/area-commerce/server/commerce-wasm";
-import { commerceGraphQueryProjection } from "@purin-labs/area-commerce/server/entity-plane/planner";
+} from "@kiji-kinetics/area-commerce/server/entity-plane/commerce-source";
+import { planCommerceGraphQuery } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
+import { commerceGraphQueryProjection } from "@kiji-kinetics/area-commerce/server/entity-plane/planner";
 import type {
   AttributeDefinitionId,
   AttributeDefinitionRevision,
@@ -36,9 +36,9 @@ import type {
   CommerceSensitivity,
   MerchantExtensionSchemaRevision,
   CommerceSnapshotRevision,
-} from "@purin-labs/commerce-contracts";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import { requireOrganisationId } from "./test-ids";
 
 describe("commerce entity-plane authority", () => {

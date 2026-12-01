@@ -3,9 +3,9 @@ import {
   type ChatDirectoryCommand,
   type ChatDirectoryResult,
   type ConversationId,
-} from "@purin-labs/control-api";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import type { UserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/control-api";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { prepareChatDirectoryInitialization } from "./projects";
 import type { ConversationScope } from "./store";
 import { readConversation, reconcileRevokedConversationRun } from "./store";
@@ -16,7 +16,7 @@ import {
 } from "./conversation-access";
 import { authorizeProject } from "../projects/access";
 import { readDefaultProjectId } from "../projects/case-project";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type MoveCommand = Variant<ChatDirectoryCommand, "move_chat">;
 

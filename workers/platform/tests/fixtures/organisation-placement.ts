@@ -1,4 +1,4 @@
-import { parseInitialOrganisationPlacement } from "@purin-labs/tenancy/placement";
+import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 
 const parsedPlacement = parseInitialOrganisationPlacement({
   kind: "affinity",

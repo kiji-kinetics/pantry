@@ -1,14 +1,14 @@
 // The built-in plugins (Plan 77 step 3): their definitions come from
-// BUILT_IN_PLUGINS in @purin-labs/commerce-contracts, and their routes from each
+// BUILT_IN_PLUGINS in @kiji-kinetics/commerce-contracts, and their routes from each
 // plugin's routes.ts. Each route belongs to the core or to one plugin; a
 // plugin whose definition does not name exactly the routes it defines stops
 // Commerce at start.
-import type { CommercePluginSettingsV1 } from "@purin-labs/commerce-client";
+import type { CommercePluginSettingsV1 } from "@kiji-kinetics/commerce-client";
 import {
   BUILT_IN_PLUGINS,
   type BuiltInPluginId,
   type PluginDefinition,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import { PLUGIN_ROUTES } from "../http-routes.ts";
 import { settingMatches } from "./merchant-plugins.ts";

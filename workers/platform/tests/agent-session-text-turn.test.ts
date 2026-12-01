@@ -3,16 +3,16 @@ import type {
   HarnessCheckpointRecord,
   HarnessTurnLease,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 import { describe, expect, test } from "vitest";
 
 import {
   buildTextTurnCheckpointCommittedCommit,
   buildTextTurnCheckpointingCommit,
-} from "@purin-labs/agent/actors/agent-session-text-turn";
+} from "@kiji-kinetics/agent/actors/agent-session-text-turn";
 import { TEST_HARNESS_LEASE_AUTHORITY } from "./fixtures/plan25-turn";
-import type { Variant } from "@purin-labs/type-utils";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@purin-labs/agent/actors/pi-model-transport";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const DIGEST = "d".repeat(64);
 const MODEL_ROUTE_DIGEST =

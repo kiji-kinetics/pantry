@@ -1,6 +1,6 @@
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { assertNever, isNonNegativeInteger } from "@purin-labs/std";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever, isNonNegativeInteger } from "@kiji-kinetics/std";
 
 type OrganisationCutoverBacklog = {
   readonly proposedActions: number;

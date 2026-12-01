@@ -1,6 +1,6 @@
 # BRN-01 — Brain
 
-Brain is the area of Purin Pantry where people see and decide what the Sous Chef agents
+Brain is the area of Kiji Pantry where people see and decide what the Sous Chef agents
 learn. It has three parts. Memory keeps scoped, evidenced facts and preferences that a
 person accepted. Evals test a mailbox agent on reviewed synthetic scenarios, with and
 without a candidate Memory. Case execution shows the recorded work of one Case as a
@@ -237,6 +237,11 @@ records one Memory outcome.
   `MAX_CASE_EXECUTION_CONTENT_LENGTH`) and the Case entries that an assignment was
   given. Model reasoning and an assignment's instruction are never returned.
 - The Case list holds at most 50 Cases (`MAX_CASE_EXECUTION_CASES`), newest first.
+  Each Case has a `title` (`case-names.ts`): the title of a chat that the reader can
+  open, or of a side Case whose proposing turn the reader may see. Each other Case has
+  `title: null`, and the list shows its origin and the end of its identity. The list
+  does not read the projection of a Case, so it does not show the title of an open
+  trigger or of a commerce proposal; the timeline does.
   The timeline summarises at most 30 Cases in a window (`MAX_TIMELINE_CASES`). The
   schedule run list joins `schedule_dispatch_receipt` with each run's Case, at most 40
   runs (`MAX_SCHEDULE_RUNS`). A run whose Case the reader may not read adds to
@@ -269,7 +274,7 @@ records one Memory outcome.
   is gone from both baselines.
 - Contracts in `packages/control-api/src/`: `memory.ts`, `evals.ts`,
   `case-execution.ts`, `case-timeline.ts` and `brain.ts` (`BrainSummary`). They are
-  TypeScript types with hand-written parsers on the `@purin-labs/std` guards, not
+  TypeScript types with hand-written parsers on the `@kiji-kinetics/std` guards, not
   TypeBox schemas.
 - Public files of the area (`scripts/layers.json`): `memory/contract/`,
   `evals/contract/`, `evals/scorer.ts`, `areas/brain/contract/ui/execution-client.ts`,

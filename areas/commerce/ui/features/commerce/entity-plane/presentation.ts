@@ -13,14 +13,14 @@ import type {
   AttributeOption,
   AttributeValue,
   ListEntryAttributeDefinition,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 
 import {
   formatAbsoluteTime,
   humanizeIdentifier,
-} from "@purin-labs/ui/formatting";
-import type { StatusChipStatus } from "@purin-labs/ui/status-chip";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/ui/formatting";
+import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
+import { assertNever } from "@kiji-kinetics/std";
 
 /** Rendered when an attribute carries no value for this record. */
 export const COMMERCE_VALUE_ABSENT = "—";
@@ -294,7 +294,7 @@ export function commerceRelationshipLabel(definitionId: string): string {
 export function commerceSourceLabel(source: string): string {
   switch (source) {
     case "commerce":
-      return "Purin Checkout";
+      return "Kiji Checkout";
     case "shopify":
       return "Shopify";
     case "stripe":

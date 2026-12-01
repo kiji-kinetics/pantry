@@ -1,4 +1,4 @@
-import { assertNever } from "@purin-labs/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   authorizeMenuDraftRequest,
   matchMenuDraftRoute,
@@ -6,7 +6,7 @@ import {
 import type {
   CollaborationRoomRoute,
   CollaborationSocketRooms,
-} from "@purin-labs/collaboration/worker/collaboration-room-dispatch";
+} from "@kiji-kinetics/collaboration/worker/collaboration-room-dispatch";
 import type { MenuBoardRooms } from "./menu-boards";
 import type { MenuDraftRooms } from "./menu-draft";
 

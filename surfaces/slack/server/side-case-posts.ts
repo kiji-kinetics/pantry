@@ -1,8 +1,8 @@
 import { SLACK_NO_LINK_PREVIEW } from "./messages";
-import { errorMessage, isRecord } from "@purin-labs/std";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
 
-import { RequestDeadline } from "@purin-labs/kernel/request-deadline";
-import type { Result } from "@purin-labs/kernel/result";
+import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import type { SlackSideCaseMessage } from "./side-cases";
 
 /**

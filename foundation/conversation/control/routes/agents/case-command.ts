@@ -1,15 +1,15 @@
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import { processDirectCaseCommand } from "../../../actors/case-direct-processing";
-import { readActiveOrganisationMembershipRevision } from "@purin-labs/tenancy/data/control-plane";
-import { prepareControlMutationReceipt } from "@purin-labs/tenancy/data/control-mutation";
-import { parseRequestId } from "@purin-labs/kernel/ids";
-import { buildControlAuthority } from "@purin-labs/authority/request-authority/index";
+import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
+import { prepareControlMutationReceipt } from "@kiji-kinetics/tenancy/data/control-mutation";
+import { parseRequestId } from "@kiji-kinetics/kernel/ids";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   admitUserMutation,
   controlMutationIdentity,
-} from "@purin-labs/control/worker/admission/control-mutation";
-import { authorizeOrganisationJsonPost } from "@purin-labs/control/worker/authorization";
-import { controlError, controlJson } from "@purin-labs/control/worker/http";
+} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { authorizeOrganisationJsonPost } from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
 export async function handleCaseCommand(
   request: Request,

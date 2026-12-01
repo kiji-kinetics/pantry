@@ -6,24 +6,24 @@ import {
 import { organisationDatabase, fixtureDatabase, onboardFixtureOrganisation } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { expect, it, vi } from "vitest";
-import { assertNever } from "@purin-labs/std";
-import { type OrganisationId } from "@purin-labs/kernel/ids";
-import { parseUserId, type UserId } from "@purin-labs/control-api/ids";
+import { assertNever } from "@kiji-kinetics/std";
+import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { newControlMutationIdentity } from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   archiveOrganisation,
   deleteArchivedOrganisation,
   renameOrganisation,
   restoreOrganisation,
   type ArchiveOrganisationMutation,
-} from "@purin-labs/tenancy/data/organisation-lifecycle";
-import { createOrganisationInstall } from "@purin-labs/tenancy/data/organisation";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
+import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   ORGANISATION_ID,
   OTHER_WORKSPACE_ID,

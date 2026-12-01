@@ -1,17 +1,17 @@
-import { canonicalJson, sha256Hex } from "@purin-labs/std";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 export { compileFinancierPreparation } from "./financier-preparation.ts";
 export {
   compileFinancierRecipe,
   financierRecipeInput,
 } from "./financier-production.ts";
-import type { StationId } from "@purin-labs/bakery-model/bakery";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import {
   productionTaskChoices,
   productionDefinitionFingerprint,
   type ProductionManualTask,
   type ProductionScenario,
-} from "@purin-labs/bakery-model/bakery-production-scenario";
-import type { VariantBy } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   authoredId,
   parseSha256Hex,

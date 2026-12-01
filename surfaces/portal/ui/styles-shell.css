@@ -1497,6 +1497,8 @@ textarea:focus-visible {
 
 .agent-console-nav .console-tab {
   padding: 0 0 12px;
+  /* The size of the tabs of the Knowledge page: one strip on both pages. */
+  font-size: 14px;
   min-height: 40px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -1533,24 +1535,6 @@ textarea:focus-visible {
   color: var(--ink-strong);
   background: var(--surface);
   border-color: var(--hairline);
-}
-
-.agent-console-new {
-  min-block-size: 40px;
-  padding-inline: 16px;
-  border: 1px solid transparent;
-  border-radius: var(--pantry-radius-pill);
-  color: var(--pantry-on-primary);
-  background: var(--pantry-primary);
-  box-shadow: var(--pantry-primary-ring);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .agent-console-new:hover:not(:disabled) {
-    background: var(--pantry-primary-hover);
-  }
 }
 
 .agent-card {
@@ -1794,11 +1778,6 @@ a.agent-work-row:hover .agent-work-title {
   .agent-attention > div {
     flex-basis: calc(100% - 40px);
   }
-}
-
-.agent-blank-state > p {
-  margin: 0;
-  color: var(--ink-2);
 }
 
 .template-chip-row {
@@ -2250,39 +2229,11 @@ a.agent-work-row:hover .agent-work-title {
   font-size: 13px;
 }
 
-.agent-console-new {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
+/* No agent yet: the shared empty state, then the templates to start from. */
 .agent-blank-state {
   display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: 44px 24px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--ground);
-  text-align: center;
-}
-
-.agent-blank-icon {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  color: var(--ink-2);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
-}
-
-.agent-blank-lede {
-  max-width: 46ch;
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 14px;
+  gap: 16px;
+  padding: 16px 0 0;
 }
 
 .template-row {

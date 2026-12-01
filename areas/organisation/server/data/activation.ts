@@ -1,12 +1,12 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   prepareOrganisationLifecycleMove,
   type LifecycleFence,
-} from "@purin-labs/tenancy/data/organisation-lifecycle-moves";
+} from "@kiji-kinetics/tenancy/data/organisation-lifecycle-moves";
 import type {
   FirstOperationalTask,
   OnboardingActivationPhase,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
 import {
   newActivationAttemptId,
@@ -22,14 +22,14 @@ import {
   type SetupSnapshotId,
   type OrganisationId,
   type WorkspaceId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
-import { prepareActivationProjectionBump } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import { prepareActivationProjectionBump } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import {
   prepareFirstActiveAccountDefaults,
   preparePendingAccountsActivation,
-} from "@purin-labs/connections/data/integration-account-writes";
-import type { OrganisationEnvironment } from "@purin-labs/tenancy/data/control-plane";
+} from "@kiji-kinetics/connections/data/integration-account-writes";
+import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   prepareControlMutationReceipt,
   prepareOnboardingAuditEvent,
@@ -38,21 +38,21 @@ import {
   type ControlMutationBoundary,
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   parsePersistedReadinessBlockers,
   type CapabilityProfile,
 } from "./onboarding";
 import {
   prepareResolveOpenSupportReferences,
-} from "@purin-labs/area-organisation-contract/server/provider-support-references";
+} from "@kiji-kinetics/area-organisation-contract/server/provider-support-references";
 import {
   deriveFirstOperationalTask,
   prepareFirstOperationalTask,
   readFirstOperationalTask,
 } from "./first-operational-task";
-import type { Variant } from "@purin-labs/type-utils";
-import { positiveIntegerOrNull } from "@purin-labs/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { positiveIntegerOrNull } from "@kiji-kinetics/std";
 
 export type ActivationStep =
   "readiness" | "placement" | "policy" | "cues" | "accounts" | "publish";

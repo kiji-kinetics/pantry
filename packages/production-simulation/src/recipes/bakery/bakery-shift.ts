@@ -1,6 +1,6 @@
 import { bakeryShiftDemand } from "./shift-demand.ts";
-import { assertNever, isRecord } from "@purin-labs/std";
-import { parsePersistentCell } from "@purin-labs/bakery-model/bakery-physics";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { parsePersistentCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 import * as d from "../../document-values.ts";
 import { authoredId, type ResourceId, type StorageId } from "../../identity.ts";
 import { addQuantity, normalizeQuantity } from "../../quantity.ts";
@@ -1518,4 +1518,4 @@ export async function compileBakeryShift(
   }
 }
 
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";

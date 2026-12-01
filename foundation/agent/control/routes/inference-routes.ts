@@ -1,10 +1,10 @@
-import type { Env } from "@purin-labs/kernel/env";
-import { assertNever } from "@purin-labs/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   decodeCapture,
   organisationPath,
   pathCaptures,
-} from "@purin-labs/control/worker/path-match";
+} from "@kiji-kinetics/control/worker/path-match";
 import {
   handleCancelOrganisationCodexAuthorization,
   handleCompleteOrganisationChatGptSignIn,

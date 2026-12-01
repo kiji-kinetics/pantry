@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { bakeryGrid } from "@purin-labs/production-simulation/floor/bakery-room";
+import { bakeryGrid } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 
 export function createBakeryGrid(): THREE.GridHelper {
   const size = 12;
@@ -9,7 +9,7 @@ export function createBakeryGrid(): THREE.GridHelper {
   return grid;
 }
 
-export function updateBakeryGrid(grid: THREE.GridHelper, dark: boolean): void {
+function updateBakeryGrid(grid: THREE.GridHelper, dark: boolean): void {
   const primaryColor = new THREE.Color(dark ? "#71796e" : "#aab5a0");
   const secondaryColor = new THREE.Color(dark ? "#484f48" : "#c5cdbd");
   const positions = grid.geometry.getAttribute("position");

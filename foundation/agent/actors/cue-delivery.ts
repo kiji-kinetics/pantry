@@ -1,14 +1,14 @@
-import type { OrganisationId } from "@purin-labs/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { CUE_CLAIM_ABANDONED_AFTER_MS } from "./cue-delivery.machine";
 import type { CueSource } from "../cues/engine";
-import type { Result } from "@purin-labs/kernel/result";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   assertRequiredColumns,
   assertTableExists,
   runSchemaMigrations,
   type SchemaMigrationPlan,
   type SchemaTransaction,
-} from "@purin-labs/actor-runtime/actors/schema-migrations";
+} from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 
 export type CueClaimInput = {
   organisationId: OrganisationId;

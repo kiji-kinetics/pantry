@@ -1,11 +1,10 @@
-import type {
-  ActionLedgerActivity,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import { assertNever } from "@purin-labs/std";
+import type { ActionLedgerActivity } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import { assertNever } from "@kiji-kinetics/std";
+import { webhookChangeTitle } from "@kiji-kinetics/control-api/portal/webhook-change";
 import type {
   CommerceActionAmount,
   CommerceActionRecord,
-} from "@purin-labs/commerce-control-api/portal/commerce-actions";
+} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
 /**
  * Renders a minor-unit price for a reader deciding whether to approve it.
@@ -56,6 +55,22 @@ export function commerceActionTitle(verb: string): string {
       return "Change a menu price";
     case "commerce.order.refund":
       return "Refund order";
+    case "commerce.order.record_provider_refund":
+      return "Record a refund made in KOMOJU";
+    case "commerce.unplaced_capture.resolve":
+      return "Resolve a payment with no order";
+    case "commerce.checkout.change_payment_routes":
+      return "Change the checkout's payment methods";
+    case "commerce.storefront.change_site_origins":
+      return "Change the sites of a storefront";
+    case "commerce.webhook.add":
+      return webhookChangeTitle("add");
+    case "commerce.webhook.restart":
+      return webhookChangeTitle("restart");
+    case "commerce.webhook.rotate_secret":
+      return webhookChangeTitle("rotate_secret");
+    case "commerce.webhook.delete":
+      return webhookChangeTitle("delete");
     case "commerce.stock.receive":
       return "Receive stock";
     case "commerce.stock.count":

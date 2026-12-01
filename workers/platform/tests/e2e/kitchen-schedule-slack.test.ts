@@ -1,19 +1,22 @@
 import { env, exports } from "cloudflare:workers";
-import { importScenario } from "@purin-labs/bakery-workflow";
-import { PRODUCTION_EXECUTION_MANIFEST } from "@purin-labs/production-simulation/execution-manifest";
-import { compileLatte } from "@purin-labs/production-simulation/recipes/bakery/latte";
+import { importScenario } from "@kiji-kinetics/bakery-workflow";
+import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
+import { compileLatte } from "@kiji-kinetics/production-simulation/recipes/bakery/latte";
 import {
   NATIVE_OPERATION_SUMMARY_SCHEMA_VERSION,
   nativeOperationSummaryKey,
-} from "@purin-labs/production-simulation/recorded-execution";
-import { authoredId, parseSha256Hex } from "@purin-labs/production-simulation";
-import { SLACK_PERMISSION_RESUME_TEXT } from "@purin-labs/surface-slack/server/actors/connector-slack-case-work";
+} from "@kiji-kinetics/production-simulation/recorded-execution";
+import {
+  authoredId,
+  parseSha256Hex,
+} from "@kiji-kinetics/production-simulation";
+import { SLACK_PERMISSION_RESUME_TEXT } from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
 import {
   issueControlSession,
   type IssuedControlSession,
-} from "@purin-labs/tenancy/data/control-plane";
-import { parseUserId } from "@purin-labs/control-api/ids";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import { isRecord } from "@kiji-kinetics/std";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { fixtureDatabase } from "./organisation-database";

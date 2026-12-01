@@ -1,9 +1,9 @@
-import { isRecord } from "@purin-labs/std";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   controlApiProblemMessage,
   parseControlApiProblem,
   type ControlErrorKind,
-} from "@purin-labs/control-api/portal/errors";
+} from "@kiji-kinetics/control-api/portal/errors";
 
 export type ControlMutationIntent =
   | string

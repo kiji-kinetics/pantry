@@ -3,9 +3,11 @@
    as in one file. The skeleton blocks and the language menu stay here at
    their place in that order. */
 
-/* The pâtisserie site (shop.purin.io): an editorial menu with a flavour
-   chart of financiers, an arched hotcake band and pie cross-sections. */
-.storefront-patisserie {
+/* The shop's own pages: the pâtisserie site (shop.kiji.sh), an editorial
+   menu with a flavour chart of financiers, an arched hotcake band and pie
+   cross-sections, and the QR order pages (order-menu.css). Both share this
+   ground, the section bar, the cart drawer and the checkout. */
+.storefront-shop {
   --pat-ground: #fbfaf7;
   --pat-band: #f0ece5;
   --pat-ink: #1e1b18;
@@ -35,11 +37,11 @@
   background: var(--pat-ground);
   color: var(--pat-ink);
 }
-.storefront-patisserie .site-header {
+.storefront-shop .site-header {
   background: rgb(251 250 247 / 94%);
   border-block-end-color: var(--pat-rule);
 }
-.storefront-patisserie .wordmark-copy strong {
+.storefront-shop .wordmark-copy strong {
   font-family: var(--pat-serif);
   font-size: 1.6rem;
   font-style: italic;
@@ -50,13 +52,13 @@
   grid-template-columns: minmax(0, 1fr);
   max-width: 82rem;
 }
-.storefront-patisserie .cafe-basket {
+.storefront-shop .cafe-basket {
   border: 1px solid var(--pat-rule);
   border-radius: 4px;
   background: var(--pat-ground);
   box-shadow: none;
 }
-.storefront-patisserie .cafe-basket h2 {
+.storefront-shop .cafe-basket h2 {
   font-family: var(--pat-serif);
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -74,7 +76,7 @@
   border-block-end: 1px solid var(--pat-rule);
   text-align: center;
 }
-.storefront-patisserie .patisserie-masthead h1 {
+.storefront-shop .patisserie-masthead h1 {
   margin: 0;
   font-family: var(--pat-serif);
   font-size: clamp(2.4rem, 5vw, 3.3rem);
@@ -95,10 +97,10 @@
 }
 /* The section bar runs the full width of the screen and stays at the top
    once the masthead scrolls away; the header above it scrolls away. */
-.storefront-patisserie {
+.storefront-shop {
   overflow-x: clip;
 }
-.storefront-patisserie .site-header {
+.storefront-shop .site-header {
   position: relative;
 }
 .patisserie-masthead,
@@ -201,7 +203,7 @@
 .patisserie-menu section {
   scroll-margin-top: 3.5rem;
 }
-.storefront-patisserie .patisserie-menu h2 {
+.storefront-shop .patisserie-menu h2 {
   margin: 0;
   font-family: var(--pat-serif);
   font-weight: 500;
@@ -220,7 +222,7 @@
   flex-wrap: wrap;
 }
 /* Each item's allergens, under its name or its description. */
-.storefront-patisserie .patisserie-allergens {
+.storefront-shop .patisserie-allergens {
   margin: 0;
   color: var(--pat-muted);
   font-size: var(--pat-label);
@@ -245,7 +247,7 @@
   color: var(--pat-muted);
   font-family: var(--pat-japanese);
 }
-.storefront-patisserie .patisserie-chart-heading h2 {
+.storefront-shop .patisserie-chart-heading h2 {
   font-size: clamp(2.4rem, 6vw, 4.6rem);
 }
 /* Each financier shows its photograph over its name, so a long name or
@@ -283,7 +285,7 @@
 .patisserie-chart-copy .patisserie-price-row {
   justify-content: center;
 }
-.storefront-patisserie .patisserie-chart-copy h3 {
+.storefront-shop .patisserie-chart-copy h3 {
   margin: 0;
   font-family: var(--pat-hand);
   font-size: 2rem;
@@ -389,7 +391,7 @@
   color: var(--pat-muted);
   font-family: var(--pat-japanese);
 }
-.storefront-patisserie .patisserie-hotcake-copy h2 {
+.storefront-shop .patisserie-hotcake-copy h2 {
   font-size: clamp(2.6rem, 5vw, 4rem);
 }
 .patisserie-hotcake-copy p {
@@ -409,7 +411,7 @@
   gap: 1rem;
   padding-block-end: 0.75rem;
 }
-.storefront-patisserie .patisserie-section-heading h2 {
+.storefront-shop .patisserie-section-heading h2 {
   font-size: clamp(3rem, 7vw, 5.5rem);
 }
 .patisserie-section-heading span {
@@ -498,8 +500,8 @@
   gap: 0.75rem;
   text-align: end;
 }
-.storefront-patisserie .patisserie-pie-copy h3,
-.storefront-patisserie .patisserie-pastry h3 {
+.storefront-shop .patisserie-pie-copy h3,
+.storefront-shop .patisserie-pastry h3 {
   margin: 0;
   font-family: var(--pat-serif);
   font-size: clamp(1.5rem, 2.6vw, 2.2rem);
@@ -568,7 +570,7 @@
   padding-block: 2rem 0.5rem;
   border-block-start: 1px solid var(--pat-rule);
 }
-.storefront-patisserie .patisserie-drink-group h3 {
+.storefront-shop .patisserie-drink-group h3 {
   margin: 0 0 0.5rem;
   color: var(--pat-muted);
   font-size: var(--pat-label);
@@ -603,7 +605,7 @@
   flex: 1;
   gap: 0.3rem;
 }
-.storefront-patisserie .patisserie-drink-copy h4 {
+.storefront-shop .patisserie-drink-copy h4 {
   margin: 0;
   font-family: var(--pat-serif);
   font-size: clamp(1.25rem, 2vw, 1.55rem);
@@ -678,7 +680,7 @@
   .patisserie-chart-item {
     gap: 0.25rem;
   }
-  .storefront-patisserie .patisserie-chart-copy h3 {
+  .storefront-shop .patisserie-chart-copy h3 {
     font-size: 1.6rem;
   }
   .patisserie-chart-note {
@@ -697,7 +699,7 @@
   .patisserie-pie-copy {
     container-type: inline-size;
   }
-  .storefront-patisserie .patisserie-pie-copy h3 {
+  .storefront-shop .patisserie-pie-copy h3 {
     font-size: clamp(1.125rem, 12.5cqi, 1.5rem);
     overflow-wrap: anywhere;
   }
@@ -752,11 +754,11 @@
 
 /* Header controls on the pâtisserie site: quiet text controls and a cart
    button in place of the grey pills. */
-.storefront-patisserie .site-header {
+.storefront-shop .site-header {
   max-width: none;
   padding-block: 0.85rem;
 }
-.storefront-patisserie .language-select select {
+.storefront-shop .language-select select {
   min-height: 2.75rem;
   border-radius: 0;
   padding-inline: 0.25rem 1.6rem;
@@ -768,15 +770,15 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-.storefront-patisserie .language-select::after {
+.storefront-shop .language-select::after {
   width: 0.32rem;
   height: 0.32rem;
   inset-inline-end: 0.4rem;
 }
-.storefront-patisserie .store-nav {
+.storefront-shop .store-nav {
   gap: 1.25rem;
 }
-.storefront-patisserie .store-nav a {
+.storefront-shop .store-nav a {
   padding-inline: 0;
   border-radius: 0;
   background: transparent;
@@ -786,10 +788,10 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-.storefront-patisserie .store-nav a[aria-current="page"] {
+.storefront-shop .store-nav a[aria-current="page"] {
   display: none;
 }
-.storefront-patisserie .store-nav a:not([aria-current="page"]):hover {
+.storefront-shop .store-nav a:not([aria-current="page"]):hover {
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -832,6 +834,10 @@
   transform: translateX(calc(100% + 1rem));
   transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
 }
+/* Out of view, the panel's shadow would still reach the edge of the page. */
+.patisserie-drawer[data-state="closed"] .patisserie-drawer-panel {
+  box-shadow: none;
+}
 .patisserie-drawer[data-state="open"] .patisserie-drawer-panel {
   transform: none;
 }
@@ -873,15 +879,15 @@
 }
 
 /* The basket, its fields and buttons in the site's cream and ink. */
-.storefront-patisserie .cafe-basket .eyebrow {
+.storefront-shop .cafe-basket .eyebrow {
   color: var(--pat-muted);
   font-size: var(--pat-label);
   letter-spacing: 0.18em;
 }
-.storefront-patisserie .cafe-basket h2 {
+.storefront-shop .cafe-basket h2 {
   font-size: 2.2rem;
 }
-.storefront-patisserie .empty-basket {
+.storefront-shop .empty-basket {
   min-height: 6rem;
   border: 1px dashed var(--pat-rule);
   border-radius: 6px;
@@ -892,38 +898,38 @@
   font-style: italic;
   text-align: center;
 }
-.storefront-patisserie .basket-summary li {
+.storefront-shop .basket-summary li {
   border-block-end-color: var(--pat-rule);
 }
-.storefront-patisserie .basket-summary li > img {
+.storefront-shop .basket-summary li > img {
   border-radius: 6px;
   background: var(--pat-band);
 }
-.storefront-patisserie .quantity-stepper {
+.storefront-shop .quantity-stepper {
   border: 1px solid var(--pat-rule);
   background: transparent;
   box-shadow: none;
 }
-.storefront-patisserie .quantity-stepper button,
-.storefront-patisserie .quantity-stepper output {
+.storefront-shop .quantity-stepper button,
+.storefront-shop .quantity-stepper output {
   color: var(--pat-ink);
 }
-.storefront-patisserie .quantity-stepper button:hover:not(:disabled) {
+.storefront-shop .quantity-stepper button:hover:not(:disabled) {
   background: var(--pat-band);
 }
-.storefront-patisserie .basket-total {
+.storefront-shop .basket-total {
   border-block-start-color: var(--pat-rule);
 }
-.storefront-patisserie .basket-total span,
-.storefront-patisserie .basket-footnote {
+.storefront-shop .basket-total span,
+.storefront-shop .basket-footnote {
   color: var(--pat-muted);
 }
-.storefront-patisserie .field {
+.storefront-shop .field {
   font-size: var(--pat-label);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
-.storefront-patisserie .field input {
+.storefront-shop .field input {
   min-height: 3rem;
   border: 1px solid var(--pat-edge);
   border-radius: 6px;
@@ -933,16 +939,16 @@
   letter-spacing: 0;
   text-transform: none;
 }
-.storefront-patisserie .field input:focus-visible {
+.storefront-shop .field input:focus-visible {
   border-color: var(--pat-ink);
   outline: none;
   box-shadow: 0 0 0 3px rgb(30 27 24 / 10%);
 }
-.storefront-patisserie .field small {
+.storefront-shop .field small {
   letter-spacing: 0;
   text-transform: none;
 }
-.storefront-patisserie .primary-button {
+.storefront-shop .primary-button {
   min-height: 3rem;
   background: var(--pat-ink);
   color: var(--pat-ground);
@@ -951,51 +957,51 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-.storefront-patisserie .primary-button:hover:not(:disabled),
-.storefront-patisserie .cafe-basket .primary-button:hover:not(:disabled) {
+.storefront-shop .primary-button:hover:not(:disabled),
+.storefront-shop .cafe-basket .primary-button:hover:not(:disabled) {
   background: #000;
 }
-.storefront-patisserie .primary-button:disabled {
+.storefront-shop .primary-button:disabled {
   border: 1px solid var(--pat-rule);
   background: transparent;
   color: var(--pat-muted);
 }
-.storefront-patisserie .mobile-checkout-bar {
+.storefront-shop .mobile-checkout-bar {
   border: 0;
   background: var(--pat-ink);
   color: var(--pat-ground);
   cursor: pointer;
   font: inherit;
 }
-.storefront-patisserie .mobile-checkout-count {
+.storefront-shop .mobile-checkout-count {
   background: var(--pat-ground);
   color: var(--pat-ink);
 }
 
 /* The checkout review in the same style. */
-.storefront-patisserie .checkout-card {
+.storefront-shop .checkout-card {
   border: 1px solid var(--pat-rule);
   border-radius: 6px;
   background: var(--pat-ground);
   box-shadow: none;
 }
-.storefront-patisserie .checkout-card h1 {
+.storefront-shop .checkout-card h1 {
   font-family: var(--pat-serif);
   font-weight: 500;
   letter-spacing: 0.01em;
 }
-.storefront-patisserie .checkout-review li,
-.storefront-patisserie .totals {
+.storefront-shop .checkout-review li,
+.storefront-shop .totals {
   border-color: var(--pat-rule);
 }
-.storefront-patisserie .checkout-facts {
+.storefront-shop .checkout-facts {
   border: 1px solid var(--pat-rule);
   border-radius: 6px;
   background: var(--pat-band);
 }
 
 @media (max-width: 47rem) {
-  .storefront-patisserie .store-nav {
+  .storefront-shop .store-nav {
     gap: 0.75rem;
   }
   .patisserie-drawer-panel {
@@ -1030,7 +1036,7 @@
   display: grid;
   gap: 0.9rem;
 }
-.storefront-patisserie .basket-footnote {
+.storefront-shop .basket-footnote {
   margin: 0;
 }
 
@@ -1057,7 +1063,7 @@
   --skeleton-base: var(--surface);
   --skeleton-light: color-mix(in oklab, var(--surface), white 55%);
 }
-.storefront-patisserie .skeleton {
+.storefront-shop .skeleton {
   --skeleton-base: #ece7df;
   --skeleton-light: #f6f3ee;
 }
@@ -1201,50 +1207,50 @@
   gap: 0.55rem;
   margin-block-end: 0.6rem;
 }
-.storefront-patisserie .skeleton-review,
-.storefront-patisserie .skeleton-review-line {
+.storefront-shop .skeleton-review,
+.storefront-shop .skeleton-review-line {
   border-color: var(--pat-rule);
 }
 
 /* The language menu of the pâtisserie site: a quiet pill in the header,
    and where the browser allows it (appearance: base-select), a cream list
    in place of the system menu. */
-.storefront-patisserie .language-select select {
+.storefront-shop .language-select select {
   border-radius: 999px;
   padding-inline: 0.9rem 1.9rem;
   transition: background-color 160ms ease-out;
 }
-.storefront-patisserie .language-select::after {
+.storefront-shop .language-select::after {
   inset-inline-end: 0.95rem;
   transition: transform 160ms ease-out;
 }
-.storefront-patisserie .language-select select:hover {
+.storefront-shop .language-select select:hover {
   background-color: var(--pat-band);
 }
-.storefront-patisserie .language-select select:focus-visible,
+.storefront-shop .language-select select:focus-visible,
 .patisserie-sections :is(a, button):focus-visible {
   outline: 1.5px solid var(--pat-ink);
   outline-offset: 3px;
 }
 @supports (appearance: base-select) {
-  .storefront-patisserie .language-select select,
-  .storefront-patisserie .language-select select::picker(select) {
+  .storefront-shop .language-select select,
+  .storefront-shop .language-select select::picker(select) {
     appearance: base-select;
   }
-  .storefront-patisserie .language-select select {
+  .storefront-shop .language-select select {
     display: inline-flex;
     align-items: center;
   }
-  .storefront-patisserie .language-select select::picker-icon {
+  .storefront-shop .language-select select::picker-icon {
     display: none;
   }
-  .storefront-patisserie .language-select:has(select:open)::after {
+  .storefront-shop .language-select:has(select:open)::after {
     transform: translateY(-20%) rotate(225deg);
   }
-  .storefront-patisserie .language-select select:open {
+  .storefront-shop .language-select select:open {
     background-color: var(--pat-band);
   }
-  .storefront-patisserie .language-select select::picker(select) {
+  .storefront-shop .language-select select::picker(select) {
     min-width: 10rem;
     margin-block-start: 0.5rem;
     padding: 0.35rem;
@@ -1262,17 +1268,17 @@
       overlay 140ms allow-discrete,
       display 140ms allow-discrete;
   }
-  .storefront-patisserie .language-select select:open::picker(select) {
+  .storefront-shop .language-select select:open::picker(select) {
     opacity: 1;
     transform: none;
   }
   @starting-style {
-    .storefront-patisserie .language-select select:open::picker(select) {
+    .storefront-shop .language-select select:open::picker(select) {
       opacity: 0;
       transform: translateY(-4px);
     }
   }
-  .storefront-patisserie .language-select option {
+  .storefront-shop .language-select option {
     display: flex;
     min-height: 2.5rem;
     align-items: center;
@@ -1285,22 +1291,22 @@
     letter-spacing: 0.16em;
     text-transform: uppercase;
   }
-  .storefront-patisserie .language-select option:hover,
-  .storefront-patisserie .language-select option:focus-visible {
+  .storefront-shop .language-select option:hover,
+  .storefront-shop .language-select option:focus-visible {
     background: var(--pat-band);
     outline: none;
   }
-  .storefront-patisserie .language-select option:checked {
+  .storefront-shop .language-select option:checked {
     font-weight: 600;
   }
-  .storefront-patisserie .language-select option::checkmark {
+  .storefront-shop .language-select option::checkmark {
     order: 1;
     margin-inline-start: auto;
     font-size: 0.8rem;
     letter-spacing: 0;
   }
   @media (prefers-reduced-motion: reduce) {
-    .storefront-patisserie .language-select select::picker(select) {
+    .storefront-shop .language-select select::picker(select) {
       transition: none;
     }
   }

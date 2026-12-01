@@ -2,7 +2,7 @@
 import type {
   CommerceAggregateObservationV1,
   CommerceResourcesV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 export function inventoryPositionObservation(
   resource: CommerceResourcesV1["inventoryPositions"][number],

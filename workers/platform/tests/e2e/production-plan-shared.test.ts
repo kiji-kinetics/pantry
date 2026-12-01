@@ -5,9 +5,9 @@ import { expect, it, type TestContext } from "vitest";
 import {
   parseInventoryProductionPlanResult,
   type InventoryProductionRequest,
-} from "@purin-labs/kitchen-control-api";
-import { requireActiveOrganisationActor } from "@purin-labs/actor-runtime/actors/actor-router";
-import { ensureCreatedOrganisationActor } from "@purin-labs/agent/control/organisation-runtime";
+} from "@kiji-kinetics/kitchen-control-api";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   commerceClient,
   commerceWorkspace,

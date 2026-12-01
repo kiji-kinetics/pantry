@@ -1,18 +1,18 @@
-import type { CobotObserved, CobotTask } from "@purin-labs/control-api";
+import type { CobotObserved, CobotTask } from "@kiji-kinetics/control-api";
 import type {
   BakeAuthorityMode,
   BakeRunHold,
   BakeRunSettlement,
-} from "@purin-labs/kitchen-control-api";
+} from "@kiji-kinetics/kitchen-control-api";
 import type {
   BakeRunInput,
   PhysicalRun,
-} from "@purin-labs/production-simulation/physical";
+} from "@kiji-kinetics/production-simulation/physical";
 import {
   assertRequiredColumns,
   runSchemaMigrations,
   type SchemaMigrationPlan,
-} from "@purin-labs/actor-runtime/actors/schema-migrations";
+} from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import type { BakeDecidedVia, BakeDeciderRole } from "./records";
 
 /**

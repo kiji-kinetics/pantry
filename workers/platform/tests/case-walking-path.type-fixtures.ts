@@ -1,5 +1,5 @@
-import type { CaseWalkingPathError } from "@purin-labs/conversation/actors/case-walking-path";
-import type { ConnectorCaseTurnStreamError } from "@purin-labs/conversation/actors/case-turn-stream";
+import type { CaseWalkingPathError } from "@kiji-kinetics/conversation/actors/case-walking-path";
+import type { ConnectorCaseTurnStreamError } from "@kiji-kinetics/conversation/actors/case-turn-stream";
 
 export function checkFailureTypes(): void {
   // @ts-expect-error A diagnostic string alone cannot determine retry behavior.

@@ -3,17 +3,17 @@ import {
   DEVICE_STATIONS,
   type DeviceList,
   type KitchenDeviceView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
-import { cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
-import { Button, useMutation } from "@purin-labs/ui/index";
-import { Select } from "@purin-labs/ui/select";
+import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
+import { Button, useMutation } from "@kiji-kinetics/ui/index";
+import { Select } from "@kiji-kinetics/ui/select";
 import {
   sendDeviceCommand,
   startGateway,
   type GatewayStartResult,
 } from "./requests";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 const STATION_ITEMS = DEVICE_STATIONS.map((station) => ({
   value: station.stationId,
@@ -296,7 +296,7 @@ function PlaceStep(
       <h2 id="add-gateway-title">Where is this gateway?</h2>
       <p className="devices-add-lead">
         A gateway is a small computer in the shop. It connects your devices to
-        Purin Pantry, and it dials out, so the shop opens no port.
+        Kiji Pantry, and it dials out, so the shop opens no port.
       </p>
       <label className="devices-field">
         Gateway name

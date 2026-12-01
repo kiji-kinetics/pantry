@@ -7,7 +7,7 @@ import {
   type CommerceCompanyInvoiceV1,
   type CommerceDraftOrderViewV1,
   type CommerceDraftOrderV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import { rejected } from "../ledger.ts";
 import { beginSnapshotCommand } from "../merchant-command.ts";
 import { FulfillmentCommandAuthority } from "../fulfillment-commands.ts";
@@ -204,6 +204,10 @@ export abstract class OrderFamily extends InventoryFamily {
 
   recordCounterManualCashRefund(rawCommand: unknown): CommerceMutationResultV1 {
     return this.afterSaleCommands.recordCounterManualCashRefund(rawCommand);
+  }
+
+  recordProviderRefund(rawCommand: unknown): CommerceMutationResultV1 {
+    return this.afterSaleCommands.recordProviderRefund(rawCommand);
   }
 
   async refundOrderTenders(

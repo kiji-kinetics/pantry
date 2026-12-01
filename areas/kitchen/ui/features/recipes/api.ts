@@ -1,5 +1,5 @@
-import type { Quantity } from "@purin-labs/commerce-contracts";
-import type { ControlMutationIntent } from "@purin-labs/control/portal/control-client";
+import type { Quantity } from "@kiji-kinetics/commerce-contracts";
+import type { ControlMutationIntent } from "@kiji-kinetics/control/portal/control-client";
 export type RecipeMutation = (
   path: string,
   body: unknown,

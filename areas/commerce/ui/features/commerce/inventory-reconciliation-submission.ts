@@ -1,11 +1,15 @@
-import { isNormalizedText, isPositiveInteger, isRecord } from "@purin-labs/std";
+import {
+  isNormalizedText,
+  isPositiveInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 import {
   parseInventoryReconciliationChange,
   parseInventoryReconciliationTarget,
   parseMutationResult,
   type ReconcileCommerceInventoryV1,
-} from "@purin-labs/commerce-client";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/commerce-client";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 
 export type ReconciliationScope = Readonly<{
   userId: string;

@@ -84,7 +84,7 @@ def main() -> None:
     session = "plan81-" + run_id
     persistence = ROOT / "tmp" / ("plan81-browser-" + run_id)
     config = ROOT / "scripts/plan-81/wrangler.jsonc"
-    wrangler = ["pnpm", "--filter", "@purin-labs/platform", "exec", "wrangler"]
+    wrangler = ["pnpm", "--filter", "@kiji-kinetics/platform", "exec", "wrangler"]
     spec = importlib.util.spec_from_file_location(
         "browser_runner", ROOT / "scripts/plan-53/run-browser.py"
     )
@@ -128,7 +128,7 @@ def main() -> None:
             )
         processes.append(backend)
         portal_command = [
-            "pnpm", "--filter", "@purin-labs/portal", "exec", "vite", "--config",
+            "pnpm", "--filter", "@kiji-kinetics/portal", "exec", "vite", "--config",
             str(ROOT / "scripts/plan-81/vite.config.ts"),
         ]
         with (artifacts / "portal.log").open("w") as log:

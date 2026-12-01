@@ -23,7 +23,7 @@ import {
   type ActionLedgerEntry,
   type ExecutingActionLedgerEntry,
   type ProposeActionInput,
-} from "@purin-labs/authority/actors/action-ledger";
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   parseControlSessionId,
   parsePersonId,
@@ -32,20 +32,20 @@ import {
   type IntegrationAccountId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   parseApprovalProofDigest,
   type ApprovalEvidence,
   type MerchantActionRejectionEvidence,
-} from "@purin-labs/authority/approval-authentication";
+} from "@kiji-kinetics/authority/approval-authentication";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import {
   fixtureCustomConnectorActionAuthority,
   fixtureFlowBinding,
   fixtureProviderActionAuthority,
 } from "./fixtures/plan25-turn";
-import { parseCommerceEntityPlaneEffect } from "@purin-labs/area-commerce/server/entity-plane/proposals";
-import type { VariantBy } from "@purin-labs/type-utils";
+import { parseCommerceEntityPlaneEffect } from "@kiji-kinetics/area-commerce/server/entity-plane/proposals";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   requireCaseId,
   requireIntegrationAccountId,

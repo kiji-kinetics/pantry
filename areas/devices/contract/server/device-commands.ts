@@ -1,7 +1,7 @@
-import type { DeviceStationId } from "@purin-labs/control-api";
-import type { Env } from "@purin-labs/kernel/env";
-import { definePort } from "@purin-labs/kernel/port";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { DeviceStationId } from "@kiji-kinetics/control-api";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 export type DeviceActorRef = Readonly<{
   kind: "person" | "agent" | "gateway" | "platform";

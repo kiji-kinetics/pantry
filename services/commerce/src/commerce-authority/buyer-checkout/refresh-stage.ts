@@ -6,14 +6,14 @@ import {
   type CommerceInventoryPositionV1,
   type CommerceMutationErrorV1,
   checkoutOnlineSource,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 import {
   commerceTransition,
   type Cart,
   type Checkout,
   type InventoryAllocation,
   type Storefront,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import {
   readCart,

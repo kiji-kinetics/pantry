@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import {
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { installMemoryFixture } from "./memory-support";
 import { network } from "./network";

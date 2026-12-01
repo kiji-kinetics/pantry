@@ -3,41 +3,41 @@ import type {
   CaseAssignment,
   HarnessTurnLease,
   WorkspaceRevisionReceipt,
-} from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
-import { parseCaseId, type CaseId } from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseCaseId, type CaseId } from "@kiji-kinetics/kernel/ids";
 import {
   readWorkspaceRevision,
   verifyWorkspaceRevisionReceipt,
   type WorkspaceRevisionMaterialization,
-} from "@purin-labs/agent/workspace-revision-store";
-import type { AgentSessionPersistence } from "@purin-labs/agent/actors/agent-session-schema";
+} from "@kiji-kinetics/agent/workspace-revision-store";
+import type { AgentSessionPersistence } from "@kiji-kinetics/agent/actors/agent-session-schema";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { storeSessionExecutionVaultSecret } from "@purin-labs/authority/credential-vault/service";
-import type { FileProviderCredentialStore } from "@purin-labs/agent/provider-workflows/file-context-credential";
-import { readCanonicalSessionForPersistence } from "@purin-labs/agent/actors/agent-session-canonical";
-import { preflightHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { storeSessionExecutionVaultSecret } from "@kiji-kinetics/authority/credential-vault/service";
+import type { FileProviderCredentialStore } from "@kiji-kinetics/agent/provider-workflows/file-context-credential";
+import { readCanonicalSessionForPersistence } from "@kiji-kinetics/agent/actors/agent-session-canonical";
+import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import type {
   HarnessFileRead,
   HarnessFileSearch,
   HarnessWorkspaceQuery,
   HarnessWorkspaceQueryResult,
-} from "@purin-labs/agent-tools/catalog/types";
+} from "@kiji-kinetics/agent-tools/catalog/types";
 import {
   readGrantedFile,
   searchGrantedFiles,
   type FileReadToolResult,
   type FileSearchToolResult,
   type FileToolObservation,
-} from "@purin-labs/agent/context/files/index";
-import { admitSessionInformationFlowObservation } from "@purin-labs/agent/actors/agent-session-information-flow";
-import { audiencesForAdmission } from "@purin-labs/authority/policy/index";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/agent/context/files/index";
+import { admitSessionInformationFlowObservation } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
+import { audiencesForAdmission } from "@kiji-kinetics/authority/policy/index";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
 export async function searchFilesForEmbeddedHarness(
   context: SessionToolContext,

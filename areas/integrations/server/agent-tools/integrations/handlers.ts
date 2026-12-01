@@ -1,4 +1,4 @@
-import { acceptedExecutionAuthority } from "@purin-labs/tenancy/organisation-access/access";
+import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   airtableBaseScope,
   type AirtableAccountRequest,
@@ -7,25 +7,28 @@ import {
 } from "../../actors/airtable-tool-input";
 import { callAirtableApi } from "../../airtable-api";
 import { resolveAirtableAccountToken } from "../../external-records/oauth";
-import type { CaseAssignment, HarnessTurnLease } from "@purin-labs/contracts";
-import type { Env } from "@purin-labs/kernel/env";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
+} from "@kiji-kinetics/kernel/ids";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
-} from "@purin-labs/agent/actors/session-execution-admission";
-import { preflightHarnessTurnLease } from "@purin-labs/agent/actors/agent-session-harness-authority";
+} from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import type { HarnessIntegrationListRequest } from "./services";
 import {
   readIntegrationDiscovery,
   type IntegrationDiscoveryObservation,
-} from "@purin-labs/authority/access-control/integration-discovery";
-import { authorizeCapabilityUse } from "@purin-labs/authority/authorization/access-grants/turn-authority";
+} from "@kiji-kinetics/authority/access-control/integration-discovery";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   authorizeCustomConnectorRead,
   customConnectorResourceScope,
@@ -33,30 +36,30 @@ import {
   type CustomConnectorReadCatalogEntry,
 } from "../../custom-connectors";
 import { customConnectorFetchOf } from "../../custom-connectors/egress";
-import type { CapabilityDefinition } from "@purin-labs/authority/authorization/access-grants/capability-key";
+import type { CapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import {
   admitSessionInformationFlowObservation,
   readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding,
-} from "@purin-labs/agent/actors/agent-session-information-flow";
+} from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   createCurrentSourceFlowLabel,
   decideContextAdmission,
   ObservationEvidence,
-} from "@purin-labs/authority/policy/index";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
-import { listAccessGrants } from "@purin-labs/authority/data/access-grants";
-import { selectActiveGrants } from "@purin-labs/authority/authorization/access-grants/compiler";
-import type { EffectiveGrantSet } from "@purin-labs/authority/authorization/access-grants/index";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/authority/policy/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
+import type { EffectiveGrantSet } from "@kiji-kinetics/authority/authorization/access-grants/index";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   type EmailMailboxReadScope,
   readAccessGrantId,
   requireCurrentEmailToolLease,
   selectProviderResourceGrants,
   type ToolEffect,
-} from "@purin-labs/tool-handlers/agent-tools/session-support";
-import type { SessionToolContext } from "@purin-labs/agent/agent-tools/context";
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
 async function isCustomConnectorTurnActive(
   execution: SessionExecutionAdmission,
@@ -206,7 +209,7 @@ export async function readCustomConnectorForEmbeddedHarness(
 export async function listIntegrationsForEmbeddedHarness(
   context: SessionToolContext,
   request: HarnessIntegrationListRequest,
-): Promise<import("@purin-labs/contracts").IntegrationDiscoveryView> {
+): Promise<import("@kiji-kinetics/contracts").IntegrationDiscoveryView> {
   const { storage, execution, lease, assignment } = context;
   const organisationId = execution.scope.organisationId;
   await requireSessionExecution(execution, lease);

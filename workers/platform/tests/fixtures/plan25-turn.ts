@@ -4,11 +4,11 @@ import type {
   AuthorityPartition,
   HarnessTurnLease,
   RequestAuthority,
-} from "@purin-labs/contracts";
+} from "@kiji-kinetics/contracts";
 
-import type { CompiledTurnAuthority } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { ContextAssemblyResult } from "@purin-labs/agent/context/assembly/index";
-import type { SerializedFlowBinding } from "@purin-labs/authority/policy/index";
+import type { CompiledTurnAuthority } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ContextAssemblyResult } from "@kiji-kinetics/agent/context/assembly/index";
+import type { SerializedFlowBinding } from "@kiji-kinetics/authority/policy/index";
 import {
   parseAssignmentId,
   parseCaseId,
@@ -18,13 +18,13 @@ import {
   type IntegrationAccountId,
   type SessionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Variant } from "@purin-labs/type-utils";
+} from "@kiji-kinetics/kernel/ids";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   createOrganisationAccess,
   acceptedExecutionAuthority,
-} from "@purin-labs/tenancy/organisation-access/access";
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/tenancy/organisation-access/access";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { createMigratedDatabase } from "../sqlite-d1";
 
 // Serialization and Case-state fixtures have no shared binding. Their real port

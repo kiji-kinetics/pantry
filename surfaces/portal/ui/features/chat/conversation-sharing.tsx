@@ -6,12 +6,12 @@ import {
   type Project,
   type ProjectMember,
   type ChatInsertion,
-} from "@purin-labs/control-api";
-import { errorMessage, isNonNegativeInteger, isRecord } from "@purin-labs/std";
-import { controlRead, controlWrite, readCookie, refusedBody } from "@purin-labs/control/portal/control-client";
-import { DialogHeading, cancelDialog, syncDialog } from "@purin-labs/ui/dialog";
+} from "@kiji-kinetics/control-api";
+import { errorMessage, isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
+import { controlRead, controlWrite, readCookie, refusedBody } from "@kiji-kinetics/control/portal/control-client";
+import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { readChat, mutateChatDirectory, UNFINISHED_WORK_MESSAGE } from "./api";
-import type { ChatConversationSummary } from "@purin-labs/control-api/portal/chat";
+import type { ChatConversationSummary } from "@kiji-kinetics/control-api/portal/chat";
 import "./project-sharing.css";
 
 export type ConversationSharingIntent = Readonly<{

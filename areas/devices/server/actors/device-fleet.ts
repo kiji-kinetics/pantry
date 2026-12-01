@@ -17,7 +17,7 @@ import {
   type PlatformGatewayMessage,
   type PrinterTask,
   type ReceiptLayout,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import {
   deliverDeviceAlerts,
@@ -40,14 +40,14 @@ import {
   recordGatewayHeard,
 } from "../store";
 import { changeDeviceWork, type DeviceWorkChange } from "../work";
-import type { Env } from "@purin-labs/kernel/env";
-import { traceWarn } from "@purin-labs/kernel/observability";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   newRequestId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+} from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   answerDeviceCommand,
   deleteGatewayCommands,
@@ -105,15 +105,15 @@ import type {
   StartTerminalCollectionInput,
   StartTerminalCollectionResult,
   TerminalCollectionRecord,
-} from "@purin-labs/area-devices-contract/server/fleet-stub";
+} from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 import {
   acceptSocket,
   closeSocket,
   openSockets,
-} from "@purin-labs/actor-runtime/actors/hibernatable-sockets";
-import { eraseUnregisteredActorState } from "@purin-labs/actor-runtime/actors/unregistered-actor-erasure";
+} from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
+import { eraseUnregisteredActorState } from "@kiji-kinetics/actor-runtime/actors/unregistered-actor-erasure";
 
-export type { DeviceSample } from "@purin-labs/area-devices-contract/server/fleet-stub";
+export type { DeviceSample } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 
 /**
  * The connections of one shop location's gateways (Plan 85 D3). A gateway holds
@@ -1366,7 +1366,7 @@ function readAttachment(socket: WebSocket): GatewaySocketAttachment | null {
   return null;
 }
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     DEVICE_FLEET?: DurableObjectNamespace<DeviceFleetActor>;
   }

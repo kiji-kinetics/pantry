@@ -1,7 +1,7 @@
 import type {
   ShipmentLabelAttempt,
   ShipmentLabelRateSnapshot,
-} from "@purin-labs/commerce-contracts";
+} from "@kiji-kinetics/commerce-contracts";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import {
   parseAttachFulfillmentTrackingCommand as parseAttachFulfillmentTrackingCommandRecord,
@@ -10,7 +10,7 @@ import {
   parseRecordShippingTrackingCommand as parseRecordShippingTrackingCommandRecord,
   parseShipmentLabelRateResult as parseShipmentLabelRateResultRecord,
   parseWireShipmentLabelRate as parseShipmentLabelRateSnapshotRecord,
-} from "@purin-labs/commerce-contracts/records/api-shipping-operations";
+} from "@kiji-kinetics/commerce-contracts/records/api-shipping-operations";
 
 export type QuoteShipmentLabelRateCommand = Readonly<{
   schemaVersion: "commerce.quote-shipment-label-rate.v1";

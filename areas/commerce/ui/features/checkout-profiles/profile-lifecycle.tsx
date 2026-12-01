@@ -1,8 +1,8 @@
-import { Select } from "@purin-labs/ui/select";
+import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 
 import type { CheckoutProfileCollection } from "./api";
-import type { CheckoutProfileSummary } from "@purin-labs/commerce-control-api/portal/checkout-profiles";
+import type { CheckoutProfileSummary } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
 import {
   activeStorefrontIds,
   isDraftProfileSummary,
@@ -14,7 +14,7 @@ import {
   type ProfileDraft,
   type Readiness,
 } from "./model";
-import type { Variant } from "@purin-labs/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ProfileLifecycleAction = Variant<
   CheckoutProfilesAction,

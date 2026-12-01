@@ -1,5 +1,5 @@
-import { pantryCommerceAccess } from "@purin-labs/area-commerce-contract/server/client";
-import { CommerceEntityPlaneClient } from "@purin-labs/commerce-client";
+import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 
 import {
   parseSupplierCreation,
@@ -9,26 +9,26 @@ import {
 import type {
   UnversionedControlMutationBoundary,
   ControlMutationReceiptScope,
-} from "@purin-labs/tenancy/data/control-mutation";
-import type { Env } from "@purin-labs/kernel/env";
-import { createCommerceOutboxReconcileQueueMessage } from "@purin-labs/area-commerce-contract/server/queue-messages";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   newRequestId,
   type IntegrationAccountId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
-import { resolveMerchantBinding } from "@purin-labs/area-commerce-contract/server/merchant-control";
+} from "@kiji-kinetics/kernel/ids";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { resolveMerchantBinding } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
+} from "@kiji-kinetics/control/worker/http";
+import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 
 export type PurchasingControlAction =
   "activate" | "reconcile" | "create_supplier";

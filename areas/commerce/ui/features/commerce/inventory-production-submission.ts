@@ -3,10 +3,10 @@ import {
   parseInventoryProductionTransition,
   type InventoryProductionCreation,
   type InventoryProductionTransition,
-} from "@purin-labs/kitchen-control-api";
-import { isNormalizedText, isRecord } from "@purin-labs/std";
-import { parseEntityPlaneCommandResult } from "@purin-labs/commerce-client";
-import { ControlApiError } from "@purin-labs/control/portal/control-client";
+} from "@kiji-kinetics/kitchen-control-api";
+import { isNormalizedText, isRecord } from "@kiji-kinetics/std";
+import { parseEntityPlaneCommandResult } from "@kiji-kinetics/commerce-client";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 
 type ProductionBody =
   InventoryProductionCreation | InventoryProductionTransition;

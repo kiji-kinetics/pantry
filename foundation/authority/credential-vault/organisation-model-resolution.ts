@@ -1,11 +1,11 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
-import type { ModelRoute } from "@purin-labs/contracts";
+} from "@kiji-kinetics/kernel/database-handles";
+import type { ModelRoute } from "@kiji-kinetics/contracts";
 
-import type { OrganisationId } from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   parseVaultHandle,
   type VaultHandle,
@@ -14,7 +14,7 @@ import {
 } from "./domain";
 import type { CredentialVaultBindings } from "./keyring";
 import { resolveVaultHandle, storeVaultSecret } from "./service";
-import type { OrganisationQuerySource } from "@purin-labs/tenancy/data/query-source";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import {
   prepareGuardedCredentialRefRevocation,
   prepareGuardedVaultSecretRevocation,

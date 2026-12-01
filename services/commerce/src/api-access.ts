@@ -32,11 +32,11 @@ import {
   commerceAppInstallationToken,
   commerceAppTokenMessage,
   type CommerceApiScope,
-} from "@purin-labs/commerce-client";
-import { commerceTransition } from "@purin-labs/commerce-contracts";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/commerce-client";
+import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
-import type { CommerceDatabase } from "./database.ts";
+import { merchantExists, type CommerceDatabase } from "./database.ts";
 import type { BuyerRoute, CommerceRoute } from "./http-routes.ts";
 import { COLLECTIONS_ROUTE_ACCESS } from "./plugins/collections/index.ts";
 import { MEDIA_ROUTE_ACCESS } from "./plugins/media/index.ts";
@@ -73,13 +73,18 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   // Only the Worker calls it, after it checked a provider notification.
   settle_online_payment: "operator",
   observe_stripe_dispute: "operator",
+  // The Worker forwards KOMOJU's webhook; the object checks its signature.
+  receive_komoju_webhook: "operator",
   read_catalog_snapshot: "operator",
+  // The Worker reads it for the policy of the payment frame's document.
+  read_frame_ancestors: "operator",
   read_feed_consumer: "events:read",
   advance_feed_consumer: "events:read",
   list_payment_accounts: "settings:read",
   link_stripe_account: "settings:write",
   start_stripe_onboarding: "settings:write",
   link_square_account: "settings:write",
+  link_komoju_account: "settings:write",
   connect_square: "settings:write",
   read_square_connection: "settings:read",
   disconnect_square: "settings:write",
@@ -94,6 +99,7 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   create_webhook_subscription: "webhooks:write",
   restart_webhook_subscription: "webhooks:write",
   rotate_webhook_secret: "webhooks:write",
+  show_webhook_secret: "webhooks:write",
   delete_webhook_subscription: "webhooks:write",
   list_webhook_subscriptions: "events:read",
 
@@ -137,13 +143,16 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   read_failed_payments: "orders:read",
   read_payments: "orders:read",
   list_unplaced_captures: "orders:read",
+  list_payment_disputes: "orders:read",
   resolve_unplaced_capture: "orders:write",
   read_order_times: "orders:read",
+  read_sales_timeline: "orders:read",
   read_bank_payouts: "orders:read",
   edit_order: "orders:write",
   cancel_order: "orders:write",
   refund_order: "orders:write",
   record_counter_manual_cash_refund: "orders:write",
+  record_provider_refund: "orders:write",
   refund_order_tenders: "orders:write",
   mark_pickup_ready: "orders:write",
   complete_pickup: "orders:write",
@@ -175,6 +184,8 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   read_storefront: "settings:read",
   read_storefront_shop_name: "settings:read",
   set_storefront_shop_name: "settings:write",
+  read_storefront_site_origins: "settings:read",
+  set_storefront_site_origins: "settings:write",
   list_checkout_profiles: "settings:read",
   list_checkout_profile_activations: "settings:read",
   create_checkout_profile: "settings:write",
@@ -396,7 +407,7 @@ export class ApiAccess {
       input.scopes.some((scope) => !caller.scopes.includes(scope))
     )
       return invalid("An API key may only get scopes that its creator holds");
-    if (!this.#merchantExists(merchantId))
+    if (!merchantExists(this.#database, merchantId))
       return { kind: "error", status: 404, message: "Merchant not found" };
     if (this.isClosed(merchantId)) return closed();
     const credentialId = randomBytes(12).toString("hex");
@@ -734,14 +745,6 @@ export class ApiAccess {
       )
       .all<CredentialRow>(merchantId)
       .map(toSummary);
-  }
-
-  #merchantExists(merchantId: string): boolean {
-    return (
-      this.#database
-        .prepare("SELECT 1 AS present FROM merchant WHERE merchant_id = ?")
-        .get<Readonly<{ present: number }>>(merchantId) !== undefined
-    );
   }
 
   #row(merchantId: string, credentialId: string): CredentialRow | undefined {

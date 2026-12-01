@@ -1,25 +1,25 @@
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
-} from "@purin-labs/kernel/database-handles";
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   parseVaultHandle,
   type VaultHandle,
-} from "@purin-labs/authority/credential-vault/index";
+} from "@kiji-kinetics/authority/credential-vault/index";
 import {
   parseIntegrationAccountId,
   parseProviderConnectionId,
   type IntegrationAccountId,
   type ProviderConnectionId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import { type UserId } from "@purin-labs/control-api/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import { type UserId } from "@kiji-kinetics/control-api/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   prepareControlMutationReceipt,
   prepareOnboardingAuditEvent,
   prepareOnboardingEvent,
-} from "@purin-labs/tenancy/data/control-mutation";
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   connectionCredentialAuthority,
   integrationAccountAllowsCredentialMutation,
@@ -33,15 +33,15 @@ import {
   type IntegrationAccount,
   type IntegrationAccountMutation,
   type ProviderConnection,
-} from "@purin-labs/connections/data/integration-account";
-import { prepareConfigurationVersionBump } from "@purin-labs/tenancy/data/organisation-onboarding-row";
+} from "@kiji-kinetics/connections/data/integration-account";
+import { prepareConfigurationVersionBump } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import {
   prepareActiveCredentialGeneration,
   prepareCredentialGenerationSupersession,
-} from "@purin-labs/connections/data/provider-credential-generation";
-import { prepareDefaultAccountReplacement } from "@purin-labs/connections/data/integration-account-writes";
-import { prepareConnectionCredentialRotation } from "@purin-labs/connections/data/provider-connection-writes";
-import { prepareCredentialRefRotation } from "@purin-labs/authority/credential-vault/secret-revocation";
+} from "@kiji-kinetics/connections/data/provider-credential-generation";
+import { prepareDefaultAccountReplacement } from "@kiji-kinetics/connections/data/integration-account-writes";
+import { prepareConnectionCredentialRotation } from "@kiji-kinetics/connections/data/provider-connection-writes";
+import { prepareCredentialRefRotation } from "@kiji-kinetics/authority/credential-vault/secret-revocation";
 
 const CREDENTIAL_ROTATION_FAILURE_CODES = [
   "replacement_environment_mismatch",

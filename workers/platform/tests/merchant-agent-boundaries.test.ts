@@ -1,21 +1,21 @@
-import type { SingleDatabase } from "@purin-labs/kernel/database-handles";
+import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
 import {
   applyAgentOperation,
   readAgentOperations,
-} from "@purin-labs/agent/data/agent-operations";
+} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   confirmOperatorConfigurationDraft,
   createOperatorConfigurationDraft,
-} from "@purin-labs/area-organisation/server/data/operator-configuration-draft";
-import { previewCode } from "@purin-labs/surface-slack/server/configuration-presentation";
+} from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
+import { previewCode } from "@kiji-kinetics/surface-slack/server/configuration-presentation";
 import {
   installMerchantAgent,
   merchantAgentDefaultSkills,
   merchantAgentInstallationId,
-} from "@purin-labs/area-commerce/server/data/merchant-agent-preset";
-import { merchantAgentAgentId } from "@purin-labs/agent/data/merchant-agent-ids";
+} from "@kiji-kinetics/area-commerce/server/data/merchant-agent-preset";
+import { merchantAgentAgentId } from "@kiji-kinetics/agent/data/merchant-agent-ids";
 import {
   createAgentOperationsDatabase,
   proposalFixtureAuthority,
@@ -62,7 +62,7 @@ describe("Urk release boundaries", () => {
       throw new Error(`slack draft failed: ${JSON.stringify(draft.error)}`);
     const confirmed = await confirmOperatorConfigurationDraft({
       db: slackDb,
-      env: { DB: slackDb, PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({ databaseBinding: "DB", kind: "affinity", placementCellId: "test", locationHint: "wnam" }) } as unknown as import("@purin-labs/kernel/env").Env,
+      env: { DB: slackDb, PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({ databaseBinding: "DB", kind: "affinity", placementCellId: "test", locationHint: "wnam" }) } as unknown as import("@kiji-kinetics/kernel/env").Env,
       organisationId: ORGANISATION,
       draftId: draft.value.draftId,
       actorUserId: OWNER,

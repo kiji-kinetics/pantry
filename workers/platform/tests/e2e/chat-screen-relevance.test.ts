@@ -5,8 +5,8 @@
 // without it.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
-import { runOrganisationDailyPass } from "@purin-labs/conversation/messages/attachment-collection";
-import { newRequestId } from "@purin-labs/kernel/ids";
+import { runOrganisationDailyPass } from "@kiji-kinetics/conversation/messages/attachment-collection";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
@@ -16,8 +16,8 @@ import {
   newProjectId,
   type ConversationId,
   type SurfaceObservationV2,
-} from "@purin-labs/control-api";
-import { isRecord } from "@purin-labs/std";
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   createConversation,

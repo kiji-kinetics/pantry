@@ -1,8 +1,8 @@
-import { parsePaymentsDay, type PaymentsDay } from "@purin-labs/control-api";
+import { parsePaymentsDay, type PaymentsDay } from "@kiji-kinetics/control-api";
 
-import { controlRead } from "@purin-labs/control/portal/control-client";
-import { periodPath } from "@purin-labs/control/portal/control-paths";
-import type { PeriodWindow } from "@purin-labs/ui/index";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { periodPath } from "@kiji-kinetics/control/portal/control-paths";
+import type { PeriodWindow } from "@kiji-kinetics/ui/index";
 
 /** The Payments page's reads of the Platform. */
 

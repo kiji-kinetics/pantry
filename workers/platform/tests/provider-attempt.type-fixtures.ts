@@ -1,11 +1,11 @@
-import type { OnboardingActivationInput } from "@purin-labs/area-organisation/server/data/activation";
-import type { ProviderConnectionAttempt } from "@purin-labs/connections/data/provider-attempt";
+import type { OnboardingActivationInput } from "@kiji-kinetics/area-organisation/server/data/activation";
+import type { ProviderConnectionAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
 import {
   parseProviderConnectionAttemptId,
   parseProviderStateId,
   parseOrganisationId,
-} from "@purin-labs/kernel/ids";
-import { parseUserId } from "@purin-labs/control-api/ids";
+} from "@kiji-kinetics/kernel/ids";
+import { parseUserId } from "@kiji-kinetics/control-api/ids";
 
 const organisationId = requireParsed(
   parseOrganisationId("organisation_fixture"),

@@ -29,6 +29,13 @@ type Refund = {
   metadata: Record<string, string>;
 };
 
+const CANCELABLE: ReadonlySet<string> = new Set([
+  "requires_payment_method",
+  "requires_confirmation",
+  "requires_action",
+  "requires_capture",
+]);
+
 export class FakeStripe {
   readonly calls: RecordedStripeCall[] = [];
   readonly #accounts = new Set<string>();
@@ -39,6 +46,12 @@ export class FakeStripe {
   nextRefundStatus: "succeeded" | "pending" = "succeeded";
   /** When set, the next new refund is made but its answer is lost. */
   loseNextRefundAnswer = false;
+  /** When set, the next PaymentIntent is made but its answer is lost. */
+  loseNextIntentAnswer = false;
+  /** Stripe answers no cancel that the engine can read. */
+  cancelDown = false;
+  /** What happens elsewhere before Stripe takes the next cancel. */
+  beforeCancel: (() => void) | null = null;
 
   /** A connected account with card payments in Japan. */
   connect(account: string): void {
@@ -56,6 +69,19 @@ export class FakeStripe {
    */
   decline(paymentIntentId: string): void {
     this.#intent(paymentIntentId).status = "requires_payment_method";
+  }
+
+  /** What Stripe does while the bank checks the buyer, as in 3-D Secure. */
+  challenge(paymentIntentId: string): void {
+    this.#intent(paymentIntentId).status = "requires_action";
+  }
+
+  /** Another state that Stripe shows. */
+  show(
+    paymentIntentId: string,
+    status: "processing" | "requires_confirmation",
+  ): void {
+    this.#intent(paymentIntentId).status = status;
   }
 
   /** The bank finishes a pending refund. */
@@ -149,13 +175,42 @@ export class FakeStripe {
         metadata: metadataOf(form),
       };
       this.#intents.set(intent.id, intent);
-      return this.#answer(key, this.#intentBody(intent));
+      const answer = this.#answer(key, this.#intentBody(intent));
+      if (!this.loseNextIntentAnswer) return answer;
+      this.loseNextIntentAnswer = false;
+      return Response.json({ error: { type: "api_error" } }, { status: 500 });
     }
     if (method === "GET" && segments[1] === "payment_intents") {
       const intent = this.#intents.get(segments[2] ?? "");
       return intent === undefined || intent.account !== account
         ? missing()
         : Response.json(this.#intentBody(intent));
+    }
+    if (
+      method === "POST" &&
+      segments[1] === "payment_intents" &&
+      segments[3] === "cancel"
+    ) {
+      const before = this.beforeCancel;
+      this.beforeCancel = null;
+      before?.();
+      const intent = this.#intents.get(segments[2] ?? "");
+      if (intent === undefined || intent.account !== account) return missing();
+      if (this.cancelDown)
+        return Response.json({ error: { type: "api_error" } }, { status: 503 });
+      // Stripe cancels only a payment that is not made.
+      if (!CANCELABLE.has(intent.status))
+        return Response.json(
+          {
+            error: {
+              type: "invalid_request_error",
+              code: "payment_intent_unexpected_state",
+            },
+          },
+          { status: 400 },
+        );
+      intent.status = "canceled";
+      return Response.json(this.#intentBody(intent));
     }
     if (method === "POST" && url.pathname === "/v1/refunds") {
       const refund: Refund = {

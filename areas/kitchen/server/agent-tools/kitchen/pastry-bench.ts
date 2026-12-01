@@ -1,11 +1,11 @@
 import { Type } from "typebox";
-import { KITCHEN_SURFACE, type PastryBenchViewCommand } from "@purin-labs/control-api";
+import { KITCHEN_SURFACE, type PastryBenchViewCommand } from "@kiji-kinetics/control-api";
 import {
   bakerySurfaceToolSucceeded,
   readBakerySurfaceReceiptId,
-} from "@purin-labs/area-kitchen-contract/server/agent-tools/bakery/surface-result";
-import { defineKitchenTool, type KitchenToolServices } from "@purin-labs/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { ProposalArgumentError } from "@purin-labs/agent-tools/errors";
+} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+import { defineKitchenTool, type KitchenToolServices } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 
 const RERUN = {
   kind: "any_caller",

@@ -9,25 +9,25 @@ import {
   type MemoryCommand,
   type MemoryRevisionView,
   type MemoryView,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 
 import type {
   AgentDefinition,
-} from "@purin-labs/commerce-control-api/portal/agent-operations";
-import type { Skill } from "@purin-labs/control-api";
+} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { Skill } from "@kiji-kinetics/control-api";
 import { refreshBrainSummary, useBrainSummary } from "../../brain-summary";
-import { Notice, PageSkeleton, RecoverableError } from "@purin-labs/ui/page-components";
+import { Notice, PageSkeleton, RecoverableError } from "@kiji-kinetics/ui/page-components";
 import {
   chatRouteState,
   isPrimaryNavigationClick,
-} from "@purin-labs/ui/page-address";
+} from "@kiji-kinetics/ui/page-address";
 import {
   brainAddress,
   useBrainNavigation,
   type BrainAddress,
   type BrainSection,
   type BrainView,
-} from "@purin-labs/area-brain-contract/ui/features/brain/address";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import {
   lastBrainRead,
   memoryErrorMessage,
@@ -38,7 +38,7 @@ import {
   readMemories,
   sendMemoryCommand,
   type BrainTransport,
-} from "@purin-labs/area-brain-contract/ui/features/brain/api";
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 import { ContextView, type ContextLinks } from "./context";
 import { EvalsPanel } from "./evals";
 import { ActivityPanel } from "./execution";

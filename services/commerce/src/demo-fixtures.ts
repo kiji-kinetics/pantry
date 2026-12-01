@@ -4,7 +4,7 @@ import type {
   CommerceOfferV1,
   CommerceProductV1,
   CommerceVariantV1,
-} from "@purin-labs/commerce-client";
+} from "@kiji-kinetics/commerce-client";
 
 const PANTRY_ECOMMERCE_FIXTURE_TIMESTAMP = "2026-08-11T09:00:00Z";
 
@@ -156,7 +156,7 @@ function buildPantryEcommerceResources(): CommerceResourcesV1 {
       {
         id: "location_pantry_ecommerce_fulfillment",
         revision: 1,
-        name: "Purin Pantry Demo Fulfillment",
+        name: "Kiji Pantry Demo Fulfillment",
         kind: "fulfillment_center",
         lifecycle: {
           state: "active",
@@ -169,7 +169,7 @@ function buildPantryEcommerceResources(): CommerceResourcesV1 {
       {
         id: "channel_pantry_ecommerce_online",
         revision: 1,
-        name: "Purin Checkout Demo Storefront",
+        name: "Kiji Checkout Demo Storefront",
         kind: "online",
         lifecycle: {
           state: "active",

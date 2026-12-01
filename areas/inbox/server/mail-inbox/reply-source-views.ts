@@ -1,20 +1,20 @@
-import type { RequestAuthority } from "@purin-labs/contracts";
+import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   MailReplySource,
   MailReplySourceRecord,
   MemoryKind,
   MemoryView,
-} from "@purin-labs/control-api";
-import { assertNever, sameJson } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
-import { REPLENISHMENT_QUEUE_LIST_ID } from "@purin-labs/commerce-client";
-import type { Env } from "@purin-labs/kernel/env";
+} from "@kiji-kinetics/control-api";
+import { assertNever, sameJson } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { REPLENISHMENT_QUEUE_LIST_ID } from "@kiji-kinetics/commerce-client";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   memoryService,
   type MemoryReadScope,
-} from "@purin-labs/area-brain-contract/server/memory/memory-service";
-import { type ShownMemoryRevision } from "@purin-labs/area-brain-contract/server/memory/turn-memory";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+import { type ShownMemoryRevision } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { authorizeEmailChatSourceDelivery } from "./chat-source-access";
 import { isOrder, orderQuery, orderSummary } from "./order-context";
 import type { LocatedReplySource } from "./reply-sources";

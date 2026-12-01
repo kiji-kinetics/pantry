@@ -5,11 +5,15 @@ import type {
   WorkspaceExecutorDecodedFrame,
   WorkspaceExecutorInspectionOperation,
   WorkspaceExecutorInspectionResponse,
-} from "@purin-labs/contracts/workspace-executor";
+} from "@kiji-kinetics/contracts/workspace-executor";
 
-import type { Env } from "@purin-labs/kernel/env";
-import type { Result } from "@purin-labs/kernel/result";
-import { hasExactKeys, isNonNegativeInteger, isRecord } from "@purin-labs/std";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import {
+  hasExactKeys,
+  isNonNegativeInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 
 const WORKSPACE_EXECUTOR_PORT = 8080;
 const WORKSPACE_EXECUTOR_TIMEOUT_MS = 30_000;
@@ -19,7 +23,7 @@ export type {
   WorkspaceExecutorInspectionRequest,
   WorkspaceExecutorDecodedFrame,
   WorkspaceExecutorInspectionOperation,
-} from "@purin-labs/contracts/workspace-executor";
+} from "@kiji-kinetics/contracts/workspace-executor";
 
 type WorkspaceExecutorContainerError =
   | { readonly kind: "deadline_exceeded" }
@@ -593,7 +597,7 @@ const ATTACHMENT_NOT_INSPECTABLE_KEYS = [
   "sourceSha256",
 ] as const;
 
-declare module "@purin-labs/kernel/env" {
+declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     WORKSPACE_EXECUTOR: DurableObjectNamespace<WorkspaceExecutorContainer>;
   }

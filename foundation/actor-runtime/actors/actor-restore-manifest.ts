@@ -1,4 +1,4 @@
-import type { OrganisationPlacementBindings } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { ActorIdentity, RetiredActorRecord } from "./actor-registry";
 import {
   loadActorExport,
@@ -7,15 +7,15 @@ import {
   type ActorExportError,
   type ActorExportRef,
 } from "./actor-export";
-import type { Env } from "@purin-labs/kernel/env";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseCaseId,
   parseConnectorId,
   parseSessionId,
   parseOrganisationId,
   type OrganisationId,
-} from "@purin-labs/kernel/ids";
-import type { Result } from "@purin-labs/kernel/result";
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   readRetainedActorRelocationExports,
   type ActorRelocationError,
@@ -27,7 +27,7 @@ import {
   isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
-} from "@purin-labs/std";
+} from "@kiji-kinetics/std";
 
 type ActorRestoreCounts = {
   readonly tableCount: number;

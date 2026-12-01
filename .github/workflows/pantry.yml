@@ -1,163 +1,98 @@
 name: Pantry
 
+# The title of a run names its tier, so that a release can check it:
+# gh run view <id> --json displayTitle,conclusion,headSha
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch'
+  && format('Pantry {0}{1}',
+  inputs.tier != 'auto' && inputs.tier || (inputs.base != '' && 'quick' || 'full'),
+  inputs.base != '' && format(' since {0}', inputs.base) || '')
+  || github.event_name == 'schedule' && 'Pantry full (nightly, dev)'
+  || github.event_name == 'merge_group' && 'Pantry full (merge queue)'
+  || github.event.pull_request.title }}
+
 on:
   pull_request:
     branches: [main]
     # "labeled" starts a run when a person adds the label run-ci.
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   merge_group:
+  # The full suite, each night on dev. GitHub reads the schedule only from the
+  # file on main. 18:23 UTC is 03:23 in Japan; the journeys have clock faults
+  # near UTC midnight and in the first minutes of an hour.
+  schedule:
+    - cron: "23 18 * * *"
   # The draft pull request from dev to main runs the jobs for each push to dev
   # while it has the label run-ci. "Run workflow" (Actions, Pantry) works only
   # after main holds this file.
   workflow_dispatch:
     inputs:
+      tier:
+        description: >-
+          quick: the checks, the smoke set and the journeys of each changed
+          area (a development release). affected: as quick, but a core change
+          runs every Platform journey. full: every journey. auto: quick with a
+          base, full with none. scripts/ci-scope.mjs has the rules.
+        type: choice
+        options: [auto, quick, affected, full]
+        default: auto
+      base:
+        description: >-
+          The commit that production runs. quick and affected test the changes
+          since it. With no base the run is full.
+        type: string
+        default: ""
       kitchen_base:
         description: >-
-          The commit that the last run with the long Kitchen journeys tested.
-          The run skips those journeys when no Kitchen file changed since it.
-          Empty runs them.
+          For a full run only: the commit that the last run with the long
+          Kitchen journeys tested. The run skips those journeys when no Kitchen
+          file changed since it. Empty runs them.
         type: string
         default: ""
 
 concurrency:
-  # A manual run has the commit as its group. Run 46218092792 waited 43 minutes
-  # behind a run of an older dev commit (29 November 2026).
-  group: pantry-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.sha || github.ref }}
+  # A manual run has the commit, the tier and the base as its group. Run
+  # 46218092792 waited 43 minutes behind a run of an older dev commit (29
+  # November 2026).
+  group: pantry-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && format('{0}-{1}-{2}', github.sha, inputs.tier, inputs.base) || github.ref }}
   # A push to dev does not cancel the run in progress of the draft pull request
-  # from dev to main. A full run takes about two hours and many sessions push
-  # to dev, so with a cancel no run finished (22 November 2026). The newest
-  # push waits, and it runs when the run in progress ends. Each other pull
-  # request still cancels its older run.
+  # from dev to main. Many sessions push to dev, so with a cancel no run
+  # finished (22 November 2026). The newest push waits, and it runs when the
+  # run in progress ends. Each other pull request still cancels its older run.
   # A manual run has no head_ref, so the rule also reads the name of the ref:
   # a manual run on dev cancelled the run in progress on dev (27 November 2026).
   cancel-in-progress: ${{ github.head_ref != 'dev' && github.ref_name != 'dev' }}
 
 permissions:
   contents: read
+  # A job shows its identity to the Worker that gives the large files
+  # (scripts/repo-files). It needs no R2 key.
+  id-token: write
+
+env:
+  # The nightly run starts on main and tests dev.
+  CHECKOUT_REF: ${{ github.event_name == 'schedule' && 'dev' || '' }}
 
 jobs:
-  checks:
-    name: Contracts and edge checks
+  scope:
+    name: Choose the tier and the journeys
     # A draft pull request runs a job only with the label run-ci. Every session
-    # pushes to dev, and one full run takes about 290 runner minutes. A run for
-    # each push used about 2,160 runner minutes in two days (16-17 November 2026).
-    if: ${{ !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-ci') }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-pantry
-        with:
-          rust-components: rustfmt
-          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
-
-      - name: Check shared async-control package
-        run: pnpm async-control:check
-
-      - name: Commerce machines and plugins check
-        run: pnpm --filter @purin-labs/commerce-contracts commerce-data:check
-
-      - name: Package TypeScript checks
-        # Every shared package, Punter and the storefront, with the contracts.
-        run: pnpm check:packages
-
-      - name: Every lint that needs no base revision
-        # The boundaries, the ratchets, the layers (Refactor 17) and the two
-        # checks of the physics files. The D1 patch check is the next step.
-        run: pnpm lint:static
-
-      - name: D1 baseline changes have a patch script
-        if: github.event_name == 'pull_request'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        # The checkout keeps no credentials, so this one fetch carries the job token.
-        run: |
-          auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
-            fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
-          node scripts/check-d1-patch.mjs --base "origin/${{ github.base_ref }}"
-
-      - name: Edge TypeScript check
-        run: pnpm --filter @purin-labs/platform check:types
-
-      - name: Edge test TypeScript check
-        run: pnpm --filter @purin-labs/platform check:test-types
-
-      - name: Unit suites
-        # The Platform unit suite, the Portal, storefront and package suites and
-        # the Worker environment test (about one minute). It needs the R2 files,
-        # the async-control build and the media build of the Edge TypeScript
-        # check of the steps above.
-        run: pnpm test:units
-
-  edge-journeys:
-    name: Edge journeys (shard ${{ matrix.shard }} of 8)
-    # The suite was four shards in one step of the job above until 29 November
-    # 2026. They ran one after the other, for 94 minutes.
-    if: ${{ !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-ci') }}
-    runs-on: ubuntu-latest
-    strategy:
-      # A failed shard does not stop the others, so that one run reports every
-      # failure.
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-pantry
-        with:
-          # contracts:media checks the generated executor wire file with
-          # rustfmt, as the checks job does.
-          rust-components: rustfmt
-          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
-
-      - name: Build what the journeys load
-        # The device journeys run the real shop gateway, and the Plan 24 cobot
-        # journeys also run the controller simulator, which needs the MuJoCo
-        # SDK. A build inside a test blocks the Vitest process past the test's
-        # waits (counter-receipt-printer failed so), and each shard is the first
-        # on its runner, so both programs are built here.
-        env:
-          MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
-        run: |
-          pnpm --filter @purin-labs/async-control build
-          pnpm --filter @purin-labs/platform contracts:media
-          node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
-          cargo build -p shop-gateway
-          cargo build --locked --release --manifest-path crates/bakery-native/Cargo.toml --bin cobot-controller
-
-      - name: Edge end-to-end journeys
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-          MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
-        # A shard that prints nothing for 10 minutes is stopped, with a list of
-        # the runner's processes (scripts/ci-stall-guard.sh). A shard prints a
-        # line each few seconds.
-        run: >-
-          bash scripts/ci-stall-guard.sh 600
-          pnpm --filter @purin-labs/platform exec
-          vitest run --config vitest.e2e.config.ts --shard=${{ matrix.shard }}/8
-
-  kitchen-scope:
-    name: Choose the Kitchen journeys
+    # pushes to dev, and one full run takes about 250 runner minutes.
     if: ${{ !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-ci') }}
     runs-on: ubuntu-latest
     outputs:
-      long: ${{ steps.scope.outputs.long }}
-      reason: ${{ steps.scope.outputs.reason }}
-      sets: ${{ steps.scope.outputs.sets }}
+      tier: ${{ steps.scope.outputs.tier }}
+      code: ${{ steps.scope.outputs.code }}
+      journey_files: ${{ steps.scope.outputs.journey_files }}
+      journey_shards: ${{ steps.scope.outputs.journey_shards }}
+      journey_shard_count: ${{ steps.scope.outputs.journey_shard_count }}
+      kitchen_sets: ${{ steps.scope.outputs.kitchen_sets }}
+      kitchen_long: ${{ steps.scope.outputs.kitchen_long }}
+      title: ${{ steps.scope.outputs.title }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
           # The commits and the file names of the history, with no old content.
           fetch-depth: 0
@@ -172,37 +107,226 @@ jobs:
           version: 10.28.1
           run_install: false
 
+      # The script installs the packages itself when it needs the module
+      # graph of the Kitchen journeys.
       - id: scope
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || inputs.kitchen_base }}
+          EVENT: ${{ github.event_name }}
+          TIER: ${{ inputs.tier }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || inputs.base || inputs.kitchen_base }}
+        # A pull request, the merge queue and the nightly run are full. When
+        # this job fails, every job below runs everything.
+        run: node scripts/ci-scope.mjs --event "$EVENT" --tier "$TIER" --base "$BASE"
+
+  lint:
+    name: Lints
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.result != 'skipped' && needs.scope.outputs.tier != 'none' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pantry
+        with:
+          rust: "false"
+
+      - name: Every lint that needs no base revision
+        # The boundaries, the ratchets, the layers (Refactor 17) and the two
+        # checks of the physics files. The D1 patch check is the next step.
+        run: pnpm lint:static
+
+      - name: Every Platform journey is in a group
+        run: node scripts/ci-scope.mjs --check
+
+      - name: D1 baseline changes have a patch script
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        # The checkout keeps no credentials, so this one fetch carries the job token.
         run: |
-          pnpm install --frozen-lockfile
-          node scripts/kitchen-journeys-scope.mjs --base "$BASE"
+          auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          node scripts/check-d1-patch.mjs --base "origin/${{ github.base_ref }}"
+
+  types:
+    name: Type checks
+    needs: scope
+    # A change of only documents runs the lints and no other job.
+    if: ${{ !cancelled() && needs.scope.result != 'skipped' && needs.scope.outputs.tier != 'none' && needs.scope.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pantry
+        with:
+          rust-components: rustfmt
+          rust-cache: media
+
+      - name: Check shared async-control package
+        run: pnpm async-control:check
+
+      - name: Commerce machines and plugins check
+        run: pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check
+
+      - name: Package TypeScript checks
+        # Every shared package, Punter and the storefront, with the contracts.
+        run: pnpm check:packages
+
+      - name: Edge TypeScript check
+        run: pnpm --filter @kiji-kinetics/platform check:types
+
+      - name: Edge test TypeScript check
+        run: pnpm --filter @kiji-kinetics/platform check:test-types
+
+  units:
+    name: Unit suites (${{ matrix.part }})
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.result != 'skipped' && needs.scope.outputs.tier != 'none' && needs.scope.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [platform-1, platform-2, packages]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pantry
+        with:
+          rust-components: rustfmt
+          rust-cache: media
+
+      - name: Build what the suites load
+        run: |
+          pnpm --filter @kiji-kinetics/async-control build
+          pnpm --filter @kiji-kinetics/platform contracts:media
+
+      - name: Unit suites
+        # The Platform unit suite in two halves (204 s as one), and the Portal,
+        # storefront and package suites with the Worker environment test. They
+        # need the R2 files, the async-control build and the media build.
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+            packages) pnpm test:units:packages ;;
+            *) pnpm --filter @kiji-kinetics/platform exec vitest run --shard="${PART#platform-}/2" ;;
+          esac
+
+  edge-journeys:
+    name: Edge journeys (shard ${{ matrix.shard }} of ${{ needs.scope.outputs.journey_shard_count || 8 }})
+    needs: scope
+    # The tier gives the journeys and the number of shards
+    # (scripts/ci-scope.mjs). The full suite was four shards in one step until
+    # 29 November 2026: they ran one after the other, for 94 minutes.
+    if: ${{ !cancelled() && needs.scope.result != 'skipped' && needs.scope.outputs.journey_shard_count != '0' }}
+    runs-on: ubuntu-latest
+    strategy:
+      # A failed shard does not stop the others, so that one run reports every
+      # failure.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.scope.outputs.journey_shards || '[1,2,3,4,5,6,7,8]') }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pantry
+        with:
+          # contracts:media checks the generated executor wire file with
+          # rustfmt, as the type checks do.
+          rust-components: rustfmt
+          rust-cache: journeys
+          rust-cache-sources: ${{ hashFiles('crates/bakery-native/**', 'crates/cobot-protocol/**', '!crates/bakery-native/target/**') }}
+
+      - name: Build what the journeys load
+        # The device journeys run the real shop gateway, and the Plan 24 cobot
+        # journeys also run the controller simulator, which needs the MuJoCo
+        # SDK. A build inside a test blocks the Vitest process past the test's
+        # waits (counter-receipt-printer failed so), and each shard is the first
+        # on its runner, so both programs are built here.
+        env:
+          MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
+          CONTROLLER_SOURCES: ${{ hashFiles('crates/bakery-native/**', 'crates/cobot-protocol/**', '!crates/bakery-native/target/**') }}
+        run: |
+          pnpm --filter @kiji-kinetics/async-control build
+          pnpm --filter @kiji-kinetics/platform contracts:media
+          # The cache of the cargo builds can hold the SDK.
+          [ -d "$MUJOCO_DIR" ] || node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
+          cargo build -p shop-gateway
+          # cargo builds the controller simulator again in each checkout (44 s),
+          # because the files are new. The cache holds the program with the
+          # hash of its sources, and the journeys take a built program.
+          controller="$PWD/crates/bakery-native/target/release/cobot-controller"
+          if [ -x "$controller" ] && [ "$(cat "$controller.sources" 2>/dev/null)" = "$CONTROLLER_SOURCES" ]; then
+            echo "The cache holds the controller simulator of these sources."
+          else
+            cargo build --locked --release --manifest-path crates/bakery-native/Cargo.toml --bin cobot-controller
+            echo "$CONTROLLER_SOURCES" > "$controller.sources"
+          fi
+          echo "PANTRY_COBOT_CONTROLLER_BINARY=$controller" >> "$GITHUB_ENV"
+
+      - name: Edge end-to-end journeys
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
+          SHARD: ${{ matrix.shard }}/${{ needs.scope.outputs.journey_shard_count || 8 }}
+          # No file name runs every journey.
+          JOURNEY_FILES: ${{ needs.scope.outputs.journey_files }}
+        # A shard that prints nothing for 4 minutes is stopped, with a list of
+        # the runner's processes (scripts/ci-stall-guard.sh). A shard prints a
+        # line each few seconds; the longest silence of a good shard was 63 s.
+        # A stopped shard runs one more time: a shard stalled with no failed
+        # journey in runs 45107749694 and 46384319062, and passed after that.
+        run: |
+          attempt() {
+            # shellcheck disable=SC2086
+            bash scripts/ci-stall-guard.sh 240 \
+              pnpm --filter @kiji-kinetics/platform exec \
+              vitest run --config vitest.e2e.config.ts --shard="$SHARD" $JOURNEY_FILES
+          }
+          attempt && exit 0
+          status=$?
+          [ "$status" -eq 124 ] || exit "$status"
+          echo "::warning title=Stalled shard::The shard printed nothing for 240 seconds. It runs one more time."
+          attempt
 
   kitchen-long-not-run:
     # A visible line of the run. It proves nothing about the journeys.
-    name: "Long Kitchen journeys: not run: no Kitchen change"
-    needs: kitchen-scope
-    if: ${{ needs.kitchen-scope.outputs.long == 'false' }}
+    name: "Long Kitchen journeys: not run"
+    needs: scope
+    if: ${{ needs.scope.outputs.kitchen_long == 'false' && needs.scope.outputs.tier != 'none' }}
     runs-on: ubuntu-latest
     steps:
       - env:
-          REASON: ${{ needs.kitchen-scope.outputs.reason }}
-        run: echo "The five long Kitchen browser journeys did not run. $REASON."
+          TITLE: ${{ needs.scope.outputs.title }}
+        run: echo "The five long Kitchen browser journeys did not run. $TITLE"
 
   bakery-physics:
     name: Kitchen journeys (${{ matrix.set }})
-    needs: kitchen-scope
+    needs: scope
     # When the choice fails, every set runs. A draft without the label skips the
-    # choice and this job.
-    if: ${{ !cancelled() && needs.kitchen-scope.result != 'skipped' }}
+    # choice and this job. The quick tier runs the sets only for a change of
+    # the Kitchen physics.
+    if: ${{ !cancelled() && needs.scope.result != 'skipped' && needs.scope.outputs.kitchen_sets != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         # The sets of scripts/production-simulation/journeys.json. Each one takes
         # 9 to 23 minutes on a 4-vCPU runner, beside about 5 minutes of setup.
-        set: ${{ fromJSON(needs.kitchen-scope.outputs.sets || '["ci-1","ci-2","ci-3","kitchen-long-1","kitchen-long-2","kitchen-long-3","kitchen-long-4"]') }}
+        set: ${{ fromJSON(needs.scope.outputs.kitchen_sets || '["ci-1","ci-2","ci-3","kitchen-long-1","kitchen-long-2","kitchen-long-3","kitchen-long-4"]') }}
     timeout-minutes: 120
     env:
       MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
@@ -212,14 +336,13 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
 
       - uses: ./.github/actions/setup-pantry
         with:
           rust-components: rustfmt
-          r2-access-key-id: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
-          r2-secret-access-key: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
-          r2-endpoint: ${{ secrets.R2_ENDPOINT }}
+          rust-cache: kitchen
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
@@ -258,10 +381,11 @@ jobs:
 
       - name: Build the shared native runner and Portal
         run: |
-          node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
+          # The cache of the cargo builds can hold the SDK.
+          [ -d "$MUJOCO_DIR" ] || node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
           cargo build --locked --release --manifest-path crates/bakery-native/Cargo.toml
-          pnpm --filter @purin-labs/contracts media:build
-          pnpm --filter @purin-labs/production-simulation check:types
+          pnpm --filter @kiji-kinetics/contracts media:build
+          pnpm --filter @kiji-kinetics/production-simulation check:types
           node --input-type=module <<'JS'
           import { execFileSync } from "node:child_process";
           import { BAKERY_BROWSER_BUNDLE } from "./packages/production-simulation/src/simulator/browser-physics-asset.ts";
@@ -272,8 +396,8 @@ jobs:
           ], { stdio: "inherit" });
           JS
           pnpm portal:build
-          pnpm --filter @purin-labs/commerce-client check:types
-          pnpm --filter @purin-labs/bakery-model check:types
+          pnpm --filter @kiji-kinetics/commerce-client check:types
+          pnpm --filter @kiji-kinetics/bakery-model check:types
 
       # scripts/production-simulation/journeys.json lists every journey with its
       # command and its time limit. The runner gives each one a fresh directory
@@ -283,7 +407,7 @@ jobs:
         env:
           SET: ${{ matrix.set }}
         run: |
-          pnpm --filter @purin-labs/portal dev --host 127.0.0.1 --port 5194 --strictPort > output/bakery-ci/vite.log 2>&1 &
+          pnpm --filter @kiji-kinetics/portal dev --host 127.0.0.1 --port 5194 --strictPort > output/bakery-ci/vite.log 2>&1 &
           bakery_vite_pid=$!
           # The journey oven-authoring-browser starts its own storage fixture on
           # port 5197 (its "server" in journeys.json), so this step starts none.
@@ -350,3 +474,25 @@ jobs:
             output/bakery-ci/factory-workspace
             output/bakery-ci/persistent-chat
             output/bakery-ci/vite.log
+
+  gate:
+    # One line that a release reads. The run is a success only when each job
+    # that the tier chose passed. A job that the tier did not choose is skipped.
+    name: Release gate
+    needs: [scope, lint, types, units, edge-journeys, bakery-physics]
+    if: ${{ always() && needs.scope.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          TITLE: ${{ needs.scope.outputs.title }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$TITLE"
+          echo "Results of scope, lint, types, units, edge-journeys, bakery-physics: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*)
+              echo "::error title=Release gate::A job failed or was cancelled. $TITLE"
+              exit 1
+              ;;
+          esac
+          echo "::notice title=Release gate::Passed. $TITLE"

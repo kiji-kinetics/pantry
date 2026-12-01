@@ -6,7 +6,7 @@ import {
   type CafeShiftGrinder,
   type CafeShiftRecipeConfig,
   type CafeShiftStaffing,
-} from "@purin-labs/production-simulation/recipes/cafe-shift/model";
+} from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
 import { RecipeChoice } from "../shared/recipe-form";
 
 type Props = Readonly<{

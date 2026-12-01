@@ -1,20 +1,20 @@
-import type { OrganisationDatabase } from "@purin-labs/kernel/database-handles";
-import type { Outcome, RequestAuthority } from "@purin-labs/contracts";
-import type { UserId } from "@purin-labs/control-api/ids";
-import type { OrganisationExecutionScope } from "@purin-labs/tenancy/organisation-execution-scope";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Outcome, RequestAuthority } from "@kiji-kinetics/contracts";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { chatInputParts } from "../input-parts";
 import type {
   ConversationId,
   ChatReceiptReference,
   ChatToolView,
   ChatTurnUsage,
-} from "@purin-labs/control-api";
+} from "@kiji-kinetics/control-api";
 import {
   bakerySurfaceTimelineResult,
   bakerySurfaceTimelineTool,
 } from "../bakery-surface-timeline-labels";
-import type { FlowSink } from "@purin-labs/authority/policy/information-flow/index";
-import { CAPABILITY_KEYS } from "@purin-labs/authority/authorization/capability-catalogue";
+import type { FlowSink } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   parseChatModelAction,
   parseSteeredChatModelAction,
@@ -25,25 +25,25 @@ import {
   type ChatModelAction,
   type ChatMessage,
   type Conversation,
-} from "@purin-labs/conversation/chat/conversation";
+} from "@kiji-kinetics/conversation/chat/conversation";
 import {
   type ChatTimelineEvent,
   buildAssistantTimelineEvent,
   buildTextTimelineEvent,
   buildUserTimelineEvent,
-} from "@purin-labs/conversation/chat/timeline";
+} from "@kiji-kinetics/conversation/chat/timeline";
 import {
   readConversation,
   saveConversation,
   type ConversationScope,
   type StoredConversation,
-} from "@purin-labs/conversation/chat/store";
+} from "@kiji-kinetics/conversation/chat/store";
 import {
   bakerySurfaceReads,
   type BakerySurfaceTimelineEvent,
-} from "@purin-labs/area-kitchen-contract/server/bakery-surface-reads";
-import type { Variant } from "@purin-labs/type-utils";
-import { assertNever } from "@purin-labs/std";
+} from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 import { timelineEventHasId } from "./admission";
 import { appendConfirmedBrowserContext } from "./context";
 

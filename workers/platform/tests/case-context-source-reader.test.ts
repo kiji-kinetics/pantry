@@ -8,17 +8,17 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock(
-  "@purin-labs/authority/policy/information-flow/source-labels",
+  "@kiji-kinetics/authority/policy/information-flow/source-labels",
   async function mockSourceLabels() {
     const { FlowLabel } =
-      await import("@purin-labs/authority/policy/information-flow/labels");
+      await import("@kiji-kinetics/authority/policy/information-flow/labels");
     const { sourceReaderForAuthority } =
-      await import("@purin-labs/authority/policy/information-flow/source-readers");
+      await import("@kiji-kinetics/authority/policy/information-flow/source-readers");
     return {
       createCurrentSourceFlowLabel: async function createFixtureSourceLabel(
         input: Readonly<{
           readonly kind: string;
-          readonly authority: import("@purin-labs/contracts").RequestAuthority;
+          readonly authority: import("@kiji-kinetics/contracts").RequestAuthority;
         }>,
       ) {
         if (input.kind !== "ingress") {
@@ -42,12 +42,12 @@ vi.mock(
 );
 
 import { CaseDO } from "../src/actors/case";
-import { parseOrganisationId } from "@purin-labs/kernel/ids";
-import { digestCanonical } from "@purin-labs/authority/policy/index";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { fixtureControlRequestAuthority } from "./fixtures/plan25-turn";
-import { authorityPartitionKey } from "@purin-labs/authority/authorization/access-grants/turn-authority";
-import type { Variant } from "@purin-labs/type-utils";
+import { authorityPartitionKey } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { requireCaseId, requireOrganisationId } from "./test-ids";
 import { platformEnv } from "./worker-fakes";
 
@@ -627,7 +627,7 @@ class TestStorage {
 
 async function merchantInputAuthorityPartition(
   requestAuthority: Variant<
-    import("@purin-labs/contracts").RequestAuthority,
+    import("@kiji-kinetics/contracts").RequestAuthority,
     "control"
   >,
 ) {
@@ -649,21 +649,21 @@ async function digestAuthorityPartition(value: unknown): Promise<string> {
 }
 
 vi.mock(
-  "@purin-labs/actor-runtime/actors/actor-activation",
+  "@kiji-kinetics/actor-runtime/actors/actor-activation",
   async function caseRecoveryMock(importOriginal) {
     const original =
       await importOriginal<
-        typeof import("@purin-labs/actor-runtime/actors/actor-activation")
+        typeof import("@kiji-kinetics/actor-runtime/actors/actor-activation")
       >();
     return { ...original, admitActorRecovery: caseFixtureRecovery };
   },
 );
 vi.mock(
-  "@purin-labs/conversation/actors/action-mutation-execution",
+  "@kiji-kinetics/conversation/actors/action-mutation-execution",
   async function caseAuthorityMock(importOriginal) {
     const original =
       await importOriginal<
-        typeof import("@purin-labs/conversation/actors/action-mutation-execution")
+        typeof import("@kiji-kinetics/conversation/actors/action-mutation-execution")
       >();
     return {
       ...original,

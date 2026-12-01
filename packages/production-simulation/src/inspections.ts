@@ -1,5 +1,5 @@
-import { sameJson } from "@purin-labs/std";
-import type { Variant } from "@purin-labs/type-utils";
+import { sameJson } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   CommandRejection,
   ControlCommand,
