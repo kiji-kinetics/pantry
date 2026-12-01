@@ -9,7 +9,7 @@
 // `pnpm install --prefer-offline` (the package scope is in the lock file).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { dirname } from "node:path";
+import { dirname, parse } from "node:path";
 
 const WRITE = process.argv.includes("--write");
 
@@ -19,6 +19,8 @@ const EXCLUDED_PATHS = [
   /^docs\/(?:plan|refactor)-[^/]*\.md$/,
   /^docs\/specs\/engineering\/(?:01-decision-log|03-names)\.md$/,
   /^scripts\/rename\//,
+  // The tools that draw the marks of docs/brand read and write its file names.
+  /^scripts\/brand\/(?:(?:trace|brush)-purin-[\w-]+|build-purin-crow|eyes)\.(?:py|mjs)$/,
   /^workers\/platform\/scripts\/.*-d1-patch\.sql$/,
   /^pnpm-lock\.yaml$/,
 ];
@@ -32,6 +34,10 @@ const RECORD_LINES = [
     /specs\/areas\/cafe\/01-/,
     /since 2026-11-25|on 2026-11-24|after one redirect \(checked in/,
   ],
+  // Plan 94 moved the repository to the organisation of that time.
+  [/specs\/engineering\/02-/, /the move to `purin-labs`/],
+  // The mark that was traced is the Purin mark.
+  [/^AGENTS\.md$/, /as the Purin mark did/],
 ];
 
 /** Text that no rule may touch. */
@@ -39,6 +45,8 @@ const PROTECTED = [
   // A Google Cloud project id cannot change.
   /(?:projects\/|@|project[ =`"']+)purin-pantry\b/g,
   /`purin-pantry`/g,
+  // The OAuth client at Google has this name until a person renames it there.
+  /Purin Pantry web/g,
   // The brand folder and the plan file are records.
   /docs\/brand\/purin-(?:logo|crow|ram)[\w./-]*/g,
   /brand\/purin-(?:logo|crow|ram)\b[\w./-]*/g,
@@ -49,17 +57,26 @@ const PROTECTED = [
   /\b(?:[a-z]+\.)*purin\.io\b/g,
 ];
 
+const PRODUCT = "(?:Pantry|Checkout|Vault|Gantry|AI)\\b";
 const LEGAL_PAGE = /^surfaces\/portal\/ui\/public-docs\.tsx$/;
+/**
+ * Plan 100, decision N6: a page that people outside read names the company in
+ * full at its first use. The text of the Portal has no fixed first place, so
+ * it uses the short form.
+ */
+const COMPANY_PAGE =
+  /^(?:README\.md|packages\/checkout\/README\.md|apps\/docs\/src\/.*\.md|apps\/storefront\/index\.html)$/;
+const COMPANY_NAME = new RegExp(
+  `\\bPurin\\b(?![-\\w%]|\\s+${PRODUCT}| Heavy Industries)`,
+);
 
 const RULES = [
   ["package scope", /@purin-labs(?=\\?\/)/g, "@kiji-kinetics"],
   ["GitHub organisation", /\bpurin-labs\b/g, "kiji-kinetics"],
+  // Plan 100, decision N5.
+  ["Pages project", /\bpurin-app(?=(?:-staging)?(?![\w-]))/g, "kiji-site"],
   ["launchd label", /\bio\.purin\.pantry\b/g, "sh.kiji.pantry"],
-  [
-    "product name",
-    /\bPurin (?=(?:Pantry|Checkout|Vault|Gantry|AI)\b)/g,
-    "Kiji ",
-  ],
+  ["product name", new RegExp(`\\bPurin (?=${PRODUCT})`, "g"), "Kiji "],
   [
     "company in legal text",
     /\bPurin\b(?![A-Za-z0-9_-])/g,
@@ -78,13 +95,22 @@ const RULES = [
 
 const git = (...args) =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
-const tracked = git("ls-files", "-z")
+const keepsNames = (file) => EXCLUDED_PATHS.some((path) => path.test(file));
+const allFiles = git("ls-files", "-z")
   .split("\0")
   .filter(Boolean)
-  .filter((file) => fs.existsSync(file) && fs.lstatSync(file).isFile())
-  .filter((file) => !EXCLUDED_PATHS.some((path) => path.test(file)));
+  .filter((file) => fs.existsSync(file) && fs.lstatSync(file).isFile());
+const tracked = allFiles.filter((file) => !keepsNames(file));
+
+/** A link or a command that names a record keeps the name of that file. */
+const RECORD_NAMES = allFiles
+  .filter((file) => keepsNames(file) && !file.startsWith("docs/brand/"))
+  .map((file) => parse(file).name)
+  .filter((name) => /purin/i.test(name))
+  .map((name) => new RegExp(`\\b${name}(?![\\w-])`, "g"));
 
 const counts = new Map();
+const countChange = (label) => counts.set(label, (counts.get(label) ?? 0) + 1);
 const left = new Map();
 let files = 0;
 for (const file of tracked) {
@@ -97,22 +123,26 @@ for (const file of tracked) {
   );
   // A product name that a line break splits is a product name, not the company.
   const joined = text
-    .replace(
-      /\bPurin(?=\s*\n\s*(?:Pantry|Checkout|Vault|Gantry|AI)\b)/g,
-      "Kiji",
-    )
+    .replace(new RegExp(`\\bPurin(?=\\s*\\n\\s*${PRODUCT})`, "g"), "Kiji")
     .replace(
       /\bPurin%20/g,
       LEGAL_PAGE.test(file) ? "Kiji%20Kinetics%20" : "Kiji%20",
     );
-  const next = joined
+  const named =
+    COMPANY_PAGE.test(file) && !joined.includes("Kiji Kinetics")
+      ? joined.replace(COMPANY_NAME, () => {
+          countChange("company at its first use");
+          return "Kiji Kinetics";
+        })
+      : joined;
+  const next = named
     .split("\n")
     .map((line) => {
       if (!/purin/i.test(line) || records.some((record) => record.test(line)))
         return line;
       const held = [];
       let value = line;
-      for (const pattern of PROTECTED)
+      for (const pattern of [...PROTECTED, ...RECORD_NAMES])
         value = value.replace(
           pattern,
           (match) => `\u0000${held.push(match) - 1}\u0000`,
@@ -120,7 +150,7 @@ for (const file of tracked) {
       for (const [label, from, to, only] of RULES) {
         if (only !== undefined && !only.test(file)) continue;
         value = value.replace(from, () => {
-          counts.set(label, (counts.get(label) ?? 0) + 1);
+          countChange(label);
           return to;
         });
       }

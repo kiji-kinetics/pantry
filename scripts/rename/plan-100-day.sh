@@ -15,3 +15,5 @@ node scripts/check-layers.mjs --areas --write | tail -1
 node scripts/check-clones.mjs --update | tail -1
 pnpm install --frozen-lockfile --prefer-offline > "$1/frozen.log" 2>&1 && echo "frozen install passes"
 node scripts/rename/plan-100-kiji-names.mjs | tail -1
+# A plan file keeps its name, so a link to it must not change.
+node scripts/check-doc-links.mjs

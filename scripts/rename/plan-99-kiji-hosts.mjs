@@ -31,6 +31,8 @@ const EXCLUDED_PATHS = [
   /^scripts\/rename\//,
   // Applied D1 patches are records.
   /^workers\/platform\/scripts\/.*-d1-patch\.sql$/,
+  // Plan 100 wrote these two for the new hosts, with the old hosts in the old column.
+  /^docs\/specs\/engineering\/(?:01-decision-log|03-names)\.md$/,
 ];
 
 /** A line that tells what happened on the old host is a record. */
@@ -41,10 +43,6 @@ const RECORD_LINES = [
   [
     /specs\/areas\/cafe\/01-/,
     /since 2026-11-25|on 2026-11-24|after one redirect \(checked in/,
-  ],
-  [
-    /specs\/engineering\/03-names\.md$/,
-    /names the app "purin\.io"|keeps one unused `pantry\.purin\.io`/,
   ],
 ];
 

@@ -308,7 +308,7 @@ reason. A later note in the same entry describes the code today.
   whose account is not `PRODUCTION_ACCOUNT_ID`. The legal name is not decided (N2): the
   docs footer keeps Purin Heavy Industries, and the legal pages say Kiji Kinetics. The cat
   mark loses the pudding until the owner chooses a new mark (N4), but the code still draws
-  it. Outside the legal pages, no page says "Kiji Kinetics" at its first use. The Google
+  it. The Portal says "Kiji" also at the first use. The Google
   project id `purin-pantry` cannot change. ENG-03 lists where each old name stays.
 
 ## Contracts
