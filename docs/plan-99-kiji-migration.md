@@ -177,10 +177,29 @@ the shop menu (`configure-patisserie-menu.ts`, `attach-patisserie-photos.ts`,
 4. Live checks: sign-in, one Portal chat turn, one Slack reply, one shop page,
    one QR order page, and one email in and out.
 
-### 7. Delete the old stack
+### 7. Remove the old resources, in a session of its own
 
-Seven days later, with the owner's yes for the exact list. The `purin.io` zone
-and registration stay.
+The owner wants no more spend on the old accounts. After the cutover checks
+pass, a separate session removes the old resources. It shows the exact list
+and waits for the owner's yes before each permanent deletion.
+
+- **The production account:** nine Workers with 15 Durable Object classes, four
+  container applications, two D1 databases, three R2 buckets, the KV
+  namespace, four queues, the Secrets Store roots, two Pages projects, the
+  custom domains and DNS records of `purin.io`, the old Stripe webhooks and the
+  old callbacks at the providers.
+- **Not in that list:** every resource of another project in the same account,
+  such as the Workers, the database and the bucket of `hadimar`, and the other
+  zones. Workers Paid on that account also pays for them, so the subscription
+  ends only if the owner says so.
+- **The second account:** the bucket `purin-artifacts` (2.75 GB). The owner
+  then closes that account. Only the owner can close an account.
+- **Before any deletion:** the Kiji bucket holds every object (checked), the
+  new stack has served for the agreed time, and the `purin.io` mailbox
+  forwarding has a replacement on `kiji.sh`.
+- **Open for the owner:** `purin.io` itself. A full move to `kiji.sh` can keep
+  the domain for a redirect until it expires, or let it lapse. A domain that
+  lapses can be taken by a stranger, with its mail.
 
 ## Results (1 December 2026)
 
