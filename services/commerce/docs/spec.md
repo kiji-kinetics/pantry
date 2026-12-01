@@ -1304,7 +1304,11 @@ Shopify: webhooks and their topics. Status: **Partial**.
   the command receipt that made it (Appendix C). A delivery with no receipt,
   or a command with no named kind, is `<resource>.updated`.
 - A feed consumer can keep its cursor in Commerce
-  (`…/feed-consumers/:consumerId`). Pantry reads the feed this way.
+  (`…/feed-consumers/:consumerId`). Pantry reads the feed this way, with the
+  consumer `pantry`. A delivery counts as acknowledged when the slowest
+  consumer has passed it. While Pantry is installed and has not moved its
+  cursor yet, Pantry is the slowest, so it starts at the first event that
+  nobody acknowledged, whatever other consumers read.
 - A webhook subscription names topics (`*`, `order.*` or exact kinds) and a
   public HTTPS address; private, loopback and local addresses are refused. A
   post carries identifiers only, with `x-commerce-signature: v1=`
@@ -1343,18 +1347,23 @@ Shopify: webhooks and their topics. Status: **Partial**.
   the same id; it starts after the newest event.
 - Restart, rotation and delete name the subscription's revision, and a
   stale one is refused.
-- The subscription `pantry` is Pantry's own. Only Pantry's app installation
-  and the operator token write it: add, restart, rotation, secret display and
-  delete. Any other credential gets 403 `webhook_subscription_reserved`,
-  whatever scopes it holds, also while no such subscription exists. The
-  check is before the command, so a replay is refused too.
+- Some writes are Pantry's own (`refusePantryWrite`, `src/http/admission.ts`).
+  Only Pantry's app installation and the operator token make them. Any other
+  credential gets 403 `reserved_for_pantry`, whatever scopes it holds. The
+  check is before the command, so a replay is refused too. They are:
+  - each write of the subscription `pantry` (add, restart, rotation, secret
+    display and delete), also while no such subscription exists;
+  - a move of the cursor of the feed consumer `pantry`;
+  - an acknowledgement of a delivery, because a delivery is settled once for
+    every reader. Other readers move their own consumer's cursor.
 - Pantry marks a delivery that can never apply as rejected through the
   acknowledgement route.
 
 Gaps (Planned): delivery through Queues; Pantry as a webhook subscriber.
 
 Proof: `webhook-journey.test.ts`, `webhook-lifecycle-journey.test.ts`,
-`webhook-owner-journey.test.ts` (who writes Pantry's own subscription),
+`webhook-owner-journey.test.ts` and `pantry-feed-journey.test.ts` (Pantry's own
+writes),
 `checkout-server-sdk-journey.test.ts` (a shop's server that verifies the posts
 with `@kiji-kinetics/checkout/server`),
 `archive-journey.test.ts` (a `gone` delivery), and
@@ -1989,7 +1998,7 @@ route table.
 | `stored_value:write` | Issue gift cards, credit store credit and disable accounts.                                                                     |
 | `settings:read`      | Read storefronts, checkout profiles, markets, counter configurations and payment accounts.                                      |
 | `settings:write`     | Change locations, storefronts, checkout profiles, markets, counter configurations and payment accounts.                         |
-| `events:read`        | Read the event feed, keep a feed cursor, list webhook subscriptions and acknowledge deliveries.                                 |
+| `events:read`        | Read the event feed, keep a feed cursor, list webhook subscriptions; acknowledge deliveries (Pantry only, section 18).          |
 | `webhooks:write`     | Create, restart and delete webhook subscriptions, rotate and show their secrets; not Pantry's own (section 18).                 |
 | `entity_plane:read`  | Query the entity plane and read its changes.                                                                                    |
 | `entity_plane:write` | Run entity-plane commands and publish presets.                                                                                  |

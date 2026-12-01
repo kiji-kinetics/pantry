@@ -2,6 +2,7 @@ import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import { parseSetCommerceStorefrontShopNameV1 } from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
 import { parseSetCommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import { errorMessage } from "@kiji-kinetics/std";
+import { refusePantryWrite } from "../admission.ts";
 import { frameAncestors } from "../buyer-origin.ts";
 import type { HttpRouteContext } from "../context.ts";
 import {
@@ -157,6 +158,8 @@ export async function acknowledgeDeliveryRoute(
 ): Promise<Response> {
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
+  const refused = refusePantryWrite(ctx, request, route, body.value);
+  if (refused !== undefined) return refused;
   if (
     !hasMerchantId(body.value, route.merchantId) ||
     !hasDeliveryId(body.value, route.deliveryId)

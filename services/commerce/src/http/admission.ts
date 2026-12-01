@@ -4,9 +4,11 @@ import { adminRouteAccess, sameSecret } from "../api-access.ts";
 import { CLOSED_MERCHANT_REFUSED_ROUTES } from "../merchant-closure.ts";
 import {
   PANTRY_COMMERCE_APP_ID,
+  PANTRY_FEED_CONSUMER_ID,
   isPantryWebhookSubscription,
 } from "@kiji-kinetics/commerce-contracts/records/pantry-app";
 import { isRecord } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { HttpRouteContext } from "./context.ts";
 import {
   SERVER_COMMAND_FIELDS,
@@ -199,26 +201,61 @@ export function refuseCommandScopes(
   return undefined;
 }
 
+/** The writes of a webhook subscription. */
+export type WebhookSubscriptionWrite = Variant<
+  Exclude<CommerceRoute, BuyerRoute>,
+  | "create_webhook_subscription"
+  | "restart_webhook_subscription"
+  | "rotate_webhook_secret"
+  | "delete_webhook_subscription"
+  | "show_webhook_secret"
+>;
+
+/** The writes that can be Pantry's own. */
+type PantryWrite =
+  | WebhookSubscriptionWrite
+  | Variant<
+      Exclude<CommerceRoute, BuyerRoute>,
+      "advance_feed_consumer" | "acknowledge_delivery"
+    >;
+
 /**
- * Refuses a write of Pantry's own webhook subscription, whatever scopes the
- * credential holds, unless it is Pantry's installation or the operator token.
+ * Refuses a write that is Pantry's own, whatever scopes the credential holds,
+ * unless it comes from Pantry's installation or the operator (spec section 18).
  */
-export function refuseWebhookSubscriptionWrite(
+export function refusePantryWrite(
   ctx: HttpRouteContext,
   request: Request,
-  merchantId: string,
-  subscriptionId: unknown,
+  route: PantryWrite,
+  body: unknown,
 ): Response | undefined {
-  if (ctx.access === undefined || !isPantryWebhookSubscription(subscriptionId))
-    return undefined;
-  const decision = ctx.access.identify(request, merchantId);
+  if (ctx.access === undefined || !isPantryWrite(route, body)) return undefined;
+  const decision = ctx.access.identify(request, route.merchantId);
   return decision.kind === "allowed" &&
     (decision.caller.kind === "operator" ||
       (decision.caller.kind === "app_installation" &&
         decision.caller.appId === PANTRY_COMMERCE_APP_ID))
     ? undefined
     : jsonResponse(403, {
-        message: "Only Pantry may change its own webhook",
-        code: "webhook_subscription_reserved",
+        message: "Only Pantry may make this change",
+        code: "reserved_for_pantry",
       });
+}
+
+function isPantryWrite(route: PantryWrite, body: unknown): boolean {
+  switch (route.kind) {
+    // An add names its subscription in the body.
+    case "create_webhook_subscription":
+      return isRecord(body) && isPantryWebhookSubscription(body.subscriptionId);
+    case "restart_webhook_subscription":
+    case "rotate_webhook_secret":
+    case "delete_webhook_subscription":
+    case "show_webhook_secret":
+      return isPantryWebhookSubscription(route.subscriptionId);
+    case "advance_feed_consumer":
+      return route.consumerId === PANTRY_FEED_CONSUMER_ID;
+    // A delivery is settled once for every reader, and Pantry settles it.
+    case "acknowledge_delivery":
+      return true;
+  }
 }

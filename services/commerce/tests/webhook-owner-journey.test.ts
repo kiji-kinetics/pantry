@@ -10,26 +10,24 @@
 // new secret, and moves to a new address. Set WEBHOOK_OWNER_ARTIFACT_DIR to
 // keep the run's evidence; the file repeats byte for byte for the same commit.
 import {
-  COMMERCE_API_SCOPES,
-  CommerceAdminClient,
   webhookTopicMatches,
+  type CommerceAdminClient,
   type CommerceClientResult,
 } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
 import {
-  BASE_URL,
   Buyer,
   NOW,
   StaffDesk,
   catalogLine,
   merchantId,
-  organisationId,
   required,
   startBackend,
   writeEvidence,
   type Evidence,
 } from "./journey-support.ts";
+import { allRefused, eachCaller, startCallers } from "./pantry-callers.ts";
 import { Endpoints, HookDesk, secretOf } from "./webhook-desk.ts";
 
 const PANTRY = "pantry";
@@ -40,9 +38,6 @@ const BOOKS_URL = "https://books.example/hook";
 const TOPICS = ["order.*"];
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const REFUSED = "refused with 403: Only Pantry may change its own webhook";
-
-type Backend = Awaited<ReturnType<typeof startBackend>>;
 
 it(
   "lets only Pantry and the operator write Pantry's webhook subscription",
@@ -66,36 +61,9 @@ async function ownWebhookSubscriptions(): Promise<void> {
     const { admin, buyer } = backend;
     const operator = new HookDesk(admin, "operator", TOPICS);
     await new StaffDesk(admin, "staff").createTea();
-    const install = async (appId: string) =>
-      (
-        await required(
-          admin.installApp(merchantId, appId, {
-            scopes: COMMERCE_API_SCOPES,
-            externalReference: organisationId,
-          }),
-        )
-      ).token;
-    const pantryClient = client(backend, await install(PANTRY));
+    const { pantry: pantryClient, others } = await startCallers(backend);
     const pantry = new HookDesk(pantryClient, PANTRY, TOPICS);
-    const key = async (issuer: CommerceAdminClient, label: string) =>
-      (
-        await required(
-          issuer.issueApiKey(merchantId, {
-            label,
-            scopes: COMMERCE_API_SCOPES.filter(
-              (scope) =>
-                scope !== "payments:record" && scope !== "credentials:write",
-            ),
-          }),
-        )
-      ).key;
-    const booksKey = client(backend, await key(admin, "Accounting"));
-    const books = new HookDesk(booksKey, BOOKS, TOPICS);
-    const others = {
-      operatorsKey: booksKey,
-      pantrysKey: client(backend, await key(pantryClient, "Shop server")),
-      otherApp: client(backend, await install("partner_console")),
-    };
+    const books = new HookDesk(others.operatorsKey, BOOKS, TOPICS);
 
     // 1. Nobody else takes the id before Pantry subscribes.
     const start = (await required(admin.readEvents(merchantId))).nextCursor;
@@ -262,43 +230,6 @@ async function ownWebhookSubscriptions(): Promise<void> {
   }
 }
 
-type Attempts = readonly (readonly [
-  string,
-  Promise<CommerceClientResult<unknown>>,
-])[];
-
-/** What each caller's attempts answer, by the caller and the attempt. */
-async function eachCaller(
-  callers: Readonly<Record<string, CommerceAdminClient>>,
-  attempts: (caller: CommerceAdminClient) => Attempts,
-): Promise<Record<string, Record<string, string>>> {
-  const answers: Record<string, Record<string, string>> = {};
-  for (const [name, caller] of Object.entries(callers)) {
-    const answered: Record<string, string> = {};
-    for (const [attempt, pending] of attempts(caller))
-      answered[attempt] = answer(await pending);
-    answers[name] = answered;
-  }
-  return answers;
-}
-
-function answer(result: CommerceClientResult<unknown>): string {
-  if (result.ok) return "answered";
-  return result.error.kind === "http"
-    ? `refused with ${result.error.status}: ${result.error.message}`
-    : result.error.kind;
-}
-
-function allRefused(
-  callers: Readonly<Record<string, CommerceAdminClient>>,
-  attempts: readonly string[],
-): Record<string, Record<string, string>> {
-  const refused = Object.fromEntries(attempts.map((name) => [name, REFUSED]));
-  return Object.fromEntries(
-    Object.keys(callers).map((name) => [name, refused]),
-  );
-}
-
 /** An add with the id of Pantry's subscription. */
 function add(
   caller: CommerceAdminClient,
@@ -311,13 +242,5 @@ function add(
     subscriptionId: PANTRY,
     url: PANTRY_URL,
     topics: TOPICS,
-  });
-}
-
-function client(backend: Backend, token: string): CommerceAdminClient {
-  return new CommerceAdminClient({
-    baseUrl: BASE_URL,
-    serviceToken: token,
-    fetch: backend.fetch,
   });
 }

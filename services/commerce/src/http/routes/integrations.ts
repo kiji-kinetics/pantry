@@ -3,7 +3,10 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ApiAccess, CredentialCommandResult } from "../../api-access.ts";
 import { parseShowCommerceWebhookSecretV1 } from "@kiji-kinetics/commerce-contracts/records/api-events";
 import { isRecord } from "@kiji-kinetics/std";
-import { refuseWebhookSubscriptionWrite } from "../admission.ts";
+import {
+  refusePantryWrite,
+  type WebhookSubscriptionWrite,
+} from "../admission.ts";
 import type { HttpRouteContext } from "../context.ts";
 import { hasMerchantId, readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
@@ -117,6 +120,8 @@ export async function feedConsumerRoute(
   } else {
     const body = await readJsonBody(request);
     if (!body.ok) return body.response;
+    const refused = refusePantryWrite(ctx, request, route, body.value);
+    if (refused !== undefined) return refused;
     result = consumers.advance(route.merchantId, route.consumerId, body.value);
   }
   return result.kind === "ok"
@@ -124,18 +129,9 @@ export async function feedConsumerRoute(
     : jsonResponse(result.status, { message: result.message });
 }
 
-type WebhookSubscriptionWrite = Variant<
-  Exclude<CommerceRoute, BuyerRoute>,
-  | "create_webhook_subscription"
-  | "restart_webhook_subscription"
-  | "rotate_webhook_secret"
-  | "delete_webhook_subscription"
-  | "show_webhook_secret"
->;
-
 /**
  * Every write of a webhook subscription, so that each one passes the check of
- * who may write it. An add names its subscription in the body.
+ * who may write it.
  */
 export async function webhookSubscriptionRoute(
   ctx: HttpRouteContext,
@@ -145,16 +141,7 @@ export async function webhookSubscriptionRoute(
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
   const { value } = body;
-  const refused = refuseWebhookSubscriptionWrite(
-    ctx,
-    request,
-    route.merchantId,
-    route.kind !== "create_webhook_subscription"
-      ? route.subscriptionId
-      : isRecord(value)
-        ? value.subscriptionId
-        : undefined,
-  );
+  const refused = refusePantryWrite(ctx, request, route, value);
   if (refused !== undefined) return refused;
   switch (route.kind) {
     case "create_webhook_subscription":
