@@ -193,7 +193,7 @@ function ChatCommerceActionCard(props: Readonly<{
       if (failure instanceof ControlApiError && failure.kind === "approval_step_up_required") {
         markApplyAfterSignIn(props.nonce);
         const returnPath = currentPortalPath();
-        writePendingCommerceApproval({ organisationId: props.organisationId, actionNonce: props.nonce, returnPath, createdAt: Date.now() });
+        writePendingCommerceApproval({ appliedBy: "chat_card", organisationId: props.organisationId, actionNonce: props.nonce, returnPath, createdAt: Date.now() });
         const query = new URLSearchParams({ purpose: "approval", organisation: props.organisationId, action: props.nonce, returnTo: returnPath });
         window.location.assign(`/v1/control/auth/google/start?${query.toString()}`);
         return;

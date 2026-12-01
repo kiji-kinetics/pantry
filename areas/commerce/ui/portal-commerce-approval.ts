@@ -1,8 +1,13 @@
 import { isRecord } from "@kiji-kinetics/std";
 import { PENDING_APPROVAL_MAX_AGE_MS } from "@kiji-kinetics/control/portal/approval-sign-in-popup";
 
-/** An approval that waits for the person's step-up sign-in. */
-type PendingCommerceApproval = {
+/**
+ * An approval that waits for the person's step-up sign-in. `appliedBy` is the
+ * one that applies the change after it: the status band of the page, or the
+ * chat card that began the sign-in.
+ */
+export type PendingCommerceApproval = {
+  readonly appliedBy: "page" | "chat_card";
   readonly organisationId: string;
   readonly actionNonce: string;
   readonly returnPath: string;
@@ -22,6 +27,7 @@ export function readPendingCommerceApproval(): PendingCommerceApproval | null {
     const parsed: unknown = JSON.parse(raw);
     if (
       !isRecord(parsed) ||
+      (parsed.appliedBy !== "page" && parsed.appliedBy !== "chat_card") ||
       typeof parsed.organisationId !== "string" ||
       typeof parsed.actionNonce !== "string" ||
       typeof parsed.returnPath !== "string" ||
@@ -33,6 +39,7 @@ export function readPendingCommerceApproval(): PendingCommerceApproval | null {
       return null;
     }
     return {
+      appliedBy: parsed.appliedBy,
       organisationId: parsed.organisationId,
       actionNonce: parsed.actionNonce,
       returnPath: parsed.returnPath,

@@ -42,9 +42,7 @@ export async function runAccountSetupJourney(page, options) {
   await dialog
     .getByRole("button", { name: "Create organisation", exact: true })
     .click();
-  await dialog
-    .getByText("Enter a name for the organisation.", { exact: true })
-    .waitFor();
+  await dialog.getByText(/^Enter a name of \d+ to \d+ characters/u).waitFor();
   assertEqual(fixture.posts, 0, "An empty name sends no request");
   await dialog.getByLabel("Organisation name").fill(SETUP_NAME);
   await page.screenshot({ path: `${options.artifactDir}/setup-name.png` });
@@ -968,8 +966,7 @@ async function readFixtureSession() {
 }
 
 function setFixtureCsrf() {
-  document.cookie =
-    "pantry_csrf=browser_setup_fixture; path=/; SameSite=Lax";
+  document.cookie = "pantry_csrf=browser_setup_fixture; path=/; SameSite=Lax";
 }
 
 function readSavedSetup(key) {

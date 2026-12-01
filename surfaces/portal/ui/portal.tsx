@@ -82,6 +82,7 @@ import {
   currentPortalPath,
   readPendingCommerceApproval,
   writePendingCommerceApproval,
+  type PendingCommerceApproval,
 } from "@kiji-kinetics/area-commerce/ui/portal-commerce-approval";
 import {
   commerceEntityPlaneControlMutation,
@@ -1498,10 +1499,10 @@ export class ControlPortalApp extends React.Component<
       }
       toast.success(COMMERCE_ACTION_APPROVED);
       // One click approves and applies (the owner, 2026-11-07).
-      await this.executeCommerceAction();
+      await this.executeApprovedCommerceAction(organisationId, nonce);
     } catch (error) {
       if (stepUp(error)) {
-        this.beginCommerceApprovalStepUp(organisationId, nonce);
+        this.beginCommerceApprovalStepUp(organisationId, nonce, "page");
         return;
       }
       this.setOrganisationError(portalError(error), {
@@ -1568,7 +1569,7 @@ export class ControlPortalApp extends React.Component<
         `commerce-action-rejection:${nonce}`,
       );
       const status = parseCommerceActionRecordResponse(raw);
-      this.refreshOperationsAfterAction(status, {
+      await this.refreshOperationsAfterAction(status, {
         kind: "commerce_action",
         operation: "reject",
       });
@@ -1598,7 +1599,9 @@ export class ControlPortalApp extends React.Component<
         `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
       ),
     );
-    this.refreshOperationsAfterAction(status, {
+    // The lock of the approval is open only after React commits this state.
+    // A caller that applies the change next must wait for it.
+    await this.refreshOperationsAfterAction(status, {
       kind: "commerce_action",
       operation: "approve",
     });
@@ -1607,9 +1610,11 @@ export class ControlPortalApp extends React.Component<
   beginCommerceApprovalStepUp(
     organisationId: string,
     actionNonce: string,
+    appliedBy: PendingCommerceApproval["appliedBy"],
   ): void {
     const returnPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     writePendingCommerceApproval({
+      appliedBy,
       organisationId,
       actionNonce,
       returnPath,
@@ -1653,16 +1658,22 @@ export class ControlPortalApp extends React.Component<
       await this.approveCommerceAction(organisationId, pending.actionNonce);
       clearPendingCommerceApproval(pending);
       toast.success(COMMERCE_ACTION_APPROVED);
-      // On the Operations page the approved change applies at once; a chat
-      // card applies its own change.
-      if (this.state.kind === "workspace_detail" && this.state.commerceAction?.nonce === pending.actionNonce)
-        await this.executeCommerceAction();
+      // A chat card applies its own change.
+      if (pending.appliedBy === "page")
+        await this.executeApprovedCommerceAction(
+          organisationId,
+          pending.actionNonce,
+        );
     } catch (error) {
       if (
         error instanceof ControlApiError &&
         error.kind === "approval_step_up_required"
       ) {
-        this.beginCommerceApprovalStepUp(organisationId, pending.actionNonce);
+        this.beginCommerceApprovalStepUp(
+          organisationId,
+          pending.actionNonce,
+          pending.appliedBy,
+        );
         return;
       }
       clearPendingCommerceApproval(pending);
@@ -1671,6 +1682,22 @@ export class ControlPortalApp extends React.Component<
         operation: "approve",
       });
     }
+  }
+
+  /**
+   * Applies the change that was approved, if the page still shows it: the
+   * person can open another organisation while the approval runs.
+   */
+  async executeApprovedCommerceAction(
+    organisationId: string,
+    actionNonce: string,
+  ): Promise<void> {
+    if (
+      this.currentOrganisationId() === organisationId &&
+      this.state.kind === "workspace_detail" &&
+      this.state.commerceAction?.nonce === actionNonce
+    )
+      await this.executeCommerceAction();
   }
 
   async executeCommerceAction(): Promise<void> {
@@ -1698,7 +1725,7 @@ export class ControlPortalApp extends React.Component<
           : `commerce-action-execute:${nonce}`,
       );
       const status = parseCommerceActionExecutionResponse(raw);
-      this.refreshOperationsAfterAction(status, {
+      await this.refreshOperationsAfterAction(status, {
         kind: "commerce_action",
         operation: "execute",
       });
@@ -1722,19 +1749,24 @@ export class ControlPortalApp extends React.Component<
     }
   }
 
+  /** Resolves when `this.state` holds the new action and the open lock. */
   refreshOperationsAfterAction(
     commerceAction: CommerceActionRecord,
     mutation: OrganisationMutation,
-  ): void {
-    this.setState((current) =>
-      current.kind === "workspace_detail"
-        ? {
-            ...current,
-            commerceAction,
-            mutations: current.mutations.remove(mutation),
-            error: null,
-          }
-        : current,
+  ): Promise<void> {
+    return new Promise((committed) =>
+      this.setState(
+        (current) =>
+          current.kind === "workspace_detail"
+            ? {
+                ...current,
+                commerceAction,
+                mutations: current.mutations.remove(mutation),
+                error: null,
+              }
+            : current,
+        committed,
+      ),
     );
   }
 

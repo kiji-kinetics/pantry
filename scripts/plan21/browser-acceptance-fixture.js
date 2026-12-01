@@ -1187,6 +1187,27 @@ async function browserAcceptanceFixture(page) {
         ? json(route, { ok: false, error: "commerce_action_not_found" }, 404)
         : json(route, { ok: true, action });
     }
+    const providerExecutionRoute = new RegExp(
+      `^/v1/control/organisations/${organisationId}/commerce/actions/([^/]+)/execute$`,
+      "u",
+    ).exec(pathname);
+    if (
+      providerFixture &&
+      providerExecutionRoute?.[1] !== undefined &&
+      route.request().method() === "POST" &&
+      isAuthenticated()
+    ) {
+      const actionNonce = providerExecutionRoute[1];
+      // Only an approved action runs, as on the server.
+      if (providerActions.get(actionNonce) !== "signed")
+        return json(
+          route,
+          { ok: false, error: "commerce_action_not_approved" },
+          409,
+        );
+      providerActions.set(actionNonce, "confirmed");
+      return json(route, { ok: true, action: providerAction(actionNonce) });
+    }
     const providerApprovalRoute = new RegExp(
       `^/v1/control/organisations/${organisationId}/commerce/actions/([^/]+)/(approval|rejection)$`,
       "u",
