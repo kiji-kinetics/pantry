@@ -494,8 +494,9 @@ export class StripePaymentGateway extends ChainedPaymentGateway<StripePaymentAcc
             form: {
               amount: String(request.money.amountMinor),
               currency: request.money.currency.toLowerCase(),
-              "automatic_payment_methods[enabled]": "true",
-              "automatic_payment_methods[allow_redirects]": "never",
+              // A card, also through Apple Pay and Google Pay. Every other
+              // method of a checkout is the engine's own (Plan 98).
+              "payment_method_types[0]": "card",
               "metadata[commerce_merchant_id]": request.merchantId,
               "metadata[commerce_checkout_id]": request.checkoutId,
               "metadata[commerce_payment_attempt_id]": request.paymentAttemptId,

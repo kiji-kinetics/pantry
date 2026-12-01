@@ -45,6 +45,8 @@ const COMMERCE_DIRECTORIES = [
   "packages/commerce-contracts",
   "packages/commerce-client",
   "packages/commerce-query-sqlite",
+  // The payment frame and the SDK of Purin Checkout (Plan 98).
+  "packages/checkout",
 ];
 // Commerce's runtime source. Other code reaches it only as a built Worker.
 const COMMERCE_RUNTIME_DIRECTORIES = ["services/commerce", "apps/storefront"];

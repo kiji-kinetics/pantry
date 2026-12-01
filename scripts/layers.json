@@ -71,6 +71,7 @@
     "packages/async-control": "foundation/async-control",
     "packages/commerce-contracts": "areas/commerce",
     "packages/commerce-client": "areas/commerce",
+    "packages/checkout": "areas/commerce",
     "packages/commerce-query-sqlite": "areas/commerce",
     "packages/commerce-control-api": "areas/commerce",
     "packages/product-description-crdt": "areas/commerce",

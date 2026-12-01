@@ -773,8 +773,10 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   failed payment (section 20).
 - The state of a buyer's payment (Plan 98), which the payment frame reads:
   `GET …/checkouts/:checkoutId/payment` answers
-  `commerce.buyer-checkout-payment.v1` in each state of the checkout: `open`
-  and `paying` (with the revision, the quote digest and the `methods` with
+  `commerce.buyer-checkout-payment.v1` in each state of the checkout, with
+  its lines, the `charges` that make the amount due of them (tax that is not
+  in the prices, shipping, duty, and what stored value paid) and the amount
+  due: `open` and `paying` (with the revision, the quote digest and the `methods` with
   their provider; `paying` names the attempt, its method and whether the
   provider has the money), `placed` (with the order and an order recovery
   token) and `ended` (`expired`, `declined`, or `payment_received`: the money
@@ -793,7 +795,9 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   is connected to the platform, or opens Stripe's hosted onboarding.
   Commerce makes the PaymentIntent on the connected account with the
   platform key, reads each payment from Stripe and refunds on Stripe. No
-  merchant secret is stored.
+  merchant secret is stored. The PaymentIntent takes a card only (Plan 98),
+  also through Apple Pay and Google Pay: every other method has its own row
+  and its own provider in the frame.
 - Square runs inside Commerce (Plan 77 step 8, Plan 80 step 4). A partner
   connects the merchant's Square account (`PUT …/square/connection`) with an
   authorization code, which Commerce exchanges with its Square
@@ -980,9 +984,8 @@ Gaps (Planned): GMO PG inside Commerce; Square's payment notifications; the Squa
 Commerce the tokens); a refund attempt that stays `requested` is not read
 again; KOMOJU disputes, a provider for each method, and the record of a
 refund that KOMOJU makes by hand, and the cancel of an old voucher when the
-buyer changes the method (Plan 98); KOMOJU Fields in the storefront (Plan 98
-Slice 5); a KOMOJU account is not checked with KOMOJU when
-it links, so the first payment proves its keys.
+buyer changes the method, and the payment frame (Plan 98); a KOMOJU account is
+not checked with KOMOJU when it links, so the first payment proves its keys.
 
 Proof: `komoju-konbini-journey.test.ts`, `komoju-after-sale-journey.test.ts`,
 `komoju-card-journey.test.ts` and `komoju-connect-journey.test.ts` (konbini
@@ -991,6 +994,9 @@ konbini refund, KOMOJU cards and reloads, the account; fake KOMOJU),
 `komoju-routing-journey.test.ts`, `komoju-method-change-journey.test.ts` and
 `komoju-dispute-journey.test.ts` (Slice 3: a provider for each method, a
 change of method, KOMOJU disputes; fake KOMOJU),
+`checkout-payment-state-journey.test.ts` and the browser journeys of
+`tests/browser` (Slice 4: the payment frame in Chromium and WebKit, with fake
+Stripe.js and KOMOJU Fields),
 `bank-payouts-journey.test.ts`, `failed-payments-journey.test.ts`, `stripe-journey.test.ts` (real Stripe test mode; it skips without
 keys), `stripe-after-sale-journey.test.ts` (fake Stripe),
 `online-payment-due-journey.test.ts` (a declined card with no buyer action
@@ -1314,6 +1320,8 @@ Shopify: webhooks and their topics. Status: **Partial**.
 Gaps (Planned): delivery through Queues; Pantry as a webhook subscriber.
 
 Proof: `webhook-journey.test.ts`, `webhook-lifecycle-journey.test.ts`,
+`checkout-server-sdk-journey.test.ts` (a shop's server that verifies the posts
+with `@purin-labs/checkout/server`),
 `archive-journey.test.ts` (a `gone` delivery), and
 Platform's `tests/e2e/commerce-feed-catch-up.test.ts`.
 

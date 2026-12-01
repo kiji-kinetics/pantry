@@ -8,6 +8,7 @@ import {
 import {
   paymentPolicyBindingId,
   type Checkout,
+  type CheckoutQuoteSnapshot,
 } from "@purin-labs/commerce-contracts";
 
 import type { VariantBy } from "@purin-labs/type-utils";
@@ -65,6 +66,7 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
         quantity: line.quantity.amount,
         lineTotal: line.lineTotal,
       })),
+      charges: quoteCharges(quote),
     };
     if (checkout.lifecycle.state === "accepted")
       return {
@@ -265,3 +267,26 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
 
 /** The provider waits for a card: none was charged, or the card was refused. */
 const PAYMENT_METHOD_REQUIRED = "payment_method_required";
+
+/** What makes the amount due of the line totals of a quote. */
+function quoteCharges(
+  quote: CheckoutQuoteSnapshot,
+): CommerceBuyerCheckoutPaymentV1["charges"] {
+  const { totals } = quote;
+  const paid = totals.total.amountMinor - amountDue(quote).amountMinor;
+  const charges = [
+    {
+      kind: "tax" as const,
+      // The listed prices can include the tax.
+      amountMinor: totals.taxIncluded === true ? 0 : totals.tax.amountMinor,
+    },
+    { kind: "shipping" as const, amountMinor: totals.shipping.amountMinor },
+    { kind: "duty" as const, amountMinor: totals.duty.amountMinor },
+    { kind: "stored_value" as const, amountMinor: paid },
+  ];
+  return charges.flatMap(({ kind, amountMinor }) =>
+    amountMinor === 0
+      ? []
+      : [{ kind, amount: { amountMinor, currency: totals.total.currency } }],
+  );
+}

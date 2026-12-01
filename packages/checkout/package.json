@@ -12,9 +12,7 @@
     "./frame-origin": "./src/frame-origin.ts"
   },
   "files": [
-    "dist/client.js",
-    "dist/react.js",
-    "dist/server.js",
+    "dist/*.js",
     "dist/types",
     "README.md"
   ],
@@ -38,11 +36,10 @@
   "scripts": {
     "build": "pnpm build:frame && pnpm build:sdk",
     "build:frame": "vite build --config vite.frame.config.ts",
-    "build:sdk": "vite build --config vite.sdk.config.ts && tsrs -p tsconfig.build.json",
+    "build:sdk": "vite build --config vite.sdk.config.ts && node scripts/build-types.mjs",
     "prepack": "pnpm build:sdk",
     "check:types": "tsrs --noEmit",
-    "check:packed": "node scripts/check-packed.mjs",
-    "test:browser": "vitest run --config vitest.browser.config.ts"
+    "check:packed": "node scripts/check-packed.mjs"
   },
   "peerDependencies": {
     "react": ">=18"

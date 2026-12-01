@@ -37,7 +37,7 @@ const FRAME_DOCUMENT = `<!doctype html>
  * company. `frameAncestors` are Purin's own pages and the sites of the
  * storefront, so only they can embed the frame.
  */
-export function checkoutFramePolicy(frameAncestors: readonly string[]): string {
+function checkoutFramePolicy(frameAncestors: readonly string[]): string {
   return [
     "default-src 'none'",
     `script-src 'self' ${STRIPE_HOSTS} ${KOMOJU_FIELDS}`,

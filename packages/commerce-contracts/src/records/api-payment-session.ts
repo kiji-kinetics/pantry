@@ -377,6 +377,21 @@ const checkoutPaymentFields = {
       lineTotal: wireMoneySchema,
     }),
   ),
+  /**
+   * What makes the amount due of the line totals: what is added, and the gift
+   * cards and store credit that pay a part of it. None that is zero.
+   */
+  charges: ImmutableArray(
+    ReadonlyStrictObject({
+      kind: Type.Union([
+        Type.Literal("tax"),
+        Type.Literal("shipping"),
+        Type.Literal("duty"),
+        Type.Literal("stored_value"),
+      ]),
+      amount: wireMoneySchema,
+    }),
+  ),
 };
 
 const payableCheckoutFields = {
