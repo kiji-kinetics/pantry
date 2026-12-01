@@ -252,6 +252,10 @@ function checkPortal() {
     "an approval that signs in on the page applies the change after the return",
   );
   assertCheck(
+    portal.otherOrganisationClean,
+    "a late approval shows no action on the page of another organisation",
+  );
+  assertCheck(
     portal.oldLinkApprovals === 2,
     "a saved link to the old Operations page shows both approvals on Today",
   );
@@ -261,7 +265,7 @@ function checkPortal() {
   );
   assertCheck(
     portal.decisionsLeft === 0 &&
-      portal.activityTexts.length === 3 &&
+      portal.activityTexts.length === 4 &&
       ["Accepted", "Rejected"].every((label) =>
         portal.activityTexts.some((text) => text.endsWith(label)),
       ),

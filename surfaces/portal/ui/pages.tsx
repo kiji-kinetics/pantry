@@ -674,7 +674,10 @@ function renderOrders(page: PageContext): React.ReactNode {
         presence={commerceBoardPresenceTransport}
         commerceOperations={COMMERCE_OPERATIONS_TRANSPORT}
         descriptionDraftActions={PRODUCT_DESCRIPTION_ACTION_TRANSPORT}
-        onActionProposed={app.setProposedCommerceAction.bind(app)}
+        onActionProposed={app.setProposedCommerceAction.bind(
+          app,
+          state.organisation.organisation.organisationId,
+        )}
         actionBusy={mutationKindActive(state.mutations, "commerce_action")}
         priceAllowances={offerPriceAllowanceInteraction(
           state.organisation.membership.role === "owner",

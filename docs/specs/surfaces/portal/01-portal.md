@@ -154,6 +154,8 @@ type check refuses a page without one. Page code loads on demand.
   the action. After a full-page
   sign-in, the place that began it executes the action: the action status or the chat
   card.
+  An answer that comes after the person opened another organisation changes nothing on
+  that page: a notice says that the action waits in its own organisation.
 - **Onboarding.** When a workspace opens, the shell evaluates readiness if it needs a
   new check. If a `configuring` workspace is ready, the shell starts activation. During
   activation, it reads the projection at intervals from 500 ms up to 3 s. On Today, the

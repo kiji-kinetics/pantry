@@ -62,6 +62,47 @@ async function portalJourney(page) {
     reads > 1 &&
     (await status.getByRole("button", { name: "Apply change" }).count()) === 0;
 
+  // The person opens another organisation before the approval answers. That
+  // page shows nothing of the action, and the action waits in its own
+  // organisation, where one press applies it.
+  const elsewhere = `${origin}${workspace}?commerceAction=action_plan21_elsewhere`;
+  let release = () => {};
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  const approval = /\/action_plan21_elsewhere\/approval$/u;
+  const lateApproval = async (route) => {
+    await held;
+    await route.fallback();
+  };
+  await page.route(approval, lateApproval);
+  await page.goto(elsewhere);
+  const asked = page.waitForRequest(approval);
+  await status.getByRole("button", { name: "Approve and apply" }).click();
+  await asked;
+  await page.getByRole("button", { name: /^Switch workspace/u }).click();
+  await page
+    .getByRole("dialog")
+    .getByLabel("Find a workspace")
+    .fill("riverside");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("button", { name: "Switch workspace: Riverside Cafe, Main" })
+    .waitFor();
+  release();
+  await page
+    .getByText("The action in the other organisation is approved")
+    .waitFor();
+  const otherOrganisationClean =
+    (await path()) === "/portal/riverside-cafe/main" &&
+    (await status.count()) === 0;
+  await page.unroute(approval, lateApproval);
+  await page.goto(elsewhere);
+  await showsState("Approved");
+  await status.getByRole("button", { name: "Apply change" }).click();
+  await showsState("Accepted");
+
   // Operations is a section of Today. A saved link to the old page must still
   // bring the operator to the approvals.
   await page.goto(`${origin}${workspace}/operations`);
@@ -84,8 +125,8 @@ async function portalJourney(page) {
   const applied =
     (await status.getByRole("button", { name: "Apply change" }).count()) === 0;
   const receiptClaimed = (await status.locator(".action-receipt").count()) > 0;
-  // The change of the sign-in is the other one.
-  await activity.getByText("Accepted", { exact: true }).nth(1).waitFor();
+  // The changes of the sign-in and of the other organisation are the others.
+  await activity.getByText("Accepted", { exact: true }).nth(2).waitFor();
 
   // "Reject" asks one more time. "Keep proposal" goes back and changes
   // nothing.
@@ -147,6 +188,7 @@ async function portalJourney(page) {
   return {
     todayPath,
     stepUpApplied,
+    otherOrganisationClean,
     oldLinkApprovals,
     applied,
     receiptClaimed,

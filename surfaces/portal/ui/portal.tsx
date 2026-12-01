@@ -145,6 +145,11 @@ const CONFLICT_MESSAGE =
 
 /** The toast of an approval, with or without the Google step-up sign-in. */
 const COMMERCE_ACTION_APPROVED = "Action approved.";
+/** The person opened another organisation before the answer came. */
+const COMMERCE_ACTION_APPROVED_ELSEWHERE =
+  "The action in the other organisation is approved, but not applied. Open it there to apply it.";
+const COMMERCE_ACTION_FAILED_ELSEWHERE =
+  "The action in the other organisation did not finish. Open it there to see its state.";
 
 const OrganisationPageRouteContext = React.createContext<React.ReactNode>(null);
 
@@ -1000,7 +1005,9 @@ export class ControlPortalApp extends React.Component<
       this.applyOrganisationSnapshot(snapshot);
       this.loadCurrentWorkspaceRoute();
     } catch (error) {
-      this.setOrganisationError(portalError(error), { kind: "readiness" });
+      this.setOrganisationError(organisationId, portalError(error), {
+        kind: "readiness",
+      });
     }
   }
 
@@ -1018,7 +1025,9 @@ export class ControlPortalApp extends React.Component<
       const snapshot = await fetchShellOrganisationSnapshot(organisationId);
       this.applyOrganisationSnapshot(snapshot, { kind: "readiness" });
     } catch (error) {
-      this.setOrganisationError(portalError(error), { kind: "readiness" });
+      this.setOrganisationError(organisationId, portalError(error), {
+        kind: "readiness",
+      });
     }
   }
 
@@ -1051,7 +1060,9 @@ export class ControlPortalApp extends React.Component<
         kind: "activation",
       });
     } catch (error) {
-      await this.handleOrganisationMutationError(error, { kind: "activation" });
+      await this.handleOrganisationMutationError(organisationId, error, {
+        kind: "activation",
+      });
     } finally {
       this.stopActivationProjectionPolling();
     }
@@ -1087,11 +1098,17 @@ export class ControlPortalApp extends React.Component<
     return true;
   }
 
+  /** Shows the error of `organisationId`, unless the page left it. */
   setOrganisationError(
+    organisationId: string,
     message: string,
     completedMutation?: OrganisationMutation,
   ): void {
-    if (this.state.kind !== "workspace_detail") return;
+    if (
+      this.state.kind !== "workspace_detail" ||
+      this.state.organisation.organisation.organisationId !== organisationId
+    )
+      return;
     this.setState({
       ...this.state,
       mutations:
@@ -1107,15 +1124,16 @@ export class ControlPortalApp extends React.Component<
   }
 
   async handleOrganisationMutationError(
+    organisationId: string,
     error: unknown,
     mutation: OrganisationMutation,
   ): Promise<void> {
     if (!isConfigurationConflict(error)) {
-      this.setOrganisationError(portalError(error), mutation);
+      this.setOrganisationError(organisationId, portalError(error), mutation);
       return;
     }
     await this.refreshOrganisationAfterProviderFlow();
-    this.setOrganisationError(CONFLICT_MESSAGE, mutation);
+    this.setOrganisationError(organisationId, CONFLICT_MESSAGE, mutation);
   }
 
   completeOrganisationMutation(mutation: OrganisationMutation): void {
@@ -1482,32 +1500,30 @@ export class ControlPortalApp extends React.Component<
       } catch (first) {
         // The sign-in opens in a small window; a blocked window falls back
         // to the sign-in on this page.
-        if (!stepUp(first)) throw first;
+        if (!stepUp(first) || this.currentOrganisationId() !== organisationId)
+          throw first;
         const signIn = await signInForApproval(organisationId, nonce);
         if (signIn === "blocked") throw first;
         try {
           await this.approveCommerceAction(organisationId, nonce);
         } catch (second) {
           if (!stepUp(second)) throw second;
-          this.setOrganisationError(
-            portalError(new Error("The sign-in did not finish, so nothing changed. Try again.")),
-            { kind: "commerce_action", operation: "approve" },
+          this.failCommerceAction(
+            organisationId,
+            new Error("The sign-in did not finish, so nothing changed. Try again."),
+            "approve",
           );
           return;
         }
       }
-      toast.success(COMMERCE_ACTION_APPROVED);
       // One click approves and applies (the owner, 2026-11-07).
       await this.executeApprovedCommerceAction(organisationId, nonce);
     } catch (error) {
-      if (stepUp(error)) {
+      if (stepUp(error) && this.currentOrganisationId() === organisationId) {
         this.beginCommerceApprovalStepUp(organisationId, nonce, "page");
         return;
       }
-      this.setOrganisationError(portalError(error), {
-        kind: "commerce_action",
-        operation: "approve",
-      });
+      this.failCommerceAction(organisationId, error, "approve");
     }
   }
 
@@ -1525,15 +1541,12 @@ export class ControlPortalApp extends React.Component<
           `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
         ),
       );
-      await this.refreshOperationsAfterAction(status, {
+      await this.refreshOperationsAfterAction(organisationId, status, {
         kind: "commerce_action",
         operation: "load",
       });
     } catch (error) {
-      this.setOrganisationError(portalError(error), {
-        kind: "commerce_action",
-        operation: "load",
-      });
+      this.failCommerceAction(organisationId, error, "load");
       await new Promise<void>((committed) =>
         this.setState((current) => current, committed),
       );
@@ -1562,16 +1575,13 @@ export class ControlPortalApp extends React.Component<
         `commerce-action-rejection:${nonce}`,
       );
       const status = parseCommerceActionRecordResponse(raw);
-      await this.refreshOperationsAfterAction(status, {
+      await this.refreshOperationsAfterAction(organisationId, status, {
         kind: "commerce_action",
         operation: "reject",
       });
       toast.info("Action rejected. No provider change was made.");
     } catch (error) {
-      this.setOrganisationError(portalError(error), {
-        kind: "commerce_action",
-        operation: "reject",
-      });
+      this.failCommerceAction(organisationId, error, "reject");
     }
   }
 
@@ -1594,7 +1604,7 @@ export class ControlPortalApp extends React.Component<
     );
     // The lock of the approval is open only after React commits this state.
     // A caller that applies the change next must wait for it.
-    await this.refreshOperationsAfterAction(status, {
+    await this.refreshOperationsAfterAction(organisationId, status, {
       kind: "commerce_action",
       operation: "approve",
     });
@@ -1660,9 +1670,10 @@ export class ControlPortalApp extends React.Component<
     try {
       await this.approveCommerceAction(organisationId, pending.actionNonce);
       clearPendingCommerceApproval(pending);
-      toast.success(COMMERCE_ACTION_APPROVED);
       // A chat card applies its own change.
-      if (pending.appliedBy === "page")
+      if (pending.appliedBy === "chat_card")
+        toast.success(COMMERCE_ACTION_APPROVED);
+      else
         await this.executeApprovedCommerceAction(
           organisationId,
           pending.actionNonce,
@@ -1670,7 +1681,8 @@ export class ControlPortalApp extends React.Component<
     } catch (error) {
       if (
         error instanceof ControlApiError &&
-        error.kind === "approval_step_up_required"
+        error.kind === "approval_step_up_required" &&
+        this.currentOrganisationId() === organisationId
       ) {
         this.beginCommerceApprovalStepUp(
           organisationId,
@@ -1680,10 +1692,7 @@ export class ControlPortalApp extends React.Component<
         return;
       }
       clearPendingCommerceApproval(pending);
-      this.setOrganisationError(portalError(error), {
-        kind: "commerce_action",
-        operation: "approve",
-      });
+      this.failCommerceAction(organisationId, error, "approve");
     }
   }
 
@@ -1699,8 +1708,27 @@ export class ControlPortalApp extends React.Component<
       this.currentOrganisationId() === organisationId &&
       this.state.kind === "workspace_detail" &&
       this.state.commerceAction?.nonce === actionNonce
-    )
+    ) {
+      toast.success(COMMERCE_ACTION_APPROVED);
       await this.executeCommerceAction();
+    } else toast.info(COMMERCE_ACTION_APPROVED_ELSEWHERE);
+  }
+
+  /**
+   * The error shows on the page of its own organisation. A person who opened
+   * another one gets a notice, except for a read that they left.
+   */
+  failCommerceAction(
+    organisationId: string,
+    error: unknown,
+    operation: "approve" | "load" | "reject" | "execute",
+  ): void {
+    if (this.currentOrganisationId() === organisationId)
+      this.setOrganisationError(organisationId, portalError(error), {
+        kind: "commerce_action",
+        operation,
+      });
+    else if (operation !== "load") toast.error(COMMERCE_ACTION_FAILED_ELSEWHERE);
   }
 
   async executeCommerceAction(): Promise<void> {
@@ -1728,7 +1756,7 @@ export class ControlPortalApp extends React.Component<
           : `commerce-action-execute:${nonce}`,
       );
       const status = parseCommerceActionExecutionResponse(raw);
-      await this.refreshOperationsAfterAction(status, {
+      await this.refreshOperationsAfterAction(organisationId, status, {
         kind: "commerce_action",
         operation: "execute",
       });
@@ -1745,22 +1773,24 @@ export class ControlPortalApp extends React.Component<
             : `Commerce action is ${status.state}.`,
         );
     } catch (error) {
-      this.setOrganisationError(portalError(error), {
-        kind: "commerce_action",
-        operation: "execute",
-      });
+      this.failCommerceAction(organisationId, error, "execute");
     }
   }
 
-  /** Resolves when `this.state` holds the new action and the open lock. */
+  /**
+   * Resolves when `this.state` holds the new action and the open lock. A page
+   * of another organisation keeps its own action and its own locks.
+   */
   refreshOperationsAfterAction(
+    organisationId: string,
     commerceAction: CommerceActionRecord,
     mutation: OrganisationMutation,
   ): Promise<void> {
     return new Promise((committed) =>
       this.setState(
         (current) =>
-          current.kind === "workspace_detail"
+          current.kind === "workspace_detail" &&
+          current.organisation.organisation.organisationId === organisationId
             ? {
                 ...current,
                 commerceAction,
@@ -1773,9 +1803,13 @@ export class ControlPortalApp extends React.Component<
     );
   }
 
-  setProposedCommerceAction(commerceAction: CommerceActionRecord): void {
+  setProposedCommerceAction(
+    organisationId: string,
+    commerceAction: CommerceActionRecord,
+  ): void {
     this.setState((current) =>
-      current.kind === "workspace_detail"
+      current.kind === "workspace_detail" &&
+      current.organisation.organisation.organisationId === organisationId
         ? { ...current, commerceAction, error: null }
         : current,
     );

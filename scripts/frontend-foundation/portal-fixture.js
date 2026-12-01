@@ -363,6 +363,7 @@ async function browserAcceptanceFixture(page) {
   let steppedUp = false;
   const providerActions = new Map([
     [stepUpAction, "approval_requested"],
+    ["action_plan21_elsewhere", "approval_requested"],
     ["action_plan21_approval", "approval_requested"],
     ["action_plan21_rejection", "approval_requested"],
   ]);
