@@ -129,8 +129,11 @@
   outline-offset: 6px;
 }
 
+/* The order QR code; a narrow card (the square at the top of a portrait
+   board) shows the code over its title, with no detail. */
 .menu-board-element-order_qr {
   margin-top: auto;
+  container: qr / inline-size;
 }
 
 .menu-board-section-title {
@@ -523,8 +526,10 @@
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(min(var(--board-column-min, 160px), 100%), var(--board-column)), 1fr));
-  grid-template-rows: minmax(0, 1fr) auto;
+  /* On the free canvas the renderer sets the board's cells (--band-cells
+     and --band-rows), so that every band has the same rows too. */
+  grid-template-columns: repeat(var(--band-cells, auto-fill), minmax(max(min(var(--board-column-min, 160px), 100%), var(--board-column)), 1fr));
+  grid-template-rows: repeat(var(--band-rows, 1), minmax(0, 1fr) auto);
   grid-auto-rows: minmax(0, 1fr) auto;
   column-gap: 24px;
   row-gap: 12px;
@@ -556,6 +561,11 @@
 
 .menu-board-photo-empty {
   display: block;
+}
+
+/* The empty cells past a band's items keep their room and show nothing. */
+.menu-board-item[data-filler] {
+  visibility: hidden;
 }
 
 .menu-board-item-label {
@@ -615,6 +625,19 @@
   /* The photo sits on the rule, in line with the number and the name. */
   object-position: left bottom;
   background: none;
+}
+
+/* A catalogue cell is square (smaller when the band is short), and the
+   band's photos and labels start at its top: a tall band keeps its room
+   below the labels, not between the title and the photos. */
+.menu-board-items[data-row="catalogue"] {
+  grid-template-rows: repeat(var(--band-rows, 1), minmax(0, auto) auto);
+  grid-auto-rows: minmax(0, auto) auto;
+  align-content: start;
+}
+
+.menu-board-item[data-row="catalogue"] .menu-board-photo {
+  aspect-ratio: 1 / 1;
 }
 
 .menu-board-item[data-row="catalogue"] .menu-board-item-label {
@@ -695,6 +718,18 @@
 
 .menu-board-item[data-row="gallery"] .menu-board-price {
   color: var(--board-muted-62, #8a8a88);
+}
+
+/* A narrow card (a menu with many sections) puts the price under the name,
+   so that the name keeps its room; every card of a board is as narrow. */
+.menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-item-label {
+  container: label / inline-size;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-item-label > .menu-board-item-copy {
+  flex: 1 1 0;
 }
 
 /* Every label of a photo row has a fixed room, so that the photos of all
@@ -959,5 +994,50 @@
 @container label (max-width: 180px) {
   .menu-board-item[data-row="round"] .menu-board-item-name {
     font-size: var(--board-step-m1, 14px);
+  }
+}
+
+/* A short band (a menu with many sections) drops the notes, so that its
+   photos keep their room; every band of the board is as short. */
+@container band (max-height: 200px) {
+  .menu-board-item:is([data-row="catalogue"], [data-row="gallery"]) .menu-board-item-description {
+    display: none;
+  }
+
+  .menu-board-item:is([data-row="catalogue"], [data-row="gallery"]) .menu-board-item-copy {
+    min-height: calc(var(--board-step-0, 18px) * 1.25);
+  }
+}
+
+@container qr (max-width: 300px) {
+  .menu-board-qr-card {
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .menu-board-qr,
+  .menu-board-qr-missing {
+    width: 112px;
+    height: 112px;
+  }
+
+  .menu-board-qr-copy {
+    align-items: center;
+  }
+
+  .menu-board-qr-copy strong {
+    font-size: var(--board-step-0, 18px);
+  }
+
+  .menu-board-qr-copy span {
+    display: none;
+  }
+}
+
+@container label (max-width: 200px) {
+  .menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-item-label > :is(.menu-board-item-copy, .menu-board-price, .menu-board-sold-out) {
+    flex-basis: 100%;
   }
 }

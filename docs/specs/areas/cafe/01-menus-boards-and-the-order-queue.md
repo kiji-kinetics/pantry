@@ -74,11 +74,14 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   name and the price, `catalogue` whole on the ground over a thin rule with a number, the
   name and the description, `gallery` on the ground with the section's name at the left,
   and `round` in a circle with the price after the name, all items of a band in one row.
-  Every band of photos on a board has the same equal columns: as many as the most items
-  in one band (fewer when a column would be narrower than 160 units, except for `round`).
-  A band with fewer items leaves its last columns empty. Every label of a photo row has a
-  fixed room (a name keeps to one line), so the photos of all bands have one size and
-  line up. An item with no photo keeps a blank place.
+  Every band of photos on a board has the same cells (`menuBoardBandCells`): as many
+  equal columns as the most items in one band (fewer when a column would be narrower than
+  160 units, except for `round`), and the rows that those items take. A band with fewer
+  items keeps empty cells. Every label of a photo row has a fixed room (a name keeps to
+  one line; a card narrower than 200 units puts the price under the name; a band shorter
+  than 200 units drops the notes), so the photos of all bands have one size and line up.
+  A catalogue cell is square, and its band starts at the top. An item with no photo
+  keeps a blank place.
   `thumbnail` puts a small round photo before the name and the description, under the
   section's name in condensed capitals between two rules; an item with no photo keeps
   its name in line. `compact` lists the name, the price and the description in columns.
@@ -88,9 +91,12 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `price_list`, `leaflet` and `night_market` (`MENU_BOARD_STARTS`). Each start other than
   `template` needs a `canvas_*` layout, else 422 `menu_board_invalid`. The template and
   the designs fill the board from the menu draft. Each designed menu shows the heading
-  and the order QR code beside it (at the foot of a portrait board), in its preset and
-  its item row:
-  - Poster, Catalogue and Gallery: one band across the board for each section.
+  and the order QR code beside it (a square code with its title on a portrait board), in
+  its preset and its item row:
+  - Poster, Catalogue and Gallery: one band for each section, in one, two or three
+    columns of bands, whichever gives the largest photos without a strong crop (a
+    cropped photo never in a cell taller than 1.3 : 1; more columns only when clearly
+    better). Every band has the same size.
   - Price list: the sections in columns (three on a landscape board, two on a tablet or
     a portrait board), in menu order down each column, with the columns as even as the
     order allows. A section's height follows its number of items.

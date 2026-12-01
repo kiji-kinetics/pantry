@@ -14,6 +14,8 @@ import {
   MENU_BOARD_SCREEN_SIZES,
   MENU_BOARD_STYLE_PRESETS,
   frameElements,
+  menuBoardBandCells,
+  menuBoardBandItemsWidth,
   menuBoardCanvasRects,
   type MenuBoardElement,
   type MenuBoardFrameId,
@@ -174,10 +176,11 @@ function BoardSurface(props: Readonly<{
     pickup: props.facts.pickup ?? null,
     selectedElementId: props.selectedElementId ?? null,
     onSelectElement: props.onSelectElement,
+    photoColumns: photoColumns(content, props.facts.facts === null ? null : entries),
   };
   const variables = {
     ...styleVariables(content.style),
-    "--board-columns": String(photoColumns(content, context.entries)),
+    "--board-columns": String(context.photoColumns),
   } as React.CSSProperties;
   // The board's own item row lets a design style its heading too.
   const itemRow = content.style?.itemRow;
@@ -228,6 +231,8 @@ type RenderContext = Readonly<{
   pickup: MenuScreenPickup | null;
   selectedElementId: string | null;
   onSelectElement: ((elementId: string) => void) | undefined;
+  /** The most items in one band of photos on the board. */
+  photoColumns: number;
 }>;
 
 function isColumnFrame(frame: MenuBoardFrameId): boolean {
@@ -293,11 +298,32 @@ function renderCanvasElement(
     className={`menu-board-element menu-board-canvas-element menu-board-element-${element.kind}`}
     data-element-id={element.id}
     data-selected={context.selectedElementId === element.id ? "true" : undefined}
-    style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: Math.floor(placed.layer) + 1 }}
+    style={{
+      left: rect.x,
+      top: rect.y,
+      width: rect.width,
+      height: rect.height,
+      zIndex: Math.floor(placed.layer) + 1,
+      ...bandCells(context, element, rect),
+    }}
     onClick={select === undefined ? undefined : selectElement.bind(null, select, element.id)}
   >
     {renderElementBody(context, element)}
   </div>;
+}
+
+/**
+ * The cells of a band of photos on the free canvas: every band of the
+ * board has the same columns and rows (`menuBoardBandCells`), so that its
+ * photos have one size and line up although the bands hold different
+ * numbers of items. A fixed layout leaves them to the CSS.
+ */
+function bandCells(context: RenderContext, element: MenuBoardElement, rect: MenuBoardRect): React.CSSProperties {
+  if (element.kind !== "section") return {};
+  const row = element.row ?? context.content.style?.itemRow ?? "line";
+  if (!PHOTO_ROWS.has(row)) return {};
+  const cells = menuBoardBandCells(row, menuBoardBandItemsWidth(row, rect.width), context.photoColumns);
+  return { "--band-cells": String(cells.columns), "--band-rows": String(cells.rows) } as React.CSSProperties;
 }
 
 function selectElement(select: (elementId: string) => void, elementId: string, event: React.MouseEvent): void {
@@ -390,11 +416,15 @@ function renderSection(context: RenderContext, sectionId: string, note: string, 
   const section = context.content.sections.find((candidate) => candidate.sectionId === sectionId);
   if (section === undefined) return <p className="menu-board-missing">This section is not in Menu items.</p>;
   const items = shownItems(context.content, context.entries, section);
+  // A band of photos takes as many cells as the board's longest band, so
+  // that every band has the same grid: the cells past its items are empty.
+  const fillers = PHOTO_ROWS.has(row) ? Math.max(0, context.photoColumns - items.length) : 0;
   return <>
     <h2 className="menu-board-section-title">{section.title}</h2>
     {note.length > 0 ? <span className="menu-board-note">{note}</span> : null}
     <ul className="menu-board-items" data-row={row}>
       {items.map(renderItem.bind(null, context, row))}
+      {Array.from({ length: fillers }, renderFiller.bind(null, row))}
     </ul>
   </>;
 }
@@ -485,6 +515,15 @@ function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoa
       <span className="menu-board-item-copy">{name}{description}</span>
       {price}
     </> : null}
+  </li>;
+}
+
+/** An empty cell of a band of photos, with the room of a photo and a label. */
+function renderFiller(row: MenuBoardItemRow, _value: unknown, index: number): React.ReactNode {
+  const photo = <span className="menu-board-photo menu-board-photo-empty" />;
+  return <li key={`filler:${index}`} className="menu-board-item" data-row={row} data-filler="true" aria-hidden="true">
+    {row === "round" ? <span className="menu-board-photo-frame">{photo}</span> : photo}
+    <span className="menu-board-item-label"><span className="menu-board-item-copy" /></span>
   </li>;
 }
 

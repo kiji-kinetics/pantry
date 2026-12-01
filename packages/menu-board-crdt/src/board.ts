@@ -392,6 +392,50 @@ export const MENU_BOARD_ITEM_ROWS = [
 ] as const;
 export type MenuBoardItemRow = (typeof MENU_BOARD_ITEM_ROWS)[number];
 
+/**
+ * The geometry of a band of photos (the designed menus), in board units,
+ * as the board's CSS sets it: the gap between cells, a cell's smallest
+ * width, and the column at the left for the section's name (at most 200
+ * units, 22 per cent of the band, with its gap) that every round band and a
+ * gallery band wider than 900 units have.
+ */
+export const MENU_BOARD_BAND = {
+  cellGap: 24,
+  cellMin: 160,
+  nameColumn: 200,
+  nameShare: 0.22,
+  nameGap: 32,
+  galleryWide: 900,
+} as const;
+
+/** The width that the photos of a band share. */
+export function menuBoardBandItemsWidth(row: MenuBoardItemRow, width: number): number {
+  const nameAtLeft = row === "round" || (row === "gallery" && width > MENU_BOARD_BAND.galleryWide);
+  return nameAtLeft
+    ? width - Math.min(MENU_BOARD_BAND.nameColumn, width * MENU_BOARD_BAND.nameShare) - MENU_BOARD_BAND.nameGap
+    : width;
+}
+
+/**
+ * The cells of every band of photos on a board: `most` equal columns (the
+ * most items in one band), or fewer when a column would be narrower than
+ * its smallest width, and the rows that `most` items then take. Round
+ * photos keep one row. Every band of the board takes these cells, so that
+ * its photos have one size and line up.
+ */
+export function menuBoardBandCells(
+  row: MenuBoardItemRow,
+  itemsWidth: number,
+  most: number,
+): Readonly<{ columns: number; rows: number }> {
+  const count = Math.max(1, most);
+  const even = (itemsWidth - (count - 1) * MENU_BOARD_BAND.cellGap) / count;
+  const columns = row === "round" || even >= MENU_BOARD_BAND.cellMin
+    ? count
+    : Math.max(1, Math.floor((itemsWidth + MENU_BOARD_BAND.cellGap) / (MENU_BOARD_BAND.cellMin + MENU_BOARD_BAND.cellGap)));
+  return { columns, rows: Math.ceil(count / columns) };
+}
+
 export function isMenuBoardItemRow(value: unknown): value is MenuBoardItemRow {
   return (
     typeof value === "string" &&

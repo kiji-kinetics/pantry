@@ -45,6 +45,7 @@ import {
 } from "./board.ts";
 
 export {
+  MENU_BOARD_BAND,
   MENU_BOARD_DEFAULT_CONSTRAINTS,
   MENU_BOARD_DESIGNS,
   MENU_BOARD_ID_PROPS,
@@ -74,6 +75,8 @@ export {
   isMenuBoardStyleValue,
   isMenuBoardText,
   layoutHasFrame,
+  menuBoardBandCells,
+  menuBoardBandItemsWidth,
   menuBoardCanvasRects,
   menuBoardElementProps,
   menuBoardStartFits,

@@ -4,8 +4,9 @@
 // route; a viewer is refused, and a design on a fixed layout is refused. Sous Chef makes a Gallery
 // board for a portrait TV with menu_board_create: a wrong start comes back
 // in words that it can act on, and the board that it makes has the Gallery
-// style, its photo row, and one band across the board for each section. People open the board
-// in its room and see what Sous Chef made.
+// style, its photo row, and one band of the same size for each section,
+// which together fill the board's width. People open the board in its room
+// and see what Sous Chef made.
 import { expect, it, type TestContext } from "vitest";
 import {
   MENU_BOARD_STYLE_PRESETS,
@@ -114,8 +115,8 @@ it(
       const board = peer.read();
       expect(board.layout).toBe("canvas_portrait");
       expect(board.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.gallery.style, itemRow: "gallery" });
-      // The design shows each section of the template as one band across the
-      // whole board, with no featured item, and the QR code at the foot.
+      // The design shows each section of the template as one band, with no
+      // featured item, and the QR code beside the heading.
       const sections = templateKinds.filter((kind) => kind === "section").length;
       // A new draft starts with one section; the journey added two.
       expect(sections).toBe(3);
@@ -126,7 +127,11 @@ it(
       ]);
       const bands = board.elements.flatMap((element) =>
         element.kind === "section" && element.placement.frameId === "canvas" ? [element.placement.rect] : []);
-      expect(bands.every((rect) => rect.x === 48 && rect.width === 720 - 2 * 48)).toBe(true);
+      // Every band has the same size, so the photos of all bands line up, and
+      // the columns of bands span the board from margin to margin.
+      expect(new Set(bands.map((rect) => `${rect.width}x${rect.height}`)).size).toBe(1);
+      expect(Math.min(...bands.map((rect) => rect.x))).toBe(48);
+      expect(Math.max(...bands.map((rect) => rect.x + rect.width))).toBeGreaterThanOrEqual(720 - 48 - 1);
       task.meta.menuBoardCreate = {
         substituted: [
           "model provider (deterministic OpenRouter transport)",
@@ -139,6 +144,7 @@ it(
         priceList: priceColumns.map((section) => section.rect),
         leaflet: leafletSections,
         urk: {
+          bands,
           layout: board.layout,
           itemRow: board.style.itemRow,
           background: board.style.background,

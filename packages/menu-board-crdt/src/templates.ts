@@ -1,4 +1,5 @@
 import {
+  MENU_BOARD_BAND,
   MENU_BOARD_DEFAULT_CONSTRAINTS,
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
@@ -11,6 +12,8 @@ import {
   type MenuBoardRect,
   type MenuBoardStart,
   MENU_BOARD_DESIGNS,
+  menuBoardBandCells,
+  menuBoardBandItemsWidth,
 } from "./index.ts";
 import type { MenuDraftSnapshot } from "@purin-labs/menu-draft-crdt";
 
@@ -36,7 +39,7 @@ export function templateElements(
       case "pickup":
         return canvasPickupElements(title, layout);
       case "bands":
-        return photoCanvasElements(title, layout, menu);
+        return photoCanvasElements(title, layout, menu, MENU_BOARD_DESIGNS[start].itemRow);
       case "columns":
         return priceListElements(title, layout, menu);
       case "leaflet":
@@ -215,9 +218,11 @@ const PHOTO_QR_WIDTH = 420;
 type MenuBox = Readonly<{ x: number; y: number; width: number; height: number }>;
 
 /**
- * The frame of a designed menu: a quiet heading, and the order QR code
- * beside it, or at the foot of a portrait board. It gives the box that the
- * menu's sections fill. The QR code is placed last, after the sections.
+ * The frame of a designed menu: a quiet heading with the order QR code
+ * beside it, at the top right. A portrait board has a square QR code there,
+ * so that the menu keeps the whole height below the heading. It gives the
+ * box that the menu's sections fill. The QR code is placed last, after the
+ * sections.
  */
 function designFrame(
   title: string,
@@ -229,65 +234,137 @@ function designFrame(
   const size = MENU_BOARD_SCREEN_SIZES[shape];
   const portrait = shape === "portrait";
   const inner = size.width - 2 * MARGIN;
-  const bottom = size.height - MARGIN;
-  const headingWidth = portrait ? inner : inner - PHOTO_QR_WIDTH - GAP;
+  const qrWidth = portrait ? PHOTO_HEADER_HEIGHT : PHOTO_QR_WIDTH;
   const top = MARGIN + PHOTO_HEADER_HEIGHT + GAP;
-  const listBottom = portrait ? bottom - PHOTO_HEADER_HEIGHT - GAP : bottom;
   return {
     heading: heading(
       title,
       menu,
       place(
-        { x: MARGIN, y: MARGIN, width: headingWidth, height: PHOTO_HEADER_HEIGHT },
+        { x: MARGIN, y: MARGIN, width: inner - qrWidth - GAP, height: PHOTO_HEADER_HEIGHT },
         { horizontal: "stretch", vertical: "top" },
       ),
     ),
-    box: { x: MARGIN, y: top, width: inner, height: listBottom - top },
+    box: { x: MARGIN, y: top, width: inner, height: size.height - MARGIN - top },
     portrait,
     qr: () =>
       orderQr(
-        portrait
-          ? place(
-            { x: MARGIN, y: bottom - PHOTO_HEADER_HEIGHT, width: inner, height: PHOTO_HEADER_HEIGHT },
-            { horizontal: "stretch", vertical: "bottom" },
-          )
-          : place(
-            { x: size.width - MARGIN - PHOTO_QR_WIDTH, y: MARGIN, width: PHOTO_QR_WIDTH, height: PHOTO_HEADER_HEIGHT },
-            { horizontal: "right", vertical: "top" },
-          ),
+        place(
+          { x: size.width - MARGIN - qrWidth, y: MARGIN, width: qrWidth, height: PHOTO_HEADER_HEIGHT },
+          { horizontal: "right", vertical: "top" },
+        ),
       ),
   };
 }
 
 /**
- * A designed menu in bands: one band for each menu section across the
- * whole board, where each item shows its photo (the item row of the
- * design). The bands stretch with the screen, so the board fills a
- * portrait TV and a tablet too.
+ * A designed menu in bands: one band for each menu section, where each
+ * item shows its photo (the item row of the design). The bands sit in one,
+ * two or three columns, whichever gives the largest photos without a strong
+ * crop (`bandColumns`), in menu order across and then down. Every band has
+ * the same size, so the columns of photos line up. One column of bands
+ * stretches with the screen, so the board fills a portrait TV and a tablet.
  */
 function photoCanvasElements(
   title: string,
   layout: MenuBoardLayout,
   menu: MenuDraftSnapshot,
+  row: MenuBoardItemRow,
 ): MenuBoardElement[] {
   const place = placer();
   const frame = designFrame(title, layout, menu, place);
   const { box } = frame;
-  const height = sideLength(box.height, menu.sections.length);
+  const counts = menu.sections.map((section) =>
+    menu.items.filter((item) => item.placement.sectionId === section.id).length);
+  const columns = bandColumns(box, counts, row);
+  const rows = Math.max(1, Math.ceil(menu.sections.length / columns));
+  const width = Math.floor((box.width - (columns - 1) * GAP) / columns);
+  const height = sideLength(box.height, rows);
   const elements: MenuBoardElement[] = [frame.heading];
   menu.sections.forEach((section, index) =>
     elements.push(
       sectionElement(
         section.id,
         place(
-          { x: box.x, y: box.y + index * (height + GAP), width: box.width, height },
-          { horizontal: "stretch", vertical: "scale" },
+          {
+            x: box.x + (index % columns) * (width + GAP),
+            y: box.y + Math.floor(index / columns) * (height + GAP),
+            width,
+            height,
+          },
+          columns === 1 ? { horizontal: "stretch", vertical: "scale" } : MENU_BOARD_DEFAULT_CONSTRAINTS,
         ),
       ),
     ),
   );
   elements.push(frame.qr());
   return elements;
+}
+
+/**
+ * The room that a band of photos gives to other things than the photo, in
+ * board units, as the board's CSS sets it: the section's name above the
+ * photos, the gap between rows of cells, the label under each photo with
+ * its gap (a band shorter than 200 units drops the notes, and a card
+ * narrower than 200 units puts the price on a line of its own), and a
+ * poster card's padding. The cells follow `menuBoardBandCells`.
+ */
+const BAND_ROOM = { title: 44, rowGap: 12, shortBand: 200, narrowCard: 200, priceLine: 22 } as const;
+
+const BAND_LABELS: Readonly<Partial<Record<MenuBoardItemRow, Readonly<{
+  label: number;
+  /** The label of a short band, with no notes. */
+  short: number;
+  /** A card's padding across the photo. */
+  padding: number;
+  /** The photo fills its cell (a crop), or shows whole in it. */
+  cover: boolean;
+}>>>> = {
+  poster: { label: 62, short: 62, padding: 24, cover: true },
+  catalogue: { label: 76, short: 38, padding: 0, cover: false },
+  gallery: { label: 70, short: 32, padding: 0, cover: true },
+};
+
+/**
+ * How many columns of bands give the largest photos, from one to three.
+ * Each choice is scored by the photo cell that every band would show: a
+ * whole photo by its shorter side, a cropped photo by its area, less a
+ * share for a cell much wider than 1.6 : 1, and never a cell taller than
+ * 1.3 : 1, which would crop a product's sides. A choice with more columns
+ * must be clearly better, by a fifth.
+ */
+function bandColumns(box: MenuBox, counts: readonly number[], row: MenuBoardItemRow): number {
+  if (BAND_LABELS[row] === undefined) return 1;
+  let best = 1;
+  let bestScore = -1;
+  for (let columns = 1; columns <= Math.min(3, counts.length); columns++) {
+    const score = bandScore(box, counts, columns, row);
+    if (bestScore < 0 || score > bestScore * 1.2) {
+      best = columns;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function bandScore(box: MenuBox, counts: readonly number[], columns: number, row: MenuBoardItemRow): number {
+  const labels = BAND_LABELS[row];
+  if (labels === undefined) return 0;
+  const bandRows = Math.ceil(counts.length / columns);
+  const width = (box.width - (columns - 1) * GAP) / columns;
+  const height = (box.height - (bandRows - 1) * GAP) / bandRows;
+  const itemsWidth = menuBoardBandItemsWidth(row, width);
+  const itemsHeight = itemsWidth < width ? height : height - BAND_ROOM.title;
+  const cells = menuBoardBandCells(row, itemsWidth, Math.max(1, ...counts));
+  const photoWidth = (itemsWidth - (cells.columns - 1) * MENU_BOARD_BAND.cellGap) / cells.columns - labels.padding;
+  const label = (height < BAND_ROOM.shortBand ? labels.short : labels.label) +
+    (photoWidth + labels.padding < BAND_ROOM.narrowCard ? BAND_ROOM.priceLine : 0);
+  const photoHeight = (itemsHeight - cells.rows * label - (cells.rows - 1) * BAND_ROOM.rowGap) / cells.rows;
+  if (photoWidth <= 0 || photoHeight <= 0) return 0;
+  if (!labels.cover) return Math.min(photoWidth, photoHeight) ** 2;
+  if (photoHeight / photoWidth > 1.3) return 0;
+  const wide = photoWidth / photoHeight;
+  return photoWidth * photoHeight * (wide > 1.6 ? (1.6 / wide) ** 2 : 1);
 }
 
 /** The number of columns of a price list on each screen shape. */
