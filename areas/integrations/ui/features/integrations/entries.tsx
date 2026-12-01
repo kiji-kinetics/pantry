@@ -12,6 +12,12 @@ import {
   type OnePasswordStatus,
 } from "../vault/onepassword-status";
 import { renderIntegrationAccounts } from "./accounts";
+import {
+  AI_SOURCES,
+  aiAccountRailStatus,
+  aiSourceState,
+  type AiConnections,
+} from "./ai-account";
 import { renderCommerceSystemCard } from "./commerce-system";
 import { GmailIntegrationPanel } from "./gmail";
 import { InferenceIntegrationPanel } from "./inference";
@@ -19,7 +25,6 @@ import { SlackReasoningEffortPanel } from "./slack-reasoning-effort";
 import {
   type IntegrationEntry,
   type IntegrationRailStatus,
-  inferenceIntegrationStatus,
   typesafeConnectionStatus,
 } from "./integrations-page";
 import {
@@ -135,6 +140,12 @@ function integrationEntries(
       </div>
     );
 
+  const aiConnections: AiConnections = {
+    selected: props.inferenceSelection.kind,
+    chatgpt: props.codexConnection,
+    claude: claudeState,
+  };
+
   return [
     {
       id: "typesafe",
@@ -161,22 +172,12 @@ function integrationEntries(
       id: "codex",
       label: "AI account",
       description: "Choose the AI that runs your agents.",
-      tile:
-        props.inferenceSelection.kind === "pantry_platform"
-          ? "builtin_commerce"
-          : "codex",
+      tile: AI_SOURCES[props.inferenceSelection.kind].tile,
+      panelShowsMarks: true,
       accounts: [],
       connected:
-        props.inferenceSelection.kind === "claude_oauth"
-          ? claudeState.kind === "ready" &&
-            claudeState.view.connection.kind === "connected"
-          : props.inferenceSelection.kind !== "codex_subscription" ||
-            props.codexConnection.kind === "connected",
-      status: inferenceIntegrationStatus(
-        props.inferenceSelection,
-        props.codexConnection,
-        claudeState,
-      ),
+        aiSourceState(props.inferenceSelection.kind, aiConnections) === "ready",
+      status: aiAccountRailStatus(aiConnections),
       panel: (
         <InferenceIntegrationPanel
           key={props.inferenceSelection.kind}

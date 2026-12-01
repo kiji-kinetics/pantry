@@ -86,6 +86,12 @@ wait in a view.
 />
 ```
 
+### SegmentedChoice
+
+`SegmentedChoice` is one choice of two to four short options in a form, as a
+pill of native radios. Its `label` names the choice for a screen reader. Use
+`Select` for more options, and `ViewTabs` for the views of a page.
+
 ### Select
 
 `Select` is the [Base UI Select](https://base-ui.com/react/components/select)

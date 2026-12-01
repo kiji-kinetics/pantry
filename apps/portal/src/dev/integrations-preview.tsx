@@ -19,6 +19,7 @@
  * `&source=pantry_platform` (or another source) sets the saved source, for
  * example `?mode=route&integration=codex&source=pantry_platform`: choose
  * Claude, sign in and paste `code#state`, and the sign-in selects Claude.
+ * `&save=failed` refuses each command of the page, so its error shows.
  *
  * Email has two views. `?integration=gmail&scenario=connected` lists five
  * connections: one on, one off, one paused, one with no agent and one that
@@ -1208,6 +1209,8 @@ function buildRouteTransport(
     ) => {
       console.log("[preview] execute", command);
       await new Promise((resolve) => setTimeout(resolve, 300));
+      if (previewParam("save") === "failed")
+        throw new Error("The preview refused this change.");
       // A saved source shows in the reads that follow.
       if (command.kind === "select_inference")
         readState.selection = command.selection;

@@ -7,8 +7,6 @@ import {
   controlSecretMutation,
 } from "@kiji-kinetics/control/portal/control-client";
 import { Button, ConfirmInPlace, useNow } from "@kiji-kinetics/ui/index";
-import { StatusChip } from "@kiji-kinetics/ui/page-components";
-import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import { openAuthorizationPopup } from "./authorization-popup";
 import {
   parseClaudeAuthorization,
@@ -85,8 +83,6 @@ export function ClaudeConnectionPanel(
     canManage: boolean;
     /** The saved source is Claude, so new conversations use this account. */
     inUse: boolean;
-    /** False while a source change waits to be saved above this panel. */
-    primary: boolean;
     state: State;
     setState: SetState;
   }>,
@@ -102,7 +98,6 @@ export function ClaudeConnectionPanel(
   // Ten seconds are enough: the page counts whole minutes.
   const now = useNow(10_000, waiting);
   const stage = signInStage(props.state, notice, now);
-  const status = stageStatus(stage);
   const controls: Controls = {
     organisationId: props.organisationId,
     setState: props.setState,
@@ -114,11 +109,7 @@ export function ClaudeConnectionPanel(
   };
   const failure = notice?.kind === "failed" ? notice.message : null;
   return (
-    <div className="integration-setup codex-connection-state claude-sign-in">
-      <div className="setup-heading">
-        <h4>Claude account</h4>
-        {status === null ? null : <StatusChip status={status} />}
-      </div>
+    <div className="ai-account-state claude-sign-in">
       {props.canManage ? <SignInSteps stage={stage} notice={notice} /> : null}
       <div key={stage.kind} className="claude-sign-in-stage">
         {renderStage(stage, {
@@ -168,27 +159,6 @@ function signInStage(state: State, notice: Notice | null, now: number): Stage {
       return { kind: "start", again: true };
     case "disconnected":
       return { kind: "start", again: false };
-  }
-}
-
-function stageStatus(stage: Stage): StatusChipStatus | null {
-  switch (stage.kind) {
-    case "loading":
-      return null;
-    case "unreadable":
-      return { kind: "danger", label: "Unavailable" };
-    case "start":
-      return stage.again
-        ? { kind: "warning", label: "Sign in again" }
-        : { kind: "neutral", label: "Not connected" };
-    case "paste":
-      return { kind: "info", label: "Waiting for code" };
-    case "restart":
-      return stage.reason === "expired"
-        ? { kind: "warning", label: "Expired" }
-        : { kind: "danger", label: "Not connected" };
-    case "connected":
-      return { kind: "success", label: "Connected" };
   }
 }
 
@@ -291,12 +261,12 @@ function renderIntro(title: string, lead: React.ReactNode): React.ReactNode {
 function renderStart(again: boolean, context: StageContext): React.ReactNode {
   return (
     <>
-      {renderIntro(
-        again ? "Sign in to Claude again" : "Connect your Claude account",
-        again
+      <p className="claude-sign-in-lead">
+        {again
           ? "Claude ended the access for this workspace. Sign in again so that agents can use your Claude account."
-          : "Claude opens in a new window. After you approve the access, Claude shows a code that you paste here. Anthropic can charge this use to paid usage credits.",
-      )}
+          : "Approve the access in the Claude window, then paste the code here. Anthropic can charge this use to paid usage credits."}
+        {context.props.inUse ? " Agents cannot work until you sign in." : ""}
+      </p>
       {context.props.canManage ? (
         <div className="claude-sign-in-actions">
           {renderStartButton(context, "Sign in to Claude")}
@@ -315,7 +285,7 @@ function renderStartButton(
 ): React.ReactNode {
   return (
     <Button
-      variant={context.props.primary ? "primary" : "secondary"}
+      variant="primary"
       disabled={context.busy !== null}
       onClick={startAuthorization.bind(null, context.controls)}
     >
@@ -337,6 +307,7 @@ function renderDisconnectButton(context: StageContext): React.ReactNode {
       confirmLabel={
         context.busy === "disconnect" ? "Disconnecting…" : "Disconnect"
       }
+      labelVariant="secondary"
       busy={context.busy !== null}
       onConfirm={disconnect.bind(null, context.controls)}
     />
@@ -348,19 +319,24 @@ function renderPaste(
   context: StageContext,
 ): React.ReactNode {
   const invalid = context.notice?.kind === "invalid_code";
-  const lead = context.windowBlocked
+  const text = context.windowBlocked
     ? "Your browser did not open the Claude window. Select Open Claude, approve the access, then paste the code that Claude shows."
     : "Approve the access in the Claude window. Then copy the code that Claude shows and paste it here.";
+  const lead = (
+    <p className="claude-sign-in-lead" aria-live="polite">
+      {text}
+    </p>
+  );
   if (!context.props.canManage)
     return (
       <>
-        {renderIntro("Waiting for the code from Claude", lead)}
+        {lead}
         <p className="field-hint">An administrator can finish this sign-in.</p>
       </>
     );
   return (
     <>
-      {renderIntro("Paste the code from Claude", lead)}
+      {lead}
       <ClaudeCodeForm
         authorization={authorization}
         context={context}
@@ -483,11 +459,6 @@ function renderRestart(
 function renderConnected(context: StageContext): React.ReactNode {
   return (
     <>
-      {context.props.inUse ? (
-        <p className="claude-sign-in-lead">
-          New agent conversations use this Claude account.
-        </p>
-      ) : null}
       {context.props.canManage ? (
         <div className="claude-sign-in-actions">
           <Button

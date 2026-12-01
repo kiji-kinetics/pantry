@@ -537,7 +537,7 @@ describe("Café settings page ownership", () => {
     expect(integrationsMarkup).toContain("Connected systems");
     expect(integrationsMarkup).toContain('type="password"');
     expect(integrationsMarkup).toContain('name="openAiApiKey"');
-    expect(integrationsMarkup).toContain("OpenAI bills usage to your account.");
+    expect(integrationsMarkup).toContain("OpenAI bills you.");
     expect(integrationsMarkup).not.toContain("sk-organisation-secret");
     expect(workspaceMarkup).toContain('id="team-title">Members</h2>');
   });

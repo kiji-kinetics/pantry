@@ -93,9 +93,15 @@ OpenRouter route of Kiji AI goes direct.
 - A stored chat on the Kiji AI route follows the model of the route. A message that
   names a model of `PLATFORM_PI_MODELS` runs on the model of the route. Another model
   name is refused with `chat_model_invalid`, before a model request.
-- In the AI account drawer, a Claude or ChatGPT source whose account is not connected
+- The AI account sheet lists ChatGPT, Claude, Kiji AI and one API key card, which
+  holds the three key sources. The chosen card holds its setup. A choice alone saves
+  nothing.
+- A card shows one state. "In use" means that the source is saved and that agents can
+  work with it. A saved source whose account is not connected shows "Not connected",
+  and a ChatGPT account with the old Codex sign-in shows "Sign in again".
+- In the AI account sheet, a Claude or ChatGPT source whose account is not connected
   has no save button. When an admin chooses it and its sign-in connects the account,
-  the drawer selects the source with the same `PUT` and the same checks.
+  the sheet selects the source with the same `PUT` and the same checks.
 - When an admin changes the inference source, an open Portal chat does not move to the
   new source. Its next message gets HTTP 409 `chat_model_changed`, and a queued message
   becomes a failed turn that the person can retry. Steering needs a stored route that
@@ -172,7 +178,7 @@ OpenRouter route of Kiji AI goes direct.
   source saves the key again. No other action removes a model key.
 - The selection and the revocation apply only while the configuration version is the
   version that the request names. A request with another version changes no row.
-- In the AI account drawer, the hint below the sources names the saved key that the
+- In the AI account sheet, the note in the chosen card names the saved key that the
   change removes.
 - After the removal, the key read of a route that pins the removed key fails, and no
   request leaves. A stored Portal chat on that source gets `chat_model_changed`, and an

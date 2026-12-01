@@ -1,6 +1,5 @@
 import {
   useClaudeConnection,
-  type ClaudeConnectionState,
 } from "./claude-connection";
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
@@ -46,8 +45,6 @@ import { isSlackAccount } from "./settings-support";
 import type {
   IntegrationAccount,
   IntegrationAccountLifecycle,
-  OrganisationCodexConnection,
-  OrganisationInferenceSelection,
   ReadinessAssessment,
 } from "@kiji-kinetics/control-api/portal/settings";
 import type {
@@ -66,6 +63,8 @@ export type IntegrationEntry = {
   /** The shop works without it; the catalog says so in the place of the state. */
   readonly optional?: true;
   readonly tile: ProviderTileName;
+  /** The panel names its providers itself: its sheet has no mark above it. */
+  readonly panelShowsMarks?: true;
   readonly accounts: readonly IntegrationAccount[];
   readonly connected: boolean;
   readonly status?: IntegrationRailStatus;
@@ -227,7 +226,7 @@ export function IntegrationsPage(
             kind: "directory",
             title: active?.label ?? null,
             tile:
-              active === null ? null : (
+              active === null || active.panelShowsMarks === true ? null : (
                 <ProviderTile provider={active.tile} label={active.label} />
               ),
             description: active?.description ?? null,
@@ -781,50 +780,4 @@ function integrationStatus(
     return { kind: "attention", label: "Needs attention" };
   if (connected) return { kind: "connected", label: "Connected" };
   return { kind: "idle", label: "Not connected" };
-}
-
-function codexIntegrationStatus(
-  connection: OrganisationCodexConnection,
-): IntegrationRailStatus {
-  switch (connection.kind) {
-    case "disconnected":
-      return { kind: "idle", label: "Not connected" };
-    case "authorizing":
-      return { kind: "attention", label: "Finish sign-in" };
-    case "connected":
-      return { kind: "connected", label: "Connected" };
-    case "action_required":
-      return { kind: "attention", label: "Needs attention" };
-    default:
-      return assertNever(connection, "Unexpected settings state");
-  }
-}
-
-export function inferenceIntegrationStatus(
-  selection: OrganisationInferenceSelection,
-  connection: OrganisationCodexConnection,
-  claudeState: ClaudeConnectionState,
-): IntegrationRailStatus {
-  switch (selection.kind) {
-    case "claude_oauth":
-      if (claudeState.kind === "loading")
-        return { kind: "attention", label: "Check Claude connection" };
-      if (claudeState.kind === "failed")
-        return { kind: "attention", label: "Connection unavailable" };
-      return claudeState.view.connection.kind === "connected"
-        ? { kind: "connected", label: "Claude connected" }
-        : { kind: "attention", label: "Claude sign-in required" };
-    case "codex_subscription":
-      return codexIntegrationStatus(connection);
-    case "pantry_platform":
-      return { kind: "connected", label: "Provided by Kiji" };
-    case "organisation_openai_api_key":
-      return { kind: "connected", label: "OpenAI key" };
-    case "organisation_anthropic_api_key":
-      return { kind: "connected", label: "Anthropic key" };
-    case "organisation_google_api_key":
-      return { kind: "connected", label: "Gemini key" };
-    default:
-      return assertNever(selection, "Unexpected settings state");
-  }
 }

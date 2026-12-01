@@ -57,6 +57,7 @@ export {
   type PermissionRequestItem,
 } from "./permission-request";
 export { PageTabs, type PageTab } from "./page-tabs";
+export { SegmentedChoice } from "./segmented-choice";
 export { ViewTabs, type ViewTab } from "./view-tabs";
 export { PantryMark } from "./pantry-mark";
 export { KijiIcon, KijiMark, type KijiMarkProps } from "./kiji-mark";
