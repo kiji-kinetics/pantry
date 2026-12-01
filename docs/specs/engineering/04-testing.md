@@ -283,7 +283,7 @@ node scripts/production-simulation/run-journeys.mjs --list --tier slow
   browser runner directly.
 
 Other browser scripts are outside this index. They are in folders such as
-`scripts/plan21`, `scripts/plan-40b`, `scripts/plan-53`, `scripts/plan-81` and
+`scripts/frontend-foundation`, `scripts/plan-40b`, `scripts/plan-53`, `scripts/plan-81` and
 `scripts/mail-inbox`, and CI does not run them.
 
 ### Journeys on real services

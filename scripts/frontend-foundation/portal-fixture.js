@@ -103,6 +103,7 @@ async function browserAcceptanceFixture(page) {
         "Seasonal pâtisserie selection · Boutique Saint-Honoré",
       ][index],
       locationId: "location_atelier",
+      locationName: "Atelier · Tokyo",
       recipeId: "recipe_financier",
       recipeRevision: 1,
       quantity: { amount: 96, scale: 0, unit: "each" },
@@ -131,13 +132,6 @@ async function browserAcceptanceFixture(page) {
         healthIsObservable: true,
       },
       credentialHealth: "active",
-      webhook: {
-        kind: "configured",
-        lifecycle: "live",
-        credentialCurrent: true,
-        lastVerifiedAt: 1792717200000,
-        updatedAt: 1792717200000,
-      },
       // A retired assignment has no binding, so it is not linked for payments.
       paymentsLinked: location !== "cafe_kyoto",
     });
@@ -307,6 +301,8 @@ async function browserAcceptanceFixture(page) {
     },
   };
 
+  const slackReconnectAttempt = "attempt_plan21_reconnect";
+  const slackReturnPath = "/v1/control/fixture/slack-return";
   const slackRecoveryAccount = {
     integration_account_id: "account_slack_recovery",
     provider: "slack",
@@ -351,113 +347,16 @@ async function browserAcceptanceFixture(page) {
     provider_accounts: [slackRecoveredAccount],
   };
 
-  const commerceSource = {
-    source: "lab",
-    provider: "Commerce Lab",
-    integrationAccountId: "account_browser_lab",
-    accountName: "Café browser lab",
-    providerAccountId: "merchant_browser_lab",
-    environment: "development",
-    accountLifecycle: "active",
-  };
-  const commerceFreshness = {
-    observedAt: generatedAt,
-    projectedAt: 1,
-    ageMs: 0,
-    status: "fresh",
-  };
-  const croissant = {
-    productId: "product_croissant",
-    title: "Butter Croissant",
-    description: "Frozen butter croissant case for morning service.",
-    variants: [
-      {
-        variantId: "variant_croissant_case",
-        revision: 1,
-        sku: "CAFE-CROISSANT-48",
-        title: "48 pack",
-        options: [{ name: "Pack size", value: "48" }],
-        media: [],
-      },
-    ],
-    offers: [
-      {
-        offerId: "offer_croissant",
-        variantId: "variant_croissant_case",
-        salesChannelId: "channel_cafe",
-        salesChannelRevision: 1,
-        price: { amountMinor: 4800, currency: "USD" },
-        availability: { state: "available" },
-        lifecycle: { state: "prepared", preparedAt: generatedAt },
-        revision: 1,
-        source: commerceSource,
-        freshness: commerceFreshness,
-      },
-    ],
-    listing: { state: "prepared", preparedAt: generatedAt },
-    lifecycle: "prepared",
-    revision: 1,
-    source: commerceSource,
-    freshness: commerceFreshness,
-    inventory: [
-      {
-        inventoryId: "inventory_croissant_case",
-        variantId: "variant_croissant_case",
-        sku: "CAFE-CROISSANT-48",
-        locationId: "main_stockroom",
-        available: 14,
-        lifecycle: "in_stock",
-        revision: 1,
-        source: commerceSource,
-        freshness: commerceFreshness,
-      },
-    ],
-    activeExceptions: [],
-    availableActions: [{ kind: "publish_catalog_listing" }],
-    activity: {
-      projectionEvents: [
-        {
-          eventId: "event_croissant_created",
-          disposition: "applied",
-          revision: 1,
-          occurredAt: generatedAt,
-          processedAt: 1,
-          deliveryCount: 1,
-        },
-      ],
-      caseActions: [],
-    },
-  };
-
-  function productEnvelope(products) {
-    return {
-      ok: true,
-      schemaVersion: "pantry.commerce.query.v1",
-      organisationId,
-      organisationEnvironment: "development",
-      projectionSnapshot: { generatedAt: 1, maxRevision: 1 },
-      generatedAt: 1,
-      sources: [commerceSource],
-      freshness: {
-        status: "fresh",
-        oldestAgeMs: 0,
-        newestObservedAt: generatedAt,
-      },
-      continuation: { kind: "end" },
-      data: { products },
-    };
-  }
-
   const providerActionDetails = {
     kind: "publish_catalog_listing",
-    productId: croissant.productId,
-    productRevision: croissant.revision,
-    variantId: croissant.variants[0].variantId,
-    variantRevision: croissant.variants[0].revision,
-    offerId: croissant.offers[0].offerId,
-    offerRevision: croissant.offers[0].revision,
-    salesChannelId: croissant.offers[0].salesChannelId,
-    salesChannelRevision: croissant.offers[0].salesChannelRevision,
+    productId: "product_croissant",
+    productRevision: 1,
+    variantId: "variant_croissant_case",
+    variantRevision: 1,
+    offerId: "offer_croissant",
+    offerRevision: 1,
+    salesChannelId: "channel_cafe",
+    salesChannelRevision: 1,
   };
   const providerActions = new Map([
     ["action_plan21_approval", "approval_requested"],
@@ -553,86 +452,20 @@ async function browserAcceptanceFixture(page) {
 
   let providerFixtureEnabled = false;
   let providerRecoveryComplete = false;
-  let trackingFixtureEnabled = false;
-  let trackingPreviewFailed = false;
-  const trackingItems = [];
-  for (const number of [1041, 1042, 1043]) {
-    trackingItems.push({
-      kind: "missing_tracking",
-      exceptionId: `missing_tracking_${number}`,
-      reason:
-        "The carrier has a tracking number, but the order does not show it.",
-      owner: { kind: "unassigned" },
-      dueAt: "2026-10-23T09:00:00.000Z",
-      recommendedAction: { kind: "attach_tracking", label: "Attach tracking" },
-      resolution: {
-        kind: "fulfillment_lifecycle",
-        expectedState: "handed_to_carrier",
-      },
-      freshness: "current",
-      target: {
-        merchantRevision: 1,
-        orderId: `order_${number}`,
-        fulfillmentId: `fulfillment_${number}`,
-        fulfillmentRevision: 1,
-        shipmentId: `shipment_${number}`,
-        shipmentRevision: 1,
-        trackingNumber: `JP-AUTUMN-DELIVERY-${number}`,
-      },
-    });
-  }
+  // The main pane scrolls what is wider than the screen, so the document alone
+  // does not show an overflow. A table that scrolls in its own box is no
+  // overflow.
+  await page.context().addInitScript(() => {
+    globalThis.pageFits = () =>
+      [document.documentElement, ...document.querySelectorAll("main")].every(
+        (element) => element.scrollWidth <= element.clientWidth,
+      );
+  });
   await page.context().route("**/*", async (route) => {
     const requestUrl = route.request().url();
     const pathname = requestUrl.replace(/^https?:\/\/[^/]+/u, "").split("?")[0];
     if (requestUrl.includes("p21_provider=1")) providerFixtureEnabled = true;
-    if (requestUrl.includes("p21_tracking=1")) {
-      providerFixtureEnabled = true;
-      trackingFixtureEnabled = true;
-    }
     const providerFixture = providerFixtureEnabled;
-    if (
-      trackingFixtureEnabled &&
-      pathname.endsWith("/commerce/operations/tracking-batches/preview")
-    ) {
-      if (!trackingPreviewFailed) {
-        trackingPreviewFailed = true;
-        return json(route, { ok: false, error: "preview_unavailable" }, 503);
-      }
-      const selected = route.request().postDataJSON().exceptionIds;
-      const batchId = `tracking_batch_${"a".repeat(64)}`;
-      const items = [];
-      for (const item of trackingItems) {
-        if (!selected.includes(item.exceptionId)) continue;
-        if (item.exceptionId === "missing_tracking_1042")
-          items.push({
-            exceptionId: item.exceptionId,
-            validation: { kind: "invalid", reason: "closed_or_changed" },
-            action: null,
-          });
-        else
-          items.push({
-            exceptionId: item.exceptionId,
-            validation: { kind: "valid" },
-            action: { kind: "attach_tracking", batchId, ...item.target },
-          });
-      }
-      return json(route, {
-        ok: true,
-        preview: {
-          kind: "tracking_batch_preview",
-          batchId,
-          frozenAt: "2026-10-23T09:00:00.000Z",
-          items,
-        },
-      });
-    }
-    if (
-      trackingFixtureEnabled &&
-      pathname.endsWith("/commerce/actions") &&
-      route.request().method() === "POST"
-    ) {
-      return json(route, { ok: false, error: "preview_write_refused" }, 503);
-    }
     if (pathname === "/v1/identity-links/ui-review") {
       return json(route, {
         ok: true,
@@ -1075,23 +908,6 @@ async function browserAcceptanceFixture(page) {
       });
     }
     if (
-      pathname === "/v1/control/organisations" &&
-      route.request().method() === "POST" &&
-      isAuthenticated()
-    ) {
-      return json(
-        route,
-        {
-          ok: false,
-          error: {
-            code: "control_api_unavailable",
-            message: "provider database details must stay private",
-          },
-        },
-        503,
-      );
-    }
-    if (
       pathname === `/v1/control/organisations/${organisationId}` &&
       isAuthenticated()
     ) {
@@ -1129,14 +945,7 @@ async function browserAcceptanceFixture(page) {
       isAuthenticated() &&
       providerFixture
     ) {
-      const snapshot = providerOperations();
-      if (trackingFixtureEnabled)
-        snapshot.operations.commerceExceptions = {
-          kind: "ready",
-          observedAt: "2026-10-23T09:00:00.000Z",
-          items: trackingItems,
-        };
-      return json(route, snapshot);
+      return json(route, providerOperations());
     }
     if (
       pathname ===
@@ -1145,12 +954,42 @@ async function browserAcceptanceFixture(page) {
       isAuthenticated() &&
       providerFixture
     ) {
-      providerRecoveryComplete = true;
       return json(route, {
         kind: "success",
-        attempt: { attempt_id: "attempt_plan21_reconnect" },
-        authorization_url: `${requestUrl.match(/^(?:https?:\/\/[^/]+)/u)?.[0] ?? "http://localhost:7700"}/portal/cafe-browser-lab/integrations?p21_auth=1&p21_provider=1&p21_recovered=1`,
+        attempt: { attempt_id: slackReconnectAttempt },
+        authorization_url: `${requestUrl.match(/^https?:\/\/[^/]+/u)[0]}${slackReturnPath}`,
       });
+    }
+    // Slack sends the person back here after the sign-in. The page tells the
+    // Portal the result, as the callback page of the Worker does.
+    if (pathname === slackReturnPath) {
+      providerRecoveryComplete = true;
+      const completion = JSON.stringify({
+        type: "pantry.provider-attempt.completed",
+        attempt_id: slackReconnectAttempt,
+        terminal_state: "connected",
+        failure_reason_code: null,
+        provider: "slack",
+      });
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: `<!doctype html><title>Connected</title><script>
+          const channel = new BroadcastChannel("pantry-provider-attempt");
+          channel.addEventListener("message", (event) => {
+            if (event.data?.type === "pantry.provider-attempt.ack") window.close();
+          });
+          channel.postMessage(${completion});
+        </script>`,
+      });
+    }
+    if (
+      pathname ===
+        `/v1/control/organisations/${organisationId}/slack-routing` &&
+      isAuthenticated() &&
+      providerFixture
+    ) {
+      return json(route, { ok: true, connections: [] });
     }
     if (
       pathname ===
@@ -1246,58 +1085,6 @@ async function browserAcceptanceFixture(page) {
       isAuthenticated()
     ) {
       return json(route, secondHome);
-    }
-    if (
-      pathname === `/v1/control/organisations/${organisationId}/products` &&
-      isAuthenticated()
-    ) {
-      return json(route, productEnvelope([croissant]));
-    }
-    if (
-      pathname ===
-        `/v1/control/organisations/${organisationId}/products/${croissant.productId}` &&
-      isAuthenticated()
-    ) {
-      return json(route, productEnvelope([croissant]));
-    }
-    if (
-      pathname ===
-        `/v1/control/organisations/${organisationId}/commerce/actions` &&
-      route.request().method() === "POST" &&
-      isAuthenticated()
-    ) {
-      return json(
-        route,
-        {
-          ok: true,
-          action: {
-            nonce: { value: "action_publish_croissant" },
-            caseId: "case_publish_croissant",
-            proposalId: "proposal_publish_croissant",
-            state: "proposed",
-            verb: "commerce.catalog.publish",
-            resourceKey: croissant.productId,
-            commerceSystem: {
-              kind: "commerce_system",
-              system: "builtin_commerce",
-              revision: 1,
-            },
-            details: {
-              kind: "publish_catalog_listing",
-              productId: croissant.productId,
-              productRevision: croissant.revision,
-              variantId: croissant.variants[0].variantId,
-              variantRevision: croissant.variants[0].revision,
-              offerId: croissant.offers[0].offerId,
-              offerRevision: croissant.offers[0].revision,
-              salesChannelId: croissant.offers[0].salesChannelId,
-              salesChannelRevision: croissant.offers[0].salesChannelRevision,
-            },
-            providerResult: null,
-          },
-        },
-        201,
-      );
     }
     return route.continue();
   });

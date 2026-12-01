@@ -8,7 +8,6 @@
     "backend": "node scripts/run-local-commerce.mjs",
     "proxy:reload": "caddy validate --config Caddyfile && caddy reload --config Caddyfile",
     "local:init": "node scripts/init-local-commerce-env.mjs",
-    "plan21:browser": "node scripts/plan21/browser-acceptance.mjs",
     "bakery:browser": "node scripts/bakery-robots/browser-acceptance.mjs",
     "frontend:journeys": "node scripts/frontend-foundation/browser-journeys.mjs",
     "portal:build": "pnpm --filter @kiji-kinetics/portal build",

@@ -477,4 +477,4 @@ The boundaries:
   `remote-mcp.test.ts`, `mail-reply-shared-draft.test.ts`, `slack-held-output.test.ts`
   and `slack-held-effect.test.ts`.
 - Browser journeys: `scripts/frontend-foundation/portal-account-setup-journey.mjs` and
-  `scripts/plan21/browser-acceptance.mjs`.
+  `scripts/frontend-foundation/portal-journey.js`.

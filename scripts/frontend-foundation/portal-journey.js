@@ -1,4 +1,4 @@
-// Run after scripts/plan21/browser-acceptance-fixture.js in the same CLI session.
+// Run after scripts/frontend-foundation/portal-fixture.js in the same CLI session.
 async function portalJourney(page) {
   const currentUrl = page.url();
   const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
@@ -18,12 +18,7 @@ async function portalJourney(page) {
     exact: true,
   });
   const path = () => page.evaluate(() => location.pathname);
-  const fits = () =>
-    page.evaluate(
-      () =>
-        document.documentElement.scrollWidth <=
-        document.documentElement.clientWidth,
-    );
+  const fits = () => page.evaluate(() => globalThis.pageFits());
   const showsState = (label) =>
     status
       .locator(".action-state")

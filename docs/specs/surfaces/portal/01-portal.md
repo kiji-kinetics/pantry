@@ -51,8 +51,8 @@ them out.
 
 `WORKSPACE_PAGE_DESCRIPTORS` in `foundation/ui/route.ts` is the one list of pages. It
 gives each page its segment, navigation label, title, description, surface area (`group`)
-and optional detail record. It has 32 page values. `WORKSPACE_NAVIGATION` in the same file
-puts 28 of them in the eleven entries of the sidebar, in four groups:
+and optional detail record. It has 33 page values. `WORKSPACE_NAVIGATION` in the same file
+puts 29 of them in the twelve entries of the sidebar, in four groups:
 
 | Group     | Entry     | Pages, with the segment                                                                                                                                                                                                                |
 | --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -105,7 +105,7 @@ type check refuses a page without one. Page code loads on demand.
   workspaces and opens the Organisation, which opens the workspace that the person used
   last there. The find field finds a workspace in any Organisation, and each result
   names its Organisation.
-- **Entries.** The sidebar shows eleven entries in four groups. The headings "Pantry"
+- **Entries.** The sidebar shows twelve entries in four groups. The headings "Pantry"
   and "Gantry" name the two groups of the shop: the pages of the shop day, then the
   Simulator and the Devices. Today stands above them with no heading. A thin line
   separates Inbox, Agents and Settings, which have no heading. The collapsed rail shows
@@ -168,7 +168,7 @@ type check refuses a page without one. Page code loads on demand.
 ### Page search
 
 The search button in the sidebar head, `⌘K` and `Ctrl+K` open one modal dialog
-(`surfaces/portal/ui/workspace-search.tsx`). It searches the 28 pages of the navigation
+(`surfaces/portal/ui/workspace-search.tsx`). It searches the 29 pages of the navigation
 by label, title, segment, description and entry. Each entry with several pages shows one
 time, as a heading over its pages; the entries with one page (Today, Register, Menus,
 Simulator, Devices and Inbox) share the heading "Pages".
@@ -679,9 +679,10 @@ drawer. It shares the theme tokens.
 - E2E journeys in `workers/platform/tests/e2e/`: `user-preferences.test.ts`,
   `portal-chat-approval-wait.test.ts`, `portal-chat-finalization.test.ts`,
   `portal-order-cancel.test.ts` and `portal-supplier-payout-read.test.ts`.
-- Browser journeys in `scripts/`: `plan21/browser-acceptance.mjs`,
-  `frontend-foundation/portal-journey.js`, `frontend-foundation/portal-ui-journey.js`,
-  `frontend-foundation/portal-pages-journey.js`,
+- Browser journeys in `scripts/` (`pnpm frontend:journeys --portal` runs the first
+  three on the Portal alone): `frontend-foundation/portal-journey.js`,
+  `frontend-foundation/portal-navigation-journey.js`,
+  `frontend-foundation/portal-pages-journey.js`, `frontend-foundation/portal-ui-journey.js`,
   `frontend-foundation/portal-account-setup-journey.mjs`,
   `frontend-foundation/portal-menu-journey.mjs`,
   `frontend-foundation/chat-trace-journey.js`, `frontend-foundation/trace-journey.js`
