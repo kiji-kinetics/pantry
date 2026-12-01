@@ -36,9 +36,11 @@ production runs in on 1 December 2026. "The Kiji account" is the new one.
   classes, 4 containers, 2 D1 databases (3.7 MB together), 3 R2 buckets, 1 KV
   namespace, 4 queues, 1 Secrets Store with 2 roots, 2 Pages projects and the
   zone `purin.io`.
-- The owner named a different sign-in as the source of the move. One bucket,
-  `purin-artifacts`, is known in that account: an unpushed commit names it
-  for the large repository files. Production is not there.
+- The owner first named a different sign-in as the source. That account holds
+  one bucket, `purin-artifacts` (5,314 objects, 2.75 GB), and no database,
+  Worker storage, queue or Pages project. It has no Workers Paid plan. An
+  unpushed commit names the bucket for the large repository files. The default
+  Wrangler sign-in of the owner's Mac is this account.
 - Production data: 2 organisations (one is a test shop), 1 user, 40 global
   rows and 879 regional rows. Durable Objects hold the rest: Cases, Sessions,
   chats, connector state, and all merchant records of the commerce engine.
