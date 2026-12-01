@@ -230,7 +230,7 @@ kind. The action kinds are:
   has no photo its file `<slug>.webp` from the storefront's own files, as one image for
   every variant. A product that has a photo keeps it, so a second run changes nothing.
   The Portal then shows the photo on Products, on Recipes and in Costs & margins.
-- The Worker `purin-shop` serves the application at `shop.purin.io`. It sends `/v1/*`
+- The Worker `purin-shop` serves the application at `shop.kiji.sh`. It sends `/v1/*`
   and `/health` to the engine through a service binding.
 - Punter (`scripts/punter`) is a buyer with no admin credential. `scenario:pickup` buys
   a sesame cookie and a sesame latte with oat milk: subtotal JPY 1,250, tax JPY 125,

@@ -22,10 +22,10 @@
     "run_worker_first": true,
   },
   "services": [{ "binding": "COMMERCE", "service": "pantry-commerce" }],
-  "vars": { "MENU_HOST": "menu.purin.io" },
+  "vars": { "MENU_HOST": "menu.kiji.sh" },
   "routes": [
-    { "pattern": "shop.purin.io", "custom_domain": true },
-    { "pattern": "menu.purin.io", "custom_domain": true },
+    { "pattern": "shop.kiji.sh", "custom_domain": true },
+    { "pattern": "menu.kiji.sh", "custom_domain": true },
   ],
   "workers_dev": false,
   "preview_urls": false,

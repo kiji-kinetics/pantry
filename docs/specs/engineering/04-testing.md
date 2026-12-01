@@ -338,9 +338,9 @@ a tier, and `scripts/ci-scope.mjs` chooses what the tier tests:
 Start a run by hand:
 
 ```bash
-gh workflow run pantry.yml -R purin-labs/pantry --ref dev -f tier=quick -f base=<commit that production runs>
-gh workflow run pantry.yml -R purin-labs/pantry --ref dev -f tier=affected -f base=<commit that production runs>
-gh workflow run pantry.yml -R purin-labs/pantry --ref dev -f tier=full
+gh workflow run pantry.yml -R kiji-kinetics/pantry --ref dev -f tier=quick -f base=<commit that production runs>
+gh workflow run pantry.yml -R kiji-kinetics/pantry --ref dev -f tier=affected -f base=<commit that production runs>
+gh workflow run pantry.yml -R kiji-kinetics/pantry --ref dev -f tier=full
 ```
 
 | Job                    | Steps, in order                                                                                                                                                                                                                                             |

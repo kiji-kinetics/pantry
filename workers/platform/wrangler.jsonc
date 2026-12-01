@@ -4,7 +4,7 @@
   "compatibility_date": "2026-07-07",
   "compatibility_flags": ["nodejs_compat"],
   "minify": true,
-  // Plan 93: the Worker has one address, its custom domain on purin.io.
+  // Plan 93: the Worker has one address, its custom domain on kiji.sh.
   "workers_dev": false,
   "preview_urls": false,
   "dev": {
@@ -292,13 +292,13 @@
       "placement": {
         "region": "aws:ap-northeast-1",
       },
-      "routes": [{ "pattern": "pantry.purin.io", "custom_domain": true }],
+      "routes": [{ "pattern": "pantry.kiji.sh", "custom_domain": true }],
       "triggers": {
         "crons": ["* * * * *", "*/5 * * * *", "*/15 * * * *"],
       },
       "vars": {
-        "PANTRY_PUBLIC_ORIGIN": "https://pantry.purin.io",
-        "PANTRY_OAUTH_CALLBACK_ORIGIN": "https://pantry.purin.io",
+        "PANTRY_PUBLIC_ORIGIN": "https://pantry.kiji.sh",
+        "PANTRY_OAUTH_CALLBACK_ORIGIN": "https://pantry.kiji.sh",
         // Production has one cell, in Asia Pacific. The global database, the
         // regional database, the archive bucket and the Actors are in Tokyo.
         "PANTRY_ORGANISATION_PLACEMENT_PROFILE": "{\"kind\":\"affinity\",\"placementCellId\":\"production-apac\",\"locationHint\":\"apac\",\"databaseBinding\":\"ORGANISATION_DB_APAC\"}",
@@ -310,14 +310,14 @@
         "GDRIVE_OAUTH_CLIENT_ID": "136715459438-i2qutsi27kb4ka9c3qkhvu1v42jvuhdq.apps.googleusercontent.com",
         "GDRIVE_PICKER_APP_ID": "136715459438",
         "GMAIL_OAUTH_CLIENT_ID": "136715459438-i2qutsi27kb4ka9c3qkhvu1v42jvuhdq.apps.googleusercontent.com",
-        "GMAIL_PUBSUB_AUDIENCE": "https://pantry.purin.io/hook/email/google",
+        "GMAIL_PUBSUB_AUDIENCE": "https://pantry.kiji.sh/hook/email/google",
         "GMAIL_PUBSUB_TOPIC": "projects/purin-pantry/topics/pantry-gmail-push",
         "GMAIL_PUBSUB_SERVICE_ACCOUNT": "pantry-gmail-push@purin-pantry.iam.gserviceaccount.com",
-        "COMMERCE_BASE_URL": "https://commerce.pantry.purin.io",
+        "COMMERCE_BASE_URL": "https://commerce.pantry.kiji.sh",
         // The QR order page of a shop with a shop name; purin-shop serves
-        // menu.purin.io. A shop with no name keeps the
-        // shop.purin.io/shops/<merchant> address.
-        "SHOP_ORDER_PAGE_ORIGIN": "https://menu.purin.io/{name}",
+        // menu.kiji.sh. A shop with no name keeps the
+        // shop.kiji.sh/shops/<merchant> address.
+        "SHOP_ORDER_PAGE_ORIGIN": "https://menu.kiji.sh/{name}",
         "WHATSAPP_APP_ID": "3167174123466651",
         "WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID": "1758815688595131",
         "PANTRY_DEPLOYMENT_PROFILE": "production",

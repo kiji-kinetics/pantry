@@ -186,6 +186,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 95     | A plan      | [plan-95-pantry-own-accounts.md](../plan-95-pantry-own-accounts.md)                                                       |        0 |
 | Plan 96     | A plan      | [plan-96-gemini-models.md](../plan-96-gemini-models.md)                                                                   |        0 |
 | Plan 97     | A plan      | [plan-97-kitchen-order-screen.md](../plan-97-kitchen-order-screen.md)                                                     |        9 |
+| Plan 99     | A plan      | [plan-99-kiji-migration.md](../plan-99-kiji-migration.md)                                                                 |        7 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |

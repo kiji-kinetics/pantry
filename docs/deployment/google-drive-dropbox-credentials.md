@@ -20,7 +20,7 @@ use the same HTTPS origin for both values.
 | Environment                     | Public and callback origin                |
 | ------------------------------- | ----------------------------------------- |
 | Staging target                  | `https://staging.console.seams.sh`        |
-| Current production              | `https://pantry.purin.io` |
+| Current production              | `https://pantry.kiji.sh` |
 | Production custom-domain target | `https://console.seams.sh`                |
 
 Use an origin only after its DNS, TLS certificate, Worker route, and Portal are
@@ -31,10 +31,10 @@ For each active origin, the provider URLs are:
 
 | Provider                    | Staging                                                                       | Current production                                                                   |
 | --------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Dropbox OAuth callback      | `https://staging.console.seams.sh/v1/control/providers/dropbox/callback`      | `https://pantry.purin.io/v1/control/providers/dropbox/callback`      |
-| Dropbox webhook             | `https://staging.console.seams.sh/hook/dropbox`                               | `https://pantry.purin.io/hook/dropbox`                               |
-| Google Drive OAuth callback | `https://staging.console.seams.sh/v1/control/providers/google_drive/callback` | `https://pantry.purin.io/v1/control/providers/google_drive/callback` |
-| Google JavaScript origin    | `https://staging.console.seams.sh`                                            | `https://pantry.purin.io`                                            |
+| Dropbox OAuth callback      | `https://staging.console.seams.sh/v1/control/providers/dropbox/callback`      | `https://pantry.kiji.sh/v1/control/providers/dropbox/callback`      |
+| Dropbox webhook             | `https://staging.console.seams.sh/hook/dropbox`                               | `https://pantry.kiji.sh/hook/dropbox`                               |
+| Google Drive OAuth callback | `https://staging.console.seams.sh/v1/control/providers/google_drive/callback` | `https://pantry.kiji.sh/v1/control/providers/google_drive/callback` |
+| Google JavaScript origin    | `https://staging.console.seams.sh`                                            | `https://pantry.kiji.sh`                                            |
 
 See [Provider callback origins](../runbooks/provider-callback-origins.md) before
 adding an environment or changing a hostname.
@@ -210,8 +210,8 @@ application's secret.
    For current production:
 
    ```text
-   https://pantry.purin.io
-   https://pantry.purin.io/*
+   https://pantry.kiji.sh
+   https://pantry.kiji.sh/*
    ```
 
 5. Set **API restrictions** to **Restrict key** and allow the **Google Picker

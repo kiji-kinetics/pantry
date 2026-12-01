@@ -17,7 +17,7 @@ Shopify's protected-customer-data gate can reject app-managed
 **Order creation** JSON webhook in Shopify Admin with this callback:
 
 ```text
-https://pantry.purin.io/hook/shopify/organisation_T0BGQSSG45N
+https://pantry.kiji.sh/hook/shopify/organisation_T0BGQSSG45N
 ```
 
 Use API version `2026-07`. Import the store-specific signing secret with

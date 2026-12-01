@@ -236,7 +236,7 @@ it(
       createdByUserId: userId.value,
       providerAccountId: "drive-owner-sheets",
       accountKind: "resource",
-      displayName: "bakery@purin.io",
+      displayName: "bakery@kiji.sh",
       capabilities: ["file.read"],
       audiencePolicy: { kind: "operator" },
       retentionPolicy: { kind: "organisation_default" },
@@ -262,7 +262,7 @@ it(
         HttpResponse.json({
           user: {
             permissionId: "drive-owner-sheets",
-            emailAddress: "bakery@purin.io",
+            emailAddress: "bakery@kiji.sh",
             displayName: "Bakery Owner",
           },
         }),
@@ -385,7 +385,7 @@ it(
     const linkedOverview = parseCostsOverview(await linkedOverviewRes.json());
     expect(linkedOverview.googleSheet).toMatchObject({
       driveConnected: true,
-      driveAccountEmail: "bakery@purin.io",
+      driveAccountEmail: "bakery@kiji.sh",
       link: {
         spreadsheetId: SPREADSHEET_ID,
         autoPushOnSave: true,

@@ -43,7 +43,7 @@ flowchart LR
     Tools --> Provider
 ```
 
-The production Worker is `pantry`, on its one address `pantry.purin.io`. The
+The production Worker is `pantry`, on its one address `pantry.kiji.sh`. The
 documentation app is a
 separate VitePress site under `apps/docs`.
 

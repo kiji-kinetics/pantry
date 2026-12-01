@@ -1,4 +1,4 @@
-// The photos of the pâtisserie menu of the demo shop at shop.purin.io. Each
+// The photos of the pâtisserie menu of the demo shop at shop.kiji.sh. Each
 // menu item has a photo file with its slug among the storefront's own files.
 // This script gives each product that has no photo its file, so the Portal
 // shows the photo on Products, on Recipes and in Costs & margins. A product

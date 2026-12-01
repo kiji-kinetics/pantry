@@ -472,5 +472,5 @@ Boundaries:
 - Scripts: `scripts/plan40/` (a protocol peer, a browser fixture and a local Worker).
   The Plan 50 draft worker and its browser check were deleted with `scripts/plan-50/`
   on 2026-11-28;
-  [the last tree](https://github.com/purin-labs/pantry/tree/2ea6b4b3/scripts/plan-50)
+  [the last tree](https://github.com/kiji-kinetics/pantry/tree/2ea6b4b3/scripts/plan-50)
   keeps them.

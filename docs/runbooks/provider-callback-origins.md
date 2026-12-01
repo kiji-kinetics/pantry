@@ -38,7 +38,7 @@ Deployed environments normally use the same fixed origin for both values.
 | Environment        | `PANTRY_PUBLIC_ORIGIN`                     | `PANTRY_OAUTH_CALLBACK_ORIGIN`             | `PANTRY_PROVIDER_INGRESS_ORIGIN`                               |
 | ------------------ | ----------------------------------------- | ----------------------------------------- | ------------------------------------------------------------- |
 | Local              | `https://localhost:3003`                  | `https://localhost:3003`                  | `https://square-sandbox-webhook.seams.sh` (Square paths only) |
-| Current production | `https://pantry.purin.io` | `https://pantry.purin.io` | Unset; uses callback origin                                   |
+| Current production | `https://pantry.kiji.sh` | `https://pantry.kiji.sh` | Unset; uses callback origin                                   |
 | Staging target     | `https://staging.console.seams.sh`        | `https://staging.console.seams.sh`        | Unset; uses callback origin                                   |
 | Production target  | `https://console.seams.sh`                | `https://console.seams.sh`                | Unset; uses callback origin                                   |
 

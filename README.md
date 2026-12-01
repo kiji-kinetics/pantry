@@ -52,43 +52,43 @@ with status 200. The Wrangler file of each Worker holds its route.
 
 ### Purin Pantry
 
-| Page                  | Address                                                                                                                                                       | Served by                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Portal (sign-in)      | <https://pantry.purin.io/>                                                                                                                                    | Worker `pantry` (`workers/platform`) |
-| Shop screen player    | <https://pantry.purin.io/tv>                                                                                                                                  | Worker `pantry`                      |
-| Legal pages of Pantry | <https://pantry.purin.io/docs/privacy>, <https://pantry.purin.io/docs/terms>, <https://pantry.purin.io/docs/deletion>, <https://pantry.purin.io/docs/contact> | Worker `pantry`                      |
+| Page                  | Address                                                                                                                                                   | Served by                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Portal (sign-in)      | <https://pantry.kiji.sh/>                                                                                                                                 | Worker `pantry` (`workers/platform`) |
+| Shop screen player    | <https://pantry.kiji.sh/tv>                                                                                                                               | Worker `pantry`                      |
+| Legal pages of Pantry | <https://pantry.kiji.sh/docs/privacy>, <https://pantry.kiji.sh/docs/terms>, <https://pantry.kiji.sh/docs/deletion>, <https://pantry.kiji.sh/docs/contact> | Worker `pantry`                      |
 
 The pages behind the sign-in are not in this list.
 
 ### Front-end pages
 
-| Page                             | Address                                                                                                                   | Served by                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Company site, English            | <https://purin.io/>, <https://purin.io/ecommerce/>, <https://purin.io/company/>, <https://purin.io/branding/>             | Pages project `purin-app`, source in `purin-labs/purin-monorepo`         |
-| Company site, Japanese           | <https://purin.io/ja/>, <https://purin.io/ja/ecommerce/>, <https://purin.io/ja/company/>, <https://purin.io/ja/branding/> | The same project                                                         |
-| Front page concept, English only | <https://purin.io/branding/front-page/>                                                                                   | The same project                                                         |
-| Staging of the company site      | <https://staging.purin.io/>                                                                                               | Pages project `purin-app-staging`                                        |
-| Online shop                      | <https://shop.purin.io/>                                                                                                  | Worker `purin-shop` (`apps/storefront`)                                  |
-| QR order page of a shop          | <https://menu.purin.io/purin/>                                                                                            | Worker `purin-shop`; each shop has its own path, `menu.purin.io/<shop>/` |
+| Page                             | Address                                                                                                               | Served by                                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Company site, English            | <https://kiji.sh/>, <https://kiji.sh/ecommerce/>, <https://kiji.sh/company/>, <https://kiji.sh/branding/>             | Pages project `purin-app`, source in `kiji-kinetics/kiji-monorepo`      |
+| Company site, Japanese           | <https://kiji.sh/ja/>, <https://kiji.sh/ja/ecommerce/>, <https://kiji.sh/ja/company/>, <https://kiji.sh/ja/branding/> | The same project                                                        |
+| Front page concept, English only | <https://kiji.sh/branding/front-page/>                                                                                | The same project                                                        |
+| Staging of the company site      | <https://staging.kiji.sh/>                                                                                            | Pages project `purin-app-staging`                                       |
+| Online shop                      | <https://shop.kiji.sh/>                                                                                               | Worker `purin-shop` (`apps/storefront`)                                 |
+| QR order page of a shop          | <https://menu.kiji.sh/purin/>                                                                                         | Worker `purin-shop`; each shop has its own path, `menu.kiji.sh/<shop>/` |
 
-`https://menu.purin.io/` with no shop name answers 404.
+`https://menu.kiji.sh/` with no shop name answers 404.
 
 ### Documentation
 
-| Page      | Address                                   |
-| --------- | ----------------------------------------- |
-| Docs site | <https://docs.pantry.purin.io/>           |
-| Concepts  | <https://docs.pantry.purin.io/concepts/>  |
-| Guides    | <https://docs.pantry.purin.io/guides/>    |
-| Operate   | <https://docs.pantry.purin.io/operate/>   |
-| Reference | <https://docs.pantry.purin.io/reference/> |
+| Page      | Address                                  |
+| --------- | ---------------------------------------- |
+| Docs site | <https://docs.pantry.kiji.sh/>           |
+| Concepts  | <https://docs.pantry.kiji.sh/concepts/>  |
+| Guides    | <https://docs.pantry.kiji.sh/guides/>    |
+| Operate   | <https://docs.pantry.kiji.sh/operate/>   |
+| Reference | <https://docs.pantry.kiji.sh/reference/> |
 
 The docs site is the VitePress app in `apps/docs` (Worker `pantry-docs`).
 
 ### Service addresses
 
-These are not pages. `commerce.pantry.purin.io` is the API of the commerce
-engine (`services/commerce`, Worker `pantry-commerce`). `slack.pantry.purin.io`
+These are not pages. `commerce.pantry.kiji.sh` is the API of the commerce
+engine (`services/commerce`, Worker `pantry-commerce`). `slack.pantry.kiji.sh`
 receives Slack events (Worker `pantry-slack-ingress`).
 
 ## Architecture
@@ -106,7 +106,7 @@ OAuth callbacks ──────────────┘        │
                                       └── on-demand workspace executor
 ```
 
-The production Worker is `pantry`, on its one address `pantry.purin.io`
+The production Worker is `pantry`, on its one address `pantry.kiji.sh`
 ([Plan 93](docs/history/plan-93-clean-cutover.md)). Plans and evidence keep the older
 names of their time; the glossary in AGENTS.md maps them.
 

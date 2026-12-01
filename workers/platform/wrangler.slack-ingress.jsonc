@@ -12,7 +12,7 @@
   "compatibility_date": "2026-07-07",
   "compatibility_flags": ["nodejs_compat"],
   "minify": true,
-  // Plan 93: the Worker has one address, its custom domain on purin.io.
+  // Plan 93: the Worker has one address, its custom domain on kiji.sh.
   "workers_dev": false,
   "preview_urls": false,
   "observability": {
@@ -21,7 +21,7 @@
   "env": {
     "production": {
       "name": "pantry-slack-ingress",
-      "routes": [{ "pattern": "slack.pantry.purin.io", "custom_domain": true }],
+      "routes": [{ "pattern": "slack.pantry.kiji.sh", "custom_domain": true }],
       // Slack sends its events from the east of North America, so the edge
       // that receives them is far from the route database and from the
       // Connectors, which are in Tokyo. The handler therefore runs near the

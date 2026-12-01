@@ -8,7 +8,10 @@ import {
   squareOnboardingAdapter,
   type SquareApplication,
 } from "@purin-labs/area-integrations/server/provider-adapters/square";
-import { releaseTargetProblems } from "../../../scripts/worker-environment.mjs";
+import {
+  releaseAccountProblems,
+  releaseTargetProblems,
+} from "../../../scripts/worker-environment.mjs";
 
 describe("actual Wrangler configuration loading", function configurationLoading() {
   it("loads the local profile and disposable secrets into a Sandbox application", async function sandboxLoading() {
@@ -101,6 +104,13 @@ describe("actual Wrangler configuration loading", function configurationLoading(
     expect(
       releaseTargetProblems({ ...commerceEngine, workers_dev: true }),
     ).toEqual(["a workers.dev address"]);
+    const account = { account_id: "kiji" };
+    expect(releaseAccountProblems(account, "kiji")).toEqual([]);
+    expect(releaseAccountProblems(account, "purin")).toEqual([
+      "an account other than the production Cloudflare account",
+    ]);
+    expect(releaseAccountProblems({}, "kiji")).toHaveLength(1);
+    expect(releaseAccountProblems(account, null)).toHaveLength(1);
   });
 });
 

@@ -119,7 +119,7 @@ Deploy non-secret binding changes only from a clean, reviewed worktree.
    `pnpm exec wrangler d1 execute DB --local --file=migrations/0001_current_schema.sql`
 1. [x] Install the two application secrets on the deployed `pantry` Worker.
 2. [x] Save
-       `https://pantry.purin.io/hook/whatsapp` as the Meta callback,
+       `https://pantry.kiji.sh/hook/whatsapp` as the Meta callback,
        verify it with `WHATSAPP_VERIFY_TOKEN`, and subscribe `messages`.
 3. [x] Subscribe the Seams app to the test WABA and confirm it through
        `/{waba-id}/subscribed_apps`.

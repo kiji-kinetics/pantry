@@ -138,5 +138,5 @@ size of the images, so the ram does not grow.
 For the brushed lines, the script finds the middle of each line and runs
 `scripts/brand/brush-purin-ram.mjs` with Node 24. That file imports the brush
 of the company site (`apps/seams-site/src/components/h2/ink/brush.ts`) from a
-`purin-monorepo` checkout beside this repository, so the ram and the site use
+`kiji-monorepo` checkout beside this repository, so the ram and the site use
 one brush. Without that checkout, the script writes the solid lines only.

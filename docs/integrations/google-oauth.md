@@ -24,7 +24,7 @@ against the 100-user cap. Sign-in asks only `openid`, `email` and `profile`.
 in `env.production.vars` name it, and the three `*_CLIENT_SECRET` Worker
 secrets hold its one secret. `GDRIVE_PICKER_APP_ID` is the project number,
 and `GDRIVE_PICKER_API_KEY` is the key "Pantry Picker", limited to the
-Picker API and `https://pantry.purin.io/*`.
+Picker API and `https://pantry.kiji.sh/*`.
 
 ## Local development: the same client
 
@@ -45,11 +45,11 @@ In each client's Google Cloud Console page, use **Authorized redirect URIs**.
 Keep the current production callback when maintaining a client that serves
 both local and production flows.
 
-| Client | Local redirect URI                                                  | Current production redirect URI                                      |
-| ------ | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| SSO    | `https://localhost:3003/v1/control/auth/google/callback`            | `https://pantry.purin.io/v1/control/auth/google/callback`            |
-| Gmail  | `https://localhost:3003/v1/control/providers/gmail/callback`        | `https://pantry.purin.io/v1/control/providers/gmail/callback`        |
-| Drive  | `https://localhost:3003/v1/control/providers/google_drive/callback` | `https://pantry.purin.io/v1/control/providers/google_drive/callback` |
+| Client | Local redirect URI                                                  | Current production redirect URI                                     |
+| ------ | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| SSO    | `https://localhost:3003/v1/control/auth/google/callback`            | `https://pantry.kiji.sh/v1/control/auth/google/callback`            |
+| Gmail  | `https://localhost:3003/v1/control/providers/gmail/callback`        | `https://pantry.kiji.sh/v1/control/providers/gmail/callback`        |
+| Drive  | `https://localhost:3003/v1/control/providers/google_drive/callback` | `https://pantry.kiji.sh/v1/control/providers/google_drive/callback` |
 
 SSO derives its callback from `PANTRY_PUBLIC_ORIGIN`. Gmail and Drive derive
 theirs from `PANTRY_OAUTH_CALLBACK_ORIGIN`. Both local origins are
@@ -57,7 +57,7 @@ theirs from `PANTRY_OAUTH_CALLBACK_ORIGIN`. Both local origins are
 
 The SSO web client's local **Authorized JavaScript origin** is
 `https://localhost:3003`; its current production origin is
-`https://pantry.purin.io`. The Drive screenshot also shows
+`https://pantry.kiji.sh`. The Drive screenshot also shows
 both origins. The Gmail screenshot shows only the production JavaScript
 origin, alongside the correct local server-side redirect URI.
 

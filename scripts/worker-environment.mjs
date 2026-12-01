@@ -40,18 +40,28 @@ export const WORKER_NAMES = {
 };
 
 /**
- * The addresses of each public Worker: custom domains on purin.io. A
+ * The addresses of each public Worker: custom domains on kiji.sh. A
  * production Worker has no other route, no workers.dev address and no
- * preview address. The shop serves its site at shop.purin.io and the QR
- * order pages at `menu.purin.io/<shop name>/`.
+ * preview address. The shop serves its site at shop.kiji.sh and the QR
+ * order pages at `menu.kiji.sh/<shop name>/`.
  */
 export const WORKER_DOMAINS = {
-  pantry: ["pantry.purin.io"],
-  "pantry-commerce": ["commerce.pantry.purin.io"],
-  "pantry-slack-ingress": ["slack.pantry.purin.io"],
-  "pantry-docs": ["docs.pantry.purin.io"],
-  "purin-shop": ["shop.purin.io", "menu.purin.io"],
+  pantry: ["pantry.kiji.sh"],
+  "pantry-commerce": ["commerce.pantry.kiji.sh"],
+  "pantry-slack-ingress": ["slack.pantry.kiji.sh"],
+  "pantry-docs": ["docs.pantry.kiji.sh"],
+  "purin-shop": ["shop.kiji.sh", "menu.kiji.sh"],
 };
+
+/**
+ * The one Cloudflare account of the production stack. Two accounts hold a
+ * Pantry stack during Plan 99, and each has Workers with the same names: a
+ * deployment with the sign-in of the other account would replace its Worker.
+ * Every production profile names this account in `account_id`, and Wrangler
+ * then uses no other. Plan 99 step 3 writes the id; until then no deployment
+ * from this tree is possible.
+ */
+export const PRODUCTION_ACCOUNT_ID = null;
 
 const PRODUCTION_WORKER_NAMES = new Set(
   Object.values(WORKER_NAMES).map((names) => names.production),
@@ -75,9 +85,24 @@ export function releaseTargetProblems(config) {
   return problems;
 }
 
+/** Each reason why a production profile may not deploy to its account. */
+export function releaseAccountProblems(
+  config,
+  productionAccountId = PRODUCTION_ACCOUNT_ID,
+) {
+  if (productionAccountId === null)
+    return ["the production Cloudflare account is not set (Plan 99 step 3)"];
+  return config.account_id === productionAccountId
+    ? []
+    : ["an account other than the production Cloudflare account"];
+}
+
 /** Refuses a deployment of a production profile that is not a Pantry Worker. */
 export function requireReleaseTarget(config) {
-  const problems = releaseTargetProblems(config);
+  const problems = [
+    ...releaseTargetProblems(config),
+    ...releaseAccountProblems(config),
+  ];
   if (problems.length > 0)
     throw new Error(
       `${config.name}: the release guard refuses this deployment: ${problems.join("; ")}`,

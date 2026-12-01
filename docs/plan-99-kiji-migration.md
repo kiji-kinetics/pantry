@@ -1,0 +1,189 @@
+# Plan 99 — Move to kiji.sh, kiji-kinetics and the Kiji Cloudflare account
+
+Status: in progress (1 December 2026). Branch `plan-99-kiji-move`, not on dev.
+
+## Goal
+
+1. The public hosts move from `purin.io` to `kiji.sh`.
+2. The Pantry production stack and the company site move to the new Kiji
+   Cloudflare account.
+3. The GitHub organisation `purin-labs` becomes `kiji-kinetics`.
+4. The local folder `~/Dev/purin-labs` becomes `~/Dev/kiji-kinetics`.
+
+The owner also bought `kijikinetics.com`. It is in the same Kiji account.
+
+This repository is public. Account ids, sign-in addresses and secret values
+stay out of this file. "The source account" is the Cloudflare account that
+production runs in on 1 December 2026. "The Kiji account" is the new one.
+
+## Out of scope
+
+- The Purin brand text ("Purin Pantry", "Purin Checkout", the cat mark). The
+  owner asked for hosts, accounts and folders, not for a new brand.
+- The npm scope `@purin-labs/*`: 20,432 lines in 3,907 files. No package of it
+  is public, so no outside name depends on it.
+- Worker, database, bucket and queue names (`pantry-*`, `purin-shop`). The
+  Kiji account is empty, so the same names are free there.
+- Other projects in the source account: their Workers, zones, the database
+  and the bucket of `hadimar`. They do not move.
+
+## Facts (dev `ab8177842`, measured on 1 December 2026)
+
+- `kiji.sh` and `kijikinetics.com` are registered at Cloudflare until
+  1 December 2027 and use the same two name servers. Neither has an address
+  or a mail record yet.
+- The production stack in the source account: 9 Workers, 15 Durable Object
+  classes, 4 containers, 2 D1 databases (3.7 MB together), 3 R2 buckets, 1 KV
+  namespace, 4 queues, 1 Secrets Store with 2 roots, 2 Pages projects and the
+  zone `purin.io`.
+- The owner named a different sign-in as the source of the move. One bucket,
+  `purin-artifacts`, is known in that account: an unpushed commit names it
+  for the large repository files. Production is not there.
+- Production data: 2 organisations (one is a test shop), 1 user, 40 global
+  rows and 879 regional rows. Durable Objects hold the rest: Cases, Sessions,
+  chats, connector state, and all merchant records of the commerce engine.
+- Durable Objects cannot move between Cloudflare accounts. D1, R2 and KV can
+  be copied.
+- `git grep` finds 144 live lines in 54 files that name `purin.io` or the old
+  GitHub address. The company site has 13 lines in 8 files.
+- Each secret that the Worker profiles require has a local copy
+  (`PANTRY_STACK_*` in the git-ignored production file). Secrets in Cloudflare
+  are write-only, so this local copy is the only source.
+- Nine of these names appear twice in that file with different values (Stripe,
+  Airtable and Notion). The later value is the newer one. Step 4 checks each
+  of the nine against the provider before the first deployment.
+- No local copy was compared with the value on a live Worker: that cannot be
+  read.
+
+## Decisions for the owner
+
+| #   | Decision                    | Recommendation and default                                                                                                                                                                                |
+| --- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Which account is the source | The account that production runs in, only its Pantry and company site resources, plus the bucket `purin-artifacts` from the other one                                                                     |
+| D2  | Data                        | Start fresh, as Plan 93 did. A copy of D1 alone would name Durable Objects that do not exist. Cost: 14 Cases, 8 chats and 7 provider connections are lost; the menu comes back from the scripts in step 5 |
+| D3  | `kijikinetics.com`          | Forward it to `https://kiji.sh` with one redirect rule. `kiji.sh` serves everything                                                                                                                       |
+| D4  | Old addresses               | Keep the `purin.io` zone in the source account. One redirect rule sends each path to the same path on `kiji.sh`. No code accepts an old host. Cost: none on the free plan, until `purin.io` expires       |
+| D5  | Deletion of the old stack   | Seven days after the cutover, with a separate yes                                                                                                                                                         |
+
+## Steps
+
+Each step ends with a check. A step does not start before the last one passes.
+
+### 1. GitHub and local folders
+
+- Done by the owner: the organisation is `kiji-kinetics` (the id did not
+  change), and the repository `purin-monorepo` is `kiji-monorepo`. Local
+  folders have the same new names.
+- Done: `git worktree repair` for the seven Pantry worktrees and the one of
+  the company site, and the new `origin` of both clones. The repositories
+  answer at the new address.
+- The temporary link `~/Dev/purin-labs` goes when no session and no process
+  uses the old path.
+- The name `purin-labs` is free on GitHub since the rename. A stranger who
+  takes it and makes a repository `pantry` breaks the redirect of every old
+  link. No workflow and no package reads code from the old address.
+- `say-so` stays in `seams-tech`. Only its folder moved.
+
+### 2. The code change
+
+- `scripts/rename/plan-99-kiji-hosts.mjs` changes the hosts and the GitHub
+  links. It changes living documents and code, and it keeps records. Run it
+  again after each rebase: dev still moves until the cutover.
+- `PRODUCTION_ACCOUNT_ID` in `scripts/worker-environment.mjs` is a release
+  guard. Two accounts have Workers with the same names during the move, so a
+  wrong sign-in could replace a live Worker. The value is `null` until step 3,
+  and each production deployment from this tree refuses.
+- The branch does not land on dev before step 6. A release of dev must reach
+  the old stack until then.
+- The company site: branch `kiji-move` in `kiji-monorepo`.
+
+### 3. The Kiji account
+
+The owner does these, because they need the owner's sign-in or payment:
+
+1. Subscribe to Workers Paid (5 US dollars each month; containers and Durable
+   Objects need it) and enable R2.
+2. Make one account API token for the Kiji account with these permissions.
+   Account: Workers Scripts, Workers Containers, D1, R2, KV, Queues, Secrets
+   Store and Pages (edit), Workers AI and Account Settings (read). Zones
+   `kiji.sh` and `kijikinetics.com`: DNS, Workers Routes, Single Redirect and
+   Email Routing (edit), Zone (read).
+3. Put `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the git-ignored
+   file `.env.local.kiji` of the Pantry clone. Do not paste them in chat, and
+   do not run `wrangler login`: it can replace the sign-in of production.
+
+Then, from this branch:
+
+1. Make the two D1 databases with no location hint (Plan 93 measured that
+   this gives Tokyo), the three buckets, the KV namespace, the four queues and
+   the two Secrets Store roots. Load the two baselines. Reuse the local roots,
+   so that the one copy of each secret stays valid.
+2. Write the new ids in the Wrangler files, `account_id` in each production
+   profile, and `PRODUCTION_ACCOUNT_ID`.
+3. Copy the objects of `pantry-repo-binaries-apac` by SHA-256, and check the
+   count and each hash. CI needs a read-only R2 token for the new bucket
+   (`R2_ENDPOINT`, `R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY`).
+
+Check: the D1 schema check passes, and the guard accepts each Worker.
+
+### 4. Deploy the new stack beside the old one
+
+Deploy in the order of the production runbook, the first time with
+`--secrets-file`. Hosts: `pantry.kiji.sh`, `commerce.pantry.kiji.sh`,
+`slack.pantry.kiji.sh`, `docs.pantry.kiji.sh`, `shop.kiji.sh` and
+`menu.kiji.sh`. Make the Pages projects of the company site, the domains
+`kiji.sh` and `staging.kiji.sh`, and the site secrets
+(`COMPANY_CLOUDFLARE_*`, `CF_PAGES_PROJECT_VITE`).
+
+Mail: add Email Routing for `info@kiji.sh` before the site is live, because
+the contact form shows that address.
+
+Check: each host answers, and one idle hour writes close to nothing (see
+"Cost of each tenant" in AGENTS.md).
+
+### 5. Providers and first records
+
+Add the new address beside the old one where a provider accepts two. Change
+the one-value fields on the cutover day only.
+
+| Provider         | Add before                                                         | Change on the day               |
+| ---------------- | ------------------------------------------------------------------ | ------------------------------- |
+| Slack            | Redirect URLs                                                      | Event and interaction addresses |
+| Google           | Sign-in, Gmail and Drive callbacks, origins, `kiji.sh` as a domain | The Gmail push endpoint         |
+| Square           | The Point of Sale callback                                         | The one OAuth redirect URL      |
+| Stripe           | Connect redirect and two webhooks                                  | Nothing                         |
+| Shopify          | Redirect URL                                                       | The application address         |
+| Notion, Airtable | Callbacks                                                          | Nothing                         |
+| Dropbox          | Callback                                                           | The webhook                     |
+| Meta (WhatsApp)  | Waits for the business verification                                | The webhook                     |
+| Voice            | A DNS token for `kiji.sh` in `VOICE_DNS_*`                         | Each shop Mac enrolls again     |
+
+Records: make the organisation, the test shop, the Seams-funded AI budget and
+the shop menu (`configure-patisserie-menu.ts`, `attach-patisserie-photos.ts`,
+`set-shop-name.ts`), and connect each provider again.
+
+### 6. Cutover
+
+1. Freeze dev, rebase the branch, run the codemod and the checks, and deploy.
+2. Change the one-value fields of step 5. Make the redirect rules of D3 and D4.
+3. Land the branch on dev and the site branch on `main`.
+4. Live checks: sign-in, one Portal chat turn, one Slack reply, one shop page,
+   one QR order page, and one email in and out.
+
+### 7. Delete the old stack
+
+Seven days later, with the owner's yes for the exact list. The `purin.io` zone
+and registration stay.
+
+## Rollback
+
+Until step 6, production does not change: stop and delete the new stack.
+After step 6 and before step 7, set the one-value provider fields back, remove
+the redirect rules and deploy the old commit to the source account. Records
+that people made on the new stack do not go back.
+
+## Cost
+
+Workers Paid is 5 US dollars each month for the Kiji account. Both stacks run
+together for about a week. The idle budget of one Organisation applies to
+each: close to nothing.

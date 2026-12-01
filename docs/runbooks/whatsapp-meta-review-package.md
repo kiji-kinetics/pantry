@@ -25,10 +25,10 @@ Complete these provider-owned gates in order:
 
 Verify each deployed page from a signed-out browser before submission:
 
-- Privacy policy: <https://pantry.purin.io/docs/privacy>
-- Terms of service: <https://pantry.purin.io/docs/terms>
-- User-data deletion: <https://pantry.purin.io/docs/deletion>
-- Support contact: <https://pantry.purin.io/docs/contact>
+- Privacy policy: <https://pantry.kiji.sh/docs/privacy>
+- Terms of service: <https://pantry.kiji.sh/docs/terms>
+- User-data deletion: <https://pantry.kiji.sh/docs/deletion>
+- Support contact: <https://pantry.kiji.sh/docs/contact>
 
 The current support address is shown on those pages. Replace personal or
 pre-incorporation details with the final company contact before review.

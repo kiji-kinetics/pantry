@@ -181,7 +181,7 @@ function facts(): unknown {
         availability: item.soldOut ? "unavailable" : "available",
         image: previewPhoto(item),
       })),
-      orderUrl: "https://kissa-purin.order.purin.io/",
+      orderUrl: "https://kissa-purin.order.kiji.sh/",
     },
   };
 }
@@ -200,11 +200,11 @@ function menuPublication(): unknown {
     ],
     published: { revision: 5, entries: 8 },
     hours: null,
-    shopUrl: "https://kissa-purin.order.purin.io/",
+    shopUrl: "https://kissa-purin.order.kiji.sh/",
     shopName: {
       name: "kissa-purin",
       prefix: "https://",
-      suffix: ".order.purin.io",
+      suffix: ".order.kiji.sh",
     },
   };
 }

@@ -93,7 +93,7 @@ export const CAFE_MENU: PreviewMenu = {
     cafeItem("financier", "Brown butter financier", 380, "pastries", "Almond cake with a crisp edge.", "financier_hazelnut"),
     { ...cafeItem("canele", "Matcha financier", 400, "pastries", "", "financier_matcha"), soldOut: true },
   ],
-  photoBase: "https://shop.purin.io/products/patisserie/",
+  photoBase: "https://shop.kiji.sh/products/patisserie/",
 };
 
 function cafeItem(

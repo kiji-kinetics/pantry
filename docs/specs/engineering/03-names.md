@@ -125,17 +125,17 @@ This spec owns no D1 or Actor table, route, event, capability or agent tool.
 
 `WORKER_NAMES` and `WORKER_DOMAINS` in `scripts/worker-environment.mjs` are the one list.
 
-| Service           | Production Worker          | Address                    | Wrangler file                                       |
-| ----------------- | -------------------------- | -------------------------- | --------------------------------------------------- |
-| Platform          | `pantry`                   | `pantry.purin.io`          | `workers/platform/wrangler.jsonc`                   |
-| Commerce engine   | `pantry-commerce`          | `commerce.pantry.purin.io` | `services/commerce/wrangler.jsonc`                  |
-| Slack ingress     | `pantry-slack-ingress`     | `slack.pantry.purin.io`    | `workers/platform/wrangler.slack-ingress.jsonc`     |
-| Docs              | `pantry-docs`              | `docs.pantry.purin.io`     | `apps/docs/wrangler.jsonc`                          |
-| Shop              | `purin-shop`               | `shop.purin.io`            | `apps/storefront/wrangler.jsonc`                    |
-| Code Mode sandbox | `pantry-code-sandbox`      | None                       | `workers/platform/wrangler.code-mode-sandbox.jsonc` |
-| Model exit        | `pantry-model-exit`        | None                       | `workers/platform/wrangler.model-exit.jsonc`        |
-| ChatGPT exit      | `pantry-chatgpt-exit`      | None                       | `workers/platform/wrangler.chatgpt-exit.jsonc`      |
-| 1Password store   | `pantry-vault-onepassword` | None                       | `workers/platform/wrangler.vault-onepassword.jsonc` |
+| Service           | Production Worker          | Address                   | Wrangler file                                       |
+| ----------------- | -------------------------- | ------------------------- | --------------------------------------------------- |
+| Platform          | `pantry`                   | `pantry.kiji.sh`          | `workers/platform/wrangler.jsonc`                   |
+| Commerce engine   | `pantry-commerce`          | `commerce.pantry.kiji.sh` | `services/commerce/wrangler.jsonc`                  |
+| Slack ingress     | `pantry-slack-ingress`     | `slack.pantry.kiji.sh`    | `workers/platform/wrangler.slack-ingress.jsonc`     |
+| Docs              | `pantry-docs`              | `docs.pantry.kiji.sh`     | `apps/docs/wrangler.jsonc`                          |
+| Shop              | `purin-shop`               | `shop.kiji.sh`            | `apps/storefront/wrangler.jsonc`                    |
+| Code Mode sandbox | `pantry-code-sandbox`      | None                      | `workers/platform/wrangler.code-mode-sandbox.jsonc` |
+| Model exit        | `pantry-model-exit`        | None                      | `workers/platform/wrangler.model-exit.jsonc`        |
+| ChatGPT exit      | `pantry-chatgpt-exit`      | None                      | `workers/platform/wrangler.chatgpt-exit.jsonc`      |
+| 1Password store   | `pantry-vault-onepassword` | None                      | `workers/platform/wrangler.vault-onepassword.jsonc` |
 
 The local profiles of the sandbox, the two exit Workers and the 1Password store add the
 suffix `-local`. The Platform and the commerce engine have the same name in both profiles.
@@ -210,12 +210,12 @@ URL and redirect URLs. `pantry-dev-manifest.json` holds the Slack request URLs, 
 `scripts/slack/create-dev-app.mjs` builds the Slack redirect URLs and sends them. For the
 other values at a provider, Plan 91 is the only record, except where Open work differs.
 
-| Provider         | Addresses on `pantry.purin.io`, unless a host is given                                                                                                            |
+| Provider         | Addresses on `pantry.kiji.sh`, unless a host is given                                                                                                             |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Slack            | `/slack/install`, `/v1/control/providers/slack/callback`; on `slack.pantry.purin.io`: `/slack/events`, `/slack/interactions`                                      |
+| Slack            | `/slack/install`, `/v1/control/providers/slack/callback`; on `slack.pantry.kiji.sh`: `/slack/events`, `/slack/interactions`                                       |
 | Google           | `/v1/control/auth/google/callback`, `/v1/control/providers/gmail/callback`, `/v1/control/providers/google_drive/callback`, the push endpoint `/hook/email/google` |
 | Square           | `/v1/control/providers/square/callback`, the Point of Sale callback `/portal/square-pos-return`                                                                   |
-| Stripe           | `/v1/control/providers/stripe/callback`, `/hook/stripe/connect`, `/hook/stripe/<organisation id>`; on `commerce.pantry.purin.io`: `/v1/providers/stripe/webhooks` |
+| Stripe           | `/v1/control/providers/stripe/callback`, `/hook/stripe/connect`, `/hook/stripe/<organisation id>`; on `commerce.pantry.kiji.sh`: `/v1/providers/stripe/webhooks`  |
 | Shopify          | `/portal`, `/v1/control/providers/shopify/callback`, `/hook/shopify/<organisation id>`                                                                            |
 | Discord          | `/hook/discord/<organisation id>`                                                                                                                                 |
 | WhatsApp (Meta)  | `/v1/control/providers/whatsapp/callback`, `/hook/whatsapp`                                                                                                       |
@@ -225,9 +225,9 @@ other values at a provider, Plan 91 is the only record, except where Open work d
 The commerce engine posts its events to `/hook/commerce/<organisation id>`. The Platform
 sets this address in its webhook subscription, so no provider console holds it.
 
-Where a console has the fields, Plan 91 sets the home page `https://purin.io`, the
-privacy page `https://pantry.purin.io/docs/privacy` and the terms page
-`https://pantry.purin.io/docs/terms`. The Portal serves these two pages.
+Where a console has the fields, Plan 91 sets the home page `https://kiji.sh`, the
+privacy page `https://pantry.kiji.sh/docs/privacy` and the terms page
+`https://pantry.kiji.sh/docs/terms`. The Portal serves these two pages.
 
 ## Rules and limits
 
@@ -239,7 +239,9 @@ privacy page `https://pantry.purin.io/docs/privacy` and the terms page
   `WORKER_NAMES`, so it also refuses a local name such as `pantry-model-exit-local`. It
   refuses a `workers_dev` or `preview_urls` value other than `false`, also a missing
   key. It refuses a route other than the custom domains in `WORKER_DOMAINS` (the shop
-  has two: `shop.purin.io` and `menu.purin.io`). It does not check a D1 or KV id.
+  has two: `shop.kiji.sh` and `menu.kiji.sh`). It
+  refuses a profile whose `account_id` is not `PRODUCTION_ACCOUNT_ID`. It does not check a
+  D1 or KV id.
 - **No new resources.** `run-worker.mjs` and `side-worker.mjs` deploy with
   `--experimental-provision=false`, so Wrangler cannot create a missing D1, KV or R2
   resource. `run-worker.mjs` also refuses resource creation options and target overrides.
@@ -310,9 +312,9 @@ above says. An open Portal tab of the release before must reload.
 **The commerce engine in Portal text:** `areas/organisation/ui/pages/automation.tsx` and
 `areas/commerce/ui/features/commerce/production-plan.tsx` show these words to people.
 
-**Domains:** The QR order pages are at `menu.purin.io/<shop name>/`, a custom domain
+**Domains:** The QR order pages are at `menu.kiji.sh/<shop name>/`, a custom domain
 of `purin-shop`. The local `PANTRY_PROVIDER_INGRESS_ORIGIN` is still the
-Square sandbox tunnel `square-sandbox-webhook.seams.sh`. The shop site is `shop.purin.io`.
+Square sandbox tunnel `square-sandbox-webhook.seams.sh`. The shop site is `shop.kiji.sh`.
 
 ## Sources
 

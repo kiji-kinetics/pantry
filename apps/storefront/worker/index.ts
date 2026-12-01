@@ -1,5 +1,5 @@
 /**
- * The standalone shop site, such as shop.purin.io, and the QR order pages at
+ * The standalone shop site, such as shop.kiji.sh, and the QR order pages at
  * `<MENU_HOST>/<shop name>/` (Plan 40B phase 2). The Worker passes
  * `/v1/*` and `/health` to the Commerce Worker through a service binding,
  * so the page calls Commerce on its own origin, like any operator's site.
@@ -17,7 +17,7 @@ type ServiceBinding = Readonly<{
 type Env = Readonly<{
   COMMERCE: ServiceBinding;
   ASSETS: ServiceBinding;
-  /** The order page host, `menu.purin.io` in production. */
+  /** The order page host, `menu.kiji.sh` in production. */
   MENU_HOST?: string;
 }>;
 

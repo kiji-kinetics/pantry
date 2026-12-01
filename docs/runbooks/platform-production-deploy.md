@@ -51,13 +51,13 @@ the tier ([ENG-04](../specs/engineering/04-testing.md) gives what each tier test
 2. Start the run on the release commit:
 
    ```bash
-   gh workflow run pantry.yml -R purin-labs/pantry --ref dev -f tier=quick -f base=<commit that production runs>
+   gh workflow run pantry.yml -R kiji-kinetics/pantry --ref dev -f tier=quick -f base=<commit that production runs>
    ```
 
 3. Wait for the run, then read it:
 
    ```bash
-   gh run view <id> -R purin-labs/pantry --json displayTitle,conclusion,headSha
+   gh run view <id> -R kiji-kinetics/pantry --json displayTitle,conclusion,headSha
    ```
 
    The run passed when `conclusion` is `success`, `headSha` is the release commit, and

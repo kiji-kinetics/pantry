@@ -327,10 +327,10 @@ the order page read the new price live, with no new release.
 
 ### The QR order page
 
-The shop Worker `purin-shop` (`apps/storefront`) serves the demo shop at `shop.purin.io`
+The shop Worker `purin-shop` (`apps/storefront`) serves the demo shop at `shop.kiji.sh`
 and the page `/shops/<merchantId>`. It shows the shop's published menu in its own
 sections, with each listing's title, description and first image. On the order page
-host `MENU_HOST` (`menu.purin.io`, a custom domain of the shop Worker), the page of a
+host `MENU_HOST` (`menu.kiji.sh`, a custom domain of the shop Worker), the page of a
 shop is `/<shop name>/`. The Worker answers 404 for an unknown name, and it moves an
 earlier name, a name in capitals or another path under the name to `/<current name>/`
 with 301. Every shop shares this one origin, so the Worker passes on only the buyer
@@ -512,7 +512,7 @@ comments and the releases, and no person asked for that.
 ## Open work
 
 - `purin-shop` serves `menu.purin.io` since 2026-11-25. The Platform sets
-  `SHOP_ORDER_PAGE_ORIGIN` (`https://menu.purin.io/{name}`) from its next release; until
+  `SHOP_ORDER_PAGE_ORIGIN` (`https://menu.kiji.sh/{name}`) from its next release; until
   then the Menus page shows no shop name form. The owner chose this path form over
   `<shop name>.menu.purin.io` on 2026-11-24: one custom domain needs no wildcard
   certificate (Advanced Certificate Manager).

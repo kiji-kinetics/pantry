@@ -19,14 +19,14 @@ an order. The contract is [the spec](spec.md), section 3.
    the Commerce Worker:
 
    ```text
-   https://commerce.pantry.purin.io/v1/admin/merchants/<merchantId>/mcp
+   https://commerce.pantry.kiji.sh/v1/admin/merchants/<merchantId>/mcp
    ```
 
    For Claude Code:
 
    ```bash
    claude mcp add --transport http commerce \
-     https://commerce.pantry.purin.io/v1/admin/merchants/<merchantId>/mcp \
+     https://commerce.pantry.kiji.sh/v1/admin/merchants/<merchantId>/mcp \
      --header "Authorization: Bearer <your key>"
    ```
 

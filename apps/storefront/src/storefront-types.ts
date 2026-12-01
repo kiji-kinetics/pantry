@@ -216,7 +216,7 @@ export type CafeConfiguration = Readonly<{
   showcase: boolean;
   /**
    * The Nuki Café demo has its own menu art; the pâtisserie site at
-   * shop.purin.io has its own menu and look; any other shop shows its
+   * shop.kiji.sh has its own menu and look; any other shop shows its
    * published menu as it is.
    */
   presentation: "nuki" | "patisserie" | "menu";

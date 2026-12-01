@@ -14,7 +14,7 @@ no agent tool.
 
 ### The repository
 
-- The repository is `purin-labs/pantry`. Its history starts with one import commit.
+- The repository is `kiji-kinetics/pantry`. Its history starts with one import commit.
 - The archive `seams-tech/pantry-history` holds the older history, the closed plans and
   most evidence. An old commit hash in a plan or in the evidence resolves there.
 - `scripts/plan-92-port.sh` moves open work from an old checkout as one patch. It needs
