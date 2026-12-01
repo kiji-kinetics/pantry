@@ -37,6 +37,7 @@ import {
 } from "@purin-labs/kitchen-control-api";
 
 export const COSTS_GOOGLE_SHEET_TABS = [
+  "Income_Statement",
   "Assumptions",
   "Menu",
   "Weekly",
@@ -64,6 +65,7 @@ export type CostsGoogleSheetWorkbook = Readonly<{
   tabs: readonly CostsGoogleSheetTabData[];
   counts: Readonly<{
     products: number;
+    categories: number;
     supplies: number;
     bomLines: number;
   }>;
@@ -182,6 +184,16 @@ export function buildCostsGoogleSheetWorkbook(
 
   const products = calc.products;
   const supplies = calc.supplies;
+
+  const formatCategory = (raw: string): string => {
+    const clean = raw.trim();
+    if (clean.length === 0) return "Other";
+    return clean.charAt(0).toUpperCase() + clean.slice(1);
+  };
+  const categories = [
+    ...new Set(products.map((prod) => formatCategory(prod.productType))),
+  ].sort((a, b) => a.localeCompare(b));
+  const cCount = categories.length;
 
   const bomEntries: Array<
     Readonly<{
@@ -383,16 +395,16 @@ export function buildCostsGoogleSheetWorkbook(
       round4(forecastPlan.extraShiftThresholdPct / 100),
       "Adds extra shift when demand >= threshold",
       "",
-      "12w Total Gross Revenue",
-      "=Forecast_12w!N7",
+      "12w Total Net Revenue",
+      "=Forecast_12w!N9",
     ],
     [
       "Extra Shift Weekly Labor",
       toMajor(forecastPlan.extraShiftWeeklyMinor, digits),
       "Added weekly payroll in peak weeks",
       "",
-      "12w Total Operating Profit",
-      "=Forecast_12w!N16",
+      "12w Total Operating Income",
+      "=Forecast_12w!N21",
     ],
     [
       "W1 Equipment Capex",
@@ -400,7 +412,7 @@ export function buildCostsGoogleSheetWorkbook(
       "One-time W1 equipment outflow",
       "",
       "12w Lowest Bank Cash",
-      "=MIN(Forecast_12w!B26:M26)",
+      "=MIN(Forecast_12w!B32:M32)",
     ],
     [
       "Open Supplier Payables",
@@ -408,15 +420,360 @@ export function buildCostsGoogleSheetWorkbook(
       "Existing unpaid supplier bills",
       "",
       "12w Ending Bank Cash",
-      "=Forecast_12w!M26",
+      "=Forecast_12w!M32",
     ],
   ];
 
-  // 2. Menu Margins
+  // 1. Income Statement & Breakdowns (Executive Financial Statement)
+  const catStart = 34;
+  const catEnd = Math.max(catStart, catStart + cCount - 1);
+  const catTot = catStart + cCount;
+
+  const incomeStatementRows: SheetCellValue[][] = [
+    [
+      textCell(
+        `${input.title ?? "Purin Pantry — Financial Projections"} · Income Statement`,
+      ),
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
+    [
+      "Traditional P&L, category gross-margin breakdown, cost structure, and 12-week cash bridge. All values flow live from Assumptions, Menu, Weekly, Supplies, and Forecast_12w.",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
+    ["", "", "", "", "", "", ""],
+    [
+      "INCOME STATEMENT (P&L)",
+      "Daily",
+      "Weekly (7d)",
+      "Monthly (26d)",
+      "12-Week Forecast",
+      "Annualized (12 mo)",
+      "% of Net Rev",
+    ],
+    ["REVENUE", "", "", "", "", "", ""],
+    [
+      "  Gross Sales (Tax-Inclusive)",
+      `=Menu!R${mTot}`,
+      `=Weekly!M${wTot}`,
+      "=B6*Assumptions!$B$8",
+      "=Forecast_12w!N7",
+      "=D6*12",
+      "=IFERROR(B6/$B$8,0)",
+    ],
+    [
+      "  Less: Consumption Tax Collected",
+      `=Menu!AB${mTot}`,
+      "=B7*7",
+      "=B7*Assumptions!$B$8",
+      "=Forecast_12w!N8",
+      "=D7*12",
+      "=IFERROR(B7/$B$8,0)",
+    ],
+    [
+      "Net Revenue (Ex-Tax)",
+      "=B6-B7",
+      "=C6-C7",
+      "=D6-D7",
+      "=E6-E7",
+      "=F6-F7",
+      "=IFERROR(B8/$B$8,0)",
+    ],
+    ["COST OF GOODS SOLD (COGS)", "", "", "", "", "", ""],
+    [
+      "  Direct Ingredients (Sold Units)",
+      `=Menu!Y${mTot}`,
+      "=B10*7",
+      "=B10*Assumptions!$B$8",
+      "=Forecast_12w!N10",
+      "=D10*12",
+      "=IFERROR(B10/$B$8,0)",
+    ],
+    [
+      "  Direct Packaging (Sold Units)",
+      `=Menu!Z${mTot}`,
+      "=B11*7",
+      "=B11*Assumptions!$B$8",
+      "=Forecast_12w!N11",
+      "=D11*12",
+      "=IFERROR(B11/$B$8,0)",
+    ],
+    [
+      "  Spoilage & Whole-Batch Surplus",
+      `=Menu!AA${mTot}`,
+      "=B12*7",
+      "=B12*Assumptions!$B$8",
+      "=Forecast_12w!N12",
+      "=D12*12",
+      "=IFERROR(B12/$B$8,0)",
+    ],
+    [
+      "Total Cost of Goods Sold (COGS)",
+      "=SUM(B10:B12)",
+      "=SUM(C10:C12)",
+      "=SUM(D10:D12)",
+      "=SUM(E10:E12)",
+      "=SUM(F10:F12)",
+      "=IFERROR(B13/$B$8,0)",
+    ],
+    [
+      "Gross Profit",
+      "=B8-B13",
+      "=C8-C13",
+      "=D8-D13",
+      "=E8-E13",
+      "=F8-F13",
+      "=IFERROR(B14/$B$8,0)",
+    ],
+    [
+      "  Gross Margin %",
+      "=IFERROR(B14/B8,0)",
+      "=IFERROR(C14/C8,0)",
+      "=IFERROR(D14/D8,0)",
+      "=IFERROR(E14/E8,0)",
+      "=IFERROR(F14/F8,0)",
+      "",
+    ],
+    ["OPERATING EXPENSES (OPEX)", "", "", "", "", "", ""],
+    [
+      "  Payment & Channel Fees (POS / Card)",
+      `=Menu!AC${mTot}`,
+      "=B17*7",
+      "=B17*Assumptions!$B$8",
+      "=Forecast_12w!N16",
+      "=D17*12",
+      "=IFERROR(B17/$B$8,0)",
+    ],
+    [
+      "  Store & Kitchen Payroll (Base Labor)",
+      "=Assumptions!$B$6",
+      "=B18*7",
+      "=B18*Assumptions!$B$8",
+      "=Forecast_12w!N17",
+      "=D18*12",
+      "=IFERROR(B18/$B$8,0)",
+    ],
+    [
+      "  Peak Extra-Shift Payroll",
+      0,
+      0,
+      0,
+      "=Forecast_12w!N18",
+      "=E19*(52/12)",
+      "=IFERROR(E19/$E$8,0)",
+    ],
+    [
+      "  Store Rent & Occupancy",
+      "=Assumptions!$B$7",
+      "=B20*7",
+      "=B20*Assumptions!$B$8",
+      "=Forecast_12w!N19",
+      "=D20*12",
+      "=IFERROR(B20/$B$8,0)",
+    ],
+    [
+      "Total Operating Expenses (OpEx)",
+      "=SUM(B17:B20)",
+      "=SUM(C17:C20)",
+      "=SUM(D17:D20)",
+      "=SUM(E17:E20)",
+      "=SUM(F17:F20)",
+      "=IFERROR(B21/$B$8,0)",
+    ],
+    [
+      "Operating Income (EBIT / EBITDA)",
+      "=B14-B21",
+      "=C14-C21",
+      "=D14-D21",
+      "=E14-E21",
+      "=F14-F21",
+      "=IFERROR(B22/$B$8,0)",
+    ],
+    [
+      "  Operating Margin %",
+      "=IFERROR(B22/B8,0)",
+      "=IFERROR(C22/C8,0)",
+      "=IFERROR(D22/D8,0)",
+      "=IFERROR(E22/E8,0)",
+      "=IFERROR(F22/F8,0)",
+      "",
+    ],
+    ["", "", "", "", "", "", ""],
+    ["UNIT ECONOMICS & BREAK-EVEN (MEMO)", "", "", "", "", "", ""],
+    [
+      "  Planned Units Sold",
+      `=Menu!E${mTot}`,
+      `=Weekly!J${wTot}`,
+      "=B26*Assumptions!$B$8",
+      "=Forecast_12w!N6",
+      "=D26*12",
+      "",
+    ],
+    [
+      "  Average Net Selling Price / Unit",
+      "=IFERROR(B8/B26,0)",
+      "=IFERROR(C8/C26,0)",
+      "=IFERROR(D8/D26,0)",
+      "=IFERROR(E8/E26,0)",
+      "=IFERROR(F8/F26,0)",
+      "",
+    ],
+    [
+      "  Average Total COGS / Unit",
+      "=IFERROR(B13/B26,0)",
+      "=IFERROR(C13/C26,0)",
+      "=IFERROR(D13/D26,0)",
+      "=IFERROR(E13/E26,0)",
+      "=IFERROR(F13/F26,0)",
+      "",
+    ],
+    [
+      "  Contribution / Unit (After Card Fee)",
+      "=IFERROR((B14-B17)/B26,0)",
+      "=IFERROR((C14-C17)/C26,0)",
+      "=IFERROR((D14-D17)/D26,0)",
+      "=IFERROR((E14-E17)/E26,0)",
+      "=IFERROR((F14-F17)/F26,0)",
+      "",
+    ],
+    [
+      "  Break-Even Volume (Units)",
+      '=IF(B18+B20=0,0,IF(B29>0,CEILING((B18+B20)/B29,1),"N/A"))',
+      '=IF(ISNUMBER(B30),B30*7,"N/A")',
+      '=IF(ISNUMBER(B30),B30*Assumptions!$B$8,"N/A")',
+      '=IF(ISNUMBER(B30),B30*84,"N/A")',
+      '=IF(ISNUMBER(B30),D30*12,"N/A")',
+      "",
+    ],
+    [
+      "  Bulk Tier Savings (Included in COGS)",
+      "=IFERROR(C31/7,0)",
+      sCount > 0 ? `=Supplies!S${sTot}` : 0,
+      "=B31*Assumptions!$B$8",
+      "=C31*12",
+      "=D31*12",
+      "=IFERROR(B31/$B$8,0)",
+    ],
+    ["", "", "", "", "", "", ""],
+    // Row 33: Breakdown by Product Category
+    [
+      "GROSS PROFIT BY CATEGORY (DAILY)",
+      "SKUs",
+      "Units / Day",
+      "Net Revenue",
+      "Total COGS",
+      "Gross Profit",
+      "Gross Margin %",
+    ],
+  ];
+
+  for (let i = 0; i < cCount; i += 1) {
+    const cat = categories[i]!;
+    const r = catStart + i;
+    incomeStatementRows.push([
+      textCell(cat),
+      pCount > 0 ? `=COUNTIF(Menu!$T$${mStart}:$T$${mEnd},A${r})` : 0,
+      pCount > 0
+        ? `=SUMIFS(Menu!$E$${mStart}:$E$${mEnd},Menu!$T$${mStart}:$T$${mEnd},A${r})`
+        : 0,
+      pCount > 0
+        ? `=SUMIFS(Menu!$R$${mStart}:$R$${mEnd},Menu!$T$${mStart}:$T$${mEnd},A${r})-SUMIFS(Menu!$AB$${mStart}:$AB$${mEnd},Menu!$T$${mStart}:$T$${mEnd},A${r})`
+        : 0,
+      pCount > 0
+        ? `=SUMIFS(Menu!$Y$${mStart}:$Y$${mEnd},Menu!$T$${mStart}:$T$${mEnd},A${r})+SUMIFS(Menu!$Z$${mStart}:$Z$${mEnd},Menu!$T$${mStart}:$T$${mEnd},A${r})+SUMIFS(Menu!$AA$${mStart}:$AA$${mEnd},Menu!$T$${mStart}:$T$${mEnd},A${r})`
+        : 0,
+      `=D${r}-E${r}`,
+      `=IFERROR(F${r}/D${r},0)`,
+    ]);
+  }
+  incomeStatementRows.push([
+    "Total All Categories",
+    cCount > 0 ? `=SUM(B${catStart}:B${catEnd})` : 0,
+    cCount > 0 ? `=SUM(C${catStart}:C${catEnd})` : 0,
+    cCount > 0 ? `=SUM(D${catStart}:D${catEnd})` : 0,
+    cCount > 0 ? `=SUM(E${catStart}:E${catEnd})` : 0,
+    cCount > 0 ? `=SUM(F${catStart}:F${catEnd})` : 0,
+    `=IFERROR(F${catTot}/D${catTot},0)`,
+  ]);
+
+  // Blank + 12-Week Cash Flow Summary Bridge right below categories
+  const cfStart = catTot + 2;
+  incomeStatementRows.push(["", "", "", "", "", "", ""]);
+  incomeStatementRows.push([
+    "12-WEEK CASH FLOW SUMMARY BRIDGE",
+    "12w Total",
+    "Notes",
+    "",
+    "SUPPLY SPEND (7D)",
+    "Weekly Spend",
+    "% of Spend",
+  ]);
+  incomeStatementRows.push([
+    "  Opening Bank Cash",
+    "=Assumptions!$B$16",
+    "Starting cash before W1",
+    "",
+    "  Ingredients",
+    sCount > 0
+      ? `=SUMIFS(Supplies!$R$${sStart}:$R$${sEnd},Supplies!$D$${sStart}:$D$${sEnd},"ingredient")`
+      : 0,
+    `=IFERROR(F${cfStart + 1}/$F$${cfStart + 4},0)`,
+  ]);
+  incomeStatementRows.push([
+    "  Net Operating Cash Flow (12w)",
+    "=Forecast_12w!N29",
+    "Receipts less payroll, suppliers & 28d rent",
+    "",
+    "  Packaging",
+    sCount > 0
+      ? `=SUMIFS(Supplies!$R$${sStart}:$R$${sEnd},Supplies!$D$${sStart}:$D$${sEnd},"packaging")`
+      : 0,
+    `=IFERROR(F${cfStart + 2}/$F$${cfStart + 4},0)`,
+  ]);
+  incomeStatementRows.push([
+    "  Equipment Capex (Investing)",
+    "=-Forecast_12w!N30",
+    "One-time W1 equipment cash outflow",
+    "",
+    "  Operating Supplies",
+    sCount > 0
+      ? `=SUMIFS(Supplies!$R$${sStart}:$R$${sEnd},Supplies!$D$${sStart}:$D$${sEnd},"operating_supply")`
+      : 0,
+    `=IFERROR(F${cfStart + 3}/$F$${cfStart + 4},0)`,
+  ]);
+  incomeStatementRows.push([
+    "Ending Bank Cash (End of W12)",
+    "=Forecast_12w!M32",
+    "Opening cash + 12w net cash change",
+    "",
+    "Total Supply Spend (7d)",
+    `=SUM(F${cfStart + 1}:F${cfStart + 3})`,
+    `=IFERROR(F${cfStart + 4}/$F$${cfStart + 4},0)`,
+  ]);
+  incomeStatementRows.push([
+    "  Lowest Cash Trough (W1–W12)",
+    "=MIN(Forecast_12w!B32:M32)",
+    "Minimum weekly ending balance",
+    "",
+    "  Bulk Tier Savings (7d)",
+    sCount > 0 ? `=Supplies!S${sTot}` : 0,
+    `=IFERROR(F${cfStart + 5}/(F${cfStart + 4}+F${cfStart + 5}),0)`,
+  ]);
+
+  // 3. Menu Margins & Accounting Breakdowns (Cols A..S preserved for sync; T..AD feed Income_Statement)
   const menuRows: SheetCellValue[][] = tabBannerRows(
-    19,
-    "Menu Unit Economics & Margins",
-    "Edit blue cells (Spoil Override, Gross Price, COGS Override, Waste Override). Units / Day flows live from Weekly; BOM COGS flows live from BOM & Supplies.",
+    30,
+    "Menu Unit Economics & Accounting Breakdown",
+    "Edit blue cells (Spoil Override, Gross Price, COGS Override, Waste Override). Columns T–AD split Ingredients, Packaging, Waste, Tax, Fees, and Gross Profit for Income_Statement.",
     [
       "Product ID",
       "Product",
@@ -437,6 +794,17 @@ export function buildCostsGoogleSheetWorkbook(
       "Net Margin %",
       "Daily Revenue",
       "Daily Net Contribution",
+      "Category",
+      "Ingr COGS / Unit",
+      "Pack COGS / Unit",
+      "Included Tax / Unit",
+      "Channel Fee / Unit",
+      "Daily Ingr COGS",
+      "Daily Pack COGS",
+      "Daily Waste",
+      "Daily Tax",
+      "Daily Channel Fee",
+      "Daily Gross Profit",
     ],
   );
 
@@ -471,11 +839,17 @@ export function buildCostsGoogleSheetWorkbook(
       bCount > 0
         ? `SUMIFS(BOM!$M$${bStart}:$M$${bEnd},BOM!$A$${bStart}:$A$${bEnd},A${r},BOM!$E$${bStart}:$E$${bEnd},"<>packaging")`
         : "0";
+    const packSumExpr =
+      bCount > 0
+        ? `SUMIFS(BOM!$M$${bStart}:$M$${bEnd},BOM!$A$${bStart}:$A$${bEnd},A${r},BOM!$E$${bStart}:$E$${bEnd},"packaging")`
+        : "0";
     const wasteFormula =
       `=IF(M${r}<>"",M${r},IF(C${r}="stocked",` +
       `IF(E${r}>0,MAX(0,${ingrSumExpr}*(F${r}*D${r}/E${r}-1)),${ingrSumExpr}*(1/(MAX(0.05,1-H${r})*MAX(0.05,1-Assumptions!$B$10))-1)),` +
       `J${r}*(1/MAX(0.05,1-Assumptions!$B$10)-1)))`;
-    const taxFeeFormula = `=ROUND(I${r}*Assumptions!$B$12/(1+Assumptions!$B$12),${digits})+I${r}*Assumptions!$B$11`;
+    const taxUnitFormula = `=ROUND(I${r}*Assumptions!$B$12/(1+Assumptions!$B$12),${digits})`;
+    const feeUnitFormula = `=I${r}*Assumptions!$B$11`;
+    const taxFeeFormula = `=W${r}+X${r}`;
     const unitNetFormula = `=I${r}-L${r}-N${r}-O${r}`;
     const marginFormula = `=IFERROR(P${r}/I${r},0)`;
     const dailyRevFormula = `=I${r}*E${r}`;
@@ -501,6 +875,17 @@ export function buildCostsGoogleSheetWorkbook(
       marginFormula,
       dailyRevFormula,
       dailyNetFormula,
+      textCell(formatCategory(prod.productType)),
+      `=${ingrSumExpr}`,
+      `=${packSumExpr}`,
+      taxUnitFormula,
+      feeUnitFormula,
+      `=IF(J${r}>0,U${r}*(L${r}/J${r}),L${r})*E${r}`,
+      `=IF(J${r}>0,V${r}*(L${r}/J${r}),0)*E${r}`,
+      `=N${r}*E${r}`,
+      `=W${r}*E${r}`,
+      `=X${r}*E${r}`,
+      `=(R${r}-AB${r})-(Y${r}+Z${r}+AA${r})`,
     ]);
   }
 
@@ -524,6 +909,17 @@ export function buildCostsGoogleSheetWorkbook(
     `=IFERROR(S${mTot}/R${mTot},0)`,
     pCount > 0 ? `=SUM(R${mStart}:R${mEnd})` : 0,
     pCount > 0 ? `=SUM(S${mStart}:S${mEnd})` : 0,
+    "",
+    pCount > 0 ? `=IFERROR(AVERAGE(U${mStart}:U${mEnd}),0)` : 0,
+    pCount > 0 ? `=IFERROR(AVERAGE(V${mStart}:V${mEnd}),0)` : 0,
+    pCount > 0 ? `=IFERROR(AVERAGE(W${mStart}:W${mEnd}),0)` : 0,
+    pCount > 0 ? `=IFERROR(AVERAGE(X${mStart}:X${mEnd}),0)` : 0,
+    pCount > 0 ? `=SUM(Y${mStart}:Y${mEnd})` : 0,
+    pCount > 0 ? `=SUM(Z${mStart}:Z${mEnd})` : 0,
+    pCount > 0 ? `=SUM(AA${mStart}:AA${mEnd})` : 0,
+    pCount > 0 ? `=SUM(AB${mStart}:AB${mEnd})` : 0,
+    pCount > 0 ? `=SUM(AC${mStart}:AC${mEnd})` : 0,
+    pCount > 0 ? `=SUM(AD${mStart}:AD${mEnd})` : 0,
   ]);
 
   // 3. Weekly Demand & Production Plan (7d)
@@ -760,102 +1156,142 @@ export function buildCostsGoogleSheetWorkbook(
     ]);
   }
 
-  // 6. 12-Week P&L & Cash Runway Forecast
-  const baseCogsExpr =
-    pCount > 0
-      ? `SUMPRODUCT(Menu!$L$${mStart}:$L$${mEnd},Weekly!$J$${wStart}:$J$${wEnd})`
-      : "0";
-  const baseWasteExpr =
-    pCount > 0
-      ? `SUMPRODUCT(Menu!$N$${mStart}:$N$${mEnd},Weekly!$J$${wStart}:$J$${wEnd})`
-      : "0";
-  const baseSupplyPurchaseExpr = `ROUND((${baseCogsExpr})+(${baseWasteExpr}),${digits})`;
+  // 7. 12-Week Income Statement & Cash Flow Statement
+  const baseIngrExpr = `Menu!$Y$${mTot}*7`;
+  const basePackExpr = `Menu!$Z$${mTot}*7`;
+  const baseWasteExpr = `Menu!$AA$${mTot}*7`;
+  const baseSupplyPurchaseExpr = `ROUND((${baseIngrExpr})+(${basePackExpr})+(${baseWasteExpr}),${digits})`;
 
   const demandRow: SheetCellValue[] = [
     "Demand Index %",
     ...forecastPlan.weekDemandPct.map((pct) => round4(pct / 100)),
     "=AVERAGE(B5:M5)",
+    "",
   ];
   const unitsRow: SheetCellValue[] = [
-    "Planned Units",
+    "Planned Units Sold",
     ...WEEK_COLS.map((c) => `=ROUND(Weekly!$J$${wTot}*${c}5,0)`),
     "=SUM(B6:M6)",
+    "",
   ];
   const grossRevRow: SheetCellValue[] = [
-    "Gross Revenue",
+    "Gross Sales (Tax-Inclusive)",
     ...WEEK_COLS.map((c) => `=ROUND(Weekly!$M$${wTot}*${c}5,${digits})`),
     "=SUM(B7:M7)",
+    "=IFERROR(N7/$N$9,0)",
   ];
   const taxRow: SheetCellValue[] = [
-    "Included Consumption Tax",
-    ...WEEK_COLS.map(
-      (c) => `=ROUND(${c}7*Assumptions!$B$12/(1+Assumptions!$B$12),${digits})`,
-    ),
+    "Less: Consumption Tax Collected",
+    ...WEEK_COLS.map((c) => `=ROUND(Menu!$AB$${mTot}*7*${c}5,${digits})`),
     "=SUM(B8:M8)",
+    "=IFERROR(N8/$N$9,0)",
   ];
-  const feeRow: SheetCellValue[] = [
-    "Payment / Channel Fees",
-    ...WEEK_COLS.map((c) => `=ROUND(${c}7*Assumptions!$B$11,${digits})`),
+  const netRevRow: SheetCellValue[] = [
+    "Net Revenue (Ex-Tax)",
+    ...WEEK_COLS.map((c) => `=${c}7-${c}8`),
     "=SUM(B9:M9)",
+    "=IFERROR(N9/$N$9,0)",
   ];
-  const cogsRow: SheetCellValue[] = [
-    "Ingredient & Packaging COGS",
-    ...WEEK_COLS.map((c) => `=ROUND((${baseCogsExpr})*${c}5,${digits})`),
+  const ingrCogsRow: SheetCellValue[] = [
+    "  Direct Ingredients (Sold Units)",
+    ...WEEK_COLS.map((c) => `=ROUND((${baseIngrExpr})*${c}5,${digits})`),
     "=SUM(B10:M10)",
+    "=IFERROR(N10/$N$9,0)",
+  ];
+  const packCogsRow: SheetCellValue[] = [
+    "  Direct Packaging (Sold Units)",
+    ...WEEK_COLS.map((c) => `=ROUND((${basePackExpr})*${c}5,${digits})`),
+    "=SUM(B11:M11)",
+    "=IFERROR(N11/$N$9,0)",
   ];
   const wasteRow: SheetCellValue[] = [
-    "Waste & Batch Surplus",
+    "  Spoilage & Whole-Batch Surplus",
     ...WEEK_COLS.map((c) => `=ROUND((${baseWasteExpr})*${c}5,${digits})`),
-    "=SUM(B11:M11)",
-  ];
-  const contribRow: SheetCellValue[] = [
-    "Gross Contribution",
-    ...WEEK_COLS.map((c) => `=${c}7-${c}8-${c}9-${c}10-${c}11`),
     "=SUM(B12:M12)",
+    "=IFERROR(N12/$N$9,0)",
+  ];
+  const totalCogsRow: SheetCellValue[] = [
+    "Total COGS",
+    ...WEEK_COLS.map((c) => `=SUM(${c}10:${c}12)`),
+    "=SUM(B13:M13)",
+    "=IFERROR(N13/$N$9,0)",
+  ];
+  const grossProfitRow: SheetCellValue[] = [
+    "Gross Profit",
+    ...WEEK_COLS.map((c) => `=${c}9-${c}13`),
+    "=SUM(B14:M14)",
+    "=IFERROR(N14/$N$9,0)",
+  ];
+  const grossMarginRow: SheetCellValue[] = [
+    "  Gross Margin %",
+    ...WEEK_COLS.map((c) => `=IFERROR(${c}14/${c}9,0)`),
+    "=IFERROR(N14/N9,0)",
+    "",
+  ];
+  const feeRow: SheetCellValue[] = [
+    "  Payment & Channel Fees",
+    ...WEEK_COLS.map((c) => `=ROUND(Menu!$AC$${mTot}*7*${c}5,${digits})`),
+    "=SUM(B16:M16)",
+    "=IFERROR(N16/$N$9,0)",
   ];
   const baseLaborRow: SheetCellValue[] = [
-    "Base Weekly Labor",
+    "  Store & Kitchen Payroll (Base)",
     ...WEEK_COLS.map(() => "=Assumptions!$B$6*7"),
-    "=SUM(B13:M13)",
+    "=SUM(B17:M17)",
+    "=IFERROR(N17/$N$9,0)",
   ];
   const extraShiftRow: SheetCellValue[] = [
-    "Extra Shift Labor",
+    "  Peak Extra-Shift Payroll",
     ...WEEK_COLS.map(
       (c) =>
         `=IF(AND(${c}5>=Assumptions!$B$19,Assumptions!$B$20>0),Assumptions!$B$20,0)`,
     ),
-    "=SUM(B14:M14)",
+    "=SUM(B18:M18)",
+    "=IFERROR(N18/$N$9,0)",
   ];
   const accrualRentRow: SheetCellValue[] = [
-    "Accrual Rent (7d)",
+    "  Store Rent (Accrual 7d)",
     ...WEEK_COLS.map(() => "=Assumptions!$B$7*7"),
-    "=SUM(B15:M15)",
+    "=SUM(B19:M19)",
+    "=IFERROR(N19/$N$9,0)",
+  ];
+  const totalOpexRow: SheetCellValue[] = [
+    "Total Operating Expenses (OpEx)",
+    ...WEEK_COLS.map((c) => `=SUM(${c}16:${c}19)`),
+    "=SUM(B20:M20)",
+    "=IFERROR(N20/$N$9,0)",
   ];
   const opProfitRow: SheetCellValue[] = [
-    "Operating Profit (Accrual)",
-    ...WEEK_COLS.map((c) => `=${c}12-${c}13-${c}14-${c}15`),
-    "=SUM(B16:M16)",
+    "Operating Income (EBIT)",
+    ...WEEK_COLS.map((c) => `=${c}14-${c}20`),
+    "=SUM(B21:M21)",
+    "=IFERROR(N21/$N$9,0)",
   ];
   const opMarginRow: SheetCellValue[] = [
-    "Operating Margin %",
-    ...WEEK_COLS.map((c) => `=IFERROR(${c}16/${c}7,0)`),
-    "=IFERROR(N16/N7,0)",
+    "  Operating Margin %",
+    ...WEEK_COLS.map((c) => `=IFERROR(${c}21/${c}9,0)`),
+    "=IFERROR(N21/N9,0)",
+    "",
   ];
+
+  // Cash Flow Statement (Direct Operating + Investing)
   const cashInRow: SheetCellValue[] = [
-    "Cash In (Net of Tax & Fees)",
-    ...WEEK_COLS.map((c) => `=${c}7-${c}8-${c}9`),
-    "=SUM(B20:M20)",
+    "  Cash Receipts (Net of Tax & Fees)",
+    ...WEEK_COLS.map((c) => `=${c}9-${c}16`),
+    "=SUM(B25:M25)",
+    "",
   ];
   const laborCashRow: SheetCellValue[] = [
-    "Labor Cash Out",
-    ...WEEK_COLS.map((c) => `=${c}13+${c}14`),
-    "=SUM(B21:M21)",
+    "  Cash Paid to Employees (Payroll)",
+    ...WEEK_COLS.map((c) => `=${c}17+${c}18`),
+    "=SUM(B26:M26)",
+    "",
   ];
   const supplierCashRow: SheetCellValue[] = [
-    "Supplier Cash Out",
+    "  Cash Paid to Suppliers",
     ...WEEK_COLS.map((c, idx) => {
       const codExpr =
-        idx === 0 ? `${c}10+${c}11+Assumptions!$B$22` : `${c}10+${c}11`;
+        idx === 0 ? `${c}13+Assumptions!$B$22` : `${c}13`;
       let net15Expr: string;
       if (idx === 0) {
         net15Expr = baseSupplyPurchaseExpr;
@@ -863,109 +1299,100 @@ export function buildCostsGoogleSheetWorkbook(
         net15Expr = `${baseSupplyPurchaseExpr}+Assumptions!$B$22`;
       } else {
         const prev = WEEK_COLS[idx - 2]!;
-        net15Expr = `${prev}10+${prev}11`;
+        net15Expr = `${prev}13`;
       }
       let net30Expr = "0";
       if (idx === 2) {
-        net30Expr = `2*(${baseSupplyPurchaseExpr})+B10+B11+C10+C11+Assumptions!$B$22`;
+        net30Expr = `2*(${baseSupplyPurchaseExpr})+B13+C13+Assumptions!$B$22`;
       } else if (idx === 6) {
-        net30Expr = "SUM(D10:G10)+SUM(D11:G11)";
+        net30Expr = "SUM(D13:G13)";
       } else if (idx === 10) {
-        net30Expr = "SUM(H10:K10)+SUM(H11:K11)";
+        net30Expr = "SUM(H13:K13)";
       }
       return `=IF(Assumptions!$B$18="cod",${codExpr},IF(Assumptions!$B$18="net_15",${net15Expr},${net30Expr}))`;
     }),
-    "=SUM(B22:M22)",
+    "=SUM(B27:M27)",
+    "",
   ];
   const rentCashRow: SheetCellValue[] = [
-    "Monthly Rent Cash Out (28d)",
+    "  Cash Paid for Rent (28-Day Cycle)",
     ...WEEK_COLS.map((_, idx) =>
       idx === 2 || idx === 6 || idx === 10 ? "=Assumptions!$B$7*28" : 0,
     ),
-    "=SUM(B23:M23)",
+    "=SUM(B28:M28)",
+    "",
+  ];
+  const opCashFlowRow: SheetCellValue[] = [
+    "Net Operating Cash Flow",
+    ...WEEK_COLS.map((c) => `=${c}25-${c}26-${c}27-${c}28`),
+    "=SUM(B29:M29)",
+    "",
   ];
   const capexCashRow: SheetCellValue[] = [
-    "Equipment Capex Cash Out",
+    "  Equipment Capex (Investing)",
     ...WEEK_COLS.map((_, idx) => (idx === 0 ? "=Assumptions!$B$21" : 0)),
-    "=SUM(B24:M24)",
+    "=SUM(B30:M30)",
+    "",
   ];
   const netCashFlowRow: SheetCellValue[] = [
-    "Net Cash Flow",
-    ...WEEK_COLS.map((c) => `=${c}20-${c}21-${c}22-${c}23-${c}24`),
-    "=SUM(B25:M25)",
+    "Net Change in Cash",
+    ...WEEK_COLS.map((c) => `=${c}29-${c}30`),
+    "=SUM(B31:M31)",
+    "",
   ];
   const endingCashRow: SheetCellValue[] = [
     "Ending Bank Cash",
     ...WEEK_COLS.map((c, idx) =>
       idx === 0
-        ? `=Assumptions!$B$16+${c}25`
-        : `=${WEEK_COLS[idx - 1]!}26+${c}25`,
+        ? `=Assumptions!$B$16+${c}31`
+        : `=${WEEK_COLS[idx - 1]!}32+${c}31`,
     ),
-    "=M26",
+    "=M32",
+    "",
   ];
 
   const forecastRows: SheetCellValue[][] = [
-    [
-      "12-Week P&L & Cash Runway Forecast",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-    ],
-    [
-      "Edit blue W1–W12 Demand Index % cells or forecast levers on Assumptions. Supplier terms (cod / net_15 / net_30) and 4-week rent cycles recalculate live.",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-    ],
-    ["", "", "", "", "", "", "", "", "", "", "", "", "", ""],
-    [
-      "P&L & Cash Line Item",
-      ...WEEK_COLS.map((_, idx) => `W${idx + 1}`),
-      "12w Total / Avg",
-    ],
+    ...tabBannerRows(
+      15,
+      "12-Week Income Statement & Cash Flow Forecast",
+      "Edit blue W1–W12 Demand Index % cells or levers on Assumptions. Matches the Income Statement structure line for line.",
+      [
+        "INCOME STATEMENT (WEEKLY)",
+        ...WEEK_COLS.map((_, idx) => `W${idx + 1}`),
+        "12w Total",
+        "% of Net Rev",
+      ],
+    ),
     demandRow,
     unitsRow,
     grossRevRow,
     taxRow,
-    feeRow,
-    cogsRow,
+    netRevRow,
+    ingrCogsRow,
+    packCogsRow,
     wasteRow,
-    contribRow,
+    totalCogsRow,
+    grossProfitRow,
+    grossMarginRow,
+    feeRow,
     baseLaborRow,
     extraShiftRow,
     accrualRentRow,
+    totalOpexRow,
     opProfitRow,
     opMarginRow,
-    ["", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+    ["", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
     [
-      "WEEKLY BANK CASH FLOW",
+      "CASH FLOW STATEMENT (WEEKLY)",
       ...WEEK_COLS.map((_, idx) => `W${idx + 1}`),
       "12w Total / End",
+      "",
     ],
     cashInRow,
     laborCashRow,
     supplierCashRow,
     rentCashRow,
+    opCashFlowRow,
     capexCashRow,
     netCashFlowRow,
     endingCashRow,
@@ -977,6 +1404,12 @@ export function buildCostsGoogleSheetWorkbook(
     minorDigits: digits,
     currencyFormat,
     tabs: [
+      {
+        title: "Income_Statement",
+        rows: incomeStatementRows,
+        frozenRows: 4,
+        frozenCols: 1,
+      },
       {
         title: "Assumptions",
         rows: assumptionsRows,
@@ -996,6 +1429,7 @@ export function buildCostsGoogleSheetWorkbook(
     ],
     counts: {
       products: pCount,
+      categories: cCount,
       supplies: sCount,
       bomLines: bCount,
     },

@@ -42,7 +42,25 @@ import {
   type CostsGoogleSheetWorkbook,
 } from "./workbook";
 
-/** The tabs that a pull reads. BOM is a read-only view of the recipes. */
+/**
+ * Write tabs in dependency order so wider data tabs (Menu has 30 columns,
+ * A..AD) expand past Google Sheets' 26-column default before summary tabs
+ * parse formulas referencing Menu!AA..AD.
+ */
+const TAB_WRITE_ORDER: readonly CostsGoogleSheetTab[] = [
+  "Supplies",
+  "Weekly",
+  "BOM",
+  "Menu",
+  "Forecast_12w",
+  "Assumptions",
+  "Income_Statement",
+];
+
+/**
+ * The tabs that a pull reads. Income_Statement and BOM are read-only outputs
+ * computed from the five editable tabs.
+ */
 const EDITABLE_PULL_TABS: readonly CostsGoogleSheetTab[] = [
   "Assumptions",
   "Menu",
@@ -491,15 +509,20 @@ async function writeWorkbook(
     const cleared = await batchClearGoogleSheetRanges({
       accessToken,
       spreadsheetId,
-      ranges: COSTS_GOOGLE_SHEET_TABS.map((tab) => `${tab}!A1:Z1000`),
+      ranges: COSTS_GOOGLE_SHEET_TABS.map((tab) => `${tab}!A1:AE1000`),
       fetcher,
     });
     if (!cleared.ok) return sheetsFailure(cleared.error);
   }
+  const tabsByTitle = new Map(workbook.tabs.map((tab) => [tab.title, tab]));
+  const orderedTabs = TAB_WRITE_ORDER.flatMap((title) => {
+    const tab = tabsByTitle.get(title);
+    return tab !== undefined ? [tab] : [];
+  });
   const written = await batchWriteGoogleSheetValues({
     accessToken,
     spreadsheetId,
-    data: workbook.tabs.map((tab) => ({
+    data: orderedTabs.map((tab) => ({
       range: `${tab.title}!A1`,
       values: tab.rows,
     })),

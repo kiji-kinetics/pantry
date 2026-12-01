@@ -314,26 +314,31 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
 
 - `POST`, `kind: "save_sheet"` saves the price, supply, lot and plan writes of **Save
   changes**. When a Google Sheet is linked with **Push on Save changes** on, it then
-  pushes the updated 6-tab formula workbook to Google Sheets. A failed push does not
+  pushes the updated 7-tab accounting formula workbook to Google Sheets. A failed push does not
   undo the committed save: the answer names the failure in `googleSheetSyncError`, and
   the link keeps it in `lastSyncError`.
 - **Google Sheets sync.** An Organisation with an active `google_drive` (`drive.file`)
-  connection can create a live 6-tab Google Sheet (`Assumptions`, `Menu`, `Weekly`,
-  `Supplies`, `BOM`, `Forecast_12w`) or link an existing Sheet from the **Sheets**
-  popover (`POST` kinds `google_sheets_create`, `google_sheets_link`,
-  `google_sheets_push`, `google_sheets_pull`, `google_sheets_settings`; operator). The
-  sync is two-way and on demand: a push writes the saved model with live formulas, and a
-  pull brings the edited Sheet cells back into the shared Yjs draft for review, undo and
-  **Save changes**. The link metadata lives in `OrganisationDO` Actor SQLite
-  (`costs_google_sheet_link`, one row). `GET` adds `googleSheet`: whether Drive is
-  connected, its account name and the link.
+  connection can create a live 7-tab Google Sheet (`Income_Statement`, `Assumptions`,
+  `Menu`, `Weekly`, `Supplies`, `BOM`, `Forecast_12w`) or link an existing Sheet from the
+  **Sheets** popover (`POST` kinds `google_sheets_create`, `google_sheets_link`,
+  `google_sheets_push`, `google_sheets_pull`, `google_sheets_settings`; operator).
+  `Income_Statement` opens first with a traditional vertical P&L (Gross Sales,
+  Consumption Tax, Net Revenue, COGS split by ingredients, packaging and spoilage,
+  Gross Profit, OpEx split by payment fees, base payroll, peak extra shifts and rent,
+  Operating Income), unit economics memo, category P&L breakdown, 12-week cash bridge
+  and 7-day supply spend split. The sync is two-way and on demand: a push writes the
+  saved model with live formulas, and a pull brings the edited Sheet cells back into
+  the shared Yjs draft for review, undo and **Save changes**. The link metadata lives
+  in `OrganisationDO` Actor SQLite (`costs_google_sheet_link`, one row). `GET` adds
+  `googleSheet`: whether Drive is connected, its account name and the link.
 - With `drive.file`, Pantry reaches only a Sheet that it created or that the person
   opened with Pantry. A link to another Sheet gets 404 from Google, and the route gives
   502 `google_sheets_api_failed`.
 - A pull takes only valid cell entries (the table above): numbers, units, curve and terms
   names, `default` and blank overrides. It counts each other value and each row of an
   unknown product or supply as `skippedCount`, and puts no free text of the Sheet into
-  the draft. It reads the five editable tabs; `BOM` is a view of the recipes.
+  the draft. It reads the five editable tabs; `Income_Statement` and `BOM` are read-only
+  outputs.
 
 The `POST` routes of `control/routes/costs.ts` pass `admitUserMutation`, so the
 same `Idempotency-Key` replays the same receipt. Each route parses the body, admits the

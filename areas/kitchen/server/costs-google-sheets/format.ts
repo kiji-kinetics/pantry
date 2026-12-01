@@ -12,6 +12,8 @@ const COLOR_KPI_BG: RgbColor = hex("#F0FDF4");
 const COLOR_KPI_FG: RgbColor = hex("#166534");
 const COLOR_MUTED_FG: RgbColor = hex("#64748B");
 const COLOR_WHITE: RgbColor = hex("#FFFFFF");
+const COLOR_SUBHEADER_BG: RgbColor = hex("#F1F5F9");
+const COLOR_SUBHEADER_FG: RgbColor = hex("#334155");
 const COLOR_BORDER: RgbColor = hex("#CBD5E1");
 const COLOR_BORDER_DARK: RgbColor = hex("#334155");
 
@@ -142,6 +144,7 @@ export function buildCostsGoogleSheetFormatRequests(
   const requests: Record<string, unknown>[] = [];
   const curFmt = workbook.currencyFormat;
   const pCount = workbook.counts.products;
+  const cCount = workbook.counts.categories;
   const sCount = workbook.counts.supplies;
   const bCount = workbook.counts.bomLines;
 
@@ -149,6 +152,15 @@ export function buildCostsGoogleSheetFormatRequests(
   for (const tab of workbook.tabs) {
     const sheetId = sheetIdsByTab[tab.title];
     const colCount = tab.rows[3]?.length ?? tab.rows[0]?.length ?? 6;
+
+    // Reset prior cell formatting so re-pushes never leave stale fills or borders
+    requests.push({
+      repeatCell: {
+        range: { sheetId },
+        cell: {},
+        fields: "userEnteredFormat",
+      },
+    });
 
     requests.push({
       updateSheetProperties: {
@@ -230,6 +242,187 @@ export function buildCostsGoogleSheetFormatRequests(
         properties: { pixelSize: 32 },
         fields: "pixelSize",
       },
+    });
+  }
+
+  // 0. Income_Statement (Executive P&L, Category Breakdown & Cash Bridge)
+  {
+    const id = sheetIdsByTab.Income_Statement;
+    const catStartIdx = 33; // 0-indexed row 33 = 1-indexed row 34
+    const catEndIdx = catStartIdx + cCount;
+    const catTotIdx = catEndIdx;
+    const cfHeaderIdx = catTotIdx + 2;
+
+    // Move Income_Statement to tab index 0 so it opens first
+    requests.push({
+      updateSheetProperties: {
+        properties: { sheetId: id, index: 0 },
+        fields: "index",
+      },
+    });
+    // Section subheaders: REVENUE (4), COGS (8), OPEX (15), MEMO (24)
+    for (const rIdx of [4, 8, 15, 24]) {
+      requests.push(
+        repeatCell(
+          gridRange(id, rIdx, rIdx + 1, 0, 7),
+          {
+            backgroundColor: COLOR_SUBHEADER_BG,
+            textFormat: {
+              foregroundColor: COLOR_SUBHEADER_FG,
+              bold: true,
+              fontSize: 9,
+            },
+          },
+          "backgroundColor,textFormat",
+        ),
+      );
+    }
+    // Subtotals: Net Revenue (7), Total COGS (12), Gross Profit (13), Total OpEx (20)
+    for (const rIdx of [7, 12, 13, 20]) {
+      requests.push(
+        repeatCell(
+          gridRange(id, rIdx, rIdx + 1, 0, 7),
+          {
+            backgroundColor: COLOR_TOTAL_BG,
+            textFormat: { bold: true },
+            borders: { top: { style: "SOLID", color: COLOR_BORDER } },
+          },
+          "backgroundColor,textFormat.bold,borders.top",
+        ),
+      );
+    }
+    // Bottom line: Operating Income (21)
+    requests.push(
+      repeatCell(
+        gridRange(id, 21, 22, 0, 7),
+        {
+          backgroundColor: COLOR_KPI_BG,
+          textFormat: { foregroundColor: COLOR_KPI_FG, bold: true },
+          borders: {
+            top: { style: "SOLID_MEDIUM", color: COLOR_BORDER_DARK },
+            bottom: { style: "DOUBLE", color: COLOR_BORDER_DARK },
+          },
+        },
+        "backgroundColor,textFormat,borders.top,borders.bottom",
+      ),
+    );
+    // Margin rows italic: Gross Margin % (14), Operating Margin % (22)
+    for (const rIdx of [14, 22]) {
+      requests.push(
+        repeatCell(
+          gridRange(id, rIdx, rIdx + 1, 0, 7),
+          { textFormat: { italic: true, foregroundColor: COLOR_MUTED_FG } },
+          "textFormat",
+        ),
+      );
+      requests.push(numFmt(gridRange(id, rIdx, rIdx + 1, 1, 6), "PERCENT", "0.0%"));
+    }
+    // Currency formatting on P&L rows (rows 5..7, 9..13, 16..21)
+    requests.push(numFmt(gridRange(id, 5, 8, 1, 6), "CURRENCY", curFmt));
+    requests.push(numFmt(gridRange(id, 9, 14, 1, 6), "CURRENCY", curFmt));
+    requests.push(numFmt(gridRange(id, 16, 22, 1, 6), "CURRENCY", curFmt));
+    // % of Net Rev column G
+    requests.push(numFmt(gridRange(id, 5, 22, 6, 7), "PERCENT", "0.0%"));
+    // Unit Economics Memo rows (25..30)
+    requests.push(numFmt(gridRange(id, 25, 26, 1, 6), "NUMBER", "#,##0"));
+    requests.push(numFmt(gridRange(id, 26, 29, 1, 6), "CURRENCY", curFmt));
+    requests.push(numFmt(gridRange(id, 29, 30, 1, 6), "NUMBER", "#,##0"));
+    requests.push(numFmt(gridRange(id, 30, 31, 1, 6), "CURRENCY", curFmt));
+    requests.push(numFmt(gridRange(id, 30, 31, 6, 7), "PERCENT", "0.0%"));
+
+    // Category Breakdown header (row 32 = 1-indexed 33)
+    requests.push(
+      repeatCell(
+        gridRange(id, 32, 33, 0, 7),
+        {
+          backgroundColor: COLOR_HEADER_BG,
+          textFormat: { foregroundColor: COLOR_WHITE, bold: true, fontSize: 10 },
+        },
+        "backgroundColor,textFormat",
+      ),
+    );
+    if (cCount > 0) {
+      requests.push(numFmt(gridRange(id, catStartIdx, catTotIdx + 1, 1, 2), "NUMBER", "#,##0"));
+      requests.push(numFmt(gridRange(id, catStartIdx, catTotIdx + 1, 2, 3), "NUMBER", "#,##0.0"));
+      requests.push(numFmt(gridRange(id, catStartIdx, catTotIdx + 1, 3, 6), "CURRENCY", curFmt));
+      requests.push(numFmt(gridRange(id, catStartIdx, catTotIdx + 1, 6, 7), "PERCENT", "0.0%"));
+    }
+    requests.push(
+      repeatCell(
+        gridRange(id, catTotIdx, catTotIdx + 1, 0, 7),
+        {
+          backgroundColor: COLOR_TOTAL_BG,
+          textFormat: { bold: true },
+          borders: { top: { style: "SOLID_MEDIUM", color: COLOR_BORDER_DARK } },
+        },
+        "backgroundColor,textFormat.bold,borders.top",
+      ),
+    );
+
+    // 12w Cash Bridge & Supply Spend Breakdown headers
+    requests.push(
+      repeatCell(
+        gridRange(id, cfHeaderIdx, cfHeaderIdx + 1, 0, 7),
+        {
+          backgroundColor: COLOR_HEADER_BG,
+          textFormat: { foregroundColor: COLOR_WHITE, bold: true, fontSize: 10 },
+        },
+        "backgroundColor,textFormat",
+      ),
+    );
+    requests.push(
+      numFmt(gridRange(id, cfHeaderIdx + 1, cfHeaderIdx + 6, 1, 2), "CURRENCY", curFmt),
+    );
+    requests.push(
+      numFmt(gridRange(id, cfHeaderIdx + 1, cfHeaderIdx + 6, 5, 6), "CURRENCY", curFmt),
+    );
+    requests.push(
+      numFmt(gridRange(id, cfHeaderIdx + 1, cfHeaderIdx + 6, 6, 7), "PERCENT", "0.0%"),
+    );
+    requests.push(
+      repeatCell(
+        gridRange(id, cfHeaderIdx + 4, cfHeaderIdx + 5, 0, 7),
+        {
+          backgroundColor: COLOR_KPI_BG,
+          textFormat: { foregroundColor: COLOR_KPI_FG, bold: true },
+          borders: { top: { style: "SOLID", color: COLOR_BORDER_DARK } },
+        },
+        "backgroundColor,textFormat,borders.top",
+      ),
+    );
+    // Right-align numeric column headers on P&L, Category Breakdown, and Cash/Supply bridge
+    for (const rIdx of [3, 32]) {
+      requests.push(
+        repeatCell(
+          gridRange(id, rIdx, rIdx + 1, 1, 7),
+          { horizontalAlignment: "RIGHT" },
+          "horizontalAlignment",
+        ),
+      );
+    }
+    requests.push(
+      repeatCell(
+        gridRange(id, cfHeaderIdx, cfHeaderIdx + 1, 1, 2),
+        { horizontalAlignment: "RIGHT" },
+        "horizontalAlignment",
+      ),
+    );
+    requests.push(
+      repeatCell(
+        gridRange(id, cfHeaderIdx, cfHeaderIdx + 1, 5, 7),
+        { horizontalAlignment: "RIGHT" },
+        "horizontalAlignment",
+      ),
+    );
+    const widths = [305, 130, 135, 140, 180, 155, 115];
+    widths.forEach((px, col) => {
+      requests.push({
+        updateDimensionProperties: {
+          range: { sheetId: id, dimension: "COLUMNS", startIndex: col, endIndex: col + 1 },
+          properties: { pixelSize: px },
+          fields: "pixelSize",
+        },
+      });
     });
   }
 
@@ -348,8 +541,11 @@ export function buildCostsGoogleSheetFormatRequests(
       requests.push(
         numFmt(gridRange(id, 4, totRow, 17, 19), "CURRENCY", curFmt),
       );
+      requests.push(
+        numFmt(gridRange(id, 4, totRow, 20, 30), "CURRENCY", curFmt),
+      );
     }
-    finishTableTab(requests, id, endRow, 19);
+    finishTableTab(requests, id, endRow, 30);
   }
 
   // 3. Weekly
@@ -457,19 +653,22 @@ export function buildCostsGoogleSheetFormatRequests(
     });
   }
 
-  // 6. Forecast_12w
+  // 6. Forecast_12w (12-Week Income Statement & Cash Flow Statement)
   {
     const id = sheetIdsByTab.Forecast_12w;
     // Editable W1..W12 Demand Index % (row 4 = 1-indexed row 5, cols B..M = 1..13)
     requests.push(inputStyle(gridRange(id, 4, 5, 1, 13)));
     requests.push(numFmt(gridRange(id, 4, 5, 1, 14), "PERCENT", "0%"));
     requests.push(numFmt(gridRange(id, 5, 6, 1, 14), "NUMBER", "#,##0"));
-    requests.push(numFmt(gridRange(id, 6, 16, 1, 14), "CURRENCY", curFmt));
-    requests.push(numFmt(gridRange(id, 16, 17, 1, 14), "PERCENT", "0.0%"));
-    // Cash section header (row 18 = 1-indexed row 19)
+    requests.push(numFmt(gridRange(id, 6, 14, 1, 14), "CURRENCY", curFmt));
+    requests.push(numFmt(gridRange(id, 14, 15, 1, 14), "PERCENT", "0.0%"));
+    requests.push(numFmt(gridRange(id, 15, 21, 1, 14), "CURRENCY", curFmt));
+    requests.push(numFmt(gridRange(id, 21, 22, 1, 14), "PERCENT", "0.0%"));
+    requests.push(numFmt(gridRange(id, 6, 21, 14, 15), "PERCENT", "0.0%"));
+    // Cash Flow section header (row 23 = 1-indexed row 24)
     requests.push(
       repeatCell(
-        gridRange(id, 18, 19, 0, 14),
+        gridRange(id, 23, 24, 0, 15),
         {
           backgroundColor: COLOR_HEADER_BG,
           textFormat: {
@@ -481,12 +680,12 @@ export function buildCostsGoogleSheetFormatRequests(
         "backgroundColor,textFormat",
       ),
     );
-    requests.push(numFmt(gridRange(id, 19, 26, 1, 14), "CURRENCY", curFmt));
-    // Highlight Gross Contribution (row 11), Operating Profit (row 15), Net Cash Flow (row 24), Ending Cash (row 25)
-    for (const rowIdx of [11, 15, 24]) {
+    requests.push(numFmt(gridRange(id, 24, 32, 1, 14), "CURRENCY", curFmt));
+    // Subtotals: Net Revenue (8), Total COGS (12), Gross Profit (13), Total OpEx (19), Net Op Cash (28), Net Change (30)
+    for (const rowIdx of [8, 12, 13, 19, 28, 30]) {
       requests.push(
         repeatCell(
-          gridRange(id, rowIdx, rowIdx + 1, 0, 14),
+          gridRange(id, rowIdx, rowIdx + 1, 0, 15),
           {
             backgroundColor: COLOR_TOTAL_BG,
             textFormat: { bold: true },
@@ -496,30 +695,33 @@ export function buildCostsGoogleSheetFormatRequests(
         ),
       );
     }
-    requests.push(
-      repeatCell(
-        gridRange(id, 25, 26, 0, 14),
-        {
-          backgroundColor: COLOR_KPI_BG,
-          textFormat: { foregroundColor: COLOR_KPI_FG, bold: true },
-          borders: {
-            top: { style: "SOLID_MEDIUM", color: COLOR_BORDER_DARK },
+    // Bottom lines: Operating Income (20) & Ending Bank Cash (31)
+    for (const rowIdx of [20, 31]) {
+      requests.push(
+        repeatCell(
+          gridRange(id, rowIdx, rowIdx + 1, 0, 15),
+          {
+            backgroundColor: COLOR_KPI_BG,
+            textFormat: { foregroundColor: COLOR_KPI_FG, bold: true },
+            borders: {
+              top: { style: "SOLID_MEDIUM", color: COLOR_BORDER_DARK },
+            },
           },
-        },
-        "backgroundColor,textFormat,borders.top",
-      ),
-    );
+          "backgroundColor,textFormat,borders.top",
+        ),
+      );
+    }
     // Bold Total column N (index 13)
     requests.push(
       repeatCell(
-        gridRange(id, 4, 17, 13, 14),
+        gridRange(id, 4, 22, 13, 14),
         { textFormat: { bold: true } },
         "textFormat.bold",
       ),
     );
     requests.push(
       repeatCell(
-        gridRange(id, 19, 26, 13, 14),
+        gridRange(id, 24, 32, 13, 14),
         { textFormat: { bold: true } },
         "textFormat.bold",
       ),
@@ -530,7 +732,7 @@ export function buildCostsGoogleSheetFormatRequests(
           sheetId: id,
           dimension: "COLUMNS",
           startIndex: 0,
-          endIndex: 14,
+          endIndex: 15,
         },
       },
     });
