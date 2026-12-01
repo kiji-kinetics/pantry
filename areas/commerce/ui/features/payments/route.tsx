@@ -149,6 +149,12 @@ function reasonWords(code: string): string {
       return "the bank declined the card";
     case "payment_cancelled":
       return "the payment was cancelled";
+    case "payment_start_refused":
+      return "the provider refused to start the payment";
+    case "payment_method_changed":
+      return "the buyer chose another way to pay";
+    case "payment_expired":
+      return "nobody paid in time";
     default:
       return "the provider gave no other reason";
   }

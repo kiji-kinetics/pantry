@@ -229,6 +229,23 @@ inEachBrowser("Purin's storefront", (browser, engine) => {
       await page.getByRole("button", { name: "Checkout" }).click();
       await payButton(page).click();
       await byCard.click();
+      // The answer about her card does not come, so she goes on at its fields.
+      shop.settings.lost = /\/reconcile$/u;
+      await card.fill(CARD.good);
+      await button.click();
+      await payButton(page).waitFor();
+      await payButton(page).click();
+      await card.waitFor();
+      // After a reload it is the same payment. It ends when she edits the
+      // order, so she can look at the other methods.
+      await page.reload();
+      await card.waitFor();
+      shop.settings.lost = null;
+      await page.getByRole("button", { name: "Edit order" }).click();
+      await page.getByRole("button", { name: "Checkout" }).click();
+      await payButton(page).click();
+      await frame.getByLabel("PayPay").waitFor();
+      await byCard.click();
       await card.fill(CARD.good);
       await button.click();
       await heading(page, ORDER);
@@ -241,6 +258,7 @@ inEachBrowser("Purin's storefront", (browser, engine) => {
           new URL(by).origin,
         ]),
       ).toEqual([
+        ["web.squarecdn.com", PURIN_PAGE],
         ["web.squarecdn.com", PURIN_PAGE],
         ["web.squarecdn.com", PURIN_PAGE],
       ]);
@@ -323,6 +341,9 @@ inEachBrowser("Purin's storefront", (browser, engine) => {
         .first()
         .waitFor({ timeout: 20_000 });
       expect(await page.locator("iframe").count()).toBe(0);
+      // The order that Rin made is still in the basket.
+      await page.getByRole("button", { name: "Checkout" }).click();
+      await payButton(page).waitFor();
       expect(shop.strays).toEqual([]);
     } finally {
       await shop.close();

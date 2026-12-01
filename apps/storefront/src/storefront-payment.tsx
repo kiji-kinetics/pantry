@@ -70,6 +70,25 @@ export function squareTakesCard(
   );
 }
 
+/** The payment that waits is Square's card. Only its fields go on with it. */
+export function waitsForSquareCard(
+  payment: CommerceBuyerCheckoutPaymentV1,
+): boolean {
+  return (
+    payment.state === "paying" &&
+    payment.method === "card" &&
+    squareTakesCard(payment)
+  );
+}
+
+/** One payment of Square for each state of the checkout. */
+function squarePaymentKey(
+  context: BuyerContext,
+  quote: QuotedCheckout,
+): string {
+  return `${context.runId}_payment_${quote.revision}`;
+}
+
 function payingState(
   context: BuyerContext,
   quote: QuotedCheckout,
@@ -135,7 +154,10 @@ export const storefrontPayment = {
             quote,
             PAYMENT_UNAVAILABLE[this.cafeLanguage],
           );
-        else if (squareCard && methods.length === 1)
+        else if (
+          waitsForSquareCard(payment.value) ||
+          (squareCard && methods.length === 1)
+        )
           await this.startSquareCard(context, quote);
         else
           this.setState(
@@ -198,7 +220,7 @@ export const storefrontPayment = {
         );
         if (!read.ok && isUnavailableBuyerSession(read.error)) {
           clearStoredCheckoutContext(this.props.config);
-          await this.bootstrap();
+          await this.bootstrap(context.basket);
         } else
           this.restoreQuote(
             context,
@@ -240,13 +262,15 @@ export const storefrontPayment = {
   },
 
   /**
-   * Ends the payment that the checkout waits for, if any. False: the page
-   * shows something else now, such as an order that was paid meanwhile.
+   * Ends the payment that the checkout waits for, if any, but not one that the
+   * page goes on with (`keeps`). False: the page shows something else now, such
+   * as an order that was paid meanwhile.
    */
   async endPayment(
     this: StorefrontApp,
     context: BuyerContext,
     quote: QuotedCheckout,
+    keeps: (payment: CommerceBuyerCheckoutPaymentV1) => boolean = () => false,
   ): Promise<boolean> {
     const config = this.props.config;
     const address = [
@@ -268,7 +292,7 @@ export const storefrontPayment = {
       );
       return false;
     }
-    if (payment.value.state !== "paying") return true;
+    if (payment.value.state !== "paying" || keeps(payment.value)) return true;
     const ended = await this.client.cancelPayment(...address, {
       schemaVersion: "commerce.cancel-buyer-payment.v1",
       paymentAttemptId: payment.value.paymentAttemptId,
@@ -300,9 +324,14 @@ export const storefrontPayment = {
       return;
     const { context, quote } = current;
     this.setState(payingState(context, quote));
-    if (!(await this.endPayment(context, quote))) return;
+    let goesOn = false;
+    const ended = await this.endPayment(context, quote, (payment) => {
+      goesOn = waitsForSquareCard(payment);
+      return goesOn;
+    });
+    if (!ended) return;
     // A payment that ended gave the quote a new revision.
-    const fresh = await this.readQuote(context, quote);
+    const fresh = goesOn ? quote : await this.readQuote(context, quote);
     if (fresh === undefined)
       this.restartOrder(context, {
         kind: "notice",
@@ -324,7 +353,7 @@ export const storefrontPayment = {
       context.session.token,
       {
         schemaVersion: "commerce.create-buyer-payment-session.v1",
-        idempotencyKey: `${context.runId}_payment`,
+        idempotencyKey: squarePaymentKey(context, quote),
         checkoutRevision: quote.revision,
         quoteDigest: quote.quote.quoteDigest,
         returnUrl: window.location.href,
@@ -380,7 +409,7 @@ export const storefrontPayment = {
       context.session.token,
       {
         schemaVersion: "commerce.reconcile-buyer-payment.v1",
-        idempotencyKey: `${context.runId}_payment`,
+        idempotencyKey: squarePaymentKey(context, quote),
         checkoutRevision: quote.revision,
         quoteDigest: quote.quote.quoteDigest,
         confirmation,

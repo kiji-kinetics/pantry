@@ -27,15 +27,21 @@ import type { VariantBy } from "@purin-labs/type-utils";
 
 import type { CommerceDatabase } from "../../database.ts";
 import {
+  PAYMENT_CANCELLED,
+  PAYMENT_METHOD_REQUIRED,
+} from "../payment-methods.ts";
+import {
   ChainedPaymentGateway,
   providerRetryAt,
   type InPersonClientHandoffOutcome,
   type InPersonClientHandoffResult,
   type InPersonCollectionGateway,
   type MerchantInPersonCollectionCommand,
+  type MerchantPaymentCancelCommand,
   type MerchantPaymentReconciliationCommand,
   type MerchantPaymentRefundCommand,
   type MerchantPaymentSessionCommand,
+  type PaymentCancelResult,
 } from "../provider.ts";
 import type { SquareApi, SquareEnvironment } from "./square-api.ts";
 import {
@@ -330,6 +336,18 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
     };
   }
 
+  /** A payment whose card token never came is only a row of Commerce. */
+  override async cancel(
+    request: MerchantPaymentCancelCommand,
+  ): Promise<PaymentCancelResult> {
+    const { merchantId, paymentAttemptId, paymentBinding } = request;
+    return paymentBinding.provider === "square_online" &&
+      this.accounts.bindingIdFor(merchantId, paymentBinding) !== undefined &&
+      this.#payment(merchantId, paymentAttemptId) === undefined
+      ? { kind: "cancelled" }
+      : super.cancel(request);
+  }
+
   /**
    * Makes the payment from the buyer's source token, or reads the payment
    * that an earlier try made. A try whose answer was lost sends the same
@@ -356,7 +374,7 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "declined",
-          reason: "payment_method_required",
+          reason: PAYMENT_METHOD_REQUIRED,
         };
       const sourceToken = request.confirmation.sourceToken;
       this.database
@@ -468,7 +486,7 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "declined",
-          reason: "payment_cancelled",
+          reason: PAYMENT_CANCELLED,
         };
       case "FAILED":
         return {
@@ -550,7 +568,7 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "declined",
-          reason: "payment_cancelled",
+          reason: PAYMENT_CANCELLED,
         };
       case "COMPLETED":
         break;

@@ -27,6 +27,8 @@ import {
   OFFLINE_DEADLINE_GRACE_MS,
   OFFLINE_PAYMENT_METHODS,
   PAYMENT_CANCELLED,
+  PAYMENT_EXPIRED,
+  PAYMENT_METHOD_REQUIRED,
   PAYMENT_START_REFUSED,
   offlinePaymentDays,
 } from "../payment-methods.ts";
@@ -452,8 +454,8 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
       return this.#paymentState(session.payment, request, true);
     if (session.status === "cancelled") return declined(PAYMENT_CANCELLED);
     if (session.expired === true || session.status === "expired")
-      return declined("payment_expired");
-    return declined("payment_method_required");
+      return declined(PAYMENT_EXPIRED);
+    return declined(PAYMENT_METHOD_REQUIRED);
   }
 
   #paymentState(
@@ -496,7 +498,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
         // reads it an hour later.
         const due = Date.parse(deadline) + OFFLINE_DEADLINE_GRACE_MS;
         return Date.parse(this.now()) >= due
-          ? declined("payment_expired")
+          ? declined(PAYMENT_EXPIRED)
           : {
               schemaVersion: "commerce.payment-capture-result.v1",
               kind: "processing",
@@ -508,13 +510,11 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
         // The buyer is at a 3-D Secure page or in a wallet app.
         return this.#authentication();
       case "expired":
-        return declined("payment_expired");
+        return declined(PAYMENT_EXPIRED);
       case "cancelled":
         return declined(PAYMENT_CANCELLED);
       case "failed":
-        return declined(
-          inSession ? "payment_method_required" : "payment_failed",
-        );
+        return declined(inSession ? PAYMENT_METHOD_REQUIRED : "payment_failed");
       default:
         return this.indeterminate("payment_state_unexpected");
     }

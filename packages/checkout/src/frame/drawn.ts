@@ -56,6 +56,8 @@ export type Frame = Readonly<{
    * yet. The buyer can look at the list meanwhile, and it can still be paid.
    */
   submitted: { current: string | null };
+  /** The list on the screen reports again what the page must know. */
+  idle: { current: (() => void) | null };
   report(status: CheckoutStatus): void;
   close(): void;
   /** Reads the checkout and shows the screen of its state. */
@@ -96,6 +98,7 @@ export function runDrawn(
     returnUrl,
     payer: { current: open.payer },
     submitted: { current: null },
+    idle: { current: null },
     report(next) {
       status = next;
       send({ type: "status", status: next });

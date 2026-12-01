@@ -16,6 +16,7 @@ import {
   type CheckoutPaymentAttempt,
 } from "@purin-labs/commerce-contracts";
 import {
+  PAYMENT_AUTHENTICATION_ABANDONED,
   PAYMENT_METHOD_CHANGED,
   PAYMENT_START_REFUSED,
   offeredPaymentMethods,
@@ -356,12 +357,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         started?.lifecycle.state !== "accepted" ||
         started.lifecycle.paymentAttemptId !== paymentAttemptId
       ) {
-        const ended = await this.endAtProvider(
-          input.claims.merchantId,
-          paymentAttempt,
-        );
-        if (ended === "unavailable")
-          await this.endAtProvider(input.claims.merchantId, paymentAttempt);
+        await this.#endForSure(input.claims.merchantId, paymentAttempt);
       }
       return {
         kind: "rejected",
@@ -410,6 +406,17 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       paymentBinding: binding.paymentBinding,
     });
     return ended?.kind ?? "not_supported";
+  }
+
+  /** Asks the provider one more time when the first answer does not come. */
+  async #endForSure(
+    merchantId: string,
+    attempt: CheckoutPaymentAttempt,
+  ): Promise<PaymentCancelResult["kind"]> {
+    const ended = await this.endAtProvider(merchantId, attempt);
+    return ended === "unavailable"
+      ? this.endAtProvider(merchantId, attempt)
+      : ended;
   }
 
   /**
@@ -481,7 +488,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         : undefined;
     if (
       attempt === undefined ||
-      (await this.endAtProvider(merchantId, attempt)) !== "cancelled"
+      (await this.#endForSure(merchantId, attempt)) !== "cancelled"
     )
       return;
     this.endOpenPayment(
@@ -664,11 +671,16 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
             if (paid === undefined) return { state: "pending" };
             provider = paid;
           }
-          if (ended === "unavailable" || ended === "paid")
+          const now = this.options.now();
+          const waited = Date.parse(now) - Date.parse(quote.expiresAt);
+          if (
+            (ended === "unavailable" || ended === "paid") &&
+            waited < END_ABANDONED_MS
+          )
             outcome = {
               kind: "indeterminate",
               reasonCode: "payment_end_unanswered",
-              reconcileAfter: providerRetryAt(this.options.now()),
+              reconcileAfter: dueRetryAt(quote.expiresAt, now),
             };
           ({ merchant, checkout, paymentAttempt } = read());
           if (
@@ -887,6 +899,13 @@ const DUE_PAYMENTS_PER_PASS = 20;
  */
 const AUTHENTICATION_ABANDONED_MS = 3_600_000;
 
+/**
+ * A provider that never answers, or that refuses to end a payment, holds the
+ * stock no longer than this after the quote. Money that comes later is a staff
+ * item.
+ */
+const END_ABANDONED_MS = 24 * 3_600_000;
+
 type PaymentAttemptLifecycle = CheckoutPaymentAttempt["lifecycle"];
 
 // A captured attempt is due at once: only its placement is left. An open
@@ -924,6 +943,21 @@ function paymentAttemptDue(
   );
 }
 
+/**
+ * When a due payment without an answer is asked again: each wait is as long as
+ * all the time since the quote ended, and no longer than a day. A provider
+ * that is away for long costs a few calls, and not one each minute.
+ */
+function dueRetryAt(quoteExpiresAt: string, now: string): string {
+  const waited = Date.parse(now) - Date.parse(quoteExpiresAt);
+  const left = END_ABANDONED_MS - waited;
+  const next =
+    Date.parse(now) + (left > 0 ? Math.min(waited, left) : END_ABANDONED_MS);
+  return new Date(
+    Math.max(next, Date.parse(providerRetryAt(now))),
+  ).toISOString();
+}
+
 type DueOutcome = ResolveCommerceCheckoutPaymentV1["outcome"];
 
 // What a due attempt records for an answer other than a capture.
@@ -942,11 +976,17 @@ function dueOutcome(
     provider.reason === "payment_authentication_required" &&
     Date.parse(now) >= Date.parse(quoteExpiresAt) + AUTHENTICATION_ABANDONED_MS
   )
-    return { kind: "declined", reasonCode: "payment_authentication_abandoned" };
+    return { kind: "declined", reasonCode: PAYMENT_AUTHENTICATION_ABANDONED };
+  if (provider.kind === "processing")
+    return {
+      kind: "processing",
+      reasonCode: provider.reason,
+      reconcileAfter: provider.reconcileAfter,
+    };
   return {
-    kind: provider.kind,
+    kind: "indeterminate",
     reasonCode: provider.reason,
-    reconcileAfter: provider.reconcileAfter,
+    reconcileAfter: dueRetryAt(quoteExpiresAt, now),
   };
 }
 

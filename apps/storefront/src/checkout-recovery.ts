@@ -444,7 +444,7 @@ function storedCartReference(cart: BuyerCartState): StoredCartReference {
   }
 }
 
-function storedBasket(
+export function storedBasket(
   basket: BuyerBasket,
 ): StoredCafeBasket | StoredShippingBasket {
   if (basket.kind === "cafe") {

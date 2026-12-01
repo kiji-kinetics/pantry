@@ -125,8 +125,11 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   another method is an idempotency conflict. A lost provider answer leaves the attempt
   `indeterminate`. The engine reads it again after its `reconcileAfter`.
 - The merchant's alarm runs a `payment_due` pass. It reads each due payment from the
-  provider after the quote expires, at most 20 in one pass. A card check that waits one
-  hour after the quote expired is declined as `payment_authentication_abandoned`.
+  provider after the quote expires, at most 20 in one pass. Before it gives the stock
+  back, the provider ends the payment. After a lost answer each wait doubles, up to a
+  day, and 24 hours after the quote the stock goes back also without an answer. A card
+  check that waits one hour after the quote expired is declined as
+  `payment_authentication_abandoned`.
 - The alarm's `lapsed_checkouts` pass expires each `quoted` online checkout whose quote
   lapsed, 20 at a time, and releases its stock holds.
 - The KOMOJU webhook (`POST /v1/providers/komoju/webhooks/:merchantId/:bindingId`) is
@@ -186,7 +189,8 @@ provider, and no script of a provider runs on the shop's page.
   another method, end the old payment at its provider first.
 - **The buyer pays what the screen shows.** A start names the order that the buyer saw.
   When another tab or the page gave the checkout other lines, the frame starts nothing
-  and shows the new order. Headless sends it as the event `order`.
+  and shows the new order. Headless sends it as the event `order` with the error
+  `order_changed`, and opens the card fields for it.
 - **There is always a way on.** A start that the provider refused leaves the details open
   for a correction. A payment that the provider cannot show, or a bank's check that never
   ends (after 8 seconds), leaves the other methods. A provider's own page in the dialog
@@ -212,7 +216,8 @@ provider, and no script of a provider runs on the shop's page.
   notification placed meanwhile. "Edit order" ends a payment that is not paid. A shop
   whose cards go to Square gets a button "Pay by card" beside the frame, with Square's
   fields on the page (`square-card.tsx`). While a payment waits, both buttons say that
-  they cancel it. A session that ended opens the shop again.
+  they cancel it. A payment of Square that waits comes back at its fields. A session that
+  ended opens the shop again, with the basket.
 
 ### Cancellation and refunds
 

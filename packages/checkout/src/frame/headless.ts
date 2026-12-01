@@ -243,7 +243,9 @@ export function runHeadless(
       if (started === null || own !== turn) return;
       if ("changed" in started) {
         announce(started.changed);
-        return fail("order_changed");
+        fail("order_changed");
+        // The new fields are for the order that the page draws now.
+        return startsAtSelect(chosen.method) ? start(chosen) : undefined;
       }
       if ("closed" in started) {
         if (isClosed(started.closed)) return end(started.closed);

@@ -178,8 +178,9 @@ export class FakeStripe {
       segments[1] === "payment_intents" &&
       segments[3] === "cancel"
     ) {
-      this.beforeCancel?.();
+      const before = this.beforeCancel;
       this.beforeCancel = null;
+      before?.();
       const intent = this.#intents.get(segments[2] ?? "");
       if (intent === undefined || intent.account !== account) return missing();
       if (this.cancelDown)

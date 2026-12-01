@@ -583,7 +583,7 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
     }
   });
 
-  it("gives the buyer the store that was asked, after a cancel without an answer", async () => {
+  it("gives the buyer the store that was asked, after a cancel without an answer and with two tabs", async () => {
     const shop = await openShop(browser());
     const { cafe, page } = shop;
     try {
@@ -608,6 +608,22 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
         "cancelled",
         "authorized",
       ]);
+
+      // In another tab she takes Lawson. Then she takes FamilyMart again here.
+      const second = await shop.newTab();
+      await openPage(second);
+      await pay(second, aya, { payer: { email: "aya@example.test" } });
+      const right = frameOf(second);
+      await right.getByText("Use another payment method").click();
+      await right.getByLabel("Convenience store").check();
+      await right.getByLabel("Store", { exact: true }).selectOption("lawson");
+      await right.getByRole("button", { name: /^Pay/u }).click();
+      await right.getByText("R0000000003").waitFor();
+      await frame.getByText("R0000000003").waitFor({ timeout: 20_000 });
+      await frame.getByText("Use another payment method").click();
+      await choose("family_mart");
+      await frame.getByText("R0000000004").waitFor();
+      await frame.getByText("FamilyMart").waitFor();
       expectClean(shop);
     } finally {
       await shop.close();
@@ -642,6 +658,21 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       cafe.stripe.succeed("pi_fake_1");
       expect(await notifyStripe(cafe, "pi_fake_1")).toBe(200);
       expect((await readPayment(cafe, aya)).state).toBe("placed");
+
+      // The bank refuses a card after the buyer left it: nothing waits.
+      const cho = await buyerCheckout(cafe, "cho", 1, later(cafe, 5 * DAY));
+      await pay(page, cho);
+      await frame.getByLabel("Card", { exact: true }).check();
+      await frame.getByLabel("Card number").fill(CARD.challenge);
+      await frame.getByRole("button", { name: /^Pay/u }).click();
+      await frame.getByRole("button", { name: "Complete" }).waitFor();
+      await frame
+        .getByText("Use another payment method")
+        .click({ timeout: 15_000 });
+      await frame.getByRole("button", { name: "Fail" }).click();
+      await page.waitForTimeout(500);
+      await frame.getByRole("button", { name: "Close" }).click();
+      expect(await result(page)).toEqual({ kind: "cancelled" });
 
       // The page can open the checkout again: no dead dialog is left.
       const ben = await buyerCheckout(cafe, "ben", 1, later(cafe, 5 * DAY));

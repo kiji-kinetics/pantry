@@ -21,7 +21,11 @@ import {
   providerRequest,
   type ProviderResponse,
 } from "../provider-http.ts";
-import { PAYMENT_CANCELLED, PAYMENT_START_REFUSED } from "../payment-methods.ts";
+import {
+  PAYMENT_CANCELLED,
+  PAYMENT_METHOD_REQUIRED,
+  PAYMENT_START_REFUSED,
+} from "../payment-methods.ts";
 import {
   ChainedPaymentGateway,
   type MerchantPaymentCancelCommand,
@@ -602,7 +606,7 @@ export class StripePaymentGateway extends ChainedPaymentGateway<StripePaymentAcc
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "declined",
-          reason: "payment_method_required",
+          reason: PAYMENT_METHOD_REQUIRED,
         };
       case "canceled":
         return {

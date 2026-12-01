@@ -28,11 +28,34 @@ export const AWAITING_BUYER_PAYMENT = "awaiting_buyer_payment";
 /** The reason of an attempt that the buyer ended to pay another way. */
 export const PAYMENT_METHOD_CHANGED = "payment_method_changed";
 
+/** The provider waits for a card: none was charged, or the card was refused. */
+export const PAYMENT_METHOD_REQUIRED = "payment_method_required";
+
 /** The provider shows that its payment was cancelled. */
 export const PAYMENT_CANCELLED = "payment_cancelled";
 
+/** The deadline of the provider's payment passed. */
+export const PAYMENT_EXPIRED = "payment_expired";
+
+/** The buyer left the bank's check of the card. */
+export const PAYMENT_AUTHENTICATION_ABANDONED =
+  "payment_authentication_abandoned";
+
 /** The provider refused to make the payment, so it has nothing to pay. */
 export const PAYMENT_START_REFUSED = "payment_start_refused";
+
+/**
+ * The reasons of a payment that no provider declined: the buyer reads that the
+ * order expired.
+ */
+export const NOT_PAID_REASONS: ReadonlySet<string> = new Set([
+  PAYMENT_METHOD_CHANGED,
+  PAYMENT_CANCELLED,
+  PAYMENT_START_REFUSED,
+  PAYMENT_METHOD_REQUIRED,
+  PAYMENT_EXPIRED,
+  PAYMENT_AUTHENTICATION_ABANDONED,
+]);
 
 /**
  * The methods that the buyer pays days later. The checkout keeps its holds

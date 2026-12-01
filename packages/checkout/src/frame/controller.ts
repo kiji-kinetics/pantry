@@ -106,8 +106,8 @@ export function createController(engine: Engine) {
   /** Starts reach the engine one at a time, and the newest one counts. */
   let newest = 0;
   let last: Promise<unknown> = Promise.resolve();
-  /** The method and the details of the payment that this frame started last. */
-  let asked: string | null = null;
+  /** The payment that this frame started last, with its method and details. */
+  let asked: Readonly<{ paymentAttemptId: string; asks: string }> | null = null;
 
   async function startNow(
     method: CheckoutMethod,
@@ -123,16 +123,20 @@ export function createController(engine: Engine) {
     // A voucher for other details is another payment, such as for another
     // store. The details of a payment that another tab started are not known.
     const asks = JSON.stringify([wanted, details]);
-    const other = Object.keys(details).length > 0 && asked !== asks;
+    const isOther = (paymentAttemptId: string): boolean =>
+      Object.keys(details).length > 0 &&
+      (asked?.paymentAttemptId !== paymentAttemptId || asked.asks !== asks);
     const start = async (payable: Payable): Promise<Started | NotStarted> => {
       if (contentOf(payable) !== seen) return { changed: payable };
       const started = await engine.start(payable, wanted, payer);
-      asked = asks;
+      asked = { paymentAttemptId: started.paymentAttemptId, asks };
       return started;
     };
     if (
       payment.state === "paying" &&
-      (payment.received || payment.method !== wanted || other)
+      (payment.received ||
+        payment.method !== wanted ||
+        isOther(payment.paymentAttemptId))
     ) {
       if (payment.received) return { closed: payment };
       // The old payment ends at its provider before the new one starts.

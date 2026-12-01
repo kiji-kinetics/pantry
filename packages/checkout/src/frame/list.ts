@@ -93,6 +93,7 @@ export function showList(
           : "open",
     });
   reportIdle();
+  frame.idle.current = reportIdle;
   const summary = orderSummary(frame, payment);
   if (options.length === 0) {
     shell.show(
@@ -270,6 +271,26 @@ export function showList(
     if (step === "fields") button.disabled = false;
   }
 
+  /** The provider's answer about a card that this screen sent. */
+  async function answered(
+    answer: CardAnswer,
+    own: number,
+    sent: string | null,
+  ): Promise<void> {
+    if (isCurrent(own)) return onAnswer(answer);
+    // The buyer looks at another screen. A card that was not charged there is
+    // no payment that the page could wait for.
+    if (sent === null || answer.kind === "submitted") return;
+    const outcome = await controller.ask(sent).catch(() => null);
+    if (
+      (outcome?.kind !== "refused" && outcome?.kind !== "ended") ||
+      frame.submitted.current !== sent
+    )
+      return;
+    frame.submitted.current = null;
+    frame.idle.current?.();
+  }
+
   function onAnswer(answer: CardAnswer): void {
     switch (answer.kind) {
       case "submitted":
@@ -319,7 +340,7 @@ export function showList(
           submitting();
         },
         onAnswer(answer) {
-          if (isCurrent(own)) onAnswer(answer);
+          void answered(answer, own, started.paymentAttemptId);
         },
       });
       if (!keep(mounted)) return;
@@ -460,13 +481,14 @@ export function showList(
     const submit = part?.submit;
     if (submit === undefined || submit === null) return;
     const own = turn;
+    const sent = attempt;
     error.textContent = "";
     submitting();
     const answer = await submit().catch((): CardAnswer => ({
       kind: "refused",
       message: null,
     }));
-    if (isCurrent(own)) onAnswer(answer);
+    await answered(answer, own, sent);
   }
 
   form.onsubmit = (event) => {
@@ -506,6 +528,7 @@ export function showList(
     watch.stop();
     part?.destroy();
     if (exitTimer !== null) clearTimeout(exitTimer);
+    if (frame.idle.current === reportIdle) frame.idle.current = null;
   });
 
   if (first !== undefined) {

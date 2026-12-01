@@ -116,16 +116,16 @@ export class PaymentView extends React.Component<
               onResult={this.props.onResult}
               onPending={this.setPending}
             />
-            {collection.closed === true ? null : (
-              <button
-                className="text-button"
-                type="button"
-                onClick={this.props.onEdit}
-              >
-                {pending ? copy.editInstead : copy.edit}
-              </button>
-            )}
           </>
+        )}
+        {collection.kind === "frame" && collection.closed === true ? null : (
+          <button
+            className="text-button"
+            type="button"
+            onClick={this.props.onEdit}
+          >
+            {pending ? copy.editInstead : copy.edit}
+          </button>
         )}
       </section>
     );

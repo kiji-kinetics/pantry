@@ -66,6 +66,8 @@ export type Shop = Readonly<{
     beforeAnswer: ((path: string, method: string) => Promise<void>) | null;
     /** The engine does not answer. */
     offline: boolean;
+    /** The requests with this address never reach the engine. */
+    lost: RegExp | null;
   };
   newTab(): Promise<Page>;
   close(): Promise<void>;
@@ -102,7 +104,7 @@ export async function openShop(
     scripts: [],
     calls: [],
     strays: [],
-    settings: { notify: true, beforeAnswer: null, offline: false },
+    settings: { notify: true, beforeAnswer: null, offline: false, lost: null },
     newTab: async () => {
       const page = await context.newPage();
       page.on("console", (message: { text(): string }) => {
@@ -201,7 +203,10 @@ export async function openShop(
 
   async function engineAnswer(route: Route, url: URL) {
     const request = route.request();
-    if (shop.settings.offline && url.origin === CHECKOUT_ORIGIN)
+    if (
+      (shop.settings.offline && url.origin === CHECKOUT_ORIGIN) ||
+      shop.settings.lost?.test(url.pathname) === true
+    )
       return route.abort();
     const body = request.postData();
     const response = await cafe.worker(

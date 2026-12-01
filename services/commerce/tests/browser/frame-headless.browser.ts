@@ -298,8 +298,7 @@ inEachBrowser("a checkout that the page draws", (browser) => {
         summary: { amountDue: { amountMinor: 3_960 } },
       });
       expect((await next(page, "error")).code).toBe("order_changed");
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
-      await act(page, "card");
+      // The fields that open now are for the order that the page draws now.
       const card = frameOf(page).getByLabel("Card number");
       await card.fill(CARD.challenge);
       await act(page);

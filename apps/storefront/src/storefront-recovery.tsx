@@ -19,6 +19,7 @@ import {
   restoredBasket,
   saveOrderStatusUrl,
   saveStoredCheckoutContext,
+  storedBasket,
   submittedCartForSession,
 } from "./checkout-recovery.ts";
 import {
@@ -33,8 +34,9 @@ import {
   newRunId,
   quoteHasExpired,
 } from "./shipping-address.ts";
-import { squareTakesCard } from "./storefront-payment.tsx";
+import { squareTakesCard, waitsForSquareCard } from "./storefront-payment.tsx";
 import type {
+  BuyerBasket,
   BuyerCartState,
   BuyerContext,
   BuyerContextRecovery,
@@ -45,7 +47,8 @@ import type {
 import { initialBasket } from "./storefront-basket.tsx";
 
 export const storefrontRecovery = {
-  async bootstrap(this: StorefrontApp): Promise<void> {
+  /** Opens the shop. `kept`: the basket of a session that ended meanwhile. */
+  async bootstrap(this: StorefrontApp, kept?: BuyerBasket): Promise<void> {
     this.cafeContactSubmitted = false;
     this.shippingFormSubmitted = false;
     this.setState({ kind: "booting" });
@@ -280,7 +283,15 @@ export const storefrontRecovery = {
       session: session.value,
       catalog: catalog.value,
       runId: newRunId(),
-      basket: initialBasket(config, catalog.value),
+      basket:
+        kept === undefined
+          ? initialBasket(config, catalog.value)
+          : restoredBasket(
+              config,
+              catalog.value,
+              storedBasket(kept),
+              buyerContactPolicy(session.value),
+            ),
       cart: { kind: "absent" },
     };
     saveStoredCheckoutContext(config, context);
@@ -478,14 +489,10 @@ export const storefrontRecovery = {
     );
     if (!payment.ok)
       return { kind: "failed", message: buyerClientError(payment.error) };
-    const squareCard = squareTakesCard(payment.value);
     // The frame shows each payment that it can take, at the point where the
     // buyer left it.
-    if (
-      !squareCard ||
-      payment.value.state !== "paying" ||
-      payment.value.method !== "card"
-    ) {
+    if (!waitsForSquareCard(payment.value)) {
+      const squareCard = squareTakesCard(payment.value);
       const collection = { kind: "frame", squareCard } as const;
       return pickup
         ? { kind: "recovered_pickup_payment", context, quote, collection }

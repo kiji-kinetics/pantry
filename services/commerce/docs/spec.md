@@ -328,7 +328,8 @@ Rules:
    page gets 403 `site_origin_refused`. Only an allowed site can read the
    answer in a browser (CORS), and the preflight allows the buyer routes only.
    A request with neither header, such as one of a merchant's server, has no
-   page. A product image has no session, and any page may show it.
+   page. The merchant's own object makes this check, so also a refused request
+   of another page is a request of that object. A product image has no session, and any page may show it.
 
 Gaps (Planned): more than one fulfillment kind for each storefront; a
 shop's own domain for its shop name; giving a name back so another shop may
@@ -749,8 +750,9 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   `commerce.cancel-buyer-payment.v1 {paymentAttemptId}` to
   `POST …/checkouts/:checkoutId/payment-cancellations`. The engine asks the
   provider to end the payment first; the payment port has an optional
-  `cancel`, and a gateway that has none (Square) answers `not_supported`
-  (`buyerCheckout.paymentMethodChange`). Stripe cancels the PaymentIntent.
+  `cancel`, and a gateway that has none answers `not_supported`
+  (`buyerCheckout.paymentMethodChange`). Square ends a payment while no card
+  token came for it, and answers the same afterwards. Stripe cancels the PaymentIntent.
   KOMOJU cancels the payment, or the card session. A refusal is read: a paid
   payment stays paid, and an ended one counts as cancelled; a card session
   that KOMOJU still has open does not. A payment whose start was lost counts
@@ -780,8 +782,10 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
 - Before the engine declines a due payment and gives its holds back, the
   provider ends it (Plan 98), so a page that still shows card fields charges
   nothing. If the buyer paid in the last second, the order is placed. Without
-  an answer the payment stays `indeterminate` with its holds, and the next
-  pass asks again.
+  an answer the payment stays `indeterminate` with its holds, and a later pass
+  asks again (section 13). Twenty-four hours after the quote expired, the
+  holds go back also without an answer, and money that comes later is a staff
+  item.
 - The state of a buyer's payment (Plan 98), which the payment frame reads:
   `GET …/checkouts/:checkoutId/payment` answers
   `commerce.buyer-checkout-payment.v1` in each state of the checkout, with
@@ -790,8 +794,9 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   due: `open` and `paying` (with the revision, the quote digest and the `methods` with
   their provider; `paying` names the attempt, its method and whether the
   provider has the money), `placed` (with the order and an order recovery
-  token) and `ended` (`expired`, `declined`, or `payment_received`: the money
-  waits for staff). `POST …/checkouts/:checkoutId/payment-refreshes` with
+  token) and `ended` (`expired`, also when nobody entered a card or the buyer
+  ended the payment; `declined`: the provider declined it; or
+  `payment_received`: the money waits for staff). `POST …/checkouts/:checkoutId/payment-refreshes` with
   `commerce.refresh-buyer-payment.v1 {paymentAttemptId}` asks the provider and
   answers the state and what it said: `waiting`, `no_payment` (no card was
   charged, or it was refused, and the same payment takes the next card),
@@ -888,8 +893,9 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   payment from the provider. A capture places the order, as a notification
   does. A decline expires the checkout and releases its stock holds and
   discount uses, so a buyer who leaves after a declined card or a failed
-  card check holds nothing. A slow or lost answer is read again after its
-  `reconcileAfter`. A card check that the provider still waits for an hour
+  card check holds nothing. After a lost answer, each wait is as long as all
+  the time since the quote expired, from a minute to a day, so a provider that
+  is away for long costs a few calls and rows. A card check that the provider still waits for an hour
   after the quote expired is declined as `payment_authentication_abandoned`.
 - A capture with no order: when the provider took the money but the capture
   record or the placement is refused, or the checkout had already expired,

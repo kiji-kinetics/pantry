@@ -21,8 +21,10 @@ import {
 } from "../../checkout-persistence.ts";
 import { readProfile } from "../../checkout-profile-persistence.ts";
 import {
+  NOT_PAID_REASONS,
   PAYMENT_CANCELLED,
   PAYMENT_METHOD_CHANGED,
+  PAYMENT_METHOD_REQUIRED,
   offeredPaymentMethods,
 } from "../../payments/payment-methods.ts";
 import { checkoutHasUnplacedCapture } from "../../payments/unplaced-captures.ts";
@@ -94,7 +96,7 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
         state: "ended",
         reason:
           last?.lifecycle.state === "declined" &&
-          last.lifecycle.reasonCode !== PAYMENT_METHOD_CHANGED &&
+          !NOT_PAID_REASONS.has(last.lifecycle.reasonCode) &&
           last.binding.quoteDigest === quote.quoteDigest
             ? "declined"
             : "expired",
@@ -231,9 +233,6 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
     return offered;
   }
 }
-
-/** The provider waits for a card: none was charged, or the card was refused. */
-const PAYMENT_METHOD_REQUIRED = "payment_method_required";
 
 /** What makes the amount due of the line totals of a quote. */
 function quoteCharges(

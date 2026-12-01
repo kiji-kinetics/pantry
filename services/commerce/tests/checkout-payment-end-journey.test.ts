@@ -17,6 +17,8 @@
 //    are open. Staff get the money, the card ends, and she cannot pay again.
 // 6. The café links another Stripe account while Ito has card fields open. The
 //    payment ends on the account that it was made on.
+// 7. Stripe never ends Jun's payment. The café does not ask each minute, and
+//    after a day the tins go back. Money that comes then is a staff item.
 import { expect, it } from "vitest";
 
 import {
@@ -71,7 +73,11 @@ it(
       await backend.runDueWork();
       expect(status(ayaCard.reference)).toBe("canceled");
       expect(await available(cafe)).toBe(stock);
-      expect(await readPayment(cafe, aya)).toMatchObject({ state: "ended" });
+      // She entered no card, so she does not read that one was declined.
+      expect(await readPayment(cafe, aya)).toMatchObject({
+        state: "ended",
+        reason: "expired",
+      });
 
       const ben = await buyerCheckout(cafe, "ben", 1, pickup);
       const benCard = await startedMethod(cafe, ben, "card");
@@ -82,7 +88,7 @@ it(
       expect(status(benCard.reference)).toBe("requires_payment_method");
       expect(await available(cafe)).toBe(stock - 1);
       stripe.cancelDown = false;
-      cafe.advance(5 * MINUTE);
+      cafe.advance(20 * MINUTE);
       await backend.runDueWork();
       expect(status(benCard.reference)).toBe("canceled");
       expect(await available(cafe)).toBe(stock);
@@ -158,6 +164,7 @@ it(
       // 4. Gen.
       const gen = await buyerCheckout(cafe, "gen", 1, pickup);
       const genVoucher = await startedMethod(cafe, gen, "konbini");
+      const before = (await failures()).length;
       komoju.loseNextAnswerOf = `/payments/${genVoucher.reference}/cancel`;
       expect(
         await required(endPayment(cafe, gen, genVoucher.paymentAttemptId)),
@@ -165,7 +172,6 @@ it(
       expect(
         await refreshPayment(cafe, gen, genVoucher.paymentAttemptId),
       ).toMatchObject({ answer: "ended", payment: { state: "open" } });
-      const before = (await failures()).length;
       await startedMethod(cafe, gen, "card");
       expect(await failures()).toHaveLength(before);
 
@@ -176,6 +182,13 @@ it(
       await required(endPayment(cafe, hana, hanaVoucher.paymentAttemptId));
       const hanaCard = await startedMethod(cafe, hana, "card");
       komoju.capture(hanaVoucher.reference);
+      // Stripe does not answer the first time that the card ends.
+      stripe.beforeCancel = () => {
+        stripe.cancelDown = true;
+        stripe.beforeCancel = () => {
+          stripe.cancelDown = false;
+        };
+      };
       expect(await notifyKomoju(cafe, hanaVoucher.reference)).toBe(200);
       expect(await unplaced()).toMatchObject([
         { paymentAttemptId: hanaVoucher.paymentAttemptId },
@@ -207,6 +220,38 @@ it(
       expect(status(itoCard.reference)).toBe("canceled");
       expect(await readPayment(cafe, ito)).toMatchObject({ state: "open" });
       expect(await notifyStripe(cafe, itoCard.reference)).toBe(200);
+      expect((await sales(cafe)).orders).toHaveLength(3);
+
+      // 7. Jun.
+      cafe.advance(30 * MINUTE);
+      await backend.runDueWork();
+      const free = await available(cafe);
+      const jun = await buyerCheckout(cafe, "jun", 1, pickup);
+      const junCard = await startedMethod(cafe, jun, "card");
+      const ends = () =>
+        stripe.calls.filter(({ path }) =>
+          path.endsWith(`${junCard.reference}/cancel`),
+        ).length;
+      stripe.cancelDown = true;
+      const opened = Date.parse(cafe.now());
+      const waited = () => Date.parse(cafe.now()) - opened;
+      while ((await available(cafe)) < free && waited() < 2 * DAY) {
+        const next = await backend.runDueWork();
+        if (next === null) break;
+        if ((await available(cafe)) < free)
+          cafe.advance(Math.max(0, Date.parse(next) - Date.parse(cafe.now())));
+      }
+      stripe.cancelDown = false;
+      expect(await available(cafe)).toBe(free);
+      expect(waited()).toBeGreaterThan(DAY);
+      expect(waited()).toBeLessThan(DAY + HOUR);
+      expect(ends()).toBeGreaterThan(5);
+      expect(ends()).toBeLessThan(20);
+      stripe.succeed(junCard.reference);
+      expect(await notifyStripe(cafe, junCard.reference)).toBe(200);
+      expect((await unplaced()).map((item) => item.paymentAttemptId)).toContain(
+        junCard.paymentAttemptId,
+      );
       expect((await sales(cafe)).orders).toHaveLength(3);
     } finally {
       backend.close();
