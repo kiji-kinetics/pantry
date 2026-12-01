@@ -1,4 +1,7 @@
-import { type ReconcileCommerceBuyerPaymentV1 } from "@purin-labs/commerce-client";
+import type {
+  CommercePaymentCaptureResultV1,
+  ReconcileCommerceBuyerPaymentV1,
+} from "@purin-labs/commerce-client";
 import { isOnlinePaymentBinding } from "@purin-labs/commerce-contracts";
 import {
   readCheckout,
@@ -14,6 +17,7 @@ import {
 import { orderBuyer } from "./placements.ts";
 import { timestampAfter } from "../checkout-shared.ts";
 import { providerResolutionOutcome } from "../checkout-payment-planning.ts";
+import { END_UNANSWERED } from "../../payments/due-payments.ts";
 import type {
   BuyerCheckoutProfileClaims,
   BuyerPaymentResult,
@@ -163,25 +167,43 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
       };
     }
     if (paymentAttempt.lifecycle.state !== "captured") {
-      let provider;
-      try {
-        provider = await this.options.paymentGateway.reconcile({
-          merchantId: input.claims.merchantId,
-          providerRequestId: paymentAttempt.binding.providerRequestId,
-          paymentAttemptId,
-          checkoutId: input.checkoutId,
-          idempotencyKey: paymentAttempt.binding.idempotencyKey,
-          paymentBinding,
-          money: paymentAttempt.binding.amount,
-          confirmation: input.command.confirmation,
-        });
-      } catch {
-        provider = {
-          schemaVersion: "commerce.payment-capture-result.v1" as const,
-          kind: "indeterminate" as const,
-          reason: "provider_transport_interrupted",
-          reconcileAfter: timestampAfter(this.options.now(), 60),
-        };
+      const { binding } = paymentAttempt;
+      const read = async (): Promise<CommercePaymentCaptureResultV1> => {
+        try {
+          return await this.options.paymentGateway.reconcile({
+            merchantId: input.claims.merchantId,
+            providerRequestId: binding.providerRequestId,
+            paymentAttemptId,
+            checkoutId: input.checkoutId,
+            idempotencyKey: binding.idempotencyKey,
+            paymentBinding,
+            money: binding.amount,
+            confirmation: input.command.confirmation,
+          });
+        } catch {
+          return unanswered("provider_transport_interrupted");
+        }
+      };
+      const unanswered = (reason: string): CommercePaymentCaptureResultV1 => ({
+        schemaVersion: "commerce.payment-capture-result.v1",
+        kind: "indeterminate",
+        reason,
+        reconcileAfter: timestampAfter(this.options.now(), 60),
+      });
+      let provider = await read();
+      if (provider.kind === "declined") {
+        // The stock goes back, so nobody may pay it any more: another page can
+        // have its card fields open.
+        const ended = await this.endForSure(
+          input.claims.merchantId,
+          paymentAttempt,
+        );
+        if (ended === "paid") provider = await read();
+        if (
+          ended === "unavailable" ||
+          (ended === "paid" && provider.kind !== "captured")
+        )
+          provider = unanswered(END_UNANSWERED);
       }
       if (provider.kind !== "captured") {
         merchant = this.options.readMerchant(input.claims.merchantId);

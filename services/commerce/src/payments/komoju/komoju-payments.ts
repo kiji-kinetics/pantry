@@ -26,9 +26,11 @@ import {
   AWAITING_BUYER_PAYMENT,
   OFFLINE_DEADLINE_GRACE_MS,
   OFFLINE_PAYMENT_METHODS,
+  PAYMENT_AUTHENTICATION_REQUIRED,
   PAYMENT_CANCELLED,
   PAYMENT_EXPIRED,
   PAYMENT_METHOD_REQUIRED,
+  PAYMENT_NOT_STARTED,
   PAYMENT_START_REFUSED,
   offlinePaymentDays,
 } from "../payment-methods.ts";
@@ -138,7 +140,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
       return this.indeterminate("payment_account_unavailable");
     const row = this.#row(request.merchantId, request.paymentAttemptId);
     // The row is written before the first call, so KOMOJU has nothing.
-    if (row === undefined) return declined("payment_not_started");
+    if (row === undefined) return declined(PAYMENT_NOT_STARTED);
     let reference = row.reference;
     if (reference === null) {
       const found = await this.#find(account, request.paymentAttemptId);
@@ -148,7 +150,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
         return Date.parse(this.now()) - Date.parse(row.reservedAt) <
           LOST_START_MS
           ? this.indeterminate("payment_start_unanswered")
-          : declined("payment_not_started");
+          : declined(PAYMENT_NOT_STARTED);
       const kept = this.#keepFound(request, row, found.payment);
       if (kept === undefined)
         return this.indeterminate("provider_response_invalid");
@@ -554,7 +556,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     return {
       schemaVersion: "commerce.payment-capture-result.v1",
       kind: "processing",
-      reason: "payment_authentication_required",
+      reason: PAYMENT_AUTHENTICATION_REQUIRED,
       reconcileAfter: this.later(),
     };
   }

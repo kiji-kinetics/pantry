@@ -16,8 +16,11 @@ import {
   type CheckoutPaymentAttempt,
 } from "@purin-labs/commerce-contracts";
 import {
+  AWAITING_BUYER_PAYMENT,
   PAYMENT_AUTHENTICATION_ABANDONED,
+  PAYMENT_AUTHENTICATION_REQUIRED,
   PAYMENT_METHOD_CHANGED,
+  PAYMENT_NOT_STARTED,
   PAYMENT_START_REFUSED,
   offeredPaymentMethods,
   offlineMethodFitsPromise,
@@ -362,7 +365,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         started?.lifecycle.state !== "accepted" ||
         started.lifecycle.paymentAttemptId !== paymentAttemptId
       ) {
-        await this.#endForSure(input.claims.merchantId, paymentAttempt);
+        await this.endForSure(input.claims.merchantId, paymentAttempt);
       }
       return {
         kind: "rejected",
@@ -414,7 +417,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
   }
 
   /** Asks the provider one more time when the first answer does not come. */
-  async #endForSure(
+  protected async endForSure(
     merchantId: string,
     attempt: CheckoutPaymentAttempt,
   ): Promise<PaymentCancelResult["kind"]> {
@@ -493,7 +496,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         : undefined;
     if (
       attempt === undefined ||
-      (await this.#endForSure(merchantId, attempt)) !== "cancelled"
+      (await this.endForSure(merchantId, attempt)) !== "cancelled"
     )
       return;
     this.endOpenPayment(
@@ -677,11 +680,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
           // The holds go back, so nobody may pay it any more: a page with open
           // card fields can be anywhere.
           const ended = await this.endAtProvider(merchantId, paymentAttempt);
-          if (ended === "paid") {
-            const paid = await reconcile();
-            if (paid === undefined) return { state: "pending" };
-            provider = paid;
-          }
+          if (ended === "paid") provider = (await reconcile()) ?? provider;
           const now = this.options.now();
           const waited = Date.parse(now) - Date.parse(dueSince);
           // The first end without an answer is asked again, also when the
@@ -929,23 +928,41 @@ function dueOutcome(
 ): DueOutcome {
   if (provider.kind === "declined")
     return { kind: "declined", reasonCode: provider.reason };
+  const abandonedAt = new Date(
+    Date.parse(quoteExpiresAt) + AUTHENTICATION_ABANDONED_MS,
+  ).toISOString();
   if (
     provider.kind === "processing" &&
-    provider.reason === "payment_authentication_required" &&
-    Date.parse(now) >= Date.parse(quoteExpiresAt) + AUTHENTICATION_ABANDONED_MS
+    provider.reason === PAYMENT_AUTHENTICATION_REQUIRED &&
+    now >= abandonedAt
   )
     return { kind: "declined", reasonCode: PAYMENT_AUTHENTICATION_ABANDONED };
-  if (provider.kind === "processing")
+  if (
+    provider.kind === "indeterminate" &&
+    provider.reason === PAYMENT_NOT_STARTED
+  )
+    return { kind: "declined", reasonCode: PAYMENT_NOT_STARTED };
+  const retryAt = dueRetryAt(dueSince, now);
+  if (provider.kind === "indeterminate")
     return {
-      kind: "processing",
+      kind: "indeterminate",
       reasonCode: provider.reason,
-      reconcileAfter: provider.reconcileAfter,
+      reconcileAfter: retryAt,
     };
   return {
-    kind: "indeterminate",
+    kind: "processing",
     reasonCode: provider.reason,
-    reconcileAfter: dueRetryAt(dueSince, now),
+    reconcileAfter:
+      provider.reason === AWAITING_BUYER_PAYMENT
+        ? provider.reconcileAfter
+        : provider.reason === PAYMENT_AUTHENTICATION_REQUIRED
+          ? earlier(retryAt, abandonedAt)
+          : retryAt,
   };
+}
+
+function earlier(left: string, right: string): string {
+  return left < right ? left : right;
 }
 
 function refusalReason(error: CommerceMutationErrorV1): string {

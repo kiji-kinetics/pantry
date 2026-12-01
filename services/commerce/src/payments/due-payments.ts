@@ -2,6 +2,7 @@
 // alarm (Refactor 15 and Plan 98).
 import type { CheckoutPaymentAttempt } from "@purin-labs/commerce-contracts";
 
+import { AWAITING_BUYER_PAYMENT } from "./payment-methods.ts";
 import { providerRetryAt } from "./provider.ts";
 
 type PaymentAttemptLifecycle = CheckoutPaymentAttempt["lifecycle"];
@@ -37,6 +38,15 @@ export function paymentAttemptDueAt(
   }
 }
 
+/** The times that an open attempt keeps while it is due. */
+function keptTimes(
+  lifecycle: PaymentAttemptLifecycle,
+): Readonly<{ dueSince?: string; endAskedAt?: string }> {
+  return lifecycle.state === "processing" || lifecycle.state === "indeterminate"
+    ? lifecycle
+    : {};
+}
+
 /**
  * Since when the payment is due, or null when it is not due now. A lost answer
  * moves its next read, and not this time: a voucher is due days after its
@@ -48,36 +58,35 @@ export function paymentDueSince(
   now: string,
 ): string | null {
   const dueAt = paymentAttemptDueAt(lifecycle, quoteExpiresAt);
-  if (Date.parse(dueAt) > Date.parse(now)) return null;
-  return (
-    (lifecycle.state === "indeterminate" ? lifecycle.dueSince : undefined) ??
-    dueAt
-  );
+  return Date.parse(dueAt) > Date.parse(now)
+    ? null
+    : (keptTimes(lifecycle).dueSince ?? dueAt);
 }
 
-/** The reason of a due payment whose end got no answer. */
+/** The reason of a due payment that the provider did not end. */
 export const END_UNANSWERED = "payment_end_unanswered";
 
-/** Whether the provider was asked before to end the payment, with no answer. */
+/** Whether the provider was asked before to end the payment, and did not. */
 export function endWasAsked(lifecycle: PaymentAttemptLifecycle): boolean {
-  return (
-    lifecycle.state === "indeterminate" && lifecycle.endAskedAt !== undefined
-  );
+  return keptTimes(lifecycle).endAskedAt !== undefined;
 }
 
 /**
- * What the record keeps of a payment while answers are lost: since when it is
- * due, and when its end first got no answer. A lost read changes neither.
+ * What the record keeps of a payment that stays open: since when it is due,
+ * and when the provider first did not end it. Neither a lost read nor a slow
+ * answer changes them. A voucher that waits for the buyer is not due, and its
+ * deadline starts both again.
  */
-export function lostAnswerTimes(
+export function dueTimes(
   lifecycle: PaymentAttemptLifecycle,
   quoteExpiresAt: string,
   reasonCode: string,
   now: string,
 ): Readonly<{ dueSince?: string; endAskedAt?: string }> {
+  if (reasonCode === AWAITING_BUYER_PAYMENT) return {};
   const dueSince = paymentDueSince(lifecycle, quoteExpiresAt, now);
   const endAskedAt =
-    (lifecycle.state === "indeterminate" ? lifecycle.endAskedAt : undefined) ??
+    keptTimes(lifecycle).endAskedAt ??
     (reasonCode === END_UNANSWERED ? now : undefined);
   return {
     ...(dueSince === null ? {} : { dueSince }),
@@ -86,7 +95,7 @@ export function lostAnswerTimes(
 }
 
 /**
- * When a due payment without an answer is asked again: after a minute, and
+ * When a due payment without a final answer is asked again: after a minute, and
  * then each wait is as long as all the time since it was due, up to a day. A
  * provider that is away for long costs a few calls, and not one each minute.
  */

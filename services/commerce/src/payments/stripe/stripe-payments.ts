@@ -22,8 +22,10 @@ import {
   type ProviderResponse,
 } from "../provider-http.ts";
 import {
+  PAYMENT_AUTHENTICATION_REQUIRED,
   PAYMENT_CANCELLED,
   PAYMENT_METHOD_REQUIRED,
+  PAYMENT_NOT_STARTED,
   PAYMENT_START_REFUSED,
 } from "../payment-methods.ts";
 import {
@@ -565,7 +567,16 @@ export class StripePaymentGateway extends ChainedPaymentGateway<StripePaymentAcc
     request: MerchantPaymentReconciliationCommand,
   ): Promise<CommercePaymentCaptureResultV1> {
     const stored = this.#intent(request.merchantId, request.paymentAttemptId);
-    if (stored === undefined) return this.fallback.reconcile(request);
+    const binding = request.paymentBinding;
+    if (stored === undefined)
+      return binding.provider === "stripe_online" &&
+        this.accounts.owns(
+          request.merchantId,
+          binding.account.providerAccountId,
+        )
+        ? // A start can be running now, so only a due payment ends by this.
+          this.indeterminate(PAYMENT_NOT_STARTED)
+        : this.fallback.reconcile(request);
     const response = await this.accounts.api.request(
       "GET",
       `/v1/payment_intents/${encodeURIComponent(stored.paymentIntentId)}`,
@@ -596,10 +607,11 @@ export class StripePaymentGateway extends ChainedPaymentGateway<StripePaymentAcc
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "processing",
+          // Only `processing` is at the bank. The other two wait for the buyer.
           reason:
-            intent.status === "requires_action"
-              ? "payment_authentication_required"
-              : "payment_processing",
+            intent.status === "processing"
+              ? "payment_processing"
+              : PAYMENT_AUTHENTICATION_REQUIRED,
           reconcileAfter: this.later(),
         };
       case "requires_payment_method":

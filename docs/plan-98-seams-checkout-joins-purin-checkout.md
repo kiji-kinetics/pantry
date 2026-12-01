@@ -410,8 +410,8 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
      that the provider refused leaves the checkout open at once.
    - Proof: 82 browser journeys (41 in Chromium and in WebKit each) in
      `services/commerce/tests/browser`, the engine journeys `checkout-sites`,
-     `checkout-payment-state`, `checkout-payment-end` and
-     `checkout-server-sdk`, the Platform journeys
+     `checkout-payment-state`, `checkout-payment-end`,
+     `checkout-payment-limits` and `checkout-server-sdk`, the Platform journeys
      `merchant-webhooks`, `storefront-site-origins` and `pi-webhooks`, and
      `scripts/plan-98/run-browser-merchant-settings.py`. Stripe.js, KOMOJU
      Fields and both providers are fakes that record and answer (T1).

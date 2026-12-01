@@ -31,11 +31,18 @@ export const PAYMENT_METHOD_CHANGED = "payment_method_changed";
 /** The provider waits for a card: none was charged, or the card was refused. */
 export const PAYMENT_METHOD_REQUIRED = "payment_method_required";
 
+/** The provider has no payment, and nobody has the secret or the codes of one. */
+export const PAYMENT_NOT_STARTED = "payment_not_started";
+
 /** The provider shows that its payment was cancelled. */
 export const PAYMENT_CANCELLED = "payment_cancelled";
 
 /** The deadline of the provider's payment passed. */
 export const PAYMENT_EXPIRED = "payment_expired";
+
+/** The buyer's bank, or the buyer's app, asks the buyer. */
+export const PAYMENT_AUTHENTICATION_REQUIRED =
+  "payment_authentication_required";
 
 /** The buyer left the bank's check of the card. */
 export const PAYMENT_AUTHENTICATION_ABANDONED =
@@ -52,6 +59,7 @@ export const NOT_PAID_REASONS: ReadonlySet<string> = new Set([
   PAYMENT_METHOD_CHANGED,
   PAYMENT_CANCELLED,
   PAYMENT_START_REFUSED,
+  PAYMENT_NOT_STARTED,
   PAYMENT_METHOD_REQUIRED,
   PAYMENT_EXPIRED,
   PAYMENT_AUTHENTICATION_ABANDONED,

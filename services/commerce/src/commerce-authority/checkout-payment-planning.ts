@@ -70,7 +70,7 @@ import {
 } from "./checkout-shared.ts";
 import { orderWithAddedPayment } from "./order-changes.ts";
 import { storedValuePaymentId } from "../plugins/stored-value/index.ts";
-import { lostAnswerTimes } from "../payments/due-payments.ts";
+import { dueTimes } from "../payments/due-payments.ts";
 import type { ManualTender } from "../payments/manual-tender.ts";
 import { termsInvoice } from "../plugins/companies/index.ts";
 import type { Variant } from "@purin-labs/type-utils";
@@ -1708,6 +1708,13 @@ export function planCheckoutPaymentResolution(
   ) {
     return paymentResolutionRejected("checkoutPayment.resolution");
   }
+  const times = (reasonCode: string) =>
+    dueTimes(
+      paymentAttempt.lifecycle,
+      checkout.lifecycle.quote.expiresAt,
+      reasonCode,
+      command.requestedAt,
+    );
   if (command.outcome.kind === "processing") {
     return {
       kind: "planned",
@@ -1717,6 +1724,7 @@ export function planCheckoutPaymentResolution(
         paymentAttempt: processingPaymentAttempt(
           paymentAttempt,
           command.outcome,
+          times(command.outcome.reasonCode),
         ),
       },
     };
@@ -1730,12 +1738,7 @@ export function planCheckoutPaymentResolution(
         paymentAttempt: indeterminatePaymentAttempt(
           paymentAttempt,
           command.outcome,
-          lostAnswerTimes(
-            paymentAttempt.lifecycle,
-            checkout.lifecycle.quote.expiresAt,
-            command.outcome.reasonCode,
-            command.requestedAt,
-          ),
+          times(command.outcome.reasonCode),
         ),
       },
     };
@@ -1876,6 +1879,7 @@ function validatePaymentResolutionRevisions(
 function processingPaymentAttempt(
   attempt: CheckoutPaymentAttempt,
   outcome: Variant<ResolveCommerceCheckoutPaymentV1["outcome"], "processing">,
+  times: ReturnType<typeof dueTimes>,
 ): CheckoutPaymentAttempt {
   return parseCheckoutPaymentAttempt({
     paymentAttemptId: attempt.paymentAttemptId,
@@ -1885,6 +1889,7 @@ function processingPaymentAttempt(
       state: "processing",
       reasonCode: outcome.reasonCode,
       reconcileAfter: outcome.reconcileAfter,
+      ...times,
     },
   });
 }
@@ -1895,7 +1900,7 @@ function indeterminatePaymentAttempt(
     ResolveCommerceCheckoutPaymentV1["outcome"],
     "indeterminate"
   >,
-  times: ReturnType<typeof lostAnswerTimes>,
+  times: ReturnType<typeof dueTimes>,
 ): CheckoutPaymentAttempt {
   return parseCheckoutPaymentAttempt({
     paymentAttemptId: attempt.paymentAttemptId,

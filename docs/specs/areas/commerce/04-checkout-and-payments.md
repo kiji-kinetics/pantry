@@ -128,7 +128,8 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   provider after the quote expires, at most 20 in one pass. Before it gives the stock
   back, the provider ends the payment. After a lost answer each wait doubles, up to a
   day. From 24 hours after the payment was due, the next lost end (never the first one)
-  gives the stock back. A payment that the provider does not show keeps its stock. A card
+  gives the stock back. A payment that the provider does not show, or that is at the
+  bank, keeps its stock. A start without an answer ends when its quote does. A card
   check that waits one hour after the quote expired is declined as
   `payment_authentication_abandoned`.
 - The alarm's `lapsed_checkouts` pass expires each `quoted` online checkout whose quote
