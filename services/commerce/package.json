@@ -8,6 +8,7 @@
     "build:fixture-worker": "node scripts/build-fixture-worker.mjs",
     "check:types": "tsrs --noEmit",
     "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "rebuild:plan22-phase1-cafe": "node --experimental-strip-types --env-file-if-exists=../../.env.local scripts/rebuild-plan22-phase1-cafe.ts",
     "rebuild:plan22-phase3-cafe": "node --experimental-strip-types --env-file-if-exists=../../.env.local scripts/rebuild-plan22-phase3-cafe.ts",
     "configure:plan22-phase4-shipping": "node --experimental-strip-types --env-file-if-exists=../../.env.local scripts/configure-plan22-phase4-shipping.ts",
@@ -21,6 +22,7 @@
   "dependencies": {
     "@purin-labs/std": "workspace:*",
     "@purin-labs/type-utils": "workspace:*",
+    "@purin-labs/checkout": "workspace:*",
     "@purin-labs/commerce-client": "workspace:*",
     "@purin-labs/commerce-query-sqlite": "workspace:*",
     "@purin-labs/commerce-contracts": "workspace:*",

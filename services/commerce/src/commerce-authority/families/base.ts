@@ -542,9 +542,7 @@ export abstract class CommerceAuthorityBase {
     return this.ledger.commit(returnMutation(request, this.now()));
   }
 
-  protected commitMedia(
-    request: MediaCommitRequest,
-  ): CommerceMutationResultV1 {
+  protected commitMedia(request: MediaCommitRequest): CommerceMutationResultV1 {
     return this.ledger.commit(mediaMutation(request, this.now()));
   }
 
@@ -681,8 +679,7 @@ export abstract class CommerceAuthorityBase {
 
   protected commitCheckoutPaymentStart(
     command:
-      | BeginCommerceCheckoutPaymentV1
-      | CollectCommerceInPersonCheckoutPaymentV1,
+      BeginCommerceCheckoutPaymentV1 | CollectCommerceInPersonCheckoutPaymentV1,
     merchant: MerchantRow,
     plan: CheckoutPaymentStartPlan,
   ): CommerceMutationResultV1 {
@@ -807,8 +804,8 @@ export abstract class CommerceAuthorityBase {
       merchant,
       plan.checkout,
       plan.paymentAttempt,
-      plan.kind === "declined" ? plan.allocations : [],
-      plan.kind === "declined" ? plan.positions : [],
+      plan.kind === "ended" ? plan.allocations : [],
+      plan.kind === "ended" ? plan.positions : [],
       "resolve_checkout_payment",
       "checkout_payment_attempt",
       plan.paymentAttempt.paymentAttemptId,

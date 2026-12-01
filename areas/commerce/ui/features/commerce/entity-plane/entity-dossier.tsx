@@ -43,6 +43,7 @@ import {
   commerceEntityName,
 } from "./entity-plane-shared";
 import { OrderCancellationControl } from "./order-cancellation";
+import { OrderPaymentsSection } from "./order-payments";
 
 export function CommerceEntityDossier(
   props: Readonly<{
@@ -108,6 +109,7 @@ export function CommerceEntityDossier(
       organisationId={props.props.organisationId}
       fetcher={props.props.fetcher}
       canPropose={props.props.canManage === true}
+      canOperate={props.props.canOperate === true}
       commerceOperations={props.props.commerceOperations}
       descriptionDraftActions={props.props.descriptionDraftActions}
       onActionProposed={props.props.onActionProposed}
@@ -126,6 +128,8 @@ function CommerceEntityDossierView(
     organisationId: string;
     fetcher: CommerceGraphFetch | undefined;
     canPropose: boolean;
+    /** Staff who work the orders read an order's payments. */
+    canOperate: boolean;
     commerceOperations: CommerceOperationsTransport | undefined;
     descriptionDraftActions: ProductDescriptionActionTransport | undefined;
     onActionProposed: ((action: CommerceActionRecord) => void) | undefined;
@@ -247,6 +251,17 @@ function CommerceEntityDossierView(
               </dl>
             )}
           </section>
+          {props.page === "orders" &&
+          props.canOperate &&
+          "provenance" in props.model.entity &&
+          props.model.entity.provenance?.source === "commerce" ? (
+            <OrderPaymentsSection
+              organisationId={props.organisationId}
+              orderId={props.model.entity.provenance.resourceId}
+              canRecord={props.canPropose}
+              onActionProposed={props.onActionProposed}
+            />
+          ) : null}
           <ProductDescriptionDraftControl
             key={`${props.organisationId}:${props.model.entity.reference.entityId}`}
             organisationId={props.organisationId}
@@ -444,7 +459,9 @@ function seedIncidentRelationships(
 }
 
 /** Where the record's facts come from, or null when nothing says. */
-function commerceDossierSource(model: CommerceEntityDossierModel): string | null {
+function commerceDossierSource(
+  model: CommerceEntityDossierModel,
+): string | null {
   const provenance = model.provenance[0];
   return provenance === undefined
     ? null

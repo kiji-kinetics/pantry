@@ -3,12 +3,15 @@ import type {
   InPersonPaymentBinding,
   OnlinePaymentBinding,
 } from "./commerce-domain";
-import type {
-  GmoSteraTransport,
-  PaymentEnvironment,
-  PaymentProviderAccountBinding,
-  SquareTerminalTransport,
+import {
+  COMMERCE_PAYMENT_METHODS,
+  type CommercePaymentMethodV1,
+  type GmoSteraTransport,
+  type PaymentEnvironment,
+  type PaymentProviderAccountBinding,
+  type SquareTerminalTransport,
 } from "./records/commerce-records.ts";
+import type { CommerceBuyerPayerV1 } from "./records/api-payment-session.ts";
 import { hasExactKeys, isRecord } from "@purin-labs/std";
 
 const IDENTITY_MAX_LENGTH = 255;
@@ -23,6 +26,47 @@ type PaymentBindingParseError = Readonly<{
 type PaymentBindingParseResult<TValue> =
   | Readonly<{ ok: true; value: TValue }>
   | Readonly<{ ok: false; error: PaymentBindingParseError }>;
+
+type CommercePayerField = keyof CommerceBuyerPayerV1;
+
+const FULL_NAME: readonly CommercePayerField[] = [
+  "familyName",
+  "givenName",
+  "familyNameKana",
+  "givenNameKana",
+  "email",
+  "phone",
+];
+
+/**
+ * What the provider needs from the buyer before it starts each method
+ * (Plan 98): the engine refuses a start without it, and a storefront asks
+ * for it.
+ */
+export const COMMERCE_PAYER_FIELDS: Readonly<
+  Record<CommercePaymentMethodV1, readonly CommercePayerField[]>
+> = {
+  card: [],
+  konbini: ["konbiniStore", "email"],
+  bank_transfer: FULL_NAME,
+  pay_easy: FULL_NAME,
+  paypay: [],
+  rakuten_pay: [],
+  merpay: [],
+  au_pay: [],
+  d_barai: [],
+  paidy: ["familyName", "givenName", "email"],
+};
+
+/** The first payer field that a method needs and the buyer did not give. */
+export function missingPayerField(
+  method: CommercePaymentMethodV1,
+  payer: CommerceBuyerPayerV1 | undefined,
+): CommercePayerField | undefined {
+  return COMMERCE_PAYER_FIELDS[method].find(
+    (field) => payer?.[field] === undefined || payer[field].trim() === "",
+  );
+}
 
 export function isOnlinePaymentBinding(
   binding: CheckoutPaymentProviderBinding,
@@ -106,9 +150,48 @@ export function parseOnlinePaymentBinding(
           }
         : locationId;
     }
+    case "komoju_online": {
+      if (!hasExactKeys(raw, ["provider", "account", "methods"])) {
+        return invalidBinding("binding");
+      }
+      const methods = readPaymentMethods(raw.methods);
+      return methods.ok
+        ? {
+            ok: true,
+            value: {
+              provider: provider.value,
+              account: account.value,
+              methods: methods.value,
+            },
+          }
+        : methods;
+    }
     default:
       return invalidBinding("binding.provider");
   }
+}
+
+/** A non-empty list of distinct online methods (Plan 98). */
+export function readPaymentMethods(
+  raw: unknown,
+  field = "binding.methods",
+): PaymentBindingParseResult<CommercePaymentMethodV1[]> {
+  if (!Array.isArray(raw) || raw.length === 0) return invalidBinding(field);
+  const methods: CommercePaymentMethodV1[] = [];
+  for (const item of raw) {
+    const method = readEnum(item, field, COMMERCE_PAYMENT_METHODS);
+    if (!method.ok || methods.includes(method.value))
+      return invalidBinding(field);
+    methods.push(method.value);
+  }
+  return { ok: true, value: methods };
+}
+
+/** The methods that a binding takes: a Stripe or Square card, or KOMOJU's list. */
+export function paymentBindingMethods(
+  binding: OnlinePaymentBinding,
+): readonly CommercePaymentMethodV1[] {
+  return binding.provider === "komoju_online" ? binding.methods : ["card"];
 }
 
 export function parseInPersonPaymentBinding(

@@ -46,6 +46,7 @@ import {
   credentialRoute,
   feedConsumerRoute,
   listWebhookSubscriptionsRoute,
+  showWebhookSecretRoute,
   webhookSubscriptionChangeRoute,
 } from "./integrations.ts";
 import {
@@ -57,6 +58,7 @@ import {
 import {
   acknowledgeDeliveryRoute,
   handleShopName,
+  handleSiteOrigins,
   provisionDemoRoute,
   closeMerchantRoute,
   provisionMerchantRoute,
@@ -75,9 +77,12 @@ import {
   returnCommandRoute,
 } from "./orders.ts";
 import {
+  linkKomojuAccountRoute,
   linkSquareAccountRoute,
+  receiveKomojuWebhookRoute,
   listPaymentAccountsRoute,
   listUnplacedCapturesRoute,
+  listPaymentDisputesRoute,
   observeStripeDisputeRoute,
   resolveUnplacedCaptureRoute,
   settleOnlinePaymentRoute,
@@ -137,6 +142,13 @@ export async function handleServiceRoute(
     route.kind === "set_storefront_shop_name"
   ) {
     return handleShopName(ctx, request, route);
+  }
+  if (
+    route.kind === "read_storefront_site_origins" ||
+    route.kind === "set_storefront_site_origins" ||
+    route.kind === "read_frame_ancestors"
+  ) {
+    return handleSiteOrigins(ctx, request, route);
   }
   if (route.kind === "read_counter_sale") {
     const sale = ctx.authority.readCounterSale(
@@ -212,6 +224,8 @@ export async function handleServiceRoute(
       return readPaymentsRoute(ctx, url, route);
     case "list_unplaced_captures":
       return listUnplacedCapturesRoute(ctx, route);
+    case "list_payment_disputes":
+      return listPaymentDisputesRoute(ctx, route);
     case "resolve_unplaced_capture":
       return resolveUnplacedCaptureRoute(ctx, request, route);
     case "read_order_times":
@@ -261,6 +275,7 @@ export async function handleServiceRoute(
     case "cancel_order":
     case "refund_order":
     case "record_counter_manual_cash_refund":
+    case "record_provider_refund":
     case "resolve_checkout_payment":
     case "expire_checkout":
     case "create_preparation_station":
@@ -350,9 +365,13 @@ export async function handleServiceRoute(
     case "advance_feed_consumer":
       return feedConsumerRoute(ctx, request, route);
     case "list_payment_accounts":
-      return listPaymentAccountsRoute(ctx, route);
+      return listPaymentAccountsRoute(ctx, url, route);
     case "link_square_account":
       return linkSquareAccountRoute(ctx, request, route);
+    case "link_komoju_account":
+      return linkKomojuAccountRoute(ctx, request, route);
+    case "receive_komoju_webhook":
+      return receiveKomojuWebhookRoute(ctx, request, route);
     case "connect_square":
     case "read_square_connection":
     case "disconnect_square":
@@ -385,6 +404,8 @@ export async function handleServiceRoute(
     case "rotate_webhook_secret":
     case "delete_webhook_subscription":
       return webhookSubscriptionChangeRoute(ctx, request, route);
+    case "show_webhook_secret":
+      return showWebhookSecretRoute(ctx, request, route);
     case "list_webhook_subscriptions":
       return listWebhookSubscriptionsRoute(ctx, route);
     case "list_notifications":

@@ -1,8 +1,11 @@
 import {
   parseCreateBuyerPickupCheckoutCommand,
+  parseCancelBuyerPaymentCommand,
   parseCreateBuyerPaymentSessionCommand,
   parseCreateBuyerShippingCheckoutCommand,
   parseReconcileBuyerPaymentCommand,
+  parseRefreshBuyerPaymentCommand,
+  type CommerceBuyerCheckoutPaymentV1,
   normalizeGiftCardCode,
   parsePlaceBuyerStoredValueCheckoutCommand,
   parseRefreshBuyerPickupCheckoutCommand,
@@ -10,6 +13,7 @@ import {
 } from "@purin-labs/commerce-client";
 import type { BuyerSessionClaims } from "../../buyer-session.ts";
 import type { BuyerPaymentResult } from "../../commerce-authority.ts";
+import type { BuyerCheckoutPayment } from "../../commerce-authority/buyer-checkout/payment-state-stage.ts";
 import type { BuyerRoute } from "../../http-routes.ts";
 import { errorMessage, isRecord } from "@purin-labs/std";
 import { verifyBuyerAccess } from "../buyer-access.ts";
@@ -115,7 +119,7 @@ export async function readBuyerCheckoutRoute(
 ): Promise<Response> {
   const access = verifyBuyerAccess(ctx, request, route);
   if (!access.ok) return access.response;
-  const checkout = ctx.authority.readBuyerRecoverableCheckout(
+  const checkout = await ctx.authority.readBuyerCheckout(
     access.claims,
     route.checkoutId,
   );
@@ -147,6 +151,105 @@ export async function createBuyerPaymentSessionRoute(
   return session.kind === "rejected"
     ? jsonResponse(409, { outcome: "rejected", error: session.error })
     : jsonResponse(200, session.result);
+}
+
+export async function cancelBuyerPaymentRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<BuyerRoute, "cancel_buyer_payment">,
+): Promise<Response> {
+  const access = verifyBuyerAccess(ctx, request, route);
+  if (!access.ok) return access.response;
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+  let command;
+  try {
+    command = parseCancelBuyerPaymentCommand(body.value);
+  } catch (error) {
+    return jsonResponse(400, { message: errorMessage(error) });
+  }
+  const cancellation = await ctx.authority.cancelBuyerPayment({
+    claims: access.claims,
+    checkoutId: route.checkoutId,
+    command,
+  });
+  return cancellation.kind === "rejected"
+    ? jsonResponse(409, { outcome: "rejected", error: cancellation.error })
+    : jsonResponse(200, cancellation.result);
+}
+
+export async function readBuyerCheckoutPaymentRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<BuyerRoute, "read_buyer_checkout_payment">,
+): Promise<Response> {
+  const access = verifyBuyerAccess(ctx, request, route);
+  if (!access.ok) return access.response;
+  const payment = await ctx.authority.readBuyerCheckoutPayment(
+    access.claims,
+    route.checkoutId,
+  );
+  return payment === undefined
+    ? jsonResponse(404, { message: "Checkout not found" })
+    : jsonResponse(200, buyerCheckoutPayment(ctx, access.claims, payment));
+}
+
+export async function refreshBuyerPaymentRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<BuyerRoute, "refresh_buyer_payment">,
+): Promise<Response> {
+  const access = verifyBuyerAccess(ctx, request, route);
+  if (!access.ok) return access.response;
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+  let command;
+  try {
+    command = parseRefreshBuyerPaymentCommand(body.value);
+  } catch (error) {
+    return jsonResponse(400, { message: errorMessage(error) });
+  }
+  const refreshed = await ctx.authority.refreshBuyerPayment({
+    claims: access.claims,
+    checkoutId: route.checkoutId,
+    command,
+  });
+  if (refreshed === undefined)
+    return jsonResponse(404, { message: "Checkout not found" });
+  return jsonResponse(200, {
+    schemaVersion: "commerce.buyer-payment-refresh.v1",
+    answer: refreshed.answer,
+    payment: buyerCheckoutPayment(ctx, access.claims, refreshed.payment),
+  });
+}
+
+// A placed checkout answers with an order recovery token for its buyer.
+function buyerCheckoutPayment(
+  ctx: HttpRouteContext,
+  claims: BuyerSessionClaims,
+  payment: BuyerCheckoutPayment,
+): CommerceBuyerCheckoutPaymentV1 {
+  return payment.state === "placed"
+    ? { ...payment, orderRecovery: orderRecovery(ctx, claims, payment) }
+    : payment;
+}
+
+function orderRecovery(
+  ctx: HttpRouteContext,
+  claims: BuyerSessionClaims,
+  placed: Readonly<{ checkoutId: string; orderId: string; placedAt: string }>,
+): Readonly<{ token: string; expiresAt: string }> {
+  const recovery = ctx.buyerSessions.issueOrderRecovery({
+    sessionId: claims.sessionId,
+    merchantId: claims.merchantId,
+    storefrontId: claims.storefrontId,
+    storefrontRevision: claims.storefrontRevision,
+    checkoutProfile: claims.checkoutProfile,
+    checkoutId: placed.checkoutId,
+    orderId: placed.orderId,
+    issuedAt: placed.placedAt,
+  });
+  return { token: recovery.token, expiresAt: recovery.claims.expiresAt };
 }
 
 export async function reconcileBuyerPaymentRoute(
@@ -288,21 +391,8 @@ function buyerPaymentResponse(
   }
   if (placement.result.state !== "placed")
     return jsonResponse(200, placement.result);
-  const recovery = ctx.buyerSessions.issueOrderRecovery({
-    sessionId: claims.sessionId,
-    merchantId: claims.merchantId,
-    storefrontId: claims.storefrontId,
-    storefrontRevision: claims.storefrontRevision,
-    checkoutProfile: claims.checkoutProfile,
-    checkoutId: placement.result.checkoutId,
-    orderId: placement.result.orderId,
-    issuedAt: placement.result.placedAt,
-  });
   return jsonResponse(200, {
     ...placement.result,
-    orderRecovery: {
-      token: recovery.token,
-      expiresAt: recovery.claims.expiresAt,
-    },
+    orderRecovery: orderRecovery(ctx, claims, placement.result),
   });
 }

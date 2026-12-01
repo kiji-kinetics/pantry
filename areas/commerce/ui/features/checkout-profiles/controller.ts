@@ -23,6 +23,7 @@ import {
   type ReviewAction,
 } from "./model";
 import { assertNever, errorMessage } from "@purin-labs/std";
+import type { CheckoutPaymentBinding } from "@purin-labs/commerce-control-api/portal/checkout-payment-routes";
 
 type CheckoutProfilesDispatch = React.Dispatch<CheckoutProfilesAction>;
 
@@ -45,11 +46,14 @@ export type CreateDraftCommand = Readonly<{
   source: PublishedCheckoutProfileSummary;
   checkoutProfileId: string;
   name: string;
+  /** The bindings that turn an old one-binding revision into routes. */
+  paymentBindings: readonly CheckoutPaymentBinding[];
 }>;
 
 export type SaveDraftCommand = Readonly<{
   source: DraftCheckoutProfileSummary;
   draft: ProfileDraft;
+  paymentBindings: readonly CheckoutPaymentBinding[];
 }>;
 
 type CheckoutProfilesController = Readonly<{
@@ -115,6 +119,7 @@ export async function handleCreateSubmit(
         name: command.name,
       },
       context.mutate,
+      command.paymentBindings,
     );
     if (!commandIsCurrent(context)) {
       return;
@@ -148,7 +153,7 @@ export async function handleSaveSubmit(
     });
     return;
   }
-  const readiness = profileReadiness(command.draft);
+  const readiness = profileReadiness(command.draft, command.paymentBindings);
   if (readiness.blockers.length > 0) {
     context.dispatch({
       kind: "operationFailed",

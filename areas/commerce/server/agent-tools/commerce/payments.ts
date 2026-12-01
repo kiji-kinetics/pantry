@@ -8,7 +8,8 @@ export const paymentsRead = defineCommerceTool({
     "Read the shop's card payments of a time window, as staff see them on the Payments page: each payment that the provider answered, paid or declined, with its amount, channel, lines, the provider's reason for a decline and the pickup code of the order that a paid payment placed. " +
     "A try that follows a declined payment names it in follows, so the steps of one buyer's tries form one run. summary counts the runs: paid on the first try, paid after a decline, and not recovered. " +
     "Give start and end as ISO 8601 timestamps with an offset, such as the start and end of the shop's day. The window is at most 32 days, and the read lists at most 500 runs: truncated says when there are more. " +
-    "It lists no payment that still waits for the provider, and no refund. It names no buyer.",
+    "waiting lists the konbini vouchers and bank transfers that wait for the buyer's money now, each with its method and payBy, the provider's deadline. Each step names its method (card, konbini, paypay, …) when an online checkout took it. " +
+    "It lists no refund. It names no buyer.",
   input: windowInput,
   decode: (input) => decodeWindow("payments_read", input),
   effect: "read",

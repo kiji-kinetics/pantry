@@ -59,6 +59,16 @@ if (
   requireGatewayBuilds(resolve(root, "apps/portal/dist/shop-gateway"));
   await requirePhysicsBundles(resolve(root, "apps/portal/dist"));
 }
+// The engine serves the script of the payment frame (Plan 98) as an asset.
+if (service === "commerce" && (operation === "dev" || operation === "deploy")) {
+  const built = spawnSync(
+    "pnpm",
+    ["--filter", "@purin-labs/checkout", "build:frame"],
+    { cwd: root, stdio: "inherit" },
+  );
+  if (built.error) throw built.error;
+  if (built.status !== 0) throw new Error("The payment frame did not build");
+}
 const persistence = ".wrangler/square-acceptance";
 let commands;
 switch (operation) {

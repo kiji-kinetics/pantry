@@ -152,10 +152,40 @@ export abstract class BuyerFamily extends PaymentFamily {
     return this.buyerCheckout.readBuyerRecoverableCheckout(claims, checkoutId);
   }
 
+  /** The buyer's checkout with the methods that it can pay with now. */
+  readBuyerCheckout(
+    claims: BuyerCheckoutProfileClaims,
+    checkoutId: string,
+  ): Promise<BuyerCheckoutRecovery | undefined> {
+    return this.buyerCheckout.readBuyerCheckout(claims, checkoutId);
+  }
+
   async createBuyerPaymentSession(
     input: Parameters<BuyerCheckoutAuthority["createBuyerPaymentSession"]>[0],
   ): Promise<BuyerPaymentSessionResult> {
     return this.buyerCheckout.createBuyerPaymentSession(input);
+  }
+
+  /** Where the payment of a buyer's checkout stands, for the payment frame. */
+  readBuyerCheckoutPayment(
+    claims: BuyerCheckoutProfileClaims,
+    checkoutId: string,
+  ): ReturnType<BuyerCheckoutAuthority["readBuyerCheckoutPayment"]> {
+    return this.buyerCheckout.readBuyerCheckoutPayment(claims, checkoutId);
+  }
+
+  /** Asks the provider about the payment that a buyer's checkout waits for. */
+  refreshBuyerPayment(
+    input: Parameters<BuyerCheckoutAuthority["refreshBuyerPayment"]>[0],
+  ): ReturnType<BuyerCheckoutAuthority["refreshBuyerPayment"]> {
+    return this.buyerCheckout.refreshBuyerPayment(input);
+  }
+
+  /** Ends a payment that is not paid, to pay another way. */
+  cancelBuyerPayment(
+    input: Parameters<BuyerCheckoutAuthority["cancelBuyerPayment"]>[0],
+  ): ReturnType<BuyerCheckoutAuthority["cancelBuyerPayment"]> {
+    return this.buyerCheckout.cancelBuyerPayment(input);
   }
 
   /** Places a captured online payment's order from a provider notification. */

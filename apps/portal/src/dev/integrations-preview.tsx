@@ -49,10 +49,17 @@ import "@purin-labs/surface-portal/ui/styles.css";
 import { installClaudeConnectionPreview } from "./claude-connection-preview";
 import { installVaultIntegrationPreview } from "./vault-integration-preview";
 import { installCustomConnectorPreview } from "./custom-connector-preview";
-import { MutationLedger, type MutationProvider } from "@purin-labs/control/portal/mutation-state";
-import type { AgentMailboxView, EmailReplyPreviewResult, EmailReplyQueueItem } from "@purin-labs/control-api/portal/agent-mailbox";
+import {
+  MutationLedger,
+  type MutationProvider,
+} from "@purin-labs/control/portal/mutation-state";
+import type {
+  AgentMailboxView,
+  EmailReplyPreviewResult,
+  EmailReplyQueueItem,
+} from "@purin-labs/control-api/portal/agent-mailbox";
 import { IntegrationsPage } from "@purin-labs/area-integrations/ui/features/integrations/integrations-page";
-import { StripePaymentAccountSetup } from "@purin-labs/area-commerce/ui/features/payment-accounts/stripe-account";
+import { PAYMENT_ACCOUNT_SETUP_PARTS } from "@purin-labs/area-commerce/ui/features/payment-accounts/setup-parts";
 import {
   IntegrationsRoute,
   MailboxSettingsRoute,
@@ -63,7 +70,17 @@ import type {
   SupportDiagnostics,
 } from "@purin-labs/control-api/portal/settings";
 import { parseInferenceSelection } from "@purin-labs/control-api/portal/inference";
-import type { IntegrationsCommand, IntegrationsCommandResult, IntegrationsPageActions, IntegrationsPageProps, IntegrationDetailRouteData, IntegrationsRouteData, IntegrationsRouteTransport, SettingsMutationFeedback, WhatsAppPanelActions } from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
+import type {
+  IntegrationsCommand,
+  IntegrationsCommandResult,
+  IntegrationsPageActions,
+  IntegrationsPageProps,
+  IntegrationDetailRouteData,
+  IntegrationsRouteData,
+  IntegrationsRouteTransport,
+  SettingsMutationFeedback,
+  WhatsAppPanelActions,
+} from "@purin-labs/area-integrations-contract/ui/features/integrations/settings-types";
 import type {
   MailboxModelReview,
   MailboxSetupAgent,
@@ -347,16 +364,15 @@ const MAILBOX_AGENT: NonNullable<AgentMailboxView["binding"]> = {
   installationId: "inst_urk",
 };
 
-const MAILBOX_LIMITS: Variant<AgentMailboxView["policy"], "enabled"> =
-  {
-    kind: "enabled",
-    policyVersion: 2,
-    maxActiveCases: 3,
-    maxMessagesPerHour: 20,
-    dailyTokenBudget: 250_000,
-    maxMessageBytes: 262_144,
-    maxAttachmentBytes: 5_242_880,
-  };
+const MAILBOX_LIMITS: Variant<AgentMailboxView["policy"], "enabled"> = {
+  kind: "enabled",
+  policyVersion: 2,
+  maxActiveCases: 3,
+  maxMessagesPerHour: 20,
+  dailyTokenBudget: 250_000,
+  maxMessageBytes: 262_144,
+  maxAttachmentBytes: 5_242_880,
+};
 
 const MAILBOX_USAGE: NonNullable<AgentMailboxView["runtime"]>["usage"] = {
   activeCases: 1,
@@ -453,7 +469,11 @@ function previewSetupAgent(
       return created;
     case "automatic":
       if (assigned) return merchantAgent;
-      return variant === "new" ? created : variant === "nuki" ? nuki : merchantAgent;
+      return variant === "new"
+        ? created
+        : variant === "nuki"
+          ? nuki
+          : merchantAgent;
   }
 }
 
@@ -920,7 +940,7 @@ function buildProps(
 ): IntegrationsPageProps {
   return {
     organisationId: "organisation_preview",
-    stripeSetup: StripePaymentAccountSetup,
+    ...PAYMENT_ACCOUNT_SETUP_PARTS,
     organisationHandle: "nuki",
     workspaceHandle: "cafe",
     commerceSystem: previewCommerceSystem(),
@@ -1172,7 +1192,7 @@ function buildRouteTransport(
   const readState: PreviewReadState = { overviewCount: 0, selection: null };
   return {
     readOverview: readPreviewOverview.bind(null, scenario, data, readState),
-    stripeSetup: StripePaymentAccountSetup,
+    ...PAYMENT_ACCOUNT_SETUP_PARTS,
     readDetail:
       scenario === "loading"
         ? readPendingPreviewDetail
@@ -1628,9 +1648,7 @@ function PreviewApp(): React.ReactNode {
             <h1 id="portal-page-title" tabIndex={-1}>
               Integrations
             </h1>
-            <p>
-              Connect the apps your shop uses.
-            </p>
+            <p>Connect the apps your shop uses.</p>
           </header>
           {mode === "route" ? (
             <RoutePreview
@@ -1666,6 +1684,12 @@ async function typeSafePreviewFetch(
     "/v1/control/organisations/organisation_preview/commerce/payment-accounts"
   ) {
     return previewPaymentAccounts();
+  }
+  if (
+    url.pathname ===
+    "/v1/control/organisations/organisation_preview/commerce/payment-accounts/komoju"
+  ) {
+    return previewConnectKomoju(init);
   }
   if (
     url.pathname ===
@@ -1711,10 +1735,12 @@ async function previewSlackReasoningEffort(
 /**
  * The shop's Stripe account in Commerce, for `&commerce=ready`:
  * `&stripeAccount=onboarding | active | restricted` (omit it for none).
+ * `&komoju=connected` adds a KOMOJU account; a save on the KOMOJU card
+ * connects one until the page reloads.
  */
 function previewPaymentAccounts(): Response {
   const state = previewParam("stripeAccount");
-  const accounts =
+  const accounts: unknown[] =
     state === "onboarding" || state === "active" || state === "restricted"
       ? [
           {
@@ -1726,7 +1752,60 @@ function previewPaymentAccounts(): Response {
           },
         ]
       : [];
+  if (previewKomoju !== null) accounts.push(previewKomoju);
   return Response.json({ accounts });
+}
+
+let previewKomoju: Record<string, unknown> | null =
+  previewParam("komoju") === "connected"
+    ? komojuPreviewAccount("pk_test_preview_shop", ["konbini", "paypay"], 3)
+    : null;
+
+/** The preview keeps the publishable key, methods and days; never a secret. */
+function previewConnectKomoju(init: RequestInit | undefined): Response {
+  const body: unknown =
+    typeof init?.body === "string" ? JSON.parse(init.body) : null;
+  if (
+    !isRecord(body) ||
+    typeof body.publishableKey !== "string" ||
+    !Array.isArray(body.methods) ||
+    typeof body.offlinePaymentDays !== "number"
+  )
+    return Response.json(
+      { ok: false, error: "komoju_account_invalid" },
+      {
+        status: 422,
+      },
+    );
+  previewKomoju = komojuPreviewAccount(
+    body.publishableKey,
+    body.methods,
+    body.offlinePaymentDays,
+  );
+  return Response.json({ ok: true, account: previewKomoju });
+}
+
+function komojuPreviewAccount(
+  publishableKey: string,
+  methods: unknown[],
+  offlinePaymentDays: number,
+): Record<string, unknown> {
+  return {
+    provider: "komoju",
+    paymentProviderBindingId: "payment_binding_komoju",
+    environment: publishableKey.includes("_live_")
+      ? "production"
+      : "development",
+    publishableKey,
+    methods,
+    offlinePaymentDays,
+    country: "JP",
+    currency: "JPY",
+    state: "active",
+    webhookUrl:
+      "https://commerce.pantry.kiji.sh/v1/providers/komoju/webhooks/merchant_preview/payment_binding_komoju",
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 installTypeSafePreview();

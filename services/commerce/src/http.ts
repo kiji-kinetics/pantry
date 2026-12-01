@@ -15,6 +15,7 @@ import type { ApiAccess } from "./api-access.ts";
 import type { BankPayouts } from "./payments/bank-payouts.ts";
 import type { SquarePaymentAccounts } from "./payments/square/square-payments.ts";
 import type { StripePaymentAccounts } from "./payments/stripe/stripe-payments.ts";
+import type { KomojuPaymentAccounts } from "./payments/komoju/komoju-accounts.ts";
 import type { FeedConsumers } from "./feed-consumers.ts";
 import type { ShopNameRegistry } from "./shop-names.ts";
 import {
@@ -23,6 +24,7 @@ import {
   pausedPlugin,
 } from "./http/admission.ts";
 import type { HttpRouteContext } from "./http/context.ts";
+import { buyerPreflight, fromAllowedSite } from "./http/buyer-origin.ts";
 import { requireToken } from "./http/request-body.ts";
 import { jsonResponse } from "./http/responses.ts";
 import { customerBuyerAccountGateway } from "./http/routes/buyer-account.ts";
@@ -45,6 +47,8 @@ type CommerceHttpApiOptions = Readonly<{
   paymentAccounts?: StripePaymentAccounts;
   /** Connected Square locations; without them Commerce runs no Square payment itself. */
   squareAccounts?: SquarePaymentAccounts;
+  /** Merchants' own KOMOJU accounts; without them Commerce runs no KOMOJU payment. */
+  komojuAccounts?: KomojuPaymentAccounts;
   /** The money that the providers send to the bank; without it the read is empty. */
   bankPayouts?: BankPayouts;
   notifications?: NotificationGateway;
@@ -54,6 +58,8 @@ type CommerceHttpApiOptions = Readonly<{
   media?: MediaStore;
   /** Shop names (Plan 40B phase 2); without it the shop name routes answer 503. */
   shopNames?: ShopNameRegistry;
+  /** Purin's own pages, such as shop.kiji.sh; none when absent. */
+  firstPartyOrigins?: readonly string[];
   entityPlane?: EntityPlaneService;
 }>;
 
@@ -65,6 +71,7 @@ export class CommerceHttpApi {
   readonly #access: ApiAccess | undefined;
   readonly #paymentAccounts: StripePaymentAccounts | undefined;
   readonly #squareAccounts: SquarePaymentAccounts | undefined;
+  readonly #komojuAccounts: KomojuPaymentAccounts | undefined;
   readonly #bankPayouts: BankPayouts | undefined;
   readonly #feedConsumers: FeedConsumers | undefined;
   readonly #buyerAccounts: BuyerAccountGateway;
@@ -84,6 +91,7 @@ export class CommerceHttpApi {
     this.#access = options.access;
     this.#paymentAccounts = options.paymentAccounts;
     this.#squareAccounts = options.squareAccounts;
+    this.#komojuAccounts = options.komojuAccounts;
     this.#bankPayouts = options.bankPayouts;
     this.#feedConsumers = options.feedConsumers;
     this.#buyerAccounts = customerBuyerAccountGateway(
@@ -105,6 +113,7 @@ export class CommerceHttpApi {
       access: this.#access,
       paymentAccounts: this.#paymentAccounts,
       squareAccounts: this.#squareAccounts,
+      komojuAccounts: this.#komojuAccounts,
       bankPayouts: this.#bankPayouts,
       feedConsumers: this.#feedConsumers,
       buyerAccounts: this.#buyerAccounts,
@@ -114,6 +123,7 @@ export class CommerceHttpApi {
       archive: this.#archive,
       media: this.#media,
       shopNames: this.#shopNames,
+      firstPartyOrigins: options.firstPartyOrigins ?? [],
     };
   }
 
@@ -254,6 +264,8 @@ export class CommerceHttpApi {
 
   async handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "OPTIONS")
+      return buyerPreflight(this.#routes, request, url.pathname);
     const matched = matchRoute(url.pathname, request.method);
     if (matched === undefined) {
       return jsonResponse(404, { message: "Route not found" });
@@ -261,9 +273,13 @@ export class CommerceHttpApi {
     const { route, definition } = matched;
     const respond = async (): Promise<Response> => {
       if (isBuyerRoute(route))
-        return (
-          pausedPlugin(this.#routes, route) ??
-          handleBuyerRoute(this.#routes, request, route)
+        return fromAllowedSite(
+          this.#routes,
+          request,
+          route,
+          async () =>
+            pausedPlugin(this.#routes, route) ??
+            handleBuyerRoute(this.#routes, request, route),
         );
       const admitted = admitAdminRequest(this.#routes, request, route);
       if (admitted instanceof Response) return admitted;

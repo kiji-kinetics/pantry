@@ -5,21 +5,9 @@ import {
 } from "@purin-labs/commerce-client";
 
 import type { Env } from "@purin-labs/kernel/env";
-import { admitUserMutation } from "@purin-labs/control/worker/admission/control-mutation";
-import {
-  resolveMerchantControlContext,
-  type MerchantControlContext,
-} from "@purin-labs/area-commerce-contract/server/merchant-control";
-import {
-  authorizeOrganisationRequest,
-  type AuthorizedOrganisationRequest,
-} from "@purin-labs/control/worker/authorization";
-import {
-  controlError,
-  controlJson,
-  readJsonRecord,
-} from "@purin-labs/control/worker/http";
-import { recordCommerceMutationReceipt } from "@purin-labs/control/worker/mutation-receipt";
+import { authorizeMerchantRead } from "@purin-labs/area-commerce-contract/server/merchant-control";
+import { controlError, controlJson } from "@purin-labs/control/worker/http";
+import { merchantMutation } from "./merchant-mutation";
 import type { Variant } from "@purin-labs/type-utils";
 
 /**
@@ -71,17 +59,15 @@ export async function handleCommerceApiKeyControlRoute(
   if (request.method === "POST")
     return issueKey(request, env, route.organisationIdRaw);
   if (request.method !== "GET") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
+  const read = await authorizeMerchantRead(
     request,
     env,
     route.organisationIdRaw,
     "admin",
-    false,
   );
-  if (!authorized.ok) return authorized.response;
-  const context = await resolveMerchantControlContext(env, authorized);
-  if (context instanceof Response) return context;
-  const listed = await context.client.listApiCredentials(context.merchantId);
+  if (read instanceof Response) return read;
+  const { client, merchantId } = read.context;
+  const listed = await client.listApiCredentials(merchantId);
   if (!listed.ok) return commerceErrorResponse(listed.error);
   return controlJson({
     ok: true,
@@ -91,30 +77,17 @@ export async function handleCommerceApiKeyControlRoute(
   });
 }
 
-async function issueKey(
+function issueKey(
   request: Request,
   env: Env,
   organisationIdRaw: string,
 ): Promise<Response> {
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
+  return merchantMutation(request, env, {
     organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("api_key_request_invalid", 422);
-  const key = parseKey(body.value);
-  if (key === null) return controlError("api_key_request_invalid", 422);
-  return mutate(
-    request,
-    env,
-    authorized,
-    body.value,
-    "commerce_api_key.issue",
-    async (context) => {
+    operation: "commerce_api_key.issue",
+    invalid: "api_key_request_invalid",
+    parse: parseKey,
+    change: async (context, key) => {
       const issued = await context.client.issueApiKey(context.merchantId, key);
       if (!issued.ok) return { response: commerceErrorResponse(issued.error) };
       const { key: secret, ...apiKey } = issued.value;
@@ -124,31 +97,20 @@ async function issueKey(
         firstBody: { ok: true, apiKey, key: secret },
       };
     },
-  );
+  });
 }
 
-async function revokeKey(
+function revokeKey(
   request: Request,
   env: Env,
   route: Variant<CommerceApiKeyControlRoute, "commerceApiKeyRevocation">,
 ): Promise<Response> {
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    route.organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("api_key_request_invalid", 422);
-  return mutate(
-    request,
-    env,
-    authorized,
-    body.value,
-    "commerce_api_key.revoke",
-    async (context) => {
+  return merchantMutation(request, env, {
+    organisationIdRaw: route.organisationIdRaw,
+    operation: "commerce_api_key.revoke",
+    invalid: "api_key_request_invalid",
+    parse: (body) => body,
+    change: async (context) => {
       const revoked = await context.client.revokeApiKey(
         context.merchantId,
         route.credentialIdRaw,
@@ -157,50 +119,7 @@ async function revokeKey(
         ? { body: { ok: true, apiKey: revoked.value } }
         : { response: commerceErrorResponse(revoked.error) };
     },
-  );
-}
-
-/** One key change, replayed by its control mutation boundary. */
-async function mutate(
-  request: Request,
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-  body: Readonly<Record<string, unknown>>,
-  operation: string,
-  change: (
-    context: MerchantControlContext,
-  ) => Promise<
-    | Readonly<{ body: Readonly<Record<string, unknown>>; firstBody?: unknown }>
-    | Readonly<{ response: Response }>
-  >,
-): Promise<Response> {
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: new URL(request.url).pathname,
-    operation,
   });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const context = await resolveMerchantControlContext(env, authorized);
-  if (context instanceof Response) return context;
-  const result = await change(context);
-  if ("response" in result) return result.response;
-  const recorded = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody: result.body,
-    now: Date.now(),
-  });
-  if (!recorded.ok) return controlError(recorded.error.code, 409);
-  return controlJson(result.firstBody ?? result.body);
 }
 
 function parseKey(

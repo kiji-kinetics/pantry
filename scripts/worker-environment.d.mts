@@ -18,4 +18,7 @@ export declare const WORKER_DOMAINS: Readonly<
 export declare function releaseTargetProblems(
   config: ReleaseTargetConfig,
 ): string[];
+export declare function releaseZoneProblems(
+  domains?: Readonly<Record<string, readonly string[]>>,
+): string[];
 export declare function requireReleaseTarget(config: ReleaseTargetConfig): void;

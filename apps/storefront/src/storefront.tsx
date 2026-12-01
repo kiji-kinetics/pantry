@@ -2,7 +2,6 @@ import React from "react";
 import {
   CommerceStorefrontClient,
   type CommerceBuyerSessionV4,
-  type CommercePaymentClientConfirmationV1,
 } from "@purin-labs/commerce-client";
 import type { Variant } from "@purin-labs/type-utils";
 import { assertNever, isRecord } from "@purin-labs/std";
@@ -18,11 +17,9 @@ import type {
   CafeConfiguration,
   ShippingBasket,
   ShippingConfiguration,
-  SquarePayments,
   StorefrontAppProps,
   StorefrontConfiguration,
   StorefrontState,
-  StripeClient,
 } from "./storefront-types.ts";
 import {
   clearOrderStatusUrl,
@@ -75,9 +72,10 @@ import {
 } from "./shipping-address.ts";
 import type { ShippingAddressField } from "./shipping-address.ts";
 import { storefrontCheckoutFlow } from "./storefront-checkout-flow.tsx";
+import { storefrontPayment } from "./storefront-payment.tsx";
 import { storefrontOrderViews } from "./storefront-order-views.tsx";
 import { StatusView } from "./storefront-views.tsx";
-import { ProviderPaymentView } from "./provider-payment.tsx";
+import { PaymentView } from "./payment-view.tsx";
 import { storefrontCatalogViews } from "./storefront-catalog-views.tsx";
 export {
   orderNeedsPolling,
@@ -85,18 +83,6 @@ export {
 } from "./order-presentation.ts";
 export { parseStoredCheckoutRecovery } from "./checkout-recovery.ts";
 export { normalizedBuyerContact } from "./shipping-address.ts";
-
-declare global {
-  interface Window {
-    Stripe?: (
-      publishableKey: string,
-      options: Readonly<{ stripeAccount: string }>,
-    ) => StripeClient;
-    Square?: Readonly<{
-      payments: (applicationId: string, locationId: string) => SquarePayments;
-    }>;
-  }
-}
 
 const MERCHANT_ID = "merchant_nuki_cafe_demo";
 
@@ -214,10 +200,7 @@ export class StorefrontApp extends React.Component<
       this.props.config.kind === "cafe"
         ? cafeInterfaceCopy(this.cafeLanguage).htmlLanguage
         : "en";
-    this.kioskMode = readKioskMode(
-      this.props.config,
-      window.location,
-    );
+    this.kioskMode = readKioskMode(this.props.config, window.location);
     window.addEventListener("hashchange", this.handleHashChange);
     void this.bootstrap();
   }
@@ -299,10 +282,10 @@ export class StorefrontApp extends React.Component<
     return storefrontRecovery.recoverSubmittedCheckout.apply(this, args);
   }
 
-  recoverPendingPaymentSession(
-    ...args: Parameters<typeof storefrontRecovery.recoverPendingPaymentSession>
+  recoverSquareCard(
+    ...args: Parameters<typeof storefrontRecovery.recoverSquareCard>
   ) {
-    return storefrontRecovery.recoverPendingPaymentSession.apply(this, args);
+    return storefrontRecovery.recoverSquareCard.apply(this, args);
   }
 
   createCafeQuote = (event: React.FormEvent<HTMLFormElement>): void => {
@@ -804,90 +787,78 @@ export class StorefrontApp extends React.Component<
 
   pay = (): void => {
     const current = this.state;
-    if (current.kind === "pickup_quote" && !current.expired)
-      void this.submitPickupPayment(current.context, current.quote);
-    if (current.kind === "shipping_quote" && !current.expired)
-      void this.submitShippingPayment(current.context, current.quote);
-    if (current.kind === "indeterminate_pickup")
-      void this.reconcilePickupPayment(current.context, current.quote, {
-        kind: "provider_ui_completed",
-      });
-    if (current.kind === "indeterminate_shipping")
-      void this.reconcileShippingPayment(current.context, current.quote, {
+    if (
+      (current.kind === "pickup_quote" || current.kind === "shipping_quote") &&
+      !current.expired
+    )
+      void this.openPayment(current.context, current.quote);
+    if (
+      current.kind === "indeterminate_pickup" ||
+      current.kind === "indeterminate_shipping"
+    )
+      void this.reconcilePayment(current.context, current.quote, {
         kind: "provider_ui_completed",
       });
   };
 
-  submitPickupPayment(
-    ...args: Parameters<typeof storefrontCheckoutFlow.submitPickupPayment>
-  ) {
-    return storefrontCheckoutFlow.submitPickupPayment.apply(this, args);
+  openPayment(...args: Parameters<typeof storefrontPayment.openPayment>) {
+    return storefrontPayment.openPayment.apply(this, args);
   }
 
-  submitShippingPayment(
-    ...args: Parameters<typeof storefrontCheckoutFlow.submitShippingPayment>
-  ) {
-    return storefrontCheckoutFlow.submitShippingPayment.apply(this, args);
-  }
-
-  createPaymentSession(
-    ...args: Parameters<typeof storefrontCheckoutFlow.createPaymentSession>
-  ) {
-    return storefrontCheckoutFlow.createPaymentSession.apply(this, args);
-  }
-
-  confirmProviderPayment = (
-    confirmation: CommercePaymentClientConfirmationV1,
+  finishPayment = (
+    ...args: Parameters<typeof storefrontPayment.finishPayment>
   ): void => {
-    const current = this.state;
-    if (current.kind === "payment_pickup")
-      void this.reconcilePickupPayment(
-        current.context,
-        current.quote,
-        confirmation,
-      );
-    if (current.kind === "payment_shipping")
-      void this.reconcileShippingPayment(
-        current.context,
-        current.quote,
-        confirmation,
-      );
+    void storefrontPayment.finishPayment.apply(this, args);
   };
 
-  reconcilePickupPayment(
-    ...args: Parameters<typeof storefrontCheckoutFlow.reconcilePickupPayment>
-  ) {
-    return storefrontCheckoutFlow.reconcilePickupPayment.apply(this, args);
+  leavePayment = (): void => {
+    void storefrontPayment.leavePayment.apply(this);
+  };
+
+  endPayment(...args: Parameters<typeof storefrontPayment.endPayment>) {
+    return storefrontPayment.endPayment.apply(this, args);
   }
 
-  reconcileShippingPayment(
-    ...args: Parameters<typeof storefrontCheckoutFlow.reconcileShippingPayment>
+  openSquareCard = (): void => {
+    void storefrontPayment.openSquareCard.apply(this);
+  };
+
+  startSquareCard(
+    ...args: Parameters<typeof storefrontPayment.startSquareCard>
   ) {
-    return storefrontCheckoutFlow.reconcileShippingPayment.apply(this, args);
+    return storefrontPayment.startSquareCard.apply(this, args);
   }
 
-  reconcileQuote(
-    ...args: Parameters<typeof storefrontCheckoutFlow.reconcileQuote>
+  paySquareCard = (sourceToken: string): void => {
+    const current = this.state;
+    if (
+      current.kind === "payment_pickup" ||
+      current.kind === "payment_shipping"
+    )
+      void this.reconcilePayment(current.context, current.quote, {
+        kind: "square_source_token",
+        sourceToken,
+      });
+  };
+
+  reconcilePayment(
+    ...args: Parameters<typeof storefrontPayment.reconcilePayment>
   ) {
-    return storefrontCheckoutFlow.reconcileQuote.apply(this, args);
+    return storefrontPayment.reconcilePayment.apply(this, args);
   }
 
-  restoreQuoteWithError(
-    ...args: Parameters<typeof storefrontCheckoutFlow.restoreQuoteWithError>
-  ) {
-    return storefrontCheckoutFlow.restoreQuoteWithError.apply(this, args);
+  restoreQuote(...args: Parameters<typeof storefrontPayment.restoreQuote>) {
+    return storefrontPayment.restoreQuote.apply(this, args);
   }
 
-  restoreExpiredQuote(
-    ...args: Parameters<typeof storefrontCheckoutFlow.restoreExpiredQuote>
-  ) {
-    return storefrontCheckoutFlow.restoreExpiredQuote.apply(this, args);
+  readQuote(...args: Parameters<typeof storefrontPayment.readQuote>) {
+    return storefrontPayment.readQuote.apply(this, args);
   }
 
   readPlacedOrder(
-    ...args: Parameters<typeof storefrontCheckoutFlow.readPlacedOrder>
+    ...args: Parameters<typeof storefrontPayment.readPlacedOrder>
   ) {
-    return storefrontCheckoutFlow.readPlacedOrder.apply(this, args);
+    return storefrontPayment.readPlacedOrder.apply(this, args);
   }
 
   showOrder(...args: Parameters<typeof storefrontCheckoutFlow.showOrder>) {
@@ -896,20 +867,13 @@ export class StorefrontApp extends React.Component<
 
   startNewOrder = (): void => {
     const current = this.state;
-    if (current.kind !== "declined") return;
-    const context: BuyerContext = {
-      ...current.context,
-      runId: newRunId(),
-      cart: { kind: "absent" },
-    };
-    saveStoredCheckoutContext(this.props.config, context);
-    this.setState({
-      kind: "catalog",
-      context,
-      continuation: { kind: "new" },
-      feedback: { kind: "none" },
-    });
+    if (current.kind === "declined")
+      this.restartOrder(current.context, { kind: "none" });
   };
+
+  restartOrder(...args: Parameters<typeof storefrontPayment.restartOrder>) {
+    return storefrontPayment.restartOrder.apply(this, args);
+  }
 
   copyOrderLink = (): void => {
     const current = this.state;
@@ -1189,19 +1153,19 @@ export class StorefrontApp extends React.Component<
           />
         );
       case "payment_pickup":
-        return (
-          <ProviderPaymentView
-            session={this.state.payment.session}
-            total={this.state.quote.quote.totals.total}
-            onConfirmed={this.confirmProviderPayment}
-          />
-        );
       case "payment_shipping":
         return (
-          <ProviderPaymentView
-            session={this.state.payment.session}
-            total={this.state.quote.quote.totals.total}
-            onConfirmed={this.confirmProviderPayment}
+          <PaymentView
+            key={this.state.quote.checkoutId}
+            config={this.props.config}
+            context={this.state.context}
+            quote={this.state.quote}
+            collection={this.state.collection}
+            language={this.cafeLanguage}
+            onResult={this.finishPayment}
+            onSquareCard={this.openSquareCard}
+            onSquareToken={this.paySquareCard}
+            onEdit={this.leavePayment}
           />
         );
       case "declined":

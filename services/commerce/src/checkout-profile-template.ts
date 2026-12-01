@@ -43,9 +43,14 @@ export function buildStorefrontCheckoutProfileTemplate(
       fulfillmentPolicy: templateFulfillmentPolicy(input.storefront),
       taxPolicy: templateTaxPolicy(input.storefront),
       paymentPolicy: {
-        kind: "external_provider",
-        paymentProviderBindingId:
-          input.paymentProviderBindingId ?? TEMPLATE_PAYMENT_BINDING_ID,
+        kind: "method_routes",
+        routes: [
+          {
+            method: "card",
+            paymentProviderBindingId:
+              input.paymentProviderBindingId ?? TEMPLATE_PAYMENT_BINDING_ID,
+          },
+        ],
       },
       afterSalePolicy: {
         cancellationPolicyId: "cancellation_policy_standard",

@@ -334,6 +334,13 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   outcomes. Artifact: `output/plan-24/cafe-day.json`. Each S6 journey needs
   `cargo` and `MUJOCO_DIR` (or
   `PANTRY_COBOT_CONTROLLER_BINARY`).
+- `e2e/merchant-webhooks.test.ts`, `e2e/storefront-site-origins.test.ts` and
+  `e2e/pi-webhooks.test.ts` are the journeys of the Webhooks page, the site lists and
+  their agent tools (Plan 98 Slice 4): a secret is in exactly one answer, a receiver
+  checks real posts with it, Pantry's own subscription stays hidden and unchanged, and a
+  stale list is refused. `e2e/merchant-settings-support.ts` holds the shop with a person
+  in each role, the receiver, and the search for a secret in the logs and in the rows of
+  the Organisation, Case, Session and connector objects.
 - `commerce-fixture-worker.ts` runs Commerce's built fixture Worker in
   Miniflare: the production Worker with a deterministic payment gateway, an
   optional fixed clock and named seed scenarios at `/test-fixture`. The E2E

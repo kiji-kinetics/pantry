@@ -36,6 +36,26 @@ the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
    pnpm --filter @purin-labs/platform run deploy
    ```
 
+## The commerce engine and the payment frame
+
+The Worker `pantry-commerce` has its own deploy, which builds the payment frame
+first (`packages/checkout/dist/frame`, the asset of `CHECKOUT_ASSETS`):
+
+```bash
+pnpm --filter @purin-labs/commerce-worker run deploy
+```
+
+- Plan 98 deploys with the cutover of Plan 99 or after it, and never before it.
+  Without Plan 99 in the tree, the release guard refuses each production Worker,
+  because the hosts are in two zones. The first deploy makes the custom domain
+  `checkout.kiji.sh`. A new public origin is a release of its own (`AGENTS.md`,
+  "Persistence and deployment"). After it, read
+  `https://checkout.kiji.sh/frame/<merchant>/<storefront>/` and check that its
+  `content-security-policy` names `https://shop.kiji.sh` in `frame-ancestors`.
+- Deploy the engine before the shop Worker (`deploy:shop`), because the shop's
+  payment step opens the frame. Each merchant database upgrades to schema 95 at
+  its first request.
+
 ## The CI gate of a release
 
 A release needs one passed run of the workflow Pantry on the exact release commit. Choose

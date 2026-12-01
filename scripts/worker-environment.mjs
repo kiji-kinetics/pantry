@@ -47,11 +47,27 @@ export const WORKER_NAMES = {
  */
 export const WORKER_DOMAINS = {
   pantry: ["pantry.purin.io"],
-  "pantry-commerce": ["commerce.pantry.purin.io"],
+  "pantry-commerce": ["commerce.pantry.purin.io", "checkout.kiji.sh"],
   "pantry-slack-ingress": ["slack.pantry.purin.io"],
   "pantry-docs": ["docs.pantry.purin.io"],
   "purin-shop": ["shop.purin.io", "menu.purin.io"],
 };
+
+/**
+ * The stack is in one Cloudflare account, so its hosts are in one zone. A tree
+ * that names two, such as Plan 98 while the other hosts are on purin.io, may
+ * not be deployed: one of the hosts would be in another account.
+ */
+export function releaseZoneProblems(domains = WORKER_DOMAINS) {
+  const zones = new Set(
+    Object.values(domains)
+      .flat()
+      .map((domain) => domain.split(".").slice(-2).join(".")),
+  );
+  return zones.size <= 1
+    ? []
+    : [`hosts in two zones: ${[...zones].join(", ")}`];
+}
 
 const PRODUCTION_WORKER_NAMES = new Set(
   Object.values(WORKER_NAMES).map((names) => names.production),
@@ -77,7 +93,7 @@ export function releaseTargetProblems(config) {
 
 /** Refuses a deployment of a production profile that is not a Pantry Worker. */
 export function requireReleaseTarget(config) {
-  const problems = releaseTargetProblems(config);
+  const problems = [...releaseTargetProblems(config), ...releaseZoneProblems()];
   if (problems.length > 0)
     throw new Error(
       `${config.name}: the release guard refuses this deployment: ${problems.join("; ")}`,

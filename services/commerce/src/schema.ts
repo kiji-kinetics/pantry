@@ -14,7 +14,7 @@ import { MEDIA_SCHEMA } from "./plugins/media/index.ts";
 import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 
-const SCHEMA_VERSION = 93;
+const SCHEMA_VERSION = 95;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -152,8 +152,10 @@ const BANK_PAYOUT_SCHEMA_V85 = `CREATE TABLE bank_payout (
 CREATE INDEX bank_payout_by_arrival
 ON bank_payout (merchant_id, arrival_date);`;
 
-const FAILED_PAYMENT_INDEXES_V84 = `CREATE INDEX checkout_payment_attempt_state
-ON checkout_payment_attempt (merchant_id, lifecycle_state);
+const FAILED_PAYMENT_INDEXES_V84_ATTEMPT = `CREATE INDEX checkout_payment_attempt_state
+ON checkout_payment_attempt (merchant_id, lifecycle_state);`;
+
+const FAILED_PAYMENT_INDEXES_V84 = `${FAILED_PAYMENT_INDEXES_V84_ATTEMPT}
 CREATE INDEX buyer_checkout_session
 ON buyer_checkout (merchant_id, buyer_session_digest)
 WHERE buyer_session_digest IS NOT NULL;`;
@@ -553,7 +555,7 @@ CREATE TABLE checkout_payment_attempt (
   currency TEXT NOT NULL,
   payment_provider TEXT NOT NULL CHECK (
     payment_provider IN (
-      'stripe_online', 'gmo_pg_online', 'square_online',
+      'stripe_online', 'gmo_pg_online', 'square_online', 'komoju_online',
       'square_terminal', 'gmo_stera'
     )
   ),
@@ -624,8 +626,6 @@ const PRODUCT_HANDLE_INDEX = `CREATE UNIQUE INDEX IF NOT EXISTS product_handle_u
   ON product (merchant_id, handle) WHERE handle IS NOT NULL;`;
 const OFFER_COMPARE_AT_COLUMN = `compare_at_amount_minor INTEGER CHECK (compare_at_amount_minor IS NULL OR compare_at_amount_minor > 0)`;
 
-
-
 // An order change: an edit, or a payment that a balance checkout added. The
 // order record is the current order; these rows say how it got there.
 // An order change: an edit, an exchange or a later payment.
@@ -660,7 +660,6 @@ const NOTIFICATION_OUTBOX_INDEX = `
 CREATE INDEX IF NOT EXISTS notification_outbox_pending
   ON notification_outbox (status, created_at) WHERE status = 'pending';`;
 
-
 // The buyer email outbox: one row for each message to send. The baseline
 // builds it right after the customer plugin's tables.
 const NOTIFICATION_OUTBOX_SCHEMA = `${notificationOutboxTable("notification_outbox")}${NOTIFICATION_OUTBOX_INDEX}`;
@@ -689,7 +688,6 @@ CREATE TABLE IF NOT EXISTS ${name} (
 ) STRICT;`;
 }
 
-
 // Webhook subscriptions and their deliveries. Each subscription reads the
 // event feed with its own cursor; a delivery row tracks one event's posts.
 // After a secret rotation the previous secret also signs posts until it
@@ -708,6 +706,7 @@ CREATE TABLE IF NOT EXISTS webhook_subscription (
   occurred_at TEXT NOT NULL,
   previous_secret TEXT,
   previous_secret_expires_at TEXT,
+  secret_unshown INTEGER NOT NULL DEFAULT 0 CHECK (secret_unshown IN (0, 1)),
   PRIMARY KEY (merchant_id, subscription_id)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS webhook_delivery (
@@ -764,8 +763,6 @@ CREATE TABLE IF NOT EXISTS archive_entry (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS archive_entry_events
   ON archive_entry (merchant_id, kind, merchant_revision, record_id);`;
-
-
 
 // Admin API credentials (Plan 76 phase 2): API keys that the operator issued
 // and app installations, each for this merchant only. Only a SHA-256 of the
@@ -978,8 +975,6 @@ CREATE TABLE IF NOT EXISTS feed_consumer (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (merchant_id, consumer_id)
 ) STRICT;`;
-
-
 
 const NORMALIZED_COMMERCE_SCHEMA = `
 CREATE TABLE location (
@@ -1566,7 +1561,6 @@ CREATE TABLE IF NOT EXISTS refund_command (
 ) STRICT;
 `;
 
-
 // Money that staff took outside a payment provider (Plan 77 step 2, schema
 // 69; extended with counter cash tendered/change in Plan 90, schema 91): cash,
 // or a bank transfer with its reference. Each row is the tender of one
@@ -1839,7 +1833,9 @@ export function initializeCommerceSchema(
       if (from < 90) applySchemaV90(database, appliedAt);
       if (from < 91) applySchemaV91(database, appliedAt);
       if (from < 92) applySchemaV92(database, appliedAt);
-      applySchemaV93(database, appliedAt);
+      if (from < 93) applySchemaV93(database, appliedAt);
+      if (from < 94) applySchemaV94(database, appliedAt);
+      applySchemaV95(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -1847,9 +1843,7 @@ export function initializeCommerceSchema(
   initializeEntityPlaneSchema(database);
 }
 
-export function assertCommerceSchemaReady(
-  database: CommerceDatabase,
-): void {
+export function assertCommerceSchemaReady(database: CommerceDatabase): void {
   let row: SchemaVersionRow | undefined;
   try {
     row = database
@@ -1872,7 +1866,7 @@ function applySchemaBaseline(
   appliedAt: string,
 ): void {
   database.exec(
-    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${DRAFT_ORDER_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${MERCHANT_PLUGIN_SCHEMA}\n${PLUGIN_FAILURE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${PLUGIN_FIELD_SCHEMA}\n${PLUGIN_HANDLER_SCHEMA}\n${PLUGIN_ENTITY_TYPE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${COMPANY_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}`,
+    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${DRAFT_ORDER_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${MERCHANT_PLUGIN_SCHEMA}\n${PLUGIN_FAILURE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${PLUGIN_FIELD_SCHEMA}\n${PLUGIN_HANDLER_SCHEMA}\n${PLUGIN_ENTITY_TYPE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${COMPANY_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${SITE_ORIGIN_SCHEMA_V95}`,
   );
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
@@ -2129,6 +2123,96 @@ DROP TABLE checkout_payment_attempt_v90;
 CREATE INDEX checkout_payment_attempt_state
   ON checkout_payment_attempt (merchant_id, lifecycle_state);
 `;
+
+// Schema 94 (Plan 98 Slice 2): KOMOJU accounts and payments, and the
+// provider `komoju_online` in the payment attempt's CHECK. No table refers to
+// checkout_payment_attempt, so its rows move to a copy without constraints,
+// and the table is made again with the DDL of a new database. Frozen DDL.
+const KOMOJU_SCHEMA_V94 = `
+CREATE TABLE IF NOT EXISTS komoju_payment_account (
+  merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
+  payment_provider_binding_id TEXT NOT NULL,
+  environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
+  publishable_key TEXT NOT NULL,
+  sealed_secret_key TEXT NOT NULL,
+  sealed_webhook_secret TEXT NOT NULL,
+  methods_json TEXT NOT NULL CHECK (json_valid(methods_json)),
+  offline_payment_days INTEGER NOT NULL CHECK (
+    offline_payment_days BETWEEN 1 AND 30
+  ),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (merchant_id, payment_provider_binding_id)
+) STRICT;
+CREATE UNIQUE INDEX IF NOT EXISTS komoju_payment_account_by_key
+ON komoju_payment_account (merchant_id, publishable_key);
+CREATE TABLE IF NOT EXISTS komoju_payment (
+  merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
+  payment_attempt_id TEXT NOT NULL,
+  payment_provider_binding_id TEXT NOT NULL,
+  method TEXT NOT NULL CHECK (
+    method IN (
+      'card', 'konbini', 'bank_transfer', 'pay_easy', 'paypay',
+      'rakuten_pay', 'merpay', 'au_pay', 'd_barai', 'paidy'
+    )
+  ),
+  reference_kind TEXT NOT NULL CHECK (reference_kind IN ('session', 'payment')),
+  reference TEXT,
+  reserved_at TEXT NOT NULL,
+  PRIMARY KEY (merchant_id, payment_attempt_id)
+) STRICT;`;
+
+const SCHEMA_V94_MIGRATION = `
+CREATE TABLE checkout_payment_attempt_v93 AS
+  SELECT * FROM checkout_payment_attempt ORDER BY rowid;
+DROP TABLE checkout_payment_attempt;
+${CHECKOUT_PAYMENT_ATTEMPT_SCHEMA}
+INSERT INTO checkout_payment_attempt (
+  merchant_id, payment_attempt_id, checkout_id, revision, checkout_revision,
+  quote_digest, amount_minor, currency, payment_provider, provider_request_id,
+  idempotency_key, lifecycle_state, payment_attempt_json
+)
+SELECT
+  merchant_id, payment_attempt_id, checkout_id, revision, checkout_revision,
+  quote_digest, amount_minor, currency, payment_provider, provider_request_id,
+  idempotency_key, lifecycle_state, payment_attempt_json
+FROM checkout_payment_attempt_v93 ORDER BY rowid;
+DROP TABLE checkout_payment_attempt_v93;
+${FAILED_PAYMENT_INDEXES_V84_ATTEMPT}
+${KOMOJU_SCHEMA_V94}
+`;
+
+function applySchemaV94(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(SCHEMA_V94_MIGRATION);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(94, appliedAt);
+}
+
+// Schema 95 (Plan 98) only adds the sites that may embed a storefront's
+// payment frame, and whether a webhook secret still waits to be shown (the
+// baseline has it in WEBHOOK_SCHEMA), so no row moves. Frozen DDL.
+const SITE_ORIGIN_SCHEMA_V95 = `
+CREATE TABLE IF NOT EXISTS storefront_site_origin (
+  merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
+  storefront_id TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  site_origins_json TEXT NOT NULL CHECK (json_valid(site_origins_json)),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (merchant_id, storefront_id)
+) STRICT;`;
+
+const WEBHOOK_SECRET_UNSHOWN_SCHEMA_V95 = `
+ALTER TABLE webhook_subscription ADD COLUMN secret_unshown INTEGER NOT NULL
+  DEFAULT 0 CHECK (secret_unshown IN (0, 1));`;
+
+function applySchemaV95(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(SITE_ORIGIN_SCHEMA_V95);
+  database.exec(WEBHOOK_SECRET_UNSHOWN_SCHEMA_V95);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(95, appliedAt);
+}
 
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no
 // existing row moves.

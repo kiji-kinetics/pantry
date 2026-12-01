@@ -5,13 +5,17 @@
 // exact keys where the reader requires them, and each cross-field rule of the
 // reader as a refinement.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@purin-labs/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@purin-labs/contract-schema";
 import {
   countryCodeTextSchema,
   normalizedTextSchema,
   utcTimestampSchema,
 } from "./fields.ts";
 import { wireMoneySchema } from "./api-common.ts";
+import { commercePaymentMethodSchema } from "./payment-bindings.ts";
 import { wireCheckoutProfileReferenceSchema } from "./api-admin.ts";
 import {
   parsedQuoteTotalsSchema,
@@ -334,24 +338,23 @@ const buyerShippingMarketSchema = ReadonlyStrictObject({
 });
 type BuyerShippingMarket = Static<typeof buyerShippingMarketSchema>;
 
-const commerceBuyerQuotedShippingCheckoutV1Schema =
-  ReadonlyStrictObject({
-    schemaVersion: Type.Literal("commerce.buyer-quoted-shipping-checkout.v1"),
-    ...quotedCheckout,
-    quote: Type.Refine(
-      ReadonlyStrictObject({
-        quoteDigest: text,
-        lines: ImmutableArray(buyerQuotedCatalogLineSchema, { minItems: 1 }),
-        totals: buyerQuoteTotalsSchema,
-        shipping: buyerShippingQuoteSchema,
-        expiresAt: utcTimestampSchema,
-        storedValue: Type.Optional(buyerStoredValueSchema),
-        market: Type.Optional(buyerShippingMarketSchema),
-      }),
-      shippingQuoteMatches,
-      shippingQuoteError,
-    ),
-  });
+const commerceBuyerQuotedShippingCheckoutV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.buyer-quoted-shipping-checkout.v1"),
+  ...quotedCheckout,
+  quote: Type.Refine(
+    ReadonlyStrictObject({
+      quoteDigest: text,
+      lines: ImmutableArray(buyerQuotedCatalogLineSchema, { minItems: 1 }),
+      totals: buyerQuoteTotalsSchema,
+      shipping: buyerShippingQuoteSchema,
+      expiresAt: utcTimestampSchema,
+      storedValue: Type.Optional(buyerStoredValueSchema),
+      market: Type.Optional(buyerShippingMarketSchema),
+    }),
+    shippingQuoteMatches,
+    shippingQuoteError,
+  ),
+});
 
 const checkoutSession = ReadonlyOpenObject({
   token: text,
@@ -375,9 +378,7 @@ export type CommerceOrderBalanceCheckoutV1 = Static<
 >;
 
 const addressValidation = {
-  schemaVersion: Type.Literal(
-    "commerce.buyer-shipping-address-validation.v1",
-  ),
+  schemaVersion: Type.Literal("commerce.buyer-shipping-address-validation.v1"),
   validationReference: text,
   expiresAt: utcTimestampSchema,
 };
@@ -438,6 +439,14 @@ const commerceBuyerCheckoutRecoveryV1Schema = ReadonlyStrictObject({
       payment: buyerCheckoutPaymentProgressSchema,
     }),
   ]),
+  /**
+   * The methods that the buyer can pay with now (Plan 98): each method that
+   * the checkout's profile routes to a binding that can charge and takes it.
+   * An offline method that cannot be due before the pickup is not listed.
+   */
+  paymentMethods: Type.Optional(
+    ImmutableArray(commercePaymentMethodSchema, { uniqueItems: true }),
+  ),
 });
 
 const paymentResult = {

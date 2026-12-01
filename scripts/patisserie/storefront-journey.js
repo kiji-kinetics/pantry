@@ -9,8 +9,8 @@ async (opener) => {
   // Japanese, and asks for a quote. The latte is made to order: Commerce
   // can quote it only from its recipe's stocked ingredients. Commerce
   // prices the order with 8% tax inside the listed prices. The shop has no
-  // payment account yet, so Commerce refuses the payment, and the buyer reads
-  // under the pay button that no order was placed. On a phone the page has no sideways scroll, and on a
+  // payment account yet, so Commerce offers no payment method, and the buyer
+  // reads under the pay button that no order was placed. On a phone the page has no sideways scroll, and on a
   // 320px phone every item name stays on the screen.
   //
   // Run: python3 scripts/patisserie/run-storefront-journey.py
@@ -293,18 +293,11 @@ async (opener) => {
     await capture("04-quote");
 
     // 5b. The shop has no payment account, as shop.purin.io had none on 25
-    // November 2026: Commerce refuses the payment session. The buyer reads
-    // why, under the button, and that no order was placed.
-    // The local site runs on http, and Commerce takes only an https return
-    // address; the request keeps every other field.
-    await page.route("**/payment-sessions", async (route) => {
-      const body = JSON.parse(route.request().postData() ?? "{}");
-      await route.continue({
-        postData: JSON.stringify({
-          ...body,
-          returnUrl: "https://shop.purin.io/",
-        }),
-      });
+    // November 2026: Commerce offers no payment method. The buyer reads why,
+    // under the button, and that no order was placed. No payment starts.
+    let paymentSessions = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/payment-sessions")) paymentSessions += 1;
     });
     await page.getByRole("button", { name: /Pay securely/u }).click();
     const refusal = page.getByRole("alert");
@@ -331,15 +324,10 @@ async (opener) => {
       }),
     );
     check(
-      "Commerce refused the payment binding",
-      failedResponses.some(
-        (line) =>
-          line.includes("/payment-sessions") &&
-          line.includes("buyerCheckout.paymentBinding"),
-      ),
-      [...failedResponses],
+      "no payment starts, and no payment frame opens",
+      paymentSessions === 0 && (await page.locator("iframe").count()) === 0,
+      { paymentSessions },
     );
-    failedResponses.length = 0;
     // The review card fades in again after the refusal; a looping motion
     // never ends and a replaced one is cancelled, so neither is waited for.
     await page.evaluate(() =>

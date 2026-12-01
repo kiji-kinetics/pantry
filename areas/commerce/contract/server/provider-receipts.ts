@@ -1,7 +1,8 @@
-import type {
-  CommerceProviderReceipt,
-  CommerceProviderResource,
-  CommerceShopifyProviderReceipt,
+import {
+  isEngineRecordKind,
+  type CommerceProviderReceipt,
+  type CommerceProviderResource,
+  type CommerceShopifyProviderReceipt,
 } from "@purin-labs/control-api";
 import type { Result } from "@purin-labs/kernel/result";
 import {
@@ -34,11 +35,7 @@ export function parseCommerceProviderReceipt(
     (raw.projectionKind !== "offer" &&
       raw.projectionKind !== "commerce_order" &&
       raw.projectionKind !== "fulfillment" &&
-      raw.projectionKind !== "product" &&
-      raw.projectionKind !== "merchant_plugin" &&
-      raw.projectionKind !== "cafe_menu" &&
-      raw.projectionKind !== "order_refund" &&
-      raw.projectionKind !== "stock_operation") ||
+      !isEngineRecordKind(raw.projectionKind)) ||
     typeof raw.revision !== "number" ||
     !Number.isSafeInteger(raw.revision) ||
     raw.revision < 1 ||
@@ -52,11 +49,7 @@ export function parseCommerceProviderReceipt(
     raw.provider === "lab" &&
     raw.eventId !== null &&
     raw.status === "settled" &&
-    raw.projectionKind !== "product" &&
-    raw.projectionKind !== "merchant_plugin" &&
-    raw.projectionKind !== "cafe_menu" &&
-    raw.projectionKind !== "order_refund" &&
-    raw.projectionKind !== "stock_operation"
+    !isEngineRecordKind(raw.projectionKind)
   ) {
     return {
       ok: true,
@@ -123,11 +116,7 @@ export function parseCommerceProviderReceipt(
     if (
       (raw.projectionKind === "offer" ||
         raw.projectionKind === "fulfillment" ||
-        raw.projectionKind === "product" ||
-        raw.projectionKind === "merchant_plugin" ||
-        raw.projectionKind === "cafe_menu" ||
-        raw.projectionKind === "order_refund" ||
-        raw.projectionKind === "stock_operation") &&
+        isEngineRecordKind(raw.projectionKind)) &&
       !Object.prototype.hasOwnProperty.call(raw, "providerResource")
     ) {
       return {

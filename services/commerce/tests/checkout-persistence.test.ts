@@ -1366,7 +1366,7 @@ it("round-trips one normalized quote-bound pickup cohort", async () => {
       }),
     ).toMatchObject({ ok: true, value: { revision: 2 } });
     expect(
-      authority.publishCheckoutProfile({
+      await authority.publishCheckoutProfile({
         merchantId: "merchant_cookie",
         checkoutProfileId: "checkout_profile_storefront_cafe_replacement",
         expectedRevision: 2,
@@ -1375,7 +1375,7 @@ it("round-trips one normalized quote-bound pickup cohort", async () => {
       }),
     ).toMatchObject({ ok: true, value: { lifecycle: { state: "published" } } });
     expect(
-      authority.activateCheckoutProfile({
+      await authority.activateCheckoutProfile({
         merchantId: "merchant_cookie",
         storefrontId: "storefront_cafe",
         checkoutProfileId: "checkout_profile_storefront_cafe_replacement",
@@ -1497,6 +1497,7 @@ it("round-trips one normalized quote-bound pickup cohort", async () => {
       value: {
         schemaVersion: "commerce.buyer-checkout-recovery.v1",
         checkout: publicCheckout.value,
+        paymentMethods: ["card"],
         progress: {
           state: "payment_pending",
           payment: {
@@ -2927,6 +2928,7 @@ it("refreshes an expired buyer quote under the same checkout revision chain", as
       value: {
         schemaVersion: "commerce.buyer-checkout-recovery.v1",
         checkout: quoted.value,
+        paymentMethods: ["card"],
         progress: { state: "quoted" },
       },
     });
@@ -3696,6 +3698,7 @@ it("quotes a prepared sesame latte beside a catalog sesame cookie with exact sna
       value: {
         schemaVersion: "commerce.buyer-checkout-recovery.v1",
         checkout: quoted.value,
+        paymentMethods: ["card"],
         progress: { state: "quoted" },
       },
     });
@@ -5838,7 +5841,8 @@ function capturedPaymentAttempt(): CheckoutPaymentAttempt {
   return {
     paymentAttemptId: "payment_attempt_cookie",
     revision: 2,
-    binding: paymentAttempt().binding,
+    // A buyer's online payment names its method (Plan 98).
+    binding: { ...paymentAttempt().binding, method: "card" },
     lifecycle: {
       state: "captured",
       providerPaymentReference: "pi_cookie_captured",

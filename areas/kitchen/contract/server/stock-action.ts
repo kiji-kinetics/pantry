@@ -27,7 +27,7 @@ export function stockOperationVerb(operation: StockOperation): string {
   return STOCK_VERBS[operation.kind];
 }
 
-export function isStockOperationVerb(verb: string): boolean {
+function isStockOperationVerb(verb: string): boolean {
   return (Object.values(STOCK_VERBS) as readonly string[]).includes(verb);
 }
 

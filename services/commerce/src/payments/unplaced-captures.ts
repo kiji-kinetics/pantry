@@ -75,6 +75,23 @@ export function readUnplacedCapture(
   return row === undefined ? undefined : storedCapture(row.captureJson);
 }
 
+/** Whether money of this checkout waits for staff. */
+export function checkoutHasUnplacedCapture(
+  database: CommerceDatabase,
+  merchantId: string,
+  checkoutId: string,
+): boolean {
+  return (
+    database
+      .prepare(
+        `SELECT 1 AS found FROM checkout_capture_unplaced
+         WHERE merchant_id = ? AND checkout_id = ?
+           AND lifecycle_state = 'capture_unplaced'`,
+      )
+      .get(merchantId, checkoutId) !== undefined
+  );
+}
+
 /** The open captures first, then the resolved ones; the newest first. */
 export function listUnplacedCaptures(
   database: CommerceDatabase,
