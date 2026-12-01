@@ -277,12 +277,22 @@ and waits for the owner's yes before each permanent deletion.
   payment, and a mail out. The company site deploys from a computer with the
   sign-in of the Kiji account; its GitHub workflow still has old values.
 
+- **Step 7 (2 December 2026).** A session of its own removed the old stack in
+  seven groups, each on the owner's yes: nine Workers with their Durable
+  Objects, four containers, two databases, two buckets, the KV namespace, four
+  queues, two Pages projects and the Pantry secrets. The hosts of `kiji.sh`
+  answer as before, and the mail records of `purin.io` are equal. The other
+  project of that account is untouched. It needs Workers Paid: its API uses
+  more processor time for each request than the Free plan gives.
+- **Left of step 7:** two dead DNS records of `purin.io`, the old file bucket
+  (after `main` has the keyless CI), `purin-artifacts` (after the one local
+  branch that names it), and the voice service of one Mac, which must enroll
+  again.
+
 ## Rollback
 
-Until step 6, production does not change: stop and delete the new stack.
-After step 6 and before step 7, set the one-value provider fields back, remove
-the redirect rules and deploy the old commit to the source account. Records
-that people made on the new stack do not go back.
+There is none since step 7: the old stack is deleted. A fault on the new stack
+is corrected there, or an older version of its Worker is deployed again.
 
 ## Cost
 
