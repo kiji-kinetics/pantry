@@ -11,7 +11,7 @@ import {
   readCheckout,
   readCheckoutPaymentAttempt,
 } from "../../checkout-persistence.ts";
-import { OFFLINE_PAYMENT_METHODS } from "../../payments/payment-methods.ts";
+import { PAYMENT_METHOD_CHANGED } from "../../payments/payment-methods.ts";
 import { timestampAfter } from "../checkout-shared.ts";
 import { BuyerReconcileStage } from "./reconcile-stage.ts";
 import type { BuyerCheckoutProfileClaims } from "./types.ts";
@@ -24,13 +24,15 @@ export type BuyerPaymentCancellationResult =
 const RETRY_SECONDS = 60;
 
 /**
- * Stage 9 of a buyer checkout (Plan 98 Slice 3): a change of method. A buyer
- * with a voucher or a bank transfer that waits can pay another way. The
- * provider ends the payment first. If the provider refuses because the buyer
- * already paid, the payment is taken as usual and the order is placed. After
- * the end, the attempt is declined (`payment_cancelled`), the checkout ends
- * and its holds go back, so the buyer's page quotes again. A payment that
- * the provider still takes later becomes an unplaced capture.
+ * Stage 9 of a buyer checkout (Plan 98): a change of method. A buyer whose
+ * payment is not paid (card fields, a voucher, a bank transfer or a wallet
+ * app) can pay another way. The provider ends the payment first. If the
+ * provider refuses because the buyer already paid, the payment is taken as
+ * usual and the order is placed. After the end, the attempt is declined
+ * (`payment_method_changed`). While the quote lasts, the checkout is quoted
+ * again under its next revision and keeps its holds; later the checkout ends,
+ * so the buyer's page quotes again. A payment that the provider still takes
+ * later becomes an unplaced capture.
  */
 export abstract class BuyerMethodChangeStage extends BuyerReconcileStage {
   async cancelBuyerPayment(
@@ -84,13 +86,10 @@ export abstract class BuyerMethodChangeStage extends BuyerReconcileStage {
     )
       return answer("placed");
     if (attempt.lifecycle.state === "declined") return answer("cancelled");
-    const method = attempt.binding.method;
     const paymentBinding = attempt.binding.paymentBinding;
     if (
       checkout.lifecycle.state !== "payment_pending" ||
       checkout.lifecycle.paymentAttemptId !== paymentAttemptId ||
-      method === undefined ||
-      !OFFLINE_PAYMENT_METHODS.has(method) ||
       !isOnlinePaymentBinding(paymentBinding)
     )
       return refused("buyerCheckout.paymentCancellation");
@@ -140,17 +139,24 @@ export abstract class BuyerMethodChangeStage extends BuyerReconcileStage {
           merchantId,
           expectedMerchantRevision: merchant.revision,
           idempotencyKey: `buyer_payment_cancel_${paymentAttemptId}_${attempt.revision}`,
-          requestedAt: now,
+          requestedAt: this.options.now(),
           checkoutId: input.checkoutId,
           checkoutRevision: checkout.revision,
           quoteDigest: checkout.lifecycle.quote.quoteDigest,
           paymentAttemptId,
           paymentAttemptRevision: attempt.revision,
-          outcome: { kind: "declined", reasonCode: "payment_cancelled" },
+          outcome: { kind: "cancelled", reasonCode: PAYMENT_METHOD_CHANGED },
         });
-        return resolved.outcome === "rejected"
-          ? { kind: "rejected", error: resolved.error }
-          : answer("cancelled");
+        if (resolved.outcome !== "rejected") return answer("cancelled");
+        // Another tab or the provider's webhook moved the payment meanwhile.
+        const ended = readCheckoutPaymentAttempt(
+          this.options.database,
+          merchantId,
+          paymentAttemptId,
+        );
+        return ended?.lifecycle.state === "declined"
+          ? answer("cancelled")
+          : { kind: "rejected", error: resolved.error };
       }
     }
   }

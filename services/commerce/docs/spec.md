@@ -281,6 +281,23 @@ configuration of a counter.
   reads the current name and the earlier ones. `GET
 /v1/public/shop-names/:name` answers the merchant and storefront of a
   name without a session, or 404 when no shop holds it.
+- A storefront lists its sites (Plan 98): the origins that may embed its
+  payment frame and send buyer requests from a browser.
+  `set_storefront_site_origins` replaces the list at the revision that was
+  read, and `read_storefront_site_origins` reads it. The list is beside the
+  storefront record (table `storefront_site_origin`), so a change ends no
+  buyer session. Purin's own pages (`PURIN_SITE_ORIGINS`) may embed the frame
+  of every storefront.
+- The checkout origin (`CHECKOUT_ORIGIN`, `https://checkout.purin.io`) serves
+  the payment frame and nothing else of the engine but the buyer routes:
+  `/frame/:merchantId/:storefrontId/` and its `return` page, the frame's
+  script `/assets/checkout-frame.js` (the asset that `packages/checkout`
+  builds) and the theme of KOMOJU's card fields
+  (`/assets/komoju-theme.css?accent&radius&font`, with safe values only). The
+  frame's document has a strict Content-Security-Policy: scripts of the
+  checkout origin, Stripe.js and KOMOJU Fields, calls to the engine and the
+  two providers, and `frame-ancestors` with the sites of the storefront, read
+  for each document (`packages/checkout/src/frame-origin.ts`).
 
 Rules:
 
@@ -300,13 +317,26 @@ Rules:
    `outcome: "refused"` and the reason `invalid`, `reserved`, `taken` or
    `limit`.
 
+6. A site is an exact origin: `https`, with no path, no wildcard and no
+   capitals (`http` only for `localhost`, `127.0.0.1` and `*.localhost`). A
+   storefront has at most 20. Another form answers 400
+   `site_origins_invalid`. A list that was read at an older revision is an
+   answer (`outcome: "stale"`), and the same list again changes nothing.
+7. A buyer request that names a page is answered only for the engine's own
+   host, a page of Purin or a site of the storefront: the page in `Origin`,
+   and the page that embeds the frame in `x-purin-checkout-parent`. Any other
+   page gets 403 `site_origin_refused`. Only an allowed site can read the
+   answer in a browser (CORS), and the preflight allows the buyer routes only.
+   A request with neither header, such as one of a merchant's server, has no
+   page. A product image has no session, and any page may show it.
+
 Gaps (Planned): more than one fulfillment kind for each storefront; a
 shop's own domain for its shop name; giving a name back so another shop may
 take it.
 
 Proof: `checkout-profile-http.test.ts`, `punter-acceptance.test.ts`,
 `included-tax-journey.test.ts`, `template-payment-follow-journey.test.ts`,
-`komoju-routing-journey.test.ts`.
+`komoju-routing-journey.test.ts`, `checkout-sites-journey.test.ts`.
 
 ## 5. Catalog: products, variants, offers and media
 
@@ -714,22 +744,47 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   so such a refund fails as `refund_at_provider_only` with no KOMOJU call.
   Staff record the refund that they made there with `record_provider_refund`
   (section 15).
-- A change of method (Slice 3): a buyer with a voucher or a bank transfer
-  that waits sends `commerce.cancel-buyer-payment.v1 {paymentAttemptId}` to
+- A change of method (Plan 98): a buyer whose payment is not paid (card
+  fields, a voucher, a bank transfer, a wallet app) sends
+  `commerce.cancel-buyer-payment.v1 {paymentAttemptId}` to
   `POST …/checkouts/:checkoutId/payment-cancellations`. The engine asks the
   provider to end the payment first; the payment port has an optional
-  `cancel`, and a gateway that has none answers `not_supported`
-  (`buyerCheckout.paymentMethodChange`). KOMOJU cancels with
-  `POST /payments/:id/cancel`; a refusal is read: a paid payment stays paid,
-  and an ended or unknown one counts as cancelled. After a cancel the attempt
-  is declined as `payment_cancelled`, the checkout expires and its holds go
-  back, and the answer `commerce.buyer-payment-cancellation.v1` is
-  `cancelled`: the buyer's page quotes again on a new cart and pays another
-  way. If the buyer had paid, the payment is settled as usual and the answer
-  is `placed`. No provider answer gives `unavailable` with `retryAfter`. A
-  repeat answers the first result and calls no provider. A voucher that the
-  provider still takes after the checkout ended becomes an unplaced capture
-  (`checkout_expired`).
+  `cancel`, and a gateway that has none (Square) answers `not_supported`
+  (`buyerCheckout.paymentMethodChange`). Stripe cancels the PaymentIntent.
+  KOMOJU cancels the payment, or the card session. A refusal is read: a paid
+  payment stays paid, and an ended one counts as cancelled; a card session
+  that KOMOJU still has open does not. A payment whose start was lost counts
+  as cancelled, because nobody has its secret or its codes. After a cancel
+  the attempt is declined as `payment_method_changed` (event `cancel`), at any
+  time. While the quote lasts, the checkout is `quoted` again (event
+  `cancel_payment`): it keeps its holds and its prices, and its revision and
+  its quote digest change, so no other attempt binds the same quote. Later the
+  checkout expires and its holds go back, and the buyer's page quotes again on
+  a new cart. The answer `commerce.buyer-payment-cancellation.v1` is
+  `cancelled`. If the buyer had paid, the payment is settled as usual and the
+  answer is `placed`. No provider answer gives `unavailable` with
+  `retryAfter`. A repeat answers the first result and calls no provider. A
+  start whose provider answer comes after another tab ended the payment is
+  refused and ended at the provider too. A payment that the provider still
+  takes after the checkout went on becomes an unplaced capture
+  (`checkout_expired`), also when another payment placed the order. While
+  staff have such money, the checkout takes no new payment
+  (`buyerCheckout.paymentReceived`). A payment that the buyer ended is not a
+  failed payment (section 20).
+- The state of a buyer's payment (Plan 98), which the payment frame reads:
+  `GET …/checkouts/:checkoutId/payment` answers
+  `commerce.buyer-checkout-payment.v1` in each state of the checkout: `open`
+  and `paying` (with the revision, the quote digest and the `methods` with
+  their provider; `paying` names the attempt, its method and whether the
+  provider has the money), `placed` (with the order and an order recovery
+  token) and `ended` (`expired`, `declined`, or `payment_received`: the money
+  waits for staff). `POST …/checkouts/:checkoutId/payment-refreshes` with
+  `commerce.refresh-buyer-payment.v1 {paymentAttemptId}` asks the provider and
+  answers the state and what it said: `waiting`, `no_payment` (no card was
+  charged, or it was refused, and the same payment takes the next card),
+  `ended` (the payment can bring no money, so it ended as a change of method
+  does, with the provider's reason), `settled` (the checkout moved) or
+  `unavailable`. Only the provider's answer moves the payment.
 - Disputes for staff: `GET …/payment-disputes` (`orders:read`) answers
   `commerce.payment-disputes.v1`: the merchant's disputes, `action_required`
   and `under_review` first, then the closed ones, the newest first, at most
@@ -1648,6 +1703,8 @@ route table.
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId`                           | `read_buyer_checkout`                      | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-sessions`          | `create_buyer_payment_session`             | buyer              |                                                  | §12     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-cancellations`     | `cancel_buyer_payment`                     | buyer              |                                                  | §12     |
+| `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment`                   | `read_buyer_checkout_payment`              | buyer              |                                                  | §12     |
+| `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-refreshes`         | `refresh_buyer_payment`                    | buyer              |                                                  | §12     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/reconcile`                 | `reconcile_buyer_payment`                  | buyer              |                                                  | §12     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/refresh`                   | `refresh_buyer_checkout`                   | buyer              |                                                  | §11     |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/order`                     | `read_buyer_order`                         | buyer              |                                                  | §13     |
@@ -1665,6 +1722,8 @@ route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId`                                                  | `read_storefront`                          | settings:read      |                                                  | §4      |
 | `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name`                                        | `read_storefront_shop_name`                | settings:read      |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name`                                        | `set_storefront_shop_name`                 | settings:write     |                                                  | §4      |
+| `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins`                                     | `read_storefront_site_origins`             | settings:read      |                                                  | §4      |
+| `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins`                                     | `set_storefront_site_origins`              | settings:write     |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/draft`                                 | `replace_checkout_profile_draft`           | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/publication`                           | `publish_checkout_profile`                 | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/retirement`                            | `retire_checkout_profile`                  | settings:write     |                                                  | §4      |
@@ -1722,6 +1781,7 @@ route table.
 | `POST`   | `/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/stripe-disputes`                      | `observe_stripe_dispute`                   | operator           |                                                  | §12     |
 | `POST`   | `/v1/internal/merchants/:merchantId/komoju-webhooks/:paymentProviderBindingId`                               | `receive_komoju_webhook`                   | operator           |                                                  | §12     |
 | `GET`    | `/v1/internal/merchants/:merchantId/storefronts/:storefrontId/catalog-snapshot`                              | `read_catalog_snapshot`                    | operator           |                                                  | §7      |
+| `GET`    | `/v1/internal/merchants/:merchantId/storefronts/:storefrontId/frame-ancestors`                               | `read_frame_ancestors`                     | operator           |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/api-keys`                                                                   | `issue_api_key`                            | credentials:write  |                                                  | §3      |
 | `POST`   | `/v1/admin/merchants/:merchantId/closure`                                                                    | `close_merchant`                           | operator           |                                                  | §3      |
 | `GET`    | `/v1/admin/merchants/:merchantId/api-credentials`                                                            | `list_api_credentials`                     | credentials:write  |                                                  | §3      |
@@ -2072,7 +2132,7 @@ States of `CheckoutLifecycle`:
 | `quoted`          | initial      | Priced. It holds stock, discount uses and stored value until the quote expires.                                     | none               |
 | `payment_pending` | intermediate | A payment attempt is open for the amount due. When the quote expires, Commerce reads the payment from the provider. | due: `payment_due` |
 | `accepted`        | terminal     | Paid and placed. The order exists.                                                                                  | none               |
-| `expired`         | terminal     | The quote ran out or the payment was declined. The holds are released.                                              | none               |
+| `expired`         | terminal     | The quote ran out, or the payment was declined or cancelled after the quote's time. The holds are released.         | none               |
 
 | Event                     | From              | To                | By                     | Guards                                                                   |
 | ------------------------- | ----------------- | ----------------- | ---------------------- | ------------------------------------------------------------------------ |
@@ -2084,6 +2144,7 @@ States of `CheckoutLifecycle`:
 | `place_with_stored_value` | `quoted`          | `accepted`        | buyer                  | `quote_digest_matches`, `quote_not_expired`, `stored_value_covers_total` |
 | `place_manually`          | `quoted`          | `accepted`        | staff                  | `quote_not_expired`, `revisions_match`, `no_stored_value`                |
 | `decline`                 | `payment_pending` | `expired`         | provider               | none                                                                     |
+| `cancel_payment`          | `payment_pending` | `quoted`          | buyer, provider        | `quote_not_expired`                                                      |
 | `expire`                  | `quoted`          | `expired`         | system, staff          | `quote_time_passed`                                                      |
 
 ```mermaid
@@ -2094,6 +2155,7 @@ stateDiagram-v2
   quoted --> accepted: place_with_stored_value
   quoted --> accepted: place_manually
   payment_pending --> expired: decline
+  payment_pending --> quoted: cancel_payment
   quoted --> expired: expire
   accepted --> [*]
   expired --> [*]
@@ -2109,7 +2171,7 @@ States of `CheckoutPaymentAttemptLifecycle`:
 | `processing`    | intermediate | The provider is working, or waits for a buyer who pays later at a store or a bank. Commerce reads it again after `reconcileAfter`, and not before the quote expires. A capture is taken at any time. | due: `payment_due` |
 | `indeterminate` | intermediate | The answer was lost. Commerce reads it again after `reconcileAfter`, and not before the quote expires. A capture is taken at any time.                                                               | due: `payment_due` |
 | `captured`      | terminal     | The provider took the money.                                                                                                                                                                         | none               |
-| `declined`      | terminal     | The provider refused the payment.                                                                                                                                                                    | none               |
+| `declined`      | terminal     | The provider refused the payment, or the buyer ended it to pay another way.                                                                                                                          | none               |
 
 | Event                  | From                                     | To              | By               | Guards              |
 | ---------------------- | ---------------------------------------- | --------------- | ---------------- | ------------------- |
@@ -2117,6 +2179,7 @@ States of `CheckoutPaymentAttemptLifecycle`:
 | `report_processing`    | `pending`, `processing`, `indeterminate` | `processing`    | provider         | `answer_time_valid` |
 | `report_indeterminate` | `pending`, `processing`, `indeterminate` | `indeterminate` | provider, system | `answer_time_valid` |
 | `decline`              | `pending`, `processing`, `indeterminate` | `declined`      | provider         | `answer_time_valid` |
+| `cancel`               | `pending`, `processing`, `indeterminate` | `declined`      | buyer, provider  | none                |
 
 ```mermaid
 stateDiagram-v2
@@ -2131,6 +2194,9 @@ stateDiagram-v2
   pending --> declined: decline
   processing --> declined: decline
   indeterminate --> declined: decline
+  pending --> declined: cancel
+  processing --> declined: cancel
+  indeterminate --> declined: cancel
   captured --> [*]
   declined --> [*]
 ```

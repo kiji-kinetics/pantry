@@ -621,6 +621,8 @@ export async function startBackend(
       testCard?: boolean;
     }>;
     media?: MediaStore;
+    /** Purin's own pages, which may embed the payment frame of every shop. */
+    firstPartyOrigins?: readonly string[];
   }> = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), "commerce-catalog-editing-"));
@@ -756,6 +758,9 @@ export async function startBackend(
     ...(options.webhooks === undefined ? {} : { webhooks: options.webhooks }),
     ...(options.archive === undefined ? {} : { archive: options.archive }),
     ...(options.media === undefined ? {} : { media: options.media }),
+    ...(options.firstPartyOrigins === undefined
+      ? {}
+      : { firstPartyOrigins: options.firstPartyOrigins }),
   });
   // The Worker sends queued email after each response; so does this fetch.
   const databasePath = join(directory, "commerce.sqlite3");

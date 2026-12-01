@@ -24,8 +24,10 @@ import {
   createBuyerCheckoutRoute,
   createBuyerPaymentSessionRoute,
   cancelBuyerPaymentRoute,
+  readBuyerCheckoutPaymentRoute,
   readBuyerCheckoutRoute,
   reconcileBuyerPaymentRoute,
+  refreshBuyerPaymentRoute,
   refreshBuyerCheckoutRoute,
 } from "./buyer-checkout.ts";
 import {
@@ -136,6 +138,10 @@ export async function handleBuyerRoute(
       return createBuyerPaymentSessionRoute(ctx, request, route);
     case "cancel_buyer_payment":
       return cancelBuyerPaymentRoute(ctx, request, route);
+    case "read_buyer_checkout_payment":
+      return readBuyerCheckoutPaymentRoute(ctx, request, route);
+    case "refresh_buyer_payment":
+      return refreshBuyerPaymentRoute(ctx, request, route);
     case "reconcile_buyer_payment":
       return reconcileBuyerPaymentRoute(ctx, request, route);
     case "refresh_buyer_checkout":

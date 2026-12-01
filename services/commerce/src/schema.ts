@@ -14,7 +14,7 @@ import { MEDIA_SCHEMA } from "./plugins/media/index.ts";
 import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 
-const SCHEMA_VERSION = 94;
+const SCHEMA_VERSION = 95;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -1833,7 +1833,8 @@ export function initializeCommerceSchema(
       if (from < 91) applySchemaV91(database, appliedAt);
       if (from < 92) applySchemaV92(database, appliedAt);
       if (from < 93) applySchemaV93(database, appliedAt);
-      applySchemaV94(database, appliedAt);
+      if (from < 94) applySchemaV94(database, appliedAt);
+      applySchemaV95(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -1864,7 +1865,7 @@ function applySchemaBaseline(
   appliedAt: string,
 ): void {
   database.exec(
-    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${DRAFT_ORDER_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${MERCHANT_PLUGIN_SCHEMA}\n${PLUGIN_FAILURE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${PLUGIN_FIELD_SCHEMA}\n${PLUGIN_HANDLER_SCHEMA}\n${PLUGIN_ENTITY_TYPE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${COMPANY_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}`,
+    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${DRAFT_ORDER_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${MERCHANT_PLUGIN_SCHEMA}\n${PLUGIN_FAILURE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${PLUGIN_FIELD_SCHEMA}\n${PLUGIN_HANDLER_SCHEMA}\n${PLUGIN_ENTITY_TYPE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${COMPANY_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${SITE_ORIGIN_SCHEMA_V95}`,
   );
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
@@ -2185,6 +2186,25 @@ function applySchemaV94(database: CommerceDatabase, appliedAt: string): void {
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(94, appliedAt);
+}
+
+// Schema 95 (Plan 98) only adds the sites that may embed a storefront's
+// payment frame, so no row moves. Frozen DDL.
+const SITE_ORIGIN_SCHEMA_V95 = `
+CREATE TABLE IF NOT EXISTS storefront_site_origin (
+  merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
+  storefront_id TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  site_origins_json TEXT NOT NULL CHECK (json_valid(site_origins_json)),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (merchant_id, storefront_id)
+) STRICT;`;
+
+function applySchemaV95(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(SITE_ORIGIN_SCHEMA_V95);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(95, appliedAt);
 }
 
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no

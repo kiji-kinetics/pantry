@@ -158,10 +158,10 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
   }
 
   /**
-   * Ends a voucher or a bank transfer that the buyer has not paid (Plan 98
-   * Slice 3). KOMOJU refuses the cancel of a payment that is paid or that
-   * already ended, so a refusal is read: a paid payment stays paid, and an
-   * ended one counts as cancelled.
+   * Ends a payment that the buyer has not paid (Plan 98): a voucher, a bank
+   * transfer, an app payment or a card session. KOMOJU refuses the cancel of
+   * one that is paid or that already ended, so a refusal is read: a paid
+   * payment stays paid, and an ended one counts as cancelled.
    */
   override async cancel(
     request: MerchantPaymentCancelCommand,
@@ -170,11 +170,21 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     if (binding.provider !== "komoju_online") return super.cancel(request);
     const row = this.#row(request.merchantId, request.paymentAttemptId);
     const account = this.accounts.credentials(request.merchantId, binding);
-    if (row === undefined || !OFFLINE_PAYMENT_METHODS.has(row.method))
-      return { kind: "not_supported" };
-    if (account === undefined || row.reference === null)
-      return { kind: "unavailable" };
-    const path = `/payments/${encodeURIComponent(row.reference)}`;
+    // The row is written before the first call, so KOMOJU has nothing.
+    if (row === undefined) return { kind: "cancelled" };
+    if (account === undefined) return { kind: "unavailable" };
+    let reference = row.reference;
+    if (reference === null) {
+      const found = await this.#find(account, request.paymentAttemptId);
+      if (found.kind === "unavailable") return { kind: "unavailable" };
+      // The buyer never got the codes, the link or the session of a payment
+      // whose start was lost, so nobody can pay it.
+      if (found.kind === "none") return { kind: "cancelled" };
+      const kept = this.#keepFound(request, row, found.payment);
+      if (kept === undefined) return { kind: "unavailable" };
+      reference = kept;
+    }
+    const path = `/${row.referenceKind === "session" ? "sessions" : "payments"}/${encodeURIComponent(reference)}`;
     const cancelled = await this.accounts.api.request(
       account.secretKey,
       "POST",
@@ -183,24 +193,13 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     );
     if (cancelled.kind === "ok") return { kind: "cancelled" };
     if (cancelled.kind === "unavailable") return { kind: "unavailable" };
-    if (cancelled.status === 404) return { kind: "cancelled" };
-    const read = await this.accounts.api.request(
-      account.secretKey,
-      "GET",
-      path,
-    );
+    if (cancelled.status === 404 && row.referenceKind === "payment")
+      return { kind: "cancelled" };
+    const read = await this.#read(account, row.referenceKind, reference);
+    if (read.kind === "refused" && read.status === 404)
+      return { kind: "cancelled" };
     if (read.kind !== "ok") return { kind: "unavailable" };
-    switch (read.body.status) {
-      case "captured":
-      case "refunded":
-        return { kind: "paid" };
-      case "cancelled":
-      case "expired":
-      case "failed":
-        return { kind: "cancelled" };
-      default:
-        return { kind: "unavailable" };
-    }
+    return { kind: endedState(read.body, row.referenceKind) };
   }
 
   async refund(
@@ -731,6 +730,27 @@ function paymentSession(
           };
     }
   }
+}
+
+/**
+ * What a payment or a card session that KOMOJU did not cancel came to. A
+ * session with a refused card stays open for another card, so only its own
+ * end counts.
+ */
+function endedState(
+  body: Record<string, unknown>,
+  kind: PaymentRow["referenceKind"],
+): "paid" | "cancelled" | "unavailable" {
+  const payment =
+    kind === "session" && isRecord(body.payment) ? body.payment : body;
+  if (payment.status === "captured" || payment.status === "refunded")
+    return "paid";
+  return body.status === "cancelled" ||
+    body.status === "expired" ||
+    body.expired === true ||
+    (kind === "payment" && body.status === "failed")
+    ? "cancelled"
+    : "unavailable";
 }
 
 function paymentType(payment: Record<string, unknown>): unknown {

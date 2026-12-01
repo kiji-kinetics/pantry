@@ -24,6 +24,7 @@ import {
   pausedPlugin,
 } from "./http/admission.ts";
 import type { HttpRouteContext } from "./http/context.ts";
+import { buyerPreflight, fromAllowedSite } from "./http/buyer-origin.ts";
 import { requireToken } from "./http/request-body.ts";
 import { jsonResponse } from "./http/responses.ts";
 import { customerBuyerAccountGateway } from "./http/routes/buyer-account.ts";
@@ -57,6 +58,8 @@ type CommerceHttpApiOptions = Readonly<{
   media?: MediaStore;
   /** Shop names (Plan 40B phase 2); without it the shop name routes answer 503. */
   shopNames?: ShopNameRegistry;
+  /** Purin's own pages, such as shop.purin.io; none when absent. */
+  firstPartyOrigins?: readonly string[];
   entityPlane?: EntityPlaneService;
 }>;
 
@@ -120,6 +123,7 @@ export class CommerceHttpApi {
       archive: this.#archive,
       media: this.#media,
       shopNames: this.#shopNames,
+      firstPartyOrigins: options.firstPartyOrigins ?? [],
     };
   }
 
@@ -260,6 +264,8 @@ export class CommerceHttpApi {
 
   async handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "OPTIONS")
+      return buyerPreflight(this.#routes, request, url.pathname);
     const matched = matchRoute(url.pathname, request.method);
     if (matched === undefined) {
       return jsonResponse(404, { message: "Route not found" });
@@ -269,7 +275,9 @@ export class CommerceHttpApi {
       if (isBuyerRoute(route))
         return (
           pausedPlugin(this.#routes, route) ??
-          handleBuyerRoute(this.#routes, request, route)
+          fromAllowedSite(this.#routes, request, route, () =>
+            handleBuyerRoute(this.#routes, request, route),
+          )
         );
       const admitted = admitAdminRequest(this.#routes, request, route);
       if (admitted instanceof Response) return admitted;

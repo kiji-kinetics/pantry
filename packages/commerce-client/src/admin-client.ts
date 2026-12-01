@@ -49,11 +49,17 @@ import {
   type CommerceCheckoutProfileActivationV1,
 } from "./checkout-profile.ts";
 import {
-  parseCommerceStorefrontShopNameChangeV1,
-  parseCommerceStorefrontShopNameV1,
+  parseStorefrontShopName,
+  parseStorefrontShopNameChange,
+  parseStorefrontSiteOrigins,
+  parseStorefrontSiteOriginsChange,
+  storefrontSettingPath,
   type CommerceStorefrontShopNameChangeV1,
   type CommerceStorefrontShopNameV1,
-} from "@purin-labs/commerce-contracts/records/api-shop-names";
+  type CommerceStorefrontSiteOriginsChangeV1,
+  type CommerceStorefrontSiteOriginsV1,
+  type SetCommerceStorefrontSiteOriginsV1,
+} from "./storefront-settings.ts";
 import {
   parseCommerceFailedPaymentsV1,
   type CommerceFailedPaymentsV1,
@@ -794,8 +800,32 @@ export class CommerceAdminClient {
     storefrontId: string,
   ): Promise<CommerceClientResult<CommerceStorefrontShopNameV1>> {
     return this.#read(
-      storefrontShopNamePath(merchantId, storefrontId),
+      storefrontSettingPath(merchantId, storefrontId, "shop-name"),
       parseStorefrontShopName,
+    );
+  }
+
+  /** The sites that may embed a storefront's payment frame (Plan 98). */
+  async readStorefrontSiteOrigins(
+    merchantId: string,
+    storefrontId: string,
+  ): Promise<CommerceClientResult<CommerceStorefrontSiteOriginsV1>> {
+    return this.#read(
+      storefrontSettingPath(merchantId, storefrontId, "site-origins"),
+      parseStorefrontSiteOrigins,
+    );
+  }
+
+  /** Replaces the list; a list read at an older revision answers `stale`. */
+  async setStorefrontSiteOrigins(
+    merchantId: string,
+    storefrontId: string,
+    input: SetCommerceStorefrontSiteOriginsV1,
+  ): Promise<CommerceClientResult<CommerceStorefrontSiteOriginsChangeV1>> {
+    return this.#request(
+      storefrontSettingPath(merchantId, storefrontId, "site-origins"),
+      { method: "PUT", body: JSON.stringify(input) },
+      parseStorefrontSiteOriginsChange,
     );
   }
 
@@ -809,7 +839,7 @@ export class CommerceAdminClient {
     name: string,
   ): Promise<CommerceClientResult<CommerceStorefrontShopNameChangeV1>> {
     return this.#request(
-      storefrontShopNamePath(merchantId, storefrontId),
+      storefrontSettingPath(merchantId, storefrontId, "shop-name"),
       { method: "PUT", body: JSON.stringify({ name }) },
       parseStorefrontShopNameChange,
     );
@@ -2784,13 +2814,6 @@ export class CommerceAdminClient {
   }
 }
 
-function storefrontShopNamePath(
-  merchantId: string,
-  storefrontId: string,
-): string {
-  return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/storefronts/${encodeURIComponent(requireText(storefrontId, "storefrontId"))}/shop-name`;
-}
-
 function parseOrderTimes(value: unknown): CommerceOrderTimesV1 {
   return decodeRecord(parseCommerceOrderTimesV1, value);
 }
@@ -2813,18 +2836,6 @@ function parsePayments(value: unknown): CommercePaymentsV1 {
 
 function parsePickupQueue(value: unknown): CommercePickupQueueV2 {
   return decodeRecord(parseCommercePickupQueue, value);
-}
-
-function parseStorefrontShopName(
-  value: unknown,
-): CommerceStorefrontShopNameV1 {
-  return decodeRecord(parseCommerceStorefrontShopNameV1, value);
-}
-
-function parseStorefrontShopNameChange(
-  value: unknown,
-): CommerceStorefrontShopNameChangeV1 {
-  return decodeRecord(parseCommerceStorefrontShopNameChangeV1, value);
 }
 
 export function parseProvisionMerchantCommand(value: unknown): ProvisionCommerceMerchantV1 {

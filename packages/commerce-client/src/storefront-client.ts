@@ -92,10 +92,15 @@ import {
   type CommerceFetch,
 } from "./mutations.ts";
 import {
+  parseBuyerCheckoutPayment,
   parseBuyerPaymentCancellation,
+  parseBuyerPaymentRefresh,
   parseBuyerPaymentSession,
   type CancelCommerceBuyerPaymentV1,
+  type CommerceBuyerCheckoutPaymentV1,
   type CommerceBuyerPaymentCancellationV1,
+  type CommerceBuyerPaymentRefreshV1,
+  type RefreshCommerceBuyerPaymentV1,
   type CreateCommerceBuyerPaymentSessionV1,
   type ReconcileCommerceBuyerPaymentV1,
   type CommerceBuyerPaymentSessionV1,
@@ -1239,9 +1244,59 @@ export class CommerceStorefrontClient {
   }
 
   /**
-   * Ends a voucher or a bank transfer that waits, so the buyer can pay
-   * another way (Plan 98). A payment that the buyer already made places
-   * the order instead.
+   * Where the payment of a checkout stands (Plan 98), in each state of the
+   * checkout. The payment frame reads it.
+   */
+  async readCheckoutPayment(
+    merchantId: string,
+    storefrontId: string,
+    checkoutId: string,
+    sessionToken: string,
+  ): Promise<CommerceClientResult<CommerceBuyerCheckoutPaymentV1>> {
+    return this.#request(
+      publicStorefrontPath(
+        merchantId,
+        storefrontId,
+        `/checkouts/${encodeURIComponent(requireText(checkoutId, "checkoutId"))}/payment`,
+      ),
+      {
+        method: "GET",
+        sessionToken: requireText(sessionToken, "sessionToken"),
+      },
+      parseBuyerCheckoutPayment,
+    );
+  }
+
+  /**
+   * Asks the provider about the payment that a checkout waits for. A captured
+   * payment places the order; nothing that the buyer sends decides it.
+   */
+  async refreshPayment(
+    merchantId: string,
+    storefrontId: string,
+    checkoutId: string,
+    sessionToken: string,
+    command: RefreshCommerceBuyerPaymentV1,
+  ): Promise<CommerceClientResult<CommerceBuyerPaymentRefreshV1>> {
+    return this.#request(
+      publicStorefrontPath(
+        merchantId,
+        storefrontId,
+        `/checkouts/${encodeURIComponent(requireText(checkoutId, "checkoutId"))}/payment-refreshes`,
+      ),
+      {
+        method: "POST",
+        sessionToken: requireText(sessionToken, "sessionToken"),
+        body: JSON.stringify(command),
+      },
+      parseBuyerPaymentRefresh,
+    );
+  }
+
+  /**
+   * Ends a payment that is not paid, so the buyer can pay another way
+   * (Plan 98). A payment that the buyer already made places the order
+   * instead.
    */
   async cancelPayment(
     merchantId: string,

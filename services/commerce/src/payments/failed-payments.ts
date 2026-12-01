@@ -22,6 +22,7 @@ import {
   AWAITING_BUYER_PAYMENT,
   OFFLINE_DEADLINE_GRACE_MS,
   OFFLINE_PAYMENT_METHODS,
+  PAYMENT_METHOD_CHANGED,
 } from "./payment-methods.ts";
 
 export type FailedPaymentsWindow = Readonly<{ start: string; end: string }>;
@@ -164,6 +165,7 @@ function readChains(
   const sessions = new Set<string>();
   for (const row of lists.flat()) {
     const attempt = parseCheckoutPaymentAttempt(JSON.parse(row.attemptJson));
+    if (methodChanged(attempt)) continue;
     if (!inWindow(attemptTime(attempt))) continue;
     const checkout = readCheckout(
       database,
@@ -218,6 +220,7 @@ function sessionChains(
     )
     .all<Readonly<{ attemptJson: string }>>(merchantId, session)
     .map((row) => parseCheckoutPaymentAttempt(JSON.parse(row.attemptJson)))
+    .filter((attempt) => !methodChanged(attempt))
     .sort((first, second) => attemptTime(first) - attemptTime(second));
   const chains: CommerceFailedPaymentStepV1[][] = [];
   let current: CommerceFailedPaymentStepV1[] | null = null;
@@ -242,6 +245,14 @@ function sessionChains(
     }
   }
   return chains;
+}
+
+/** A payment that the buyer ended to pay another way is not a failed payment. */
+function methodChanged(attempt: Attempt): boolean {
+  return (
+    attempt.lifecycle.state === "declined" &&
+    attempt.lifecycle.reasonCode === PAYMENT_METHOD_CHANGED
+  );
 }
 
 /** When the provider answered; zero for an attempt with no answer yet. */

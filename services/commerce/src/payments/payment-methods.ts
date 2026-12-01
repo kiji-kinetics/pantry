@@ -25,6 +25,9 @@ export const OFFLINE_DEADLINE_GRACE_MS = 60 * 60_000;
 /** The reason of an attempt that waits for the buyer's money. */
 export const AWAITING_BUYER_PAYMENT = "awaiting_buyer_payment";
 
+/** The reason of an attempt that the buyer ended to pay another way. */
+export const PAYMENT_METHOD_CHANGED = "payment_method_changed";
+
 /**
  * The methods that the buyer pays days later. The checkout keeps its holds
  * until the provider's deadline, and the provider refunds them only by hand.

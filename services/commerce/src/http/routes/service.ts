@@ -57,6 +57,7 @@ import {
 import {
   acknowledgeDeliveryRoute,
   handleShopName,
+  handleSiteOrigins,
   provisionDemoRoute,
   closeMerchantRoute,
   provisionMerchantRoute,
@@ -140,6 +141,13 @@ export async function handleServiceRoute(
     route.kind === "set_storefront_shop_name"
   ) {
     return handleShopName(ctx, request, route);
+  }
+  if (
+    route.kind === "read_storefront_site_origins" ||
+    route.kind === "set_storefront_site_origins" ||
+    route.kind === "read_frame_ancestors"
+  ) {
+    return handleSiteOrigins(ctx, request, route);
   }
   if (route.kind === "read_counter_sale") {
     const sale = ctx.authority.readCounterSale(

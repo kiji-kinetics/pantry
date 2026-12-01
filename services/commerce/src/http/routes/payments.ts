@@ -214,13 +214,11 @@ export async function settleOnlinePaymentRoute(
   ctx: HttpRouteContext,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "settle_online_payment">,
 ): Promise<Response> {
-  return jsonResponse(
-    200,
-    await ctx.authority.settleOnlineCheckoutPayment(
-      route.merchantId,
-      route.paymentAttemptId,
-    ),
+  const { state } = await ctx.authority.settleOnlineCheckoutPayment(
+    route.merchantId,
+    route.paymentAttemptId,
   );
+  return jsonResponse(200, { state });
 }
 
 export async function listUnplacedCapturesRoute(

@@ -10,7 +10,12 @@ import {
   commerceMutationErrorV1Schema,
   commerceMutationReceiptV1Schema,
 } from "./api-mutations.ts";
-import { ReadonlyStrictObject, wireRecordParser } from "./wire-objects.ts";
+import {
+  ImmutableArray,
+  ReadonlyStrictObject,
+  wireRecordParser,
+} from "./wire-objects.ts";
+import { wireMoneySchema } from "./api-common.ts";
 import {
   commerceKonbiniStoreSchema,
   commercePaymentMethodSchema,
@@ -324,8 +329,8 @@ export type CommerceBuyerPaymentSessionV1 = Static<
 >;
 
 /**
- * The buyer ends a voucher or a bank transfer that waits, to pay another
- * way (Plan 98). The engine asks the provider to cancel it first.
+ * The buyer ends a payment that is not paid, to pay another way (Plan 98).
+ * The engine asks the provider to cancel it first.
  */
 const cancelCommerceBuyerPaymentV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.cancel-buyer-payment.v1"),
@@ -336,7 +341,8 @@ export type CancelCommerceBuyerPaymentV1 = Static<
 >;
 
 /**
- * `cancelled`: the payment can bring no money; the checkout ended and its
+ * `cancelled`: the payment can bring no money. While the quote lasts, the
+ * checkout is quoted again under its next revision; later it ended and its
  * holds went back, so the buyer quotes again. `placed`: the buyer had paid,
  * and the order is placed. `unavailable`: the provider did not answer.
  */
@@ -357,6 +363,116 @@ const commerceBuyerPaymentCancellationV1Schema = Type.Union([
 ]);
 export type CommerceBuyerPaymentCancellationV1 = Static<
   typeof commerceBuyerPaymentCancellationV1Schema
+>;
+
+const checkoutPaymentFields = {
+  schemaVersion: Type.Literal("commerce.buyer-checkout-payment.v1"),
+  checkoutId: text,
+  /** What the payment provider must collect: the total less stored value. */
+  amountDue: wireMoneySchema,
+  lines: ImmutableArray(
+    ReadonlyStrictObject({
+      title: Type.Union([Type.String(), Type.Null()]),
+      quantity: PositiveInteger,
+      lineTotal: wireMoneySchema,
+    }),
+  ),
+};
+
+const payableCheckoutFields = {
+  ...checkoutPaymentFields,
+  checkoutRevision: PositiveInteger,
+  quoteDigest: text,
+  quoteExpiresAt: timestampSchema,
+  /** What the buyer can pay with now, and the provider that takes it. */
+  methods: ImmutableArray(
+    ReadonlyStrictObject({
+      method: commercePaymentMethodSchema,
+      provider: Type.Union([
+        Type.Literal("stripe_online"),
+        Type.Literal("square_online"),
+        Type.Literal("komoju_online"),
+        Type.Literal("gmo_pg_online"),
+      ]),
+    }),
+  ),
+};
+
+/**
+ * Where the payment of a buyer's checkout stands, for the payment frame
+ * (Plan 98). It names each state of a checkout, so a page that comes back
+ * after a reload, or after a webhook placed the order, reads one answer.
+ */
+const commerceBuyerCheckoutPaymentV1Schema = Type.Union([
+  ReadonlyStrictObject({
+    ...payableCheckoutFields,
+    state: Type.Literal("open"),
+  }),
+  ReadonlyStrictObject({
+    ...payableCheckoutFields,
+    state: Type.Literal("paying"),
+    paymentAttemptId: text,
+    method: commercePaymentMethodSchema,
+    /** The provider has the money, and the order is not placed yet. */
+    received: Type.Boolean(),
+  }),
+  ReadonlyStrictObject({
+    ...checkoutPaymentFields,
+    state: Type.Literal("placed"),
+    orderId: text,
+    placedAt: timestampSchema,
+    orderRecovery: ReadonlyStrictObject({
+      token: boundedTextSchema(4096),
+      expiresAt: timestampSchema,
+    }),
+  }),
+  ReadonlyStrictObject({
+    ...checkoutPaymentFields,
+    state: Type.Literal("ended"),
+    /**
+     * `payment_received`: the provider has the money and there is no order.
+     * Staff have the item; the buyer must not pay again.
+     */
+    reason: Type.Union([
+      Type.Literal("expired"),
+      Type.Literal("declined"),
+      Type.Literal("payment_received"),
+    ]),
+  }),
+]);
+export type CommerceBuyerCheckoutPaymentV1 = Static<
+  typeof commerceBuyerCheckoutPaymentV1Schema
+>;
+
+/** Asks the provider about the payment that the checkout waits for. */
+const refreshCommerceBuyerPaymentV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.refresh-buyer-payment.v1"),
+  paymentAttemptId: text,
+});
+export type RefreshCommerceBuyerPaymentV1 = Static<
+  typeof refreshCommerceBuyerPaymentV1Schema
+>;
+
+/**
+ * What the provider said. `waiting`: the payment is with the buyer or the
+ * provider. `no_payment`: no card was charged, so the buyer can enter one.
+ * `ended`: the payment can bring no money any more. `settled`: the checkout
+ * moved, or the payment is not the one that it waits for. `unavailable`: no
+ * answer now.
+ */
+const commerceBuyerPaymentRefreshV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.buyer-payment-refresh.v1"),
+  answer: Type.Union([
+    Type.Literal("waiting"),
+    Type.Literal("no_payment"),
+    Type.Literal("ended"),
+    Type.Literal("settled"),
+    Type.Literal("unavailable"),
+  ]),
+  payment: commerceBuyerCheckoutPaymentV1Schema,
+});
+export type CommerceBuyerPaymentRefreshV1 = Static<
+  typeof commerceBuyerPaymentRefreshV1Schema
 >;
 
 /**
@@ -414,6 +530,15 @@ export const parseCancelCommerceBuyerPaymentV1 = wireRecordParser(
 );
 export const parseCommerceBuyerPaymentCancellationV1 = wireRecordParser(
   commerceBuyerPaymentCancellationV1Schema,
+);
+export const parseCommerceBuyerCheckoutPaymentV1 = wireRecordParser(
+  commerceBuyerCheckoutPaymentV1Schema,
+);
+export const parseRefreshCommerceBuyerPaymentV1 = wireRecordParser(
+  refreshCommerceBuyerPaymentV1Schema,
+);
+export const parseCommerceBuyerPaymentRefreshV1 = wireRecordParser(
+  commerceBuyerPaymentRefreshV1Schema,
 );
 export const parseCommerceInPersonCheckoutPaymentCollectionV1 =
   wireRecordParser(commerceInPersonCheckoutPaymentCollectionV1Schema);

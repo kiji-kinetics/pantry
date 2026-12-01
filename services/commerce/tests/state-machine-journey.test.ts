@@ -23,6 +23,7 @@ import {
   catalogLine,
   jpy,
   merchantId,
+  required,
   organisationId,
   rejectionOf,
   startBackend,
@@ -166,6 +167,7 @@ async function driveStateMachines(): Promise<void> {
         "report_processing",
         "report_indeterminate",
         "decline",
+        "cancel",
       ] as const) {
         const name = `${from.slice(0, 4)}_${event}`;
         const record = await staff.paymentPending(
@@ -177,7 +179,18 @@ async function driveStateMachines(): Promise<void> {
         matrix.check("payment_attempt", from, event, result);
         if (event === "decline" && result.outcome === "applied")
           matrix.observed("checkout", "payment_pending", "decline", "applied");
-        if (event !== "decline" && event !== "capture")
+        if (event === "cancel" && result.outcome === "applied") {
+          matrix.observed(
+            "checkout",
+            "payment_pending",
+            "cancel_payment",
+            "applied",
+          );
+          // The same checkout is quoted again and takes another payment.
+          const again = await readRequoted(buyer, record);
+          await staff.begin(again, `attempt_${name}_again`);
+        }
+        if (event.startsWith("report_"))
           matrix.observed(
             "checkout",
             "payment_pending",
@@ -206,6 +219,7 @@ async function driveStateMachines(): Promise<void> {
       "report_processing",
       "report_indeterminate",
       "decline",
+      "cancel",
     ] as const)
       matrix.check(
         "payment_attempt",
@@ -468,6 +482,7 @@ async function probeCheckout(
     ["record_capture", () => staff.answer(target, "capture", false)],
     ["record_progress", () => staff.answer(target, "report_processing", false)],
     ["decline", () => staff.answer(target, "decline", false)],
+    ["cancel_payment", () => staff.answer(target, "cancel", false)],
     ["place", () => staff.placeRaw(target, `${record.name}_probe`)],
     ["expire", () => staff.expire(record)],
     ["refresh", () => refresh(buyer, record)],
@@ -561,6 +576,29 @@ type CheckoutRecord = {
   attempt?: { id: string; revision: number };
   refreshed?: Readonly<{ quoteDigest: string }>;
 };
+
+/** The quote of a checkout whose payment ended and which is quoted again. */
+async function readRequoted(
+  client: CommerceStorefrontClient,
+  record: CheckoutRecord,
+): Promise<CheckoutRecord> {
+  const payment = await required(
+    client.readCheckoutPayment(
+      merchantId,
+      STOREFRONT,
+      record.checkoutId,
+      record.token,
+    ),
+  );
+  if (payment.state !== "open")
+    throw new Error(`${record.name} is ${payment.state}`);
+  expect(payment.quoteDigest).not.toBe(record.quoteDigest);
+  return {
+    ...record,
+    revision: payment.checkoutRevision,
+    quoteDigest: payment.quoteDigest,
+  };
+}
 
 async function quote(
   client: CommerceStorefrontClient,
@@ -721,7 +759,12 @@ class MachineDesk extends OrderDesk {
   /** Sends a provider's answer for the record's attempt. */
   async answer(
     record: CheckoutRecord,
-    event: "capture" | "report_processing" | "report_indeterminate" | "decline",
+    event:
+      | "capture"
+      | "report_processing"
+      | "report_indeterminate"
+      | "decline"
+      | "cancel",
     track = true,
   ): Promise<CommerceMutationResultV1> {
     const attempt = record.attempt;
@@ -748,8 +791,11 @@ class MachineDesk extends OrderDesk {
               ...(await this.base(`resolve_${attempt.id}`)),
               ...common,
               outcome:
-                event === "decline"
-                  ? { kind: "declined", reasonCode: "card_declined" }
+                event === "decline" || event === "cancel"
+                  ? {
+                      kind: event === "cancel" ? "cancelled" : "declined",
+                      reasonCode: "card_declined",
+                    }
                   : {
                       kind:
                         event === "report_processing"
@@ -762,7 +808,7 @@ class MachineDesk extends OrderDesk {
           );
     if (track && result.outcome === "applied") {
       attempt.revision += 1;
-      if (event === "decline") record.revision += 1;
+      if (event === "decline" || event === "cancel") record.revision += 1;
     }
     return result;
   }

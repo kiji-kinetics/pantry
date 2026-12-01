@@ -57,6 +57,9 @@ export class FakeKomoju {
    */
   cancelFindsNothing = false;
 
+  /** What happens elsewhere while KOMOJU makes the next payment. */
+  duringNextPayment: (() => Promise<void>) | null = null;
+
   constructor(now: () => string) {
     this.#now = now;
   }
@@ -90,6 +93,15 @@ export class FakeKomoju {
     const payment = this.#mutable(paymentId);
     payment.status = "captured";
     payment.capturedAt = this.#now();
+  }
+
+  /** The buyer's app refuses the payment. */
+  fail(paymentId: string): void {
+    this.#mutable(paymentId).status = "failed";
+  }
+
+  all(): readonly Readonly<Payment>[] {
+    return [...this.#payments.values()];
   }
 
   /** KOMOJU ends a voucher that nobody paid by its deadline. */
@@ -195,8 +207,12 @@ export class FakeKomoju {
     const segments = path.split("/").filter(Boolean);
     if (method === "POST" && path === "/sessions")
       return this.#answer(key, path, this.#createSession(body));
-    if (method === "POST" && path === "/payments")
+    if (method === "POST" && path === "/payments") {
+      const during = this.duringNextPayment;
+      this.duringNextPayment = null;
+      await during?.();
       return this.#answer(key, path, this.#createPayment(body));
+    }
     if (method === "GET" && segments[0] === "sessions") {
       const session = this.#sessions.get(segments[1] ?? "");
       return session === undefined
@@ -216,6 +232,18 @@ export class FakeKomoju {
       return payment === undefined
         ? error(404, "not_found")
         : Response.json(this.#paymentBody(payment));
+    }
+    if (
+      method === "POST" &&
+      segments[0] === "sessions" &&
+      segments[2] === "cancel"
+    ) {
+      const session = this.#sessions.get(segments[1] ?? "");
+      if (session === undefined) return error(404, "not_found");
+      if (session.status !== "pending")
+        return error(422, "invalid_session_status");
+      session.status = "cancelled";
+      return this.#answer(key, path, this.#sessionBody(session));
     }
     if (
       method === "POST" &&

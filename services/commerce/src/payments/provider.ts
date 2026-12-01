@@ -105,10 +105,7 @@ export type PaymentCancelResult = Readonly<{
 }>;
 
 export interface PaymentGateway {
-  /**
-   * Ends a payment that waits for the buyer. Only a provider whose payments
-   * wait (KOMOJU's vouchers and bank transfers) has it.
-   */
+  /** Ends a payment that the buyer has not paid. Stripe and KOMOJU have it. */
   cancel?(request: MerchantPaymentCancelCommand): Promise<PaymentCancelResult>;
   binding(
     paymentProviderBindingId: string,
@@ -294,6 +291,10 @@ export class UnavailablePaymentGateway
 export class DeterministicPaymentGateway
   implements PaymentGateway, PaymentRefundGateway
 {
+  async cancel(): Promise<PaymentCancelResult> {
+    return { kind: "cancelled" };
+  }
+
   readonly #now: () => string;
   readonly #paymentBinding: OnlinePaymentBinding;
   readonly #paymentProviderBindingId: string;

@@ -29,6 +29,13 @@ type Refund = {
   metadata: Record<string, string>;
 };
 
+const CANCELABLE: ReadonlySet<string> = new Set([
+  "requires_payment_method",
+  "requires_confirmation",
+  "requires_action",
+  "requires_capture",
+]);
+
 export class FakeStripe {
   readonly calls: RecordedStripeCall[] = [];
   readonly #accounts = new Set<string>();
@@ -56,6 +63,11 @@ export class FakeStripe {
    */
   decline(paymentIntentId: string): void {
     this.#intent(paymentIntentId).status = "requires_payment_method";
+  }
+
+  /** What Stripe does while the bank checks the buyer, as in 3-D Secure. */
+  challenge(paymentIntentId: string): void {
+    this.#intent(paymentIntentId).status = "requires_action";
   }
 
   /** The bank finishes a pending refund. */
@@ -156,6 +168,27 @@ export class FakeStripe {
       return intent === undefined || intent.account !== account
         ? missing()
         : Response.json(this.#intentBody(intent));
+    }
+    if (
+      method === "POST" &&
+      segments[1] === "payment_intents" &&
+      segments[3] === "cancel"
+    ) {
+      const intent = this.#intents.get(segments[2] ?? "");
+      if (intent === undefined || intent.account !== account) return missing();
+      // Stripe cancels only a payment that is not made.
+      if (!CANCELABLE.has(intent.status))
+        return Response.json(
+          {
+            error: {
+              type: "invalid_request_error",
+              code: "payment_intent_unexpected_state",
+            },
+          },
+          { status: 400 },
+        );
+      intent.status = "canceled";
+      return Response.json(this.#intentBody(intent));
     }
     if (method === "POST" && url.pathname === "/v1/refunds") {
       const refund: Refund = {

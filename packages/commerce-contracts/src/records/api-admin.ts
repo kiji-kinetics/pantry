@@ -533,6 +533,9 @@ const resolveCheckoutPaymentCommandSchema = ReadonlyOpenObject({
       reconcileAfter: timestamp,
     }),
     ReadonlyOpenObject({ kind: Type.Literal("declined"), reasonCode: text }),
+    // The provider ended the payment because the buyer pays another way: the
+    // checkout is quoted again while its quote lasts (Plan 98).
+    ReadonlyOpenObject({ kind: Type.Literal("cancelled"), reasonCode: text }),
   ]),
 });
 

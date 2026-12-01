@@ -25,6 +25,7 @@ export const CLOSED_MERCHANT_REFUSED_ROUTES: ReadonlySet<string> = new Set([
   "link_square_account",
   "connect_square",
   "link_komoju_account",
+  "set_storefront_site_origins",
 ]);
 
 export type MerchantClosureResult =
@@ -83,6 +84,10 @@ export async function closeMerchant(
     // The merchant's own KOMOJU keys go with the account (Plan 98).
     database
       .prepare("DELETE FROM komoju_payment_account WHERE merchant_id = ?")
+      .run(merchantId);
+    // No site may embed the payment frame of a closed shop (Plan 98).
+    database
+      .prepare("DELETE FROM storefront_site_origin WHERE merchant_id = ?")
       .run(merchantId);
     const closure: CommerceMerchantClosureV1 = {
       schemaVersion: "commerce.merchant-closure.v1",

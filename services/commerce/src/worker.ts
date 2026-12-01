@@ -31,6 +31,12 @@ import { readCommerceMigrationInventory } from "./migration-inventory.ts";
 import { createJapanExportShipping } from "./plugins/japan-export/index.ts";
 import { initializeCommerceSchema } from "./schema.ts";
 import {
+  CHECKOUT_PARENT_HEADER,
+  checkoutFrameDocument,
+  checkoutOriginRequest,
+  komojuThemeStylesheet,
+} from "@purin-labs/checkout/frame-origin";
+import {
   localAddressValidationProvider,
   ShippingAddressValidationService,
 } from "./shipping-address-validation.ts";
@@ -124,6 +130,19 @@ export type Env = Readonly<{
    * before; a page request here moves there.
    */
   SHOP_SITE_ORIGIN?: string;
+  /**
+   * The origin of the payment frame (Plan 98), such as
+   * https://checkout.purin.io. It serves the frame and the buyer routes, and
+   * nothing else. Without it the engine serves no frame.
+   */
+  CHECKOUT_ORIGIN?: string;
+  /** The built script of the frame (`packages/checkout`, `build:frame`). */
+  CHECKOUT_ASSETS?: Readonly<{ fetch(request: Request): Promise<Response> }>;
+  /**
+   * Purin's own pages, which may embed the frame of every storefront:
+   * origins with a space between them.
+   */
+  PURIN_SITE_ORIGINS?: string;
   /** Cloudflare Email Service binding and sender for buyer email. */
   NOTIFICATION_EMAIL?: CloudflareEmailBinding;
   NOTIFICATION_FROM?: string;
@@ -558,6 +577,9 @@ export class CommerceMerchantDO extends DurableObject<Env> {
               (event, detail) => console.warn(event, detail),
             ),
           }),
+      firstPartyOrigins: (this.#env.PURIN_SITE_ORIGINS ?? "")
+        .split(" ")
+        .filter((origin) => origin.length > 0),
       ...(this.#env.BUCKET === undefined
         ? {}
         : {
@@ -588,6 +610,13 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return jsonResponse(200, { ok: true, service: "commerce" });
     }
+    const checkoutHost =
+      env.CHECKOUT_ORIGIN !== undefined &&
+      url.host === new URL(env.CHECKOUT_ORIGIN).host;
+    const buyerPreflight =
+      request.method === "OPTIONS" && url.pathname.startsWith("/v1/public/");
+    if (checkoutHost && !isBuyerRequest(request) && !buyerPreflight)
+      return checkoutFrame(request, url, env);
     // Commerce serves no pages. An old shop link opens the shop site.
     if (
       !url.pathname.startsWith("/v1/") &&
@@ -612,8 +641,11 @@ export default {
     const shopName = /^\/v1\/public\/shop-names\/([^/]+)$/u.exec(url.pathname);
     if (shopName !== null && request.method === "GET")
       return readShopName(env, shopName[1] ?? "");
-    // Catalog reads and guest sessions come from the storefront snapshot.
+    // Catalog reads and guest sessions come from the storefront snapshot. The
+    // merchant object decides on a request of another site (Plan 98).
     const buyerRoute = parseRoute(url.pathname, request.method);
+    if (buyerPreflight || namesASite(request, url))
+      return merchantObjectAnswer(request, url, env);
     if (
       buyerRoute?.kind === "read_buyer_catalog" ||
       buyerRoute?.kind === "search_buyer_catalog" ||
@@ -640,14 +672,84 @@ export default {
     ) {
       return jsonResponse(401, { message: "Unauthorized" });
     }
-    const merchantId = parseMerchantId(url.pathname);
-    if (merchantId === undefined)
-      return jsonResponse(404, { message: "Route not found" });
-    return env.COMMERCE_MERCHANT.getByName(
-      merchantObjectName(merchantId),
-    ).fetch(request);
+    return merchantObjectAnswer(request, url, env);
   },
 };
+
+async function merchantObjectAnswer(
+  request: Request,
+  url: URL,
+  env: Pick<Env, "COMMERCE_MERCHANT">,
+): Promise<Response> {
+  const merchantId = parseMerchantId(url.pathname);
+  return merchantId === undefined
+    ? jsonResponse(404, { message: "Route not found" })
+    : env.COMMERCE_MERCHANT.getByName(merchantObjectName(merchantId)).fetch(
+        request,
+      );
+}
+
+/**
+ * The checkout origin of the engine (Plan 98): the document of the payment
+ * frame, its script and the theme of KOMOJU's card fields. The policy of the
+ * document names the sites that may embed it, read from the merchant's object
+ * for each document, so a site that an admin removes is refused at once.
+ */
+export async function checkoutFrame(
+  request: Request,
+  url: URL,
+  env: Pick<
+    Env,
+    "COMMERCE_MERCHANT" | "COMMERCE_SERVICE_TOKEN" | "CHECKOUT_ASSETS"
+  >,
+): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD")
+    return jsonResponse(404, { message: "Route not found" });
+  const asked = checkoutOriginRequest(url);
+  switch (asked.kind) {
+    case "script":
+      return env.CHECKOUT_ASSETS === undefined
+        ? jsonResponse(404, { message: "Route not found" })
+        : env.CHECKOUT_ASSETS.fetch(request);
+    case "komoju_theme":
+      return komojuThemeStylesheet(asked.theme);
+    case "document": {
+      if (!isMerchantId(asked.merchantId))
+        return jsonResponse(404, { message: "Route not found" });
+      const read = await env.COMMERCE_MERCHANT.getByName(
+        merchantObjectName(asked.merchantId),
+      ).fetch(
+        new Request(
+          `https://commerce.internal/v1/internal/merchants/${encodeURIComponent(asked.merchantId)}/storefronts/${encodeURIComponent(asked.storefrontId)}/frame-ancestors`,
+          {
+            headers: { authorization: `Bearer ${env.COMMERCE_SERVICE_TOKEN}` },
+          },
+        ),
+      );
+      const body: unknown = read.ok ? await read.json() : undefined;
+      return isRecord(body) &&
+        Array.isArray(body.origins) &&
+        body.origins.every((origin) => typeof origin === "string")
+        ? checkoutFrameDocument(body.origins)
+        : jsonResponse(404, { message: "Route not found" });
+    }
+    case "other":
+      return jsonResponse(404, { message: "Route not found" });
+  }
+}
+
+/** A buyer request that a browser sent from a page of another host. */
+function namesASite(request: Request, url: URL): boolean {
+  if (!isBuyerRequest(request)) return false;
+  if (request.headers.has(CHECKOUT_PARENT_HEADER)) return true;
+  const origin = request.headers.get("origin");
+  if (origin === null) return false;
+  try {
+    return new URL(origin).host !== url.host;
+  } catch {
+    return true;
+  }
+}
 
 // A shop site asks which storefront a name opens. A name that no shop holds
 // answers 404, as an unknown name of any form does.

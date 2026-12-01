@@ -99,14 +99,16 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   charges now and takes it, without a method that waits and cannot be due before the
   pickup. The storefront draws its method list from it and asks for the payer details
   that the chosen method needs (`COMMERCE_PAYER_FIELDS`).
-- **A change of method.** A buyer with a voucher or a bank transfer that waits can pay
-  another way ("Pay another way" on the storefront,
-  `POST …/checkouts/:checkoutId/payment-cancellations`). The engine asks KOMOJU to
-  cancel the payment first (`POST /payments/:id/cancel`). After the cancel, the attempt
-  is declined as `payment_cancelled`, the checkout ends and its holds go back, and the
-  page quotes again on a new cart. If KOMOJU refuses because the buyer paid, the payment
-  is taken as usual and the order is placed. A voucher that KOMOJU did not cancel and
-  that is paid later becomes an unplaced capture.
+- **A change of method.** A buyer whose payment is not paid (card fields, a voucher, a
+  bank transfer or an app) can pay another way
+  (`POST …/checkouts/:checkoutId/payment-cancellations`). The engine asks Stripe or
+  KOMOJU to cancel the payment first. After the cancel, the attempt is declined as
+  `payment_method_changed`. While the quote lasts, the same checkout is quoted again: it
+  keeps its stock and its prices. Later the checkout ends, its holds go back, and the
+  page quotes again on a new cart. If the provider refuses because the buyer paid, the
+  payment is taken as usual and the order is placed. A payment that the provider did not
+  cancel and that is paid later becomes an unplaced capture, also when another payment
+  placed the order. A payment that the buyer ended is not a failed payment.
 - **Payments that wait.** A konbini voucher, a bank transfer or Pay-easy keeps the
   checkout `payment_pending` and its stock holds until KOMOJU's deadline: the smaller of
   the account's days (1 to 30, default 3) and the whole days from the end of today in

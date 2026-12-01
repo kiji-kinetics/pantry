@@ -149,7 +149,7 @@ const CHECKOUT_MACHINE = {
     expired: {
       kind: "terminal",
       meaning:
-        "The quote ran out or the payment was declined. The holds are released.",
+        "The quote ran out, or the payment was declined or cancelled after the quote's time. The holds are released.",
     },
   },
   transitions: [
@@ -214,6 +214,13 @@ const CHECKOUT_MACHINE = {
       guards: [],
     },
     {
+      event: "cancel_payment",
+      from: ["payment_pending"],
+      to: "quoted",
+      by: ["buyer", "provider"],
+      guards: ["quote_not_expired"],
+    },
+    {
       event: "expire",
       from: ["quoted"],
       to: "expired",
@@ -250,7 +257,8 @@ const PAYMENT_ATTEMPT_MACHINE = {
     captured: { kind: "terminal", meaning: "The provider took the money." },
     declined: {
       kind: "terminal",
-      meaning: "The provider refused the payment.",
+      meaning:
+        "The provider refused the payment, or the buyer ended it to pay another way.",
     },
   },
   transitions: [
@@ -281,6 +289,13 @@ const PAYMENT_ATTEMPT_MACHINE = {
       to: "declined",
       by: ["provider"],
       guards: ["answer_time_valid"],
+    },
+    {
+      event: "cancel",
+      from: ["pending", "processing", "indeterminate"],
+      to: "declined",
+      by: ["buyer", "provider"],
+      guards: [],
     },
   ],
 } as const satisfies CommerceMachineDefinition<

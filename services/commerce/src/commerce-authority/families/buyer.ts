@@ -166,7 +166,22 @@ export abstract class BuyerFamily extends PaymentFamily {
     return this.buyerCheckout.createBuyerPaymentSession(input);
   }
 
-  /** Ends a voucher or a bank transfer that waits, to pay another way. */
+  /** Where the payment of a buyer's checkout stands, for the payment frame. */
+  readBuyerCheckoutPayment(
+    claims: BuyerCheckoutProfileClaims,
+    checkoutId: string,
+  ): ReturnType<BuyerCheckoutAuthority["readBuyerCheckoutPayment"]> {
+    return this.buyerCheckout.readBuyerCheckoutPayment(claims, checkoutId);
+  }
+
+  /** Asks the provider about the payment that a buyer's checkout waits for. */
+  refreshBuyerPayment(
+    input: Parameters<BuyerCheckoutAuthority["refreshBuyerPayment"]>[0],
+  ): ReturnType<BuyerCheckoutAuthority["refreshBuyerPayment"]> {
+    return this.buyerCheckout.refreshBuyerPayment(input);
+  }
+
+  /** Ends a payment that is not paid, to pay another way. */
   cancelBuyerPayment(
     input: Parameters<BuyerCheckoutAuthority["cancelBuyerPayment"]>[0],
   ): ReturnType<BuyerCheckoutAuthority["cancelBuyerPayment"]> {

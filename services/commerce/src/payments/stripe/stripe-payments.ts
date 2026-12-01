@@ -23,7 +23,9 @@ import {
 } from "../provider-http.ts";
 import {
   ChainedPaymentGateway,
+  type MerchantPaymentCancelCommand,
   type MerchantPaymentReconciliationCommand,
+  type PaymentCancelResult,
   type MerchantPaymentRefundCommand,
   type MerchantPaymentSessionCommand,
   type PaymentProvider,
@@ -604,6 +606,44 @@ export class StripePaymentGateway extends ChainedPaymentGateway<StripePaymentAcc
       default:
         // requires_capture: Commerce asks for automatic capture only.
         return this.indeterminate("payment_state_unexpected");
+    }
+  }
+
+  /**
+   * Ends a payment that the buyer did not make (Plan 98). Stripe refuses the
+   * cancel of a payment that is made, so a refusal is read.
+   */
+  override async cancel(
+    request: MerchantPaymentCancelCommand,
+  ): Promise<PaymentCancelResult> {
+    const binding = request.paymentBinding;
+    if (
+      binding.provider !== "stripe_online" ||
+      !this.accounts.owns(request.merchantId, binding.account.providerAccountId)
+    )
+      return super.cancel(request);
+    const stored = this.#intent(request.merchantId, request.paymentAttemptId);
+    // The buyer never got the secret of a payment whose start was lost, so
+    // nobody can pay it.
+    if (stored === undefined) return { kind: "cancelled" };
+    const path = `/v1/payment_intents/${encodeURIComponent(stored.paymentIntentId)}`;
+    const account = stored.providerAccountId;
+    const cancelled = await this.accounts.api.request(
+      "POST",
+      `${path}/cancel`,
+      { account, form: { cancellation_reason: "abandoned" } },
+    );
+    if (cancelled.kind === "ok") return { kind: "cancelled" };
+    if (cancelled.kind === "unavailable") return { kind: "unavailable" };
+    const read = await this.accounts.api.request("GET", path, { account });
+    if (read.kind !== "ok") return { kind: "unavailable" };
+    switch (read.body.status) {
+      case "succeeded":
+        return { kind: "paid" };
+      case "canceled":
+        return { kind: "cancelled" };
+      default:
+        return { kind: "unavailable" };
     }
   }
 

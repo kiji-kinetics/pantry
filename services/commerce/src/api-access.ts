@@ -76,6 +76,8 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   // The Worker forwards KOMOJU's webhook; the object checks its signature.
   receive_komoju_webhook: "operator",
   read_catalog_snapshot: "operator",
+  // The Worker reads it for the policy of the payment frame's document.
+  read_frame_ancestors: "operator",
   read_feed_consumer: "events:read",
   advance_feed_consumer: "events:read",
   list_payment_accounts: "settings:read",
@@ -181,6 +183,8 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   read_storefront: "settings:read",
   read_storefront_shop_name: "settings:read",
   set_storefront_shop_name: "settings:write",
+  read_storefront_site_origins: "settings:read",
+  set_storefront_site_origins: "settings:write",
   list_checkout_profiles: "settings:read",
   list_checkout_profile_activations: "settings:read",
   create_checkout_profile: "settings:write",

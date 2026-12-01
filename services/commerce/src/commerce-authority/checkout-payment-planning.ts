@@ -66,6 +66,7 @@ import {
   sameMoney,
   sha256,
   timestampAtOrBefore,
+  timestampBefore,
 } from "./checkout-shared.ts";
 import { orderWithAddedPayment } from "./order-changes.ts";
 import { storedValuePaymentId } from "../plugins/stored-value/index.ts";
@@ -210,9 +211,11 @@ export type CheckoutPaymentResolutionPlan =
       paymentAttempt: CheckoutPaymentAttempt;
     }>
   | Readonly<{
-      kind: "declined";
+      /** A declined payment, or a payment that the buyer ended. */
+      kind: "ended";
       checkout: Checkout;
       paymentAttempt: CheckoutPaymentAttempt;
+      /** What a checkout that ends gives back; none when it is quoted again. */
       allocations: readonly InventoryAllocation[];
       positions: readonly CommerceInventoryPositionV1[];
     }>;
@@ -1665,20 +1668,23 @@ export function planCheckoutPaymentResolution(
       "Payment resolution revision validation did not preserve resources",
     );
   }
+  // The buyer pays another way: the same checkout is quoted again, with its
+  // holds, while its quote lasts. A later end is as a declined payment's.
+  const requoted =
+    command.outcome.kind === "cancelled" &&
+    timestampBefore(command.requestedAt, checkout.lifecycle.quote.expiresAt);
+  const ends =
+    command.outcome.kind === "declined" || command.outcome.kind === "cancelled";
   const settle = commerceTransition(
     "checkout",
     checkout.lifecycle,
-    command.outcome.kind === "declined" ? "decline" : "record_progress",
+    requoted ? "cancel_payment" : ends ? "decline" : "record_progress",
   );
   if (!settle.allowed) return { kind: "rejected", error: settle.refusal };
   const answer = commerceTransition(
     "payment_attempt",
     paymentAttempt.lifecycle,
-    command.outcome.kind === "declined"
-      ? "decline"
-      : command.outcome.kind === "processing"
-        ? "report_processing"
-        : "report_indeterminate",
+    PAYMENT_ATTEMPT_EVENTS[command.outcome.kind],
   );
   if (!answer.allowed) return { kind: "rejected", error: answer.refusal };
   if (
@@ -1688,13 +1694,16 @@ export function planCheckoutPaymentResolution(
     paymentAttempt.binding.checkoutId !== command.checkoutId ||
     paymentAttempt.binding.quoteDigest !== command.quoteDigest ||
     !checkoutPaymentBindingMatchesQuote(paymentAttempt, settle.from.quote) ||
-    !providerAnswerTimeValid(
-      answer.from,
-      command.requestedAt,
-      command.outcome.kind === "declined"
-        ? undefined
-        : command.outcome.reconcileAfter,
-    )
+    // The provider has ended the payment already, so the end is taken at any
+    // time, as a capture is.
+    (command.outcome.kind !== "cancelled" &&
+      !providerAnswerTimeValid(
+        answer.from,
+        command.requestedAt,
+        command.outcome.kind === "declined"
+          ? undefined
+          : command.outcome.reconcileAfter,
+      ))
   ) {
     return paymentResolutionRejected("checkoutPayment.resolution");
   }
@@ -1724,25 +1733,39 @@ export function planCheckoutPaymentResolution(
       },
     };
   }
+  const ended = declinedPaymentAttempt(
+    paymentAttempt,
+    command.outcome,
+    command.requestedAt,
+  );
+  if (requoted)
+    return {
+      kind: "planned",
+      value: {
+        kind: "ended",
+        checkout: requotedCheckout(checkout),
+        paymentAttempt: ended,
+        allocations: [],
+        positions: [],
+      },
+    };
   const release = planCheckoutAllocationRelease(
     database,
     command.merchantId,
     checkout.checkoutId,
     checkout.lifecycle.quote,
     command.requestedAt,
-    "payment_declined",
+    command.outcome.kind === "cancelled"
+      ? "payment_cancelled"
+      : "payment_declined",
   );
   if (release.kind === "rejected") return release;
   return {
     kind: "planned",
     value: {
-      kind: "declined",
+      kind: "ended",
       checkout: expiredCheckout(checkout, command.requestedAt),
-      paymentAttempt: declinedPaymentAttempt(
-        paymentAttempt,
-        command.outcome,
-        command.requestedAt,
-      ),
+      paymentAttempt: ended,
       allocations: release.allocations,
       positions: release.positions,
     },
@@ -1880,7 +1903,10 @@ function indeterminatePaymentAttempt(
 
 function declinedPaymentAttempt(
   attempt: CheckoutPaymentAttempt,
-  outcome: Variant<ResolveCommerceCheckoutPaymentV1["outcome"], "declined">,
+  outcome: Variant<
+    ResolveCommerceCheckoutPaymentV1["outcome"],
+    "declined" | "cancelled"
+  >,
   requestedAt: string,
 ): CheckoutPaymentAttempt {
   return parseCheckoutPaymentAttempt({
@@ -1891,6 +1917,33 @@ function declinedPaymentAttempt(
       state: "declined",
       reasonCode: outcome.reasonCode,
       declinedAt: requestedAt,
+    },
+  });
+}
+
+/** The event of the payment attempt machine that each outcome is. */
+const PAYMENT_ATTEMPT_EVENTS = {
+  processing: "report_processing",
+  indeterminate: "report_indeterminate",
+  declined: "decline",
+  cancelled: "cancel",
+} as const;
+
+/**
+ * The same quote under the checkout's next revision, so that the payment that
+ * ended and the next one never bind the same quote. Its holds, its prices and
+ * its end stay.
+ */
+function requotedCheckout(checkout: Checkout): Checkout {
+  const { quoteDigest: _ended, ...quote } = checkout.lifecycle.quote;
+  const next = { ...quote, checkoutRevision: checkout.revision + 1 };
+  return parseCheckout({
+    checkoutId: checkout.checkoutId,
+    source: checkout.source,
+    revision: checkout.revision + 1,
+    lifecycle: {
+      state: "quoted",
+      quote: { ...next, quoteDigest: checkoutQuoteDigest(next) },
     },
   });
 }

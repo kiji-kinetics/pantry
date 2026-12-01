@@ -207,18 +207,7 @@ export async function quoteTins(
   return { buyer, checkout };
 }
 
-/**
- * The buyer's page quotes the same tins again after its checkout ended: a
- * new cart and a new checkout, as the storefront's "start again" does.
- */
-export async function requote(buyer: Buyer, quantity: number): Promise<Quoted> {
-  const quoted = await buyer.tryQuote([{ ...SENCHA, quantity }]);
-  if (quoted.kind !== "quoted")
-    throw new Error(`Quote refused: ${JSON.stringify(quoted.error)}`);
-  return quoted.checkout;
-}
-
-/** The buyer ends a payment that waits, to pay another way. */
+/** The buyer ends a payment that is not paid, to pay another way. */
 export function cancelPayment(
   cafe: KomojuCafe,
   buyer: Buyer,

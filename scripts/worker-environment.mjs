@@ -47,7 +47,7 @@ export const WORKER_NAMES = {
  */
 export const WORKER_DOMAINS = {
   pantry: ["pantry.purin.io"],
-  "pantry-commerce": ["commerce.pantry.purin.io"],
+  "pantry-commerce": ["commerce.pantry.purin.io", "checkout.purin.io"],
   "pantry-slack-ingress": ["slack.pantry.purin.io"],
   "pantry-docs": ["docs.pantry.purin.io"],
   "purin-shop": ["shop.purin.io", "menu.purin.io"],

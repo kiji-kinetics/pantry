@@ -216,6 +216,18 @@ export type CommerceRoute =
       checkoutId: string;
     }>
   | Readonly<{
+      kind: "read_buyer_checkout_payment";
+      merchantId: string;
+      storefrontId: string;
+      checkoutId: string;
+    }>
+  | Readonly<{
+      kind: "refresh_buyer_payment";
+      merchantId: string;
+      storefrontId: string;
+      checkoutId: string;
+    }>
+  | Readonly<{
       kind: "reconcile_buyer_payment";
       merchantId: string;
       storefrontId: string;
@@ -316,6 +328,11 @@ export type CommerceRoute =
       storefrontId: string;
     }>
   | Readonly<{
+      kind: "read_frame_ancestors";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
       kind: "observe_stripe_dispute";
       merchantId: string;
       paymentAttemptId: string;
@@ -400,6 +417,16 @@ export type CommerceRoute =
     }>
   | Readonly<{
       kind: "read_storefront_shop_name";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "read_storefront_site_origins";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "set_storefront_site_origins";
       merchantId: string;
       storefrontId: string;
     }>
@@ -584,6 +611,8 @@ const BUYER_ROUTE_KINDS = [
   "read_buyer_checkout",
   "create_buyer_payment_session",
   "cancel_buyer_payment",
+  "read_buyer_checkout_payment",
+  "refresh_buyer_payment",
   "reconcile_buyer_payment",
   "refresh_buyer_checkout",
   "read_buyer_order",
@@ -675,6 +704,16 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "cancel_buyer_payment",
   ),
   route(
+    "GET",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment",
+    "read_buyer_checkout_payment",
+  ),
+  route(
+    "POST",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-refreshes",
+    "refresh_buyer_payment",
+  ),
+  route(
     "POST",
     "/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/reconcile",
     "reconcile_buyer_payment",
@@ -758,6 +797,16 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "PUT",
     "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name",
     "set_storefront_shop_name",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins",
+    "read_storefront_site_origins",
+  ),
+  route(
+    "PUT",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins",
+    "set_storefront_site_origins",
   ),
   {
     method: "GET",
@@ -1076,6 +1125,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "GET",
     "/v1/internal/merchants/:merchantId/storefronts/:storefrontId/catalog-snapshot",
     "read_catalog_snapshot",
+  ),
+  route(
+    "GET",
+    "/v1/internal/merchants/:merchantId/storefronts/:storefrontId/frame-ancestors",
+    "read_frame_ancestors",
   ),
   route("POST", "/v1/admin/merchants/:merchantId/api-keys", "issue_api_key"),
   route("POST", "/v1/admin/merchants/:merchantId/closure", "close_merchant"),

@@ -36,10 +36,14 @@ export {
   parseCancelBuyerPaymentCommand,
   parseCreateBuyerPaymentSessionCommand,
   parseReconcileBuyerPaymentCommand,
+  parseRefreshBuyerPaymentCommand,
 } from "./payment-session.ts";
 export type {
   CancelCommerceBuyerPaymentV1,
+  CommerceBuyerCheckoutPaymentV1,
   CommerceBuyerPaymentCancellationV1,
+  CommerceBuyerPaymentRefreshV1,
+  RefreshCommerceBuyerPaymentV1,
 } from "./payment-session.ts";
 export {
   parseCancelOrderCommand,

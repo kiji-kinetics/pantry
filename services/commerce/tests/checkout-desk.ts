@@ -1,0 +1,267 @@
+// What the payment frame journeys share (Plan 98): a café whose cards go to a
+// connected Stripe account, or to its own KOMOJU account, and whose other
+// methods go to KOMOJU. Each request goes through the Worker's own code, on
+// the API's origin or on the checkout origin, and the fake providers only
+// record calls and answer them.
+import type {
+  CommerceBuyerCheckoutPaymentV1,
+  CommerceBuyerPaymentRefreshV1,
+} from "@purin-labs/commerce-client";
+import type { CommercePaymentMethodV1 } from "@purin-labs/commerce-contracts";
+import type { CommerceStorefrontSiteOriginsChangeV1 } from "@purin-labs/commerce-contracts/records/api-site-origins";
+import { createHmac } from "node:crypto";
+
+import worker, { stripeWebhook, type Env } from "../src/worker.ts";
+import { FakeKomoju } from "./fake-komoju.ts";
+import { FakeStripe } from "./fake-stripe.ts";
+import {
+  BASE_URL,
+  NOW,
+  SERVICE_TOKEN,
+  STOREFRONT,
+  StaffDesk,
+  merchantId,
+  required,
+  startBackend,
+} from "./journey-support.ts";
+import {
+  BINDING,
+  KOMOJU_BINDING,
+  PUBLISHABLE_KEY,
+  SECRET_KEY,
+  WEBHOOK_SECRET,
+  admin,
+  notify,
+  quoteTins,
+  routeMethods,
+  type KomojuCafe,
+} from "./komoju-desk.ts";
+
+export const CHECKOUT_ORIGIN = "https://checkout.test";
+/** A site of the café: the merchant's own web page. */
+export const SITE = "https://bakery.test";
+/** A page of Purin, which every storefront may be on. */
+export const PURIN_PAGE = "https://shop.purin.test";
+/** A page that no storefront lists. */
+export const STRANGER = "https://stranger.test";
+
+const STRIPE_ACCOUNT = "acct_cafeCheckout";
+const STRIPE_WEBHOOK_SECRET = "whsec_checkout_journey";
+
+type CheckoutCafe = KomojuCafe &
+  Readonly<{
+    stripe: FakeStripe;
+    /** Any request, as the Worker answers it on its two hosts. */
+    worker: (request: Request) => Promise<Response>;
+  }>;
+
+export type { CheckoutCafe };
+
+/**
+ * A café that takes cards through `card`, and every other method of the list
+ * through KOMOJU. The frame's built script is `script`.
+ */
+export async function startCheckoutCafe(
+  options: Readonly<{
+    card?: "stripe" | "komoju";
+    methods?: readonly Exclude<CommercePaymentMethodV1, "card">[];
+    sites?: readonly string[];
+    script?: string;
+  }> = {},
+): Promise<CheckoutCafe> {
+  let clock = Date.parse(NOW);
+  const now = () => new Date(clock).toISOString();
+  const stripe = new FakeStripe();
+  stripe.connect(STRIPE_ACCOUNT);
+  const komoju = new FakeKomoju(now);
+  const card = options.card ?? "stripe";
+  const methods = options.methods ?? ["konbini", "bank_transfer", "paypay"];
+  const backend = await startBackend({
+    now,
+    stripe: {
+      secretKey: "sk_test_fake_platform",
+      publishableKey: "pk_test_fake_platform",
+      fetch: stripe.fetch,
+    },
+    komoju: { fetch: komoju.fetch },
+    firstPartyOrigins: [PURIN_PAGE],
+  });
+  await new StaffDesk(backend.admin, "checkout").createTea();
+  const env = {
+    COMMERCE_SERVICE_TOKEN: SERVICE_TOKEN,
+    COMMERCE_BUYER_SESSION_SECRET: "catalog_editing_buyer_session_secret",
+    CHECKOUT_ORIGIN,
+    CHECKOUT_ASSETS: {
+      fetch: async () =>
+        new Response(options.script ?? "", {
+          headers: { "content-type": "text/javascript" },
+        }),
+    },
+    COMMERCE_MERCHANT: {
+      getByName: () => ({
+        fetch: (request: Request) => backend.fetch(request),
+      }),
+    },
+  } as unknown as Env;
+  const cafe: CheckoutCafe = {
+    backend,
+    komoju,
+    stripe,
+    komojuBinding: KOMOJU_BINDING,
+    advance: (ms) => {
+      clock += ms;
+    },
+    now,
+    worker: (request) => worker.fetch(request, env),
+  };
+  await expectOk(
+    admin(backend, "PUT", "payment-accounts/stripe", {
+      paymentProviderBindingId: BINDING,
+      accountId: STRIPE_ACCOUNT,
+    }),
+  );
+  await expectOk(
+    admin(backend, "PUT", "payment-accounts/komoju", {
+      paymentProviderBindingId: KOMOJU_BINDING,
+      publishableKey: PUBLISHABLE_KEY,
+      secretKey: SECRET_KEY,
+      webhookSecret: WEBHOOK_SECRET,
+      methods: [...(card === "komoju" ? ["card"] : []), ...methods],
+      offlinePaymentDays: 3,
+    }),
+  );
+  const routed = await routeMethods(cafe, "checkout", [
+    {
+      method: "card",
+      paymentProviderBindingId: card === "stripe" ? BINDING : KOMOJU_BINDING,
+    },
+    ...methods.map((method) => ({
+      method,
+      paymentProviderBindingId: KOMOJU_BINDING,
+    })),
+  ]);
+  if (routed.activated?.status !== 200)
+    throw new Error(`The routes failed: ${JSON.stringify(routed)}`);
+  if (options.sites !== undefined) await setSites(cafe, 0, options.sites);
+  return cafe;
+}
+
+/** An admin sets the sites of the café's storefront. */
+export async function setSites(
+  cafe: CheckoutCafe,
+  expectedRevision: number,
+  siteOrigins: readonly string[],
+): Promise<
+  Readonly<{ status: number; body: CommerceStorefrontSiteOriginsChangeV1 }>
+> {
+  const answer = await admin(
+    cafe.backend,
+    "PUT",
+    `storefronts/${STOREFRONT}/site-origins`,
+    { expectedRevision, siteOrigins },
+  );
+  return {
+    status: answer.status,
+    body: answer.body as CommerceStorefrontSiteOriginsChangeV1,
+  };
+}
+
+/** A buyer's quoted checkout, as a site gives it to the frame. */
+export async function buyerCheckout(
+  cafe: CheckoutCafe,
+  name: string,
+  quantity = 1,
+  pickupAt?: string,
+): Promise<Readonly<{ checkoutId: string; token: string }>> {
+  const { buyer, checkout } = await quoteTins(cafe, name, quantity, pickupAt);
+  return { checkoutId: checkout.checkoutId, token: buyer.token };
+}
+
+type BuyerCheckout = Readonly<{ checkoutId: string; token: string }>;
+
+export function readPayment(
+  cafe: CheckoutCafe,
+  checkout: BuyerCheckout,
+): Promise<CommerceBuyerCheckoutPaymentV1> {
+  return required(
+    cafe.backend.buyer.readCheckoutPayment(
+      merchantId,
+      STOREFRONT,
+      checkout.checkoutId,
+      checkout.token,
+    ),
+  );
+}
+
+export function refreshPayment(
+  cafe: CheckoutCafe,
+  checkout: BuyerCheckout,
+  paymentAttemptId: string,
+): Promise<CommerceBuyerPaymentRefreshV1> {
+  return required(
+    cafe.backend.buyer.refreshPayment(
+      merchantId,
+      STOREFRONT,
+      checkout.checkoutId,
+      checkout.token,
+      { schemaVersion: "commerce.refresh-buyer-payment.v1", paymentAttemptId },
+    ),
+  );
+}
+
+/** Stripe's signed notification that a payment succeeded. */
+export async function notifyStripe(
+  cafe: CheckoutCafe,
+  paymentIntentId: string,
+): Promise<number> {
+  const body = cafe.stripe.event(
+    "payment_intent.succeeded",
+    STRIPE_ACCOUNT,
+    cafe.stripe.intentObject(paymentIntentId),
+    new Date().toISOString(),
+  );
+  const at = Math.floor(Date.now() / 1_000);
+  const signature = createHmac("sha256", STRIPE_WEBHOOK_SECRET)
+    .update(`${at}.${body}`)
+    .digest("hex");
+  const response = await stripeWebhook(
+    new Request(`${BASE_URL}/v1/providers/stripe/webhooks`, {
+      method: "POST",
+      headers: { "stripe-signature": `t=${at},v1=${signature}` },
+      body,
+    }),
+    {
+      STRIPE_WEBHOOK_SECRET,
+      STRIPE_SECRET_KEY: "sk_test_fake_platform",
+      COMMERCE_SERVICE_TOKEN: SERVICE_TOKEN,
+      COMMERCE_MERCHANT: {
+        getByName: () => ({
+          fetch: (request: Request) => cafe.backend.fetch(request),
+        }),
+      } as never,
+    },
+    cafe.stripe.fetch,
+  );
+  return response.status;
+}
+
+/** KOMOJU's signed notification that a payment was captured. */
+export async function notifyKomoju(
+  cafe: CheckoutCafe,
+  paymentId: string,
+): Promise<number> {
+  return (
+    await notify(
+      cafe,
+      cafe.komoju.webhook("payment.captured", paymentId, WEBHOOK_SECRET),
+    )
+  ).status;
+}
+
+async function expectOk(
+  pending: Promise<Readonly<{ status: number; body: unknown }>>,
+): Promise<void> {
+  const answer = await pending;
+  if (answer.status !== 200)
+    throw new Error(`Setup failed: ${JSON.stringify(answer.body)}`);
+}
