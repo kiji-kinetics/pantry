@@ -46,6 +46,8 @@ export class FakeStripe {
   nextRefundStatus: "succeeded" | "pending" = "succeeded";
   /** When set, the next new refund is made but its answer is lost. */
   loseNextRefundAnswer = false;
+  /** When set, the next PaymentIntent is made but its answer is lost. */
+  loseNextIntentAnswer = false;
   /** Stripe answers no cancel that the engine can read. */
   cancelDown = false;
   /** What happens elsewhere before Stripe takes the next cancel. */
@@ -72,6 +74,14 @@ export class FakeStripe {
   /** What Stripe does while the bank checks the buyer, as in 3-D Secure. */
   challenge(paymentIntentId: string): void {
     this.#intent(paymentIntentId).status = "requires_action";
+  }
+
+  /** Another state that Stripe shows. */
+  show(
+    paymentIntentId: string,
+    status: "processing" | "requires_confirmation",
+  ): void {
+    this.#intent(paymentIntentId).status = status;
   }
 
   /** The bank finishes a pending refund. */
@@ -165,7 +175,10 @@ export class FakeStripe {
         metadata: metadataOf(form),
       };
       this.#intents.set(intent.id, intent);
-      return this.#answer(key, this.#intentBody(intent));
+      const answer = this.#answer(key, this.#intentBody(intent));
+      if (!this.loseNextIntentAnswer) return answer;
+      this.loseNextIntentAnswer = false;
+      return Response.json({ error: { type: "api_error" } }, { status: 500 });
     }
     if (method === "GET" && segments[1] === "payment_intents") {
       const intent = this.#intents.get(segments[2] ?? "");

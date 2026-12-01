@@ -779,14 +779,17 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   declined as `payment_start_refused`, the checkout is quoted again at once,
   and the answer is `buyerCheckout.paymentStart`. A start without an answer
   stays open, because the provider can have made it.
-- Before the engine declines a due payment and gives its holds back, the
-  provider ends it (Plan 98), so a page that still shows card fields charges
-  nothing. If the buyer paid in the last second, the order is placed. Without
+- Before the engine declines a payment and gives its holds back, the provider
+  ends it (Plan 98), so a page that still shows card fields charges nothing.
+  This holds for a due payment, and for a reconciliation that the buyer's page
+  asks for: without an answer to the end, that one answers `indeterminate`. If the buyer paid in the last second, the order is placed. Without
   an answer the payment stays `indeterminate` with its holds, and a later pass
-  asks again (section 13). Twenty-four hours after the payment was due, the
-  holds go back also without an answer to its end, which is asked two times
-  or more, and money that comes later is a staff item. A payment that the provider says is paid never ends this
-  way, and one that the provider does not show keeps its holds.
+  asks again (section 13). From twenty-four hours after the payment was due,
+  the next lost end gives the holds back, but never the first one. The attempt
+  keeps the time of the first lost end (`endAskedAt`), also when reads are
+  lost or the payment is at the bank between the ends. Money that comes later is a staff item. A payment
+  that the provider says is paid never ends this way, and one that the
+  provider does not show keeps its holds.
 - The state of a buyer's payment (Plan 98), which the payment frame reads:
   `GET …/checkouts/:checkoutId/payment` answers
   `commerce.buyer-checkout-payment.v1` in each state of the checkout, with
@@ -894,14 +897,21 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   payment from the provider. A capture places the order, as a notification
   does. A decline expires the checkout and releases its stock holds and
   discount uses, so a buyer who leaves after a declined card or a failed
-  card check holds nothing. After a lost answer, each wait is as long as all
-  the time since the payment was due (`dueSince` of the attempt), from a
-  minute to a day, so a provider that is away for long costs a few calls and
-  rows. A card check that the provider still waits for an hour
-  after the quote expired is declined as `payment_authentication_abandoned`.
+  card check holds nothing. After a lost or a slow answer, each wait is as
+  long as all the time since the payment was due (`dueSince` of the attempt),
+  from a minute to a day, so a provider that is away for long costs a few
+  calls and rows. Square sends no notification, so on the first day a wait for
+  it is at most five minutes, and a buyer who asks is answered by Square at
+  any time. A card check that the provider still waits for an hour
+  after the quote expired is declined as `payment_authentication_abandoned`;
+  a card that nobody confirmed counts as one. A due payment of the linked
+  Stripe account or of KOMOJU whose start got no answer, and that nobody
+  started again, is declined as `payment_not_started`. After a lost answer of
+  Square, or a 409, only its refusal of the card is a decline.
+  A payment that is at the bank (`payment_processing`) keeps its holds.
 - A capture with no order: when the provider took the money but the capture
   record or the placement is refused, or the checkout had already expired,
-  Commerce opens a staff item in the `capture_unplaced` state (machine
+  also in the buyer's own reconciliation, Commerce opens a staff item in the `capture_unplaced` state (machine
   `unplaced_capture`, Appendix D). It keeps the amount, the provider's
   payment reference and the reason. Commerce does not refund it by itself.
   `GET …/unplaced-captures` lists the open items first.

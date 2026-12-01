@@ -1,9 +1,10 @@
 # Plan 98 — Seams Checkout joins Purin Checkout
 
 Status: accepted by the owner on 2026-11-30, with the recommended default of
-each decision. Slices 0 to 5 are done (Slices 2 to 5 on branch
-`plan-98-checkout`, not merged, deployed or published; Slice 3 took in Slice 4,
-so the commits name Slice 5 "Slice 4"); Slice 6 is next. Each fact below was read from
+each decision. Slices 0 to 5 are done and on dev (1 December 2026), and the npm
+package is not published. Slice 3 took in Slice 4, so the commits name Slice 5
+"Slice 4". Slice 6 is next. Since Plan 100 the package scope is
+`@kiji-kinetics`; this plan keeps the names of its time. Each fact below was read from
 Pantry `origin/main` at `41eee9bfb`, `seams-wallet` `dev` at `569ee3ee0` and
 `seams-console` `dev` at `476617a4`.
 
@@ -410,8 +411,8 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
      that the provider refused leaves the checkout open at once.
    - Proof: 82 browser journeys (41 in Chromium and in WebKit each) in
      `services/commerce/tests/browser`, the engine journeys `checkout-sites`,
-     `checkout-payment-state`, `checkout-payment-end` and
-     `checkout-server-sdk`, the Platform journeys
+     `checkout-payment-state`, `checkout-payment-end`,
+     `checkout-payment-limits` and `checkout-server-sdk`, the Platform journeys
      `merchant-webhooks`, `storefront-site-origins` and `pi-webhooks`, and
      `scripts/plan-98/run-browser-merchant-settings.py`. Stripe.js, KOMOJU
      Fields and both providers are fakes that record and answer (T1).
@@ -428,12 +429,12 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
      Apple Pay domains with Stripe. The licence of the npm package and its
      publish. A check against the test accounts of Stripe and KOMOJU (T1).
    - The domain of the frame is `checkout.kiji.sh` (owner, 1 December 2026: the
-     app moves to `kiji.sh`). Each host that this branch adds is on `kiji.sh`.
-     Plan 99 moves the hosts of dev. **The order is: the host change of Plan 99,
-     then this branch, then the rename of Plan 100.** This branch never lands on
-     dev before Plan 99. Until Plan 99 is in the same tree, the release guard
-     refuses each production deployment, because the hosts are in two zones.
-     After the merge, run `scripts/rename/plan-99-kiji-hosts.mjs --write` again.
+     app moves to `kiji.sh`). Plan 99 moved the other hosts, and Plan 100 renamed
+     the code. All three are on dev. The release guard refuses a production
+     deployment whose hosts are in two zones.
+   - The later payment fixes (commits `81fd10940` to `6a4d4ac07`) landed after
+     the rename. A `pantry-commerce` that was deployed from an earlier commit
+     does not have them: deploy it again.
 6. **Customers.** Saved Stripe cards on the connected account. The customer's
    orders in the frame. The optional Seams identity and one tap (Q6), after
    Release B.

@@ -16,15 +16,20 @@ import {
   type CheckoutPaymentAttempt,
 } from "@kiji-kinetics/commerce-contracts";
 import {
+  AWAITING_BUYER_PAYMENT,
   PAYMENT_AUTHENTICATION_ABANDONED,
+  PAYMENT_AUTHENTICATION_REQUIRED,
   PAYMENT_METHOD_CHANGED,
+  PAYMENT_NOT_STARTED,
   PAYMENT_START_REFUSED,
   offeredPaymentMethods,
   offlineMethodFitsPromise,
 } from "../../payments/payment-methods.ts";
 import {
   END_ABANDONED_MS,
+  END_UNANSWERED,
   dueRetryAt,
+  endWasAsked,
   paymentAttemptDueAt,
   paymentDueSince,
 } from "../../payments/due-payments.ts";
@@ -360,7 +365,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         started?.lifecycle.state !== "accepted" ||
         started.lifecycle.paymentAttemptId !== paymentAttemptId
       ) {
-        await this.#endForSure(input.claims.merchantId, paymentAttempt);
+        await this.endForSure(input.claims.merchantId, paymentAttempt);
       }
       return {
         kind: "rejected",
@@ -412,7 +417,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
   }
 
   /** Asks the provider one more time when the first answer does not come. */
-  async #endForSure(
+  protected async endForSure(
     merchantId: string,
     attempt: CheckoutPaymentAttempt,
   ): Promise<PaymentCancelResult["kind"]> {
@@ -470,6 +475,37 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     );
   }
 
+  #openStaffItem(
+    merchantId: string,
+    attempt: CheckoutPaymentAttempt,
+    reason: string,
+    providerPaymentReference: string,
+  ): void {
+    openUnplacedCapture(this.options.database, merchantId, {
+      paymentAttemptId: attempt.paymentAttemptId,
+      checkoutId: attempt.binding.checkoutId,
+      amount: attempt.binding.amount,
+      providerPaymentReference,
+      reason,
+      openedAt: this.options.now(),
+    });
+  }
+
+  /** The provider took the money of a payment that has ended meanwhile. */
+  protected async keepLateMoney(
+    merchantId: string,
+    attempt: CheckoutPaymentAttempt,
+    providerPaymentReference: string,
+  ): Promise<void> {
+    this.#openStaffItem(
+      merchantId,
+      attempt,
+      "checkout_expired",
+      providerPaymentReference,
+    );
+    await this.#endOtherPayment(merchantId, attempt.binding.checkoutId);
+  }
+
   // Money came that has no order. Another payment of the same checkout must
   // not take more, so it ends too; one that is paid is settled as usual.
   async #endOtherPayment(
@@ -491,7 +527,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         : undefined;
     if (
       attempt === undefined ||
-      (await this.#endForSure(merchantId, attempt)) !== "cancelled"
+      (await this.endForSure(merchantId, attempt)) !== "cancelled"
     )
       return;
     this.endOpenPayment(
@@ -591,20 +627,19 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       !isOnlinePaymentBinding(paymentAttempt.binding.paymentBinding)
     )
       return { state: "not_found" };
-    const binding = paymentAttempt.binding;
+    const attempt = paymentAttempt;
+    const binding = attempt.binding;
     const paymentBinding = binding.paymentBinding;
     const unplaced = (
       reason: string,
       providerPaymentReference: string,
     ): Readonly<{ state: "unplaced" }> => {
-      openUnplacedCapture(this.options.database, merchantId, {
-        paymentAttemptId,
-        checkoutId: settlement.checkoutId,
-        amount: binding.amount,
-        providerPaymentReference,
+      this.#openStaffItem(
+        merchantId,
+        attempt,
         reason,
-        openedAt: this.options.now(),
-      });
+        providerPaymentReference,
+      );
       return { state: "unplaced" };
     };
     const reconcile = async () => {
@@ -637,9 +672,12 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       // provider after all, the money has no order.
       const late = await reconcile();
       if (late?.kind !== "captured") return { state: "not_found" };
-      const found = unplaced("checkout_expired", late.providerPaymentReference);
-      await this.#endOtherPayment(merchantId, settlement.checkoutId);
-      return found;
+      await this.keepLateMoney(
+        merchantId,
+        attempt,
+        late.providerPaymentReference,
+      );
+      return { state: "unplaced" };
     }
     const quote = checkout.lifecycle.quote;
     const quoteDigest = quote.quoteDigest;
@@ -668,25 +706,19 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         outcome = dueOutcome(
           provider,
           quote.expiresAt,
-          dueSince,
+          dueRetryAt(dueSince, this.options.now(), paymentBinding.provider),
           this.options.now(),
         );
         if (outcome.kind === "declined") {
           // The holds go back, so nobody may pay it any more: a page with open
           // card fields can be anywhere.
           const ended = await this.endAtProvider(merchantId, paymentAttempt);
-          if (ended === "paid") {
-            const paid = await reconcile();
-            if (paid === undefined) return { state: "pending" };
-            provider = paid;
-          }
+          if (ended === "paid") provider = (await reconcile()) ?? provider;
           const now = this.options.now();
           const waited = Date.parse(now) - Date.parse(dueSince);
           // The first end without an answer is asked again, also when the
           // reads before it had none for long.
-          const isFirst =
-            paymentAttempt.lifecycle.state !== "indeterminate" ||
-            paymentAttempt.lifecycle.reasonCode !== END_UNANSWERED;
+          const isFirst = !endWasAsked(paymentAttempt.lifecycle);
           // The provider has the money of a paid payment, so it never ends as
           // a decline.
           if (
@@ -696,7 +728,11 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
             outcome = {
               kind: "indeterminate",
               reasonCode: END_UNANSWERED,
-              reconcileAfter: dueRetryAt(isFirst ? now : dueSince, now),
+              reconcileAfter: dueRetryAt(
+                isFirst ? now : dueSince,
+                now,
+                paymentBinding.provider,
+              ),
             };
           ({ merchant, checkout, paymentAttempt } = read());
           if (
@@ -906,9 +942,6 @@ type OnlineSettlement =
       >;
     }>;
 
-/** The reason of a due payment whose end got no answer. */
-const END_UNANSWERED = "payment_end_unanswered";
-
 /** The payments that one alarm pass settles; the rest wait for the next. */
 const DUE_PAYMENTS_PER_PASS = 20;
 
@@ -927,28 +960,45 @@ function dueOutcome(
     Readonly<{ kind: "captured" }>
   >,
   quoteExpiresAt: string,
-  dueSince: string,
+  retryAt: string,
   now: string,
 ): DueOutcome {
   if (provider.kind === "declined")
     return { kind: "declined", reasonCode: provider.reason };
+  const abandonedAt = new Date(
+    Date.parse(quoteExpiresAt) + AUTHENTICATION_ABANDONED_MS,
+  ).toISOString();
   if (
     provider.kind === "processing" &&
-    provider.reason === "payment_authentication_required" &&
-    Date.parse(now) >= Date.parse(quoteExpiresAt) + AUTHENTICATION_ABANDONED_MS
+    provider.reason === PAYMENT_AUTHENTICATION_REQUIRED &&
+    now >= abandonedAt
   )
     return { kind: "declined", reasonCode: PAYMENT_AUTHENTICATION_ABANDONED };
-  if (provider.kind === "processing")
+  if (
+    provider.kind === "indeterminate" &&
+    provider.reason === PAYMENT_NOT_STARTED
+  )
+    return { kind: "declined", reasonCode: PAYMENT_NOT_STARTED };
+  if (provider.kind === "indeterminate")
     return {
-      kind: "processing",
+      kind: "indeterminate",
       reasonCode: provider.reason,
-      reconcileAfter: provider.reconcileAfter,
+      reconcileAfter: retryAt,
     };
   return {
-    kind: "indeterminate",
+    kind: "processing",
     reasonCode: provider.reason,
-    reconcileAfter: dueRetryAt(dueSince, now),
+    reconcileAfter:
+      provider.reason === AWAITING_BUYER_PAYMENT
+        ? provider.reconcileAfter
+        : provider.reason === PAYMENT_AUTHENTICATION_REQUIRED
+          ? earlier(retryAt, abandonedAt)
+          : retryAt,
   };
+}
+
+function earlier(left: string, right: string): string {
+  return left < right ? left : right;
 }
 
 function refusalReason(error: CommerceMutationErrorV1): string {

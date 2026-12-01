@@ -2048,6 +2048,14 @@ export type CheckoutPaymentBinding = Static<
   typeof checkoutPaymentBindingSchema
 >;
 
+/** The times of a payment that is due and that its provider keeps open. */
+const dueTimes = {
+  /** Since when the payment is due. */
+  dueSince: Type.Optional(utcTimestampSchema),
+  /** When the provider was first asked to end it, and did not. */
+  endAskedAt: Type.Optional(utcTimestampSchema),
+};
+
 const checkoutPaymentAttemptLifecycleSchema = Type.Union([
   OpenObject({
     state: Type.Literal("pending"),
@@ -2057,6 +2065,7 @@ const checkoutPaymentAttemptLifecycleSchema = Type.Union([
     state: Type.Literal("processing"),
     reasonCode: recordTextSchema,
     reconcileAfter: utcTimestampSchema,
+    ...dueTimes,
   }),
   OpenObject({
     state: Type.Literal("captured"),
@@ -2075,8 +2084,7 @@ const checkoutPaymentAttemptLifecycleSchema = Type.Union([
     state: Type.Literal("indeterminate"),
     reasonCode: recordTextSchema,
     reconcileAfter: utcTimestampSchema,
-    /** Since when the payment is due, while its provider gives no answer. */
-    dueSince: Type.Optional(utcTimestampSchema),
+    ...dueTimes,
   }),
 ]);
 export type CheckoutPaymentAttemptLifecycle = Static<

@@ -1,5 +1,5 @@
 {
-  "total": {"copies":708,"lines":12253},
+  "total": {"copies":708,"lines":12252},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -322,7 +322,7 @@
     "services/commerce/src/checkout-charge-attempt.ts = services/commerce/src/shipping-quote-attempt.ts": {"copies":2,"lines":48},
     "services/commerce/src/checkout-profile-resolution.ts = services/commerce/src/checkout-profile-resolution.ts": {"copies":1,"lines":12},
     "services/commerce/src/commerce-authority/after-sale-cancellation.ts = services/commerce/src/commerce-authority/after-sale-cancellation.ts": {"copies":7,"lines":148},
-    "services/commerce/src/commerce-authority/buyer-checkout/reconcile-stage.ts = services/commerce/src/commerce-authority/buyer-checkout/reconcile-stage.ts": {"copies":2,"lines":34},
+    "services/commerce/src/commerce-authority/buyer-checkout/reconcile-stage.ts = services/commerce/src/commerce-authority/buyer-checkout/reconcile-stage.ts": {"copies":2,"lines":33},
     "services/commerce/src/commerce-authority/buyer-checkout/refresh-stage.ts = services/commerce/src/commerce-authority/buyer-checkout/refresh-stage.ts": {"copies":1,"lines":11},
     "services/commerce/src/commerce-authority/catalog.ts = services/commerce/src/commerce-authority/catalog.ts": {"copies":6,"lines":114},
     "services/commerce/src/commerce-authority/checkout-commands.ts = services/commerce/src/commerce-authority/checkout-commands.ts": {"copies":2,"lines":34},

@@ -61,6 +61,20 @@ async function heading(page: Page, name: string | RegExp): Promise<void> {
 
 const ORDER = "The café is making your order";
 
+/**
+ * Types a card number. The page moves the focus to the heading of a new step,
+ * and text that a browser gives to the page in that moment goes nowhere.
+ */
+function enter(
+  field: ReturnType<Page["locator"]>,
+  text: string,
+): Promise<void> {
+  return until("the card number is in its field", async () => {
+    await field.fill(text);
+    return (await field.inputValue()) === text;
+  });
+}
+
 async function orderCount(cafe: CheckoutCafe): Promise<number> {
   return (await sales(cafe)).orders.length;
 }
@@ -113,10 +127,10 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await page.getByRole("button", { name: "Checkout" }).click();
       await payButton(page).click();
       await frame.getByLabel("Card", { exact: true }).check();
-      await card.fill(CARD.declined);
+      await enter(card, CARD.declined);
       await frame.getByRole("button", { name: /^Pay/u }).click();
       await frame.getByText("Your card was declined.").waitFor();
-      await card.fill(CARD.good);
+      await enter(card, CARD.good);
       await frame.getByRole("button", { name: /^Pay/u }).click();
       await heading(page, ORDER);
       expect(page.url()).toContain("#order=checkout_");
@@ -223,13 +237,13 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await page.getByLabel("Card number").waitFor();
       expect(cafe.komoju.payment("pay_fake_1").status).toBe("cancelled");
       const card = page.getByLabel("Card number");
-      await card.fill("4242");
+      await enter(card, "4242");
       const button = page.getByRole("button", { name: /^Pay ¥/u });
       await button.click();
       await page.getByText("The card number is not complete.").waitFor();
       // After a reload, Square's fields are there, and nothing was charged.
       await page.reload();
-      await card.fill(CARD.declined);
+      await enter(card, CARD.declined);
       await button.click();
       await heading(page, "The payment was declined");
       expect(cafe.square.payments.size).toBe(0);
@@ -239,7 +253,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await byCard.click();
       // The answer about her card does not come, so she goes on at its fields.
       shop.settings.lost = /\/reconcile$/u;
-      await card.fill(CARD.good);
+      await enter(card, CARD.good);
       await button.click();
       await payButton(page).waitFor();
       await payButton(page).click();
@@ -256,7 +270,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await byCard.click();
       // Her bank is slow, so she edits the order. The bank's late answer pays
       // nothing: neither the order that she left nor the new one.
-      await card.fill(CARD.challenge);
+      await enter(card, CARD.challenge);
       await page.getByRole("button", { name: "Pay ¥550" }).click();
       await page.getByRole("button", { name: "Edit order" }).click();
       await page
@@ -272,7 +286,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       );
       await page.waitForTimeout(1_000);
       expect(cafe.square.payments.size).toBe(0);
-      await card.fill(CARD.good);
+      await enter(card, CARD.good);
       await button.click();
       await heading(page, ORDER);
       expect(cafe.square.payments.size).toBe(1);
