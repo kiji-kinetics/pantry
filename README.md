@@ -69,7 +69,7 @@ The pages behind the sign-in are not in this list.
 | Front page concept, English only | <https://kiji.sh/branding/front-page/>                                                                                | The same project                                                        |
 | Staging of the company site      | <https://staging.kiji.sh/>                                                                                            | Pages project `purin-app-staging`                                       |
 | Online shop                      | <https://shop.kiji.sh/>                                                                                               | Worker `purin-shop` (`apps/storefront`)                                 |
-| QR order page of a shop          | <https://menu.kiji.sh/purin/>                                                                                         | Worker `purin-shop`; each shop has its own path, `menu.kiji.sh/<shop>/` |
+| QR order page of a shop          | <https://menu.kiji.sh/sleepy-shih-tzu-cafe/>                                                                          | Worker `purin-shop`; each shop has its own path, `menu.kiji.sh/<shop>/` |
 
 `https://menu.kiji.sh/` with no shop name answers 404.
 

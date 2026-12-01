@@ -77,14 +77,45 @@ some days (Google verification, Meta review).
 
 ### 2. Land in the freeze
 
-1. Rebase on dev, run the Plan 99 host script and then this script.
+1. Rebase on dev, run the Plan 99 host script and then
+   `scripts/rename/plan-100-day.sh`. Both skip ENG-03 and the decision log,
+   which hold the final text already. The day script ends with the link check.
 2. Run the checks of step 1 again on the final tree.
 3. Deploy with Plan 99 step 6. The Shopify app file and the Slack manifest
-   carry the new names.
-4. Change the visible names at the providers: Google consent screen, Slack,
-   Shopify, Dropbox, Notion, Airtable, Stripe, Square and Meta.
-5. Change `AGENTS.md`, the README, the names spec (ENG-03) and the old and new
-   names table. The old names move to the "Old" column.
+   carry the new names. Deploy `pantry-commerce` and then the shop Worker at
+   once: the header, the message channel and the variable of the payment frame
+   get new names (`x-kiji-checkout-parent`, `kiji-checkout-1` and
+   `KIJI_SITE_ORIGINS`). Between the two deploys the payment step does not
+   open, and a checkout page that is open must reload. Nothing outside uses the
+   old names, because the client is not published.
+4. Deploy the shop as `kiji-shop`, with `VITE_SHOP_MERCHANT_ID` set. Its two
+   custom domains belong to `purin-shop`. Wrangler asks before it moves them
+   in a terminal, and moves them with no question when its output is not a
+   terminal. Check that `shop.kiji.sh` and the order page of the shop answer.
+   Delete `purin-shop` only after that, with the owner's yes.
+5. On each shop Mac, before it enrolls again, stop the jobs with the label
+   `io.purin.pantry.shop-voice` and `io.purin.pantry.shop-gateway`
+   (`launchctl bootout gui/$(id -u)/<label>`). Delete their files in
+   `~/Library/LaunchAgents`. The new installers do not remove them, and both
+   voice jobs use one port and one folder.
+6. Update the Slack app with
+   `pnpm slack:app:update --app-name "Kiji Pantry" --bot-name "Sous Chef"`.
+   Without these options the manifest names the production app "Kiji Pantry
+   Dev" and its bot `sous-chef-dev`.
+7. Change the visible names at the providers: Google consent screen, Slack,
+   Shopify, Dropbox, Notion, Airtable, Stripe, Square and Meta. If the OAuth
+   client "Purin Pantry web" is renamed at Google, change it in
+   `docs/integrations/google-oauth.md`, the Gmail canary runbook and ENG-03.
+8. The legal name (N2): "Purin Heavy Industries" stands only in the docs
+   footer, and in a sample account of one test. The script keeps both. The
+   privacy, terms, deletion and contact pages get "Kiji Kinetics". The owner
+   confirms that name or gives another one before the deploy.
+9. Publish `@kiji-kinetics/checkout` only after the owner confirms that the
+   npm scope `@kiji-kinetics` is theirs (Plan 98, Q2 chose `@purin-labs` for
+   that reason). The freeze does not need it.
+10. Check the addresses in the README and change their date. Change the public
+    names in `AGENTS.md`, section "Product": they name no company, no Kiji AI
+    and no Jev from Kiji.
 
 ### 3. After
 
@@ -100,11 +131,14 @@ some days (Google verification, Meta review).
   minute, formats only the files that were formatted before, regenerates the
   lock file, the layers page and the clone list, and changes nothing in a
   second run. The frozen install passes after it.
-- 4,003 files change, and 15 file names. No header, cookie, storage key, event
-  kind or database name changes. The launchd label becomes
-  `sh.kiji.pantry.*`, so each shop Mac enrolls again (it must anyway, because
-  the voice zone changes).
-- Every check passes on the final tree: lint, types, unit suites (298 files),
+- With Plan 98 in the tree, 4,091 files change, and 9 file names. One header,
+  one message channel and one Worker variable change, all of the payment frame
+  of Plan 98. So does the reviewer name that a new acceptance of a Gmail model
+  stores (no code compares it). No cookie, storage key, event kind or database
+  name changes. The launchd label becomes `sh.kiji.pantry.*`, so each shop Mac
+  enrolls again (it must anyway, because the voice zone changes).
+- Every check passed on the trial tree, which did not hold Plan 98: lint,
+  types, unit suites (298 files),
   the commerce suite and the Portal, shop and docs builds. The E2E suite
   passes: 263 files on the first trial tree, and the seven cobot files on the
   final one. They need `MUJOCO_DIR` and a folder outside `.claude/worktrees`,
@@ -114,8 +148,15 @@ some days (Google verification, Meta review).
   compared the words "kiji" and "purin". The legal page splits "Purin Pantry"
   over two lines, which the company rule would have made "Kiji Kinetics
   Pantry". A `mailto` link holds "Purin%20".
-- Left for the freeze: the names spec (ENG-03) and `AGENTS.md` by hand, the
-  company site (165 lines, its own script), N2, the mark and the providers.
+- Left for the freeze: one sentence of `AGENTS.md` by hand, the company site
+  (165 lines, its own script), N2, the mark and the providers.
+- A second look found more faults, and the script corrects them. It broke the
+  links to the plan file of Plan 98, gave the Pages projects a name that is not
+  in N5, and changed lines that tell about the past: Plan 94, the traced mark
+  and the OAuth client at Google. The tools that draw the marks of `docs/brand`
+  keep their names, as that folder does. "Kiji Kinetics" comes at the first use
+  in the README, the docs site, the shop page and the checkout README (N6). The
+  Portal text has no fixed first place, so it says "Kiji".
 
 ## Out of scope
 
