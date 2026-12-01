@@ -317,8 +317,8 @@ Rules:
    `outcome: "refused"` and the reason `invalid`, `reserved`, `taken` or
    `limit`.
 
-6. A site is an exact origin: `https`, with no path, no wildcard and no
-   capitals (`http` only for `localhost`, `127.0.0.1` and `*.localhost`). A
+6. A site is an exact origin: `https`, with a host of letters, digits, dots
+   and hyphens, no path, no wildcard and no capitals (`http` only for `localhost`, `127.0.0.1` and `*.localhost`). A
    storefront has at most 20. Another form answers 400
    `site_origins_invalid`. A list that was read at an older revision is an
    answer (`outcome: "stale"`), and the same list again changes nothing.
@@ -765,12 +765,23 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   answer is `placed`. No provider answer gives `unavailable` with
   `retryAfter`. A repeat answers the first result and calls no provider. A
   start whose provider answer comes after another tab ended the payment is
-  refused and ended at the provider too. A payment that the provider still
+  refused and ended at the provider too, also when another payment placed the
+  order. Without an answer to that end, it is asked one more time. A payment that the provider still
   takes after the checkout went on becomes an unplaced capture
   (`checkout_expired`), also when another payment placed the order. While
   staff have such money, the checkout takes no new payment
-  (`buyerCheckout.paymentReceived`). A payment that the buyer ended is not a
-  failed payment (section 20).
+  (`buyerCheckout.paymentReceived`), and an open payment of it ends at its
+  provider. A payment that the buyer ended is not a failed payment (section
+  20).
+- A start that the provider refuses made nothing (Plan 98): the attempt is
+  declined as `payment_start_refused`, the checkout is quoted again at once,
+  and the answer is `buyerCheckout.paymentStart`. A start without an answer
+  stays open, because the provider can have made it.
+- Before the engine declines a due payment and gives its holds back, the
+  provider ends it (Plan 98), so a page that still shows card fields charges
+  nothing. If the buyer paid in the last second, the order is placed. Without
+  an answer the payment stays `indeterminate` with its holds, and the next
+  pass asks again.
 - The state of a buyer's payment (Plan 98), which the payment frame reads:
   `GET …/checkouts/:checkoutId/payment` answers
   `commerce.buyer-checkout-payment.v1` in each state of the checkout, with

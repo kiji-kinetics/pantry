@@ -86,6 +86,9 @@ export async function merchantMutation<Input>(
     responseBody: result.body,
     now: Date.now(),
   });
-  if (!recorded.ok) return controlError(recorded.error.code, 409);
+  // A value that the engine shows one time is gone from it, so the person gets
+  // it also when the receipt could not be kept.
+  if (!recorded.ok && result.firstBody === undefined)
+    return controlError(recorded.error.code, 409);
   return controlJson(result.firstBody ?? result.body);
 }

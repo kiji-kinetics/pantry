@@ -30,7 +30,9 @@ export const COMMERCE_SITE_ORIGIN_LIMIT = 20;
  * Whether the text is the exact origin of a site: `https://shop.example`,
  * with a port when it is not 443. A path, a wildcard, capitals and a final
  * slash are refused, because the browser compares the exact text. A site that
- * a developer runs on this computer can use http.
+ * a developer runs on this computer can use http. The list is part of a
+ * policy header, so a host has letters, digits, dots and hyphens only: a URL
+ * also takes a semicolon or a comma, which would end the directive.
  */
 export function isCommerceSiteOrigin(value: string): boolean {
   try {
@@ -41,8 +43,8 @@ export function isCommerceSiteOrigin(value: string): boolean {
       url.hostname.endsWith(".localhost");
     return (
       url.origin === value &&
-      (url.protocol === "https:" || (url.protocol === "http:" && local)) &&
-      !value.includes("*")
+      /^[a-z0-9.-]+$/u.test(url.hostname) &&
+      (url.protocol === "https:" || (url.protocol === "http:" && local))
     );
   } catch {
     return false;

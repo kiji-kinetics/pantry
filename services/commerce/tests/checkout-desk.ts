@@ -28,6 +28,7 @@ import {
 import {
   BINDING,
   KOMOJU_BINDING,
+  LAWSON_PAYER,
   PUBLISHABLE_KEY,
   SECRET_KEY,
   WEBHOOK_SECRET,
@@ -232,6 +233,58 @@ export function refreshPayment(
       checkout.token,
       { schemaVersion: "commerce.refresh-buyer-payment.v1", paymentAttemptId },
     ),
+  );
+}
+
+/** Starts a method as the frame does: on the quote that it read. */
+export async function startMethod(
+  cafe: CheckoutCafe,
+  checkout: BuyerCheckout,
+  method: "card" | "konbini" | "paypay",
+) {
+  const payment = await readPayment(cafe, checkout);
+  if (payment.state !== "open" && payment.state !== "paying")
+    throw new Error(`The payment is ${payment.state}`);
+  return cafe.backend.buyer.createPaymentSession(
+    merchantId,
+    STOREFRONT,
+    checkout.checkoutId,
+    checkout.token,
+    {
+      schemaVersion: "commerce.create-buyer-payment-session.v1",
+      idempotencyKey: `frame_${payment.checkoutRevision}_${method}`,
+      checkoutRevision: payment.checkoutRevision,
+      quoteDigest: payment.quoteDigest,
+      returnUrl: `${BASE_URL}/return`,
+      method,
+      ...(method === "konbini" ? { payer: LAWSON_PAYER } : {}),
+    },
+  );
+}
+
+/** The payment of a method that started. */
+export async function startedMethod(...args: Parameters<typeof startMethod>) {
+  const session = await required(startMethod(...args));
+  if (session.state !== "ready") throw new Error("The payment is not ready");
+  return {
+    paymentAttemptId: session.paymentAttemptId,
+    reference: session.session.providerSessionReference,
+  };
+}
+
+/** The buyer ends a payment to pay another way. */
+export function endPayment(
+  cafe: CheckoutCafe,
+  checkout: BuyerCheckout,
+  paymentAttemptId: string,
+  token = checkout.token,
+) {
+  return cafe.backend.buyer.cancelPayment(
+    merchantId,
+    STOREFRONT,
+    checkout.checkoutId,
+    token,
+    { schemaVersion: "commerce.cancel-buyer-payment.v1", paymentAttemptId },
   );
 }
 

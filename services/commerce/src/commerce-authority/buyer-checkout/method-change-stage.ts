@@ -96,17 +96,9 @@ export abstract class BuyerMethodChangeStage extends BuyerReconcileStage {
     const now = this.options.now();
     const ended =
       attempt.lifecycle.state === "captured"
-        ? { kind: "paid" as const }
-        : ((await this.options.paymentGateway.cancel?.({
-            merchantId,
-            providerRequestId: attempt.binding.providerRequestId,
-            paymentAttemptId,
-            checkoutId: input.checkoutId,
-            idempotencyKey: attempt.binding.idempotencyKey,
-            money: attempt.binding.amount,
-            paymentBinding,
-          })) ?? { kind: "not_supported" as const });
-    switch (ended.kind) {
+        ? "paid"
+        : await this.endAtProvider(merchantId, attempt);
+    switch (ended) {
       case "not_supported":
         return refused("buyerCheckout.paymentMethodChange");
       case "unavailable":
@@ -131,32 +123,22 @@ export abstract class BuyerMethodChangeStage extends BuyerReconcileStage {
           : refused("buyerCheckout.paymentCaptured");
       }
       case "cancelled": {
-        const merchant = this.options.readMerchant(merchantId);
-        if (merchant === undefined)
-          throw new Error("Verified buyer session lost its merchant");
-        const resolved = this.resolveCheckoutPayment({
-          schemaVersion: "commerce.resolve-checkout-payment.v1",
-          merchantId,
-          expectedMerchantRevision: merchant.revision,
-          idempotencyKey: `buyer_payment_cancel_${paymentAttemptId}_${attempt.revision}`,
-          requestedAt: this.options.now(),
-          checkoutId: input.checkoutId,
-          checkoutRevision: checkout.revision,
-          quoteDigest: checkout.lifecycle.quote.quoteDigest,
-          paymentAttemptId,
-          paymentAttemptRevision: attempt.revision,
-          outcome: { kind: "cancelled", reasonCode: PAYMENT_METHOD_CHANGED },
-        });
-        if (resolved.outcome !== "rejected") return answer("cancelled");
+        if (
+          this.endOpenPayment(
+            merchantId,
+            paymentAttemptId,
+            PAYMENT_METHOD_CHANGED,
+          )
+        )
+          return answer("cancelled");
         // Another tab or the provider's webhook moved the payment meanwhile.
-        const ended = readCheckoutPaymentAttempt(
+        return readCheckoutPaymentAttempt(
           this.options.database,
           merchantId,
           paymentAttemptId,
-        );
-        return ended?.lifecycle.state === "declined"
+        )?.lifecycle.state === "declined"
           ? answer("cancelled")
-          : { kind: "rejected", error: resolved.error };
+          : refused("buyerCheckout.paymentCancellation");
       }
     }
   }

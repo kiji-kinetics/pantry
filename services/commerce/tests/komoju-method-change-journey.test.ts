@@ -229,7 +229,7 @@ it(
             rio.buyer.token,
           ),
         ),
-      ).toMatchObject({ state: "ended", reason: "declined" });
+      ).toMatchObject({ state: "ended", reason: "expired" });
       evidence.afterTheQuote = "ended";
       writeEvidence(
         "KOMOJU_METHOD_CHANGE_ARTIFACT_DIR",

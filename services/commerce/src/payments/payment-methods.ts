@@ -28,6 +28,12 @@ export const AWAITING_BUYER_PAYMENT = "awaiting_buyer_payment";
 /** The reason of an attempt that the buyer ended to pay another way. */
 export const PAYMENT_METHOD_CHANGED = "payment_method_changed";
 
+/** The provider shows that its payment was cancelled. */
+export const PAYMENT_CANCELLED = "payment_cancelled";
+
+/** The provider refused to make the payment, so it has nothing to pay. */
+export const PAYMENT_START_REFUSED = "payment_start_refused";
+
 /**
  * The methods that the buyer pays days later. The checkout keeps its holds
  * until the provider's deadline, and the provider refunds them only by hand.

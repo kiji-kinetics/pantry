@@ -26,6 +26,8 @@ import {
   AWAITING_BUYER_PAYMENT,
   OFFLINE_DEADLINE_GRACE_MS,
   OFFLINE_PAYMENT_METHODS,
+  PAYMENT_CANCELLED,
+  PAYMENT_START_REFUSED,
   offlinePaymentDays,
 } from "../payment-methods.ts";
 import {
@@ -353,7 +355,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
       );
       return created.kind === "ok"
         ? { kind: "session", body: created.body }
-        : "provider_unavailable";
+        : startFailure(created);
     }
     // A reload sends no payer; KOMOJU's own copy of the key answers it.
     if (missingPayerField(method, request.payer) !== undefined)
@@ -386,7 +388,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     );
     return created.kind === "ok"
       ? { kind: "payment", body: created.body }
-      : "provider_unavailable";
+      : startFailure(created);
   }
 
   // The payment that KOMOJU shows for the attempt. Only a read: it is safe at
@@ -448,7 +450,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
   ): CommercePaymentCaptureResultV1 {
     if (isRecord(session.payment))
       return this.#paymentState(session.payment, request, true);
-    if (session.status === "cancelled") return declined("payment_cancelled");
+    if (session.status === "cancelled") return declined(PAYMENT_CANCELLED);
     if (session.expired === true || session.status === "expired")
       return declined("payment_expired");
     return declined("payment_method_required");
@@ -508,7 +510,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
       case "expired":
         return declined("payment_expired");
       case "cancelled":
-        return declined("payment_cancelled");
+        return declined(PAYMENT_CANCELLED);
       case "failed":
         return declined(
           inSession ? "payment_method_required" : "payment_failed",
@@ -730,6 +732,15 @@ function paymentSession(
           };
     }
   }
+}
+
+/** A refused start made nothing; after no answer, KOMOJU can have made it. */
+function startFailure(
+  response: Readonly<{ kind: "refused" | "unavailable" }>,
+): string {
+  return response.kind === "refused"
+    ? PAYMENT_START_REFUSED
+    : "provider_unavailable";
 }
 
 /**

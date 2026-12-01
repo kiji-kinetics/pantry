@@ -21,6 +21,7 @@ import {
   providerRequest,
   type ProviderResponse,
 } from "../provider-http.ts";
+import { PAYMENT_CANCELLED, PAYMENT_START_REFUSED } from "../payment-methods.ts";
 import {
   ChainedPaymentGateway,
   type MerchantPaymentCancelCommand,
@@ -508,7 +509,12 @@ export class StripePaymentGateway extends ChainedPaymentGateway<StripePaymentAcc
             { account },
           );
     if (response.kind !== "ok")
-      return this.unavailableSession("provider_unavailable");
+      return this.unavailableSession(
+        // A refused start made nothing. A refused read says nothing of it.
+        response.kind === "refused" && stored === undefined
+          ? PAYMENT_START_REFUSED
+          : "provider_unavailable",
+      );
     const intent = parsePaymentIntent(response.body);
     if (
       intent === undefined ||
@@ -602,7 +608,7 @@ export class StripePaymentGateway extends ChainedPaymentGateway<StripePaymentAcc
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "declined",
-          reason: "payment_cancelled",
+          reason: PAYMENT_CANCELLED,
         };
       default:
         // requires_capture: Commerce asks for automatic capture only.
@@ -618,15 +624,19 @@ export class StripePaymentGateway extends ChainedPaymentGateway<StripePaymentAcc
     request: MerchantPaymentCancelCommand,
   ): Promise<PaymentCancelResult> {
     const binding = request.paymentBinding;
-    if (
-      binding.provider !== "stripe_online" ||
-      !this.accounts.owns(request.merchantId, binding.account.providerAccountId)
-    )
-      return super.cancel(request);
+    if (binding.provider !== "stripe_online") return super.cancel(request);
+    // A payment ends on the account that it was made on, also when the
+    // merchant linked another one since.
     const stored = this.#intent(request.merchantId, request.paymentAttemptId);
-    // The buyer never got the secret of a payment whose start was lost, so
-    // nobody can pay it.
-    if (stored === undefined) return { kind: "cancelled" };
+    if (stored === undefined)
+      return this.accounts.owns(
+        request.merchantId,
+        binding.account.providerAccountId,
+      )
+        ? // The buyer never got the secret of a payment whose start was lost,
+          // so nobody can pay it.
+          { kind: "cancelled" }
+        : super.cancel(request);
     const path = `/v1/payment_intents/${encodeURIComponent(stored.paymentIntentId)}`;
     const account = stored.providerAccountId;
     const cancelled = await this.accounts.api.request(

@@ -57,6 +57,13 @@ export class FakeKomoju {
    */
   cancelFindsNothing = false;
 
+  /** KOMOJU refuses the details of the next payment, and makes nothing. */
+  refuseNextPayment = false;
+  /** KOMOJU answers nothing that the engine can read. */
+  down = false;
+  /** The next cancels are not done, and their answers are lost. */
+  loseCancels = 0;
+
   /** What happens elsewhere while KOMOJU makes the next payment. */
   duringNextPayment: (() => Promise<void>) | null = null;
 
@@ -197,6 +204,7 @@ export class FakeKomoju {
           : null,
       idempotencyKey: key,
     });
+    if (this.down) return error(503, "service_unavailable");
     if (headers.get("x-komoju-api-version") !== "2025-01-28")
       return error(400, "bad_api_version");
     const now = Date.parse(this.#now());
@@ -211,6 +219,10 @@ export class FakeKomoju {
       const during = this.duringNextPayment;
       this.duringNextPayment = null;
       await during?.();
+      if (this.refuseNextPayment) {
+        this.refuseNextPayment = false;
+        return error(422, "unprocessable_entity");
+      }
       return this.#answer(key, path, this.#createPayment(body));
     }
     if (method === "GET" && segments[0] === "sessions") {
@@ -250,6 +262,10 @@ export class FakeKomoju {
       segments[0] === "payments" &&
       segments[2] === "cancel"
     ) {
+      if (this.loseCancels > 0) {
+        this.loseCancels -= 1;
+        return error(503, "service_unavailable");
+      }
       const payment = this.#payments.get(segments[1] ?? "");
       if (payment === undefined || this.cancelFindsNothing)
         return error(404, "not_found");

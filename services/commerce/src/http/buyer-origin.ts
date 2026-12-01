@@ -52,11 +52,14 @@ export async function fromAllowedSite(
   if (
     (site !== undefined && !allowed.includes(site)) ||
     (parent !== undefined && !allowed.includes(parent))
-  )
-    return jsonResponse(403, {
+  ) {
+    const refused = jsonResponse(403, {
       message: "This site is not a site of the storefront",
       code: "site_origin_refused",
     });
+    refused.headers.append("vary", "Origin");
+    return refused;
+  }
   const response = await respond();
   return site === undefined ? response : readableBy(site, response);
 }

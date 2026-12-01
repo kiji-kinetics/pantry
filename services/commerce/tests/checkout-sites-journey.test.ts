@@ -60,6 +60,8 @@ it(
         ["null"],
         ["https://user@bakery.test"],
         ["https://bakery.test; script-src *"],
+        ["https://bakery.test;sandbox"],
+        ["https://bakery.test,other.test"],
         [SITE, SITE],
       ])
         expect((await setSites(cafe, 0, wrong)).status).toBe(400);

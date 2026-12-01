@@ -20,7 +20,11 @@ import {
   readCheckoutPaymentAttemptForCheckout,
 } from "../../checkout-persistence.ts";
 import { readProfile } from "../../checkout-profile-persistence.ts";
-import { offeredPaymentMethods } from "../../payments/payment-methods.ts";
+import {
+  PAYMENT_CANCELLED,
+  PAYMENT_METHOD_CHANGED,
+  offeredPaymentMethods,
+} from "../../payments/payment-methods.ts";
 import { checkoutHasUnplacedCapture } from "../../payments/unplaced-captures.ts";
 import { amountDue } from "../checkout-shared.ts";
 import { BuyerMethodChangeStage } from "./method-change-stage.ts";
@@ -90,6 +94,7 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
         state: "ended",
         reason:
           last?.lifecycle.state === "declined" &&
+          last.lifecycle.reasonCode !== PAYMENT_METHOD_CHANGED &&
           last.binding.quoteDigest === quote.quoteDigest
             ? "declined"
             : "expired",
@@ -165,57 +170,19 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
       case "declined":
         if (settled.provider.reason === PAYMENT_METHOD_REQUIRED)
           return answered("no_payment");
-        return (await this.#endPayment(
+        // The provider says that the payment can bring no money any more. A
+        // cancelled one is the buyer's own change, or one whose answer was
+        // lost, so it does not count as a failed payment.
+        return this.endOpenPayment(
           claims.merchantId,
-          checkoutId,
           paymentAttemptId,
-          settled.provider.reason,
-        ))
+          settled.provider.reason === PAYMENT_CANCELLED
+            ? PAYMENT_METHOD_CHANGED
+            : settled.provider.reason,
+        )
           ? answered("ended")
           : answered("settled");
     }
-  }
-
-  // The provider says that the payment can bring no money any more.
-  async #endPayment(
-    merchantId: string,
-    checkoutId: string,
-    paymentAttemptId: string,
-    reasonCode: string,
-  ): Promise<boolean> {
-    const merchant = this.options.readMerchant(merchantId);
-    const checkout = readCheckout(
-      this.options.database,
-      merchantId,
-      checkoutId,
-    );
-    const attempt = readCheckoutPaymentAttempt(
-      this.options.database,
-      merchantId,
-      paymentAttemptId,
-    );
-    if (
-      merchant === undefined ||
-      checkout?.lifecycle.state !== "payment_pending" ||
-      checkout.lifecycle.paymentAttemptId !== paymentAttemptId ||
-      attempt === undefined
-    )
-      return false;
-    return (
-      this.resolveCheckoutPayment({
-        schemaVersion: "commerce.resolve-checkout-payment.v1",
-        merchantId,
-        expectedMerchantRevision: merchant.revision,
-        idempotencyKey: `buyer_payment_end_${paymentAttemptId}_${attempt.revision}`,
-        requestedAt: this.options.now(),
-        checkoutId,
-        checkoutRevision: checkout.revision,
-        quoteDigest: checkout.lifecycle.quote.quoteDigest,
-        paymentAttemptId,
-        paymentAttemptRevision: attempt.revision,
-        outcome: { kind: "cancelled", reasonCode },
-      }).outcome !== "rejected"
-    );
   }
 
   // The checkout of this buyer's session on this storefront.

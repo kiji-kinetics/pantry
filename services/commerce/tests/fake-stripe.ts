@@ -46,6 +46,10 @@ export class FakeStripe {
   nextRefundStatus: "succeeded" | "pending" = "succeeded";
   /** When set, the next new refund is made but its answer is lost. */
   loseNextRefundAnswer = false;
+  /** Stripe answers no cancel that the engine can read. */
+  cancelDown = false;
+  /** What happens elsewhere before Stripe takes the next cancel. */
+  beforeCancel: (() => void) | null = null;
 
   /** A connected account with card payments in Japan. */
   connect(account: string): void {
@@ -174,8 +178,12 @@ export class FakeStripe {
       segments[1] === "payment_intents" &&
       segments[3] === "cancel"
     ) {
+      this.beforeCancel?.();
+      this.beforeCancel = null;
       const intent = this.#intents.get(segments[2] ?? "");
       if (intent === undefined || intent.account !== account) return missing();
+      if (this.cancelDown)
+        return Response.json({ error: { type: "api_error" } }, { status: 503 });
       // Stripe cancels only a payment that is not made.
       if (!CANCELABLE.has(intent.status))
         return Response.json(

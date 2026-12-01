@@ -273,11 +273,13 @@ export class CommerceHttpApi {
     const { route, definition } = matched;
     const respond = async (): Promise<Response> => {
       if (isBuyerRoute(route))
-        return (
-          pausedPlugin(this.#routes, route) ??
-          fromAllowedSite(this.#routes, request, route, () =>
+        return fromAllowedSite(
+          this.#routes,
+          request,
+          route,
+          async () =>
+            pausedPlugin(this.#routes, route) ??
             handleBuyerRoute(this.#routes, request, route),
-          )
         );
       const admitted = admitAdminRequest(this.#routes, request, route);
       if (admitted instanceof Response) return admitted;

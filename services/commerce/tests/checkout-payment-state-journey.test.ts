@@ -24,10 +24,11 @@ import {
   readPayment,
   refreshPayment,
   startCheckoutCafe,
-  type CheckoutCafe,
+  endPayment as end,
+  startMethod as start,
+  startedMethod as started,
 } from "./checkout-desk.ts";
 import {
-  BASE_URL,
   NOW,
   STOREFRONT,
   merchantId,
@@ -35,59 +36,7 @@ import {
   writeEvidence,
   type Evidence,
 } from "./journey-support.ts";
-import { DAY, LAWSON_PAYER, available, later, sales } from "./komoju-desk.ts";
-
-type BuyerCheckout = Readonly<{ checkoutId: string; token: string }>;
-
-/** Starts a method as the frame does: on the quote that it read. */
-async function start(
-  cafe: CheckoutCafe,
-  checkout: BuyerCheckout,
-  method: "card" | "konbini" | "paypay",
-) {
-  const payment = await readPayment(cafe, checkout);
-  if (payment.state !== "open" && payment.state !== "paying")
-    throw new Error(`The payment is ${payment.state}`);
-  return cafe.backend.buyer.createPaymentSession(
-    merchantId,
-    STOREFRONT,
-    checkout.checkoutId,
-    checkout.token,
-    {
-      schemaVersion: "commerce.create-buyer-payment-session.v1",
-      idempotencyKey: `frame_${payment.checkoutRevision}_${method}`,
-      checkoutRevision: payment.checkoutRevision,
-      quoteDigest: payment.quoteDigest,
-      returnUrl: `${BASE_URL}/return`,
-      method,
-      ...(method === "konbini" ? { payer: LAWSON_PAYER } : {}),
-    },
-  );
-}
-
-async function started(...args: Parameters<typeof start>) {
-  const session = await required(start(...args));
-  if (session.state !== "ready") throw new Error("The payment is not ready");
-  return {
-    paymentAttemptId: session.paymentAttemptId,
-    reference: session.session.providerSessionReference,
-  };
-}
-
-function end(
-  cafe: CheckoutCafe,
-  checkout: BuyerCheckout,
-  paymentAttemptId: string,
-  token = checkout.token,
-) {
-  return cafe.backend.buyer.cancelPayment(
-    merchantId,
-    STOREFRONT,
-    checkout.checkoutId,
-    token,
-    { schemaVersion: "commerce.cancel-buyer-payment.v1", paymentAttemptId },
-  );
-}
+import { DAY, available, later, sales } from "./komoju-desk.ts";
 
 it(
   "keeps one payment for a checkout while the buyer changes the method, and places it once",
