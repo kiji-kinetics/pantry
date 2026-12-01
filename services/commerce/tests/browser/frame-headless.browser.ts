@@ -294,12 +294,19 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       });
       await aya.refresh(3);
       await act(page, "card");
+      // The page gets the order and one error, and then the fields that are
+      // for the order that it draws now.
+      const card = frameOf(page).getByLabel("Card number");
+      await card.waitFor();
+      expect(
+        ((await events(page)) as Event[])
+          .map(({ kind }) => kind)
+          .filter((kind) => kind !== "status"),
+      ).toEqual(["order", "error"]);
       expect(await next(page, "order")).toMatchObject({
         summary: { amountDue: { amountMinor: 3_960 } },
       });
       expect((await next(page, "error")).code).toBe("order_changed");
-      // The fields that open now are for the order that the page draws now.
-      const card = frameOf(page).getByLabel("Card number");
       await card.fill(CARD.challenge);
       await act(page);
       await frameOf(page).getByRole("button", { name: "Complete" }).waitFor();
