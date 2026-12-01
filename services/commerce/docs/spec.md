@@ -900,10 +900,14 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   card check holds nothing. After a lost or a slow answer, each wait is as
   long as all the time since the payment was due (`dueSince` of the attempt),
   from a minute to a day, so a provider that is away for long costs a few
-  calls and rows. A card check that the provider still waits for an hour
+  calls and rows. Square sends no notification, so on the first day a wait for
+  it is at most five minutes, and a buyer who asks is answered by Square at
+  any time. A card check that the provider still waits for an hour
   after the quote expired is declined as `payment_authentication_abandoned`;
-  a card that nobody confirmed counts as one. A due payment whose start got no
-  answer, and that nobody started again, is declined as `payment_not_started`.
+  a card that nobody confirmed counts as one. A due payment of the linked
+  Stripe account or of KOMOJU whose start got no answer, and that nobody
+  started again, is declined as `payment_not_started`. After a lost answer of
+  Square, only its refusal of the card is a decline.
   A payment that is at the bank (`payment_processing`) keeps its holds.
 - A capture with no order: when the provider took the money but the capture
   record or the placement is refused, or the checkout had already expired,

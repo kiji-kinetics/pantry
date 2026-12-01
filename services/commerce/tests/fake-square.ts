@@ -20,7 +20,7 @@ export const SQUARE_SCOPES = [
 /** Square refuses the card of this source token. */
 const DECLINED_TOKEN = "cnon:card-nonce-declined";
 
-type SquarePayment = Readonly<{ id: string } & Record<string, unknown>>;
+type SquarePayment = { id: string; status: string } & Record<string, unknown>;
 
 /** Square's OAuth, token status, seller, location and payouts list. */
 export class FakeSquare {
@@ -30,6 +30,12 @@ export class FakeSquare {
   payouts: "ok" | "no_scope" | "revoked" = "ok";
   refuseRefresh = false;
   payoutCalls = 0;
+  /** The state of the next payments. */
+  paymentStatus: "COMPLETED" | "PENDING" = "COMPLETED";
+  /** When set, the next payment is made but its answer is lost. */
+  loseNextPaymentAnswer = false;
+  /** The café's access token does not work for payments. */
+  paymentsRevoked = false;
   /** Each payment that Square made, under its idempotency key. */
   readonly payments = new Map<string, SquarePayment>();
 
@@ -59,7 +65,13 @@ export class FakeSquare {
     if (path === `/v2/locations/${SQUARE_LOCATION}` || path === "/v2/locations")
       return this.#location(path);
     if (path === "/v2/payouts") return this.#payouts();
+    if (path.startsWith("/v2/payments") && this.paymentsRevoked)
+      return this.#revoked();
     if (path === "/v2/payments") return this.#pay(init);
+    const paid = [...this.payments.values()].find(
+      ({ id }) => path === `/v2/payments/${id}`,
+    );
+    if (paid !== undefined) return Response.json({ payment: paid });
     return Response.json({ errors: [{ code: "NOT_FOUND" }] }, { status: 404 });
   };
 
@@ -114,11 +126,15 @@ export class FakeSquare {
     const key = String(body.idempotency_key);
     const payment = this.payments.get(key) ?? {
       id: `SQUARE_PAYMENT_${this.payments.size + 1}`,
-      status: "COMPLETED",
+      status: this.paymentStatus,
       reference_id: body.reference_id,
       amount_money: body.amount_money,
     };
     this.payments.set(key, payment);
+    if (this.loseNextPaymentAnswer) {
+      this.loseNextPaymentAnswer = false;
+      return Response.json({ errors: [] }, { status: 502 });
+    }
     return Response.json({ payment });
   }
 

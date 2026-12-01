@@ -673,7 +673,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         outcome = dueOutcome(
           provider,
           quote.expiresAt,
-          dueSince,
+          dueRetryAt(dueSince, this.options.now(), paymentBinding.provider),
           this.options.now(),
         );
         if (outcome.kind === "declined") {
@@ -695,7 +695,11 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
             outcome = {
               kind: "indeterminate",
               reasonCode: END_UNANSWERED,
-              reconcileAfter: dueRetryAt(isFirst ? now : dueSince, now),
+              reconcileAfter: dueRetryAt(
+                isFirst ? now : dueSince,
+                now,
+                paymentBinding.provider,
+              ),
             };
           ({ merchant, checkout, paymentAttempt } = read());
           if (
@@ -923,7 +927,7 @@ function dueOutcome(
     Readonly<{ kind: "captured" }>
   >,
   quoteExpiresAt: string,
-  dueSince: string,
+  retryAt: string,
   now: string,
 ): DueOutcome {
   if (provider.kind === "declined")
@@ -942,7 +946,6 @@ function dueOutcome(
     provider.reason === PAYMENT_NOT_STARTED
   )
     return { kind: "declined", reasonCode: PAYMENT_NOT_STARTED };
-  const retryAt = dueRetryAt(dueSince, now);
   if (provider.kind === "indeterminate")
     return {
       kind: "indeterminate",

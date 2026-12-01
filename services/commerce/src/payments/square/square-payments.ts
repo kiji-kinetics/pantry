@@ -369,6 +369,7 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
     if (!payable(request.money, binding))
       return this.indeterminate("payment_request_invalid");
     let row = this.#payment(request.merchantId, request.paymentAttemptId);
+    const isFirstTry = row === undefined;
     if (row === undefined) {
       if (request.confirmation.kind !== "square_source_token")
         return {
@@ -438,9 +439,16 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
     if (response.kind === "unavailable")
       return this.indeterminate("provider_unavailable");
     if (response.kind === "refused") {
+      // After a lost answer Square can have the money. Then only a refusal of
+      // the card says that it has not: Square answers the same key the same.
+      if (
+        row.paymentId !== null ||
+        (!isFirstTry && response.category !== "PAYMENT_METHOD_ERROR")
+      )
+        return this.indeterminate("payment_request_refused");
       // A refused payment cannot pay on a retry; the buyer may try another
       // card, which gets a new token and so a new idempotency key.
-      if (row.paymentId === null) this.#forget(request);
+      this.#forget(request);
       return {
         schemaVersion: "commerce.payment-capture-result.v1",
         kind: "declined",

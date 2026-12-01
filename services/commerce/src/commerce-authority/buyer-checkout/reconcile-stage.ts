@@ -17,7 +17,7 @@ import {
 import { orderBuyer } from "./placements.ts";
 import { timestampAfter } from "../checkout-shared.ts";
 import { providerResolutionOutcome } from "../checkout-payment-planning.ts";
-import { END_UNANSWERED } from "../../payments/due-payments.ts";
+import { END_UNANSWERED, isDuePayment } from "../../payments/due-payments.ts";
 import type {
   BuyerCheckoutProfileClaims,
   BuyerPaymentResult,
@@ -114,10 +114,19 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
       input.claims.sessionId,
       input.claims.storefrontId,
     );
+    const waits =
+      priorResult !== undefined &&
+      priorResult.state !== "declined" &&
+      Date.parse(this.options.now()) < Date.parse(priorResult.reconcileAfter);
+    // A due payment waits longer than its buyer should, so the buyer can ask
+    // at any time. Only an answer that places the order counts before then.
+    const asksEarly =
+      waits &&
+      paymentAttempt !== undefined &&
+      isDuePayment(paymentAttempt.lifecycle);
     if (
       priorResult !== undefined &&
-      (priorResult.state === "declined" ||
-        Date.parse(this.options.now()) < Date.parse(priorResult.reconcileAfter))
+      (priorResult.state === "declined" || (waits && !asksEarly))
     ) {
       return { kind: "resolved", result: priorResult };
     }
@@ -191,6 +200,8 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
         reconcileAfter: timestampAfter(this.options.now(), 60),
       });
       let provider = await read();
+      if (asksEarly && provider.kind !== "captured")
+        return { kind: "resolved", result: priorResult };
       if (provider.kind === "declined") {
         // The stock goes back, so nobody may pay it any more: another page can
         // have its card fields open.

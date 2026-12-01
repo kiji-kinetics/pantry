@@ -1,6 +1,6 @@
 // Plan 98: a payment that is due comes to an end, whatever its provider
-// answers, and no stock goes back while somebody can still pay. Stripe only
-// records calls and answers them.
+// answers, and no stock goes back while somebody can still pay. Stripe and
+// Square only record calls and answer them.
 //
 // 1. Aya's start gets no answer. Her second press gets the same payment, and
 //    she pays. Ben's start gets no answer too, and he leaves: at the quote's
@@ -15,6 +15,14 @@
 //    and then she gets her order.
 // 5. Stripe does not end Ito's payment, then shows it at the bank, and then
 //    does not end it again, more than a day later. The tin goes back.
+//
+// A café whose cards Square takes, which sends no notification:
+// 6. Jun's payment waits at Square after her quote ended. Square takes it, and
+//    she asks: her order is there at once. Ken does not ask: his is there a few
+//    minutes later.
+// 7. Square takes Lea's money, and the answer is lost. Then the café's access
+//    is revoked: the payment is no decline, and her order is there when the
+//    access is back. Mio's card is refused, and his tin goes back.
 import { expect, it } from "vitest";
 
 import {
@@ -31,8 +39,12 @@ import { DAY, HOUR, MINUTE, available, later, sales } from "./komoju-desk.ts";
 
 type Checkout = Awaited<ReturnType<typeof buyerCheckout>>;
 
-/** The page says that the provider's own page took the payment. */
-async function saysPaid(cafe: CheckoutCafe, checkout: Checkout) {
+/** The page sends the card, or says that the provider's page took it. */
+async function saysPaid(
+  cafe: CheckoutCafe,
+  checkout: Checkout,
+  sourceToken?: string,
+) {
   const payment = await readPayment(cafe, checkout);
   if (payment.state !== "paying") throw new Error(payment.state);
   return required(
@@ -46,7 +58,10 @@ async function saysPaid(cafe: CheckoutCafe, checkout: Checkout) {
         idempotencyKey: `frame_${payment.checkoutRevision}_card`,
         checkoutRevision: payment.checkoutRevision,
         quoteDigest: payment.quoteDigest,
-        confirmation: { kind: "provider_ui_completed" },
+        confirmation:
+          sourceToken === undefined
+            ? { kind: "provider_ui_completed" }
+            : { kind: "square_source_token", sourceToken },
       },
     ),
   );
@@ -188,6 +203,82 @@ it(
       await runAlarms(cafe, () => (passes.left -= 1) === 0);
       expect(await available(cafe)).toBe(stock - 3);
       expect(status(itoCard.reference)).toBe("requires_payment_method");
+      expect(await orders()).toBe(3);
+    } finally {
+      backend.close();
+    }
+  },
+);
+
+it(
+  "places what Square took, and declines only what Square did not take",
+  { timeout: 60_000 },
+  async () => {
+    const cafe = await startCheckoutCafe({ card: "square" });
+    const { square, backend } = cafe;
+    const orders = async () => (await sales(cafe)).orders.length;
+    const pickup = later(cafe, 5 * DAY);
+    const finish = () => {
+      for (const payment of square.payments.values())
+        payment.status = "COMPLETED";
+    };
+    try {
+      // 6. Jun and Ken.
+      const stock = await available(cafe);
+      for (const name of ["jun", "ken"] as const) {
+        const before = await orders();
+        const buyer = await buyerCheckout(cafe, name, 1, pickup);
+        await startedMethod(cafe, buyer, "card");
+        square.paymentStatus = "PENDING";
+        expect(await saysPaid(cafe, buyer, "cnon:card-nonce-ok")).toMatchObject(
+          { state: "processing" },
+        );
+        const from = Date.parse(cafe.now());
+        await runAlarms(
+          cafe,
+          () => Date.parse(cafe.now()) - from > 25 * MINUTE,
+        );
+        expect(await saysPaid(cafe, buyer)).toMatchObject({
+          state: "processing",
+        });
+        finish();
+        const asked = Date.parse(cafe.now());
+        if (name === "jun")
+          expect(await saysPaid(cafe, buyer)).toMatchObject({
+            state: "placed",
+          });
+        else await runAlarms(cafe, async () => (await orders()) > before);
+        expect(await orders()).toBe(before + 1);
+        expect(Date.parse(cafe.now()) - asked).toBeLessThanOrEqual(5 * MINUTE);
+      }
+
+      // 7. Lea and Mio.
+      square.paymentStatus = "COMPLETED";
+      const lea = await buyerCheckout(cafe, "lea", 1, pickup);
+      await startedMethod(cafe, lea, "card");
+      square.loseNextPaymentAnswer = true;
+      expect(await saysPaid(cafe, lea, "cnon:card-nonce-ok")).toMatchObject({
+        state: "indeterminate",
+      });
+      square.paymentsRevoked = true;
+      cafe.advance(2 * MINUTE);
+      expect(await saysPaid(cafe, lea)).toMatchObject({
+        state: "indeterminate",
+      });
+      cafe.advance(20 * MINUTE);
+      await backend.runDueWork();
+      expect(await available(cafe)).toBe(stock - 3);
+      expect(await orders()).toBe(2);
+      square.paymentsRevoked = false;
+      await runAlarms(cafe, async () => (await orders()) === 3);
+      expect(square.payments.size).toBe(3);
+
+      const mio = await buyerCheckout(cafe, "mio", 1, pickup);
+      await startedMethod(cafe, mio, "card");
+      expect(
+        await saysPaid(cafe, mio, "cnon:card-nonce-declined"),
+      ).toMatchObject({ state: "declined" });
+      expect(await available(cafe)).toBe(stock - 3);
       expect(await orders()).toBe(3);
     } finally {
       backend.close();

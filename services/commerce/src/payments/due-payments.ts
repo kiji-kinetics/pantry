@@ -63,6 +63,11 @@ export function paymentDueSince(
     : (keptTimes(lifecycle).dueSince ?? dueAt);
 }
 
+/** Whether the payment is due, and its provider keeps it open. */
+export function isDuePayment(lifecycle: PaymentAttemptLifecycle): boolean {
+  return keptTimes(lifecycle).dueSince !== undefined;
+}
+
 /** The reason of a due payment that the provider did not end. */
 export const END_UNANSWERED = "payment_end_unanswered";
 
@@ -95,16 +100,27 @@ export function dueTimes(
 }
 
 /**
+ * Square tells Commerce nothing when a payment changes, so on the first day a
+ * wait for it is not longer than this.
+ */
+const SQUARE_WAIT_MS = 5 * 60_000;
+
+/**
  * When a due payment without a final answer is asked again: after a minute, and
  * then each wait is as long as all the time since it was due, up to a day. A
  * provider that is away for long costs a few calls, and not one each minute.
  */
-export function dueRetryAt(dueSince: string, now: string): string {
+export function dueRetryAt(
+  dueSince: string,
+  now: string,
+  provider: CheckoutPaymentAttempt["binding"]["paymentBinding"]["provider"],
+): string {
   const waited = Date.parse(now) - Date.parse(dueSince);
   const left = END_ABANDONED_MS - waited;
-  const next =
-    Date.parse(now) + (left > 0 ? Math.min(waited, left) : END_ABANDONED_MS);
+  const longest =
+    provider === "square_online" ? SQUARE_WAIT_MS : END_ABANDONED_MS;
+  const wait = left > 0 ? Math.min(waited, left, longest) : END_ABANDONED_MS;
   return new Date(
-    Math.max(next, Date.parse(providerRetryAt(now))),
+    Math.max(Date.parse(now) + wait, Date.parse(providerRetryAt(now))),
   ).toISOString();
 }
