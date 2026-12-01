@@ -49,8 +49,7 @@ const PROTECTED = [
   /\b(?:[a-z]+\.)*purin\.io\b/g,
 ];
 
-const LEGAL_PAGE =
-  /(?:^|\/)(?:privacy|terms|deletion)[\w-]*\.(?:md|tsx?|vue|html)$/i;
+const LEGAL_PAGE = /^surfaces\/portal\/ui\/public-docs\.tsx$/;
 
 const RULES = [
   ["package scope", /@purin-labs(?=\\?\/)/g, "@kiji-kinetics"],
@@ -96,7 +95,17 @@ for (const file of tracked) {
   const records = RECORD_LINES.filter(([path]) => path.test(file)).map(
     ([, line]) => line,
   );
-  const next = text
+  // A product name that a line break splits is a product name, not the company.
+  const joined = text
+    .replace(
+      /\bPurin(?=\s*\n\s*(?:Pantry|Checkout|Vault|Gantry|AI)\b)/g,
+      "Kiji",
+    )
+    .replace(
+      /\bPurin%20/g,
+      LEGAL_PAGE.test(file) ? "Kiji%20Kinetics%20" : "Kiji%20",
+    );
+  const next = joined
     .split("\n")
     .map((line) => {
       if (!/purin/i.test(line) || records.some((record) => record.test(line)))
