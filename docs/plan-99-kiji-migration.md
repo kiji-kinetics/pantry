@@ -225,7 +225,9 @@ and waits for the owner's yes before each permanent deletion.
   addresses; every other manifest field is equal before and after. Stripe: two
   webhooks in the Purin sandbox, with their secrets on the new Workers.
   Shopify: one callback in a new app version; the application address stays.
-  Dropbox, Airtable and Notion: one callback each, read back after a reload.
+  Dropbox, Airtable and Notion: one callback each. The Dropbox callback was not
+  saved at first (the console asks again in a dialog); it was added again, with
+  its webhook, and all three were read back after a reload.
   Google accepts the new callback (no `redirect_uri_mismatch`).
 - **Left in step 5:** the Stripe Connect redirect (the dashboard needs the
   owner's sign-in), Meta, and the fields with one value.
@@ -240,6 +242,19 @@ and waits for the owner's yes before each permanent deletion.
   with `stale_merchant_revision`; the second run finished it.
 - The rename of Purin is [Plan 100](plan-100-kiji-rename.md). It lands in the
   freeze of step 6.
+
+- **Before the cutover (1 December 2026).** Dev with Plan 98 was merged. The
+  two threads of Plan 100 (names spec, mark) were merged. The rename candidate
+  passed every check and the full E2E suite (279 files, 0 failures, with the
+  cobot files), and it was deployed to the new stack: ten Workers with
+  `kiji-shop`, which took both shop domains. `purin-shop` stays, unused.
+  `checkout.kiji.sh` answers. The front page `kiji.sh` is the Pages project
+  `kiji-site`; `kijikinetics.com` redirects through the Worker `kiji-redirect`
+  (source in no repository yet). Mail: `info@kiji.sh` forwards, MX live. A
+  second Gmail push subscription sends to the new stack.
+- **Not done at that point:** the push to dev (the owner's word), the one-value
+  provider fields (Slack, Shopify, Square, Meta), the AI account and the chat
+  test, the Stripe Connect redirect, and the redirect of `purin.io`.
 
 ## Rollback
 
