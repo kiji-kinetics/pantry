@@ -256,6 +256,18 @@ and waits for the owner's yes before each permanent deletion.
   provider fields (Slack, Shopify, Square, Meta), the AI account and the chat
   test, the Stripe Connect redirect, and the redirect of `purin.io`.
 
+- **Step 6, the cutover (1 December 2026).** The rename candidate is on dev.
+  Slack: the event and interaction addresses and the app name "Kiji Pantry";
+  every other field is equal. The new organisation has Slack, and it posts in
+  one channel. Shopify: the application address and the name, read back from
+  the live app; the old callback stays. Both old one-value addresses are gone,
+  so the old stack gets no Slack event. No payment account is connected on the
+  new stack: the five later commits of Plan 98 (money that comes late) must be
+  on dev and deployed before one is.
+- **Not done:** the Square address and the Stripe Connect redirect (each
+  dashboard needs the owner's sign-in), Meta, the AI account with the chat and
+  Slack reply tests, and the site branch on its `main`.
+
 ## Rollback
 
 Until step 6, production does not change: stop and delete the new stack.
