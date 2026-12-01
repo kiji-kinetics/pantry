@@ -127,9 +127,12 @@ window.Square = {
       return {
         attach: async (selector) => { document.querySelector(selector).append(input); },
         destroy: async () => { input.remove(); },
-        tokenize: async () => input.value.length < 16
-          ? { status: "INVALID", errors: [{ message: "The card number is not complete." }] }
-          : { status: "OK", token: "cnon:card-nonce-" + (input.value === "${CARD.declined}" ? "declined" : "ok") },
+        tokenize: async () => {
+          if (input.value === "${CARD.challenge}") await new Promise((resolve) => { window.squareBank = resolve; });
+          return input.value.length < 16
+            ? { status: "INVALID", errors: [{ message: "The card number is not complete." }] }
+            : { status: "OK", token: "cnon:card-nonce-" + (input.value === "${CARD.declined}" ? "declined" : "ok") };
+        },
       };
     },
   }),

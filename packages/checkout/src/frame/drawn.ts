@@ -42,6 +42,9 @@ export type ListOptions = Readonly<{
   hold?: boolean;
 }>;
 
+/** One press of Pay. A card can be refused, and another one is another press. */
+export type Submitted = Readonly<{ paymentAttemptId: string }>;
+
 /** What each screen gets. */
 export type Frame = Readonly<{
   open: OpenMessage;
@@ -55,7 +58,7 @@ export type Frame = Readonly<{
    * The payment that was submitted to the provider and that has no answer
    * yet. The buyer can look at the list meanwhile, and it can still be paid.
    */
-  submitted: { current: string | null };
+  submitted: { current: Submitted | null };
   /** The list on the screen reports again what the page must know. */
   idle: { current: (() => void) | null };
   report(status: CheckoutStatus): void;
@@ -156,7 +159,7 @@ export function runDrawn(
       showNextStep(frame, payment, method, started.paymentAttemptId, step);
     },
     confirm(paymentAttemptId, method) {
-      frame.submitted.current = paymentAttemptId;
+      frame.submitted.current = { paymentAttemptId };
       showConfirming(frame, paymentAttemptId, method);
     },
     fail(reason) {

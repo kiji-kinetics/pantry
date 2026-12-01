@@ -47,8 +47,16 @@ function payButton(page: Page) {
   return page.getByRole("button", { name: /^Pay securely/u });
 }
 
-function heading(page: Page, name: string | RegExp): Promise<void> {
-  return page.getByRole("heading", { name }).waitFor({ timeout: 20_000 });
+async function heading(page: Page, name: string | RegExp): Promise<void> {
+  await page
+    .getByRole("heading", { name })
+    .waitFor({ timeout: 20_000 })
+    .catch(async (error: unknown) => {
+      const shown = await page.locator("main").textContent();
+      throw new Error(`No heading ${String(name)} in: ${shown}`, {
+        cause: error,
+      });
+    });
 }
 
 const ORDER = "The café is making your order";
@@ -246,6 +254,24 @@ inEachBrowser("Purin's storefront", (browser, engine) => {
       await payButton(page).click();
       await frame.getByLabel("PayPay").waitFor();
       await byCard.click();
+      // Her bank is slow, so she edits the order. The bank's late answer pays
+      // nothing: neither the order that she left nor the new one.
+      await card.fill(CARD.challenge);
+      await page.getByRole("button", { name: "Pay ¥550" }).click();
+      await page.getByRole("button", { name: "Edit order" }).click();
+      await page
+        .getByRole("button", { name: "Add one Taro financier" })
+        .first()
+        .click();
+      await page.getByRole("button", { name: "Checkout" }).click();
+      await payButton(page).click();
+      await byCard.click();
+      await page.getByRole("button", { name: "Pay ¥1,100" }).waitFor();
+      await page.evaluate(() =>
+        (window as unknown as { squareBank(): void }).squareBank(),
+      );
+      await page.waitForTimeout(1_000);
+      expect(cafe.square.payments.size).toBe(0);
       await card.fill(CARD.good);
       await button.click();
       await heading(page, ORDER);

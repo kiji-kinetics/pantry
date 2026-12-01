@@ -19,6 +19,11 @@
 //    payment ends on the account that it was made on.
 // 7. Stripe never ends Jun's payment. The café does not ask each minute, and
 //    after a day the tins go back. Money that comes then is a staff item.
+// 8. Three vouchers reach their deadline, days after their quotes. KOMOJU does
+//    not answer the end of Ken's: a minute later it does, and only then the tin
+//    goes back. Lea paid, and one read is lost: a minute later the order is
+//    there. Mio pays in the last second, and the read after it is lost: the
+//    payment is no decline.
 import { expect, it } from "vitest";
 
 import {
@@ -31,6 +36,7 @@ import {
   startCheckoutCafe,
   startMethod,
   startedMethod,
+  type CheckoutCafe,
 } from "./checkout-desk.ts";
 import { merchantId, required } from "./journey-support.ts";
 import {
@@ -43,6 +49,24 @@ import {
   later,
   sales,
 } from "./komoju-desk.ts";
+
+/**
+ * Runs the alarm at each time that it asks for, until the next one is the end of
+ * a voucher, and goes there. How long that took.
+ */
+async function untilDue(
+  cafe: CheckoutCafe,
+  run: () => Promise<string | null>,
+): Promise<number> {
+  const from = Date.parse(cafe.now());
+  for (;;) {
+    const next = await run();
+    if (next === null) throw new Error("No payment is due");
+    const wait = Math.max(0, Date.parse(next) - Date.parse(cafe.now()));
+    cafe.advance(wait);
+    if (wait > DAY) return Date.parse(cafe.now()) - from;
+  }
+}
 
 it(
   "ends at the provider what nobody may pay, and goes on after a start that made nothing",
@@ -253,6 +277,53 @@ it(
         junCard.paymentAttemptId,
       );
       expect((await sales(cafe)).orders).toHaveLength(3);
+
+      // 8. Ken, Lea and Mio. Emi's voucher ended before.
+      cafe.advance(4 * DAY);
+      await backend.runDueWork();
+      for (const fault of ["end", "read", "paid"] as const) {
+        const tins = await available(cafe);
+        const orders = (await sales(cafe)).orders.length;
+        const buyer = await buyerCheckout(
+          cafe,
+          `voucher_${fault}`,
+          1,
+          later(cafe, 8 * DAY),
+        );
+        const { reference } = await startedMethod(cafe, buyer, "konbini");
+        const due = await untilDue(cafe, () => backend.runDueWork());
+        expect(komoju.payment(reference).status).toBe("authorized");
+        switch (fault) {
+          case "end":
+            komoju.loseCancels = 1;
+            break;
+          case "read":
+            komoju.capture(reference);
+            komoju.down = true;
+            break;
+          case "paid":
+            komoju.beforeCancel = () => {
+              komoju.capture(reference);
+              komoju.downAfter = 1;
+            };
+        }
+        const next = await backend.runDueWork();
+        komoju.down = false;
+        expect(due).toBeGreaterThan(DAY);
+        expect(await available(cafe)).toBe(tins - 1);
+        expect((await sales(cafe)).orders).toHaveLength(orders);
+        expect(Date.parse(String(next)) - Date.parse(cafe.now())).toBe(MINUTE);
+        cafe.advance(MINUTE);
+        await backend.runDueWork();
+        const isPaid = fault !== "end";
+        expect(komoju.payment(reference).status).toBe(
+          isPaid ? "captured" : "cancelled",
+        );
+        expect(await available(cafe)).toBe(isPaid ? tins - 1 : tins);
+        expect((await sales(cafe)).orders).toHaveLength(
+          isPaid ? orders + 1 : orders,
+        );
+      }
     } finally {
       backend.close();
     }

@@ -1,6 +1,6 @@
 import type { CheckoutMethod, MethodOption } from "../shared/methods.ts";
 import type { Started, Watch } from "./controller.ts";
-import type { Frame, ListOptions } from "./drawn.ts";
+import type { Frame, ListOptions, Submitted } from "./drawn.ts";
 import {
   EngineError,
   contentOf,
@@ -88,7 +88,9 @@ export function showList(
   const reportIdle = (): void =>
     frame.report({
       kind:
-        waits || (attempt !== null && attempt === frame.submitted.current)
+        waits ||
+        (attempt !== null &&
+          attempt === frame.submitted.current?.paymentAttemptId)
           ? "pending"
           : "open",
     });
@@ -233,10 +235,12 @@ export function showList(
   }
 
   /** The provider gets the payment now. */
-  function submitting(): void {
-    frame.submitted.current = attempt;
+  function submitting(): Submitted | null {
+    const sent = attempt === null ? null : { paymentAttemptId: attempt };
+    frame.submitted.current = sent;
     lock(true);
     frame.report({ kind: "submitting" });
+    return sent;
   }
 
   function clearPart(): void {
@@ -275,13 +279,15 @@ export function showList(
   async function answered(
     answer: CardAnswer,
     own: number,
-    sent: string | null,
+    sent: Submitted | null,
   ): Promise<void> {
     if (isCurrent(own)) return onAnswer(answer);
     // The buyer looks at another screen. A card that was not charged there is
     // no payment that the page could wait for.
     if (sent === null || answer.kind === "submitted") return;
-    const outcome = await controller.ask(sent).catch(() => null);
+    const outcome = await controller
+      .ask(sent.paymentAttemptId)
+      .catch(() => null);
     if (
       (outcome?.kind !== "refused" && outcome?.kind !== "ended") ||
       frame.submitted.current !== sent
@@ -327,6 +333,7 @@ export function showList(
       return part === mounted;
     };
     if (method === "apple_pay" || method === "google_pay") {
+      let pressed: Submitted | null = null;
       const mounted = await mountWallet(configuration, {
         ...common,
         wallet: method,
@@ -336,11 +343,10 @@ export function showList(
           shell.say("");
         },
         onConfirm() {
-          if (!isCurrent(own)) return;
-          submitting();
+          if (isCurrent(own)) pressed = submitting();
         },
         onAnswer(answer) {
-          void answered(answer, own, started.paymentAttemptId);
+          void answered(answer, own, pressed);
         },
       });
       if (!keep(mounted)) return;
@@ -434,7 +440,9 @@ export function showList(
           error: texts.errorChanged,
           hold: true,
         });
-      if (frame.submitted.current !== started.paymentAttemptId) {
+      if (
+        frame.submitted.current?.paymentAttemptId !== started.paymentAttemptId
+      ) {
         frame.submitted.current = null;
         frame.report({ kind: "open" });
       }
@@ -481,9 +489,8 @@ export function showList(
     const submit = part?.submit;
     if (submit === undefined || submit === null) return;
     const own = turn;
-    const sent = attempt;
     error.textContent = "";
-    submitting();
+    const sent = submitting();
     const answer = await submit().catch((): CardAnswer => ({
       kind: "refused",
       message: null,

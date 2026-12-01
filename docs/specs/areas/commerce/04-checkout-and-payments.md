@@ -127,7 +127,8 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 - The merchant's alarm runs a `payment_due` pass. It reads each due payment from the
   provider after the quote expires, at most 20 in one pass. Before it gives the stock
   back, the provider ends the payment. After a lost answer each wait doubles, up to a
-  day, and 24 hours after the quote the stock goes back also without an answer. A card
+  day. 24 hours after the payment was due, the stock goes back also without an answer
+  to its end. A payment that the provider does not show keeps its stock. A card
   check that waits one hour after the quote expired is declined as
   `payment_authentication_abandoned`.
 - The alarm's `lapsed_checkouts` pass expires each `quoted` online checkout whose quote

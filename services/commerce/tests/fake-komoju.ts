@@ -61,8 +61,12 @@ export class FakeKomoju {
   refuseNextPayment = false;
   /** KOMOJU answers nothing that the engine can read. */
   down = false;
+  /** The number of calls that KOMOJU still answers, or null for all. */
+  downAfter: number | null = null;
   /** The next cancels are not done, and their answers are lost. */
   loseCancels = 0;
+  /** What happens elsewhere before KOMOJU takes the next cancel. */
+  beforeCancel: (() => void) | null = null;
 
   /** What happens elsewhere while KOMOJU makes the next payment. */
   duringNextPayment: (() => Promise<void>) | null = null;
@@ -204,6 +208,10 @@ export class FakeKomoju {
           : null,
       idempotencyKey: key,
     });
+    if (this.downAfter !== null && (this.downAfter -= 1) < 0) {
+      this.downAfter = null;
+      return error(503, "service_unavailable");
+    }
     if (this.down) return error(503, "service_unavailable");
     if (headers.get("x-komoju-api-version") !== "2025-01-28")
       return error(400, "bad_api_version");
@@ -262,6 +270,9 @@ export class FakeKomoju {
       segments[0] === "payments" &&
       segments[2] === "cancel"
     ) {
+      const before = this.beforeCancel;
+      this.beforeCancel = null;
+      before?.();
       if (this.loseCancels > 0) {
         this.loseCancels -= 1;
         return error(503, "service_unavailable");

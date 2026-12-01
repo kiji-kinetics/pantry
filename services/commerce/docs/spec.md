@@ -783,9 +783,10 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   provider ends it (Plan 98), so a page that still shows card fields charges
   nothing. If the buyer paid in the last second, the order is placed. Without
   an answer the payment stays `indeterminate` with its holds, and a later pass
-  asks again (section 13). Twenty-four hours after the quote expired, the
-  holds go back also without an answer, and money that comes later is a staff
-  item.
+  asks again (section 13). Twenty-four hours after the payment was due, the
+  holds go back also without an answer to its end, and money that comes later
+  is a staff item. A payment that the provider says is paid never ends this
+  way, and one that the provider does not show keeps its holds.
 - The state of a buyer's payment (Plan 98), which the payment frame reads:
   `GET …/checkouts/:checkoutId/payment` answers
   `commerce.buyer-checkout-payment.v1` in each state of the checkout, with
@@ -894,8 +895,9 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   does. A decline expires the checkout and releases its stock holds and
   discount uses, so a buyer who leaves after a declined card or a failed
   card check holds nothing. After a lost answer, each wait is as long as all
-  the time since the quote expired, from a minute to a day, so a provider that
-  is away for long costs a few calls and rows. A card check that the provider still waits for an hour
+  the time since the payment was due (`dueSince` of the attempt), from a
+  minute to a day, so a provider that is away for long costs a few calls and
+  rows. A card check that the provider still waits for an hour
   after the quote expired is declined as `payment_authentication_abandoned`.
 - A capture with no order: when the provider took the money but the capture
   record or the placement is refused, or the checkout had already expired,

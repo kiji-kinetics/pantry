@@ -294,8 +294,9 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       });
       await aya.refresh(3);
       await act(page, "card");
+      await act(page);
       // The page gets the order and one error, and then the fields that are
-      // for the order that it draws now.
+      // for the order that it draws now. Its press was for the old one.
       const card = frameOf(page).getByLabel("Card number");
       await card.waitFor();
       expect(
@@ -303,6 +304,9 @@ inEachBrowser("a checkout that the page draws", (browser) => {
           .map(({ kind }) => kind)
           .filter((kind) => kind !== "status"),
       ).toEqual(["order", "error"]);
+      expect(cafe.stripe.intentObject("pi_fake_1").status).toBe(
+        "requires_payment_method",
+      );
       expect(await next(page, "order")).toMatchObject({
         summary: { amountDue: { amountMinor: 3_960 } },
       });

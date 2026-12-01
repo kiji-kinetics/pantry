@@ -674,6 +674,30 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await frame.getByRole("button", { name: "Close" }).click();
       expect(await result(page)).toEqual({ kind: "cancelled" });
 
+      // He pays again before the bank refuses the first card. Its answer says
+      // nothing of the second one.
+      const dai = await buyerCheckout(cafe, "dai", 1, later(cafe, 5 * DAY));
+      await pay(page, dai);
+      const press = async () => {
+        await frame.getByLabel("Card", { exact: true }).click();
+        await frame.getByLabel("Card number").fill(CARD.challenge);
+        await frame.getByRole("button", { name: /^Pay/u }).click();
+      };
+      await press();
+      await frame
+        .getByText("Use another payment method")
+        .click({ timeout: 15_000 });
+      await press();
+      await until(
+        "the bank asks about both cards",
+        async () =>
+          (await frame.getByRole("button", { name: "Fail" }).count()) === 2,
+      );
+      await frame.getByRole("button", { name: "Fail" }).first().click();
+      await page.waitForTimeout(500);
+      await frame.getByRole("button", { name: "Close" }).click();
+      expect(await result(page)).toEqual({ kind: "pending" });
+
       // The page can open the checkout again: no dead dialog is left.
       const ben = await buyerCheckout(cafe, "ben", 1, later(cafe, 5 * DAY));
       await pay(page, ben);

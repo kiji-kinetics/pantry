@@ -2075,6 +2075,8 @@ const checkoutPaymentAttemptLifecycleSchema = Type.Union([
     state: Type.Literal("indeterminate"),
     reasonCode: recordTextSchema,
     reconcileAfter: utcTimestampSchema,
+    /** Since when the payment is due, while its provider gives no answer. */
+    dueSince: Type.Optional(utcTimestampSchema),
   }),
 ]);
 export type CheckoutPaymentAttemptLifecycle = Static<

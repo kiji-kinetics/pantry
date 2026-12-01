@@ -276,8 +276,11 @@ export function runHeadless(
     if (selected === null) return fail("no_method");
     if (busy) return;
     const own = turn;
+    const order = seen;
     await loading;
-    if (own !== turn || busy || ended || selected === null) return;
+    // The page presses for the order that it drew.
+    if (own !== turn || order !== seen) return;
+    if (busy || ended || selected === null) return;
     const submit = part?.submit;
     if (submit !== undefined && submit !== null) {
       hold();

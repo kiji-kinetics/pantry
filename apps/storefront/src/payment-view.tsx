@@ -90,6 +90,7 @@ export class PaymentView extends React.Component<
         </h1>
         {collection.kind === "square" ? (
           <SquareCardPayment
+            key={quote.quote.quoteDigest}
             configuration={collection.configuration}
             total={quote.quote.totals.total}
             onToken={this.props.onSquareToken}

@@ -105,6 +105,7 @@ export class SquareCardPayment extends React.Component<
   };
 
   async tokenize(): Promise<void> {
+    const mount = this.#mount;
     if (this.#card === undefined) return;
     this.setState({ kind: "submitting", message: null });
     try {
@@ -114,12 +115,15 @@ export class SquareCardPayment extends React.Component<
         currencyCode: total.currency,
         intent: "CHARGE",
       });
+      // The buyer left these fields, so this answer pays nothing.
+      if (mount !== this.#mount) return;
       if (answer.status === "OK" && "token" in answer)
         return this.props.onToken(answer.token);
       const error = "errors" in answer ? answer.errors?.[0] : undefined;
       this.setState({ kind: "ready", message: squareMessage(error) });
     } catch (error) {
-      this.setState({ kind: "ready", message: squareMessage(error) });
+      if (mount === this.#mount)
+        this.setState({ kind: "ready", message: squareMessage(error) });
     }
   }
 

@@ -23,9 +23,12 @@ import {
   offlineMethodFitsPromise,
 } from "../../payments/payment-methods.ts";
 import {
-  providerRetryAt,
-  type PaymentCancelResult,
-} from "../../payments/provider.ts";
+  END_ABANDONED_MS,
+  dueRetryAt,
+  paymentAttemptDueAt,
+  paymentDueSince,
+} from "../../payments/due-payments.ts";
+import type { PaymentCancelResult } from "../../payments/provider.ts";
 import {
   readCheckout,
   readCheckoutPaymentAttempt,
@@ -651,17 +654,23 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       )
         return { state: "not_found" };
       let outcome: DueOutcome | null = null;
+      const dueSince = paymentDueSince(
+        paymentAttempt.lifecycle,
+        quote.expiresAt,
+        this.options.now(),
+      );
       if (
         provider.kind !== "captured" &&
         checkout.lifecycle.state === "payment_pending" &&
         checkout.lifecycle.paymentAttemptId === paymentAttemptId &&
-        paymentAttemptDue(
-          paymentAttempt.lifecycle,
-          quote.expiresAt,
-          this.options.now(),
-        )
+        dueSince !== null
       ) {
-        outcome = dueOutcome(provider, quote.expiresAt, this.options.now());
+        outcome = dueOutcome(
+          provider,
+          quote.expiresAt,
+          dueSince,
+          this.options.now(),
+        );
         if (outcome.kind === "declined") {
           // The holds go back, so nobody may pay it any more: a page with open
           // card fields can be anywhere.
@@ -672,15 +681,17 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
             provider = paid;
           }
           const now = this.options.now();
-          const waited = Date.parse(now) - Date.parse(quote.expiresAt);
+          const waited = Date.parse(now) - Date.parse(dueSince);
+          // The provider has the money of a paid payment, so it never ends as
+          // a decline.
           if (
-            (ended === "unavailable" || ended === "paid") &&
-            waited < END_ABANDONED_MS
+            ended === "paid" ||
+            (ended === "unavailable" && waited < END_ABANDONED_MS)
           )
             outcome = {
               kind: "indeterminate",
               reasonCode: "payment_end_unanswered",
-              reconcileAfter: dueRetryAt(quote.expiresAt, now),
+              reconcileAfter: dueRetryAt(dueSince, now),
             };
           ({ merchant, checkout, paymentAttempt } = read());
           if (
@@ -899,65 +910,6 @@ const DUE_PAYMENTS_PER_PASS = 20;
  */
 const AUTHENTICATION_ABANDONED_MS = 3_600_000;
 
-/**
- * A provider that never answers, or that refuses to end a payment, holds the
- * stock no longer than this after the quote. Money that comes later is a staff
- * item.
- */
-const END_ABANDONED_MS = 24 * 3_600_000;
-
-type PaymentAttemptLifecycle = CheckoutPaymentAttempt["lifecycle"];
-
-// A captured attempt is due at once: only its placement is left. An open
-// attempt is due when its quote expires, and a slow or lost answer not
-// before its `reconcileAfter`.
-function paymentAttemptDueAt(
-  lifecycle: PaymentAttemptLifecycle,
-  quoteExpiresAt: string,
-): string {
-  switch (lifecycle.state) {
-    case "captured":
-      return new Date(0).toISOString();
-    case "processing":
-    case "indeterminate":
-      return new Date(
-        Math.max(
-          Date.parse(quoteExpiresAt),
-          Date.parse(lifecycle.reconcileAfter),
-        ),
-      ).toISOString();
-    case "pending":
-    case "declined":
-      return new Date(Date.parse(quoteExpiresAt)).toISOString();
-  }
-}
-
-function paymentAttemptDue(
-  lifecycle: PaymentAttemptLifecycle,
-  quoteExpiresAt: string,
-  now: string,
-): boolean {
-  return (
-    Date.parse(paymentAttemptDueAt(lifecycle, quoteExpiresAt)) <=
-    Date.parse(now)
-  );
-}
-
-/**
- * When a due payment without an answer is asked again: each wait is as long as
- * all the time since the quote ended, and no longer than a day. A provider
- * that is away for long costs a few calls, and not one each minute.
- */
-function dueRetryAt(quoteExpiresAt: string, now: string): string {
-  const waited = Date.parse(now) - Date.parse(quoteExpiresAt);
-  const left = END_ABANDONED_MS - waited;
-  const next =
-    Date.parse(now) + (left > 0 ? Math.min(waited, left) : END_ABANDONED_MS);
-  return new Date(
-    Math.max(next, Date.parse(providerRetryAt(now))),
-  ).toISOString();
-}
-
 type DueOutcome = ResolveCommerceCheckoutPaymentV1["outcome"];
 
 // What a due attempt records for an answer other than a capture.
@@ -967,6 +919,7 @@ function dueOutcome(
     Readonly<{ kind: "captured" }>
   >,
   quoteExpiresAt: string,
+  dueSince: string,
   now: string,
 ): DueOutcome {
   if (provider.kind === "declined")
@@ -986,7 +939,7 @@ function dueOutcome(
   return {
     kind: "indeterminate",
     reasonCode: provider.reason,
-    reconcileAfter: dueRetryAt(quoteExpiresAt, now),
+    reconcileAfter: dueRetryAt(dueSince, now),
   };
 }
 
