@@ -43,6 +43,7 @@ const PROTECTED = [
   /docs\/brand\/purin-(?:logo|crow|ram)[\w./-]*/g,
   /brand\/purin-(?:logo|crow|ram)\b[\w./-]*/g,
   /plan-94-purin-labs-organisation/g,
+  /plan-98-seams-checkout-joins-purin-checkout/g,
   // Plan 100, decision N2: the owner confirms the legal name first.
   /Purin Heavy Industries/g,
   // The old hosts in records and in the Plan 99 redirect rules.
