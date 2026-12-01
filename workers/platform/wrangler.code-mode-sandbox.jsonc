@@ -30,6 +30,7 @@
     },
     "production": {
       "name": "pantry-code-sandbox",
+      "account_id": "b381df26ac06e153a7aea0ea5189a23b",
       "durable_objects": {
         "bindings": [{ "name": "SANDBOX", "class_name": "CodeModeSandbox" }],
       },

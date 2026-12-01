@@ -128,12 +128,12 @@
       "secrets_store_secrets": [
         {
           "binding": "DATA_ENCRYPTION_ROOT",
-          "store_id": "41fe2fa0a4a64d25a120a6c00973da1d",
+          "store_id": "cb1b5433bc284229b8b32ed4cf765242",
           "secret_name": "pantry-data-encryption-root",
         },
         {
           "binding": "VAULT_ROOT_V1",
-          "store_id": "41fe2fa0a4a64d25a120a6c00973da1d",
+          "store_id": "cb1b5433bc284229b8b32ed4cf765242",
           "secret_name": "pantry-vault-root",
         },
       ],
@@ -287,6 +287,7 @@
     },
     "production": {
       "name": "pantry",
+      "account_id": "b381df26ac06e153a7aea0ea5189a23b",
       // Each storage step crosses an ocean when the Worker runs where a request
       // enters, and a browser in Japan can enter at Los Angeles over HTTP/3.
       "placement": {
@@ -379,12 +380,12 @@
       "secrets_store_secrets": [
         {
           "binding": "DATA_ENCRYPTION_ROOT",
-          "store_id": "41fe2fa0a4a64d25a120a6c00973da1d",
+          "store_id": "cb1b5433bc284229b8b32ed4cf765242",
           "secret_name": "pantry-data-encryption-root",
         },
         {
           "binding": "VAULT_ROOT_V1",
-          "store_id": "41fe2fa0a4a64d25a120a6c00973da1d",
+          "store_id": "cb1b5433bc284229b8b32ed4cf765242",
           "secret_name": "pantry-vault-root",
         },
       ],
@@ -497,13 +498,13 @@
         {
           "binding": "DB",
           "database_name": "pantry-global-apac",
-          "database_id": "ced3f859-6a2b-4e54-bc8e-92d2dae424fa",
+          "database_id": "7ab5d82f-ced6-47c6-8f24-cd65b2298090",
           "migrations_dir": "migrations-global",
         },
         {
           "binding": "ORGANISATION_DB_APAC",
           "database_name": "pantry-organisation-apac",
-          "database_id": "130a94eb-71a6-40a9-991d-b359f36a939a",
+          "database_id": "dc427b1b-2cd9-4fd1-ac2e-dc71f4f752ff",
           "migrations_dir": "migrations-regional",
         },
       ],
@@ -511,8 +512,8 @@
         {
           "binding": "POLICY_KV",
           // The namespace pantry-policy.
-          "id": "1b538734635b4da481ac9cf7c3315d36",
-          "preview_id": "1b538734635b4da481ac9cf7c3315d36",
+          "id": "6dcee3978b114bfabc9dcc9f1c0ba55c",
+          "preview_id": "6dcee3978b114bfabc9dcc9f1c0ba55c",
         },
       ],
       "r2_buckets": [

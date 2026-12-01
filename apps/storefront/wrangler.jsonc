@@ -8,6 +8,7 @@
   // scripts/worker-environment.mjs) allows these two routes only.
   "$schema": "../../services/commerce/node_modules/wrangler/config-schema.json",
   "name": "purin-shop",
+  "account_id": "b381df26ac06e153a7aea0ea5189a23b",
   "main": "worker/index.ts",
   "compatibility_date": "2026-07-07",
   "observability": {

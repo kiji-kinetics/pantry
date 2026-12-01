@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Plan 99, step 3: the storage of the production stack in the Kiji account.
 //
-//   node scripts/plan-99/kiji-account.mjs check     --env <file>
-//   node scripts/plan-99/kiji-account.mjs create    --env <file> --roots <file> --ids <file>
+//   node scripts/plan-99/kiji-account.mjs check     --profile <folder>
+//   node scripts/plan-99/kiji-account.mjs create    --profile <folder> --roots <file> --ids <file>
 //   node scripts/plan-99/kiji-account.mjs write-ids --ids <file>
 //
 // `check` only reads. `create` makes what is missing and never changes or
-// deletes a resource that exists. The env file holds CLOUDFLARE_API_TOKEN and
-// CLOUDFLARE_ACCOUNT_ID. The roots file holds PANTRY_STACK_DATA_ENCRYPTION_ROOT
+// deletes a resource that exists. The profile folder is the XDG_CONFIG_HOME of
+// a separate Wrangler sign-in that sees exactly one account. Or name --env: a
+// file with CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The roots file holds PANTRY_STACK_DATA_ENCRYPTION_ROOT
 // and PANTRY_STACK_VAULT_ROOT. No value of either file is printed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -21,6 +22,7 @@ const { positionals, values: options } = parseArgs({
   allowPositionals: true,
   options: {
     env: { type: "string" },
+    profile: { type: "string" },
     roots: { type: "string" },
     ids: { type: "string" },
   },
@@ -95,14 +97,55 @@ function required(name) {
   return options[name];
 }
 
-async function account(write) {
-  const env = parseEnv(fs.readFileSync(required("env"), "utf8"));
+function envSignIn(file) {
+  const env = parseEnv(fs.readFileSync(file, "utf8"));
   const id = env.CLOUDFLARE_ACCOUNT_ID;
   const token = env.CLOUDFLARE_API_TOKEN;
   if (!/^[0-9a-f]{32}$/.test(id ?? "") || !token)
     throw new Error(
       "The env file lacks CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN",
     );
+  return { id, token };
+}
+
+/** The sign-in of a Wrangler profile. `whoami` renews its short-lived token. */
+async function profileSignIn(folder) {
+  const { CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ...clean } = process.env;
+  execFileSync(process.execPath, [wranglerPath(), "whoami"], {
+    cwd: fs.realpathSync("/tmp"),
+    env: { ...clean, XDG_CONFIG_HOME: folder },
+    stdio: "ignore",
+  });
+  const file = resolve(folder, ".wrangler/config/default.toml");
+  const token = /^oauth_token = "([^"]+)"$/m.exec(
+    fs.readFileSync(file, "utf8"),
+  )?.[1];
+  if (token === undefined) throw new Error("The profile is not signed in");
+  const response = await fetch(
+    "https://api.cloudflare.com/client/v4/accounts",
+    {
+      headers: { authorization: `Bearer ${token}` },
+    },
+  );
+  const { result } = await response.json();
+  if (result?.length !== 1)
+    throw new Error("The profile must see exactly one account");
+  return { id: result[0].id, token };
+}
+
+function wranglerPath() {
+  const require = createRequire(resolve(root, "workers/platform/package.json"));
+  return resolve(
+    dirname(require.resolve("wrangler/package.json")),
+    "bin/wrangler.js",
+  );
+}
+
+async function account(write) {
+  const { id, token } =
+    options.profile === undefined
+      ? envSignIn(required("env"))
+      : await profileSignIn(resolve(options.profile));
   const isSource =
     createHash("sha256").update(id).digest("hex") === SOURCE_ACCOUNT_DIGEST;
   if (write && isSource)
@@ -239,11 +282,7 @@ async function account(write) {
 
 function loadBaseline(name, databaseId, baseline, accountId, token) {
   // The file import of Wrangler: the baseline is larger than one API query.
-  const require = createRequire(resolve(root, "workers/platform/package.json"));
-  const wrangler = resolve(
-    dirname(require.resolve("wrangler/package.json")),
-    "bin/wrangler.js",
-  );
+  const wrangler = wranglerPath();
   const directory = fs.mkdtempSync(
     resolve(fs.realpathSync("/tmp"), "kiji-d1-"),
   );

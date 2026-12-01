@@ -53,10 +53,13 @@
         ],
       },
       // Simulated by `wrangler dev`; no bucket of this name exists.
-      "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "pantry-commerce-local" }],
+      "r2_buckets": [
+        { "binding": "BUCKET", "bucket_name": "pantry-commerce-local" },
+      ],
     },
     "production": {
       "name": "pantry-commerce",
+      "account_id": "b381df26ac06e153a7aea0ea5189a23b",
       "routes": [
         { "pattern": "commerce.pantry.kiji.sh", "custom_domain": true },
       ],
@@ -86,7 +89,9 @@
         ],
       },
       // Archived orders and events and product image bytes (APAC hint).
-      "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "pantry-commerce-apac" }],
+      "r2_buckets": [
+        { "binding": "BUCKET", "bucket_name": "pantry-commerce-apac" },
+      ],
       // Optional (Plan 76 phase 3): STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET
       // as secrets and STRIPE_PUBLISHABLE_KEY as a variable let Commerce run
       // the Stripe payments of connected accounts. Without them every Stripe
