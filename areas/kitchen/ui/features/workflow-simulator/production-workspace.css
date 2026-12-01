@@ -1114,3 +1114,22 @@
   flex: 1 1 120px;
   min-width: 0;
 }
+
+/* The arrow of the workflow picker is a quiet icon button. */
+.production-workspace .production-topbar .workflow-title-arrow {
+  display: inline-grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  box-shadow: none;
+}
+.production-workspace
+  .production-topbar
+  .workflow-title-arrow:is(:hover, [aria-pressed="true"]) {
+  background: var(--surface);
+  color: var(--ink);
+}

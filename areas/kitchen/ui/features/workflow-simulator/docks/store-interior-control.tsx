@@ -21,6 +21,7 @@ import {
   type WallHeightMode,
   type WallMaterialId,
 } from "../store-interior-design";
+import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
 
 function Swatch(props: Readonly<{ hex: string }>): React.ReactNode {
   return (
@@ -99,6 +100,7 @@ export function StoreInteriorDesignControl(
             minWidth: 300,
           }}
         >
+          <GlideHighlight target="[data-highlighted]" />
           <DropdownMenu.Label className="preference-appearance-label">
             Store interior theme
           </DropdownMenu.Label>

@@ -123,7 +123,7 @@ import {
 } from "./portal-transports";
 import type { Membership, OrganisationSnapshot, OrganisationWorkspace } from "@purin-labs/control-api/portal/portal-types";
 import type { PortalState, SessionSnapshot } from "./portal-types";
-import { PAGES } from "./pages";
+import { PAGES, ProductPhotosProvider } from "./pages";
 
 // The platform tests import these through this JSX module.
 export { executeIntegrationsRoute } from "./features/integrations/settings-transport";
@@ -1271,6 +1271,10 @@ export class ControlPortalApp extends React.Component<
               <React.Suspense
                 fallback={<PageSkeleton label="Loading workflow simulator" />}
               >
+                {/* A drink or bake workflow shows the photo of its product. */}
+                <ProductPhotosProvider
+                  organisationId={state.organisation.organisation.organisationId}
+                >
                 <WorkflowSimulatorRoute
                   key={`${state.organisation.organisation.organisationId}:${state.workspace.workspaceHandle}`}
                   connection={{
@@ -1286,6 +1290,7 @@ export class ControlPortalApp extends React.Component<
                     ),
                   }}
                 />
+                </ProductPhotosProvider>
               </React.Suspense>
             }
           >

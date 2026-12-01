@@ -19,6 +19,7 @@ import {
   TodayStockCard,
 } from "@purin-labs/surface-portal/ui/page-code";
 import { costsOverview } from "./kitchen-preview-data";
+import { shopPhoto } from "./shop-photos";
 
 /*
  * Today with example data, for the Today preview and the frame preview.
@@ -703,25 +704,19 @@ export function TodayPreviewPage(props: {
   );
 }
 
-function previewPhoto(name: string): string {
-  return new URL(
-    `../../../storefront/public/products/patisserie/${name}-320.webp`,
-    import.meta.url,
-  ).href;
-}
-
 /** Shop photos for some of the preview's bakes; the others have none. */
 const PREVIEW_PHOTOS: ProductPhotoIndex = {
   byProduct: new Map(),
   byInventoryItem: new Map([
-    ["item_brown_butter", previewPhoto("financier_hazelnut")],
-    ["item_oolong", previewPhoto("financier_houjicha")],
-    ["item_pineapple", previewPhoto("financier_maple")],
-    ["item_sesame", previewPhoto("financier_black_sesame")],
-    ["item_matcha", previewPhoto("financier_matcha")],
-    ["item_apple", previewPhoto("financier_apple_cinnamon")],
-    ["item_pear", previewPhoto("pastry_pear")],
-    ["item_financier", previewPhoto("financier_hazelnut")],
-    ["item_canele", previewPhoto("pastry_pear")],
+    ["item_brown_butter", shopPhoto("financier_hazelnut")],
+    ["item_oolong", shopPhoto("financier_houjicha")],
+    ["item_pineapple", shopPhoto("financier_maple")],
+    ["item_sesame", shopPhoto("financier_black_sesame")],
+    ["item_matcha", shopPhoto("financier_matcha")],
+    ["item_apple", shopPhoto("financier_apple_cinnamon")],
+    ["item_pear", shopPhoto("pastry_pear")],
+    ["item_financier", shopPhoto("financier_hazelnut")],
+    ["item_canele", shopPhoto("pastry_pear")],
   ]),
+  byName: new Map(),
 };

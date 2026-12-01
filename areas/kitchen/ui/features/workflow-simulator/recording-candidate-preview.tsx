@@ -23,7 +23,7 @@ import { LiveText } from "../production-run/shared/live";
 import {
   PlaybackScrubber,
   PlaybackTimeContext,
-  secondsText,
+  elapsedText,
 } from "./playback-cursor";
 
 type Props = Readonly<{ recording: PhysicsReplay }>;
@@ -196,8 +196,8 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
               source={this.time}
               text={legLabel.bind(null, recording)}
             />{" "}
-            · <LiveText source={this.time} text={secondsText} /> /{" "}
-            {duration.toFixed(2)} s
+            · <LiveText source={this.time} text={elapsedText} /> /{" "}
+            {elapsedText(duration)}
           </output>
         </section>
       </PlaybackTimeContext.Provider>

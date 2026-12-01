@@ -137,7 +137,7 @@ async function openSimulatorInputs(page) {
   await dock.waitFor();
 }
 
-// The label of the More menu states the run's finish: "Finish ~07:42 · 0
+// The heading of the More menu states the run's finish: "Finish ~07:42 · 0
 // unfinished".
 async function simulatorFinish(page) {
   await page.locator("#workflow-more").click();
@@ -145,7 +145,7 @@ async function simulatorFinish(page) {
     name: "More simulator tools",
     exact: true,
   });
-  const text = await menu.locator(".workflow-more-summary").innerText();
+  const text = await menu.locator(".action-menu-heading").first().innerText();
   await page.keyboard.press("Escape");
   // A click during the close animation does not open the menu again.
   await menu.waitFor({ state: "detached" });

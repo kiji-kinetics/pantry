@@ -203,7 +203,7 @@ async function persistSnapshot(
     return {
       kind: "outcome-unknown",
       id: prepared.id,
-      message: `The save response is uncertain. Check saved run ${prepared.id} before trying again.`,
+      message: `The save response is uncertain. Check the saved run “${prepared.snapshot.name}” before you try again.`,
     };
   }
   const result =
@@ -220,7 +220,7 @@ async function persistSnapshot(
     return {
       kind: "outcome-unknown",
       id: prepared.id,
-      message: `The save receipt could not be verified. Check saved run ${prepared.id} before trying again.`,
+      message: `The save receipt could not be verified. Check the saved run “${prepared.snapshot.name}” before you try again.`,
     };
   try {
     const saved = parseRunSnapshot(

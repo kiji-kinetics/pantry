@@ -1,10 +1,8 @@
 import { floorPlanWorkspace } from "../floor-plan-workspace";
 import { BakeryAppearanceControl } from "@purin-labs/ui/preferences/appearance-controls";
 import React from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Building2,
-  Check,
   LocateFixed,
   Map,
   PictureInPicture2,
@@ -12,11 +10,14 @@ import {
   RotateCw,
   Tags,
 } from "lucide-react";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
+import { ActionMenu } from "@purin-labs/ui/index";
 import type { SceneLabelMode } from "../simulator-state";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { SceneControlsView } from "../simulator-state";
-import { BAKERY_FLOOR_PLANS, BAKERY_FLOOR_PLAN_ORDER } from "@purin-labs/production-simulation/floor/bakery-room";
+import {
+  BAKERY_FLOOR_PLANS,
+  BAKERY_FLOOR_PLAN_ORDER,
+} from "@purin-labs/production-simulation/floor/bakery-room";
 
 import { StoreInteriorDesignControl } from "./store-interior-control";
 
@@ -80,8 +81,11 @@ export function SceneViewControls(props: Props): React.ReactNode {
       <div className="workflow-scene-control-group">
         <BakeryAppearanceControl />
         <StoreInteriorDesignControl disabled={!ready} />
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
+        <ActionMenu
+          label="Floor plan room model"
+          side="top"
+          align="end"
+          trigger={
             <button
               type="button"
               className="workflow-labels-trigger"
@@ -91,69 +95,44 @@ export function SceneViewControls(props: Props): React.ReactNode {
             >
               <Building2 aria-hidden="true" />
             </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              className="workflow-more-menu workflow-labels-menu"
-              side="top"
-              align="end"
-              sideOffset={8}
-              collisionPadding={12}
-              aria-label="Floor plan room model"
-            >
-              <GlideHighlight target="[data-highlighted]" />
-              <DropdownMenu.RadioGroup value={floorPlanId}>
-                {BAKERY_FLOOR_PLAN_ORDER.map((id) => {
-                  const spec = BAKERY_FLOOR_PLANS[id];
-                  return (
-                    <DropdownMenu.RadioItem
-                      key={id}
-                      value={id}
-                      onSelect={() => floorPlanWorkspace.setActivePlan(id)}
-                    >
-                      <span className="workflow-speed-indicator">
-                        <DropdownMenu.ItemIndicator>
-                          <Check size={16} aria-hidden="true" />
-                        </DropdownMenu.ItemIndicator>
-                      </span>
-                      <span className="workflow-labels-choice">
-                        <span>{spec.shortLabel}</span>
-                        <small>{spec.location}</small>
-                      </span>
-                    </DropdownMenu.RadioItem>
-                  );
-                })}
-              </DropdownMenu.RadioGroup>
-              <DropdownMenu.Separator />
-              <DropdownMenu.Item
-                onSelect={() => {
-                  window.dispatchEvent(
-                    new KeyboardEvent("keydown", { key: "r" }),
-                  );
-                }}
-              >
-                <span className="workflow-speed-indicator">
-                  <RotateCw size={15} aria-hidden="true" />
-                </span>
-                <span className="workflow-labels-choice">
-                  <span>Rotate selected 90° (R)</span>
-                  <small>Press R or double-click any station to rotate</small>
-                </span>
-              </DropdownMenu.Item>
-              <DropdownMenu.Item
-                onSelect={() => floorPlanWorkspace.resetPlacements(floorPlanId)}
-              >
-                <span className="workflow-speed-indicator">
-                  <RotateCcw size={15} aria-hidden="true" />
-                </span>
-                <span className="workflow-labels-choice">
-                  <span>Reset appliance layout</span>
-                  <small>Drag any station in 3D or Floor plan to move</small>
-                </span>
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+          }
+          sections={[
+            {
+              id: "room",
+              choice: floorPlanId,
+              items: BAKERY_FLOOR_PLAN_ORDER.map((id) => ({
+                id,
+                label: BAKERY_FLOOR_PLANS[id].shortLabel,
+                description: BAKERY_FLOOR_PLANS[id].location,
+                onSelect: () => floorPlanWorkspace.setActivePlan(id),
+              })),
+            },
+            {
+              id: "layout",
+              items: [
+                {
+                  id: "rotate",
+                  label: "Rotate selected 90° (R)",
+                  description: "Press R or double-click any station to rotate",
+                  icon: <RotateCw size={15} />,
+                  onSelect: () => {
+                    window.dispatchEvent(
+                      new KeyboardEvent("keydown", { key: "r" }),
+                    );
+                  },
+                },
+                {
+                  id: "reset",
+                  label: "Reset appliance layout",
+                  description: "Drag any station in 3D or Floor plan to move",
+                  icon: <RotateCcw size={15} />,
+                  onSelect: () =>
+                    floorPlanWorkspace.resetPlacements(floorPlanId),
+                },
+              ],
+            },
+          ]}
+        />
         <button
           type="button"
           aria-label="Rotate selected 90° (R)"
@@ -176,8 +155,11 @@ export function SceneViewControls(props: Props): React.ReactNode {
         >
           <Map aria-hidden="true" />
         </button>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
+        <ActionMenu
+          label="Label detail"
+          side="top"
+          align="end"
+          trigger={
             <button
               type="button"
               className="workflow-labels-trigger"
@@ -187,27 +169,25 @@ export function SceneViewControls(props: Props): React.ReactNode {
             >
               <Tags aria-hidden="true" />
             </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              className="workflow-more-menu workflow-labels-menu"
-              side="top"
-              align="end"
-              sideOffset={8}
-              collisionPadding={12}
-              aria-label="Label detail"
-            >
-              <GlideHighlight target="[data-highlighted]" />
-              <DropdownMenu.RadioGroup value={props.view.labels}>
-                {labelChoices.map(renderLabelChoice.bind(null, props.actions))}
-              </DropdownMenu.RadioGroup>
-              <DropdownMenu.Separator />
-              <DropdownMenu.Label className="workflow-more-summary">
-                <kbd>L</kbd> cycles labels · <kbd>H</kbd> hides the interface
-              </DropdownMenu.Label>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+          }
+          sections={[
+            {
+              id: "labels",
+              choice: props.view.labels,
+              items: labelChoices.map((choice) => ({
+                id: choice.mode,
+                label: choice.name,
+                description: choice.detail,
+                onSelect: props.actions.setLabels.bind(null, choice.mode),
+              })),
+              note: (
+                <>
+                  <kbd>L</kbd> cycles labels · <kbd>H</kbd> hides the interface
+                </>
+              ),
+            },
+          ]}
+        />
         {props.view.overviewAvailable ? (
           <button
             id={overviewToggleId}
@@ -235,29 +215,6 @@ function recenter(
   const focused = document.activeElement === event.currentTarget;
   actions.resetCamera();
   if (focused) topView.current?.focus();
-}
-
-function renderLabelChoice(
-  actions: Props["actions"],
-  choice: LabelChoice,
-): React.ReactNode {
-  return (
-    <DropdownMenu.RadioItem
-      key={choice.mode}
-      value={choice.mode}
-      onSelect={actions.setLabels.bind(null, choice.mode)}
-    >
-      <span className="workflow-speed-indicator">
-        <DropdownMenu.ItemIndicator>
-          <Check size={16} aria-hidden="true" />
-        </DropdownMenu.ItemIndicator>
-      </span>
-      <span className="workflow-labels-choice">
-        <span>{choice.name}</span>
-        <small>{choice.detail}</small>
-      </span>
-    </DropdownMenu.RadioItem>
-  );
 }
 
 /** The L shortcut steps through the same order as the menu. */

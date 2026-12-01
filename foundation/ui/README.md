@@ -795,7 +795,25 @@ motion the menu closes at once.
 `id`, an optional heading, and items with an `id`, `label`, and `onSelect`. Items
 also take an optional `description`, `icon`, `shortcut` (display text only; the
 menu does not bind the key), `tone: "danger"`, and `disabled`. `side` and `align`
-place the menu against its trigger.
+place the menu against its trigger, and `onOpenChange` runs when it opens or
+closes.
+
+A section with `choice` is a set of choices, such as a playback speed: each
+item's `id` is a value, the item whose `id` equals `choice` has a check, and a
+screen reader hears radio items. A section's `note` is a quiet line under its
+items, such as the keys of the menu.
+
+```tsx
+{
+  id: "speed",
+  choice: String(speed),
+  items: [30, 120].map((value) => ({
+    id: String(value),
+    label: `${value}×`,
+    onSelect: () => setSpeed(value),
+  })),
+}
+```
 
 ```tsx
 <ActionMenu

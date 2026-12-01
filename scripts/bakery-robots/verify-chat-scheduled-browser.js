@@ -650,7 +650,7 @@ async function verifyScheduledChatParity(page) {
   if (idleSave.output.save.kind !== "idle")
     throw new Error("An unconfirmed proposal was reported as a save");
   await page.getByRole("button", { name: "Confirm save", exact: true }).click();
-  await page.getByRole("button", { name: /^Check saved run / }).waitFor();
+  await page.getByRole("button", { name: "Check the saved run", exact: true }).waitFor();
   const saveInspection = await verifySaveInspection(
     page,
     run,
@@ -878,7 +878,7 @@ async function verifySaveInspection(page, run, capture, settled, evidence) {
   await page.evaluate(holdNextSavedRead);
   const pending = await page.evaluate(enqueueSaveInspection);
   await page.waitForFunction(savedInspectionHeld);
-  await page.getByRole("button", { name: /^Check saved run / }).click();
+  await page.getByRole("button", { name: "Check the saved run", exact: true }).click();
   await page
     .getByText(/^Saved copy .* was verified by exact readback/)
     .waitFor();

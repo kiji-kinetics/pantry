@@ -22,6 +22,7 @@ import type { RunSnapshotKind } from "@purin-labs/bakery-model/bakery-run-snapsh
 import { readProductionScenario } from "./production-scenario-api";
 import type { StrictUnion, Variant } from "@purin-labs/type-utils";
 import { assertNever } from "@purin-labs/std";
+import { Button } from "@purin-labs/ui/index";
 
 export type PersistentSaveSource = Readonly<{
   identity: string;
@@ -400,7 +401,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           outcome: {
             kind: "outcome-unknown",
             id: prepared.id,
-            message: `The save outcome for ${prepared.id} is uncertain. Check that run before another save.`,
+            message: `The save outcome for “${prepared.snapshot.name}” is uncertain. Check that run before another save.`,
           },
         });
       }
@@ -576,13 +577,12 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
   private renderSavedRun(saved: RunSnapshotSummary): React.ReactNode {
     return (
       <li key={saved.id}>
-        <button
-          type="button"
+        <Button
           disabled={this.busy() || this.props.open === null}
           onClick={this.open.bind(this, saved.id)}
         >
           Open {saved.name}
-        </button>
+        </Button>
         <small>
           {" · "}
           {new Date(saved.savedAt).toLocaleString([], {
@@ -630,9 +630,13 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
               onChange={this.changeName.bind(this)}
               disabled={busy || saveReviewBlocked}
             />
-            <button type="submit" disabled={busy || saveReviewBlocked}>
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={busy || saveReviewBlocked}
+            >
               Review save
-            </button>
+            </Button>
           </form>
         ) : (
           <p>
@@ -654,9 +658,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
             )}
             <p>
               Save “{prepared.snapshot.name}” as a shared{" "}
-              {prepared.snapshot.kind} copy? The frozen document is{" "}
-              {prepared.bytes.toLocaleString()} bytes. Run ID:{" "}
-              <code>{prepared.id}</code>
+              {prepared.snapshot.kind} copy?
             </p>
             {prepared.kind === "artifacts" && (
               <p>
@@ -665,37 +667,33 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
                 stored.
               </p>
             )}
-            <button
-              type="button"
+            <Button
+              variant="primary"
               disabled={busy || saveReviewBlocked}
               onClick={this.save.bind(this)}
             >
               Confirm save
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="link"
               disabled={busy || agentSaveRecoveryPending(saveStatus)}
               onClick={this.cancelReview.bind(this)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         )}
         {recoveryId !== null && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={this.checkSavedRun.bind(this)}
-          >
-            Check saved run {recoveryId.slice(0, 12)}
-          </button>
+          <Button disabled={busy} onClick={this.checkSavedRun.bind(this)}>
+            Check the saved run
+          </Button>
         )}
         {this.props.open === null && (
           <p>Close this run to open another saved copy.</p>
         )}
-        <button type="button" onClick={this.refresh.bind(this)} disabled={busy}>
+        <Button onClick={this.refresh.bind(this)} disabled={busy}>
           Refresh saved runs
-        </button>
+        </Button>
         {this.state.page !== null && (
           <>
             <h5 ref={this.pageHeading} tabIndex={-1}>
@@ -705,20 +703,18 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
               {this.state.page.snapshots.map(this.renderSavedRun.bind(this))}
             </ul>
             <nav aria-label="Saved run pages">
-              <button
-                type="button"
+              <Button
                 disabled={busy || this.state.page.cursors.length <= 1}
                 onClick={this.previous.bind(this)}
               >
                 Previous saved runs
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 disabled={busy || this.state.page.nextCursor === null}
                 onClick={this.next.bind(this)}
               >
                 Next saved runs
-              </button>
+              </Button>
             </nav>
           </>
         )}
@@ -773,17 +769,17 @@ function saveStatusMessage(status: WorkspaceRunSaveStatus): string {
     case "idle":
       return "";
     case "saving":
-      return `Saving “${status.name}” as run ${status.id}…`;
+      return `Saving “${status.name}”…`;
     case "verified":
-      return `Saved and verified “${status.snapshot.name}”. Run ID: ${status.snapshot.id}.`;
+      return `Saved and verified “${status.snapshot.name}”.`;
     case "saved-readback-failed":
       return `Saved “${status.snapshot.name}”, but readback could not be verified. Check that exact copy before any new save. ${status.message}`;
     case "outcome-unknown":
       return status.message;
     case "readback-confirmed":
-      return `Saved copy “${status.name}” was verified by exact readback. Run ID: ${status.id}.`;
+      return `Saved copy “${status.name}” was verified by exact readback.`;
     case "not-found":
-      return `Saved run ${status.id} was not found. Review and retry only the same run and name. You can check this ID again before retrying.`;
+      return "The saved run was not found. Review and retry only the same run and name. You can check it again before you retry.";
     default:
       return assertNever(status);
   }

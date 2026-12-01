@@ -97,10 +97,15 @@
   align-items: center;
   min-width: 0;
 }
-.workflow-title-picker h1 {
+.workflow-title-picker :is(h1, h2) {
   cursor: pointer;
 }
-.workflow-topbar .workflow-title-picker .workflow-title-arrow {
+/* The name takes focus after a workflow opens; it is no control, so it
+   shows no ring. */
+.workflow-title-picker :is(h1, h2):focus {
+  outline: none;
+}
+:is(.workflow-topbar, .production-topbar) .workflow-title-picker .workflow-title-arrow {
   min-height: 28px;
   padding: 4px;
   color: var(--ink-2);

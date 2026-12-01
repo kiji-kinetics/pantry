@@ -2134,7 +2134,7 @@ const surfaceInspectRunSave = defineKitchenTool({
   modelOnly: true,
   name: "bakery_surface_inspect_run_save",
   description:
-    "Inspect this browser workspace's latest save attempt for the given run kind. Uncertain attempts are checked by exact content readback. Inspection never writes, approves, retries or clears a recovery fence. A verified readback with an uncertain agent save still needs the operator's Check saved run action to repair its approval receipt. Idle means no attempt is tracked in this browser; use list_saved_runs for the catalogue.",
+    "Inspect this browser workspace's latest save attempt for the given run kind. Uncertain attempts are checked by exact content readback. Inspection never writes, approves, retries or clears a recovery fence. A verified readback with an uncertain agent save still needs the operator's “Check the saved run” action to repair its approval receipt. Idle means no attempt is tracked in this browser; use list_saved_runs for the catalogue.",
   input: jsonSchema({
     type: "object",
     properties: {

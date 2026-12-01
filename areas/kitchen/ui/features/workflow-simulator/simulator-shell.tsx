@@ -5,8 +5,7 @@ import type {
 } from "@purin-labs/bakery-model/bakery-surface";
 import type { WorkspaceCameraView } from "./simulator-state";
 import React from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
+import { ActionMenu, Button } from "@purin-labs/ui/index";
 import {
   ChevronDown,
   Eye,
@@ -373,8 +372,9 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               <SquareDashed size={15} aria-hidden="true" />,
               this.props.view.sceneView.scene === "unavailable",
             )}
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
+            <ActionMenu
+              label="More simulator tools"
+              trigger={
                 <button
                   id="workflow-more"
                   type="button"
@@ -384,61 +384,55 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                   <span className="workflow-command-label">More</span>
                   <ChevronDown size={15} aria-hidden="true" />
                 </button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content
-                  className="workflow-more-menu"
-                  align="start"
-                  sideOffset={6}
-                  collisionPadding={12}
-                  aria-label="More simulator tools"
-                >
-                  <GlideHighlight target="[data-highlighted]" />
-                  <DropdownMenu.Label className="workflow-more-summary">
-                    {run.kind === "complete" ? "Finish" : "Shift ends"} ~
-                    {clock(Math.round(run.end / 60) * 60).slice(0, 5)}
-                    {" · "}
-                    {result.unfinished} unfinished
-                  </DropdownMenu.Label>
-                  {/* Real shift data works without a workspace, so the local
-                      demo opens Scenarios too. */}
-                  <DropdownMenu.Item
-                    onSelect={this.props.actions.shell.toggleDock.bind(
-                      this,
-                      "scenarios",
-                    )}
-                  >
-                    Scenarios
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    onSelect={this.props.actions.shell.toggleDock.bind(
-                      this,
-                      "comparison",
-                    )}
-                  >
-                    Compare
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    onSelect={this.props.actions.shell.openRecording}
-                  >
-                    Robot rehearsal
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Separator />
-                  <DropdownMenu.Item
-                    onSelect={this.props.actions.shell.resetView.bind(this)}
-                  >
-                    Reset view
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    className="workflow-menu-shortcut"
-                    onSelect={this.props.actions.shell.toggleChrome}
-                  >
-                    Hide interface
-                    <kbd>H</kbd>
-                  </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
+              }
+              sections={[
+                {
+                  id: "shift",
+                  label: `${run.kind === "complete" ? "Finish" : "Shift ends"} ~${clock(Math.round(run.end / 60) * 60).slice(0, 5)} · ${result.unfinished} unfinished`,
+                  // Real shift data works without a workspace, so the local
+                  // demo opens Scenarios too.
+                  items: [
+                    {
+                      id: "scenarios",
+                      label: "Scenarios",
+                      onSelect: this.props.actions.shell.toggleDock.bind(
+                        this,
+                        "scenarios",
+                      ),
+                    },
+                    {
+                      id: "compare",
+                      label: "Compare",
+                      onSelect: this.props.actions.shell.toggleDock.bind(
+                        this,
+                        "comparison",
+                      ),
+                    },
+                    {
+                      id: "rehearsal",
+                      label: "Robot rehearsal",
+                      onSelect: this.props.actions.shell.openRecording,
+                    },
+                  ],
+                },
+                {
+                  id: "view",
+                  items: [
+                    {
+                      id: "reset",
+                      label: "Reset view",
+                      onSelect: this.props.actions.shell.resetView.bind(this),
+                    },
+                    {
+                      id: "hide",
+                      label: "Hide interface",
+                      shortcut: "H",
+                      onSelect: this.props.actions.shell.toggleChrome,
+                    },
+                  ],
+                },
+              ]}
+            />
           </nav>
           {!this.props.view.recording.open && <SimulatorHistoryControls />}
         </div>
@@ -452,9 +446,9 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
       return this.props.view.canUndoSurfaceEdit ? (
         <div className="workflow-surface-edit">
           <span>Agent changes applied to the draft.</span>
-          <button type="button" onClick={this.props.actions.surfaceEdit.undo}>
+          <Button onClick={this.props.actions.surfaceEdit.undo}>
             Undo agent changes
-          </button>
+          </Button>
         </div>
       ) : null;
     }
@@ -471,15 +465,18 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
           </p>
         </div>
         <div className="workflow-surface-edit-actions">
-          <button
-            type="button"
+          <Button
+            variant="link"
             onClick={this.props.actions.surfaceEdit.discard}
           >
             Discard
-          </button>
-          <button type="button" onClick={this.props.actions.surfaceEdit.apply}>
+          </Button>
+          <Button
+            variant="primary"
+            onClick={this.props.actions.surfaceEdit.apply}
+          >
             Apply to draft
-          </button>
+          </Button>
         </div>
       </section>
     );

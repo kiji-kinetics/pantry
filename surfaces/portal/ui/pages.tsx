@@ -920,7 +920,7 @@ function PagePhotos(
 }
 
 /** Reads the product photos one time for the rows of a page. */
-function ProductPhotosProvider(
+export function ProductPhotosProvider(
   props: Readonly<{ organisationId: string; children: React.ReactNode }>,
 ): React.ReactNode {
   const { organisationId } = props;

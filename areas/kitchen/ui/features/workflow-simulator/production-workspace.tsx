@@ -4,7 +4,7 @@ import * as Views from "./workspace-views";
 import "@purin-labs/ui/select";
 import { BakeryAppearanceControl } from "@purin-labs/ui/preferences/appearance-controls";
 import { SimulatorHistoryControls } from "./docks/history-controls";
-import { LocateFixed, Map as MapIcon } from "lucide-react";
+import { ChevronDown, LocateFixed, Map as MapIcon } from "lucide-react";
 import type {
   FinancierBakeOutcome,
   FinancierBakeRecipeConfig,
@@ -54,7 +54,7 @@ import {
   PlaybackScrubber,
   PlaybackTimeContext,
   PlaybackTimeText,
-  secondsText,
+  elapsedText,
 } from "./playback-cursor";
 import type { Settings } from "@purin-labs/bakery-model/bakery";
 import { bakeryFingerprint } from "@purin-labs/bakery-model/bakery";
@@ -1514,22 +1514,33 @@ export class ProductionWorkspace extends React.Component<
         />
         <header className="production-topbar">
           <div className="production-topbar-row">
-            <h2 ref={this.heading} tabIndex={-1}>
-              {workspaceTitle(
-                this.state.catalogSection,
-                this.props.session.procedure === "rehearsal",
-              )}
-            </h2>
-            <nav aria-label="Production workcell views">
+            {/* The name and its arrow are the workflow picker, as in the bar
+                of the shift. The arrow is the button named "Workflow". */}
+            <div className="workflow-title-picker">
+              <h2
+                ref={this.heading}
+                tabIndex={-1}
+                onClick={this.selectPanel.bind(this, "workflow")}
+              >
+                {workspaceTitle(
+                  this.state.catalogSection,
+                  this.props.session.procedure === "rehearsal",
+                )}
+              </h2>
               <button
                 type="button"
+                className="workflow-title-arrow"
+                aria-label="Workflow"
+                title="Choose a workflow"
                 aria-pressed={
                   !this.state.panelHidden && activePanel === "workflow"
                 }
                 onClick={this.selectPanel.bind(this, "workflow")}
               >
-                Workflow
+                <ChevronDown size={15} aria-hidden="true" />
               </button>
+            </div>
+            <nav aria-label="Production workcell views">
               <button
                 type="button"
                 className="production-sr-alias"
@@ -1681,9 +1692,9 @@ export class ProductionWorkspace extends React.Component<
                 </button>
                 <div className="production-scrubber">
                   <strong>
-                    <PlaybackTimeText text={secondsText} /> /{" "}
-                    {data.run.end.toFixed(2)} s · {metrics(data.run).unfinished}{" "}
-                    unfinished
+                    <PlaybackTimeText text={elapsedText} /> /{" "}
+                    {elapsedText(data.run.end)} ·{" "}
+                    {metrics(data.run).unfinished} unfinished
                   </strong>
                   <label>
                     <span className="production-sr-only">Production time</span>

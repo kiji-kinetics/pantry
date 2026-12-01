@@ -10,12 +10,34 @@ export type ProductPhotoIndex = Readonly<{
   byProduct: ReadonlyMap<string, string>;
   /** The photo address by the stock item of a stocked product. */
   byInventoryItem: ReadonlyMap<string, string>;
+  /**
+   * The photo address by the product's name in lower case, for a list that
+   * knows a kind of product but no record, such as a Simulator workflow.
+   */
+  byName: ReadonlyMap<string, string>;
 }>;
 
 export const NO_PHOTOS: ProductPhotoIndex = {
   byProduct: new Map(),
   byInventoryItem: new Map(),
+  byName: new Map(),
 };
+
+/**
+ * The photo of the first product whose name holds one of the words, in the
+ * order of the words; null when no product matches.
+ */
+export function photoByNameWords(
+  photos: ProductPhotoIndex,
+  words: readonly string[],
+): string | null {
+  for (const word of words) {
+    const needle = word.toLowerCase();
+    for (const [name, url] of photos.byName)
+      if (name.includes(needle)) return url;
+  }
+  return null;
+}
 
 const ProductPhotosContext = React.createContext<ProductPhotoIndex>(NO_PHOTOS);
 

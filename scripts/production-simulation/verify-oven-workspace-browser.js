@@ -1692,7 +1692,7 @@ async function exerciseFinancierOperator(page) {
   });
   if ((await confirm.count()) > 0 && (await confirm.isEnabled()))
     throw new Error("An uncertain save permits another submission.");
-  await shared.getByRole("button", { name: /^Check saved run / }).click();
+  await shared.getByRole("button", { name: "Check the saved run", exact: true }).click();
   await shared
     .getByRole("status")
     .filter({ hasText: "verified by exact readback" })

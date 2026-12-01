@@ -34,7 +34,14 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   Portal draws its own bar.
 - In the top bar of the shift, the name of the shift and the arrow beside it are the
   workflow picker: they open the Workflow panel. The arrow is the button, and its
-  name for a screen reader is "Workflow".
+  name for a screen reader is "Workflow". The top bar of a production has the same
+  picker.
+- A drink or bake row of the Workflow catalog shows the photo of the shop product
+  that it makes, found by words of the product's name; a row with no such product
+  shows its icon.
+- A production shows its times as a clock of the time since the run started
+  ("12:05", "1:10:49"), not as raw seconds. The saved runs show each run by its
+  name, not by its id.
 - The Workflow panel opens on the catalog (`workflow-catalog.tsx`): one row of
   filters with counts ("All", "Drinks", "Bakes", "Robots", "Shifts"), then a
   group for each kind under its name: a framed list with a row for each workflow.

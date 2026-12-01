@@ -58,6 +58,7 @@ import {
   taskChoice,
   waitForBatch,
 } from "./production-workspace-queries";
+import { elapsedText } from "./playback-cursor";
 
 export const productionAuthorViews = {
   selectManualTask(this: ProductionWorkspace, value: string | null): void {
@@ -557,8 +558,8 @@ export const productionAuthorViews = {
   ): React.ReactNode {
     return (
       <p key={hold.operation.id}>
-        At {(hold.kind === "failed" ? hold.settledTime : hold.start).toFixed(2)}{" "}
-        s · Tray {hold.operation.tray}:{" "}
+        At {elapsedText(hold.kind === "failed" ? hold.settledTime : hold.start)}{" "}
+        · Tray {hold.operation.tray}:{" "}
         {hold.kind === "failed"
           ? `${nativeFailureLabel(hold.failure)}; Robot cell and cooling allocation held.`
           : "Awaiting matching native evidence; Robot cell reserved."}{" "}
@@ -705,8 +706,9 @@ export const productionAuthorViews = {
             <dd>{describe(context.task)}</dd>
             <dt>Window</dt>
             <dd>
-              {context.task.start.toFixed(0)} → {context.task.end.toFixed(0)} s
-              · {taskAt(run, context.task, this.props.session.cursor.time).kind}
+              {elapsedText(context.task.start)} →{" "}
+              {elapsedText(context.task.end)} ·{" "}
+              {taskAt(run, context.task, this.props.session.cursor.time).kind}
             </dd>
           </dl>
         )}

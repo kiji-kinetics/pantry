@@ -13,13 +13,17 @@ export async function readProductPhotos(
   );
   const byProduct = new Map<string, string>();
   const byInventoryItem = new Map<string, string>();
+  const byName = new Map<string, string>();
   for (const product of data.untrackedProducts)
-    if (product.image !== null)
+    if (product.image !== null) {
       byProduct.set(product.productId, product.image.url);
+      byName.set(product.name.toLowerCase(), product.image.url);
+    }
   for (const row of data.rows) {
     if (row.kind !== "product" || row.product.image === null) continue;
     byProduct.set(row.product.productId, row.product.image.url);
     byInventoryItem.set(row.inventoryItemId, row.product.image.url);
+    byName.set(row.name.toLowerCase(), row.product.image.url);
   }
-  return { byProduct, byInventoryItem };
+  return { byProduct, byInventoryItem, byName };
 }

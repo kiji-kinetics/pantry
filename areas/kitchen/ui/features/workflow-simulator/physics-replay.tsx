@@ -22,8 +22,6 @@ import type { WorkspaceCameraView } from "./simulator-state";
 import type { PhysicsFrame } from "./spatial/physics-inspection";
 import { PhysicsSceneHost } from "./spatial/physics-scene-host";
 import React from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { GlideHighlight } from "@purin-labs/ui/glide-highlight";
 import { PlaybackToggle } from "./playback-toggle";
 import {
   PlaybackScrubber,
@@ -41,7 +39,6 @@ import {
   RotateCcw,
   StepForward,
   ChevronDown,
-  Check,
 } from "lucide-react";
 import type {
   PhysicsOutcome,
@@ -95,6 +92,7 @@ import type { ProductionSession } from "./production-session";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
 import type { Variant } from "@purin-labs/type-utils";
 import { physicsEvidenceVisible } from "@purin-labs/production-simulation/runs/physics-evidence";
+import { ActionMenu } from "@purin-labs/ui/index";
 
 type Progress =
   | Readonly<{ kind: "idle" }>
@@ -1144,32 +1142,29 @@ export class PhysicsReplay extends React.Component<Props, State> {
               <StepForward size={16} aria-hidden="true" />
               Next event
             </button>
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
+            <ActionMenu
+              label="Playback speed"
+              side="top"
+              align="end"
+              trigger={
                 <button className="workflow-playback-speed">
                   <span>Speed</span>
                   <span>{replay.speed}×</span>
                   <ChevronDown aria-hidden="true" />
                 </button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content
-                  className="workflow-more-menu workflow-speed-menu"
-                  side="top"
-                  align="end"
-                  sideOffset={8}
-                  collisionPadding={12}
-                  aria-label="Playback speed"
-                >
-                  <GlideHighlight target="[data-highlighted]" />
-                  <DropdownMenu.RadioGroup value={String(replay.speed)}>
-                    {recordingSpeeds(source).map(
-                      renderSpeed.bind(null, this.props.actions),
-                    )}
-                  </DropdownMenu.RadioGroup>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
+              }
+              sections={[
+                {
+                  id: "speed",
+                  choice: String(replay.speed),
+                  items: recordingSpeeds(source).map((speed) => ({
+                    id: String(speed),
+                    label: `${speed}×`,
+                    onSelect: this.props.actions.changeSpeed.bind(null, speed),
+                  })),
+                },
+              ]}
+            />
           </div>
         </div>
         <label className="physics-scrubber">
@@ -1418,26 +1413,6 @@ function recordingClockText(end: number, seconds: number): string {
 
 function recordingValueText(seconds: number): string {
   return `${seconds.toFixed(2)} seconds`;
-}
-
-function renderSpeed(
-  actions: RecordingReplayActions,
-  speed: number,
-): React.ReactNode {
-  return (
-    <DropdownMenu.RadioItem
-      key={speed}
-      value={String(speed)}
-      onSelect={actions.changeSpeed.bind(null, speed)}
-    >
-      <span className="workflow-speed-indicator">
-        <DropdownMenu.ItemIndicator>
-          <Check size={16} aria-hidden="true" />
-        </DropdownMenu.ItemIndicator>
-      </span>
-      {speed}×
-    </DropdownMenu.RadioItem>
-  );
 }
 
 function formatCoordinate(value: number): string {

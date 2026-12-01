@@ -20,6 +20,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { photoByNameWords, usePagePhotos } from "@purin-labs/ui/product-photos";
 import "./workflow-catalog.css";
 
 /** A view that the Workflow catalog opens in the production workspace. */
@@ -56,6 +57,11 @@ type CatalogEntry = Readonly<{
   kind: CatalogKind;
   /** The picture of the row. A screen reader does not hear it. */
   icon: LucideIcon;
+  /**
+   * Words of the shop product that the workflow makes, best first. The row
+   * shows the photo of the first product whose name holds one, or the icon.
+   */
+  product?: readonly string[];
   name: string;
   /** One line under the name: what the workflow does. */
   does: string;
@@ -76,6 +82,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   siphon: {
     kind: "drink",
     icon: FlaskConical,
+    product: ["siphon"],
     name: "Siphon coffee",
     does: "Brew a siphon coffee",
     kit: "Hario ECA-3-B",
@@ -83,6 +90,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   "pour-over": {
     kind: "drink",
     icon: Droplets,
+    product: ["pour-over", "pour over", "drip"],
     name: "Pour-over",
     does: "A robot pours a filter coffee",
     kit: "FR10 · kettle",
@@ -90,6 +98,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   espresso: {
     kind: "drink",
     icon: Coffee,
+    product: ["espresso"],
     name: "Espresso",
     does: "Pull an espresso for each order",
     kit: "Linea Classic S",
@@ -97,6 +106,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   latte: {
     kind: "drink",
     icon: Milk,
+    product: ["caffe latte", "latte"],
     name: "Caffe latte",
     does: "Steam the milk and pour a latte",
     kit: "FR10 · steam wand",
@@ -104,6 +114,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   "black-sesame": {
     kind: "drink",
     icon: Blend,
+    product: ["black sesame latte", "black sesame milk", "sesame latte"],
     name: "Black sesame milk",
     does: "Grind, blend and serve twelve drinks",
     kit: "WSG60 · Vitamix",
@@ -111,6 +122,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   "ginger-tea": {
     kind: "drink",
     icon: Leaf,
+    product: ["ginger tea", "ginger latte", "milk tea"],
     name: "Ginger tea and milk tea",
     does: "Make ginger tea and milk tea in two pans",
     kit: "FR10 · two pans",
@@ -118,6 +130,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   "financier-batter": {
     kind: "bake",
     icon: CookingPot,
+    product: ["hazelnut financier", "financier"],
     name: "Financier batter",
     does: "Weigh and mix the batter",
     kit: "Hob · scale · mixer",
@@ -125,6 +138,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   "financier-bake": {
     kind: "bake",
     icon: Flame,
+    product: ["hazelnut financier", "financier"],
     name: "Financier bake",
     does: "Fill the moulds and bake a tray",
     kit: "Matsunaga 8P",
@@ -132,6 +146,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   "financier-pack": {
     kind: "bake",
     icon: Gift,
+    product: ["hazelnut financier", "financier"],
     name: "Financier pack",
     does: "Cool the financiers and pack a gift box",
     kit: "Wire grid",
@@ -139,6 +154,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   "pastry-bench": {
     kind: "bake",
     icon: Croissant,
+    product: ["pie"],
     name: "Pie pastry",
     does: "Make shortcrust pies with a puff lid",
   },
@@ -328,7 +344,6 @@ function CatalogRows(
     <ul className="workflow-catalog-rows">
       {props.rows.map((row) => {
         const entry = CATALOG[row.id];
-        const Icon = entry.icon;
         return (
           <li key={row.id}>
             <button
@@ -342,13 +357,7 @@ function CatalogRows(
                 <strong>{entry.name}</strong>
                 <span>{row.fact ?? entry.does}</span>
               </span>
-              <span
-                className="workflow-catalog-picture"
-                data-kind={entry.kind}
-                aria-hidden="true"
-              >
-                <Icon size={18} />
-              </span>
+              <CatalogPicture entry={entry} />
               {entry.tag !== undefined ? (
                 <span className="workflow-catalog-tag">{entry.tag}</span>
               ) : entry.kit !== undefined ? (
@@ -360,5 +369,44 @@ function CatalogRows(
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * The picture of a row: the photo of the shop product that the workflow
+ * makes, or the icon of the workflow when the shop has no such photo or the
+ * photo does not load.
+ */
+function CatalogPicture(
+  props: Readonly<{ entry: CatalogEntry }>,
+): React.ReactNode {
+  const { entry } = props;
+  const photos = usePagePhotos();
+  const photo =
+    entry.product === undefined
+      ? null
+      : photoByNameWords(photos, entry.product);
+  const [failed, setFailed] = React.useState<string | null>(null);
+  const Icon = entry.icon;
+  const shown = photo !== null && failed !== photo ? photo : null;
+  return (
+    <span
+      className="workflow-catalog-picture"
+      data-kind={entry.kind}
+      data-photo={shown === null ? undefined : ""}
+      aria-hidden="true"
+    >
+      {shown === null ? (
+        <Icon size={18} />
+      ) : (
+        <img
+          src={shown}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(shown)}
+        />
+      )}
+    </span>
   );
 }

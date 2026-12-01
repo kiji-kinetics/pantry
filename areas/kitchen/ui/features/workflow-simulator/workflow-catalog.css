@@ -152,3 +152,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A row with a photo of its product shows the photo edge to edge. */
+.workflow-catalog-picture[data-photo] {
+  overflow: hidden;
+  background: var(--surface);
+}
+.workflow-catalog-picture[data-photo] img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
