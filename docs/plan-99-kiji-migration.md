@@ -201,6 +201,16 @@ and registration stay.
   first organisation, which needs the Google callback of step 5. The voice
   DNS settings and the owner list of test organisations are not set.
 
+- **Step 5, the additions (1 December 2026).** Each old address stays. Google:
+  one origin, three callbacks and the Picker site. Slack: two redirect
+  addresses; every other manifest field is equal before and after. Stripe: two
+  webhooks in the Purin sandbox, with their secrets on the new Workers.
+  Shopify: one callback in a new app version; the application address stays.
+  Dropbox, Airtable and Notion: one callback each, read back after a reload.
+  Google accepts the new callback (no `redirect_uri_mismatch`).
+- **Left in step 5:** the Stripe Connect redirect (the dashboard needs the
+  owner's sign-in), Meta, and the fields with one value.
+
 ## Rollback
 
 Until step 6, production does not change: stop and delete the new stack.
