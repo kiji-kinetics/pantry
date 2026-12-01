@@ -134,7 +134,7 @@ installation with settings. It needs at least one function, handler or action.
 
 | Package or folder                | Content                                                                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services/commerce`              | The Worker `pantry-commerce` on `commerce.pantry.purin.io`, and on `checkout.purin.io` for the payment frame (COM-04)                       |
+| `services/commerce`              | The Worker `pantry-commerce` on `commerce.pantry.kiji.sh`, and on `checkout.kiji.sh` for the payment frame (COM-04)                         |
 | `packages/checkout`              | `@purin-labs/checkout`: the payment frame, and the SDK of a shop's own site (COM-04)                                                        |
 | `packages/commerce-contracts`    | TypeBox schemas, `COMMERCE_MACHINES`, `BUILT_IN_PLUGINS`, `COMMERCE_API_SCOPES` (FND-11)                                                    |
 | `packages/commerce-client`       | `CommerceAdminClient`, `CommerceStorefrontClient`, `CommerceEntityPlaneClient`                                                              |

@@ -288,7 +288,7 @@ configuration of a counter.
   storefront record (table `storefront_site_origin`), so a change ends no
   buyer session. Purin's own pages (`PURIN_SITE_ORIGINS`) may embed the frame
   of every storefront.
-- The checkout origin (`CHECKOUT_ORIGIN`, `https://checkout.purin.io`) serves
+- The checkout origin (`CHECKOUT_ORIGIN`, `https://checkout.kiji.sh`) serves
   the payment frame and nothing else of the engine but the buyer routes:
   `/frame/:merchantId/:storefrontId/` and its `return` page, the frame's
   script `/assets/checkout-frame.js` (the asset that `packages/checkout`

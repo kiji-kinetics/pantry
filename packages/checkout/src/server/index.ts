@@ -3,7 +3,7 @@
 import { atLeast, isText } from "../shared/checks.ts";
 
 /** Where the Commerce API answers. */
-const COMMERCE_ORIGIN = "https://commerce.pantry.purin.io";
+const COMMERCE_ORIGIN = "https://commerce.pantry.kiji.sh";
 
 export type CommerceServerConfig = {
   readonly merchantId: string;

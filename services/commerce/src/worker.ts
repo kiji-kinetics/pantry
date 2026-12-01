@@ -132,7 +132,7 @@ export type Env = Readonly<{
   SHOP_SITE_ORIGIN?: string;
   /**
    * The origin of the payment frame (Plan 98), such as
-   * https://checkout.purin.io. It serves the frame and the buyer routes, and
+   * https://checkout.kiji.sh. It serves the frame and the buyer routes, and
    * nothing else. Without it the engine serves no frame.
    */
   CHECKOUT_ORIGIN?: string;

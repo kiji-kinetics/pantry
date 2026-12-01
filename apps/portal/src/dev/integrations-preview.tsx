@@ -1803,7 +1803,7 @@ function komojuPreviewAccount(
     currency: "JPY",
     state: "active",
     webhookUrl:
-      "https://commerce.purin.io/v1/providers/komoju/webhooks/merchant_preview/payment_binding_komoju",
+      "https://commerce.pantry.kiji.sh/v1/providers/komoju/webhooks/merchant_preview/payment_binding_komoju",
     updatedAt: new Date().toISOString(),
   };
 }

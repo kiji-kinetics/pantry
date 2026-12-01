@@ -162,7 +162,7 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 
 ### The payment frame
 
-The payment frame is one document of the checkout origin (`https://checkout.purin.io`,
+The payment frame is one document of the checkout origin (`https://checkout.kiji.sh`,
 the Worker `pantry-commerce`). A shop's own site and `apps/storefront` show it through
 `@purin-labs/checkout` (`packages/checkout`). Card numbers stay in the fields of the
 provider, and no script of a provider runs on the shop's page.

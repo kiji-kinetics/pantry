@@ -428,12 +428,11 @@ Each slice ships alone, with its journeys, its spec change and its agent tool.
      Apple Pay domains with Stripe. The licence of the npm package and its
      publish. A check against the test accounts of Stripe and KOMOJU (T1).
    - The domain of the frame is `checkout.kiji.sh` (owner, 1 December 2026: the
-     app moves to `kiji.sh`). The branch names the hosts of dev until the
-     cutover of Plan 99, and the script of Plan 99
-     (`scripts/rename/plan-99-kiji-hosts.mjs`) moves them with all the others.
-     A run on a copy of this branch moved each host of this slice, also the two
-     hosts in the package. So the package is published after the cutover only,
-     and whoever lands this branch after the cutover runs the script first.
+     app moves to `kiji.sh`). Each host that this branch adds is on `kiji.sh`.
+     Plan 99 moves the hosts of dev. **This branch lands on dev after the
+     cutover of Plan 99, and before the rename of Plan 100.** Until Plan 99 is
+     in the same tree, the release guard refuses each production deployment,
+     because the hosts are in two zones.
 6. **Customers.** Saved Stripe cards on the connected account. The customer's
    orders in the frame. The optional Seams identity and one tap (Q6), after
    Release B.

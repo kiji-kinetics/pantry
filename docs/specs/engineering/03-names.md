@@ -131,7 +131,7 @@ This spec owns no D1 or Actor table, route, event, capability or agent tool.
 | Platform          | `pantry`                   | `pantry.purin.io`          | `workers/platform/wrangler.jsonc`                   |
 | Commerce engine   | `pantry-commerce`          | `commerce.pantry.purin.io` | `services/commerce/wrangler.jsonc`                  |
 | Slack ingress     | `pantry-slack-ingress`     | `slack.pantry.purin.io`    | `workers/platform/wrangler.slack-ingress.jsonc`     |
-| Payment frame     | `pantry-commerce`          | `checkout.purin.io`        | `services/commerce/wrangler.jsonc`                  |
+| Payment frame     | `pantry-commerce`          | `checkout.kiji.sh`         | `services/commerce/wrangler.jsonc`                  |
 | Docs              | `pantry-docs`              | `docs.pantry.purin.io`     | `apps/docs/wrangler.jsonc`                          |
 | Shop              | `purin-shop`               | `shop.purin.io`            | `apps/storefront/wrangler.jsonc`                    |
 | Code Mode sandbox | `pantry-code-sandbox`      | None                       | `workers/platform/wrangler.code-mode-sandbox.jsonc` |
@@ -241,7 +241,8 @@ privacy page `https://pantry.purin.io/docs/privacy` and the terms page
   `WORKER_NAMES`, so it also refuses a local name such as `pantry-model-exit-local`. It
   refuses a `workers_dev` or `preview_urls` value other than `false`, also a missing
   key. It refuses a route other than the custom domains in `WORKER_DOMAINS` (the shop
-  has two: `shop.purin.io` and `menu.purin.io`). It does not check a D1 or KV id.
+  has two: `shop.purin.io` and `menu.purin.io`). It refuses every Worker while
+  `WORKER_DOMAINS` names hosts in two zones. It does not check a D1 or KV id.
 - **No new resources.** `run-worker.mjs` and `side-worker.mjs` deploy with
   `--experimental-provision=false`, so Wrangler cannot create a missing D1, KV or R2
   resource. `run-worker.mjs` also refuses resource creation options and target overrides.

@@ -58,7 +58,7 @@ type CommerceHttpApiOptions = Readonly<{
   media?: MediaStore;
   /** Shop names (Plan 40B phase 2); without it the shop name routes answer 503. */
   shopNames?: ShopNameRegistry;
-  /** Purin's own pages, such as shop.purin.io; none when absent. */
+  /** Purin's own pages, such as shop.kiji.sh; none when absent. */
   firstPartyOrigins?: readonly string[];
   entityPlane?: EntityPlaneService;
 }>;
