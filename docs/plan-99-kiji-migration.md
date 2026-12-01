@@ -49,9 +49,12 @@ production runs in on 1 December 2026. "The Kiji account" is the new one.
 - Each secret that the Worker profiles require has a local copy
   (`PANTRY_STACK_*` in the git-ignored production file). Secrets in Cloudflare
   are write-only, so this local copy is the only source.
-- Nine of these names appear twice in that file with different values (Stripe,
-  Airtable and Notion). The later value is the newer one. Step 4 checks each
-  of the nine against the provider before the first deployment.
+- Nine of these names appear twice in that file with different values
+  (Stripe, Airtable and Notion). For Stripe the second copy is the current
+  one: its account holds the two live webhook endpoints, and the first copy is
+  the old Seams account. A reader of the file must let the last value win, as
+  `parseEnv` of Node does. Airtable and Notion keep one client id each, which
+  equals the production profile; a connect in step 5 proves their secrets.
 - No local copy was compared with the value on a live Worker: that cannot be
   read.
 
@@ -112,7 +115,9 @@ The owner does these, because they need the owner's sign-in or payment:
    file `.env.local.kiji` of the Pantry clone. Do not paste them in chat, and
    do not run `wrangler login`: it can replace the sign-in of production.
 
-Then, from this branch:
+Then, from this branch, with `scripts/plan-99/kiji-account.mjs`. `check` only
+reads. `create` makes what is missing, refuses the source account, and never
+changes or deletes a resource. `write-ids` writes the ids of step 2:
 
 1. Make the two D1 databases with no location hint (Plan 93 measured that
    this gives Tokyo), the three buckets, the KV namespace, the four queues and
