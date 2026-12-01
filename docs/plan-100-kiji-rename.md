@@ -94,6 +94,29 @@ some days (Google verification, Meta review).
    the old Worker are deleted with the owner's yes.
 3. Delete this plan's script when no branch needs it, as with Plan 93.
 
+## Trial results (1 December 2026)
+
+- `scripts/rename/plan-100-day.sh` renames a clean worktree in about one
+  minute, formats only the files that were formatted before, regenerates the
+  lock file, the layers page and the clone list, and changes nothing in a
+  second run. The frozen install passes after it.
+- 4,003 files change, and 15 file names. No header, cookie, storage key, event
+  kind or database name changes. The launchd label becomes
+  `sh.kiji.pantry.*`, so each shop Mac enrolls again (it must anyway, because
+  the voice zone changes).
+- Every check passes on the final tree: lint, types, unit suites (298 files),
+  the commerce suite and the Portal, shop and docs builds. The E2E suite
+  passes: 263 files on the first trial tree, and the seven cobot files on the
+  final one. They need `MUJOCO_DIR` and a folder outside `.claude/worktrees`,
+  and the first run failed only for that reason. Three files are skipped, as
+  on dev. Between the two trees, only the legal page text differs in code.
+- The trial found three faults before they reached dev. A test of Plan 99
+  compared the words "kiji" and "purin". The legal page splits "Purin Pantry"
+  over two lines, which the company rule would have made "Kiji Kinetics
+  Pantry". A `mailto` link holds "Purin%20".
+- Left for the freeze: the names spec (ENG-03) and `AGENTS.md` by hand, the
+  company site (165 lines, its own script), N2, the mark and the providers.
+
 ## Out of scope
 
 - Product areas and agent names: Pantry, Kitchen, Café, Sous Chef.
