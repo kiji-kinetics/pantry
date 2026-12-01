@@ -1,6 +1,7 @@
 # Plan 99 — Move to kiji.sh, kiji-kinetics and the Kiji Cloudflare account
 
-Status: in progress (1 December 2026). Branch `plan-99-kiji-move`, not on dev.
+Status: in progress (1 December 2026). Steps 1 to 4 are done except the shop and
+the file copy. Branch `plan-99-kiji-move`, not on dev.
 
 ## Goal
 
@@ -181,6 +182,24 @@ the shop menu (`configure-patisserie-menu.ts`, `attach-patisserie-photos.ts`,
 
 Seven days later, with the owner's yes for the exact list. The `purin.io` zone
 and registration stay.
+
+## Results (1 December 2026)
+
+- **Step 3.** The owner bought Workers Paid (5 US dollars each month) and
+  enabled R2. The storage exists in the Kiji account. Both databases are
+  served from Tokyo; the first two were in Osaka and were made again while
+  empty. The schema check passes (53 and 375 objects). The two file buckets
+  of the old accounts hold the same kind of keys (`sha256/<hash>`), so one
+  bucket, `pantry-repo-binaries-apac`, takes both. The copy runs.
+- **D2, decided:** start fresh.
+- **Step 4.** Eight Workers are deployed beside the old stack, with the four
+  containers. `pantry`, `commerce.pantry`, `slack.pantry` and `docs.pantry`
+  on `kiji.sh` answer with valid certificates, as the old hosts do. The crons
+  wrote no row into the empty databases in the first minutes. The staging
+  company site is on its Pages address; `kiji.sh` itself is not deployed.
+- **Left in step 4:** `purin-shop` needs the merchant id, which needs the
+  first organisation, which needs the Google callback of step 5. The voice
+  DNS settings and the owner list of test organisations are not set.
 
 ## Rollback
 
