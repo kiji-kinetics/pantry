@@ -246,23 +246,20 @@ export function createController(engine: Engine) {
     /**
      * Watches the checkout while the buyer chooses: another tab, or a late
      * webhook, can pay or end it at any time. `mark` names what the buyer does
-     * now: a read that was asked before it says nothing about it.
+     * now: a read that was asked before it says nothing about it. `onGone`:
+     * the engine answers this buyer no more, so nothing can be paid here.
      */
     watch(
       everyMs: number,
       mark: () => unknown,
       onRead: (payment: Payment) => boolean,
+      onGone: () => void,
     ): Watch {
-      return repeat(
-        everyMs,
-        false,
-        () => undefined,
-        async () => {
-          const before = mark();
-          const payment = await engine.read();
-          return mark() === before && onRead(payment) ? () => undefined : null;
-        },
-      );
+      return repeat(everyMs, false, onGone, async () => {
+        const before = mark();
+        const payment = await engine.read();
+        return mark() === before && onRead(payment) ? () => undefined : null;
+      });
     },
   };
 }

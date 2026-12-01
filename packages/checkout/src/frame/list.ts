@@ -440,6 +440,10 @@ export function showList(
       void frame.boot();
       return true;
     },
+    // A payment that waits, or that is at the provider, can still be paid.
+    () => {
+      if (!waits && !busy) frame.fail("unavailable");
+    },
   );
   screen.onLeave(() => {
     watch.stop();

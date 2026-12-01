@@ -366,8 +366,6 @@ export {
 // storefront that draws the method list.
 export {
   COMMERCE_PAYER_FIELDS,
-  missingPayerField,
-  type CommerceKonbiniStoreV1,
   type CommercePaymentMethodV1,
 } from "@purin-labs/commerce-contracts";
 export {
@@ -435,7 +433,6 @@ export {
   type CommerceBuyerCheckoutPaymentProgressV1,
   type CommerceBuyerCheckoutRecoveryV1,
   type CommerceBuyerQuotedCheckoutLineV1,
-  type CommerceBuyerOrderRecoveryV1,
   type CommerceBuyerPaymentResultV1,
   type CommerceBuyerRefundStatusV1,
   type CommerceBuyerPaymentDisputeStatusV1,

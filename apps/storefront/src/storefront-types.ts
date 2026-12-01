@@ -5,7 +5,6 @@ import type {
   CommerceBuyerMenuEntryV1,
   CommerceBuyerMenuV1,
   CommerceBuyerOrderV1,
-  CommerceBuyerPaymentSessionV1,
   CommerceBuyerQuotedCheckoutV1,
   CommerceBuyerQuotedShippingCheckoutV1,
   CommerceBuyerSessionV4,
@@ -14,47 +13,7 @@ import type {
 } from "@purin-labs/commerce-client";
 import type { VariantBy } from "@purin-labs/type-utils";
 import type { PatisserieProductId } from "./patisserie.tsx";
-
-export type ProviderUiError = Readonly<{ message?: string }>;
-
-export type StripePaymentElement = Readonly<{
-  mount: (selector: string) => void;
-  unmount: () => void;
-}>;
-
-export type StripeElements = Readonly<{
-  create: (kind: "payment") => StripePaymentElement;
-  submit: () => Promise<Readonly<{ error?: ProviderUiError }>>;
-}>;
-
-export type StripeClient = Readonly<{
-  elements: (options: Readonly<{ clientSecret: string }>) => StripeElements;
-  confirmPayment: (
-    options: Readonly<{
-      elements: StripeElements;
-      clientSecret: string;
-      confirmParams: Readonly<{ return_url: string }>;
-      redirect: "if_required";
-    }>,
-  ) => Promise<Readonly<{ error?: ProviderUiError }>>;
-}>;
-
-export type SquareCard = Readonly<{
-  attach: (selector: string) => Promise<void>;
-  destroy: () => Promise<void>;
-  tokenize: (
-    details: Readonly<{
-      amount: string;
-      currencyCode: string;
-      intent: "CHARGE";
-    }>,
-  ) => Promise<
-    | Readonly<{ status: "OK"; token: string }>
-    | Readonly<{ status: string; errors?: readonly ProviderUiError[] }>
-  >;
-}>;
-
-export type SquarePayments = Readonly<{ card: () => Promise<SquareCard> }>;
+import type { SquareConfiguration } from "./square-card.tsx";
 
 export type ShippingListingImage = Readonly<{ imageUrl: string; imageAlt: string }>;
 
@@ -268,6 +227,15 @@ export type StoredCheckoutRecovery = Readonly<{
   basket: unknown;
 }>;
 
+export type QuotedCheckout =
+  CommerceBuyerQuotedCheckoutV1 | CommerceBuyerQuotedShippingCheckoutV1;
+
+/** How the payment step takes the payment. */
+export type PaymentCollection =
+  /** `squareCard`: the page offers the card, which Square takes. */
+  | Readonly<{ kind: "frame"; squareCard: boolean }>
+  | Readonly<{ kind: "square"; configuration: SquareConfiguration }>;
+
 export type BuyerContextRecovery =
   | Readonly<{ kind: "recovered"; context: BuyerContext }>
   | Readonly<{
@@ -284,14 +252,22 @@ export type BuyerContextRecovery =
       kind: "recovered_pickup_payment";
       context: BuyerContext;
       quote: CommerceBuyerQuotedCheckoutV1;
-      payment: VariantBy<CommerceBuyerPaymentSessionV1, "state", "ready">;
+      collection: PaymentCollection;
     }>
   | Readonly<{
       kind: "recovered_shipping_payment";
       context: BuyerContext;
       quote: CommerceBuyerQuotedShippingCheckoutV1;
-      payment: VariantBy<CommerceBuyerPaymentSessionV1, "state", "ready">;
+      collection: PaymentCollection;
     }>
+  /** Square's card fields were open, and no card was sent. */
+  | Readonly<{
+      kind: "recovered_square_card";
+      context: BuyerContext;
+      quote: QuotedCheckout;
+    }>
+  /** The order was placed while the page was closed. */
+  | Readonly<{ kind: "recovered_order"; checkoutId: string; token: string }>
   | Readonly<{
       kind: "recovered_declined";
       context: BuyerContext;
@@ -433,13 +409,13 @@ export type StorefrontState =
       kind: "payment_pickup";
       context: BuyerContext;
       quote: CommerceBuyerQuotedCheckoutV1;
-      payment: VariantBy<CommerceBuyerPaymentSessionV1, "state", "ready">;
+      collection: PaymentCollection;
     }>
   | Readonly<{
       kind: "payment_shipping";
       context: BuyerContext;
       quote: CommerceBuyerQuotedShippingCheckoutV1;
-      payment: VariantBy<CommerceBuyerPaymentSessionV1, "state", "ready">;
+      collection: PaymentCollection;
     }>
   | Readonly<{
       kind: "declined";

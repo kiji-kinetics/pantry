@@ -3,8 +3,7 @@ import { commercePickupCode } from "@purin-labs/commerce-client";
 import type { Variant } from "@purin-labs/type-utils";
 import type { StorefrontApp } from "./storefront.tsx";
 import { readOrderReceipt, readOrderStatusUrl } from "./checkout-recovery.ts";
-import type { BuyerContext, StorefrontState } from "./storefront-types.ts";
-import { PaymentMethodChoice } from "./payment-method-choice.tsx";
+import type { StorefrontState } from "./storefront-types.ts";
 import {
   cafeCheckoutCopy,
   cafeCheckoutReviewLines,
@@ -110,37 +109,6 @@ export const storefrontOrderViews = {
         onEdit={this.editBasket}
         onRefresh={this.refreshQuote}
         onPay={this.pay}
-        payment={this.renderPaymentMethods(
-          state.context,
-          state.quote.checkoutId,
-          cafeCheckoutCopy(copy, state.quote.quote.totals.total).pay,
-        )}
-      />
-    );
-  },
-
-  /** The methods that the checkout offers, read when the quote shows. */
-  renderPaymentMethods(
-    this: StorefrontApp,
-    context: BuyerContext,
-    checkoutId: string,
-    payLabel: string,
-  ): React.ReactNode {
-    const config = this.props.config;
-    return (
-      <PaymentMethodChoice
-        key={checkoutId}
-        load={async () => {
-          const read = await this.client.readCheckout(
-            config.merchantId,
-            config.storefrontId,
-            checkoutId,
-            context.session.token,
-          );
-          return read.ok ? read.value.paymentMethods : undefined;
-        }}
-        payLabel={payLabel}
-        onPay={this.pay}
       />
     );
   },
@@ -202,11 +170,6 @@ export const storefrontOrderViews = {
         onEdit={this.editBasket}
         onRefresh={this.refreshQuote}
         onPay={this.pay}
-        payment={this.renderPaymentMethods(
-          state.context,
-          state.quote.checkoutId,
-          shippingCheckoutCopy(quote.totals.total).pay,
-        )}
       />
     );
   },

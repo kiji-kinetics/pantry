@@ -1,0 +1,281 @@
+// Plan 98: buyers pay on Purin's own storefront, in Chromium and WebKit. The
+// payment step is the payment frame in the page. A shop whose cards Square
+// takes keeps Square's fields on the page, because the frame holds only Stripe
+// and KOMOJU.
+import { expect, it } from "vitest";
+
+import {
+  PURIN_PAGE,
+  notifyKomoju,
+  type CheckoutCafe,
+} from "../checkout-desk.ts";
+import { sales } from "../komoju-desk.ts";
+import { expectClean, inEachBrowser, picture } from "./journeys.ts";
+import { CARD } from "./provider-scripts.ts";
+import {
+  frameOf,
+  frameWindow,
+  openShop,
+  screen,
+  until,
+  type Shop,
+} from "./shop.ts";
+import type { Page } from "./playwright.ts";
+
+/** The storefront with the shop's clock, so its quotes are not old. */
+async function openStorefront(shop: Shop): Promise<void> {
+  const offset = Date.parse(shop.cafe.now()) - Date.now();
+  await shop.context.addInitScript(`{
+    const Real = Date;
+    window.Date = class extends Real {
+      constructor(...given) { given.length === 0 ? super(Real.now() + ${offset}) : super(...given); }
+      static now() { return Real.now() + ${offset}; }
+    };
+  }`);
+  await shop.page.goto(`${PURIN_PAGE}/store/cafe`);
+}
+
+/** A buyer with a financier in the cart, at the quote. */
+async function checkOut(page: Page, email: string): Promise<void> {
+  await page.getByRole("button", { name: "Add one Taro financier" }).click();
+  await page.locator("#cafeEmail").fill(email);
+  await page.getByRole("button", { name: "Checkout" }).click();
+  await payButton(page).waitFor();
+}
+
+function payButton(page: Page) {
+  return page.getByRole("button", { name: /^Pay securely/u });
+}
+
+function heading(page: Page, name: string | RegExp): Promise<void> {
+  return page.getByRole("heading", { name }).waitFor({ timeout: 20_000 });
+}
+
+const ORDER = "The café is making your order";
+
+async function orderCount(cafe: CheckoutCafe): Promise<number> {
+  return (await sales(cafe)).orders.length;
+}
+
+inEachBrowser("Purin's storefront", (browser, engine) => {
+  it("takes the payment in the frame and opens the order", async () => {
+    const shop = await openShop(browser());
+    const { cafe, page } = shop;
+    try {
+      await openStorefront(shop);
+      await checkOut(page, "aya@example.test");
+      await payButton(page).click();
+      await heading(page, "Payment");
+      const frame = frameOf(page);
+      await frame.getByLabel("Card", { exact: true }).check();
+      const card = frame.getByLabel("Card number");
+      await card.waitFor();
+      await picture(page, engine, "storefront-payment");
+      // The frame has the colour of the shop's own buttons.
+      const own = await frameWindow(page);
+      const colours = [
+        await page.evaluate(() => {
+          const button = document.createElement("button");
+          button.className = "primary-button";
+          document.querySelector(".storefront")?.appendChild(button);
+          const { backgroundColor } = getComputedStyle(button);
+          button.remove();
+          const pen = document.createElement("canvas").getContext("2d");
+          if (pen === null) throw new Error("No canvas");
+          pen.fillStyle = backgroundColor;
+          pen.fillRect(0, 0, 1, 1);
+          return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3).join();
+        }),
+        await own.evaluate(() => {
+          const button = document.querySelector("button.pay");
+          if (button === null) throw new Error("No button");
+          const { backgroundColor } = getComputedStyle(button);
+          return (backgroundColor.match(/\d+/gu) ?? []).slice(0, 3).join();
+        }),
+      ];
+      expect(colours[1]).toBe(colours[0]);
+
+      // She edits her order first: the open card ends at Stripe.
+      await page.getByRole("button", { name: "Edit order" }).click();
+      await page
+        .getByRole("button", { name: "Add one Taro financier" })
+        .first()
+        .click();
+      expect(cafe.stripe.intentObject("pi_fake_1").status).toBe("canceled");
+      await page.getByRole("button", { name: "Checkout" }).click();
+      await payButton(page).click();
+      await frame.getByLabel("Card", { exact: true }).check();
+      await card.fill(CARD.declined);
+      await frame.getByRole("button", { name: /^Pay/u }).click();
+      await frame.getByText("Your card was declined.").waitFor();
+      await card.fill(CARD.good);
+      await frame.getByRole("button", { name: /^Pay/u }).click();
+      await heading(page, ORDER);
+      expect(page.url()).toContain("#order=checkout_");
+      expect(await page.locator("iframe").count()).toBe(0);
+      expect(await orderCount(cafe)).toBe(1);
+      const intent = cafe.stripe.intentObject("pi_fake_2");
+      expect(intent.amount).toBe(
+        (await sales(cafe)).payments[0]?.amount.amountMinor,
+      );
+      // The link of the order opens it again.
+      await page.reload();
+      await heading(page, ORDER);
+      expectClean(shop);
+    } finally {
+      await shop.close();
+    }
+  });
+
+  it("comes back to the payment, or to the order, after a reload", async () => {
+    const shop = await openShop(browser(), { width: 390 });
+    const { cafe, page } = shop;
+    try {
+      await openStorefront(shop);
+      await checkOut(page, "sora@example.test");
+      await payButton(page).click();
+      const frame = frameOf(page);
+      await frame.getByLabel("PayPay").check();
+      await frame.getByRole("button", { name: /^Pay/u }).click();
+      const open = frame.getByRole("link", { name: "Open PayPay" });
+      await open.waitFor();
+      // While a payment waits, the order stays as it is.
+      expect(
+        await page.getByRole("button", { name: "Edit order" }).count(),
+      ).toBe(0);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+      await picture(page, engine, "storefront-app-390");
+      await page.reload();
+      await open.waitFor();
+      expect(cafe.komoju.posts("/payments")).toBe(1);
+
+      // She pays in the app while the page is closed, and the notification of
+      // KOMOJU places the order. The page opens it.
+      await page.goto("https://komoju.test/app");
+      cafe.komoju.capture("pay_fake_1");
+      expect(await notifyKomoju(cafe, "pay_fake_1")).toBe(200);
+      await page.goto(`${PURIN_PAGE}/store/cafe`);
+      await heading(page, ORDER);
+      expect(await orderCount(cafe)).toBe(1);
+
+      // In Japanese, with a card that the bank checks and a late notification.
+      shop.settings.notify = false;
+      await page.goto("about:blank");
+      await page.goto(`${PURIN_PAGE}/store/cafe`);
+      await checkOut(page, "hana@example.test");
+      await payButton(page).click();
+      await heading(page, "Payment");
+      await page.locator("select").selectOption("ja");
+      await heading(page, "お支払い");
+      await frame.getByLabel("クレジットカード").check();
+      await frame.getByLabel("Card number").fill(CARD.challenge);
+      await frame.getByRole("button", { name: /を支払う$/u }).click();
+      await frame.getByRole("button", { name: "Complete" }).click();
+      await heading(page, /ご注文|お作りして/u);
+      expect(await orderCount(cafe)).toBe(2);
+      expectClean(shop);
+    } finally {
+      await shop.close();
+    }
+  });
+
+  it("keeps Square's card on the page, beside the other methods", async () => {
+    const shop = await openShop(browser(), { card: "square" });
+    const { cafe, page } = shop;
+    try {
+      await openStorefront(shop);
+      await checkOut(page, "emi@example.test");
+      await payButton(page).click();
+      const frame = frameOf(page);
+      // The frame offers what it can take, and loads nothing of Square.
+      await frame.getByLabel("PayPay").waitFor();
+      expect(await frame.getByLabel("Card", { exact: true }).count()).toBe(0);
+      await picture(page, engine, "storefront-square");
+      await frame.getByLabel("PayPay").check();
+      await frame.getByRole("button", { name: /^Pay/u }).click();
+      await frame.getByRole("link", { name: "Open PayPay" }).waitFor();
+      const byCard = page.getByRole("button", { name: "Pay by card" });
+      expect(await byCard.count()).toBe(0);
+      // The app refuses, so the card is there again.
+      cafe.komoju.fail("pay_fake_1");
+      await frame
+        .getByText("The payment did not complete.")
+        .waitFor({ timeout: 20_000 });
+      await byCard.click();
+      const card = page.getByLabel("Card number");
+      await card.fill("4242");
+      const button = page.getByRole("button", { name: /^Pay ¥/u });
+      await button.click();
+      await page.getByText("The card number is not complete.").waitFor();
+      // After a reload, Square's fields are there, and nothing was charged.
+      await page.reload();
+      await card.fill(CARD.declined);
+      await button.click();
+      await heading(page, "The payment was declined");
+      expect(cafe.square.payments.size).toBe(0);
+      await page.getByRole("button", { name: "Start a new order" }).click();
+      await page.getByRole("button", { name: "Checkout" }).click();
+      await payButton(page).click();
+      await byCard.click();
+      await card.fill(CARD.good);
+      await button.click();
+      await heading(page, ORDER);
+      expect(cafe.square.payments.size).toBe(1);
+      expect(await orderCount(cafe)).toBe(1);
+      // Only Square's script ran on the page, and only for its card.
+      expect(
+        shop.scripts.map(({ address, by }) => [
+          new URL(address).host,
+          new URL(by).origin,
+        ]),
+      ).toEqual([
+        ["web.squarecdn.com", PURIN_PAGE],
+        ["web.squarecdn.com", PURIN_PAGE],
+      ]);
+      expect(shop.strays).toEqual([]);
+      expect(shop.violations).toEqual([]);
+    } finally {
+      await shop.close();
+    }
+  });
+
+  it("goes back to the quote when the frame does not open", async () => {
+    const shop = await openShop(browser());
+    const { cafe, page } = shop;
+    try {
+      await openStorefront(shop);
+      await checkOut(page, "ume@example.test");
+      shop.settings.offline = true;
+      await payButton(page).click();
+      await heading(page, "Payment");
+      await page
+        .getByText("The payment page did not open. Try again.")
+        .waitFor({ timeout: 25_000 });
+      shop.settings.offline = false;
+      await payButton(page).click();
+      const frame = frameOf(page);
+      await frame.getByLabel("Card", { exact: true }).waitFor();
+      // The quote ends while the buyer looks at the list. The basket stays.
+      cafe.advance(20 * 60_000);
+      await screen(frame, "This order expired").catch(() => undefined);
+      await until(
+        "the quote can be made again",
+        async () =>
+          (await page
+            .getByRole("button", { name: /^(?:Refresh quote|Checkout)$/u })
+            .count()) === 1,
+        20_000,
+      );
+      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
+      expect(shop.strays).toEqual([]);
+    } finally {
+      await shop.close();
+    }
+  });
+});

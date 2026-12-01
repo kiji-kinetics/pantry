@@ -23,7 +23,13 @@ import type {
   Route,
   Scope,
 } from "./playwright.ts";
-import { CARD, FAKE_KOMOJU, FAKE_STRIPE } from "./provider-scripts.ts";
+import { STOREFRONT_DIST } from "./build.ts";
+import {
+  CARD,
+  FAKE_KOMOJU,
+  FAKE_SQUARE,
+  FAKE_STRIPE,
+} from "./provider-scripts.ts";
 
 const dist = fileURLToPath(
   new URL("../../../../packages/checkout/dist/", import.meta.url),
@@ -68,7 +74,7 @@ export type Shop = Readonly<{
 export async function openShop(
   browser: Browser,
   options: Readonly<{
-    card?: "stripe" | "komoju";
+    card?: "stripe" | "komoju" | "square";
     sites?: readonly string[];
     width?: number;
     contextOptions?: object;
@@ -121,9 +127,14 @@ export async function openShop(
     const request = route.request();
     const url = new URL(request.url());
     switch (url.origin) {
-      case SITE:
       case PURIN_PAGE:
+      case SITE:
       case STRANGER: {
+        if (
+          url.origin === PURIN_PAGE &&
+          /^\/(?:v1|store|assets|products)\//u.test(url.pathname)
+        )
+          return storefrontAnswer(route, url);
         if (/^\/[\w.-]+\.js$/u.test(url.pathname))
           return answer(
             route,
@@ -148,6 +159,9 @@ export async function openShop(
         return stripeAnswer(route, url);
       case "https://komoju.com":
         return komojuAnswer(route);
+      case "https://web.squarecdn.com":
+        shop.scripts.push({ address: url.href, by: request.frame().url() });
+        return answer(route, FAKE_SQUARE, "text/javascript");
       case "https://komoju.test":
         // The wallet's own page.
         return answer(
@@ -161,9 +175,27 @@ export async function openShop(
     }
   });
 
+  /** Purin's storefront, whose Worker sends `/v1` to the engine. */
+  function storefrontAnswer(route: Route, url: URL) {
+    if (url.pathname.startsWith("/v1/")) return engineAnswer(route, url);
+    const asset = url.pathname.startsWith("/assets/");
+    const file = `${STOREFRONT_DIST}${asset ? url.pathname.slice(1) : "index.html"}`;
+    if (url.pathname.startsWith("/products/")) return route.abort();
+    return answer(
+      route,
+      readFileSync(file, "utf8"),
+      file.endsWith(".js")
+        ? "text/javascript"
+        : file.endsWith(".css")
+          ? "text/css"
+          : "text/html",
+    );
+  }
+
   async function engineAnswer(route: Route, url: URL) {
     const request = route.request();
-    if (shop.settings.offline) return route.abort();
+    if (shop.settings.offline && url.origin === CHECKOUT_ORIGIN)
+      return route.abort();
     const body = request.postData();
     const response = await cafe.worker(
       new Request(url, {

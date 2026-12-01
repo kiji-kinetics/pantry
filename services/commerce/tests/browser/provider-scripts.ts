@@ -117,3 +117,21 @@ class FakeKomojuFields extends HTMLElement {
 }
 customElements.define("komoju-fields", FakeKomojuFields);
 `;
+
+export const FAKE_SQUARE = `
+window.Square = {
+  payments: () => ({
+    card: async () => {
+      const input = document.createElement("input");
+      input.setAttribute("aria-label", "Card number");
+      return {
+        attach: async (selector) => { document.querySelector(selector).append(input); },
+        destroy: async () => { input.remove(); },
+        tokenize: async () => input.value.length < 16
+          ? { status: "INVALID", errors: [{ message: "The card number is not complete." }] }
+          : { status: "OK", token: "cnon:card-nonce-" + (input.value === "${CARD.declined}" ? "declined" : "ok") },
+      };
+    },
+  }),
+};
+`;

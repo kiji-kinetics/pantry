@@ -673,25 +673,30 @@ export async function startBackend(
           api: new KomojuApi({ fetch: options.komoju.fetch }),
           now,
         });
-  const providerGateway =
-    squareAccounts !== undefined
-      ? new SquarePaymentGateway({
-          accounts: squareAccounts,
+  // The Worker's chain: each gateway claims only its own bindings, and the
+  // journeys with no provider take the test gateway.
+  const stripeGateway =
+    options.stripe !== undefined && stripeAccounts !== undefined
+      ? new StripePaymentGateway({
+          accounts: stripeAccounts,
           database,
+          publishableKey: options.stripe.publishableKey,
           fallback: new UnavailablePaymentGateway(),
           now,
         })
-      : options.stripe !== undefined && stripeAccounts !== undefined
-        ? new StripePaymentGateway({
-            accounts: stripeAccounts,
-            database,
-            publishableKey: options.stripe.publishableKey,
-            fallback: new UnavailablePaymentGateway(),
-            now,
-          })
-        : komojuAccounts !== undefined && options.komoju?.testCard !== true
-          ? new UnavailablePaymentGateway()
-          : new DeterministicPaymentGateway(now, options.paymentBinding);
+      : squareAccounts !== undefined ||
+          (komojuAccounts !== undefined && options.komoju?.testCard !== true)
+        ? new UnavailablePaymentGateway()
+        : new DeterministicPaymentGateway(now, options.paymentBinding);
+  const providerGateway =
+    squareAccounts === undefined
+      ? stripeGateway
+      : new SquarePaymentGateway({
+          accounts: squareAccounts,
+          database,
+          fallback: stripeGateway,
+          now,
+        });
   const authority = new CommerceAuthority({
     database,
     signer: new JourneySigner(),

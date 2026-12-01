@@ -224,6 +224,9 @@ importers:
 
   apps/storefront:
     dependencies:
+      '@purin-labs/checkout':
+        specifier: workspace:*
+        version: link:../../packages/checkout
       '@purin-labs/commerce-client':
         specifier: workspace:*
         version: link:../../packages/commerce-client

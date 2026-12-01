@@ -13,6 +13,7 @@ import { createHmac } from "node:crypto";
 
 import worker, { stripeWebhook, type Env } from "../src/worker.ts";
 import { FakeKomoju } from "./fake-komoju.ts";
+import { FakeSquare, SQUARE_LOCATION, SQUARE_OAUTH } from "./fake-square.ts";
 import { FakeStripe } from "./fake-stripe.ts";
 import {
   BASE_URL,
@@ -45,12 +46,19 @@ export const PURIN_PAGE = "https://shop.purin.test";
 /** A page that no storefront lists. */
 export const STRANGER = "https://stranger.test";
 
+const SQUARE_BINDING = "payment_binding_square";
+const CARD_BINDINGS = {
+  stripe: BINDING,
+  komoju: KOMOJU_BINDING,
+  square: SQUARE_BINDING,
+} as const;
 const STRIPE_ACCOUNT = "acct_cafeCheckout";
 const STRIPE_WEBHOOK_SECRET = "whsec_checkout_journey";
 
 type CheckoutCafe = KomojuCafe &
   Readonly<{
     stripe: FakeStripe;
+    square: FakeSquare;
     /** Any request, as the Worker answers it on its two hosts. */
     worker: (request: Request) => Promise<Response>;
   }>;
@@ -63,7 +71,7 @@ export type { CheckoutCafe };
  */
 export async function startCheckoutCafe(
   options: Readonly<{
-    card?: "stripe" | "komoju";
+    card?: "stripe" | "komoju" | "square";
     methods?: readonly Exclude<CommercePaymentMethodV1, "card">[];
     sites?: readonly string[];
     script?: string;
@@ -74,6 +82,7 @@ export async function startCheckoutCafe(
   const stripe = new FakeStripe();
   stripe.connect(STRIPE_ACCOUNT);
   const komoju = new FakeKomoju(now);
+  const square = new FakeSquare(() => clock);
   const card = options.card ?? "stripe";
   const methods = options.methods ?? ["konbini", "bank_transfer", "paypay"];
   const backend = await startBackend({
@@ -84,6 +93,7 @@ export async function startCheckoutCafe(
       fetch: stripe.fetch,
     },
     komoju: { fetch: komoju.fetch },
+    square: { fetch: square.fetch, oauth: SQUARE_OAUTH },
     firstPartyOrigins: [PURIN_PAGE],
   });
   await new StaffDesk(backend.admin, "checkout").createTea();
@@ -107,6 +117,7 @@ export async function startCheckoutCafe(
     backend,
     komoju,
     stripe,
+    square,
     komojuBinding: KOMOJU_BINDING,
     advance: (ms) => {
       clock += ms;
@@ -130,11 +141,26 @@ export async function startCheckoutCafe(
       offlinePaymentDays: 3,
     }),
   );
+  if (card === "square") {
+    await expectOk(
+      admin(backend, "PUT", "square/connection", {
+        environment: "production",
+        grant: {
+          kind: "authorization_code",
+          code: "code-of-the-cafe",
+          redirectUri: "https://pantry.example/callback",
+        },
+      }),
+    );
+    await expectOk(
+      admin(backend, "PUT", "payment-accounts/square", {
+        paymentProviderBindingId: SQUARE_BINDING,
+        locationId: SQUARE_LOCATION,
+      }),
+    );
+  }
   const routed = await routeMethods(cafe, "checkout", [
-    {
-      method: "card",
-      paymentProviderBindingId: card === "stripe" ? BINDING : KOMOJU_BINDING,
-    },
+    { method: "card", paymentProviderBindingId: CARD_BINDINGS[card] },
     ...methods.map((method) => ({
       method,
       paymentProviderBindingId: KOMOJU_BINDING,

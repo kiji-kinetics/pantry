@@ -347,6 +347,12 @@ export function runHeadless(
         end(read);
         return true;
       },
+      () => {
+        if (ended || waits || busy) return;
+        ended = true;
+        clear();
+        report({ kind: "failed", reason: "unavailable" });
+      },
     );
   }
 
