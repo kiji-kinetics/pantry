@@ -101,6 +101,12 @@ export const CAFE_INTERFACE_COPY: Readonly<Record<CafeLanguage, CafeInterfaceCop
     footerPickup:
       "Stock and pickup timing are confirmed before you place the order.",
     footerTrust: "Allergens listed by item · Prices in JPY",
+    footerPrices: "Ask the staff about allergens · Prices in JPY",
+    viewOrder: "View order",
+    emailLabel: "Email",
+    phoneLabel: "Phone",
+    phoneOptionalLabel: "Phone (optional)",
+    phoneHint: "Include + and the country code.",
   },
   ja: {
     htmlLanguage: "ja",
@@ -187,6 +193,12 @@ export const CAFE_INTERFACE_COPY: Readonly<Record<CafeLanguage, CafeInterfaceCop
     todayAt: "本日{time}",
     footerPickup: "在庫と受け取り時間は、注文確定前にご案内します。",
     footerTrust: "アレルギー情報は商品ごとに表示 · 価格は日本円",
+    footerPrices: "アレルギーはスタッフにお尋ねください · 価格は日本円",
+    viewOrder: "注文を見る",
+    emailLabel: "メールアドレス",
+    phoneLabel: "電話番号",
+    phoneOptionalLabel: "電話番号（任意）",
+    phoneHint: "「+」と国番号から入力してください。",
   },
 };
 

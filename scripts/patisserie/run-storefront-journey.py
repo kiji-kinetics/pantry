@@ -188,6 +188,9 @@ def run_journey(cli: Path, run_id: str, commerce: str) -> None:
         journey = (ROOT / "scripts/patisserie/storefront-journey.js").read_text()
         journey = journey.strip().removesuffix(";")
         journey = journey.replace("JOURNEY_SITE", json.dumps(site_url))
+        journey = journey.replace(
+            "JOURNEY_ORDER_PAGE", json.dumps(f"{site_url}shops/{MERCHANT}")
+        )
         journey = journey.replace("JOURNEY_ARTIFACTS", json.dumps(str(ARTIFACTS)))
         output = run_cli(cli, session, ["run-code", journey], "journey")
         evidence = {

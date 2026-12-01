@@ -1075,7 +1075,7 @@ export function cafeProductPreparation(
 export function cafeMenuItemCount(copy: CafeInterfaceCopy, count: number): string {
   return copy.htmlLanguage === "ja"
     ? `${count}商品`
-    : `${count} menu ${count === 1 ? "item" : "items"}`;
+    : `${count} ${count === 1 ? "item" : "items"}`;
 }
 
 export function cafeCategoryItemCount(

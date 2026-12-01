@@ -329,7 +329,11 @@ the order page read the new price live, with no new release.
 
 The shop Worker `kiji-shop` (`apps/storefront`) serves the demo shop at `shop.kiji.sh`
 and the page `/shops/<merchantId>`. It shows the shop's published menu in its own
-sections, with each listing's title, description and first image. On the order page
+sections, with each listing's title, description and first image. The page has the look
+of the shop site: a bar of the sections marks the section that the buyer reads, and the
+order opens as a drawer, from a bar at the bottom of a phone and from the section bar on
+a wide screen. A section with one item fills the width. A listing holds no allergens, so
+the footer tells the buyer to ask the staff. On the order page
 host `MENU_HOST` (`menu.kiji.sh`, a custom domain of the shop Worker), the page of a
 shop is `/<shop name>/`. The Worker answers 404 for an unknown name, and it moves an
 earlier name, a name in capitals or another path under the name to `/<current name>/`

@@ -8,6 +8,7 @@ import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
   CatalogSkeleton,
   CheckoutSkeleton,
+  OrderMenuSkeleton,
   PatisserieMenuSkeleton,
 } from "./skeletons.tsx";
 import type {
@@ -177,7 +178,7 @@ export class StorefrontApp extends React.Component<
   cafeLanguage = readCafeLanguage();
   kioskMode = false;
   cafeContactSubmitted = false;
-  /** The pâtisserie site's cart drawer. */
+  /** The cart drawer of a shop's own pages. */
   cartOpen = false;
   shippingFormSubmitted = false;
   private hasPresentedPage = false;
@@ -967,10 +968,16 @@ export class StorefrontApp extends React.Component<
     const patisserie =
       this.props.config.kind === "cafe" &&
       this.props.config.presentation === "patisserie";
-    // An order page shows only the shop's own name: no demo tagline or mark.
+    // An order page shows only the shop's own name: no demo tagline.
     const orderPage =
       this.props.config.kind === "cafe" &&
       this.props.config.presentation === "menu";
+    // The shop's own pages have the shop's look; the menu's section bar holds
+    // the links of the header.
+    const shopPage = patisserie || orderPage;
+    const orderMenu =
+      orderPage &&
+      (this.state.kind === "catalog" || this.state.kind === "booting");
     // The cart drawer belongs to the menu; a checkout or an order closes it.
     if (this.state.kind !== "catalog") this.cartOpen = false;
     // An order page (`menu.<domain>/<shop name>/` or `/shops/<merchantId>`)
@@ -984,7 +991,7 @@ export class StorefrontApp extends React.Component<
           : "/store/shipping";
     return (
       <div
-        className={`storefront storefront-${this.props.config.kind}${patisserie ? " storefront-patisserie" : ""}`}
+        className={`storefront storefront-${this.props.config.kind}${shopPage ? " storefront-shop" : ""}${orderMenu ? " storefront-order-menu" : ""}`}
       >
         <a className="skip-link" href="#main">
           {this.props.config.kind === "cafe"
@@ -992,23 +999,26 @@ export class StorefrontApp extends React.Component<
             : "Skip to shopping"}
         </a>
         <header className="site-header">
-          <a className="wordmark" href={homeHref}>
-            {patisserie ? null : (
-              <span aria-hidden="true" className="wordmark-mark">
-                {orderPage ? merchantDisplayName.slice(0, 1) : "N"}
-              </span>
-            )}
-            <span className="wordmark-copy">
-              <strong>{merchantDisplayName}</strong>
-              {orderPage ? null : (
-                <small>
-                  {this.props.config.kind === "cafe"
-                    ? cafeCopy.headerDetail
-                    : "Baked in Tokyo · Delivered abroad"}
-                </small>
+          {/* On an order page's menu the masthead holds the shop's name. */}
+          {orderMenu ? null : (
+            <a className="wordmark" href={homeHref}>
+              {shopPage ? null : (
+                <span aria-hidden="true" className="wordmark-mark">
+                  N
+                </span>
               )}
-            </span>
-          </a>
+              <span className="wordmark-copy">
+                <strong>{merchantDisplayName}</strong>
+                {orderPage ? null : (
+                  <small>
+                    {this.props.config.kind === "cafe"
+                      ? cafeCopy.headerDetail
+                      : "Baked in Tokyo · Delivered abroad"}
+                  </small>
+                )}
+              </span>
+            </a>
+          )}
           <div className="site-actions">
             {this.props.config.kind === "cafe" ? (
               <label className="language-select">
@@ -1023,8 +1033,8 @@ export class StorefrontApp extends React.Component<
                 </select>
               </label>
             ) : null}
-            {/* On the pâtisserie menu the section bar holds these links. */}
-            {patisserie && this.state.kind === "catalog" ? null : (
+            {orderMenu ||
+            (patisserie && this.state.kind === "catalog") ? null : (
               <nav aria-label="Store" className="store-nav">
                 <a
                   aria-current={showingOrderStatus ? undefined : "page"}
@@ -1067,7 +1077,9 @@ export class StorefrontApp extends React.Component<
           <div className="site-footer-meta">
             <p>
               {this.props.config.kind === "cafe"
-                ? cafeCopy.footerTrust
+                ? orderPage
+                  ? cafeCopy.footerPrices
+                  : cafeCopy.footerTrust
                 : "Shipping, duty, and tax shown before payment · Prices in JPY"}
             </p>
             <a href="#main">
@@ -1097,12 +1109,21 @@ export class StorefrontApp extends React.Component<
           this.cafeLanguage === "ja"
             ? "本日のメニューを読み込んでいます"
             : "Loading today’s menu";
-        return this.props.config.kind === "cafe" &&
-          this.props.config.presentation === "patisserie" ? (
-          <PatisserieMenuSkeleton label={label} />
-        ) : (
-          <CatalogSkeleton label={label} />
-        );
+        if (this.props.config.kind !== "cafe")
+          return <CatalogSkeleton label={label} />;
+        switch (this.props.config.presentation) {
+          case "patisserie":
+            return <PatisserieMenuSkeleton label={label} />;
+          case "menu":
+            return <OrderMenuSkeleton label={label} />;
+          case "nuki":
+            return <CatalogSkeleton label={label} />;
+          default:
+            return assertNever(
+              this.props.config.presentation,
+              "Unhandled presentation",
+            );
+        }
       }
       case "failed": {
         const copy = failureViewCopy(
@@ -1226,6 +1247,12 @@ export class StorefrontApp extends React.Component<
     ...args: Parameters<typeof storefrontCatalogViews.renderPublishedMenu>
   ) {
     return storefrontCatalogViews.renderPublishedMenu.apply(this, args);
+  }
+
+  renderCafeModifiers(
+    ...args: Parameters<typeof storefrontCatalogViews.renderCafeModifiers>
+  ) {
+    return storefrontCatalogViews.renderCafeModifiers.apply(this, args);
   }
 
   renderCafeProducts(

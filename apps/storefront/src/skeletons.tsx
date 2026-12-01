@@ -121,6 +121,57 @@ export function PatisserieMenuSkeleton(
   );
 }
 
+/** A shop's order page before its menu loads: the name, the bar, one section. */
+export function OrderMenuSkeleton(
+  props: Readonly<{ label: string }>,
+): React.ReactNode {
+  return (
+    <div className="cafe-app-shell patisserie-shell">
+      <section
+        className="cafe-menu order-menu skeleton"
+        aria-busy="true"
+        aria-label={props.label}
+      >
+        <div aria-hidden="true">
+          <header className="patisserie-masthead order-menu-masthead">
+            <Bone width="min(16rem, 60%)" height="2.1rem" />
+            <Bone width="9rem" height="0.9rem" />
+          </header>
+          <div className="patisserie-sections">
+            <div className="patisserie-sections-links">
+              {repeat(3, (index) => (
+                <span key={index} className="skeleton-tab">
+                  <Bone width="4.5rem" height="0.6rem" />
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="order-menu-section">
+            <div className="order-menu-heading">
+              <Bone width="11rem" height="1.9rem" />
+            </div>
+            <div className="order-menu-grid order-menu-grid-photos">
+              {repeat(8, (index) => (
+                <div key={index} className="order-menu-item">
+                  <Bone className="order-menu-photo" />
+                  <div className="order-menu-copy">
+                    <Bone width="70%" height="1.3rem" />
+                    <Bone width="100%" height="0.8rem" />
+                    <Bone width="60%" height="0.8rem" />
+                  </div>
+                  <span className="order-menu-price">
+                    <Bone width="3.5rem" height="1rem" />
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /** Any other storefront menu before it loads: a heading and product cards. */
 export function CatalogSkeleton(
   props: Readonly<{ label: string }>,

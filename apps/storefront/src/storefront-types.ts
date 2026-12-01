@@ -142,6 +142,13 @@ export type CafeInterfaceCopy = Readonly<{
   todayAt: string;
   footerPickup: string;
   footerTrust: string;
+  /** The order page's footer: a listing holds no allergens. */
+  footerPrices: string;
+  viewOrder: string;
+  emailLabel: string;
+  phoneLabel: string;
+  phoneOptionalLabel: string;
+  phoneHint: string;
 }>;
 
 export type CafeProductConfiguration = Readonly<{
