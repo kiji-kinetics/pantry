@@ -103,8 +103,8 @@ slate-coral applies.
 
 | Theme         | File                                                             | Status                          |
 | ------------- | ---------------------------------------------------------------- | ------------------------------- |
-| `slate-coral` | [`slate-coral.css`](../packages/frontend-themes/slate-coral.css) | Default                         |
-| `paper`       | [`paper.css`](../packages/frontend-themes/paper.css)             | Alternate                       |
+| `paper`       | [`paper.css`](../packages/frontend-themes/paper.css)             | Default for accounts            |
+| `slate-coral` | [`slate-coral.css`](../packages/frontend-themes/slate-coral.css) | Alternate; no-attribute pages   |
 | `sageberry`   | [`sageberry.css`](../packages/frontend-themes/sageberry.css)     | Alternate; the previous default |
 
 To add a theme, copy an existing file and scope its two blocks to

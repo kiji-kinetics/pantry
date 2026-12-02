@@ -50,15 +50,15 @@
         }
         document.documentElement.dataset.portalMode = mode;
         document.documentElement.dataset.portalTheme = theme;
-        // Keep in step with PORTAL_PALETTES and parseAppearance in
-        // @kiji-kinetics/control-api: "porcelain" was Espresso's first name.
+        // Keep in step with PORTAL_PALETTES, DEFAULT_APPEARANCE and
+        // parseAppearance in @kiji-kinetics/control-api: "porcelain" was
+        // Espresso's first name, and Paper is the default. A page with no
+        // theme attribute shows Slate, so the default is set here too.
         if (palette === "porcelain") palette = "espresso";
-        if (
-          palette === "slate-coral" ||
-          palette === "espresso" ||
-          palette === "paper"
-        )
-          document.documentElement.dataset.pantryTheme = palette;
+        document.documentElement.dataset.pantryTheme =
+          palette === "slate-coral" || palette === "espresso"
+            ? palette
+            : "paper";
         // A theme with a texture has three variants of it; take one at random.
         document.documentElement.dataset.pantryTexture = String(
           1 + Math.floor(Math.random() * 3),

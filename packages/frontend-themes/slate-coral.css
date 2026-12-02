@@ -1,4 +1,5 @@
-/* Slate & coral: the default Pantry theme. Slate carries surfaces, text,
+/* Slate & coral: the theme of a page with no data-pantry-theme, such as the
+   shop. It was the Portal default before Paper. Slate carries surfaces, text,
    actions, and selection; coral marks links, focus, and small accents. */
 :root:not([data-pantry-theme]),
 :root[data-pantry-theme="slate-coral"] {

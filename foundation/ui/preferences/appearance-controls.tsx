@@ -22,9 +22,9 @@ const MODES: readonly ModeChoice[] = [
 ];
 type PaletteChoice = Readonly<{ value: PortalPalette; label: string }>;
 const PALETTES: readonly PaletteChoice[] = [
+  { value: "paper", label: "Paper" },
   { value: "slate-coral", label: "Slate" },
   { value: "espresso", label: "Espresso" },
-  { value: "paper", label: "Paper" },
 ];
 /**
  * The appearance button and its menu. `side` says where the menu opens: under

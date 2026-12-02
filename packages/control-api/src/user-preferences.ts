@@ -8,7 +8,7 @@ import { isUserId, type UserId } from "./ids.ts";
 
 export type PreferenceArea = "appearance" | "chat" | "kitchen";
 /** Each palette is a data-pantry-theme value in packages/frontend-themes. */
-const PORTAL_PALETTES = ["slate-coral", "espresso", "paper"] as const;
+const PORTAL_PALETTES = ["paper", "slate-coral", "espresso"] as const;
 export type PortalPalette = (typeof PORTAL_PALETTES)[number];
 export type AppearancePreferences = Readonly<{
   mode: "system" | "light" | "dark";
@@ -70,9 +70,11 @@ export type PreferenceSaveResult =
   | Readonly<{ kind: "saved"; document: UserPreferenceDocument }>
   | Readonly<{ kind: "conflict"; document: UserPreferenceDocument }>;
 
+/** Paper is the default theme. The startup script of the Portal
+ * (apps/portal/index.html) paints it before the account preferences load. */
 export const DEFAULT_APPEARANCE: AppearancePreferences = {
   mode: "system",
-  palette: "slate-coral",
+  palette: "paper",
 };
 export const DEFAULT_CHAT_PREFERENCES: PreferenceValues["chat"] = {
   dockedPanelWidthPx: 600,
@@ -107,8 +109,8 @@ function parseAppearance(raw: unknown): AppearancePreferences | null {
   )
     return null;
   // "sage" was the only palette before themes could be chosen; stored
-  // preferences and older clients still send it, and it always meant the
-  // default theme. "porcelain" was Espresso's first name.
+  // preferences and older clients still send it, and it always meant Slate,
+  // the default theme of that time. "porcelain" was Espresso's first name.
   const palette =
     raw.palette === "sage"
       ? "slate-coral"

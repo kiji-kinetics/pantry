@@ -1,3 +1,7 @@
+import {
+  DEFAULT_APPEARANCE,
+  DEFAULT_CHAT_PREFERENCES,
+} from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import {
@@ -54,8 +58,8 @@ declare global {
 
 const preferences = new Map<string, unknown>();
 const PREFERENCES: Readonly<Record<string, unknown>> = {
-  appearance: { mode: "system", palette: "sage" },
-  chat: { dockedPanelWidthPx: 600, fullscreenSidebarWidthPx: 360 },
+  appearance: DEFAULT_APPEARANCE,
+  chat: DEFAULT_CHAT_PREFERENCES,
   kitchen: {
     appearance: { kind: "inherit" },
     scene: { labels: "auto", minimap: false },
