@@ -539,11 +539,10 @@ export class FactoryPhysicsView extends React.Component<
             value={this.state.floorPlan}
             options={(
               [
-                "reference",
                 "kinshicho-6992842011",
+                "yokogawa-215128041",
                 "asakusabashi-t101940",
                 "machiya-sun-reve",
-                "hongo-8257562",
               ] as const
             ).map((id) => ({
               value: id,

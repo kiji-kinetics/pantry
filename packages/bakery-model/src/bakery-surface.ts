@@ -3586,9 +3586,8 @@ function floorPlanCoordinateMm(value: unknown): value is number {
 const FLOOR_PLAN_IDS: ReadonlySet<unknown> = new Set([
   "asakusabashi-t101940",
   "kinshicho-6992842011",
+  "yokogawa-215128041",
   "machiya-sun-reve",
-  "hongo-8257562",
-  "reference",
 ]);
 const floorPlanId = (v: unknown): v is string => FLOOR_PLAN_IDS.has(v);
 

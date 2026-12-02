@@ -1135,7 +1135,7 @@ export class BakeryScene {
       });
       if (this.selectedStation(id)) selected.push(id);
     }
-    if (planId !== "reference" && getStoreInteriorDesign().showFurnishings) {
+    if (getStoreInteriorDesign().showFurnishings) {
       for (const [decorIndex, decorId] of STORE_DECOR_IDS.entries()) {
         const pose = floorPlanWorkspace.getPose(planId, decorId);
         const fp = APPLIANCE_FOOTPRINTS[decorId];
@@ -1759,22 +1759,16 @@ export class BakeryScene {
       this.customFloorShell.dispose();
       this.customFloorShell = null;
     }
-    this.lighting.setExteriorPlaneY(id === "reference" ? -0.102 : -0.092);
-    if (id === "reference") {
-      this.floor.visible = true;
-      this.wall.visible = true;
-      this.grid.visible = true;
-    } else {
-      this.floor.visible = false;
-      this.wall.visible = false;
-      this.grid.visible = false;
-      this.customFloorShell = createFloorPlanShell(
-        id,
-        "bake",
-        floorPlanWorkspace,
-      );
-      this.scene.add(this.customFloorShell.root);
-    }
+    this.lighting.setExteriorPlaneY(-0.092);
+    this.floor.visible = false;
+    this.wall.visible = false;
+    this.grid.visible = false;
+    this.customFloorShell = createFloorPlanShell(
+      id,
+      "bake",
+      floorPlanWorkspace,
+    );
+    this.scene.add(this.customFloorShell.root);
     this.syncStationPlacements(id);
   }
   private syncStationPlacements(planId: BakeryFloorPlanId): void {

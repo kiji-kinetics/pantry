@@ -381,17 +381,18 @@ export function createFloorPlanShell(
     roughness: fixturePalette.frameRoughness,
     metalness: fixturePalette.frameMetalness,
   });
+  const isJewelBox = spec.exteriorFacade?.jewelBoxFrame === true;
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xdff3fb,
+    color: isJewelBox ? 0xffffff : 0xdff3fb,
     transparent: true,
-    opacity: 0.26,
-    roughness: 0.04,
-    metalness: 0.06,
+    opacity: isJewelBox ? 0.11 : 0.26,
+    roughness: isJewelBox ? 0.02 : 0.04,
+    metalness: isJewelBox ? 0.02 : 0.06,
     ior: 1.52,
-    reflectivity: 0.9,
+    reflectivity: isJewelBox ? 0.72 : 0.9,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    envMapIntensity: 1.65,
+    clearcoatRoughness: 0.03,
+    envMapIntensity: isJewelBox ? 1.15 : 1.65,
     depthWrite: false,
   });
 
@@ -404,7 +405,7 @@ export function createFloorPlanShell(
   );
   root.add(openings.root);
 
-  // Storefront natural daylight fill entering through the primary glazing
+  // Storefront natural daylight fill (or warm 2700K lantern glow for jewel-box storefronts)
   const storefrontWindow = spec.windows[0];
   const daylightX =
     storefrontWindow !== undefined
@@ -415,13 +416,17 @@ export function createFloorPlanShell(
       ? (storefrontWindow.z0 + storefrontWindow.z1) * 0.5 - 0.18
       : spec.depth * 0.44;
   const storefrontDaylight = new THREE.PointLight(
-    0xdff1ff,
-    0.28,
-    Math.max(spec.width, spec.depth) * 0.95,
+    isJewelBox ? 0xffc778 : 0xdff1ff,
+    isJewelBox ? 1.5 : 0.28,
+    isJewelBox ? 6.0 : Math.max(spec.width, spec.depth) * 0.95,
     2.0,
   );
   storefrontDaylight.name = "storefront-daylight-fill";
-  storefrontDaylight.position.set(daylightX, 1.48, daylightZ);
+  storefrontDaylight.position.set(
+    daylightX,
+    isJewelBox ? 1.92 : 1.48,
+    isJewelBox ? daylightZ - 0.16 : daylightZ,
+  );
   root.add(storefrontDaylight);
 
   const fixtures = buildPlumbingFixtures(
@@ -456,18 +461,16 @@ export function createFloorPlanShell(
   }
 
   // 7b. Exterior street-front sidewalk apron, granite curb, welcome mat & planters
-  if (spec.id !== "reference") {
-    root.add(
-      buildExteriorStorefrontThreshold(
-        spec,
-        textures,
-        plinthMat,
-        brassMat,
-        wainscotMat,
-        ceramicMat,
-      ),
-    );
-  }
+  root.add(
+    buildExteriorStorefrontThreshold(
+      spec,
+      textures,
+      plinthMat,
+      brassMat,
+      wainscotMat,
+      ceramicMat,
+    ),
+  );
 
   // 8. Overhead lighting fixtures & stainless canopy ventilation hood
   const overhead = buildOverheadLightingAndHood(
@@ -503,6 +506,7 @@ export function createFloorPlanShell(
         brassMat,
         glassMat,
         textures,
+        isJewelBox,
       ),
     );
     furnishings.set(

@@ -95,15 +95,10 @@ export class RehearsalBakery {
       this.customShell.dispose();
       this.customShell = null;
     }
-    if (id === "reference") {
-      this.referenceFloor.visible = true;
-      this.referenceWall.visible = true;
-    } else {
-      this.referenceFloor.visible = false;
-      this.referenceWall.visible = false;
-      this.customShell = createFloorPlanShell(id, "bake", floorPlanWorkspace);
-      this.root.add(this.customShell.root);
-    }
+    this.referenceFloor.visible = false;
+    this.referenceWall.visible = false;
+    this.customShell = createFloorPlanShell(id, "bake", floorPlanWorkspace);
+    this.root.add(this.customShell.root);
     this.syncStationPlacements(id);
   }
 
@@ -169,7 +164,7 @@ export class RehearsalBakery {
       });
     }
     const planId = floorPlanWorkspace.getActivePlan();
-    if (planId !== "reference" && getStoreInteriorDesign().showFurnishings) {
+    if (getStoreInteriorDesign().showFurnishings) {
       for (const decorId of STORE_DECOR_IDS) {
         const pose = floorPlanWorkspace.getPose(planId, decorId);
         const fp = APPLIANCE_FOOTPRINTS[decorId];

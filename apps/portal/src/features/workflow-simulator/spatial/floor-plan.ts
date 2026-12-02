@@ -524,7 +524,7 @@ export class FloorPlan<Selection> {
     );
     this.customArchGroup.replaceChildren();
     this.openingElements = [];
-    if (planId !== "reference") {
+    {
       for (const wall of spec.walls) {
         const wRect = svgElement("rect", "spatial-room-wall");
         const halfT = wall.thickness / 2;
@@ -1456,7 +1456,7 @@ export class FloorPlan<Selection> {
       }
     }
     this.utilityLinesGroup.replaceChildren();
-    if (planId !== "reference") {
+    {
       for (const item of this.items) {
         const box = {
           x0: item.bounds.min.x,

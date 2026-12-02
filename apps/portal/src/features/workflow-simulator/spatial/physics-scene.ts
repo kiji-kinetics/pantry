@@ -22,7 +22,6 @@ import { PhysicsModel, disposePhysicsObject } from "./physics-model";
 import type { WorkcellSelection } from "@seams/production-simulation/simulator/selection";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { RehearsalBakery } from "./rehearsal-bakery";
-import { floorPlanWorkspace } from "../floor-plan-workspace";
 import {
   setupBakeryLightingAndPost,
   type BakeryLightingRig,
@@ -163,8 +162,7 @@ export class PhysicsScene {
       this.scene,
       this.camera,
       {
-        exteriorShadowPlaneY:
-          floorPlanWorkspace.getActivePlan() === "reference" ? -0.112 : -0.092,
+        exteriorShadowPlaneY: -0.092,
       },
     );
     this.lighting.setDarkTheme(
@@ -315,9 +313,7 @@ export class PhysicsScene {
   }
 
   private updateFloorPlan(): void {
-    this.lighting.setExteriorPlaneY(
-      floorPlanWorkspace.getActivePlan() === "reference" ? -0.112 : -0.092,
-    );
+    this.lighting.setExteriorPlaneY(-0.092);
     this.taskGuide.refreshAnchors();
     const selection = this.inspectedSelection;
     if (selection === null) this.highlight.visible = false;

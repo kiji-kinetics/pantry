@@ -738,17 +738,13 @@ export class PhysicsFactoryScene {
       this.roomPlanKey = nextRoomKey;
       this.floorShell?.dispose();
       this.floorShell = null;
-      scene.lighting.setExteriorPlaneY(
-        nextPlan === "reference" ? -0.002 : -0.092,
+      scene.lighting.setExteriorPlaneY(-0.092);
+      this.floorShell = createFloorPlanShell(
+        nextPlan,
+        "station-oven",
+        floorPlanWorkspace,
       );
-      if (nextPlan !== "reference") {
-        this.floorShell = createFloorPlanShell(
-          nextPlan,
-          "station-oven",
-          floorPlanWorkspace,
-        );
-        scene.roomShell.add(this.floorShell.root);
-      }
+      scene.roomShell.add(this.floorShell.root);
       this.element.dataset.floorPlan = nextPlan;
     }
     const syncKey = `${nextPlan}:${floorPlanWorkspace.getPlacementVersion()}`;

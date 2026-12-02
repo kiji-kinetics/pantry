@@ -1639,7 +1639,7 @@ export const surfaceToggleOpening = defineTool({
 export const surfaceSelectFloorPlan = defineTool({
   name: "bakery_surface_select_floor_plan",
   description:
-    "Switch the active room floor plan in the attached Kitchen shift ('asakusabashi-t101940', 'kinshicho-6992842011', 'machiya-sun-reve', 'hongo-8257562' or 'reference'). Walk times and the shift schedule recalculate for the selected room.",
+    "Switch the active room floor plan in the attached Kitchen shift ('asakusabashi-t101940', 'kinshicho-6992842011', 'yokogawa-215128041' or 'machiya-sun-reve'). Walk times and the shift schedule recalculate for the selected room.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -1648,9 +1648,8 @@ export const surfaceSelectFloorPlan = defineTool({
         enum: [
           "asakusabashi-t101940",
           "kinshicho-6992842011",
+          "yokogawa-215128041",
           "machiya-sun-reve",
-          "hongo-8257562",
-          "reference",
         ],
       },
     },
@@ -2445,9 +2444,8 @@ export function parseBakerySurfaceToolRequest(
       ![
         "asakusabashi-t101940",
         "kinshicho-6992842011",
+        "yokogawa-215128041",
         "machiya-sun-reve",
-        "hongo-8257562",
-        "reference",
       ].includes(input.floorPlan)
     ) {
       throw new TypeError("BakeryOS floor plan selection is invalid");

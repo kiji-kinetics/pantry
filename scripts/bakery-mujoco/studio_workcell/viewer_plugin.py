@@ -48,26 +48,29 @@ COBOT_FINISHES = (
     ('factory', 'Factory Default'),
 )
 GANTRY_FINISHES = (
+    ('white', 'Matte White & Oak'),
     ('steel', 'Brushed Steel'),
-    ('white', 'Matte White'),
     ('anodized_black', 'Anodized Black Metal'),
 )
 MOUNT_MODES = (
-    ('ceiling_rail', 'Ceiling Rail + Lift (8-DOF)'),
+    ('ceiling_rail', 'Overhead Rail (Ceiling / C-Frame)'),
     ('floor_pedestal', 'Floor Pedestal (6-DOF)'),
 )
 CEILING_ENCLOSURES = (
-    ('bay_doors', '3-Bay Segmented Flush Doors'),
-    ('flush_doors', 'Full-Length Twin Flush Doors'),
-    ('shadow_slot', 'Continuous Open Shadow Slot'),
-    ('open_gantry', 'Exposed Open Ceiling Rail'),
+    ('direct_ceiling', 'Option A1: Direct Ceiling Rail (2.65m, 0 Pillars)'),
+    ('rear_cframe', 'Option A2: Hidden Rear C-Frame (2.65m, 0 Pillars)'),
+    ('open_gantry', 'Option D [Rejected Ref]: Dual-X Scissor (2.65m)'),
+    ('bay_doors', 'Option E: 3-Bay Flush Doors (2.96m Slab)'),
+    ('flush_doors', 'Option E: Full-Length Doors (2.96m Slab)'),
+    ('shadow_slot', 'Option E: Open Shadow Slot (2.96m Slab)'),
 )
 RAIL_MODES = (
     ('sequential', 'Sequential (Stow -> Index -> Work)'),
     ('coordinated', 'Coordinated (Rail + Lift + Arm)'),
 )
 ROBOT_MODES = (
-    ('auto_demo', 'Auto Demo (Ceiling Slot 3-Station)'),
+    ('bakery_orchestrator', 'Bakery Orchestrator (Plan 24 Physics)'),
+    ('auto_demo', 'Auto Demo (Kinematic 3-Station)'),
     ('stow_in_place', 'Stow in Place (Fold Straight Up Here)'),
     ('home', 'Ceiling Stow (Oven Park)'),
     ('prep_table', 'Prep Table Staging'),
@@ -153,23 +156,23 @@ class ViewerPlugin(plugin.ViewerPlugin):
   # Class-level defaults survive --hot_reload swaps without losing live state.
   panel_open: bool = True
 
-  # Robot, finish & structural mount settings
-  scene_mode_idx: int = 0
-  robot_model_idx: int = 0
+  # Robot, finish & structural mount settings (default: Option A1 Direct Ceiling Rail + FR10 Orchestrator!)
+  scene_mode_idx: int = 1
+  robot_model_idx: int = 3
   cobot_finish_idx: int = 2
   gantry_finish_idx: int = 0
   mount_mode_idx: int = 0
   ceiling_enclosure_idx: int = 0
   portal_frame: bool = False
-  rail_height_m: float = 2.62
+  rail_height_m: float = 2.38
   rail_y_m: float = -0.84
 
-  # Motorized height & lineup controls
+  # Motorized flat-scissor height & lineup controls
   lineup_motion_idx: int = 0
   lineup_lift_0: float = 0.00
-  lineup_lift_1: float = 0.62
-  lineup_lift_2: float = 0.84
-  manual_lift_m: float = 0.84
+  lineup_lift_1: float = 0.22
+  lineup_lift_2: float = 0.34
+  manual_lift_m: float = 0.28
   ceiling_xray: bool = False
 
   # Filament PBR lighting settings
@@ -389,16 +392,6 @@ class ViewerPlugin(plugin.ViewerPlugin):
   def on_build_gui(self, event: messages.BuildGuiEvent) -> None:
     """Build the aligned Dear ImGui control panel for the Bakery Workcell."""
     del event
-    if imgui.BeginMainMenuBar():
-      if imgui.BeginMenu('Bakery'):
-        clicked, new_open = imgui.MenuItem(
-            'Gantry & Lift Controls', '', self.panel_open
-        )
-        if clicked:
-          self.panel_open = new_open
-        imgui.EndMenu()
-      imgui.EndMainMenuBar()
-
     if not self.panel_open:
       reopen_flags = (
           int(imgui.WindowFlags.NoTitleBar)
@@ -433,46 +426,83 @@ class ViewerPlugin(plugin.ViewerPlugin):
       )
       imgui.Separator()
 
-      # --- Section 1: Motorized Telescopic Lift & Ceiling Slot ---
+      # --- Section 0: Plan 24 Bakery Cobot Operations ---
       if imgui.CollapsingHeader(
-          'Motorized Height & Ceiling Slot###LiftHeader',
+          'Bakery Operations (Plan 24 Tasks)###OrchHeader',
           int(imgui.TreeNodeFlags.DefaultOpen),
+      ):
+        t_orch = self.telemetry
+        if imgui.Button('Full Bake Cycle (Prep -> Oven -> Rack)##btn_orch_full'):
+          self.scene_mode_idx = 1
+          self.robot_model_idx = 3
+          self.mount_mode_idx = 0
+          self.robot_mode_idx = 0
+          self._send_gantry()
+          self._send_control()
+          self.viewer.send_to_sim(
+              user_messages.RunBakeryTaskEvent(task='full_bake_cycle', loop=True)
+          )
+        if imgui.Button('Put Tray in Oven##btn_orch_load'):
+          self.scene_mode_idx = 1
+          self.robot_model_idx = 3
+          self.mount_mode_idx = 0
+          self.robot_mode_idx = 0
+          self._send_gantry()
+          self._send_control()
+          self.viewer.send_to_sim(
+              user_messages.RunBakeryTaskEvent(task='load_oven', loop=False)
+          )
+        imgui.SameLine()
+        if imgui.Button('Unload -> Cooling Rack##btn_orch_unload'):
+          self.scene_mode_idx = 1
+          self.robot_model_idx = 3
+          self.mount_mode_idx = 0
+          self.robot_mode_idx = 0
+          self._send_gantry()
+          self._send_control()
+          self.viewer.send_to_sim(
+              user_messages.RunBakeryTaskEvent(task='unload_to_rack', loop=False)
+          )
+        imgui.TextUnformatted(f'Task: {t_orch.orchestrator_task} ({int(t_orch.orchestrator_progress * 100):3d}%)')
+        imgui.ProgressBar(float(np.clip(t_orch.orchestrator_progress, 0.0, 1.0)), imgui.Vec2(-1.0, 0.0))
+        imgui.TextUnformatted(f'Receipt: {t_orch.last_receipt_summary}')
+
+      # --- Section 1: Zero-Pillar Retail Architecture & Mount Controls ---
+      if imgui.CollapsingHeader(
+          'Retail Gantry Architecture (2.65m)###LiftHeader',
       ):
         gantry_changed = False
         ctrl_changed = False
         is_lineup = SCENE_MODES[self.scene_mode_idx][0] == 'finish_lineup'
         is_ceiling = is_lineup or MOUNT_MODES[self.mount_mode_idx][0] == 'ceiling_rail'
         encl_key = CEILING_ENCLOSURES[self.ceiling_enclosure_idx][0]
-        is_pocket = is_ceiling and encl_key != 'open_gantry'
-        lift_max = 1.05 if is_pocket else 0.78
+        is_fixed = encl_key in ('rear_cframe', 'direct_ceiling')
+        is_pocket = is_ceiling and encl_key in ('bay_doors', 'flush_doors', 'shadow_slot')
+        has_xray = encl_key == 'rear_cframe' or is_pocket
+        lift_max = 0.0 if is_fixed else (0.70 if is_pocket else 0.48)
 
         if is_ceiling:
-          if imgui.Button('3-Bay Doors##btn_bay'):
+          if imgui.Button('Option A1: Ceiling Rail##btn_a1'):
             self.ceiling_enclosure_idx = 0
+            self.portal_frame = False
             gantry_changed = True
           imgui.SameLine()
-          if imgui.Button('Full Doors##btn_full'):
+          if imgui.Button('Option A2: Rear C-Frame##btn_a2'):
             self.ceiling_enclosure_idx = 1
+            self.portal_frame = False
             gantry_changed = True
-          imgui.SameLine()
-          if imgui.Button('Shadow Slot##btn_shadow'):
-            self.ceiling_enclosure_idx = 2
-            gantry_changed = True
-          imgui.SameLine()
-          if imgui.Button('Open Rail##btn_open_rail'):
+          if imgui.Button('Option E: 3-Bay Doors##btn_bay'):
             self.ceiling_enclosure_idx = 3
             self.portal_frame = False
             gantry_changed = True
-          if imgui.Button('Portal Frame (Floor-Supported)##btn_portal'):
-            self.ceiling_enclosure_idx = 3
-            self.portal_frame = True
+          imgui.SameLine()
+          if imgui.Button('Option D [Rejected]##btn_d_ref'):
+            self.ceiling_enclosure_idx = 2
+            self.portal_frame = False
             gantry_changed = True
-          imgui.SetItemTooltip(
-              '4-post steel portal frame on floor baseplates\nwith open air gap below ceiling slab.'
-          )
 
           if self._begin_form_table('##slot_tbl'):
-            self._row_label('Ceiling Slot:')
+            self._row_label('Architecture:')
             c, self.ceiling_enclosure_idx = imgui.Combo(
                 '##ceiling_encl',
                 self.ceiling_enclosure_idx,
@@ -480,24 +510,22 @@ class ViewerPlugin(plugin.ViewerPlugin):
             )
             gantry_changed |= c
 
-            self._row_label('Support Frame:')
-            c, self.portal_frame = imgui.Checkbox(
-                'Floor Portal Frame (0 Ceiling Bolts)##portal_chk',
-                self.portal_frame,
-            )
-            imgui.SetItemTooltip(
-                'Stand the gantry on 4 floor steel columns\n(works with Open Rail or ceiling soffit).'
-            )
-            gantry_changed |= c
+            if not is_fixed:
+              self._row_label('Support Frame:')
+              c, self.portal_frame = imgui.Checkbox(
+                  '4-Post Floor Portal Frame##portal_chk',
+                  self.portal_frame,
+              )
+              gantry_changed |= c
 
-            if is_pocket:
-              self._row_label('Void View:')
-              c, self.ceiling_xray = imgui.Checkbox(
-                  'Ceiling X-Ray Cutaway##xray_chk', self.ceiling_xray
+            if has_xray:
+              self._row_label('Structure X-Ray:')
+              xray_lbl = (
+                  'Tile Wall X-Ray (Show Hidden C-Frame)##xray_chk'
+                  if encl_key == 'rear_cframe'
+                  else 'Ceiling X-Ray Cutaway##xray_chk'
               )
-              imgui.SetItemTooltip(
-                  'Make front drop ceiling translucent\nto inspect folded cobots inside void.'
-              )
+              c, self.ceiling_xray = imgui.Checkbox(xray_lbl, self.ceiling_xray)
               ctrl_changed |= c
             imgui.EndTable()
 
@@ -520,7 +548,7 @@ class ViewerPlugin(plugin.ViewerPlugin):
             ctrl_changed = True
 
           if self._begin_form_table('##lineup_lift_tbl'):
-            self._row_label('Height Preset:')
+            self._row_label('Pose Preset:')
             c, self.lineup_motion_idx = imgui.Combo(
                 '##lineup_motion',
                 self.lineup_motion_idx,
@@ -528,30 +556,30 @@ class ViewerPlugin(plugin.ViewerPlugin):
             )
             ctrl_changed |= c
 
-            self._row_label('Left Drop (m):')
-            c, self.lineup_lift_0 = imgui.SliderFloat(
-                '##lift_0', min(self.lineup_lift_0, lift_max), 0.0, lift_max, '%.2f'
-            )
-            imgui.SetItemTooltip(f'0.00 m = stowed in ceiling; {lift_max:.2f} m = max drop.')
-            if c:
-              self.lineup_motion_idx = 4  # Switch to manual
-              ctrl_changed = True
+            if lift_max > 0.01:
+              self._row_label('Left Drop (m):')
+              c, self.lineup_lift_0 = imgui.SliderFloat(
+                  '##lift_0', min(self.lineup_lift_0, lift_max), 0.0, lift_max, '%.2f'
+              )
+              if c:
+                self.lineup_motion_idx = 4
+                ctrl_changed = True
 
-            self._row_label('Mid Drop (m):')
-            c, self.lineup_lift_1 = imgui.SliderFloat(
-                '##lift_1', min(self.lineup_lift_1, lift_max), 0.0, lift_max, '%.2f'
-            )
-            if c:
-              self.lineup_motion_idx = 4
-              ctrl_changed = True
+              self._row_label('Mid Drop (m):')
+              c, self.lineup_lift_1 = imgui.SliderFloat(
+                  '##lift_1', min(self.lineup_lift_1, lift_max), 0.0, lift_max, '%.2f'
+              )
+              if c:
+                self.lineup_motion_idx = 4
+                ctrl_changed = True
 
-            self._row_label('Right Drop (m):')
-            c, self.lineup_lift_2 = imgui.SliderFloat(
-                '##lift_2', min(self.lineup_lift_2, lift_max), 0.0, lift_max, '%.2f'
-            )
-            if c:
-              self.lineup_motion_idx = 4
-              ctrl_changed = True
+              self._row_label('Right Drop (m):')
+              c, self.lineup_lift_2 = imgui.SliderFloat(
+                  '##lift_2', min(self.lineup_lift_2, lift_max), 0.0, lift_max, '%.2f'
+              )
+              if c:
+                self.lineup_motion_idx = 4
+                ctrl_changed = True
             imgui.EndTable()
 
         if self._begin_form_table('##gantry_tbl'):
@@ -566,11 +594,11 @@ class ViewerPlugin(plugin.ViewerPlugin):
 
           if is_ceiling:
             if not is_pocket:
-              self._row_label('Ceiling Z (m):')
+              self._row_label('Flange Z (m):')
               c, self.rail_height_m = imgui.SliderFloat(
-                  '##rail_z', self.rail_height_m, 2.35, 2.80, '%.2f'
+                  '##rail_z', self.rail_height_m, 2.30, 2.75, '%.2f'
               )
-              imgui.SetItemTooltip('Stowed flange height near ceiling.')
+              imgui.SetItemTooltip('Stowed flange Z; ceiling sits +23 cm above (2.42 -> 2.65 m).')
               gantry_changed |= c
 
             self._row_label('Rail Aisle Y (m):')
@@ -714,7 +742,7 @@ class ViewerPlugin(plugin.ViewerPlugin):
                 '##ghost_alpha', self.ghost_opacity, 0.10, 0.85, '%.2f'
             )
 
-            if ROBOT_MODES[self.robot_mode_idx][0] != 'auto_demo':
+            if ROBOT_MODES[self.robot_mode_idx][0] not in ('bakery_orchestrator', 'auto_demo'):
               self._row_label('Ghost Scrub:')
               c, self.ghost_progress = imgui.SliderFloat(
                   '##ghost_prog', self.ghost_progress, 0.0, 1.0, '%.2f'
@@ -725,12 +753,12 @@ class ViewerPlugin(plugin.ViewerPlugin):
               if is_ceiling:
                 self._row_label('Rail X (m):')
                 c, self.manual_rail_x = imgui.SliderFloat(
-                    '##manual_rail_x', self.manual_rail_x, -1.15, 1.65, '%.2f'
+                    '##manual_rail_x', self.manual_rail_x, -1.15, 1.82, '%.2f'
                 )
                 ctrl_changed |= c
 
-                lift_max = 1.05 if CEILING_ENCLOSURES[self.ceiling_enclosure_idx][0] != 'open_gantry' else 0.78
-                self._row_label('Mast Drop (m):')
+                lift_max = 0.70 if CEILING_ENCLOSURES[self.ceiling_enclosure_idx][0] != 'open_gantry' else 0.48
+                self._row_label('Scissor Drop (m):')
                 c, self.manual_lift_m = imgui.SliderFloat(
                     '##manual_lift_m', min(self.manual_lift_m, lift_max), 0.0, lift_max, '%.2f'
                 )
@@ -754,10 +782,10 @@ class ViewerPlugin(plugin.ViewerPlugin):
             imgui.EndTable()
 
           if imgui.Button('Stow in Place (Here)##btn_work_stow'):
-            self.robot_mode_idx = 1
+            self.robot_mode_idx = 2
             ctrl_changed = True
           imgui.SameLine()
-          if imgui.Button('Auto 3-Station##btn_work_auto'):
+          if imgui.Button('Bakery Orchestrator##btn_work_orch'):
             self.robot_mode_idx = 0
             ctrl_changed = True
 
@@ -800,7 +828,7 @@ class ViewerPlugin(plugin.ViewerPlugin):
           self.door_deg = 102.0
           self.fan_rad_s = 0.0
           self.damper_deg = 0.0
-          self.robot_mode_idx = 4
+          self.robot_mode_idx = 5
           self.viewer.send_to_sim(
               user_messages.OvenPresetEvent(preset='open_load')
           )
@@ -809,19 +837,24 @@ class ViewerPlugin(plugin.ViewerPlugin):
           self.door_deg = 0.0
           self.fan_rad_s = 155.0
           self.damper_deg = 32.0
-          self.robot_mode_idx = 1
+          self.robot_mode_idx = 3
           self.viewer.send_to_sim(
               user_messages.OvenPresetEvent(preset='close_bake')
           )
 
-        if imgui.Button('Tray -> Rail #2##stage_rail'):
+        if imgui.Button('Tray -> Prep##stage_table'):
+          self.viewer.send_to_sim(
+              user_messages.StageTrayEvent(target='prep_table')
+          )
+        imgui.SameLine()
+        if imgui.Button('Tray -> Oven #2##stage_rail'):
           self.viewer.send_to_sim(
               user_messages.StageTrayEvent(target='oven_rail2')
           )
         imgui.SameLine()
-        if imgui.Button('Tray -> Prep Table##stage_table'):
+        if imgui.Button('Tray -> Rack #7##stage_rack'):
           self.viewer.send_to_sim(
-              user_messages.StageTrayEvent(target='prep_table')
+              user_messages.StageTrayEvent(target='cooling_slot7')
           )
 
       # --- Section 5: Filament PBR Lighting & Look ---
@@ -882,12 +915,17 @@ class ViewerPlugin(plugin.ViewerPlugin):
       imgui.Separator()
       t = self.telemetry
       imgui.TextUnformatted(f'Time: {t.sim_time:6.2f} s  |  {t.phase_label}')
-      support_txt = (
-          'Floor Portal Frame (0 Ceiling Bolts)'
-          if t.portal_frame
-          else 'Ceiling Slab Anchors'
+      if t.ceiling_enclosure == 'direct_ceiling':
+        support_txt = 'Option A1: Direct RC Ceiling Anchors (0 Pillars)'
+      elif t.ceiling_enclosure == 'rear_cframe':
+        support_txt = 'Option A2: Hidden Rear C-Frame (0 Ceiling Bolts)'
+      elif t.portal_frame:
+        support_txt = 'Floor Portal Frame (0 Ceiling Bolts)'
+      else:
+        support_txt = 'Ceiling Slab Anchors'
+      imgui.TextUnformatted(
+          f'Support: {support_txt}  |  Room Ceiling: {t.ceiling_slab_z_m:.2f} m'
       )
-      imgui.TextUnformatted(f'Support: {support_txt}')
       if t.ceiling_enclosure in ('bay_doors', 'flush_doors'):
         d0, d1, d2 = t.doors_open_flags
         lbl = lambda b: 'OPEN' if b else 'CLOSED'
@@ -900,10 +938,15 @@ class ViewerPlugin(plugin.ViewerPlugin):
       elif t.ceiling_enclosure == 'shadow_slot':
         imgui.TextUnformatted('Ceiling Slot: Open Shadow Trough (No Doors)')
       if t.scene_mode == 'finish_lineup':
-        l0, l1, l2 = t.lineup_lifts_actual_m
-        imgui.TextUnformatted(
-            f'Mast Drops: L={l0:.2f} m | M={l1:.2f} m | R={l2:.2f} m'
-        )
+        if t.lift_max_m < 0.01:
+          imgui.TextUnformatted(
+              f'Fixed Rail Flange Z: {t.flange_z_m:.2f} m (Zero Z-Lift Flex)'
+          )
+        else:
+          l0, l1, l2 = t.lineup_lifts_actual_m
+          imgui.TextUnformatted(
+              f'Mast Drops: L={l0:.2f} m | M={l1:.2f} m | R={l2:.2f} m'
+          )
         imgui.TextUnformatted(
             f'Stowed Arm Height: {t.min_arm_z_m:.2f} m above floor'
         )

@@ -10,11 +10,10 @@ export const bakeryRoom = {
 export const bakeryGrid = { primary: 1, secondary: 0.5 } as const;
 
 export type BakeryFloorPlanId =
-  | "reference"
   | "kinshicho-6992842011"
+  | "yokogawa-215128041"
   | "asakusabashi-t101940"
-  | "machiya-sun-reve"
-  | "hongo-8257562";
+  | "machiya-sun-reve";
 
 export type FloorZoneKind = "main" | "wet" | "toilet" | "corridor" | "closet";
 
@@ -98,6 +97,40 @@ export type FloorPlanStaircase = Readonly<{
   riseHeight: number;
 }>;
 
+export type FloorPlanExteriorFacade = Readonly<{
+  buildingStories: number;
+  claddingColor: number;
+  claddingStyle:
+    | "rc-stucco"
+    | "terracotta-tile"
+    | "steel-siding"
+    | "brick"
+    | "grey-mosaic-tile";
+  lintelTopY: number;
+  shutterBox: boolean;
+  shutterColor: number;
+  awning?: Readonly<{
+    color: number;
+    trimColor: number;
+    projection: number;
+    topY: number;
+    frontDropY: number;
+    valanceHeight: number;
+    signText: string;
+  }>;
+  streetStyle: "asphalt-white-line" | "granite-sidewalk";
+  upperFacadeStyle?:
+    | "balcony-and-windows"
+    | "banded-windows"
+    | "tiled-balcony-and-stairs"
+    | "none";
+  neighborContext?:
+    | "hata-kinshi-2-10-7"
+    | "la-bertie-yokogawa-3-2-10"
+    | "none";
+  jewelBoxFrame?: boolean;
+}>;
+
 export type BakeryFloorPlanSpec = Readonly<{
   id: BakeryFloorPlanId;
   label: string;
@@ -119,58 +152,18 @@ export type BakeryFloorPlanSpec = Readonly<{
   windows: readonly FloorPlanWindow[];
   fixtures: readonly FloorPlanFixture[];
   stairs?: readonly FloorPlanStaircase[];
+  exteriorFacade?: FloorPlanExteriorFacade;
 }>;
 
 export const BAKERY_FLOOR_PLANS: Readonly<
   Record<BakeryFloorPlanId, BakeryFloorPlanSpec>
 > = {
-  reference: {
-    id: "reference",
-    label: "Reference simulation room (11.0 × 7.0 m)",
-    shortLabel: "Reference (77 m²)",
-    location: "Assumed simulation workcell floor",
-    sourceUrl: "",
-    areaSqm: 77.0,
-    areaTsubo: 23.29,
-    width: bakeryRoom.width,
-    depth: bakeryRoom.depth,
-    ceilingHeight: 2.7,
-    cutawayWallHeight: bakeryRoom.rearWallHeight,
-    clearMainSpan: { width: 11.0, depth: 7.0, areaSqm: 77.0 },
-    zones: [
-      {
-        id: "main-floor",
-        label: "Main production floor",
-        kind: "main",
-        x0: -5.5,
-        z0: -3.5,
-        x1: 5.5,
-        z1: 3.5,
-      },
-    ],
-    walls: [
-      {
-        id: "rear-wall",
-        x0: -5.5,
-        z0: -3.5,
-        x1: 5.5,
-        z1: -3.5,
-        thickness: bakeryRoom.rearWallThickness,
-        height: bakeryRoom.rearWallHeight,
-        exterior: true,
-      },
-    ],
-    columns: [],
-    doors: [],
-    windows: [],
-    fixtures: [],
-  },
   "kinshicho-6992842011": {
     id: "kinshicho-6992842011",
     label: "Kinshicho 6992842011 · Hata Bldg 102 1F (25.00 m²)",
     shortLabel: "Kinshicho 6992842011 (25.0 m²)",
-    location: "Sumida-ku Kinshi 2-chome · 5 min from Kinshicho Sta.",
-    sourceUrl: "https://www.athome.co.jp/rent_store/6992842011/",
+    location: "Sumida-ku Kinshi 2-10-7 · 5 min from Kinshicho Sta.",
+    sourceUrl: "https://www.inshokuten.com/bukken/bukkens/407308",
     areaSqm: 25.0,
     areaTsubo: 7.56,
     width: 5.46,
@@ -178,6 +171,26 @@ export const BAKERY_FLOOR_PLANS: Readonly<
     ceilingHeight: 2.65,
     cutawayWallHeight: 1.15,
     clearMainSpan: { width: 5.46, depth: 3.54, areaSqm: 19.33 },
+    exteriorFacade: {
+      buildingStories: 4,
+      claddingColor: 0xddd4c2,
+      claddingStyle: "rc-stucco",
+      lintelTopY: 2.86,
+      shutterBox: true,
+      shutterColor: 0x3b3530,
+      awning: {
+        color: 0x4b3b31,
+        trimColor: 0xf4ecdc,
+        projection: 0.84,
+        topY: 2.58,
+        frontDropY: 2.24,
+        valanceHeight: 0.22,
+        signText: "PURIN",
+      },
+      streetStyle: "asphalt-white-line",
+      upperFacadeStyle: "balcony-and-windows",
+      neighborContext: "hata-kinshi-2-10-7",
+    },
     zones: [
       {
         id: "toilet-room",
@@ -1033,319 +1046,297 @@ export const BAKERY_FLOOR_PLANS: Readonly<
     ],
   },
 
-  "hongo-8257562": {
-    id: "hongo-8257562",
-    label: "Hongo 8257562 · HP Hongo Bldg B1F (30.10 m²)",
-    shortLabel: "Hongo 8257562 (30.1 m²)",
-    location: "Bunkyo-ku Hongo 3-24-2 · 7 min from Hongo-sanchome Sta.",
-    sourceUrl: "",
-    areaSqm: 30.1,
-    areaTsubo: 9.11,
-    width: 4.05,
-    depth: 8.08,
-    ceilingHeight: 2.75,
+  "yokogawa-215128041": {
+    id: "yokogawa-215128041",
+    label: "Yokogawa 215128041 · La Bertie Kinshi Koen 1F (52.92 m²)",
+    shortLabel: "Yokogawa 215128041 (52.9 m²)",
+    location: "Sumida-ku Yokogawa 3-2-10 · 9 min from Kinshicho Sta.",
+    sourceUrl: "https://www.ielove.co.jp/chintai_tempo/c2-215128041/",
+    areaSqm: 52.92,
+    areaTsubo: 16.01,
+    width: 4.5,
+    depth: 13.52,
+    ceilingHeight: 2.68,
     cutawayWallHeight: 1.15,
-    clearMainSpan: { width: 4.05, depth: 5.48, areaSqm: 22.19 },
+    clearMainSpan: { width: 4.5, depth: 7.44, areaSqm: 45.81 },
+    exteriorFacade: {
+      buildingStories: 5,
+      claddingColor: 0x9fa6ae,
+      claddingStyle: "grey-mosaic-tile",
+      lintelTopY: 2.86,
+      shutterBox: true,
+      shutterColor: 0x2f3339,
+      awning: {
+        color: 0x3b2c23,
+        trimColor: 0xf4ecdc,
+        projection: 0.76,
+        topY: 2.66,
+        frontDropY: 2.42,
+        valanceHeight: 0.2,
+        signText: "PURIN",
+      },
+      streetStyle: "asphalt-white-line",
+      upperFacadeStyle: "tiled-balcony-and-stairs",
+      neighborContext: "la-bertie-yokogawa-3-2-10",
+      jewelBoxFrame: true,
+    },
     zones: [
       {
-        id: "ps-closet",
-        label: "Pipe shaft enclosure (PS)",
-        kind: "closet",
-        x0: -2.025,
-        z0: -4.04,
-        x1: -1.32,
-        z1: -3.09,
-      },
-      {
         id: "toilet-room",
-        label: "Dedicated restroom & handwash (トイレ)",
+        label: "Back-left restroom & handwash alcove (トイレ・手洗)",
         kind: "toilet",
-        x0: -1.32,
-        z0: -4.04,
-        x1: 0.47,
-        z1: -2.95,
-      },
-      {
-        id: "stair-landing-upper",
-        label: "B1F winder stair & restroom landing",
-        kind: "corridor",
-        x0: -2.025,
-        z0: -3.09,
-        x1: 0.47,
-        z1: -2.37,
-      },
-      {
-        id: "entry-foyer",
-        label: "Dedicated B1F stair hall & double-door foyer (前室)",
-        kind: "corridor",
-        x0: -2.025,
-        z0: -2.37,
-        x1: 2.025,
-        z1: -1.44,
+        x0: -2.25,
+        z0: -6.76,
+        x1: -0.83,
+        z1: -5.18,
       },
       {
         id: "wet-kitchen",
-        label: "Northwest sink & dishwash utility bay",
+        label: "Rear kitchenette & wash utility room",
         kind: "wet",
-        x0: -2.025,
-        z0: -1.44,
-        x1: -0.78,
-        z1: -0.62,
-      },
-      {
-        id: "main-entry-vestibule",
-        label: "North customer entry & vitrine bay",
-        kind: "main",
-        x0: -0.78,
-        z0: -1.44,
-        x1: 2.025,
-        z1: -0.62,
+        x0: -0.83,
+        z0: -6.76,
+        x1: 2.25,
+        z1: -5.18,
       },
       {
         id: "main-floor",
-        label: "Main heavy-F&B shop & kitchen hall (店舗)",
+        label: "Wide rear production & café hall (店舗)",
         kind: "main",
-        x0: -2.025,
-        z0: -0.62,
-        x1: 2.025,
-        z1: 4.04,
+        x0: -2.25,
+        z0: -5.18,
+        x1: 2.25,
+        z1: 2.26,
+      },
+      {
+        id: "front-counter-hall",
+        label: "Streetfront showcase & entry bay",
+        kind: "main",
+        x0: -2.25,
+        z0: 2.26,
+        x1: 0.49,
+        z1: 6.76,
       },
     ],
     voids: [
-      // Northeast non-rented building step-in above east entry foyer
-      { x0: 0.47, z0: -4.04, x1: 2.025, z1: -2.37 },
+      // Southeast exterior staircase to 2F–5F residential floors
+      { x0: 0.49, z0: 2.26, x1: 2.25, z1: 6.76 },
     ],
     walls: [
-      // North rear SRC retaining wall behind PS & restroom
+      // North rear exterior wall
       {
-        id: "wall-north-rear",
-        x0: -2.025,
-        z0: -4.04,
-        x1: 0.47,
-        z1: -4.04,
+        id: "wall-north",
+        x0: -2.25,
+        z0: -6.76,
+        x1: 2.25,
+        z1: -6.76,
         thickness: 0.16,
         height: 1.15,
         exterior: true,
       },
-      // Stepped northeast exterior walls around building cutout
+      // Full-length west exterior/party wall
       {
-        id: "wall-toilet-east-ext",
-        x0: 0.47,
-        z0: -4.04,
-        x1: 0.47,
-        z1: -2.37,
+        id: "wall-west",
+        x0: -2.25,
+        z0: -6.76,
+        x1: -2.25,
+        z1: 6.76,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // East exterior wall along wide rear hall
+      {
+        id: "wall-east-rear",
+        x0: 2.25,
+        z0: -6.76,
+        x1: 2.25,
+        z1: 2.26,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // Interior step-in exterior wall behind southeast outdoor 2F staircase
+      {
+        id: "wall-step-south",
+        x0: 0.49,
+        z0: 2.26,
+        x1: 2.25,
+        z1: 2.26,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // East exterior wall of narrow front storefront bay bordering outdoor staircase
+      {
+        id: "wall-east-front",
+        x0: 0.49,
+        z0: 2.26,
+        x1: 0.49,
+        z1: 6.76,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // Interior divider between back-left WC and rear kitchenette
+      {
+        id: "wall-wc-east",
+        x0: -0.83,
+        z0: -6.76,
+        x1: -0.83,
+        z1: -5.18,
+        thickness: 0.1,
+        height: 1.15,
+        exterior: false,
+      },
+      // South partition of WC room west of door (door opening x=-1.68..-1.00)
+      {
+        id: "wall-wc-south-west",
+        x0: -2.25,
+        z0: -5.18,
+        x1: -1.68,
+        z1: -5.18,
+        thickness: 0.1,
+        height: 1.15,
+        exterior: false,
+      },
+      // Narrow jamb between WC door and kitchenette door (x=-1.00..-0.73)
+      {
+        id: "wall-rear-center-jamb",
+        x0: -1.0,
+        z0: -5.18,
+        x1: -0.73,
+        z1: -5.18,
+        thickness: 0.1,
+        height: 1.15,
+        exterior: false,
+      },
+      // South partition of rear kitchenette east of door (door opening x=-0.73..0.01)
+      {
+        id: "wall-wet-south-east",
+        x0: 0.01,
+        z0: -5.18,
+        x1: 2.25,
+        z1: -5.18,
+        thickness: 0.1,
+        height: 1.15,
+        exterior: false,
+      },
+      // South streetfront single-bay piers & display window sill (x=-2.25..0.49)
+      {
+        id: "wall-south-west-pier",
+        x0: -2.25,
+        z0: 6.76,
+        x1: -2.01,
+        z1: 6.76,
         thickness: 0.16,
         height: 1.15,
         exterior: true,
       },
       {
-        id: "wall-foyer-north-ext",
-        x0: 0.47,
-        z0: -2.37,
-        x1: 2.025,
-        z1: -2.37,
-        thickness: 0.16,
-        height: 1.15,
-        exterior: true,
-      },
-      // West, east & south buried SRC basement retaining walls
-      {
-        id: "wall-west-ext",
-        x0: -2.025,
-        z0: -4.04,
-        x1: -2.025,
-        z1: 4.04,
-        thickness: 0.18,
-        height: 1.15,
-        exterior: true,
-      },
-      {
-        id: "wall-east-ext",
-        x0: 2.025,
-        z0: -2.37,
-        x1: 2.025,
-        z1: 4.04,
-        thickness: 0.18,
-        height: 1.15,
-        exterior: true,
-      },
-      {
-        id: "wall-south-ext",
-        x0: -2.025,
-        z0: 4.04,
-        x1: 2.025,
-        z1: 4.04,
-        thickness: 0.18,
-        height: 1.15,
-        exterior: true,
-      },
-      // Enclosed northwest pipe shaft (PS) & stepped restroom partition walls
-      {
-        id: "wall-ps-east",
-        x0: -1.32,
-        z0: -4.04,
-        x1: -1.32,
-        z1: -3.09,
-        thickness: 0.11,
-        height: 1.15,
-        exterior: false,
-      },
-      {
-        id: "wall-toilet-south-west",
-        x0: -2.025,
-        z0: -3.09,
-        x1: -0.38,
-        z1: -3.09,
-        thickness: 0.11,
-        height: 1.15,
-        exterior: false,
-      },
-      {
-        id: "wall-toilet-jog",
-        x0: -0.38,
-        z0: -3.09,
-        x1: -0.38,
-        z1: -2.95,
-        thickness: 0.11,
-        height: 1.15,
-        exterior: false,
-      },
-      {
-        id: "wall-toilet-jamb-west",
-        x0: -0.38,
-        z0: -2.95,
-        x1: -0.24,
-        z1: -2.95,
-        thickness: 0.11,
-        height: 1.15,
-        exterior: false,
-      },
-      {
-        id: "wall-toilet-jamb-east",
-        x0: 0.4,
-        z0: -2.95,
-        x1: 0.47,
-        z1: -2.95,
-        thickness: 0.11,
-        height: 1.15,
-        exterior: false,
-      },
-      // Interior partition between dedicated B1F stair foyer & main shop hall (double door gap x=0.52..1.60)
-      {
-        id: "wall-foyer-partition-west",
-        x0: -2.025,
-        z0: -1.44,
-        x1: 0.52,
-        z1: -1.44,
+        id: "wall-south-sill",
+        x0: -1.11,
+        z0: 6.76,
+        x1: 0.25,
+        z1: 6.76,
         thickness: 0.14,
-        height: 1.15,
-        exterior: false,
+        height: 0.14,
+        exterior: true,
       },
       {
-        id: "wall-foyer-partition-east",
-        x0: 1.6,
-        z0: -1.44,
-        x1: 2.025,
-        z1: -1.44,
-        thickness: 0.14,
+        id: "wall-south-east-pier",
+        x0: 0.25,
+        z0: 6.76,
+        x1: 0.49,
+        z1: 6.76,
+        thickness: 0.16,
         height: 1.15,
-        exterior: false,
+        exterior: true,
       },
     ],
     columns: [],
-    stairs: [
-      {
-        id: "stair-b1f-winder",
-        label: "Dedicated B1F quarter-turn winder staircase to 1F",
-        x0: -1.95,
-        z0: -3.02,
-        x1: -0.37,
-        z1: -1.51,
-        turnSplitX: -1.13,
-        lowerTopZ: -2.26,
-        riseHeight: 2.55,
-      },
-    ],
     doors: [
       {
         id: "door-front-entry",
-        label: "Main foyer entrance leaf (親子扉・親扉)",
-        hingeX: 1.6,
-        hingeZ: -1.44,
-        leafX: 1.6,
-        leafZ: -2.18,
-        width: 0.74,
-        height: 2.1,
+        label: "Streetfront glass entrance",
+        hingeX: -2.01,
+        hingeZ: 6.76,
+        leafX: -2.01,
+        leafZ: 7.66,
+        width: 0.9,
+        height: 2.38,
         swingRad: -1.5708,
-      },
-      {
-        id: "door-foyer-subleaf",
-        label: "Side foyer sub-leaf (親子扉・子扉)",
-        hingeX: 0.52,
-        hingeZ: -1.44,
-        leafX: 0.52,
-        leafZ: -1.78,
-        width: 0.34,
-        height: 2.1,
-        swingRad: 1.5708,
       },
       {
         id: "door-toilet",
-        label: "Restroom door (トイレ扉)",
-        hingeX: -0.24,
-        hingeZ: -2.95,
-        leafX: -0.24,
-        leafZ: -2.31,
-        width: 0.64,
+        label: "Restroom door",
+        hingeX: -1.68,
+        hingeZ: -5.18,
+        leafX: -1.68,
+        leafZ: -4.5,
+        width: 0.68,
         height: 2.0,
         swingRad: -1.5708,
       },
+      {
+        id: "door-wet-kitchen",
+        label: "Rear kitchenette door",
+        hingeX: -0.73,
+        hingeZ: -5.18,
+        leafX: -0.73,
+        leafZ: -4.44,
+        width: 0.74,
+        height: 2.05,
+        swingRad: -1.5708,
+      },
     ],
-    windows: [],
+    windows: [
+      {
+        id: "window-south-storefront",
+        label: "Full-height clear streetfront pie display glass",
+        x0: -1.11,
+        z0: 6.76,
+        x1: 0.25,
+        z1: 6.76,
+        sillHeight: 0.04,
+        headHeight: 2.38,
+        panels: 1,
+        storefront: true,
+      },
+    ],
     fixtures: [
-      {
-        id: "fixture-kitchen-sink",
-        label: "2-bay kitchen sink & grease-trap utility hookup",
-        kind: "sink-counter",
-        x0: -1.86,
-        z0: -1.33,
-        x1: -0.92,
-        z1: -0.77,
-        height: 0.85,
-        facing: "south",
-      },
-      {
-        id: "fixture-ps-shaft",
-        label: "Northwest vertical plumbing & exhaust shaft (PS)",
-        kind: "pipe-shaft",
-        x0: -1.98,
-        z0: -3.98,
-        x1: -1.36,
-        z1: -3.14,
-        height: 2.35,
-        facing: "south",
-      },
       {
         id: "fixture-toilet",
         label: "Existing western toilet (洋式トイレ)",
         kind: "toilet",
-        x0: -1.24,
-        z0: -3.86,
-        x1: -0.62,
-        z1: -3.34,
+        x0: -2.18,
+        z0: -6.68,
+        x1: -1.56,
+        z1: -6.12,
         height: 0.78,
         facing: "east",
       },
       {
         id: "fixture-toilet-basin",
-        label: "Restroom wall handwash basin (手洗器)",
+        label: "Restroom handwash sink (手洗器)",
         kind: "sink-counter",
-        x0: 0.02,
-        z0: -3.84,
-        x1: 0.38,
-        z1: -3.26,
-        height: 0.82,
-        facing: "west",
+        x0: -2.18,
+        z0: -5.94,
+        x1: -1.8,
+        z1: -5.36,
+        height: 0.8,
+        facing: "east",
+      },
+      {
+        id: "fixture-rear-sink",
+        label: "Rear kitchenette sink & prep hookup",
+        kind: "sink-counter",
+        x0: -0.74,
+        z0: -6.66,
+        x1: -0.14,
+        z1: -6.1,
+        height: 0.85,
+        facing: "south",
       },
     ],
   },
@@ -1354,7 +1345,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
 export const BAKERY_FLOOR_PLAN_ORDER: readonly BakeryFloorPlanId[] = [
   "asakusabashi-t101940",
   "kinshicho-6992842011",
+  "yokogawa-215128041",
   "machiya-sun-reve",
-  "hongo-8257562",
-  "reference",
 ];

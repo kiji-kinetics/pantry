@@ -396,7 +396,7 @@ async function verifyStoreLayoutBrowser(page) {
     );
   }
 
-  await selectStoreRoom(page, "Kinshicho");
+  await selectStoreRoom(page, "Kinshicho 6992842011");
   const kinshichoCheck = await page.evaluate(() => {
     const { workspace, layout, plans } = window.storeLayoutProbe;
     const spec = plans["kinshicho-6992842011"];
@@ -622,21 +622,27 @@ async function verifyStoreLayoutBrowser(page) {
     );
   }
   await page.screenshot({ path: `${evidence}/machiya-sun-reve.png` });
-  await selectStoreRoom(page, "Hongo 8257562");
-  for (const hongoDoorId of ["door:door-front-entry", "door:door-foyer-subleaf"]) {
-    const hongoDoorEl = map.locator(`[data-opening="${hongoDoorId}"]`);
-    await hongoDoorEl.focus();
-    await hongoDoorEl.press("Enter");
+  await selectStoreRoom(page, "Yokogawa 215128041");
+  for (const yokogawaDoorId of ["door:door-toilet", "door:door-wet-kitchen"]) {
+    const yokogawaDoorEl = map.locator(`[data-opening="${yokogawaDoorId}"]`);
+    await yokogawaDoorEl.focus();
+    await yokogawaDoorEl.press("Enter");
     await page.waitForFunction(
-      `(${readOpening.toString()})("${hongoDoorId}").progress === 1`,
+      `(${readOpening.toString()})("${yokogawaDoorId}").progress === 1`,
       null,
       { polling: "raf" },
     );
-    assertOpeningMatches(await page.evaluate(readOpening, hongoDoorId));
+    assertOpeningMatches(await page.evaluate(readOpening, yokogawaDoorId));
+    await yokogawaDoorEl.press("Enter");
+    await page.waitForFunction(
+      `(${readOpening.toString()})("${yokogawaDoorId}").progress === 0`,
+      null,
+      { polling: "raf" },
+    );
   }
-  const hongoCheck = await page.evaluate(() => {
-    const { workspace, layout, plans } = window.storeLayoutProbe;
-    const spec = plans["hongo-8257562"];
+  const yokogawaCheck = await page.evaluate(() => {
+    const { workspace, layout, plans, scene } = window.storeLayoutProbe;
+    const spec = plans["yokogawa-215128041"];
     const activePlan = workspace.getActivePlan();
     const blockedCount = document.querySelectorAll(
       '.spatial-floor-map [data-state="blocked"]',
@@ -644,31 +650,28 @@ async function verifyStoreLayoutBrowser(page) {
     const uncheckedCount = document.querySelectorAll(
       '.spatial-floor-map [data-state="unchecked"]',
     ).length;
-    const svgStairCount = document.querySelectorAll(
-      ".spatial-floor-map [data-stair]",
-    ).length;
-    const stairDrag = layout.moveApplianceWithCollisions(
-      "hongo-8257562",
+    const voidDrag = layout.moveApplianceWithCollisions(
+      "yokogawa-215128041",
       "pack",
-      -1.25,
-      -1.95,
+      1.35,
+      3.85,
       ["stage", "portion", "bake", "cool", "pack", "robot-cell"],
     );
-    const packAfterStairAttempt = workspace.getPose("hongo-8257562", "pack");
-    workspace.resetPlacements("hongo-8257562");
-    const customerPts = layout.getStorefrontCustomerPoints("hongo-8257562");
-    const walkLegs = layout.getLiveStationWalkLegs("hongo-8257562");
+    const packAfterVoidAttempt = workspace.getPose("yokogawa-215128041", "pack");
+    workspace.resetPlacements("yokogawa-215128041");
+    const walkLegs = layout.getLiveStationWalkLegs("yokogawa-215128041");
+    const hasExteriorFacade =
+      scene.customFloorShell.root.getObjectByName("storefront-exterior-facade") !==
+      undefined;
     return {
       activePlan,
       areaSqm: spec.areaSqm,
       voidCount: spec.voids?.length ?? 0,
-      stairCount: spec.stairs?.length ?? 0,
-      svgStairCount,
       blockedCount,
       uncheckedCount,
-      stairDragKind: stairDrag.kind,
-      packClampedZ: packAfterStairAttempt.z,
-      doorThresholdZ: customerPts.doorThreshold[1],
+      hasExteriorFacade,
+      voidDragKind: voidDrag.kind,
+      packClampedZ: packAfterVoidAttempt.z,
       walkLegs: walkLegs.map((leg) => ({
         from: leg.from,
         to: leg.to,
@@ -678,25 +681,23 @@ async function verifyStoreLayoutBrowser(page) {
     };
   });
   if (
-    hongoCheck.activePlan !== "hongo-8257562" ||
-    hongoCheck.areaSqm !== 30.1 ||
-    hongoCheck.voidCount !== 1 ||
-    hongoCheck.stairCount !== 1 ||
-    hongoCheck.svgStairCount !== 1 ||
-    hongoCheck.blockedCount !== 0 ||
-    hongoCheck.uncheckedCount !== 0 ||
-    hongoCheck.packClampedZ < -1.15 ||
-    hongoCheck.doorThresholdZ < -1.35 ||
-    hongoCheck.walkLegs.length !== 4 ||
-    hongoCheck.walkLegs.some((leg) => leg.distanceMeters <= 0)
+    yokogawaCheck.activePlan !== "yokogawa-215128041" ||
+    yokogawaCheck.areaSqm !== 52.92 ||
+    yokogawaCheck.voidCount !== 1 ||
+    yokogawaCheck.blockedCount !== 0 ||
+    yokogawaCheck.uncheckedCount !== 0 ||
+    !yokogawaCheck.hasExteriorFacade ||
+    yokogawaCheck.packClampedZ > 2.1 ||
+    yokogawaCheck.walkLegs.length !== 4 ||
+    yokogawaCheck.walkLegs.some((leg) => leg.distanceMeters <= 0)
   ) {
     throw new Error(
-      `Hongo 8257562 layout, stair collision or walk routing failed: ${JSON.stringify(hongoCheck)}`,
+      `Yokogawa 215128041 layout, void collision or walk routing failed: ${JSON.stringify(yokogawaCheck)}`,
     );
   }
-  await page.screenshot({ path: `${evidence}/hongo-8257562.png` });
+  await page.screenshot({ path: `${evidence}/yokogawa-215128041.png` });
   await page.getByRole("button", { name: /^Floor plan room:/ }).click();
-  await page.screenshot({ path: `${evidence}/hongo-room-menu.png` });
+  await page.screenshot({ path: `${evidence}/room-menu.png` });
   await page.getByRole("menuitemradio", { name: /Asakusabashi/ }).click();
   assertOpeningMatches(await page.evaluate(readOpening, doorId));
   const retained = await page.evaluate(readAppliance, "bake");
@@ -949,7 +950,7 @@ async function verifyStoreLayoutBrowser(page) {
     storageAndSurfaceCheck,
     kinshichoCheck,
     machiyaCheck,
-    hongoCheck,
+    yokogawaCheck,
     doorWalkRoutes: {
       closedCorridorRoute,
       openCorridorRoute,

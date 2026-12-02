@@ -8,7 +8,7 @@ const undoRedoEvidence =
 function readOvenState() {
   const raw = localStorage.getItem("satyr:floor-plan-workspace:v1");
   const parsed = raw ? JSON.parse(raw) : null;
-  const activePlan = parsed?.activePlan ?? "reference";
+  const activePlan = parsed?.activePlan ?? "asakusabashi-t101940";
   const pose = parsed?.placements?.[activePlan]?.bake ?? null;
   const envelope = document.querySelector(
     '.workflow-scene .spatial-check-envelope[data-envelope="bake"]',

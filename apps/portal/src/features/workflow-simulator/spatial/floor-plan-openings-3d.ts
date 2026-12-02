@@ -94,7 +94,7 @@ export function buildFloorPlanOpenings(
     );
     group.rotation.y = -Math.atan2(dz, dx);
 
-    const hasTransom = gh > 0.95;
+    const hasTransom = gh > 0.95 && !(win.storefront && win.panels === 1);
     const transomY = hasTransom ? gh * 0.24 : gh * 0.5;
     const lowerTopY = hasTransom ? transomY - 0.012 : gh * 0.5 - 0.016;
     const lowerBotY = -gh * 0.5 + 0.016;

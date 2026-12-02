@@ -21,8 +21,8 @@ MUJOCO_DIR = REPO_ROOT / "assets" / "bakery-mujoco"
 PLAN_PRESET_MAP = {
     "asakusabashi-t101940": "kuramae-artisan",
     "kinshicho-6992842011": "noix-parisien",
+    "yokogawa-215128041": "kuramae-artisan",
     "machiya-sun-reve": "kuramae-artisan",
-    "hongo-8257562": "kiyosumi-minimal",
 }
 
 WALL_PALETTES = {
@@ -110,7 +110,6 @@ import { splitWallByWindows } from './packages/production-simulation/src/floor/a
 import { STORE_INTERIOR_PRESETS } from './apps/portal/src/features/workflow-simulator/store-interior-design.ts';
 const plans = [];
 for (const id of BAKERY_FLOOR_PLAN_ORDER) {
-  if (id === 'reference') continue;
   const spec = BAKERY_FLOOR_PLANS[id];
   const wallSegments = [];
   for (const wall of spec.walls) {
@@ -300,6 +299,149 @@ def make_wainscot_texture(wall_material: str, base_hex: int) -> bpy.types.Image:
         groove = (xx % slat_w) < 4
         img[groove, :3] = img[groove, :3] * 0.72
     return create_packed_image(f"tex_wainscot_{wall_material}", img)
+
+
+def make_rc_stucco_texture(base_hex: int) -> bpy.types.Image:
+    size = 512
+    yy, xx = np.mgrid[0:size, 0:size]
+    img = np.broadcast_to(hex_srgb_vec(base_hex), (size, size, 4)).copy()
+    rng = np.random.default_rng(1974)
+    fine = rng.uniform(-0.022, 0.022, size=(size, size, 1)).astype(np.float32)
+    wave = 0.012 * np.sin(xx * 0.04) * np.cos(yy * 0.03)
+    img[:, :, :3] = np.clip(img[:, :, :3] + fine + wave[..., None], 0.0, 1.0)
+    # Subtle horizontal formwork / slab reveal lines
+    seam = ((yy % 128) < 2) | ((xx % 256) < 1)
+    img[seam, :3] = img[seam, :3] * 0.90
+    return create_packed_image(f"tex_rc_stucco_{base_hex:06x}", img)
+
+
+def make_asphalt_texture() -> bpy.types.Image:
+    size = 512
+    img = np.broadcast_to(hex_srgb_vec(0x3B3E42), (size, size, 4)).copy()
+    rng = np.random.default_rng(20107)
+    speck = rng.uniform(-0.055, 0.055, size=(size, size, 1)).astype(np.float32)
+    coarse = rng.uniform(-0.02, 0.02, size=(size // 4, size // 4, 1)).astype(np.float32)
+    coarse_up = np.repeat(np.repeat(coarse, 4, axis=0), 4, axis=1)
+    img[:, :, :3] = np.clip(img[:, :, :3] + speck + coarse_up, 0.0, 1.0)
+    return create_packed_image("tex_tokyo_asphalt", img)
+
+
+def make_awning_texture(base_hex: int, trim_hex: int) -> bpy.types.Image:
+    size = 256
+    yy, xx = np.mgrid[0:size, 0:size]
+    img = np.broadcast_to(hex_srgb_vec(base_hex), (size, size, 4)).copy()
+    rib = ((xx % 8) < 2)
+    weave = ((yy % 4) < 1)
+    img[rib, :3] = img[rib, :3] * 0.92
+    img[weave, :3] = img[weave, :3] * 0.97
+    # Subtle woven highlight thread near seam
+    trim = (yy < 10)
+    img[trim] = hex_srgb_vec(trim_hex)
+    return create_packed_image(f"tex_awning_{base_hex:06x}", img)
+
+
+def make_signboard_texture(text: str, bg_hex: int = 0xF5EEDF, fg_hex: int = 0x3A2C23) -> bpy.types.Image:
+    w, h = 512, 128
+    img = np.broadcast_to(hex_srgb_vec(bg_hex), (h, w, 4)).copy()
+    fg = hex_srgb_vec(fg_hex)
+    # Crisp architectural double hairline frame border (3D vector text renders on top)
+    img[7:10, 10 : w - 10] = fg
+    img[h - 10 : h - 7, 10 : w - 10] = fg
+    img[7 : h - 7, 10:13] = fg
+    img[7 : h - 7, w - 13 : w - 10] = fg
+    return create_packed_image(f"tex_signboard_{text or 'PURIN'}", img)
+
+
+def make_blue_plaque_texture() -> bpy.types.Image:
+    w, h = 128, 96
+    img = np.broadcast_to(hex_srgb_vec(0xEAF2F7), (h, w, 4)).copy()
+    blue = hex_srgb_vec(0x4A89B8)
+    dark = hex_srgb_vec(0x2B4D6B)
+    img[h - 32 : h, :] = blue
+    img[0:4, :] = blue
+    img[:, 0:4] = blue
+    img[:, w - 4 : w] = blue
+    for row_y in (46, 30, 16):
+        img[row_y : row_y + 4, 16 : w - 16] = dark
+    return create_packed_image("tex_hata_blue_plaque", img)
+
+
+def make_grey_mosaic_tile_texture(base_hex: int = 0x9FA6AE) -> bpy.types.Image:
+    size = 512
+    yy, xx = np.mgrid[0:size, 0:size]
+    tile = 32
+    tr = yy // tile
+    tc = xx // tile
+    img = np.broadcast_to(hex_srgb_vec(base_hex), (size, size, 4)).copy()
+    rng = np.random.default_rng(198810)
+    per_tile = rng.uniform(-0.026, 0.026, size=(size // tile, size // tile, 1)).astype(np.float32)
+    img[:, :, :3] = np.clip(img[:, :, :3] + per_tile[tr, tc], 0.0, 1.0)
+    grout = ((xx % tile) < 3) | ((yy % tile) < 3)
+    img[grout] = hex_srgb_vec(0x6D737B)
+    return create_packed_image(f"tex_grey_mosaic_{base_hex:06x}", img)
+
+
+def make_brown_brick_texture() -> bpy.types.Image:
+    size = 512
+    yy, xx = np.mgrid[0:size, 0:size]
+    row_h = 32
+    col_w = 96
+    row = yy // row_h
+    stagger_x = (xx + (row % 2) * (col_w // 2)) % size
+    col = stagger_x // col_w
+    img = np.broadcast_to(hex_srgb_vec(0x8D725D), (size, size, 4)).copy()
+    rng = np.random.default_rng(32101)
+    tone = rng.uniform(-0.045, 0.045, size=(size // row_h + 1, size // col_w + 2, 1)).astype(np.float32)
+    img[:, :, :3] = np.clip(img[:, :, :3] + tone[row, col], 0.0, 1.0)
+    mortar = ((yy % row_h) < 3) | ((stagger_x % col_w) < 3)
+    img[mortar] = hex_srgb_vec(0x5E4B3E)
+    return create_packed_image("tex_yokogawa_left_brick", img)
+
+
+def make_white_tile_texture() -> bpy.types.Image:
+    size = 512
+    yy, xx = np.mgrid[0:size, 0:size]
+    tile = 64
+    img = np.broadcast_to(hex_srgb_vec(0xECEEF0), (size, size, 4)).copy()
+    rng = np.random.default_rng(32102)
+    speck = rng.uniform(-0.014, 0.014, size=(size, size, 1)).astype(np.float32)
+    img[:, :, :3] = np.clip(img[:, :, :3] + speck, 0.0, 1.0)
+    grout = ((xx % tile) < 3) | ((yy % tile) < 3)
+    img[grout] = hex_srgb_vec(0xBCC2C8)
+    return create_packed_image("tex_yokogawa_right_white_tile", img)
+
+
+def make_terracotta_tile_texture() -> bpy.types.Image:
+    size = 512
+    yy, xx = np.mgrid[0:size, 0:size]
+    tile = 128
+    tx = xx // tile
+    ty = yy // tile
+    tones = (0xB86344, 0xC26F4F, 0xAD5B3D, 0xBF6948, 0xB45F40)
+    img = np.zeros((size, size, 4), dtype=np.float32)
+    for row in range(size // tile):
+        for col in range(size // tile):
+            color = hex_srgb_vec(tones[(row * 3 + col * 2) % len(tones)])
+            mask = (ty == row) & (tx == col)
+            img[mask] = color
+    rng = np.random.default_rng(77110)
+    speck = rng.uniform(-0.024, 0.024, size=(size, size, 1)).astype(np.float32)
+    img[:, :, :3] = np.clip(img[:, :, :3] + speck, 0.0, 1.0)
+    grout = ((xx % tile) < 5) | ((yy % tile) < 5)
+    img[grout] = hex_srgb_vec(0xDDD0BE)
+    return create_packed_image("tex_terracotta_threshold_tile", img)
+
+
+def make_jp_address_plate_texture() -> bpy.types.Image:
+    w, h = 128, 192
+    img = np.broadcast_to(hex_srgb_vec(0x1E5E9E), (h, w, 4)).copy()
+    white = hex_srgb_vec(0xF6F8FA)
+    img[0:5, :] = white
+    img[h - 5 : h, :] = white
+    img[:, 0:5] = white
+    img[:, w - 5 : w] = white
+    img[h - 42 : h - 38, 12 : w - 12] = white
+    return create_packed_image("tex_jp_address_plate_2_10", img)
 
 
 def make_material(
@@ -606,7 +748,7 @@ def build_window_opening(win: dict, mats: dict) -> None:
     rot_y = -math.atan2(dz, dx)
     group = create_empty(f"window_{win_id}", (x0 + x1) * 0.5, sill + gh * 0.5, (z0 + z1) * 0.5, rot_y)
 
-    has_transom = gh > 0.95
+    has_transom = gh > 0.95 and not (win.get("storefront") and int(win.get("panels", 1)) == 1)
     transom_y = gh * 0.24 if has_transom else gh * 0.5
     lower_top_y = transom_y - 0.012 if has_transom else gh * 0.5 - 0.016
     lower_bot_y = -gh * 0.5 + 0.016
@@ -991,15 +1133,30 @@ def build_overhead_and_hood(plan: dict, lighting_style: str, oven_pose: dict, ma
     cord_h = max(0.28, ceiling_h - fixture_y)
     main_zones = [z for z in plan["zones"] if z["kind"] == "main"]
     has_voids = bool(plan.get("voids")) and len(main_zones) > 0
-    main_min_x = min(min(z["x0"], z["x1"]) for z in main_zones) if has_voids else -w * 0.5
-    main_max_x = max(max(z["x0"], z["x1"]) for z in main_zones) if has_voids else w * 0.5
-    main_center_x = (main_min_x + main_max_x) * 0.5
-    main_span_w = main_max_x - main_min_x
+
+    def span_for_z(pz: float) -> tuple[float, float]:
+        if not has_voids:
+            return (-w * 0.5, w * 0.5)
+        matching = [z for z in main_zones if min(z["z0"], z["z1"]) - 0.05 <= pz <= max(z["z0"], z["z1"]) + 0.05]
+        pool = matching if matching else main_zones
+        return (
+            min(min(z["x0"], z["x1"]) for z in pool),
+            max(max(z["x0"], z["x1"]) for z in pool),
+        )
+
+    rear_z = -d * 0.08
+    front_lamp_z = d * 0.28
+    rear_min_x, rear_max_x = span_for_z(rear_z)
+    front_min_x, front_max_x = span_for_z(front_lamp_z)
+    rear_cx = (rear_min_x + rear_max_x) * 0.5
+    rear_span_w = rear_max_x - rear_min_x
+    front_cx = (front_min_x + front_max_x) * 0.5
+    front_span_w = front_max_x - front_min_x
     pendant_positions = [
-        (main_center_x - main_span_w * 0.24, -d * 0.08),
-        (main_center_x + main_span_w * 0.22, -d * 0.08),
-        (main_center_x - main_span_w * 0.22, d * 0.28),
-        (main_center_x + main_span_w * 0.18, d * 0.28),
+        (rear_cx - rear_span_w * 0.24, rear_z),
+        (rear_cx + rear_span_w * 0.22, rear_z),
+        (front_cx - front_span_w * 0.22, front_lamp_z),
+        (front_cx + front_span_w * 0.18, front_lamp_z),
     ]
     for i, (px, pz) in enumerate(pendant_positions):
         lamp = create_empty(f"overhead_lamp_{i}", px, fixture_y, pz)
@@ -1029,7 +1186,7 @@ def build_overhead_and_hood(plan: dict, lighting_style: str, oven_pose: dict, ma
     add_three_box("hood_brass_trim", (1.62, 0.022, 1.08), (0.0, -0.11, 0.0), mats["brass"], parent=hood)
 
 
-def build_storefront_furnishings(placements: dict, mats: dict) -> None:
+def build_storefront_furnishings(placements: dict, mats: dict, display_pies: bool = False) -> None:
     # 1. Customer bench
     bench_pose = placements["decor-bench"]
     bench = create_empty("decor_bench", bench_pose["x"], 0.0, bench_pose["z"], bench_pose["rotY"])
@@ -1078,14 +1235,47 @@ def build_storefront_furnishings(placements: dict, mats: dict) -> None:
                     )
                 loose_idx += 1
 
-    box_idx = 0
-    for bz in (-0.075, 0.075):
-        for bx in (-0.36, -0.12, 0.12, 0.36):
-            if box_idx < 3:
-                add_three_box(f"vitrine_ballotin_{box_idx}", (0.185, 0.072, 0.125), (bx, 1.036, bz), mats["gift_box"], parent=vitrine)
-                add_three_box(f"vitrine_ribbon_x_{box_idx}", (0.189, 0.076, 0.018), (bx, 1.036, bz), mats["brass"], parent=vitrine)
-                add_three_box(f"vitrine_ribbon_z_{box_idx}", (0.018, 0.076, 0.129), (bx, 1.036, bz), mats["brass"], parent=vitrine)
-            box_idx += 1
+    if display_pies:
+        led_2700k = make_material(
+            "VitrineLED2700K",
+            hex_rgba(0xFFE5AB),
+            roughness=0.2,
+            emission_rgba=hex_rgba(0xFFBD58),
+            emission_strength=6.5,
+        )
+        add_three_box("vitrine_led_lower", (1.0, 0.01, 0.024), (0.0, 0.98, 0.14), led_2700k, parent=vitrine)
+        crust_mat = make_material(
+            "GoldenPieCrust",
+            hex_rgba(0xD98A2F),
+            roughness=0.38,
+            metallic=0.04,
+            coat=0.28,
+            coat_roughness=0.30,
+        )
+        crust_rim_mat = make_material("GoldenPieCrustRim", hex_rgba(0xC57422), roughness=0.44, metallic=0.03)
+        filling_mat = make_material("GoldenPieFilling", hex_rgba(0xA43F1C), roughness=0.22, coat=0.65, coat_roughness=0.16)
+        stand_mat = make_material("PiePedestalPorcelain", hex_rgba(0xF7F1E6), roughness=0.20, coat=0.55, coat_roughness=0.18)
+
+        for p_idx, (px, py, pz, rad) in enumerate(((-0.31, 0.998, 0.01, 0.11), (0.0, 0.998, 0.02, 0.12), (0.31, 0.998, 0.01, 0.105))):
+            pie = create_empty(f"vitrine_golden_pie_{p_idx}", px, py, pz, parent=vitrine)
+            add_three_cylinder(f"pie_foot_{p_idx}", rad * 0.44, rad * 0.56, 0.036, (0.0, 0.018, 0.0), mats["brass"], parent=pie, vertices=18)
+            add_three_cylinder(f"pie_plate_{p_idx}", rad * 1.12, rad * 1.04, 0.014, (0.0, 0.042, 0.0), stand_mat, parent=pie, vertices=22)
+            add_three_cylinder(f"pie_dish_{p_idx}", rad * 0.98, rad * 0.84, 0.042, (0.0, 0.070, 0.0), crust_rim_mat, parent=pie, vertices=22)
+            add_three_cylinder(f"pie_fill_{p_idx}", rad * 0.88, rad * 0.88, 0.012, (0.0, 0.092, 0.0), filling_mat, parent=pie, vertices=20)
+            add_three_sphere(f"pie_dome_{p_idx}", rad * 0.92, (0.0, 0.088, 0.0), crust_mat, parent=pie, scale_three=(1.0, 0.34, 1.0))
+            add_three_torus(f"pie_crimp_{p_idx}", rad * 0.93, 0.013, (0.0, 0.094, 0.0), crust_rim_mat, parent=pie, plane="XZ")
+            for s_idx, off in enumerate((-0.045, 0.0, 0.045)):
+                add_three_box(f"pie_lat_a_{p_idx}_{s_idx}", (rad * 1.56, 0.008, 0.014), (0.0, 0.116, off), crust_rim_mat, parent=pie)
+                add_three_box(f"pie_lat_b_{p_idx}_{s_idx}", (0.014, 0.008, rad * 1.56), (off, 0.119, 0.0), crust_rim_mat, parent=pie)
+    else:
+        box_idx = 0
+        for bz in (-0.075, 0.075):
+            for bx in (-0.36, -0.12, 0.12, 0.36):
+                if box_idx < 3:
+                    add_three_box(f"vitrine_ballotin_{box_idx}", (0.185, 0.072, 0.125), (bx, 1.036, bz), mats["gift_box"], parent=vitrine)
+                    add_three_box(f"vitrine_ribbon_x_{box_idx}", (0.189, 0.076, 0.018), (bx, 1.036, bz), mats["brass"], parent=vitrine)
+                    add_three_box(f"vitrine_ribbon_z_{box_idx}", (0.018, 0.076, 0.129), (bx, 1.036, bz), mats["brass"], parent=vitrine)
+                box_idx += 1
 
     import_glb_at(
         MUJOCO_DIR / "square-register-2g" / "square-register-2g.glb",
@@ -1249,45 +1439,1110 @@ def build_exterior_threshold(plan: dict, mats: dict) -> None:
             parent=group,
         )
 
-    planter_xs = (
-        (front_min_x + 0.28, front_center_x - 0.18)
-        if front_zones and door_center_x > front_center_x
+    is_jewel_box = bool((plan.get("exteriorFacade") or {}).get("jewelBoxFrame"))
+
+    if is_jewel_box:
+        tc_w = (front_max_x - front_min_x) + 0.20
+        tc_d = 0.72
+        tc_z = front_z + 0.04 + tc_d * 0.5
+        tc_mat = make_material(
+            "TerracottaThresholdTile",
+            (1.0, 1.0, 1.0, 1.0),
+            roughness=0.44,
+            metallic=0.02,
+            coat=0.24,
+            coat_roughness=0.34,
+            image=make_terracotta_tile_texture(),
+        )
+        add_three_box(
+            "storefront_terracotta_threshold",
+            (tc_w, 0.020, tc_d),
+            (front_center_x, -0.008, tc_z),
+            tc_mat,
+            parent=group,
+            uv_repeat=(max(2.0, tc_w / 0.48), 1.5),
+        )
+        add_three_box(
+            "storefront_terracotta_brass_edge",
+            (tc_w + 0.016, 0.008, 0.022),
+            (front_center_x, 0.001, tc_z + tc_d * 0.5 + 0.004),
+            mats["brass"],
+            parent=group,
+        )
+
+        # Heavy weighted planter box + freestanding full-height cedar slat screen + tall 2.35 m olive tree
+        # Anchored purely into the weighted planter (zero holes/tape on the landlord's grey tile)
+        tc_pot_mat = make_material("TerracottaOlivePot", hex_rgba(0xB66041), roughness=0.58, coat=0.14, coat_roughness=0.46)
+        cedar_mat = make_material("CedarScreenTimber", hex_rgba(0x875A38), roughness=0.52, metallic=0.04, coat=0.14, coat_roughness=0.38)
+        screen_frame_mat = make_material("CedarScreenFrameBronze", hex_rgba(0x2F231C), roughness=0.40, metallic=0.42)
+
+        screen_cx = front_max_x + 0.01  # x = 0.50, centered cleanly in front of the grey-tiled pier (0.28..0.72)
+        olive_root = create_empty("storefront_stair_olive_tree", screen_cx, 0.002, front_z + 0.42, 0.0, parent=group)
+
+        # 1. Heavy weighted rectangular terracotta planter box (0.50 x 0.46 x 0.42 m) with bronze plinth & brass rim
+        add_three_box("ext_planter_plinth", (0.48, 0.05, 0.38), (0.0, 0.025, 0.0), screen_frame_mat, parent=olive_root)
+        add_three_box("ext_planter_box", (0.52, 0.42, 0.42), (0.0, 0.26, 0.0), tc_pot_mat, parent=olive_root)
+        add_three_box("ext_planter_rim", (0.545, 0.026, 0.445), (0.0, 0.475, 0.0), mats["brass"], parent=olive_root)
+        add_three_box("ext_planter_soil", (0.46, 0.024, 0.36), (0.0, 0.462, 0.0), mats["soil"], parent=olive_root)
+
+        # 2. Freestanding full-height cedar slat screen rising from the back of the weighted planter (y = 0.46..2.68)
+        scr_w = 0.48
+        scr_y0 = 0.46
+        scr_y1 = 2.68
+        scr_h = scr_y1 - scr_y0
+        scr_cy = (scr_y0 + scr_y1) * 0.5
+        scr_z = -0.175  # sits cleanly at front_z + 0.245, just in front of the grey tile pier (front_z + 0.22)
+        add_three_box("ext_screen_post_l", (0.028, scr_h, 0.036), (-scr_w * 0.5, scr_cy, scr_z), screen_frame_mat, parent=olive_root)
+        add_three_box("ext_screen_post_r", (0.028, scr_h, 0.036), (scr_w * 0.5, scr_cy, scr_z), screen_frame_mat, parent=olive_root)
+        add_three_box("ext_screen_top_rail", (scr_w + 0.032, 0.034, 0.040), (0.0, scr_y1, scr_z), screen_frame_mat, parent=olive_root)
+        for ry in (0.98, 1.88, 2.40):
+            add_three_box(f"ext_screen_cross_{int(ry*100)}", (scr_w - 0.02, 0.018, 0.018), (0.0, ry, scr_z - 0.008), screen_frame_mat, parent=olive_root)
+
+        # 7 vertical warm cedar slats (leaving a clean framed cutout around the blue 2-10 address plate at y = 1.40..1.72)
+        slat_n = 7
+        for s_i in range(slat_n):
+            sx = -scr_w * 0.5 + 0.045 + (scr_w - 0.09) * (s_i / (slat_n - 1))
+            if abs(sx) < 0.11:
+                # Split center slats cleanly below and above the blue 2-10 Sumida address plate
+                low_h = 1.39 - scr_y0
+                add_three_box(f"ext_screen_slat_low_{s_i}", (0.038, low_h, 0.022), (sx, scr_y0 + low_h * 0.5, scr_z + 0.006), cedar_mat, parent=olive_root)
+                hi_h = scr_y1 - 1.73
+                add_three_box(f"ext_screen_slat_hi_{s_i}", (0.038, hi_h, 0.022), (sx, 1.73 + hi_h * 0.5, scr_z + 0.006), cedar_mat, parent=olive_root)
+            else:
+                add_three_box(f"ext_screen_slat_{s_i}", (0.038, scr_h - 0.02, 0.022), (sx, scr_cy, scr_z + 0.006), cedar_mat, parent=olive_root)
+        # Brass reveal frame around the exposed 2-10 address plate window
+        add_three_box("ext_plate_cutout_t", (0.23, 0.014, 0.026), (0.0, 1.73, scr_z + 0.008), mats["brass"], parent=olive_root)
+        add_three_box("ext_plate_cutout_b", (0.23, 0.014, 0.026), (0.0, 1.39, scr_z + 0.008), mats["brass"], parent=olive_root)
+
+        # 3. Full-height sculptural 2.35 m olive tree growing out of the weighted planter in front of the cedar screen
+        add_three_cylinder("ext_olive_trunk_main", 0.030, 0.046, 1.15, (-0.02, 1.02, 0.03), mats["trunk"], parent=olive_root, vertices=14)
+        add_three_cylinder("ext_olive_trunk_upper", 0.018, 0.030, 0.62, (0.02, 1.62, 0.02), mats["trunk"], parent=olive_root, rot_z_three=-0.16, vertices=12)
+        add_three_cylinder("ext_olive_branch_l1", 0.012, 0.020, 0.44, (-0.11, 1.34, 0.06), mats["trunk"], parent=olive_root, rot_z_three=0.52, vertices=10)
+        add_three_cylinder("ext_olive_branch_r1", 0.012, 0.020, 0.42, (0.11, 1.46, 0.01), mats["trunk"], parent=olive_root, rot_z_three=-0.48, vertices=10)
+        add_three_cylinder("ext_olive_branch_l2", 0.010, 0.016, 0.36, (-0.09, 1.84, 0.04), mats["trunk"], parent=olive_root, rot_z_three=0.42, vertices=10)
+
+        foliage_clusters = (
+            ("ext_olive_leaf_0", 0.24, (-0.17, 1.48, 0.08), mats["leaf_silver"], (1.12, 0.78, 1.02)),
+            ("ext_olive_leaf_1", 0.26, (0.02, 1.68, 0.05), mats["leaf"], (1.10, 0.85, 1.04)),
+            ("ext_olive_leaf_2", 0.23, (0.19, 1.62, 0.02), mats["leaf_silver"], (1.02, 0.82, 1.00)),
+            ("ext_olive_leaf_3", 0.25, (-0.12, 1.92, 0.07), mats["leaf"], (1.06, 0.84, 0.98)),
+            ("ext_olive_leaf_4", 0.24, (0.11, 2.02, 0.04), mats["leaf_silver"], (1.08, 0.82, 1.00)),
+            ("ext_olive_leaf_5", 0.22, (-0.01, 2.22, 0.05), mats["leaf"], (1.12, 0.76, 1.00)),
+            ("ext_olive_leaf_6", 0.16, (0.14, 2.26, 0.03), mats["leaf_silver"], (1.00, 0.78, 0.96)),
+        )
+        for fname, frad, fpos, fmat, fscale in foliage_clusters:
+            leaf_obj = add_three_sphere(fname, frad, fpos, fmat, parent=olive_root, scale_three=fscale)
+            for poly in leaf_obj.data.polygons:
+                poly.use_smooth = True
+    else:
+        planter_xs = (
+            (front_min_x + 0.28, front_center_x - 0.18)
+            if front_zones and door_center_x > front_center_x
+            else (
+                (min(front_max_x - 0.85, 0.25), front_max_x - 0.22)
+                if front_zones
+                else ((-w * 0.34, -0.18) if door_center_x > 0 else (0.25, w * 0.36))
+            )
+        )
+        for i, px in enumerate(planter_xs):
+            side = "left" if i == 0 else "right"
+            p_group = create_empty(f"storefront_planter_{side}", px, -0.018, front_z + 0.33, parent=group)
+            add_three_cylinder(f"ext_planter_{side}_ring", 0.145, 0.14, 0.022, (0.0, 0.011, 0.0), mats["brass"], parent=p_group)
+            add_three_cylinder(f"ext_planter_{side}_pot", 0.168, 0.132, 0.28, (0.0, 0.155, 0.0), mats["ceramic"], parent=p_group, vertices=20)
+            add_three_cylinder(f"ext_planter_{side}_soil", 0.152, 0.152, 0.018, (0.0, 0.288, 0.0), mats["soil"], parent=p_group)
+            add_three_sphere(f"ext_planter_{side}_dome", 0.165, (0.0, 0.40, 0.0), mats["leaf"], parent=p_group, scale_three=(1.06, 0.82, 1.06))
+            add_three_sphere(f"ext_planter_{side}_top", 0.11, (0.03, 0.50, 0.02), mats["leaf_silver"], parent=p_group)
+
+    menu_x = (
+        front_center_x + 0.06
+        if is_jewel_box
         else (
-            (min(front_max_x - 0.85, 0.25), front_max_x - 0.22)
-            if front_zones
-            else ((-w * 0.34, -0.18) if door_center_x > 0 else (0.25, w * 0.36))
+            front_center_x + 0.02
+            if front_zones and door_center_x <= front_center_x
+            else (0.24 if door_center_x > 0 else -0.45)
         )
     )
-    for i, px in enumerate(planter_xs):
-        side = "left" if i == 0 else "right"
-        p_group = create_empty(f"storefront_planter_{side}", px, -0.018, front_z + 0.33, parent=group)
-        add_three_cylinder(f"ext_planter_{side}_ring", 0.145, 0.14, 0.022, (0.0, 0.011, 0.0), mats["brass"], parent=p_group)
-        add_three_cylinder(f"ext_planter_{side}_pot", 0.168, 0.132, 0.28, (0.0, 0.155, 0.0), mats["ceramic"], parent=p_group, vertices=20)
-        add_three_cylinder(f"ext_planter_{side}_soil", 0.152, 0.152, 0.018, (0.0, 0.288, 0.0), mats["soil"], parent=p_group)
-        add_three_sphere(f"ext_planter_{side}_dome", 0.165, (0.0, 0.40, 0.0), mats["leaf"], parent=p_group, scale_three=(1.06, 0.82, 1.06))
-        add_three_sphere(f"ext_planter_{side}_top", 0.11, (0.03, 0.50, 0.02), mats["leaf_silver"], parent=p_group)
-
-    menu_x = 0.24 if door_center_x > 0 else -0.45
-    menu_rot = 0.24 if door_center_x > 0 else -0.24
-    menu_board = create_empty("storefront_menu_board", menu_x, -0.018, front_z + 0.64, menu_rot, parent=group)
+    menu_rot = -0.20 if is_jewel_box else (0.24 if door_center_x > front_center_x else -0.24)
+    menu_y = 0.002 if is_jewel_box else -0.018
+    menu_z = front_z + 0.52 if is_jewel_box else front_z + 0.64
+    menu_board = create_empty("storefront_menu_board", menu_x, menu_y, menu_z, menu_rot, parent=group)
     for idx, z_sign in enumerate((-1.0, 1.0)):
         add_three_box(
             f"menu_panel_{idx}",
-            (0.38, 0.58, 0.022),
-            (0.0, 0.31, z_sign * 0.09),
+            (0.40, 0.62, 0.022),
+            (0.0, 0.33, z_sign * 0.095),
             mats["wainscot"],
             parent=menu_board,
             rot_x=z_sign * -0.18,
         )
         add_three_box(
             f"menu_card_{idx}",
-            (0.31, 0.42, 0.006),
-            (0.0, 0.32, z_sign * 0.104),
+            (0.33, 0.45, 0.006),
+            (0.0, 0.34, z_sign * 0.109),
             mats["ceramic"],
             parent=menu_board,
             rot_x=z_sign * -0.18,
         )
-    add_three_cylinder("menu_hinge_rod", 0.01, 0.01, 0.40, (0.0, 0.59, 0.0), mats["brass"], parent=menu_board, axis="X", vertices=12)
+    if is_jewel_box:
+        txt_dark = make_material("MenuBoardInkDark", hex_rgba(0x2F231C), roughness=0.45)
+        txt_accent = make_material("MenuBoardInkTerracotta", hex_rgba(0x9D4A26), roughness=0.45)
+        menu_font = None
+        for fp in ("/System/Library/Fonts/Supplemental/Futura.ttc", "/System/Library/Fonts/Helvetica.ttc"):
+            if Path(fp).exists():
+                menu_font = bpy.data.fonts.load(fp)
+                break
+        for line_i, (body, ly, lsize, lmat) in enumerate(
+            (
+                ("PURIN", 0.48, 0.026, txt_accent),
+                ("Fresh Pies", 0.38, 0.044, txt_dark),
+                ("at 11:00", 0.31, 0.046, txt_accent),
+                ("Baked daily", 0.22, 0.024, txt_dark),
+            )
+        ):
+            # Front face sits at local Three (0, ly, +0.114) tilted -0.18 rad around X
+            dz_tilt = (ly - 0.34) * math.sin(0.18)
+            bpy.ops.object.text_add(location=(0.0, -(0.115 - dz_tilt), ly), rotation=(math.pi * 0.5 - 0.18, 0.0, 0.0))
+            t_obj = bpy.context.active_object
+            t_obj.name = f"menu_text_{line_i}"
+            t_obj.data.body = body
+            t_obj.data.align_x = "CENTER"
+            t_obj.data.align_y = "CENTER"
+            t_obj.data.size = lsize
+            t_obj.data.extrude = 0.0015
+            if menu_font is not None:
+                t_obj.data.font = menu_font
+            t_obj.data.materials.append(lmat)
+            t_obj.parent = menu_board
+            t_obj.matrix_parent_inverse = Matrix.Identity(4)
+    add_three_cylinder("menu_hinge_rod", 0.01, 0.01, 0.42, (0.0, 0.63, 0.0), mats["brass"], parent=menu_board, axis="X", vertices=12)
+
+
+def move_hierarchy_to_collection(root_obj: bpy.types.Object, target_col: bpy.types.Collection) -> None:
+    stack = [root_obj]
+    while stack:
+        obj = stack.pop()
+        for c in list(obj.users_collection):
+            c.objects.unlink(obj)
+        if obj.name not in target_col.objects:
+            target_col.objects.link(obj)
+        stack.extend(obj.children)
+
+
+def build_exterior_facade(plan: dict, mats: dict) -> bpy.types.Collection | None:
+    facade = plan.get("exteriorFacade")
+    if not facade:
+        return None
+
+    scene = bpy.context.scene
+    ext_col = bpy.data.collections.new("ExteriorFacade")
+    scene.collection.children.link(ext_col)
+
+    w = plan["width"]
+    d = plan["depth"]
+    front_z = d * 0.5
+    ceiling_h = plan["ceilingHeight"]
+    lintel_top_y = float(facade.get("lintelTopY", 2.86))
+    cladding_hex = int(facade.get("claddingColor", 0xDDD4C2))
+    cladding_style = facade.get("claddingStyle", "rc-stucco")
+    shutter_hex = int(facade.get("shutterColor", 0x3B3530))
+
+    front_zones = (
+        [z for z in plan["zones"] if abs(max(z["z0"], z["z1"]) - front_z) < 0.05]
+        if plan.get("voids")
+        else []
+    )
+    front_min_x = min(min(z["x0"], z["x1"]) for z in front_zones) if front_zones else -w * 0.5
+    front_max_x = max(max(z["x0"], z["x1"]) for z in front_zones) if front_zones else w * 0.5
+    front_cx = (front_min_x + front_max_x) * 0.5
+    front_w = front_max_x - front_min_x
+    has_center_post = any(wall["id"] == "wall-south-center-post" for wall in plan["walls"])
+
+    cladding_img = (
+        make_grey_mosaic_tile_texture(cladding_hex)
+        if cladding_style == "grey-mosaic-tile"
+        else make_rc_stucco_texture(cladding_hex)
+    )
+    asphalt_img = make_asphalt_texture()
+
+    facade_mats = {
+        "rc": make_material(
+            "FacadeCladding",
+            (1.0, 1.0, 1.0, 1.0),
+            roughness=0.52 if cladding_style == "grey-mosaic-tile" else 0.84,
+            metallic=0.04 if cladding_style == "grey-mosaic-tile" else 0.02,
+            coat=0.22 if cladding_style == "grey-mosaic-tile" else 0.0,
+            image=cladding_img,
+        ),
+        "rc_shadow": make_material(
+            "FacadeRCShadow",
+            hex_rgba(0x757B84 if cladding_style == "grey-mosaic-tile" else 0xB8B09E),
+            roughness=0.82,
+            metallic=0.04,
+        ),
+        "rc_recess": make_material(
+            "FacadeRCRecess",
+            hex_rgba(0xC5C9CE if cladding_style == "grey-mosaic-tile" else 0xC9C1B0),
+            roughness=0.84,
+            metallic=0.02,
+        ),
+        "maroon_steel": make_material("FacadeMaroonSteel", hex_rgba(0x933532), roughness=0.42, metallic=0.32),
+        "stair_steel": make_material("FacadeStairSteel", hex_rgba(0x2F343B), roughness=0.54, metallic=0.46),
+        "stair_well_dark": make_material("FacadeStairwellDark", hex_rgba(0x3B4047), roughness=0.86, metallic=0.04),
+        "shutter": make_material("FacadeShutterSteel", hex_rgba(shutter_hex), roughness=0.44, metallic=0.48),
+        "dark_frame": make_material("FacadeDarkFrame", hex_rgba(0x2A2927), roughness=0.38, metallic=0.55),
+        "white_steel": make_material("FacadeWhiteSteel", hex_rgba(0xF1F2F0), roughness=0.38, metallic=0.25),
+        "upper_glass": make_material(
+            "FacadeUpperGlass",
+            hex_rgba(0x323D45),
+            roughness=0.06,
+            metallic=0.18,
+            coat=1.0,
+            coat_roughness=0.04,
+        ),
+        "ceiling": make_material("InteriorCeilingWhite", hex_rgba(0xF6F2E8), roughness=0.78, metallic=0.0),
+        "asphalt": make_material("TokyoAsphaltRoad", (1.0, 1.0, 1.0, 1.0), roughness=0.82, metallic=0.03, image=asphalt_img),
+        "road_line": make_material("TokyoRoadWhiteLine", hex_rgba(0xF3F2EC), roughness=0.72, metallic=0.0),
+        "grate": make_material("DrainGrateSteel", hex_rgba(0x5A5D60), roughness=0.52, metallic=0.58),
+        "pole": make_material("UtilityPoleConcrete", hex_rgba(0x9A9B98), roughness=0.86, metallic=0.04),
+        "neighbor_dark": make_material("NeighborModernDark", hex_rgba(0x454341), roughness=0.68, metallic=0.12),
+        "neighbor_brick": make_material(
+            "NeighborBrownBrick",
+            (1.0, 1.0, 1.0, 1.0),
+            roughness=0.76,
+            metallic=0.04,
+            image=make_brown_brick_texture(),
+        ),
+        "neighbor_white_tile": make_material(
+            "NeighborWhiteTile",
+            (1.0, 1.0, 1.0, 1.0),
+            roughness=0.44,
+            coat=0.25,
+            image=make_white_tile_texture(),
+        ),
+        "plaque": make_material("HataBluePlaque", (1.0, 1.0, 1.0, 1.0), roughness=0.32, coat=0.4, image=make_blue_plaque_texture()),
+        "address_plate": make_material(
+            "JPAddressPlate210",
+            (1.0, 1.0, 1.0, 1.0),
+            roughness=0.28,
+            coat=0.45,
+            image=make_jp_address_plate_texture(),
+        ),
+    }
+
+    root = create_empty("exterior_facade_root", 0.0, 0.0, 0.0)
+
+    # 1. Full-height interior enclosure (ceiling & upper side/rear walls) so glass view has zero sky leak
+    upper_h = max(0.2, ceiling_h - 1.24)
+    upper_cy = 1.24 + upper_h * 0.5
+    if plan.get("voids"):
+        for zone in plan["zones"]:
+            zw = abs(zone["x1"] - zone["x0"])
+            zd = abs(zone["z1"] - zone["z0"])
+            zcx = (zone["x0"] + zone["x1"]) * 0.5
+            zcz = (zone["z0"] + zone["z1"]) * 0.5
+            add_three_box(
+                f"ext_interior_ceiling_{zone['id']}",
+                (zw + 0.16, 0.14, zd + 0.16),
+                (zcx, ceiling_h + 0.07, zcz),
+                facade_mats["ceiling"],
+                parent=root,
+            )
+        for wall in plan["walls"]:
+            if not wall.get("exterior"):
+                continue
+            if abs(wall["z0"] - front_z) < 0.05 and abs(wall["z1"] - front_z) < 0.05:
+                continue
+            dx = wall["x1"] - wall["x0"]
+            dz = wall["z1"] - wall["z0"]
+            wlen = math.hypot(dx, dz)
+            if wlen < 0.05:
+                continue
+            rot_y = -math.atan2(dz, dx)
+            is_north = abs(dz) < 0.05 and (wall["z0"] + wall["z1"]) * 0.5 < -d * 0.4
+            h_up = max(0.15, ceiling_h - 2.30) if is_north else upper_h
+            cy_up = (2.30 + h_up * 0.5) if is_north else upper_cy
+            add_three_box(
+                f"ext_upper_{wall['id']}",
+                (wlen + 0.12, h_up, wall["thickness"]),
+                ((wall["x0"] + wall["x1"]) * 0.5, cy_up, (wall["z0"] + wall["z1"]) * 0.5),
+                mats["wall_int"],
+                parent=root,
+                rot_y=rot_y,
+            )
+    else:
+        add_three_box("ext_interior_ceiling", (w + 0.16, 0.14, d + 0.16), (0.0, ceiling_h + 0.07, 0.0), facade_mats["ceiling"], parent=root)
+        add_three_box("ext_upper_wall_west", (0.16, upper_h, d + 0.12), (-w * 0.5, upper_cy, 0.0), mats["wall_int"], parent=root)
+        add_three_box("ext_upper_wall_east", (0.16, upper_h, d + 0.12), (w * 0.5, upper_cy, 0.0), mats["wall_int"], parent=root)
+        add_three_box("ext_upper_wall_north", (w + 0.16, max(0.15, ceiling_h - 2.30), 0.16), (0.0, 2.30 + max(0.15, ceiling_h - 2.30) * 0.5, -d * 0.5), mats["wall_int"], parent=root)
+
+    # 2. Full-height 1F exterior piers, plinth, lintel & jewel-box surround (or shutter housing)
+    is_jewel_box = bool(facade.get("jewelBoxFrame"))
+    jewel_timber_mat = make_material("JewelBoxTimber", hex_rgba(0x875A38), roughness=0.52, metallic=0.04, coat=0.16, coat_roughness=0.38)
+    jewel_bronze_mat = make_material("JewelBoxBronze", hex_rgba(0x2F231C), roughness=0.40, metallic=0.38)
+    lantern_2700k_mat = make_material(
+        "LanternGlobe2700K",
+        hex_rgba(0xFFE9BA),
+        roughness=0.16,
+        emission_rgba=hex_rgba(0xFFBC57),
+        emission_strength=8.5,
+    )
+
+    pier_depth = 0.26 if is_jewel_box else 0.24
+    pier_z = front_z + 0.03
+    pier_mat = jewel_timber_mat if is_jewel_box else facade_mats["rc"]
+    if has_center_post:
+        pier_specs = (
+            ("west", front_min_x + 0.10, 0.22),
+            ("center", 0.0, 0.17),
+            ("east", front_max_x - 0.10, 0.22),
+        )
+    else:
+        pier_specs = (
+            ("west", front_min_x + 0.12, 0.24),
+            ("east", front_max_x - 0.12, 0.24),
+        )
+    for label, px, pw in pier_specs:
+        add_three_box(
+            f"ext_1f_pier_{label}",
+            (pw, lintel_top_y, pier_depth),
+            (px, lintel_top_y * 0.5, pier_z),
+            pier_mat,
+            parent=root,
+            uv_repeat=(max(0.35, pw * 1.4), 2.2 if cladding_style == "grey-mosaic-tile" else 1.5),
+        )
+        add_three_box(
+            f"ext_1f_pier_plinth_{label}",
+            (pw + 0.016, 0.12, pier_depth + 0.016),
+            (px, 0.06, pier_z),
+            jewel_bronze_mat if is_jewel_box else mats["plinth"],
+            parent=root,
+        )
+
+    lintel_bot_y = 2.40 if is_jewel_box else 2.42
+    lintel_h = max(0.28, lintel_top_y - lintel_bot_y)
+    add_three_box(
+        "ext_1f_lintel_beam",
+        (front_w + 0.10, lintel_h, 0.30 if is_jewel_box else 0.26),
+        (front_cx, lintel_bot_y + lintel_h * 0.5, front_z + 0.05 if is_jewel_box else front_z + 0.04),
+        pier_mat,
+        parent=root,
+        uv_repeat=(front_w * 0.85, 0.55),
+    )
+    if is_jewel_box:
+        # Deep espresso-bronze jewel-box outer casing cleanly separating the warm bay from cool grey apartment tile
+        add_three_box("ext_jewelbox_crown", (front_w + 0.16, 0.06, 0.36), (front_cx, lintel_top_y + 0.02, front_z + 0.07), jewel_bronze_mat, parent=root)
+        add_three_box("ext_jewelbox_casing_w", (0.06, lintel_top_y + 0.04, 0.34), (front_min_x - 0.02, lintel_top_y * 0.5, front_z + 0.06), jewel_bronze_mat, parent=root)
+        add_three_box("ext_jewelbox_casing_e", (0.06, lintel_top_y + 0.04, 0.34), (front_max_x + 0.02, lintel_top_y * 0.5, front_z + 0.06), jewel_bronze_mat, parent=root)
+
+        # 24 vertical fluted honey-walnut timber slats across the upper fascia transom
+        for s_idx in range(24):
+            sx = front_min_x + 0.08 + ((front_w - 0.16) * (s_idx + 0.5)) / 24.0
+            add_three_box(f"ext_jewelbox_slat_{s_idx}", (0.032, lintel_h - 0.05, 0.024), (sx, lintel_bot_y + lintel_h * 0.5, front_z + 0.205), jewel_timber_mat, parent=root)
+
+        # Brushed champagne-brass inner jewel-box reveal framing the 2.38 m full-height clear glass
+        open_w = front_w - 0.42
+        open_h = 2.38
+        add_three_box("ext_jewelbox_brass_top", (open_w + 0.06, 0.032, 0.20), (front_cx, open_h + 0.015, front_z + 0.06), mats["brass"], parent=root)
+        add_three_box("ext_jewelbox_brass_w", (0.032, open_h, 0.20), (front_min_x + 0.23, open_h * 0.5, front_z + 0.06), mats["brass"], parent=root)
+        add_three_box("ext_jewelbox_brass_e", (0.032, open_h, 0.20), (front_max_x - 0.23, open_h * 0.5, front_z + 0.06), mats["brass"], parent=root)
+
+        # 3 recessed 2700K soffit downlights + twin 2700K frosted-glass globe pendants right behind the glass
+        for d_idx, lx in enumerate((front_min_x + 0.52, front_cx, front_max_x - 0.52)):
+            add_three_cylinder(f"ext_jewelbox_downlight_{d_idx}", 0.045, 0.045, 0.012, (lx, lintel_bot_y - 0.004, front_z + 0.12), lantern_2700k_mat, parent=root, vertices=16)
+
+        for p_idx, px in enumerate((-0.76, -0.10)):
+            add_three_cylinder(f"ext_lantern_cord_{p_idx}", 0.006, 0.006, 0.54, (px, 2.28, front_z - 0.36), mats["brass"], parent=root, vertices=8)
+            add_three_cylinder(f"ext_lantern_cap_{p_idx}", 0.034, 0.024, 0.042, (px, 2.02, front_z - 0.36), mats["brass"], parent=root, vertices=14)
+            add_three_sphere(f"ext_lantern_globe_{p_idx}", 0.098, (px, 1.92, front_z - 0.36), lantern_2700k_mat, parent=root)
+
+        # Real Cycles 2700K warm lantern point lights illuminating the golden pie showcase & terracotta threshold
+        for l_name, l_pos_three, l_energy, l_radius in (
+            ("LanternGlowWindow", (-0.43, 1.82, front_z - 0.42), 180.0, 0.28),
+            ("LanternGlowVitrine", (-0.43, 1.18, front_z - 0.48), 75.0, 0.18),
+            ("LanternGlowThreshold", (front_cx, 2.26, front_z + 0.36), 55.0, 0.24),
+        ):
+            bpy.ops.object.light_add(type="POINT", location=(l_pos_three[0], -l_pos_three[2], l_pos_three[1]))
+            l_obj = bpy.context.active_object
+            l_obj.name = l_name
+            l_obj.data.energy = l_energy
+            l_obj.data.color = (1.0, 0.74, 0.40)
+            l_obj.data.shadow_soft_size = l_radius
+            l_obj.parent = root
+            l_obj.matrix_parent_inverse = Matrix.Identity(4)
+
+        # Projecting perpendicular brass-and-cream blade sign on the right jewel-box edge
+        blade_x = front_max_x + 0.02
+        blade_y = 2.22
+        blade_z = front_z + 0.42
+        add_three_box("ext_blade_bracket_top", (0.024, 0.024, 0.44), (blade_x, blade_y + 0.13, blade_z - 0.04), mats["brass"], parent=root)
+        add_three_box("ext_blade_bracket_bot", (0.024, 0.024, 0.44), (blade_x, blade_y - 0.13, blade_z - 0.04), mats["brass"], parent=root)
+        add_three_box("ext_blade_panel", (0.032, 0.24, 0.38), (blade_x, blade_y, blade_z + 0.02), mats["ceramic"], parent=root)
+        add_three_box("ext_blade_frame_t", (0.038, 0.016, 0.39), (blade_x, blade_y + 0.12, blade_z + 0.02), mats["brass"], parent=root)
+        add_three_box("ext_blade_frame_b", (0.038, 0.016, 0.39), (blade_x, blade_y - 0.12, blade_z + 0.02), mats["brass"], parent=root)
+
+    if facade.get("neighborContext") == "hata-kinshi-2-10-7":
+        add_three_box(
+            "ext_1f_slab_joint",
+            (11.6, 0.024, 0.29),
+            (0.0, lintel_top_y, front_z + 0.05),
+            facade_mats["rc_shadow"],
+            parent=root,
+        )
+
+    if facade.get("shutterBox") and not is_jewel_box:
+        shutter_h = 0.27
+        if has_center_post:
+            add_three_box(
+                "ext_shutter_housing_west",
+                (2.44, shutter_h, 0.22),
+                (-1.31, 2.15 + shutter_h * 0.5, front_z + 0.05),
+                facade_mats["shutter"],
+                parent=root,
+            )
+            add_three_box(
+                "ext_shutter_housing_east",
+                (2.44, shutter_h, 0.22),
+                (1.31, 2.15 + shutter_h * 0.5, front_z + 0.05),
+                facade_mats["shutter"],
+                parent=root,
+            )
+            for side, cx in (("west", -1.31), ("east", 1.31)):
+                add_three_box(
+                    f"ext_shutter_slot_{side}",
+                    (2.38, 0.022, 0.04),
+                    (cx, 2.152, front_z + 0.11),
+                    facade_mats["dark_frame"],
+                    parent=root,
+                )
+        else:
+            bay_clear = max(1.2, front_w - 0.44)
+            add_three_box(
+                "ext_shutter_housing_single",
+                (bay_clear, shutter_h, 0.22),
+                (front_cx, 2.15 + shutter_h * 0.5, front_z + 0.05),
+                facade_mats["shutter"],
+                parent=root,
+            )
+            add_three_box(
+                "ext_shutter_slot_single",
+                (bay_clear - 0.06, 0.022, 0.04),
+                (front_cx, 2.152, front_z + 0.11),
+                facade_mats["dark_frame"],
+                parent=root,
+            )
+
+    # 3. Sloped bakery canvas awning, valance, cream fascia sign & brass wall sconces
+    aw = facade.get("awning")
+    if aw:
+        aw_color = int(aw.get("color", 0x4B3B31))
+        aw_trim = int(aw.get("trimColor", 0xF4ECDC))
+        aw_proj = float(aw.get("projection", 0.84))
+        aw_top_y = float(aw.get("topY", 2.58))
+        aw_front_y = float(aw.get("frontDropY", 2.24))
+        aw_val_h = float(aw.get("valanceHeight", 0.22))
+        aw_w = front_w - 0.18
+        dy = aw_top_y - aw_front_y
+        slope_len = math.hypot(aw_proj, dy)
+        slope_pitch = math.atan2(dy, aw_proj)
+        wall_face_z = front_z + 0.15
+
+        aw_mat = make_material(
+            "FacadeAwningCanvas",
+            (1.0, 1.0, 1.0, 1.0),
+            roughness=0.86,
+            metallic=0.02,
+            image=make_awning_texture(aw_color, aw_trim),
+        )
+        aw_solid_mat = make_material("FacadeAwningSolid", hex_rgba(aw_color), roughness=0.86, metallic=0.02)
+        trim_mat = make_material("FacadeAwningTrim", hex_rgba(aw_trim), roughness=0.55, metallic=0.04)
+        sign_mat = make_material(
+            "FacadeSignboardEnamel",
+            (1.0, 1.0, 1.0, 1.0),
+            roughness=0.34,
+            coat=0.35,
+            image=make_signboard_texture(aw.get("signText", "PURIN")),
+        )
+
+        # Sloped top canvas roof (positive rot_x tilts south/-Y front edge downward)
+        add_three_box(
+            "ext_awning_roof",
+            (aw_w, 0.036, slope_len),
+            (front_cx, (aw_top_y + aw_front_y) * 0.5, wall_face_z + aw_proj * 0.5),
+            aw_mat,
+            parent=root,
+            rot_x=slope_pitch,
+            uv_repeat=(aw_w * 1.6, 1.0),
+        )
+        valance_z = wall_face_z + aw_proj
+        add_three_box(
+            "ext_awning_valance",
+            (aw_w, aw_val_h, 0.026),
+            (front_cx, aw_front_y - aw_val_h * 0.5, valance_z),
+            aw_solid_mat,
+            parent=root,
+        )
+        add_three_box(
+            "ext_awning_valance_trim",
+            (aw_w + 0.008, 0.022, 0.030),
+            (front_cx, aw_front_y - aw_val_h + 0.022, valance_z + 0.003),
+            trim_mat,
+            parent=root,
+        )
+        # Sloped trapezoidal canvas end cheeks matching exact awning pitch
+        import bmesh
+
+        for side, sx in (("west", front_cx - aw_w * 0.5 + 0.015), ("east", front_cx + aw_w * 0.5 - 0.015)):
+            bm = bmesh.new()
+            t = 0.014
+            y_back_bl = -wall_face_z
+            y_front_bl = -valance_z
+            z_bot = aw_front_y - aw_val_h
+            z_front_top = aw_front_y
+            z_back_top = aw_top_y
+            pts = [
+                (sx - t, y_back_bl, z_bot),
+                (sx - t, y_front_bl, z_bot),
+                (sx - t, y_front_bl, z_front_top),
+                (sx - t, y_back_bl, z_back_top),
+                (sx + t, y_back_bl, z_bot),
+                (sx + t, y_front_bl, z_bot),
+                (sx + t, y_front_bl, z_front_top),
+                (sx + t, y_back_bl, z_back_top),
+            ]
+            verts = [bm.verts.new(p) for p in pts]
+            bm.faces.new((verts[0], verts[1], verts[2], verts[3]))
+            bm.faces.new((verts[7], verts[6], verts[5], verts[4]))
+            bm.faces.new((verts[0], verts[4], verts[5], verts[1]))
+            bm.faces.new((verts[1], verts[5], verts[6], verts[2]))
+            bm.faces.new((verts[2], verts[6], verts[7], verts[3]))
+            bm.faces.new((verts[3], verts[7], verts[4], verts[0]))
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            mesh = bpy.data.meshes.new(f"ext_awning_cheek_{side}_mesh")
+            bm.to_mesh(mesh)
+            bm.free()
+            cheek_obj = bpy.data.objects.new(f"ext_awning_cheek_{side}", mesh)
+            cheek_obj.data.materials.append(aw_solid_mat)
+            bpy.context.scene.collection.objects.link(cheek_obj)
+            cheek_obj.parent = root
+            cheek_obj.matrix_parent_inverse = Matrix.Identity(4)
+
+        # Centered matte cream signboard panel + crisp 3D extruded architectural lettering
+        sign_y = aw_front_y - aw_val_h * 0.44
+        sign_w = min(1.68, aw_w * 0.58)
+        add_three_box(
+            "ext_awning_sign_board",
+            (sign_w, 0.165, 0.018),
+            (front_cx, sign_y, valance_z + 0.016),
+            sign_mat,
+            parent=root,
+            uv_repeat=(1.0, 1.0),
+        )
+        sign_text_mat = make_material("FacadeSignText", hex_rgba(0x3A2C23), roughness=0.35, metallic=0.12)
+        bpy.ops.object.text_add(location=(front_cx, -(valance_z + 0.028), sign_y), rotation=(math.pi * 0.5, 0.0, 0.0))
+        text_obj = bpy.context.active_object
+        text_obj.name = "ext_awning_sign_text"
+        text_obj.data.body = (aw.get("signText", "PURIN")).upper()
+        text_obj.data.align_x = "CENTER"
+        text_obj.data.align_y = "CENTER"
+        text_obj.data.size = 0.108 if sign_w < 1.55 else 0.112
+        text_obj.data.space_character = 1.32 if sign_w < 1.55 else 1.38
+        text_obj.data.extrude = 0.004
+        for candidate_font in (
+            "/System/Library/Fonts/Supplemental/Futura.ttc",
+            "/System/Library/Fonts/Supplemental/Optima.ttc",
+            "/System/Library/Fonts/Helvetica.ttc",
+        ):
+            if Path(candidate_font).exists():
+                text_obj.data.font = bpy.data.fonts.load(candidate_font)
+                break
+        text_obj.data.materials.append(sign_text_mat)
+        text_obj.parent = root
+        text_obj.matrix_parent_inverse = Matrix.Identity(4)
+        # Brass mounting frame & gooseneck exterior sconces along the fascia above awning
+        sconce_xs = (front_cx - 1.95, front_cx, front_cx + 1.95) if front_w >= 4.2 else (front_cx - 0.82, front_cx + 0.82)
+        for idx, lx in enumerate(sconce_xs):
+            add_three_cylinder(f"ext_sconce_base_{idx}", 0.042, 0.042, 0.024, (lx, lintel_top_y - 0.15, wall_face_z + 0.01), mats["brass"], parent=root, axis="Y")
+            add_three_box(f"ext_sconce_arm_{idx}", (0.02, 0.02, 0.34), (lx, lintel_top_y - 0.14, wall_face_z + 0.17), mats["brass"], parent=root)
+            add_three_cylinder(f"ext_sconce_shade_{idx}", 0.045, 0.115, 0.095, (lx, lintel_top_y - 0.21, wall_face_z + 0.33), mats["brass"], parent=root)
+            add_three_sphere(f"ext_sconce_bulb_{idx}", 0.036, (lx, lintel_top_y - 0.25, wall_face_z + 0.33), mats["bulb"], parent=root)
+
+    # 4. Authentic upper facade architecture
+    if facade.get("upperFacadeStyle") == "balcony-and-windows":
+        f2_bot = lintel_top_y
+        f2_top = 5.58
+        f2_h = f2_top - f2_bot
+        f2_z = front_z + 0.04
+
+        # Left side solid wall & balcony framing (-5.8..-2.55), center pier (-0.22..+0.18), right wall (+0.18..+5.65)
+        add_three_box("ext_2f_wall_far_west", (3.25, f2_h, 0.26), (-4.175, f2_bot + f2_h * 0.5, f2_z), facade_mats["rc"], parent=root, uv_repeat=(1.8, 1.4))
+        add_three_box("ext_2f_balcony_divider", (0.40, f2_h, 0.28), (-0.02, f2_bot + f2_h * 0.5, f2_z), facade_mats["rc"], parent=root, uv_repeat=(0.4, 1.4))
+        add_three_box("ext_2f_balcony_head", (2.38, 0.42, 0.28), (-1.38, f2_top - 0.21, f2_z), facade_mats["rc"], parent=root, uv_repeat=(1.2, 0.3))
+        add_three_box("ext_2f_balcony_slab", (2.40, 0.18, 0.85), (-1.38, f2_bot + 0.09, f2_z - 0.28), facade_mats["rc_recess"], parent=root)
+        add_three_box("ext_2f_balcony_back", (2.42, f2_h, 0.20), (-1.38, f2_bot + f2_h * 0.5, f2_z - 0.68), facade_mats["rc_recess"], parent=root)
+        # Seal left & right side return walls of the 2F balcony recess cleanly behind front facade plane
+        add_three_box("ext_2f_balcony_side_west", (0.16, f2_h - 0.04, 0.68), (-2.54, f2_bot + f2_h * 0.5, f2_z - 0.36), facade_mats["rc_recess"], parent=root)
+        add_three_box("ext_2f_balcony_side_east", (0.16, f2_h - 0.04, 0.68), (-0.23, f2_bot + f2_h * 0.5, f2_z - 0.36), facade_mats["rc_recess"], parent=root)
+        # Recessed dark-framed 2F balcony sliding terrace door
+        add_three_box("ext_2f_balc_door_frame", (1.95, 1.98, 0.08), (-1.38, f2_bot + 1.15, f2_z - 0.57), facade_mats["dark_frame"], parent=root)
+        add_three_box("ext_2f_balc_door_glass", (1.82, 1.84, 0.02), (-1.38, f2_bot + 1.15, f2_z - 0.55), facade_mats["upper_glass"], parent=root)
+        add_three_box("ext_2f_balc_door_mullion", (0.045, 1.88, 0.07), (-1.38, f2_bot + 1.15, f2_z - 0.55), facade_mats["dark_frame"], parent=root)
+        # Authentic Hata Bldg 2F horizontal bar steel balcony railing
+        add_three_box("ext_2f_rail_top", (2.34, 0.042, 0.05), (-1.38, f2_bot + 1.06, f2_z + 0.05), facade_mats["dark_frame"], parent=root)
+        for r_idx, ry in enumerate((0.28, 0.48, 0.68, 0.88)):
+            add_three_box(f"ext_2f_rail_bar_{r_idx}", (2.34, 0.022, 0.026), (-1.38, f2_bot + ry, f2_z + 0.05), facade_mats["dark_frame"], parent=root)
+        for p_idx, px in enumerate((-2.48, -1.75, -1.00, -0.28)):
+            add_three_box(f"ext_2f_rail_post_{p_idx}", (0.032, 0.94, 0.036), (px, f2_bot + 0.59, f2_z + 0.05), facade_mats["dark_frame"], parent=root)
+
+        # Right 2F flat cream-beige wall plane with two recessed horizontal sliding windows
+        add_three_box("ext_2f_right_sill_wall", (5.48, 0.92, 0.26), (2.92, f2_bot + 0.46, f2_z), facade_mats["rc"], parent=root, uv_repeat=(2.6, 0.6))
+        add_three_box("ext_2f_right_head_wall", (5.48, 0.68, 0.26), (2.92, f2_top - 0.34, f2_z), facade_mats["rc"], parent=root, uv_repeat=(2.6, 0.5))
+        for w_idx, (wx0, wx1) in enumerate(((0.32, 2.02), (2.42, 3.55), (4.05, 5.15))):
+            w_cx = (wx0 + wx1) * 0.5
+            w_span = wx1 - wx0
+            wy_bot = f2_bot + 0.92
+            wy_h = f2_h - 0.92 - 0.68
+            wy_cy = wy_bot + wy_h * 0.5
+            add_three_box(f"ext_2f_win_frame_{w_idx}", (w_span, wy_h, 0.14), (w_cx, wy_cy, f2_z - 0.04), facade_mats["dark_frame"], parent=root)
+            add_three_box(f"ext_2f_win_glass_{w_idx}", (w_span - 0.10, wy_h - 0.10, 0.02), (w_cx, wy_cy, f2_z - 0.02), facade_mats["upper_glass"], parent=root)
+            add_three_box(f"ext_2f_win_mid_{w_idx}", (0.04, wy_h - 0.06, 0.09), (w_cx, wy_cy, f2_z - 0.01), facade_mats["dark_frame"], parent=root)
+            add_three_box(f"ext_2f_win_sill_{w_idx}", (w_span + 0.08, 0.045, 0.10), (w_cx, wy_bot - 0.015, f2_z + 0.14), facade_mats["rc_shadow"], parent=root)
+        # Solid wall piers between the 2F right windows
+        for p_idx, (px0, px1) in enumerate(((0.18, 0.32), (2.02, 2.42), (3.55, 4.05), (5.15, 5.66))):
+            wy_bot = f2_bot + 0.92
+            wy_h = f2_h - 0.92 - 0.68
+            add_three_box(
+                f"ext_2f_right_pier_{p_idx}",
+                (px1 - px0, wy_h, 0.26),
+                ((px0 + px1) * 0.5, wy_bot + wy_h * 0.5, f2_z),
+                facade_mats["rc"],
+                parent=root,
+                uv_repeat=(0.4, 0.8),
+            )
+
+        # Lower 3F facade band (so top of frame shows continuous 4-story Hata Bldg architecture)
+        add_three_box("ext_3f_slab_joint", (11.6, 0.026, 0.29), (0.0, f2_top, f2_z + 0.01), facade_mats["rc_shadow"], parent=root)
+        add_three_box("ext_3f_lower_band", (11.5, 1.35, 0.26), (-0.05, f2_top + 0.675, f2_z), facade_mats["rc"], parent=root, uv_repeat=(5.0, 0.7))
+
+    elif facade.get("upperFacadeStyle") == "tiled-balcony-and-stairs":
+        # Authentic 1988 La Bertie Kinshi Koen (ラ・ベルティ錦糸公園) 5F silver-grey mosaic tile + maroon steel trim
+        f2_bot = lintel_top_y
+        f2_top = 5.62
+        f2_h = f2_top - f2_bot
+        f2_z = front_z + 0.05
+        pier_cx = 0.50
+        pier_w = 0.44
+
+        # Signature continuous vertical grey-tiled pier spine rising from 1F through 2F–3F
+        add_three_box(
+            "ext_yokogawa_center_spine",
+            (pier_w, 7.20 - lintel_top_y, 0.32),
+            (pier_cx, lintel_top_y + (7.20 - lintel_top_y) * 0.5, f2_z + 0.03),
+            facade_mats["rc"],
+            parent=root,
+            uv_repeat=(0.5, 3.6),
+        )
+        # Continuous west edge tiled trim column
+        add_three_box(
+            "ext_yokogawa_west_edge",
+            (0.20, 7.20 - lintel_top_y, 0.28),
+            (front_min_x + 0.10, lintel_top_y + (7.20 - lintel_top_y) * 0.5, f2_z),
+            facade_mats["rc"],
+            parent=root,
+            uv_repeat=(0.3, 3.6),
+        )
+
+        # 2F left recessed balcony loggia (x = -2.25 .. +0.28)
+        balc_w = 2.48
+        balc_cx = -0.96
+        add_three_box("ext_2f_balc_slab", (balc_w, 0.16, 0.88), (balc_cx, f2_bot + 0.08, f2_z - 0.32), facade_mats["rc_recess"], parent=root)
+        add_three_box("ext_2f_balc_back", (balc_w + 0.12, f2_h, 0.22), (balc_cx, f2_bot + f2_h * 0.5, f2_z - 0.72), facade_mats["rc_recess"], parent=root)
+        add_three_box("ext_2f_balc_side_w", (0.14, f2_h, 0.72), (front_min_x + 0.09, f2_bot + f2_h * 0.5, f2_z - 0.36), facade_mats["rc_recess"], parent=root)
+        add_three_box("ext_2f_balc_side_e", (0.14, f2_h, 0.72), (0.30, f2_bot + f2_h * 0.5, f2_z - 0.36), facade_mats["rc_recess"], parent=root)
+        # 2F aluminum sliding terrace window inside balcony recess
+        add_three_box("ext_2f_balc_win_frame", (1.82, 1.88, 0.08), (balc_cx, f2_bot + 1.16, f2_z - 0.60), facade_mats["dark_frame"], parent=root)
+        add_three_box("ext_2f_balc_win_glass", (1.70, 1.76, 0.02), (balc_cx, f2_bot + 1.16, f2_z - 0.58), facade_mats["upper_glass"], parent=root)
+        add_three_box("ext_2f_balc_win_mid", (0.04, 1.80, 0.07), (balc_cx, f2_bot + 1.16, f2_z - 0.57), facade_mats["dark_frame"], parent=root)
+        # 2F lower parapet + signature maroon-red steel horizontal rail & bottom edge coping
+        add_three_box("ext_2f_balc_parapet", (balc_w, 0.44, 0.16), (balc_cx, f2_bot + 0.26, f2_z + 0.04), facade_mats["rc"], parent=root, uv_repeat=(2.2, 0.45))
+        add_three_box("ext_2f_balc_maroon_soffit", (balc_w + 0.04, 0.065, 0.19), (balc_cx, f2_bot + 0.025, f2_z + 0.045), facade_mats["maroon_steel"], parent=root)
+        add_three_box("ext_2f_balc_rail_top", (balc_w - 0.04, 0.042, 0.045), (balc_cx, f2_bot + 1.02, f2_z + 0.06), facade_mats["maroon_steel"], parent=root)
+        add_three_box("ext_2f_balc_rail_mid", (balc_w - 0.04, 0.024, 0.028), (balc_cx, f2_bot + 0.74, f2_z + 0.06), facade_mats["maroon_steel"], parent=root)
+        for p_idx, px in enumerate((-2.06, -1.32, -0.60, 0.14)):
+            add_three_box(f"ext_2f_balc_post_{p_idx}", (0.032, 0.58, 0.036), (px, f2_bot + 0.74, f2_z + 0.06), facade_mats["maroon_steel"], parent=root)
+
+        # 2F right cantilevered grey-tiled stair landing parapet box (x = +0.72 .. +2.25)
+        stair_box_w = 1.54
+        stair_box_cx = 1.48
+        add_three_box(
+            "ext_2f_stair_landing_box",
+            (stair_box_w, 1.32, 0.26),
+            (stair_box_cx, f2_bot + 0.68, f2_z + 0.14),
+            facade_mats["rc"],
+            parent=root,
+            uv_repeat=(1.5, 1.25),
+        )
+        add_three_box(
+            "ext_2f_stair_landing_soffit_trim",
+            (stair_box_w + 0.04, 0.06, 0.30),
+            (stair_box_cx, f2_bot + 0.02, f2_z + 0.14),
+            facade_mats["maroon_steel"],
+            parent=root,
+        )
+        add_three_box(
+            "ext_2f_stair_landing_underside",
+            (stair_box_w, 0.12, 1.45),
+            (stair_box_cx, f2_bot + 0.06, f2_z - 0.56),
+            facade_mats["rc_recess"],
+            parent=root,
+        )
+        # Upper stairwell open shadow bay between 2F landing parapet and 3F landing box
+        add_three_box(
+            "ext_2f_stairwell_back",
+            (stair_box_w + 0.10, 4.40, 0.18),
+            (stair_box_cx, f2_bot + 2.20, f2_z - 1.35),
+            facade_mats["stair_well_dark"],
+            parent=root,
+        )
+        add_three_box(
+            "ext_2f_stairwell_east_wall",
+            (0.16, 4.40, 1.60),
+            (w * 0.5 - 0.06, f2_bot + 2.20, f2_z - 0.62),
+            facade_mats["rc_recess"],
+            parent=root,
+        )
+
+        # 3F lower grey-tiled balcony parapet & cantilevered 3F stair landing box (authentic 5F rhythm)
+        add_three_box("ext_3f_balc_maroon_soffit", (balc_w + 0.06, 0.06, 0.22), (balc_cx, f2_top + 0.02, f2_z + 0.06), facade_mats["maroon_steel"], parent=root)
+        add_three_box(
+            "ext_3f_balc_parapet",
+            (balc_w, 1.18, 0.22),
+            (balc_cx, f2_top + 0.62, f2_z + 0.04),
+            facade_mats["rc"],
+            parent=root,
+            uv_repeat=(2.2, 1.1),
+        )
+        add_three_box("ext_3f_balc_back", (balc_w + 0.12, 1.60, 0.20), (balc_cx, f2_top + 0.80, f2_z - 0.72), facade_mats["rc_recess"], parent=root)
+        add_three_box("ext_3f_balc_rail", (balc_w - 0.04, 0.036, 0.04), (balc_cx, f2_top + 1.36, f2_z + 0.06), facade_mats["maroon_steel"], parent=root)
+        add_three_box(
+            "ext_3f_stair_landing_box",
+            (stair_box_w, 1.28, 0.26),
+            (stair_box_cx, f2_top + 0.66, f2_z + 0.14),
+            facade_mats["rc"],
+            parent=root,
+            uv_repeat=(1.5, 1.2),
+        )
+        add_three_box(
+            "ext_3f_stair_landing_trim",
+            (stair_box_w + 0.04, 0.06, 0.30),
+            (stair_box_cx, f2_top + 0.02, f2_z + 0.14),
+            facade_mats["maroon_steel"],
+            parent=root,
+        )
+
+    # 5. Authentic neighboring 1F bays & street context
+    if facade.get("neighborContext") == "hata-kinshi-2-10-7":
+        # Left neighbor bay (Room 101 Coffee Tommy edge + brown awning return)
+        add_three_box("ext_left_neighbor_wall", (3.10, lintel_top_y, 0.26), (-4.28, lintel_top_y * 0.5, front_z + 0.03), facade_mats["rc"], parent=root, uv_repeat=(1.6, 1.5))
+        add_three_box("ext_left_neighbor_glass", (1.95, 1.95, 0.06), (-4.20, 1.12, front_z + 0.14), facade_mats["upper_glass"], parent=root)
+        add_three_box("ext_left_neighbor_frame", (2.06, 2.06, 0.09), (-4.20, 1.12, front_z + 0.12), facade_mats["dark_frame"], parent=root)
+        add_three_box("ext_left_neighbor_awning", (2.35, 0.42, 0.78), (-4.18, 2.34, front_z + 0.52), make_material("NeighborAwningBrown", hex_rgba(0x5A493E), roughness=0.88), parent=root)
+
+        # Far-left Tokyo concrete utility pole (placed cleanly outside storefront line)
+        add_three_cylinder("ext_tokyo_utility_pole", 0.105, 0.145, 7.4, (-3.65, 3.65, front_z + 1.05), facade_mats["pole"], parent=root, vertices=18)
+        add_three_box("ext_pole_crossarm", (0.72, 0.06, 0.06), (-3.65, 5.45, front_z + 1.05), facade_mats["dark_frame"], parent=root)
+
+        # Right intermediate broad cream pier with Hata Bldg's real blue-and-white building plaque
+        add_three_box("ext_right_broad_pier", (1.16, lintel_top_y, 0.26), (3.31, lintel_top_y * 0.5, front_z + 0.03), facade_mats["rc"], parent=root, uv_repeat=(0.8, 1.5))
+        add_three_box("ext_right_broad_plinth", (1.18, 0.12, 0.28), (3.31, 0.06, front_z + 0.03), mats["plinth"], parent=root)
+        add_three_box("ext_hata_blue_plaque", (0.34, 0.25, 0.016), (3.34, 1.42, front_z + 0.17), facade_mats["plaque"], parent=root, uv_repeat=(1.0, 1.0))
+        add_three_box("ext_hata_intercom", (0.14, 0.20, 0.032), (3.00, 1.38, front_z + 0.17), facade_mats["dark_frame"], parent=root)
+
+        # Right recessed building stairwell doorway bay & end pier
+        add_three_box("ext_right_entry_lintel", (1.36, 0.58, 0.26), (4.55, lintel_top_y - 0.29, front_z + 0.03), facade_mats["rc"], parent=root)
+        add_three_box("ext_right_entry_fascia", (1.36, 0.20, 0.28), (4.55, 2.24, front_z + 0.05), facade_mats["dark_frame"], parent=root)
+        add_three_box("ext_right_entry_recess", (1.34, 2.15, 0.18), (4.55, 1.08, front_z - 0.28), facade_mats["dark_frame"], parent=root)
+        add_three_box("ext_right_entry_glass", (1.16, 1.98, 0.02), (4.55, 1.08, front_z - 0.18), facade_mats["upper_glass"], parent=root)
+        add_three_box("ext_right_end_pier", (0.46, lintel_top_y, 0.26), (5.44, lintel_top_y * 0.5, front_z + 0.03), facade_mats["rc"], parent=root)
+
+        # Taller dark charcoal-brown neighboring modern building + street shrub at far right
+        add_three_box("ext_far_right_building", (3.6, 7.2, 2.4), (7.48, 3.60, front_z - 0.90), facade_mats["neighbor_dark"], parent=root)
+        add_three_sphere("ext_far_right_shrub_1", 0.42, (6.05, 0.44, front_z + 0.55), mats["leaf"], parent=root, scale_three=(1.1, 1.2, 0.9))
+        add_three_sphere("ext_far_right_shrub_2", 0.34, (6.55, 0.38, front_z + 0.62), mats["leaf_silver"], parent=root)
+
+    elif facade.get("neighborContext") == "la-bertie-yokogawa-3-2-10":
+        # 1. Light grey square-tiled threshold strip directly under the 1F storefront bay (replaced by terracotta in jewel-box mode)
+        if not is_jewel_box:
+            add_three_box(
+                "ext_yokogawa_tile_threshold",
+                (front_w + 0.46, 0.022, 0.44),
+                (front_cx + 0.12, -0.009, front_z + 0.22),
+                facade_mats["neighbor_white_tile"],
+                parent=root,
+                uv_repeat=(3.2, 0.5),
+            )
+
+        # 2. Grey-tiled right intermediate pier (x = +0.28 .. +0.72) with blue 2-10 address plate & mailboxes
+        pier_cx = 0.50
+        add_three_box(
+            "ext_yokogawa_1f_right_pier",
+            (0.44, lintel_top_y, 0.32),
+            (pier_cx, lintel_top_y * 0.5, front_z + 0.06),
+            facade_mats["rc"],
+            parent=root,
+            uv_repeat=(0.5, 2.4),
+        )
+        add_three_box(
+            "ext_yokogawa_1f_right_plinth",
+            (0.46, 0.12, 0.34),
+            (pier_cx, 0.06, front_z + 0.06),
+            mats["plinth"],
+            parent=root,
+        )
+        # Authentic blue Japanese block address plate "2-10" on front of the grey-tiled right pier
+        add_three_box(
+            "ext_yokogawa_address_plate",
+            (0.18, 0.27, 0.016),
+            (pier_cx, 1.56, front_z + 0.228),
+            facade_mats["address_plate"],
+            parent=root,
+            uv_repeat=(1.0, 1.0),
+        )
+        plate_text_mat = make_material("AddressPlateTextWhite", hex_rgba(0xF8FAF8), roughness=0.30)
+        bpy.ops.object.text_add(location=(pier_cx, -(front_z + 0.240), 1.54), rotation=(math.pi * 0.5, 0.0, 0.0))
+        plate_txt = bpy.context.active_object
+        plate_txt.name = "ext_yokogawa_address_text"
+        plate_txt.data.body = "2-10"
+        plate_txt.data.align_x = "CENTER"
+        plate_txt.data.align_y = "CENTER"
+        plate_txt.data.size = 0.058
+        plate_txt.data.extrude = 0.0025
+        plate_txt.data.materials.append(plate_text_mat)
+        plate_txt.parent = root
+        plate_txt.matrix_parent_inverse = Matrix.Identity(4)
+
+        # Wall-mounted black apartment mailbox bank inside the stair alcove (Photo 7)
+        for m_row in range(2):
+            for m_col in range(2):
+                add_three_box(
+                    f"ext_yokogawa_mailbox_{m_row}_{m_col}",
+                    (0.08, 0.18, 0.22),
+                    (0.73, 1.02 + m_row * 0.21, front_z - 0.18 - m_col * 0.26),
+                    facade_mats["dark_frame"],
+                    parent=root,
+                )
+
+        # 3. Right-hand outdoor steel staircase climbing straight to 2F inside the SE void (x = +0.72 .. +2.25)
+        stair_x0 = 0.74
+        stair_x1 = 2.18
+        stair_w = stair_x1 - stair_x0
+        stair_cx = (stair_x0 + stair_x1) * 0.5
+        stair_start_z = front_z + 0.02
+        stair_run = 3.55
+        stair_rise = lintel_top_y
+        step_count = 14
+        step_d = stair_run / step_count
+        step_h = stair_rise / step_count
+
+        # Recessed stairwell walls enclosing the outdoor staircase cleanly
+        add_three_box(
+            "ext_yokogawa_stair_west_wall",
+            (0.14, lintel_top_y, 4.48),
+            (0.62, lintel_top_y * 0.5, front_z - 2.24),
+            facade_mats["rc_recess"],
+            parent=root,
+        )
+        add_three_box(
+            "ext_yokogawa_stair_east_wall",
+            (0.16, lintel_top_y, 4.55),
+            (2.22, lintel_top_y * 0.5, front_z - 2.20),
+            facade_mats["rc_recess"],
+            parent=root,
+        )
+        add_three_box(
+            "ext_yokogawa_stair_back_wall",
+            (1.70, lintel_top_y, 0.16),
+            (1.42, lintel_top_y * 0.5, front_z - 4.42),
+            facade_mats["stair_well_dark"],
+            parent=root,
+        )
+        # Stair treads & risers + under-stair sloped stringer
+        for i in range(step_count):
+            y_top = step_h * (i + 1)
+            cz = stair_start_z - step_d * (i + 0.5)
+            add_three_box(
+                f"ext_yokogawa_step_tread_{i}",
+                (stair_w, 0.045, step_d + 0.02),
+                (stair_cx, y_top - 0.02, cz),
+                facade_mats["stair_steel"],
+                parent=root,
+            )
+            add_three_box(
+                f"ext_yokogawa_step_riser_{i}",
+                (stair_w, step_h, 0.024),
+                (stair_cx, y_top - step_h * 0.5, cz + step_d * 0.5),
+                facade_mats["stair_well_dark"],
+                parent=root,
+            )
+        # Signature maroon-red steel stair stringer, sloped handrail & balusters (Photos 5, 6, 7, 8)
+        rail_len = math.hypot(stair_run, stair_rise)
+        rail_pitch = math.atan2(stair_rise, stair_run)
+        add_three_box(
+            "ext_yokogawa_stair_stringer",
+            (0.06, 0.22, rail_len),
+            (stair_x0 + 0.08, stair_rise * 0.5 - 0.05, stair_start_z - stair_run * 0.5),
+            facade_mats["maroon_steel"],
+            parent=root,
+            rot_x=rail_pitch,
+        )
+        add_three_box(
+            "ext_yokogawa_stair_handrail",
+            (0.048, 0.048, rail_len),
+            (stair_x0 + 0.08, stair_rise * 0.5 + 0.88, stair_start_z - stair_run * 0.5),
+            facade_mats["maroon_steel"],
+            parent=root,
+            rot_x=rail_pitch,
+        )
+        add_three_box(
+            "ext_yokogawa_stair_handrail_mid",
+            (0.028, 0.028, rail_len),
+            (stair_x0 + 0.08, stair_rise * 0.5 + 0.48, stair_start_z - stair_run * 0.5),
+            facade_mats["maroon_steel"],
+            parent=root,
+            rot_x=rail_pitch,
+        )
+        for b_idx in range(7):
+            frac = (b_idx + 0.5) / 7.0
+            bz = stair_start_z - frac * stair_run
+            by = frac * stair_rise + 0.44
+            add_three_box(
+                f"ext_yokogawa_stair_baluster_{b_idx}",
+                (0.028, 0.88, 0.028),
+                (stair_x0 + 0.08, by, bz),
+                facade_mats["maroon_steel"],
+                parent=root,
+            )
+
+        # 4. Left neighbor: warm brown-brick 2F Tokyo residence with recessed 1F carport & 2F window/balcony
+        add_three_box(
+            "ext_left_brick_house_upper",
+            (3.60, 4.30, 2.20),
+            (-4.08, 4.75, front_z - 0.92),
+            facade_mats["neighbor_brick"],
+            parent=root,
+            uv_repeat=(2.7, 2.9),
+        )
+        add_three_box(
+            "ext_left_brick_house_pier_e",
+            (0.56, 2.68, 0.42),
+            (-2.55, 1.34, front_z - 0.03),
+            facade_mats["neighbor_brick"],
+            parent=root,
+            uv_repeat=(0.45, 1.8),
+        )
+        add_three_box(
+            "ext_left_brick_house_pier_w",
+            (0.72, 2.68, 0.42),
+            (-5.42, 1.34, front_z - 0.03),
+            facade_mats["neighbor_brick"],
+            parent=root,
+            uv_repeat=(0.55, 1.8),
+        )
+        add_three_box(
+            "ext_left_brick_carport_back",
+            (3.40, 2.65, 0.24),
+            (-4.00, 1.32, front_z - 1.15),
+            facade_mats["stair_well_dark"],
+            parent=root,
+        )
+        add_three_box(
+            "ext_left_brick_carport_side_e",
+            (0.18, 2.65, 1.25),
+            (-2.68, 1.32, front_z - 0.58),
+            facade_mats["stair_well_dark"],
+            parent=root,
+        )
+        add_three_box(
+            "ext_left_brick_carport_side_w",
+            (0.18, 2.65, 1.25),
+            (-5.18, 1.32, front_z - 0.58),
+            facade_mats["stair_well_dark"],
+            parent=root,
+        )
+        # 2F window & balcony on left brown-brick neighbor
+        add_three_box("ext_left_brick_2f_frame", (1.42, 1.16, 0.12), (-3.85, 3.65, front_z + 0.16), facade_mats["dark_frame"], parent=root)
+        add_three_box("ext_left_brick_2f_glass", (1.30, 1.04, 0.02), (-3.85, 3.65, front_z + 0.20), facade_mats["upper_glass"], parent=root)
+        add_three_box("ext_left_brick_2f_mid", (0.04, 1.08, 0.08), (-3.85, 3.65, front_z + 0.21), facade_mats["dark_frame"], parent=root)
+        add_three_box("ext_left_brick_balc_rail", (2.60, 0.04, 0.04), (-3.85, 5.55, front_z + 0.24), facade_mats["dark_frame"], parent=root)
+
+        # Authentic Tokyo concrete utility pole right on the left property line (Photos 5, 6, 7, 8)
+        add_three_cylinder("ext_tokyo_utility_pole", 0.10, 0.135, 7.6, (-2.38, 3.75, front_z + 0.56), facade_mats["pole"], parent=root, vertices=18)
+        add_three_box("ext_pole_band_1", (0.28, 0.05, 0.28), (-2.38, 2.85, front_z + 0.56), facade_mats["dark_frame"], parent=root)
+        add_three_box("ext_pole_crossarm", (0.78, 0.06, 0.06), (-2.38, 5.85, front_z + 0.56), facade_mats["dark_frame"], parent=root)
+
+        # 5. Right neighbor: bright white square-tiled 3F building with 1F grey shutter & AC outdoor unit
+        add_three_box(
+            "ext_right_white_bldg_body",
+            (3.60, 6.80, 2.20),
+            (4.12, 3.40, front_z - 0.90),
+            facade_mats["neighbor_white_tile"],
+            parent=root,
+            uv_repeat=(2.4, 4.4),
+        )
+        add_three_box("ext_right_bldg_shutter", (2.15, 2.20, 0.08), (4.25, 1.12, front_z + 0.18), facade_mats["rc_shadow"], parent=root)
+        add_three_box("ext_right_bldg_2f_balc", (2.55, 0.95, 0.18), (4.15, 3.35, front_z + 0.22), facade_mats["neighbor_white_tile"], parent=root, uv_repeat=(1.6, 0.6))
+        add_three_box("ext_right_bldg_2f_win", (1.95, 1.25, 0.08), (4.15, 4.45, front_z + 0.17), facade_mats["upper_glass"], parent=root)
+        add_three_box("ext_right_bldg_2f_rail", (2.55, 0.04, 0.04), (4.15, 4.05, front_z + 0.28), facade_mats["dark_frame"], parent=root)
+        # Street-level white AC condenser unit next to right neighbor shutter (Photo 5, 7, 8)
+        add_three_box("ext_right_ac_unit", (0.76, 0.62, 0.32), (2.78, 0.31, front_z + 0.38), facade_mats["white_steel"], parent=root)
+        add_three_box("ext_right_ac_grille", (0.42, 0.42, 0.014), (2.68, 0.31, front_z + 0.545), facade_mats["dark_frame"], parent=root)
+
+        # 6. Authentic white Tokyo pedestrian guardrail segment offset to right (keeps shop entry clear!)
+        gr_z = front_z + 1.08
+        add_three_box("ext_street_guardrail_beam", (1.95, 0.24, 0.055), (2.75, 0.56, gr_z), facade_mats["white_steel"], parent=root)
+        for gp_idx, gpx in enumerate((1.92, 3.58)):
+            add_three_cylinder(f"ext_street_guardrail_post_{gp_idx}", 0.042, 0.042, 0.72, (gpx, 0.34, gr_z), facade_mats["white_steel"], parent=root, vertices=14)
+        # Street asphalt manhole cover at left-front (Photo 8)
+        add_three_cylinder("ext_street_manhole", 0.32, 0.32, 0.008, (-1.85, -0.015, front_z + 1.95), facade_mats["grate"], parent=root, vertices=24)
+
+    # 6. Flush dark-grey Tokyo asphalt roadway + drainage trench + crisp white pedestrian lane line
+    if facade.get("streetStyle") == "asphalt-white-line":
+        add_three_box(
+            "ext_tokyo_asphalt_road",
+            (20.0, 0.06, 12.0),
+            (0.0, -0.048, front_z + 6.08),
+            facade_mats["asphalt"],
+            parent=root,
+            uv_repeat=(10.0, 6.0),
+        )
+        add_three_box(
+            "ext_street_drain_grate",
+            (11.4, 0.008, 0.16),
+            (0.0, -0.017, front_z + 0.22),
+            facade_mats["grate"],
+            parent=root,
+        )
+        add_three_box(
+            "ext_white_pedestrian_line",
+            (18.0, 0.005, 0.11),
+            (0.0, -0.016, front_z + 1.24),
+            facade_mats["road_line"],
+            parent=root,
+        )
+
+    # 7. Warm interior bakery showcase fill light so glass windows glow welcomingly from the street
+    bpy.ops.object.light_add(type="AREA", location=(front_cx, -(front_z - 0.85), 2.38))
+    showcase_light = bpy.context.active_object
+    showcase_light.name = "FrontShowcaseFill"
+    showcase_light.data.shape = "RECTANGLE"
+    showcase_light.data.size = min(4.4, max(2.1, front_w - 0.24))
+    showcase_light.data.size_y = 1.6
+    showcase_light.data.energy = 210.0 if front_w >= 4.0 else 175.0
+    showcase_light.data.color = hex_rgba(0xFFE6BE)[:3]
+    showcase_light.rotation_euler = Euler((math.radians(8), 0.0, 0.0), "XYZ")
+    showcase_light.parent = root
+
+    move_hierarchy_to_collection(root, ext_col)
+    return ext_col
 
 
 def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
@@ -1491,7 +2746,8 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
     build_overhead_and_hood(plan, design["lightingStyle"], placements["station-oven"], mats)
 
     # 9. Storefront furnishings (customer bench, pastry vitrine, interior olive planter)
-    build_storefront_furnishings(placements, mats)
+    is_jewel_box = bool((plan.get("exteriorFacade") or {}).get("jewelBoxFrame"))
+    build_storefront_furnishings(placements, mats, display_pies=is_jewel_box)
 
     # 10. Kitchen & café equipment stations
     for station_id, model in STATION_MODELS.items():
@@ -1535,7 +2791,8 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
     fill_dir = Vector((0.0, -0.3, 0.8)) - fill.location
     fill.rotation_euler = fill_dir.to_track_quat("-Z", "Y").to_euler()
 
-    bpy.ops.object.camera_add(location=(6.1, -8.3, 6.7))
+    iso_scale = max(1.0, max(w, d) / 8.2)
+    bpy.ops.object.camera_add(location=(6.1 * iso_scale, -8.3 * iso_scale, 6.7 * iso_scale))
     iso_cam = bpy.context.active_object
     iso_cam.name = "CameraIso"
     iso_cam.data.lens = 35
@@ -1565,6 +2822,63 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
     scene.render.filepath = str(top_png)
     bpy.ops.render.render(write_still=True)
 
+    front_png: Path | None = None
+    ext_col = build_exterior_facade(plan, mats)
+    if ext_col is not None:
+        facade = plan["exteriorFacade"]
+        # Hide cutaway-only floating curb/apron when flush Tokyo asphalt road is active
+        hidden_cutaway: list[bpy.types.Object] = []
+        if facade.get("streetStyle") == "asphalt-white-line":
+            for obj_name in ("storefront_sidewalk_apron", "storefront_street_curb", "storefront_street_gutter"):
+                obj = bpy.data.objects.get(obj_name)
+                if obj is not None:
+                    obj.hide_render = True
+                    obj.hide_viewport = True
+                    hidden_cutaway.append(obj)
+
+        # Make storefront glass crystal-clear architectural display glass during the street-level front render
+        glass_bsdf = mats["glass"].node_tree.nodes["Principled BSDF"]
+        orig_glass_alpha = glass_bsdf.inputs["Alpha"].default_value
+        glass_bsdf.inputs["Alpha"].default_value = 0.11
+
+        # Bright crisp Tokyo morning daylight & soft sky backdrop for the street-level front view
+        bg.inputs["Color"].default_value = hex_rgba(0xDCE7F2)
+        bg.inputs["Strength"].default_value = 1.15
+        sun.data.energy = 4.2
+        sun.rotation_euler = Euler((math.radians(48), math.radians(14), math.radians(-26)), "XYZ")
+
+        front_z = d * 0.5
+        if facade.get("neighborContext") == "la-bertie-yokogawa-3-2-10":
+            cam_pos_blender = Vector((1.05, -(front_z + 8.15), 1.72))
+            cam_target_blender = Vector((0.02, -front_z, 2.38))
+        else:
+            cam_pos_blender = Vector((1.35, -(front_z + 7.25), 1.62))
+            cam_target_blender = Vector((0.08, -front_z, 2.02))
+        bpy.ops.object.camera_add(location=tuple(cam_pos_blender))
+        front_cam = bpy.context.active_object
+        front_cam.name = "CameraFront"
+        front_cam.data.lens = 28
+        front_dir = cam_target_blender - front_cam.location
+        front_cam.rotation_euler = front_dir.to_track_quat("-Z", "Y").to_euler()
+        scene.camera = front_cam
+
+        scene.cycles.samples = 48
+        scene.render.resolution_x = 1400
+        scene.render.resolution_y = 900
+        front_png = plan_dir / f"{plan['id']}-front.png"
+        scene.render.filepath = str(front_png)
+        bpy.ops.render.render(write_still=True)
+
+        # Restore cutaway studio defaults for saved .blend preview while keeping ExteriorFacade collection
+        glass_bsdf.inputs["Alpha"].default_value = orig_glass_alpha
+        for obj in hidden_cutaway:
+            obj.hide_render = False
+            obj.hide_viewport = False
+        ext_col.hide_render = True
+        ext_col.hide_viewport = True
+        bg.inputs["Color"].default_value = hex_rgba(0xF3F0EA)
+        bg.inputs["Strength"].default_value = 1.05
+
     scene.camera = iso_cam
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
     blend_backup = blend_path.with_suffix(".blend1")
@@ -1572,7 +2886,7 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
         blend_backup.unlink()
 
     mesh_count = sum(1 for o in scene.objects if o.type == "MESH")
-    return {
+    entry = {
         "id": plan["id"],
         "label": plan["label"],
         "interior_preset": preset_id,
@@ -1585,6 +2899,9 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
         "iso_render": str(iso_png.relative_to(REPO_ROOT)),
         "top_render": str(top_png.relative_to(REPO_ROOT)),
     }
+    if front_png is not None:
+        entry["front_render"] = str(front_png.relative_to(REPO_ROOT))
+    return entry
 
 
 def main() -> None:

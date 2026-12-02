@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Build the 16:9 Purin Storyboard PDF deck (English or Japanese).
+"""Build the 16:9 Kiji Storyboard PDF deck (English or Japanese).
 
 Page, page-label and figure numbers come from each page's position in the
 manifest, so a slide can move without renumbering its text.
 
-Uses local Hanken Grotesk woff2 fonts, the Purin wordmark SVG, the official
-Purin palette (#301D17 Cat, #F0B141 Custard, #B54D1F Caramel, #FBF0DC Cream),
+Uses local Hanken Grotesk woff2 fonts, the Kiji wordmark, the warm bakery
+palette (#301D17 Espresso, #F0B141 Custard, #B54D1F Caramel, #FBF0DC Cream),
 and Headless Chrome --print-to-pdf. Intentionally avoids CSS box-shadow blur
 on .art-card so Chromium's Skia PDF exporter never emits grey bounding
 rectangles in macOS PDFKit / Apple Preview.
 
 Usage:
-  python3 docs/brand/storyboard-deck/build_pdf_deck.py
-  python3 docs/brand/storyboard-deck/build_pdf_deck.py \
-      docs/brand/storyboard-deck/pdf_manifest.ja.json
+  python3 docs/brand/kiji/build_pdf_deck.py
+  python3 docs/brand/kiji/build_pdf_deck.py \
+      docs/brand/kiji/pdf_manifest.ja.json
 """
 
 from __future__ import annotations
@@ -208,7 +208,7 @@ def render_page(
 
     def cards(items: list[dict], kind: str, fields: tuple[str, ...]) -> str:
         return "".join(
-            f'<div class="{kind}{" " + kind + "--later" if item.get("later") else ""}">'
+            f'<div class="{kind}{" " + kind + "--" + esc(item["variant"]) if item.get("variant") else ""}">'
             + "".join(
                 f'<div class="{kind}__{field}">{esc(item[field])}</div>'
                 for field in fields
@@ -298,7 +298,25 @@ def build_html(manifest: dict, base_dir: Path) -> str:
     font_css = build_font_css(fonts_dir)
 
     wordmark_svg = brand.get("wordmark_svg") or ""
-    if wordmark_svg:
+    mark_svg = brand.get("mark_svg") or ""
+    if mark_svg:
+        mark_path = (base_dir / mark_svg).resolve()
+        if not mark_path.is_file():
+            raise FileNotFoundError(f"Missing mark SVG: {mark_path}")
+        svg_text = mark_path.read_text(encoding="utf-8").replace(
+            "currentColor", "#301D17"
+        )
+        mark_uri = (
+            "data:image/svg+xml;base64,"
+            + base64.b64encode(svg_text.encode("utf-8")).decode("ascii")
+        )
+        wordmark_html = (
+            f'<span class="kiji-lockup">'
+            f'<img class="kiji-lockup__mark" src="{mark_uri}" alt="" />'
+            f'<span class="kiji-lockup__text">{esc(brand["company"].upper())}</span>'
+            f'</span>'
+        )
+    elif wordmark_svg:
         wordmark_path = (base_dir / wordmark_svg).resolve()
         if not wordmark_path.is_file():
             raise FileNotFoundError(f"Missing wordmark SVG: {wordmark_path}")
@@ -342,7 +360,7 @@ def build_html(manifest: dict, base_dir: Path) -> str:
   padding: 0;
 }}
 
-/* Official Purin palette: Cat #301D17 · Custard #F0B141 · Caramel #B54D1F · Cream #FBF0DC */
+/* Warm bakery palette: Espresso #301D17 · Custard #F0B141 · Caramel #B54D1F · Cream #FBF0DC */
 html, body {{
   width: {width_in}in;
   background: #FDF9F2;
@@ -454,6 +472,27 @@ html[lang="ja"] .metric-card__value {{
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.04em;
+  line-height: 1;
+  color: #301D17;
+}}
+
+.kiji-lockup {{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}}
+
+.kiji-lockup__mark {{
+  width: 22px;
+  height: 22px;
+  display: block;
+  flex: 0 0 auto;
+}}
+
+.kiji-lockup__text {{
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   line-height: 1;
   color: #301D17;
 }}
@@ -800,7 +839,8 @@ html[lang="ja"] .metric-card__value {{
   color: #69584C;
 }}
 
-/* Modules layout — product map without artwork; "later" cards use a dashed edge */
+/* Modules layout — cards without artwork. A card's "variant" sets its look:
+   "key" is the conclusion (custard fill), "later" is not built yet (dashed edge). */
 .modules-stage {{
   flex: 1 1 auto;
   display: grid;
@@ -824,9 +864,19 @@ html[lang="ja"] .metric-card__value {{
   padding: 14px 18px;
 }}
 
+/* With an odd number of cards, the last card spans the full row. */
+.modules-grid > .module-card:last-child:nth-child(odd) {{
+  grid-column: 1 / -1;
+}}
+
 .module-card--later {{
   background: #FDF9F2;
   border: 1px dashed #D3BFA4;
+}}
+
+.module-card--key {{
+  background: #FBF0DC;
+  border: 1px solid #F0B141;
 }}
 
 .module-card__group {{
@@ -886,7 +936,7 @@ html[lang="ja"] .module-card__detail {{
 
 def main() -> None:
     script_dir = Path(__file__).resolve().parent
-    parser = argparse.ArgumentParser(description="Build 16:9 Purin Storyboard PDF deck.")
+    parser = argparse.ArgumentParser(description="Build 16:9 Kiji Storyboard PDF deck.")
     parser.add_argument(
         "manifest",
         nargs="?",
@@ -897,11 +947,11 @@ def main() -> None:
         "output",
         nargs="?",
         default=None,
-        help="Output PDF path (defaults to purin_storyboard.pdf or purin_storyboard_ja.pdf)",
+        help="Output PDF path (defaults to kiji_storyboard.pdf or kiji_storyboard_ja.pdf)",
     )
-    parser.add_argument("--brand-name", help="Override company name (e.g. Purin)")
-    parser.add_argument("--product-name", help="Override product name (e.g. Purin Pantry)")
-    parser.add_argument("--host", help="Override host footer (e.g. purin.io)")
+    parser.add_argument("--brand-name", help="Override company name (e.g. Kiji)")
+    parser.add_argument("--product-name", help="Override product name (e.g. Kiji Pantry)")
+    parser.add_argument("--host", help="Override host footer (e.g. kiji.sh)")
     parser.add_argument("--wordmark", help="Override wordmark SVG path")
     parser.add_argument("--fonts-dir", help="Override Hanken Grotesk fonts directory")
     parser.add_argument("--keep-html", help="Optional path to save generated HTML")
@@ -916,9 +966,9 @@ def main() -> None:
     else:
         lang = manifest.get("deck", {}).get("lang", "en")
         default_name = (
-            "purin_storyboard_ja.pdf"
+            "kiji_storyboard_ja.pdf"
             if lang == "ja"
-            else "purin_storyboard.pdf"
+            else "kiji_storyboard.pdf"
         )
         output_path = (script_dir / default_name).resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)

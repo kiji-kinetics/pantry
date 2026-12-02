@@ -1,19 +1,20 @@
 {
   "brand": {
-    "company": "Purin",
-    "product": "Purin Pantry",
+    "company": "Kiji",
+    "product": "Kiji Pantry",
     "short_product": "Pantry",
     "agent": "Sous Chef",
-    "checkout": "Purin Checkout",
-    "gantry": "Purin Gantry",
-    "mitten": "Purin Mitten",
-    "host": "purin.io",
+    "checkout": "Kiji Checkout",
+    "gantry": "Kiji Gantry",
+    "mitten": "Kiji Mitten",
+    "host": "kiji.sh",
     "tagline": "The operating system for modern bakeries & cafés.",
-    "wordmark_svg": "../purin-logo/purin-wordmark.svg",
+    "mark_svg": "kiji-mark.svg",
+    "wordmark_svg": "",
     "fonts_dir": "../../../apps/portal/public/ecommerce/fonts"
   },
   "deck": {
-    "title": "Purin Storyboard",
+    "title": "Kiji Storyboard",
     "lang": "en",
     "pitch_badge_label": "6-SLIDE WEB CUT",
     "page_label_format": "Page {num} · {label}",
@@ -27,17 +28,134 @@
       "layout": "cover",
       "pitch_cut_6": true,
       "pitch_label": "Story",
-      "layer": "Purin Pantry · Bakery Operating System",
-      "kicker": "FOR SMALL BAKERIES & CAFÉS",
-      "headline": "Purin Pantry: the operating system for modern bakeries & cafés.",
-      "body": "Sous Chef agents run your shop, inbox and bake plan. Changes that matter wait for your approval. Purin Pantry helps small bakery and café owners run and automate their store — like Mika and Ken, who run a 25 m² Tokyo shop with two people and still close at 6:00 PM.",
+      "layer": "Kiji Pantry · Bakery Operating System",
+      "kicker": "A GOOD BAKERY WITHIN WALKING DISTANCE OF EVERYONE",
+      "headline": "Kiji Pantry: the operating system for modern bakeries & cafés.",
+      "body": "Sous Chef agents run your shop, inbox and bake plan. Changes that matter wait for your approval. Kiji Pantry helps small bakery and café owners run and automate their store — like Mika and Ken, who run a 25 m² Tokyo shop with two people and still close at 6:00 PM.",
       "image": "images/slide-01-cover.jpg",
       "caption": "Fresh morning financiers, savoury pies, gift boxes, and pour-over coffee on one bench.",
       "pills": [
-        "Purin Pantry · Kitchen & Café Ops",
+        "Kiji Pantry · Kitchen & Café Ops",
         "Sous Chef · Agents & Approvals",
-        "Purin Checkout · Register & QR",
-        "Purin Gantry · Smart Kitchen (Later)"
+        "Kiji Checkout · Register & QR",
+        "Kiji Gantry · Smart Kitchen (Later)"
+      ]
+    },
+    {
+      "id": "invariants",
+      "layout": "modules",
+      "pitch_cut_6": false,
+      "pitch_label": "What Won't Change",
+      "layer": "Kiji · Our Assumptions",
+      "kicker": "WHAT'S NOT GOING TO CHANGE",
+      "tone": "caramel",
+      "headline": "Five things will stay true, whatever the technology.",
+      "body": "We build our thesis on what will not change, not on a technology trend. Each of these was true a hundred years ago, and each will still be true in a hundred years.",
+      "modules": [
+        {
+          "group": "01",
+          "name": "People will want fresh food",
+          "detail": "Bread and pastry are at their best for a few hours after baking. No amount of logistics changes that."
+        },
+        {
+          "group": "02",
+          "name": "Nearby and affordable",
+          "detail": "A bakery you can walk to is better than a factory loaf, and most people can't pay luxury prices every day."
+        },
+        {
+          "group": "03",
+          "name": "The work will stay hard",
+          "detail": "3:00 AM starts, on your feet, near hot ovens. Fewer people want that life, and in Japan many owners have no successor."
+        },
+        {
+          "group": "04",
+          "name": "Food stays soft, sticky, and variable",
+          "detail": "Dough won't become easy for machines, so whoever learns to handle it has a skill that lasts."
+        },
+        {
+          "group": "05",
+          "name": "A person behind the food",
+          "detail": "Taste, recipes, and a face at the counter are what customers care about, and the parts worth keeping human."
+        }
+      ]
+    },
+    {
+      "id": "what-follows",
+      "layout": "modules",
+      "pitch_cut_6": false,
+      "pitch_label": "What Follows",
+      "layer": "Kiji · Our Thesis",
+      "kicker": "WHAT FOLLOWS FROM THAT",
+      "tone": "caramel",
+      "headline": "If automation fits inside a small shop, the trade-off goes away.",
+      "body": "Today you have to choose. Fresh and local means labour-heavy, expensive, and slowly disappearing. Cheap means a central factory and a truck. The reason is that automation only works at factory scale.",
+      "modules": [
+        {
+          "group": "Today · Fresh & local",
+          "name": "Labour-heavy, expensive, disappearing",
+          "detail": "A walkable bakery depends on a pre-dawn crew that fewer people want to be."
+        },
+        {
+          "group": "Today · Cheap",
+          "name": "A central factory and a truck",
+          "detail": "The affordable loaf is baked far away and delivered."
+        },
+        {
+          "group": "The reason",
+          "name": "Automation only works at factory scale",
+          "detail": "Today's machines and software pay off only on big production lines."
+        },
+        {
+          "group": "Kiji",
+          "name": "Automation that fits inside a small shop",
+          "detail": "Then fresh, local, and affordable stop being a trade-off. Robotics is the method, not the goal.",
+          "variant": "key"
+        }
+      ]
+    },
+    {
+      "id": "vision-mission",
+      "layout": "modules",
+      "pitch_cut_6": true,
+      "pitch_label": "Vision & Mission",
+      "layer": "Kiji · Vision & Mission",
+      "kicker": "100-YEAR VISION",
+      "tone": "custard",
+      "headline": "Keep neighbourhood food craft alive as workforces shrink.",
+      "body": "Every street should have a great bakery or café run on humane hours. We give one chef and a 25 m² kitchen a central brain — agentic operations and smart-kitchen sensors — without 4:00 AM shifts or admin burden.",
+      "modules": [
+        {
+          "group": "Mission · Now",
+          "name": "One central brain for a 25 m² kitchen",
+          "detail": "Take the night shift, the admin burden, and manual monitoring off the baker. Leave the recipes and the guests.",
+          "variant": "key"
+        },
+        {
+          "group": "Now · Agentic orchestration",
+          "name": "No 4:00 AM shifts",
+          "detail": "Tracked afternoon prep and 48h/72h cold holds replace pre-dawn starts (Kiji Pantry)"
+        },
+        {
+          "group": "Now · Agentic orchestration",
+          "name": "No admin burden",
+          "detail": "Orders, FIFO margins, suppliers, menus, and inbox run by Sous Chef agents with owner approval (Kiji Pantry)"
+        },
+        {
+          "group": "Next · Smart-kitchen telemetry",
+          "name": "Live sensor brain",
+          "detail": "Oven cameras (Artisan Eyes), chiller probes, and appliance telemetry first; compact cobots come later (Kiji Gantry)",
+          "variant": "later"
+        },
+        {
+          "group": "Keep with the baker",
+          "name": "The recipes",
+          "detail": "Taste and craft stay human"
+        },
+        {
+          "group": "Keep with the baker",
+          "name": "The guests",
+          "detail": "A warm face at the counter"
+        }
       ]
     },
     {
@@ -45,7 +163,7 @@
       "layout": "split",
       "pitch_cut_6": false,
       "pitch_label": "Bench Reality",
-      "layer": "Purin Pantry · Small Bakeries & Cafés",
+      "layer": "Kiji Pantry · Small Bakeries & Cafés",
       "kicker": "SMALL BAKERIES & CAFÉS · 2–3 PEOPLE",
       "tone": "caramel",
       "headline": "Bench bottlenecks and split attention cap every small bakery and café.",
@@ -76,11 +194,11 @@
       "layout": "modules",
       "pitch_cut_6": true,
       "pitch_label": "One System",
-      "layer": "Purin Pantry · Kitchen & Café Operations",
-      "kicker": "PURIN PANTRY · ONE SYSTEM",
+      "layer": "Kiji Pantry · Kitchen & Café Operations",
+      "kicker": "KIJI PANTRY · ONE SYSTEM",
       "tone": "custard",
       "headline": "One system, run by agents, replaces the shop's separate tools.",
-      "body": "Purin Pantry makes it easier for small bakery and café owners to run and automate their store. It puts kitchen automation and café operations management in one place. Sous Chef agents work across every module, and supplier orders, refunds, and price changes wait for the owner's approval.",
+      "body": "Kiji Pantry makes it easier for small bakery and café owners to run and automate their store. It puts kitchen automation and café operations management in one place. Sous Chef agents work across every module, and supplier orders, refunds, and price changes wait for the owner's approval.",
       "modules": [
         {
           "group": "Pantry",
@@ -90,7 +208,7 @@
         {
           "group": "Pantry",
           "name": "Orders & Register",
-          "detail": "Purin Checkout for counter, table QR, and online orders. Cards through Square, KOMOJU, or GMO"
+          "detail": "Kiji Checkout for counter, table QR, and online orders. Cards through Square, KOMOJU, or GMO"
         },
         {
           "group": "Pantry",
@@ -121,7 +239,7 @@
           "group": "Gantry · Later",
           "name": "Smart kitchen",
           "detail": "Kitchen sensors and appliance reports first, then cobot automation of workflows",
-          "later": true
+          "variant": "later"
         }
       ]
     },
@@ -130,7 +248,7 @@
       "layout": "split",
       "pitch_cut_6": true,
       "pitch_label": "No 4 AM",
-      "layer": "Purin Pantry · Kitchen",
+      "layer": "Kiji Pantry · Kitchen",
       "kicker": "BENCH PAIN POINT 01 · NO 4:00 AM",
       "tone": "custard",
       "headline": "Replace the 4:00 AM wake-up with tracked afternoon mise-en-place.",
@@ -157,7 +275,7 @@
       "layout": "split",
       "pitch_cut_6": false,
       "pitch_label": "Parallel Prep",
-      "layer": "Purin Pantry · Kitchen",
+      "layer": "Kiji Pantry · Kitchen",
       "kicker": "BENCH PAIN POINT 02 · HOURS OF PREP",
       "tone": "custard",
       "headline": "Weigh direct to pan and run hobs, mixer, and chiller in parallel.",
@@ -184,7 +302,7 @@
       "layout": "split",
       "pitch_cut_6": false,
       "pitch_label": "25g Consistency",
-      "layer": "Purin Pantry · Kitchen",
+      "layer": "Kiji Pantry · Kitchen",
       "kicker": "BENCH PAIN POINT 03 · BATCH DRIFT",
       "tone": "custard",
       "headline": "Lock crisp edges and tender crumb with 180 g butter and 25 g fill guards.",
@@ -211,7 +329,7 @@
       "layout": "split",
       "pitch_cut_6": false,
       "pitch_label": "Washing",
-      "layer": "Purin Pantry · Kitchen",
+      "layer": "Kiji Pantry · Kitchen",
       "kicker": "BENCH PAIN POINT 04 · WASHING (洗い物)",
       "tone": "custard",
       "headline": "End the sink mountain with fewest-bowl ordering and scheduled wash cycles.",
@@ -236,9 +354,9 @@
     {
       "id": "sous-chef",
       "layout": "split",
-      "pitch_cut_6": true,
+      "pitch_cut_6": false,
       "pitch_label": "Sous Chef",
-      "layer": "Purin Pantry · Sous Chef",
+      "layer": "Kiji Pantry · Sous Chef",
       "kicker": "AGENTS WITH APPROVALS · NO FOUNDER LOCK-IN",
       "tone": "custard",
       "headline": "Hands-free Sous Chef runs the clock and keeps craft spec out of one head.",
@@ -269,11 +387,11 @@
       "layout": "split",
       "pitch_cut_6": true,
       "pitch_label": "Live Counter",
-      "layer": "Purin Checkout · Café POS in Pantry",
+      "layer": "Kiji Checkout · Café POS in Pantry",
       "kicker": "TOP PAIN POINT · NO WASTE, NO 14:00 SELL-OUTS",
       "tone": "custard",
       "headline": "Live stock drives fresh micro-bakes across Register, QR, and gift boxes.",
-      "body": "Purin Checkout runs café POS checkout inside Purin Pantry. It links the counter, table QR, and online gift boxes to one live inventory. When a tray runs low, Pantry proposes the next fresh bake, and at zero stock it marks SOLD OUT on every channel.",
+      "body": "Kiji Checkout runs café POS checkout inside Kiji Pantry. It links the counter, table QR, and online gift boxes to one live inventory. When a tray runs low, Pantry proposes the next fresh bake, and at zero stock it marks SOLD OUT on every channel.",
       "image": "images/slide-08-pantry-counter.jpg",
       "caption": "Live counter stock, table QR ordering, and ribboned gift boxes in sync.",
       "facts": [
@@ -299,12 +417,12 @@
       "id": "gantry-later",
       "layout": "split",
       "pitch_cut_6": false,
-      "pitch_label": "Purin Gantry (Later)",
-      "layer": "Purin Gantry · Smart Kitchen & Robotics · Later",
+      "pitch_label": "Kiji Gantry (Later)",
+      "layer": "Kiji Gantry · Smart Kitchen & Robotics · Later",
       "kicker": "LATER · SENSORS FIRST, COBOTS NEXT",
       "tone": "caramel",
-      "headline": "Purin Gantry comes later: smart kitchen sensors first, then cobots.",
-      "body": "Today, Pantry runs kitchen automation and café operations. Purin Gantry is the robotics and smart kitchen layer that comes later. Standalone robots stall as demos because they cannot see live stock or cold lots, so Gantry builds on what Pantry already knows.",
+      "headline": "Kiji Gantry comes later: smart kitchen sensors first, then cobots.",
+      "body": "Today, Pantry runs kitchen automation and café operations. Kiji Gantry is the robotics and smart kitchen layer that comes later. Standalone robots stall as demos because they cannot see live stock or cold lots, so Gantry builds on what Pantry already knows.",
       "image": "images/slide-09-gantry-and-mitten.jpg",
       "caption": "The oven camera and wall tablet report to Pantry first; the overhead cobot comes later.",
       "facts": [
@@ -314,11 +432,15 @@
         },
         {
           "label": "Step 2 · Cobots",
-          "value": "A ceiling cobot and Purin Mitten take over tray and oven workflows"
+          "value": "A ceiling cobot and Kiji Mitten take over tray and oven workflows"
         },
         {
           "label": "Simulation first",
           "value": "Each cobot workflow is verified in MuJoCo before any hardware is bought"
+        },
+        {
+          "label": "Why dough first",
+          "value": "Dough is the hardest material; if Gantry can handle dough, most other fresh food follows"
         }
       ]
     },
@@ -327,7 +449,7 @@
       "layout": "close",
       "pitch_cut_6": true,
       "pitch_label": "6:00 PM Close",
-      "layer": "Purin Pantry · Every Shift Closed Clean",
+      "layer": "Kiji Pantry · Every Shift Closed Clean",
       "kicker": "THE DAILY PAYOFF · 18:00",
       "headline": "Doors flip to CLOSED at 6:00 PM. Tomorrow is already chilled.",
       "body": "The trays are empty, the warewasher finished its last cycle, daily margins are reconciled, and tomorrow's 48-hour cold holds rest at 5 °C. Mika locks the shop door on time.",
@@ -357,33 +479,33 @@
       "layout": "economics",
       "pitch_cut_6": false,
       "pitch_label": "Business Model",
-      "layer": "Purin Flagship #1 · Business Model",
+      "layer": "Kiji Flagship #1 · Business Model",
       "kicker": "TWO REVENUE STREAMS · SOFTWARE BUSINESS FIRST",
       "tone": "caramel",
-      "headline": "Two revenue streams: our own Tokyo bakery-café and Purin Pantry SaaS.",
-      "body": "Our 25 m² Tokyo pâtisserie and café (5.46 × 4.58 m) is first the in-house test kitchen where Purin Pantry is built and proven. It opens as a licensed café once food permits are in place. Pantry then sells as SaaS to other small bakeries and cafés. It runs on Cloudflare, so cost follows usage and the price stays low.",
+      "headline": "Two revenue streams: our Tokyo bakery-café and tiered Kiji Pantry SaaS.",
+      "body": "Our 25 m² Tokyo bakery-café is first the live test kitchen where Kiji Pantry is built and proven, opening in July 2027 as a two-person café (69.8% gross margin across 24 products). Kiji Pantry SaaS starts at ¥3,000/month Core and upgrades to ¥9,800 Sous Chef and ¥29,800 Smart Kitchen across Japan's ~95,000 cafés, pâtisseries, and bakeries.",
       "image": "images/slide-11-flagship-studio.jpg",
       "caption": "Compact 25 m² Tokyo flagship: a two-person café counter, gift line, and kitchen.",
       "metrics": [
         {
-          "value": "~$20 / month",
-          "label": "Pantry SaaS",
-          "detail": "Competitive subscription plus usage fees for small bakeries and cafés"
+          "value": "¥3,000 / ¥9,800 / ¥29,800",
+          "label": "Pantry SaaS tiers",
+          "detail": "Core (60%), Sous Chef (30%), Smart Kitchen (10%); ¥7,720 avg/shop/mo"
         },
         {
-          "value": "25 m²",
-          "label": "Flagship #1 test kitchen",
-          "detail": "Every module is proven here first; a licensed café after food permits"
+          "value": "10 → 50 → 150 shops",
+          "label": "3-year SaaS ramp",
+          "detail": "Paying from Jun 2027: ¥0.23M (FY1) → ¥2.78M (FY2) → ¥9.26M (FY3)"
         },
         {
-          "value": "Gift Margin",
-          "label": "Shop revenue",
-          "detail": "Boxed financiers & pies ship online beside daily coffee"
+          "value": "¥1.8M → ¥2.7M / mo",
+          "label": "Flagship #1 café sales",
+          "detail": "60→90 customers/day (¥1,200 avg, 69.8% GM); ¥7.2M FY1 (4 mo) → ¥32.4M FY3"
         },
         {
-          "value": "Next",
-          "label": "Small restaurants",
-          "detail": "The same OS fits other small food shops; Gantry hardware comes later"
+          "value": "¥8.1M → ¥17.9M OP",
+          "label": "Profitable from Jul 2027",
+          "detail": "Cash-flow positive at open (+¥487k/mo); FY2 +¥8.1M & FY3 +¥17.9M op. profit"
         }
       ]
     }
