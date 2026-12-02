@@ -1043,10 +1043,11 @@ h2 {
   text-decoration: none;
 }
 
+/* The mark stands about as tall as the 15 px name beside it. */
 .portal-brand-mark {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
   object-fit: contain;
 }
 
