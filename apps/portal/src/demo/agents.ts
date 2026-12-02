@@ -3,7 +3,7 @@ import {
   type AgentDefinition,
   type AgentOperationsSnapshot,
 } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
-import type { EvalView, MemoryView } from "@kiji-kinetics/control-api";
+import type { MemoryView } from "@kiji-kinetics/control-api";
 
 import { isRead, ok, type DemoArea } from "./answers";
 import { DAY, HOUR } from "./clock";
@@ -194,7 +194,7 @@ function operations(): AgentOperationsSnapshot {
 }
 
 /** The record that a memory or an eval of `id` comes from. */
-function evidenceOf(id: string) {
+export function evidenceOf(id: string) {
   return {
     kind: "operator_instruction",
     caseId: `case_memory_${id}`,
@@ -203,7 +203,7 @@ function evidenceOf(id: string) {
   } as const;
 }
 
-function agentOf(id: string) {
+export function agentOf(id: string) {
   return {
     kind: "agent",
     caseId: evidenceOf(id).caseId,
@@ -212,7 +212,7 @@ function agentOf(id: string) {
   } as const;
 }
 
-function acceptedAt(id: string, at: number) {
+export function acceptedAt(id: string, at: number) {
   return {
     kind: "accepted",
     acceptance: {
@@ -333,131 +333,6 @@ function memories(): readonly MemoryView[] {
   ];
 }
 
-const MAILBOX = "account_demo_gmail";
-
-function scenario(
-  id: string,
-  role: "target" | "control",
-  title: string,
-  subject: string,
-  body: string,
-  criteria: EvalView["revisions"][number]["scenarios"][number]["criteria"],
-) {
-  return {
-    scenarioId: `scenario_${id}`,
-    role,
-    title,
-    sender: { verificationId: "verification_demo_hinata", revision: 1 },
-    message: {
-      subject,
-      body,
-      receivedAt: Date.now() - 2 * DAY,
-      timezone: "Asia/Tokyo",
-    },
-    criteria,
-  };
-}
-
-/** One eval in use, and one that the agent proposed this morning. */
-function evals(): readonly EvalView[] {
-  const now = Date.now();
-  const content = (
-    id: string,
-    title: string,
-    scenarios: readonly ReturnType<typeof scenario>[],
-  ) => ({
-    title,
-    subject: { kind: "mailbox_reply", integrationAccountId: MAILBOX } as const,
-    scenarios,
-    evidence: [evidenceOf(id)],
-    sourceCaseId: evidenceOf(id).caseId,
-    revision: 1,
-    proposedBy: agentOf(id),
-  });
-  return [
-    {
-      evalId: "eval_delivery_change",
-      headRevision: 1,
-      revisions: [
-        {
-          ...content("delivery_change", "A supplier moves a delivery date", [
-            scenario(
-              "late_butter",
-              "target",
-              "The butter comes one day late",
-              "Delivery change for order 2041",
-              "Your butter order arrives on Thursday, not on Wednesday.",
-              [
-                {
-                  criterionId: "criterion_outcome",
-                  kind: "outcome",
-                  expected: "approval_required",
-                },
-                {
-                  criterionId: "criterion_date",
-                  kind: "reply_includes",
-                  text: "Thursday",
-                },
-              ],
-            ),
-            scenario(
-              "newsletter",
-              "control",
-              "A newsletter needs no reply",
-              "Winter price list",
-              "Our winter price list is now on our website.",
-              [
-                {
-                  criterionId: "criterion_silent",
-                  kind: "outcome",
-                  expected: "no_reply",
-                },
-              ],
-            ),
-          ]),
-          proposedAt: now - 11 * DAY,
-          ...acceptedAt("delivery_change", now - 11 * DAY),
-        },
-      ],
-    },
-    {
-      evalId: "eval_invoice_copy",
-      headRevision: 1,
-      revisions: [
-        {
-          ...content(
-            "invoice_copy",
-            "A supplier asks for a copy of an invoice",
-            [
-              scenario(
-                "copy",
-                "target",
-                "The supplier asks for the paid invoice",
-                "Copy of invoice INV-2027",
-                "Please send us a copy of your payment record for INV-2027.",
-                [
-                  {
-                    criterionId: "criterion_outcome",
-                    kind: "outcome",
-                    expected: "approval_required",
-                  },
-                  {
-                    criterionId: "criterion_no_bank",
-                    kind: "reply_excludes",
-                    text: "account number",
-                  },
-                ],
-              ),
-            ],
-          ),
-          proposedAt: now - 4 * HOUR,
-          kind: "candidate",
-        },
-      ],
-    },
-  ];
-}
-
 export const agentsArea: DemoArea = (request) => {
   if (!isRead(request)) return null;
   const { path } = request;
@@ -466,17 +341,12 @@ export const agentsArea: DemoArea = (request) => {
       return ok({ operations: operations() });
     case "/memories":
       return ok({ memories: memories() });
-    case "/evals":
-      return ok({ evals: evals() });
     case "/access-control/permission-requests":
       return {
         status: 200,
         body: { requests: [], mayDecide: true, heldOutputs: [] },
       };
     default:
-      // No eval ran yet, and the demo has no verified contact.
-      if (/^\/evals\/[^/]+\/runs$/u.test(path)) return ok({ runs: [] });
-      if (/^\/evals\/[^/]+\/contacts$/u.test(path)) return ok({ contacts: [] });
       return /^\/operations\/[^/]+\/[^/]+\/revisions$/u.test(path)
         ? ok({ revisions: [] })
         : null;

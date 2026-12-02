@@ -167,6 +167,10 @@ async function demoJourney(page) {
     (await shows("Needs approval")) && (await shows("Returned")),
     "Purchasing shows no supplier payout.",
   );
+  expect(
+    await shows("Evidence conflicts"),
+    "Purchasing shows no payout record that contradicts the bank.",
+  );
 
   // The chat answers from the same shop. Today has no text field of its own.
   await open("Today");
@@ -188,7 +192,12 @@ async function demoJourney(page) {
   const filled = {
     "products/product_patisserie_financier_maple": "Change confirmed",
     devices: "Fault",
+    "agents?view=activity": "Waits for a person",
+    "agents?view=activity&case=case_refund_2038": "Governed effect",
+    "agents?view=schedules": /\d runs/u,
     knowledge: "Waiting for review",
+    "knowledge?view=evals&eval=eval_delivery_change":
+      "Proposed memory: passed all 2 scenarios.",
     checkout: "https://demo-patisserie.example",
     vault: "Hinata Dairy orders",
     webhooks: "Failing",
@@ -215,7 +224,11 @@ async function demoJourney(page) {
     "devices",
     "inbox",
     "agents",
+    "agents?view=activity",
+    "agents?view=activity&case=case_refund_2038",
+    "agents?view=schedules",
     "knowledge",
+    "knowledge?view=evals&eval=eval_delivery_change",
     "integrations",
     "checkout",
     "terminals",
@@ -230,7 +243,7 @@ async function demoJourney(page) {
     await tab.goto(`${origin}${home}${name === "" ? "" : `/${name}`}`);
     await tab.waitForTimeout(name === "workflow-simulator" ? 6_000 : 2_500);
     await tab.screenshot({
-      path: `${artifacts}/${(name || "today").replaceAll("/", "-")}.png`,
+      path: `${artifacts}/${(name || "today").replaceAll(/[/?&=]/gu, "-")}.png`,
     });
     const found = await tab.evaluate(() => ({
       alerts: [...document.querySelectorAll('[role="alert"]')]

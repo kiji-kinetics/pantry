@@ -13,11 +13,13 @@ import {
   type DemoRequest,
 } from "./answers";
 import { accessArea } from "./access";
+import { activityArea } from "./activity";
 import { agentsArea } from "./agents";
 import { chatArea, chatStream } from "./chat";
 import { cafeArea } from "./cafe";
 import { commerceArea } from "./commerce";
 import { devicesArea } from "./devices";
+import { evalsArea } from "./evals";
 import { inboxArea } from "./inbox";
 import { kitchenArea } from "./kitchen";
 import { demoRoom, menusArea } from "./menus";
@@ -44,6 +46,8 @@ const AREAS: readonly DemoArea[] = [
   menusArea,
   devicesArea,
   agentsArea,
+  activityArea,
+  evalsArea,
   inboxArea,
   settingsArea,
   accessArea,

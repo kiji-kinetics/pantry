@@ -28,6 +28,10 @@ Rules:
 - When a page gets a new read, add its answer here. `pnpm frontend:journeys
 --portal` runs `demo-journey.js`, which opens each page of the sidebar and
   fails on a read with no answer. `--demo` runs only that journey.
+- The journey opens the first tab of a page. A tab that has a read of its own
+  needs a line in the page list of the journey, such as `agents?view=activity`.
+- `activity.ts` answers the execution of each Case ID, also of one that it does
+  not list. A page can thus link to a Case without a record there.
 
 ## The generators
 

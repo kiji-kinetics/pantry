@@ -2,7 +2,7 @@ import type { DatedSupplierPayout } from "@kiji-kinetics/control-api/portal/payo
 import type { InventoryDelivery } from "@kiji-kinetics/kitchen-control-api";
 
 import { LOCATIONS, SUPPLIERS, SUPPLIES, type DemoSupply } from "./catalogue";
-import { DAY, HOUR, iso } from "./clock";
+import { DAY, HOUR, MINUTE, iso } from "./clock";
 import { quantity as amountText } from "./generate/stock";
 import { DEMO_PERSON } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
@@ -404,11 +404,49 @@ function payouts(): readonly DatedSupplierPayout[] {
   });
 }
 
+/**
+ * The bank records that contradict a settled payout: the bank reports that
+ * one transfer came back, and it reports another amount for a second one.
+ */
+const CONFLICTS = [
+  ["minato_roasters", "returned", 128_000, 30],
+  ["tsubame_produce", "settled", 39_700, 52],
+] as const satisfies readonly (readonly [
+  (typeof PAYOUTS)[number][0],
+  string,
+  number,
+  number,
+])[];
+
+function payoutConflicts(): readonly object[] {
+  const now = Date.now();
+  return CONFLICTS.map(([supplierId, kind, amountMinor, hours], index) => {
+    const occurredAt = now - hours * HOUR;
+    const serial = String(4_180 + index * 37);
+    return {
+      cursor: index + 1,
+      providerEventId: `ga-event-${serial}`,
+      rail: "gmo_aozora_private",
+      integrationAccountId: "account_demo_bank",
+      environment: "production",
+      targetKind: "transfer",
+      targetId: `GA-${supplierId.split("_")[0]?.toUpperCase() ?? ""}-${serial}`,
+      payloadDigest: String(index + 1).repeat(64),
+      amountMinor,
+      currency: "JPY",
+      observation: { kind },
+      occurredAt,
+      receivedAt: occurredAt + 2 * MINUTE,
+      status: "conflict",
+    };
+  });
+}
+
 /** The answer to a read of the supplier payouts, for each of its views. */
 export function supplierPayouts(query: URLSearchParams): object {
   switch (query.get("view")) {
     case "exceptions":
-      return { events: [], nextCursor: null };
+      return { events: payoutConflicts(), nextCursor: null };
     case "timeline": {
       const from = Number(query.get("from"));
       const to = Number(query.get("to"));
