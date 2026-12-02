@@ -58,11 +58,11 @@
     oklch(0.66 0.14 58) 50%
   );
 }
-/* Paper has no accent hue, so its swatch shows its black and its cream. */
+/* Paper has no accent hue, so its swatch shows its black and its light band. */
 .preference-palette-swatch[data-palette="paper"] {
   background: linear-gradient(
     135deg,
     oklch(0.224 0.007 67) 50%,
-    oklch(0.944 0.01 82) 50%
+    oklch(0.961 0.004 91) 50%
   );
 }
