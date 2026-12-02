@@ -1,6 +1,8 @@
 import { defineConfig, normalizePath } from "vite";
-import { realpathSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+import { DEMO_MEDIA_BASE, demoMediaId } from "./src/demo/media-id";
 
 export default defineConfig({
   // The shop screen's player answers at /tv, as Workers assets serve tv.html.
@@ -12,6 +14,28 @@ export default defineConfig({
       },
       configurePreviewServer(server) {
         server.middlewares.use(serveTvPage);
+      },
+    },
+    // The image library of the demo (`src/demo/media-id.ts`): each storefront
+    // photo answers at the address of its media ID.
+    {
+      name: "pantry-demo-media",
+      configureServer(server) {
+        const media = demoMedia();
+        server.middlewares.use((request, response, next) => {
+          const file = media.get(request.url ?? "");
+          if (file === undefined) return next();
+          response.setHeader("Content-Type", "image/webp");
+          response.end(readFileSync(file));
+        });
+      },
+      generateBundle() {
+        for (const [address, file] of demoMedia())
+          this.emitFile({
+            type: "asset",
+            fileName: address.slice(1),
+            source: readFileSync(file),
+          });
       },
     },
     // A browser journey mounts a page from its source files. A file of
@@ -67,6 +91,22 @@ export default defineConfig({
     },
   },
 });
+
+/** The file of each storefront photo, by the address of its media ID. */
+function demoMedia(): ReadonlyMap<string, string> {
+  const folder = fileURLToPath(
+    new URL("../storefront/public/products/patisserie/", import.meta.url),
+  );
+  const suffix = "-320.webp";
+  return new Map(
+    readdirSync(folder)
+      .filter((file) => file.endsWith(suffix))
+      .map((file) => [
+        `${DEMO_MEDIA_BASE}${demoMediaId(file.slice(0, -suffix.length))}`,
+        `${folder}${file}`,
+      ]),
+  );
+}
 
 // Vite gives a file below its root the path from the root, and each other
 // file /@fs/ and its real absolute path.

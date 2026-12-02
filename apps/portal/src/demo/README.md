@@ -15,6 +15,9 @@ sign-in and no server. `/demo/exit` leaves it.
   `PATISSERIE_ITEMS`, the same records that `configure:patisserie-menu` writes.
 - `generate/` makes the records that nobody writes by hand: the orders of a
   day, and the lots, the movements and the reservations of each stock row.
+- `shop-photo.ts` gives the address of a storefront photo. `media-id.ts` is the
+  image library: the build also puts each photo at `/demo-media/<media ID>`,
+  where the board editor reads an image of the shop.
 - The other files give the answers of one area each.
 
 Rules:

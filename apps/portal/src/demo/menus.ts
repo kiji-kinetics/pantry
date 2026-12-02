@@ -19,9 +19,10 @@ import {
   parseMenuDraftClientMessage,
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
 
-import { isRead, ok, type DemoArea } from "./answers";
+import { isRead, ok, refused, type DemoArea } from "./answers";
 import { ITEMS, MENU_SECTIONS } from "./catalogue";
 import { DAY, HOUR } from "./clock";
+import { DEMO_MEDIA_BASE, demoMediaId } from "./media-id";
 import { documentRoom, ROOM_SESSION, type Room } from "./rooms";
 import { DEMO_PERSON } from "./shop";
 
@@ -207,6 +208,9 @@ function picture(boardId: string): object | null {
 }
 
 export const menusArea: DemoArea = ({ path, ...request }) => {
+  // Each image of the demo is the photo of a product, so the shop keeps it.
+  if (path === "/commerce/media/delete" && request.method === "POST")
+    return refused("media_on_product", "A product shows this image.");
   if (!isRead({ path, ...request })) return null;
   const { shop } = request;
   switch (path) {
@@ -263,7 +267,18 @@ export const menusArea: DemoArea = ({ path, ...request }) => {
     case "/collaboration/menu-draft":
       return ok({ value: { revision: 7, draft: theMenu().read() } });
     case "/commerce/media":
-      return ok({ mediaBase: null, images: [] });
+      // The library holds the photo of each product, as in a real shop.
+      return ok({
+        mediaBase: DEMO_MEDIA_BASE,
+        images: ITEMS.map((item) => {
+          const mediaId = demoMediaId(item.slug);
+          return {
+            mediaId,
+            altText: item.title,
+            url: `${DEMO_MEDIA_BASE}${mediaId}`,
+          };
+        }),
+      });
     case "/commerce/menu-publication":
       return ok({
         products: ITEMS.map((item) => ({

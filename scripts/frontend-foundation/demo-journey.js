@@ -271,6 +271,40 @@ async function demoJourney(page) {
         board.length > 0 && board.every((item) => item.photo && item.price),
         "menus: the board shows a product with no photo or no price.",
       );
+      // The Images tab lists the photo of each product, and an image that a
+      // person adds shows on the board.
+      const loads = (selector) =>
+        tab
+          .waitForFunction(
+            (images) => {
+              const found = [...document.querySelectorAll(images)];
+              return (
+                found.length > 0 &&
+                found.every((image) => image.naturalWidth > 0)
+              );
+            },
+            selector,
+            { timeout: 10_000 },
+          )
+          .then(
+            () => true,
+            () => false,
+          );
+      await tab.getByRole("tab", { name: "Images", exact: true }).click();
+      if (await loads(".menu-board-image-tile img")) {
+        await tab
+          .locator(".menu-board-image-tile")
+          .first()
+          .getByRole("button", { name: /^Add /u })
+          .click();
+        expect(
+          await loads(".menu-board-image"),
+          "menus: an image of the library does not show on the board.",
+        );
+      } else
+        problems.push(
+          "menus: the Images tab shows no image, or an image that does not load.",
+        );
     }
     const missed = await misses();
     expect(missed.length === 0, `${name}: no answer for ${missed.join(", ")}`);
