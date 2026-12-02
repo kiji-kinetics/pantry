@@ -52,7 +52,7 @@ We combine a tiered SaaS platform with our own lean East Tokyo bakery-café. The
 
 ### How the two streams work together
 
-- **The software runs the café.** Planned prep, live stock, and Sous Chef agents replace a store manager and extra counter staff, and they cut waste. The founder, one shop assistant, and one part-time helper run the shop.
+- **The software runs the café.** Planned prep, live stock, and Sous Chef agents replace a store manager and extra counter staff, and they cut waste. The founder, one shop assistant, and one part-time helper run the shop. One baker joins in May 2028.
 - **The café is the lab and the showroom.** Daily service tests each feature before a customer uses it. Owners of other bakeries and cafés see Kiji Pantry in a working shop.
 - **The café earns first.** It carries the company while the software wins its first customers. A larger share of sales and profit from the café in the first three years is part of the plan.
 - **The software scales.** One shop is full at 90 customers a day. The software has no such limit: the core market is about 95,000 shops in Japan.
@@ -79,23 +79,24 @@ Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000
 
 ### Stream 2 — Flagship #1 Bakery-Café
 
-- **Set-up, ¥7.75M:** equipment ¥2.5M, fit-out ¥2.5M, lease deposit ¥1.5M (6 months of rent), key money ¥0.25M (1 month of rent), and ¥1.0M for four months of rent before the opening.
+- **Set-up, ¥10.25M:** equipment ¥3.5M, fit-out ¥4.0M, lease deposit ¥1.5M (6 months of rent), key money ¥0.25M (1 month of rent), and ¥1.0M for four months of rent before the opening.
 - **Products:** 21 products at [shop.kiji.sh](https://shop.kiji.sh/) prices with tax: financiers ¥250–¥380, drinks ¥450–¥680, pastries ¥680–¥800, the hotcake ¥1,200, and two pies, steak and pepper at ¥1,400 and curry chicken at ¥1,300. The café opens 25 days a month.
 - **Orders:** a customer buys a drink and four financiers (25% of customers), two drinks (40%), a drink and one pie (30%), or a drink and two pies (5%). The average order is 2.8 items, for ¥1,650 without tax. At 90 customers a day we sell 126 drinks, 90 financiers and pastries, and 36 pies.
 - **Gift boxes:** a box of 6 financiers costs ¥2,160 with tax (¥2,000 without tax), in the shop and online. We sell 2 boxes a day in the first year, 4 in the second, and 6 in the third. A box costs ¥600 to make.
-- **Cost:** rent ¥250k a month from March 2027, ingredients and packaging 27% of sales, electricity, gas, and water 5%, and card fees 2.5%. The shop assistant earns ¥3.0M a year, plus 20% for social insurance and commuting. The part-time helper costs ¥1.1M a year from the opening.
-- **Team:** the founder bakes, one full-time shop assistant serves, and one part-time helper covers the busy hours and the days off. One shop is full at 90 customers a day, and this team serves them. We add staff only when the customers increase.
+- **Cost:** rent ¥250k a month from March 2027, ingredients and packaging 27% of sales, electricity, gas, and water 5%, and card fees 2.5%. The shop assistant earns ¥3.0M a year, plus 20% for social insurance and commuting. The part-time helper costs ¥1.1M a year from the opening. The baker earns ¥3.6M a year, plus 20%, from May 2028.
+- **Team:** the founder bakes, one full-time shop assistant serves, and one part-time helper covers the busy hours and the days off. One baker joins in May 2028, when the café has 75 customers a day. The founder then has more time for the software and its customers. One shop is full at 90 customers a day, and this team serves them. We add shop staff only when the customers increase.
 
 | Café | FY2027/10 | FY2028/10 | FY2029/10 |
 | --- | --- | --- | --- |
 | Months open | 4 | 12 | 12 |
 | Customers per day | 40 for three months, then 60 | 75 | 90 |
 | Gift boxes per day | 2 | 4 | 6 |
+| Bakers besides the founder | 0 | 1 from May 2028 | 1 |
 | Sales per month, with gift boxes | ¥2.58M | ¥3.29M | ¥4.01M |
-| Café profit per month, before founder pay | ¥995k | ¥1,463k | ¥1,931k |
+| Café profit per month, before founder pay | ¥975k | ¥1,262k | ¥1,550k |
 
-- **Slow start:** the café has 40 customers a day in July, August, and September 2027. In these months it sells ¥1.75M a month and earns ¥455k a month.
-- **Break-even:** 26 customers a day, or ¥1.05M in sales a month, with no gift boxes.
+- **Slow start:** the café has 40 customers a day in July, August, and September 2027. In these months it sells ¥1.75M a month and earns ¥434k a month.
+- **Break-even:** 27 customers a day, or ¥1.08M in sales a month, with no gift boxes and no baker.
 
 ### Three-year plan
 
@@ -105,14 +106,15 @@ Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000
 | Café sales | 7,425 | 37,125 | 44,550 |
 | Gift box sales | 400 | 2,400 | 3,600 |
 | **Total sales** | **8,057** | **42,304** | **57,414** |
-| Cost of sales | 2,130 | 10,791 | 13,242 |
-| Selling, general and administrative expenses | 7,087 | 16,444 | 17,091 |
-| **Profit before tax** | **-1,160** | **15,069** | **27,081** |
-| Profit after tax | -1,160 | 9,041 | 16,248 |
-| Equipment, fit-out, deposit, key money | 6,750 | 0 | 0 |
-| **Closing cash, from 30,000 at the start** | **22,273** | **31,865** | **48,663** |
+| Cost of sales | 2,130 | 12,951 | 17,562 |
+| Selling, general and administrative expenses | 7,171 | 16,694 | 17,341 |
+| **Profit before tax** | **-1,244** | **12,659** | **22,511** |
+| Profit after tax | -1,244 | 7,595 | 13,506 |
+| Equipment, fit-out, deposit, key money | 9,250 | 0 | 0 |
+| **Closing cash, from 30,000 at the start** | **19,773** | **28,169** | **42,475** |
 
 - **In the expenses:** incorporation of ¥500k in December 2026, administration of ¥1.0M a year, and founder pay of ¥3.0M a year from FY2028/10, plus 15% for the company share of social insurance.
+- **Lowest cash:** ¥17.7M at the end of June 2027, after the set-up and before the café opens.
 - **Growth after the third year:** the first path is more Kiji Pantry shops. The second path is a second location. We open it only after Flagship #1 has 12+ profitable months, and each location runs on Kiji Pantry. The models are 2–3 company-owned micro-stores (the *Noix de Beurre* high-craft model) or a licensed model (the *BAKE Inc.* / *Lenôtre* hybrid model). Kiji Pantry SaaS stays brand-neutral for external bakeries.
 
 ## What stays the same from the filed plan
