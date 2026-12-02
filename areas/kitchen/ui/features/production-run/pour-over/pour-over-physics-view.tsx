@@ -10,7 +10,6 @@ import {
   type PourOverSetup,
 } from "./pour-over-scene";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
-import "./pour-over.css";
 import { RecipeSampleStation } from "../shared/recipe-station";
 
 type Props = Readonly<{
@@ -55,8 +54,8 @@ export function PourOverPhysicsView(props: Props): React.ReactNode {
         <PourOverStatus sample={sample} />
       )}
       <p className="pour-over-note">
-        Accepted Rust/MuJoCo state with the declared water model. The display
-        draws recorded samples; it does not infer water transfer.
+        The scene shows recorded physics samples. It does not infer water
+        transfer.
       </p>
     </RecipeSampleStation>
   );

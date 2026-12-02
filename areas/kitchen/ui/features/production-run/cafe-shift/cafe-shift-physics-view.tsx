@@ -39,7 +39,6 @@ import {
 } from "../shared/recipe-workspace";
 import "../oven-workspace.css";
 // The station readout uses the pour-over styles, so this view loads them itself.
-import "../pour-over/pour-over.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ViewProps = Readonly<{

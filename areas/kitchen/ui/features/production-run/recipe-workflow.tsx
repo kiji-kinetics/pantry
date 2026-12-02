@@ -293,6 +293,7 @@ export function RecipeBackButton(
       onClick={props.close}
     >
       <ArrowLeft size={18} aria-hidden="true" />
+      <span>Recipes</span>
     </button>
   );
 }

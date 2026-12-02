@@ -1,5 +1,5 @@
 {
-  "total": {"copies":708,"lines":12252},
+  "total": {"copies":708,"lines":12249},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -149,8 +149,8 @@
     "areas/kitchen/server/control/routes/purchasing.ts = areas/kitchen/server/control/routes/purchasing.ts": {"copies":1,"lines":13},
     "areas/kitchen/ui/features/costs/costs-sheet-draft.ts = areas/kitchen/ui/features/costs/costs-sheet-draft.ts": {"copies":3,"lines":27},
     "areas/kitchen/ui/features/costs/route.tsx = areas/kitchen/ui/features/costs/route.tsx": {"copies":5,"lines":39},
-    "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-physics-view.tsx = areas/kitchen/ui/features/production-run/financier-batter/financier-batter-physics-view.tsx": {"copies":1,"lines":26},
-    "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-physics-view.tsx = areas/kitchen/ui/features/production-run/ginger-tea/ginger-tea-physics-view.tsx": {"copies":1,"lines":26},
+    "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-physics-view.tsx = areas/kitchen/ui/features/production-run/financier-batter/financier-batter-physics-view.tsx": {"copies":1,"lines":25},
+    "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-physics-view.tsx = areas/kitchen/ui/features/production-run/ginger-tea/ginger-tea-physics-view.tsx": {"copies":1,"lines":25},
     "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-scene.ts = areas/kitchen/ui/features/production-run/financier-bake/financier-bake-scene.ts": {"copies":2,"lines":32},
     "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-scene.ts = areas/kitchen/ui/features/production-run/financier-batter/financier-batter-scene.ts": {"copies":2,"lines":48},
     "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-scene.ts = areas/kitchen/ui/features/production-run/financier-pack/financier-pack-scene.ts": {"copies":1,"lines":8},
@@ -159,7 +159,7 @@
     "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-scene.ts = areas/kitchen/ui/features/production-run/linea/espresso-scene.ts": {"copies":1,"lines":14},
     "areas/kitchen/ui/features/production-run/cafe-shift/cafe-shift-physics-view.tsx = areas/kitchen/ui/features/production-run/siphon/siphon-physics-view.tsx": {"copies":2,"lines":26},
     "areas/kitchen/ui/features/production-run/cafe-shift/cafe-shift-scene.ts = areas/kitchen/ui/features/production-run/pour-over/pour-over-scene.ts": {"copies":1,"lines":14},
-    "areas/kitchen/ui/features/production-run/financier-bake/financier-bake-physics-view.tsx = areas/kitchen/ui/features/production-run/financier-pack/financier-pack-physics-view.tsx": {"copies":1,"lines":23},
+    "areas/kitchen/ui/features/production-run/financier-bake/financier-bake-physics-view.tsx = areas/kitchen/ui/features/production-run/financier-pack/financier-pack-physics-view.tsx": {"copies":1,"lines":22},
     "areas/kitchen/ui/features/production-run/financier-bake/financier-bake-scene.ts = areas/kitchen/ui/features/production-run/financier-batter/financier-batter-scene.ts": {"copies":4,"lines":62},
     "areas/kitchen/ui/features/production-run/financier-bake/financier-bake-scene.ts = areas/kitchen/ui/features/production-run/financier-pack/financier-pack-scene.ts": {"copies":2,"lines":25},
     "areas/kitchen/ui/features/production-run/financier-batter/financier-batter-scene.ts = areas/kitchen/ui/features/production-run/financier-pack/financier-pack-scene.ts": {"copies":1,"lines":10},

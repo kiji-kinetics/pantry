@@ -10,7 +10,6 @@ import { LatteScene, type LatteCameraPreset } from "./latte-scene";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import "../oven-workspace.css";
 // The station readout uses the pour-over styles, so this view loads them itself.
-import "../pour-over/pour-over.css";
 import type { RecipeFrames } from "../shared/playback-controller";
 import { LiveText } from "../shared/live";
 import type { LiveSource } from "../shared/live-value";

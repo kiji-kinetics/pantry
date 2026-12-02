@@ -256,11 +256,24 @@
   gap: 0.5rem 2rem;
 }
 
-/* One canvas workspace, one execution toolbar, and one optional detail panel. */
+/* One fixed header, the canvases, and one fixed run bar. A card that floats
+   over a canvas (the detail drawer, a readout) takes the canvas row as its
+   frame, so it never covers the header or the run bar. */
 .production-workspace.persistent-production {
-  display: block;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 0;
   padding: 0;
   background: var(--ground);
+}
+/* An absolute card needs both lines of its row: "auto" is the workspace edge. */
+.persistent-production > :not(header, footer) {
+  grid-area: 2 / 1 / 3 / 2;
+}
+.persistent-production > header {
+  grid-area: 1 / 1;
+}
+.persistent-production > footer {
+  grid-area: 3 / 1;
 }
 /* The workspace has tighter corners than the rest of the Portal, and one
    shadow for each bar that floats over a canvas. */
@@ -274,6 +287,8 @@
     var(--recipe-split-percent, 48%),
     calc(100% - 340px)
   );
+  --chrome-status-top: 12px;
+  --chrome-bottom: 12px;
   --float-shadow:
     var(--shadow-card),
     0 12px 28px -12px
@@ -283,7 +298,6 @@
 :where(.persistent-production) button:not(:where(.pantry-select-trigger)) {
   border-radius: var(--pantry-radius-control);
 }
-.persistent-production > header.factory-toolbar,
 .persistent-production > .production-panel.factory-drawer {
   border-radius: var(--pantry-radius-card);
   box-shadow: var(--float-shadow);
@@ -323,7 +337,7 @@
   display: none;
 }
 .factory-workflow-canvas {
-  padding: 160px 24px 120px;
+  padding: 24px;
   overflow: auto;
 }
 /* The Workflow canvas fills its pane, as the Factory scene does. The bars
@@ -333,12 +347,8 @@
   padding: 0;
 }
 .persistent-production:is([data-surface="workflow"], [data-surface="split"])
-  > .factory-summary {
-  top: var(--chrome-summary-top, 92px);
-}
-.persistent-production:is([data-surface="workflow"], [data-surface="split"])
   > .production-panel.factory-drawer {
-  inset-block: var(--chrome-summary-top, 160px)
+  inset-block: var(--chrome-stack, 12px)
     calc(var(--chrome-bottom, 12px) + var(--tools-height, 52px) + 8px);
 }
 /* Split places the Workflow canvas in the start slot (same slot as the floor
@@ -353,9 +363,6 @@
   inset: 0 0 0 var(--recipe-split-size);
   overflow: hidden;
   container: station-pane / inline-size;
-}
-.persistent-production[data-surface="split"] > .factory-summary {
-  max-width: calc(var(--recipe-split-size) - 24px);
 }
 .factory-split-divider {
   position: absolute;
@@ -386,37 +393,10 @@
 .factory-workflow-canvas .oven-task-graph-content {
   margin: 16px;
 }
-/* A phone shows the steps as a list, so the Workflow bars stay in flow there:
-   a wrapped toolbar or an open timeline shortens the list and covers no step. */
+/* A phone shows the steps as a list, with room around it. */
 @media (max-width: 640px) {
-  .production-workspace.persistent-production[data-surface="workflow"] {
-    display: flex;
-    flex-direction: column;
-  }
-  .persistent-production[data-surface="workflow"] > header.factory-toolbar {
-    position: relative;
-    inset: auto;
-    flex: none;
-    margin: 12px 12px 0;
-  }
-  .persistent-production[data-surface="workflow"] > .factory-summary {
-    position: static;
-    flex: none;
-    align-self: flex-start;
-    margin: 8px 12px 0;
-  }
   .persistent-production[data-surface="workflow"] > .factory-workflow-canvas {
-    position: relative;
-    inset: auto;
-    flex: 1;
-    min-height: 0;
     padding: 12px 24px 24px;
-  }
-  .persistent-production[data-surface="workflow"] > footer.factory-bottom {
-    position: relative;
-    inset: auto;
-    flex: none;
-    margin: 0 12px 12px;
   }
 }
 .recipe-workflow {
@@ -564,105 +544,157 @@
   text-align: center;
   color: var(--muted);
 }
+/* The header is a fixed bar: the way back and the name at the start, the
+   surface switch in the centre, and the detail buttons at the end. */
 .persistent-production > header.factory-toolbar {
-  position: absolute;
-  inset: 12px auto auto 12px;
-  width: max-content;
-  max-width: calc(100% - 24px);
-  min-height: 56px;
-  padding: 5px 10px 5px 5px;
-  z-index: 4;
+  z-index: 6;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 4px 16px;
+  min-height: 52px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
 }
-/* Inside the Portal shell, keep the top-start toolbar clear of the top-end
-   workspace actions. The toolbar sits 12px in from the start edge. */
+/* In the Portal the console's tools hold the end of the row. */
 .portal-shell-workspace:not(
     [data-sidebar-mode="drawer"][data-sidebar-state="open"]
   )
   .persistent-production
   > header.factory-toolbar {
-  max-width: calc(100% - 12px - var(--workflow-header-clearance, 224px));
+  padding-inline-end: calc(
+    var(--workflow-header-clearance, 224px) - var(--workflow-canvas-start, 0px)
+  );
 }
-@media (pointer: coarse) {
-  .portal-shell-workspace:not(
-      [data-sidebar-mode="drawer"][data-sidebar-state="open"]
-    )
-    .persistent-production
-    > header.factory-toolbar {
-    max-width: calc(100% - 12px - var(--workflow-header-clearance, 260px));
-  }
+/* On a canvas page the Simulator menu and the console's tools are part of
+   the header, and the way back reads as a path: Simulator / Recipes / name. */
+.workflow-simulator:has(> .workflow-canvas-menu)
+  .persistent-production
+  > header.factory-toolbar {
+  padding-inline-start: var(--workflow-canvas-start);
 }
-/* The way back is an icon at the start; a rule parts it from the recipe name. */
+.workflow-simulator:has(.persistent-production)
+  > :is(.workflow-canvas-menu, .workflow-canvas-console) {
+  inset-block-start: 0;
+  min-height: 52px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.workflow-simulator:has(.persistent-production) > .workflow-canvas-menu {
+  inset-inline-start: 4px;
+}
+.workflow-simulator:has(.persistent-production) > .workflow-canvas-console {
+  inset-inline-end: 4px;
+}
+/* The two sides take equal shares, so the switch stands in the centre. A
+   narrow workspace moves the detail buttons to a second row. */
+.factory-toolbar-start {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: min(200px, 100%);
+  min-height: 44px;
+}
 .persistent-production .factory-back {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
   padding: 0;
+  border: 0;
   color: var(--ink);
   background: transparent;
   box-shadow: none;
 }
+.factory-back > span {
+  display: none;
+}
+.workflow-simulator:has(> .workflow-canvas-menu) .factory-back {
+  min-width: 0;
+  padding: 0 8px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.workflow-simulator:has(> .workflow-canvas-menu) .factory-back > svg {
+  display: none;
+}
+.workflow-simulator:has(> .workflow-canvas-menu) .factory-back > span {
+  display: inline;
+}
+.workflow-simulator:has(> .workflow-canvas-menu)
+  .factory-toolbar-start
+  > :is(.factory-back, .factory-title)::before {
+  content: "/";
+  margin-inline-end: 8px;
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.workflow-simulator:has(> .workflow-canvas-menu) .factory-back::before {
+  margin-inline: -8px 16px;
+}
 @media (hover: hover) {
   .persistent-production .factory-back:hover {
     background: var(--surface);
+    color: var(--ink);
   }
-}
-/* The name shares the row with the back icon, and wraps there on a phone. */
-.factory-back + .factory-title {
-  flex: 1 1 200px;
-  min-width: 0;
-  padding-inline-start: 12px;
-  border-inline-start: 1px solid var(--border);
 }
 .factory-title {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 0;
-}
-.factory-title > h2 {
   min-width: 0;
 }
-.factory-save-status,
-.factory-clock > span {
-  color: var(--muted);
-  font-size: 0.7rem;
-}
 .factory-title h2 {
-  font-size: 0.92rem;
-  margin: 1px 0 0;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .persistent-production .factory-toolbar nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  flex: none;
+  flex-wrap: nowrap;
 }
 .persistent-production .factory-toolbar .workflow-segmented-control {
-  min-width: calc(var(--segment-count, 2) * 76px);
+  min-width: calc(var(--segment-count, 2) * 84px);
   margin-block: 0;
 }
-/* The detail panels are plain buttons; an open panel takes the accent. */
+.persistent-production
+  .factory-toolbar
+  nav
+  button:not(:where(.pantry-select-trigger)) {
+  padding: 5px 10px;
+  font-size: 0.8125rem;
+}
+/* The detail panels are plain buttons; an open panel takes the accent. Save
+   stands apart, and a dot shows that the run has no verified save. */
 .factory-panel-pills {
-  display: inline-flex;
+  flex: 1 1 0;
+  display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 2px;
+  /* The buttons stay on one line; a narrow header gives them a row. */
+  min-width: max-content;
 }
 .factory-panel-pills button:not(:where(.pantry-select-trigger)) {
   border: 0;
   border-radius: var(--pantry-radius-control);
   background: transparent;
   box-shadow: none;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 10px !important;
+  color: var(--ink-2);
   font-size: 0.8125rem !important;
 }
 @media (hover: hover) {
@@ -671,14 +703,24 @@
       [aria-expanded="true"]
     ) {
     background: var(--surface);
+    color: var(--ink);
   }
 }
-.persistent-production
-  .factory-toolbar
-  nav
-  button:not(:where(.pantry-select-trigger)) {
-  padding: 5px 10px;
-  font-size: 0.78rem;
+.factory-panel-pills button:not(:where(.pantry-select-trigger)).factory-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 8px;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--ink);
+  font-weight: 600;
+}
+.factory-save[data-saved="false"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pantry-warning-text);
 }
 .persistent-production
   button:not(:where(.pantry-select-trigger))[aria-pressed="true"],
@@ -688,23 +730,24 @@
   background: var(--pantry-category-accent-surface);
   color: var(--pantry-category-accent-text);
 }
-.persistent-production .factory-summary {
+/* A fault of the station, over the scene. */
+.persistent-production > .factory-summary {
   position: absolute;
-  left: 12px;
-  top: calc(var(--factory-toolbar-bottom, 68px) + 132px);
+  inset: 12px auto auto 50%;
   z-index: 3;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 8px 12px;
+  translate: -50% 0;
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
   box-shadow: var(--float-shadow);
-  border: 1px solid transparent;
-  border-radius: var(--pantry-radius-card);
   font-size: 0.8rem;
-  padding: 8px 12px;
 }
-/* The Scenario and Results drawer starts where the stage readout starts, so
-   that it covers the readout while it is open. */
+/* A detail drawer covers the end of the canvases, from edge to edge. */
 .persistent-production > .production-panel.factory-drawer {
   position: absolute;
-  inset: var(--chrome-status-top, 64px) 12px 132px auto;
+  inset: 12px 12px 12px auto;
   width: min(520px, 48%);
   z-index: 5;
   overflow-x: hidden;
@@ -785,29 +828,23 @@
 .factory-drawer .oven-physics-scene {
   height: 320px;
 }
+/* The run bar is a fixed bar: the run control, the state of the run, the
+   stages, and the timeline. An open timeline is a row above the bar. */
 .persistent-production > footer.factory-bottom {
-  position: absolute;
-  inset: auto 12px 12px;
-  width: auto;
-  z-index: 4;
-  padding: 0;
-  box-shadow: none;
-  border-radius: 0;
-  background: none;
+  z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
-  pointer-events: none;
-}
-.factory-bottom > * {
-  pointer-events: auto;
+  padding: 0;
+  padding-block-end: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
 }
 .factory-timeline-shell {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  margin-bottom: -8px;
   pointer-events: none;
   transition:
     grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -822,46 +859,153 @@
   overflow: hidden;
   min-height: 0;
 }
-.factory-playback,
 .factory-timeline-panel {
+  max-height: min(32vh, 300px);
+  overflow: auto;
   padding: 12px 16px;
-  background: var(--paper);
-  border: 1px solid transparent;
-  border-radius: var(--pantry-radius-card);
-  box-shadow: var(--float-shadow);
+  border-bottom: 1px solid var(--border);
 }
-.factory-bottom[data-timeline-open="true"] .factory-timeline-panel {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
+.factory-timeline-panel p {
+  font-size: 0.75rem;
 }
-.factory-bottom[data-timeline-open="true"] .factory-playback {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-top: 0;
+.factory-timeline-panel .oven-logistics-scroll {
+  max-height: none;
 }
-/* A footer button shows its icon before its words. */
+.factory-playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 8px 12px;
+}
+/* A run bar button shows its icon before its words. */
 .factory-playback button:not(:where(.pantry-select-trigger)) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.factory-playback {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
+/* The state of the run: the status, then the seconds and the result. */
 .factory-clock {
   display: flex;
   flex-direction: column;
-  min-width: 140px;
+  gap: 1px;
+  min-width: 0;
 }
 .factory-clock > output {
-  font-size: 1.3rem;
+  display: block;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.factory-clock > output::first-letter {
+  text-transform: uppercase;
+}
+/* The status is the engine's word, for example "awaiting-execution". */
+.factory-status-join {
+  display: inline-block;
+  width: 0.3em;
+  overflow: hidden;
+  color: transparent;
+}
+.factory-clock > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.factory-clock [aria-label="Simulation seconds"]::after {
+  content: " s";
+}
+.factory-clock button:not(:where(.pantry-select-trigger)).factory-summary {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+}
+.factory-clock .factory-summary::before {
+  content: "·";
+  display: inline-block;
+  margin-inline-end: 6px;
+}
+.factory-clock .factory-summary strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .factory-clock .factory-summary:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+}
+/* The stages of the run: one segment for each stage, as wide as its share
+   of the run. A click goes to the start of the stage. */
+.factory-stages {
+  flex: 1 1 240px;
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+}
+.factory-stages button:not(:where(.pantry-select-trigger)) {
+  flex: 1 1 0;
+  display: block;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  text-align: start;
+}
+.factory-stages button::before {
+  content: "";
+  display: block;
+  height: 4px;
+  margin-block-end: 5px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.factory-stages button > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.factory-stages button[data-phase="completed"]::before {
+  background: var(--ink-3);
+}
+.factory-stages button[data-phase="active"]::before {
+  background: var(--pantry-primary);
+}
+.factory-stages button[data-phase="active"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .factory-stages button:hover {
+    color: var(--ink);
+  }
 }
 .factory-playback-actions {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   gap: 8px;
 }
@@ -870,30 +1014,24 @@
 }
 .factory-attention {
   align-self: flex-start;
-  max-width: 100%;
-  background: var(--paper);
+  max-width: calc(100% - 24px);
+  margin: 8px 12px 0;
   white-space: normal;
-  text-align: left;
+  text-align: start;
 }
-.factory-timeline-panel {
-  max-height: min(32vh, 300px);
-  overflow: auto;
-}
-.factory-timeline-panel p {
+.factory-bottom > .factory-save-status {
+  padding: 0 12px 8px;
+  color: var(--muted);
   font-size: 0.75rem;
-}
-.factory-timeline-panel .oven-logistics-scroll {
-  max-height: none;
 }
 .factory-canvas-workspace {
   position: absolute;
   inset: 0;
 }
-/* The Factory view's bars stack below the measured toolbar
-   (factory-toolbar-offset.ts); 68px is a one-row toolbar. */
+/* The Factory view's bars stack at the top of the canvas. */
 .factory-canvas-switch {
   position: absolute;
-  top: calc(var(--factory-toolbar-bottom, 68px) + 8px);
+  top: 12px;
   left: 12px;
   z-index: 3;
   display: inline-flex;
@@ -933,7 +1071,7 @@
 .factory-cell-selection {
   position: absolute;
   left: 12px;
-  bottom: 110px;
+  bottom: 12px;
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -969,7 +1107,7 @@
 }
 .factory-pane-label {
   position: absolute;
-  bottom: 154px;
+  bottom: 56px;
   left: 16px;
   color: var(--muted);
   font-size: 0.75rem;
@@ -997,73 +1135,46 @@
   background: var(--paper);
 }
 @media (max-width: 1000px) {
-  .persistent-production > header.factory-toolbar {
-    max-width: calc(100% - 24px);
-  }
   .persistent-production > .production-panel.factory-drawer {
     width: min(420px, calc(100% - 24px));
   }
 }
 @media (max-width: 600px) {
   .persistent-production > header.factory-toolbar {
-    inset: 58px 8px auto;
-    width: auto;
-    max-width: none;
-    padding: 8px 12px;
+    padding: 8px;
   }
-  .factory-title {
-    gap: 8px;
-    margin-bottom: 4px;
+  /* A phone gives the name, the switch and the detail buttons a row each. */
+  .factory-toolbar-start,
+  .factory-panel-pills {
+    flex-basis: 100%;
   }
-  .persistent-production .factory-toolbar nav {
-    gap: 2px;
+  .factory-panel-pills {
+    justify-content: flex-start;
+    min-width: 0;
   }
-  .persistent-production
-    .factory-toolbar
-    nav
-    button:not(:where(.pantry-select-trigger)) {
-    min-height: 36px;
-    padding: 4px 7px;
+  .factory-panel-pills button:not(:where(.pantry-select-trigger)).factory-save {
+    margin-inline-start: auto;
   }
   .factory-canvas-switch {
-    top: calc(var(--factory-toolbar-bottom, 226px) + 8px);
-    left: 8px;
-  }
-  .persistent-production .factory-summary {
-    top: calc(var(--factory-toolbar-bottom, 226px) + 56px);
     left: 8px;
   }
   .persistent-production > .production-panel.factory-drawer {
-    inset: 220px 8px 152px;
+    inset: 8px;
     width: auto;
   }
   .factory-playback {
     gap: 8px;
     padding: 8px;
   }
-  .factory-clock {
-    min-width: 120px;
-  }
-  .factory-playback-actions {
-    margin-left: 0;
-  }
-  .factory-cell-selection {
-    bottom: 164px;
+  .factory-stages {
+    order: 1;
+    flex-basis: 100%;
   }
   .factory-workflow-canvas {
-    padding: 240px 12px 160px;
-  }
-  .persistent-production[data-surface="workflow"] > header.factory-toolbar {
-    margin: 58px 8px 0;
-  }
-  .persistent-production[data-surface="workflow"] > .factory-summary {
-    margin: 8px 8px 0;
+    padding: 12px;
   }
   .persistent-production[data-surface="workflow"] > .factory-workflow-canvas {
     padding: 12px;
-  }
-  .persistent-production[data-surface="workflow"] > footer.factory-bottom {
-    margin: 0 8px 8px;
   }
 }
 .factory-pane .factory-station-label {
@@ -1091,7 +1202,7 @@
 
 .factory-appliance-strip {
   position: absolute;
-  top: calc(var(--factory-toolbar-bottom, 68px) + 56px);
+  top: 60px;
   left: 12px;
   right: 12px;
   z-index: 3;
@@ -1690,6 +1801,6 @@
 
 @media (max-width: 600px) {
   .factory-station-label {
-    --factory-label-min-top: 360px;
+    --factory-label-min-top: 140px;
   }
 }

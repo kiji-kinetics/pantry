@@ -249,7 +249,6 @@ async function verifyRecipeWorkflowBrowser(page) {
         ".factory-toolbar",
         ".recipe-graph-chrome-top",
         ".recipe-workflow > ol",
-        ".factory-summary",
       ]);
       scroll.scrollTo(0, scroll.scrollHeight);
       await settle();
