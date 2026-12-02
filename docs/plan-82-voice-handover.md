@@ -10,6 +10,11 @@ Checked on 2026-11-28: the move to `purin-labs` and the Purin rename are done (P
 94 are closed). Step 5 (the wake phrase) is done, except the owner's real-voice check. Steps 1 to
 4 and 6 to 8 are open. No voice step that needs a shop has run.
 
+Checked on 2026-12-02: Pantry runs on the Kiji stack (`pantry.kiji.sh`, Plan 99). The owner's Mac
+is enrolled as `ab7e18cf3995.voice.kiji.sh`, with a DNS token for the zone `kiji.sh`. Each device
+chooses Shop Mac or Cloud in the voice dialog. Step 4 is done except the time measure. The facts
+below that name `purin.io` or `seams.sh` are history.
+
 ## Result
 
 Voice control works in production on every Portal page again. The Plan 91 rename broke it from
@@ -144,10 +149,11 @@ These wait until the owner has a shop. Do not ask the owner for them before that
 
 ## Steps that do not need a shop
 
-4. **G0.2 and the live journey (Plan 82 Phase 4).** Send one recorded command through this Mac and
-   one through real Workers AI, on the deployed Worker, from the Portal to an agent answer. Measure
-   the fallback time from the end of a 3 s command: the limit is 6 s at p95. This needs a signed-in
-   Portal in the owner's Chrome. It is about one hour of agent work.
+4. **G0.2 and the live journey (Plan 82 Phase 4).** Done on 2026-12-02, except the time measure:
+   in the owner's signed-in Chrome, recorded commands reached an agent answer through Workers AI,
+   and through Whisper and Qwen3-ASR on this Mac. The method: a tab whose `getUserMedia` returns a
+   stream that plays an Opus file of macOS speech. Open: measure the fallback time from the end of
+   a 3 s command (the limit is 6 s at p95).
 5. **The wake phrase rename. Done, except one check.** The code says "Hey Sous Chef" since 23 November 2026, by the
    owner's decision, in production since 05:51 UTC (`pantry` `9cc4dc3b`): see "The wake phrase
    (Plan 91 phase 6)". The owner's first production wake worked on the same day, and

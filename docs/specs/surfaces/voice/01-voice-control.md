@@ -412,12 +412,22 @@ The talk key works only while the page is in front.
   routers, three bakers at one time and a microphone at 2 m are not proven.
 - **Accuracy gates.** Real approval phrases with a mixer on are not measured. The wake
   limits are also open: 95% heard at 1 m, and at most one false wake in 8 hours.
-- **Live checks.** The 6 s fallback limit at p95 and a live command on each host are open.
-- **Mac enrollment.** The handover records no Mac on this stack and no token for its zone.
+- **Live checks.** On 2 December 2026 one command on each engine reached the chat on
+  pantry.kiji.sh: Whisper on Workers AI (the Cloud choice), and Whisper and Qwen3-ASR on the
+  shop Mac. Each was macOS speech played into the page's microphone stream, not a person's
+  voice. The 6 s fallback limit at p95 is open.
+- **Mac enrollment.** One Mac is enrolled on the Kiji stack: the owner's MacBook Pro, as
+  `ab7e18cf3995.voice.kiji.sh` since 2 December 2026. Its engine is Whisper, and it keeps
+  the Qwen3-ASR files for 14 days.
+- **Local network prompt.** Chrome asks once for each origin before the Portal can reach
+  the Mac's private address. Until a person allows it, each command uses the fallback, and
+  the dialog does not say why.
 - **Wake phrase.** The "Hey Sous Chef" model fails the macOS voice check of
   `scripts/plan-82-g04/compare.py` (53.3% heard against 66.5% for "Hey Satyr"), and no
   recording of real voices has scored it (`scripts/plan-82-g04/real-voices.py`). The
-  owner's first wake in production worked.
+  owner's first wake in production worked. With the macOS voice Samantha, the model also
+  wakes at full score on "hey, chef", "hey, soup chef", "hey, see chef", "hey, shoe shelf"
+  and "hey, sue shell" (a measure of 2 December 2026), so a kitchen can give false wakes.
 - **Qwen3-ASR as the default.** It needs a room-sound recording in a shop and a week of
   use. If it passes, the Platform writes Qwen3-ASR as the choice of each new Mac.
 - **Japanese.** Not built. It needs a latency measure, `language: "ja"` and a phrase bank.
@@ -431,6 +441,9 @@ The talk key works only while the page is in front.
     Organisation scope does not resolve, for example at a placement conflict, or if a
     `VOICE_DNS_*` setting is missing. After five such answers, an enrolled Mac deletes
     its files and needs a new enrollment.
+  - The Platform drops the answer of the Cloudflare DNS API. A token for the wrong account
+    or with no DNS edit right shows only `voice_dns_unavailable` on the Mac, and no log
+    names the cause.
 
 ## Sources
 
