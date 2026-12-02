@@ -13,7 +13,8 @@ import {
 } from "./answers";
 import { STOCKED, SUPPLIES } from "./catalogue";
 import { DAY, MINUTE } from "./clock";
-import { salesBetween, type Sale } from "./sales";
+import type { Sale } from "./generate/orders";
+import { salesBetween } from "./sales";
 import type { DemoShop } from "./shop";
 
 /*

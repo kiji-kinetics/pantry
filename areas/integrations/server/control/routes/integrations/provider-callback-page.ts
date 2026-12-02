@@ -199,8 +199,8 @@ const CALLBACK_TONE_ICONS: Readonly<Record<CallbackTone, string>> = {
 
 /* The page looks like the result card of the Portal's authorization screen
    (foundation/ui/permission-request.css, the compact layout) on the
-   default Portal theme (packages/frontend-themes/slate-coral.css). The Worker
-   imports no Portal code, so the values are a copy: the slate and coral
+   default Portal theme (packages/frontend-themes/paper.css). The Worker
+   imports no Portal code, so the values are a copy: the cream and black
    steps of that theme, in light and dark. The brand row is the one of the
    Portal header.
 
@@ -211,22 +211,22 @@ const CALLBACK_TONE_ICONS: Readonly<Record<CallbackTone, string>> = {
 const PROVIDER_CALLBACK_PAGE_STYLES = `
   :root {
     color-scheme: light dark;
-    --ground: oklch(0.95 0.007 248);
-    --paper: oklch(0.978 0.004 248);
-    --surface: oklch(0.922 0.009 248);
-    --border: oklch(0.893 0.012 248);
-    --ink: oklch(0.278 0.021 258);
-    --ink-strong: oklch(0.278 0.021 258);
-    --ink-2: oklch(0.445 0.028 255.2);
-    --primary: oklch(0.387 0.025 257.5);
-    --primary-hover: oklch(0.332 0.023 258);
-    --on-primary: oklch(0.978 0.004 248);
-    --focus: oklch(0.503 0.12 27.5);
-    --ok-text: oklch(0.45 0.06 158);
-    --ok-bg: oklch(0.95 0.02 160);
-    --warn-text: oklch(0.44 0.075 75);
-    --warn-bg: oklch(0.94 0.035 85);
-    --shadow-color: oklch(0.278 0.021 258);
+    --ground: oklch(0.985 0.004 91);
+    --paper: oklch(0.985 0.004 91);
+    --surface: oklch(0.944 0.01 82);
+    --border: oklch(0.881 0.012 80);
+    --ink: oklch(0.224 0.007 67);
+    --ink-strong: oklch(0.224 0.007 67);
+    --ink-2: oklch(0.464 0.015 75);
+    --primary: oklch(0.224 0.007 67);
+    --primary-hover: oklch(0.27 0.009 70);
+    --on-primary: oklch(0.985 0.004 91);
+    --focus: oklch(0.224 0.007 67);
+    --ok-text: oklch(0.44 0.09 155);
+    --ok-bg: oklch(0.95 0.03 150);
+    --warn-text: oklch(0.46 0.1 65);
+    --warn-bg: oklch(0.945 0.045 85);
+    --shadow-color: oklch(0.224 0.007 67);
     --shadow-strength: 4%;
     --glide-duration: 390ms;
     --glide-ease: linear(
@@ -243,23 +243,23 @@ const PROVIDER_CALLBACK_PAGE_STYLES = `
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --ground: oklch(0.278 0.021 258);
-      --paper: oklch(0.387 0.025 257.5);
-      --surface: oklch(0.332 0.023 258);
-      --border: oklch(0.445 0.028 255.2);
-      --ink: oklch(0.978 0.004 248);
-      --ink-strong: oklch(0.95 0.007 248);
-      --ink-2: oklch(0.893 0.012 248);
-      --primary: oklch(0.922 0.009 248);
-      --primary-hover: oklch(0.95 0.007 248);
-      --on-primary: oklch(0.278 0.021 258);
-      --focus: oklch(0.717 0.106 31.5);
-      --ok-text: oklch(0.84 0.06 158);
-      --ok-bg: oklch(0.36 0.03 160);
-      --warn-text: oklch(0.89 0.087 85);
-      --warn-bg: oklch(0.4 0.045 75);
-      --shadow-color: oklch(0.18 0.02 258);
-      --shadow-strength: 24%;
+      --ground: oklch(0.205 0.006 67);
+      --paper: oklch(0.245 0.007 67);
+      --surface: oklch(0.225 0.006 67);
+      --border: oklch(0.33 0.008 72);
+      --ink: oklch(0.944 0.01 82);
+      --ink-strong: oklch(0.985 0.004 91);
+      --ink-2: oklch(0.838 0.014 78);
+      --primary: oklch(0.985 0.004 91);
+      --primary-hover: oklch(0.905 0.012 80);
+      --on-primary: oklch(0.224 0.007 67);
+      --focus: oklch(0.985 0.004 91);
+      --ok-text: oklch(0.84 0.09 155);
+      --ok-bg: oklch(0.33 0.04 155);
+      --warn-text: oklch(0.88 0.09 80);
+      --warn-bg: oklch(0.35 0.05 70);
+      --shadow-color: oklch(0.08 0.004 67);
+      --shadow-strength: 25%;
     }
   }
   * { box-sizing: border-box; }

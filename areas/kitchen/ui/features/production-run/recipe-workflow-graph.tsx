@@ -1327,38 +1327,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
               </div>
             </div>
             <div className="recipe-graph-chrome-row">
-              <div className="recipe-graph-chrome-start">
-                {!this.state.overview && (
-                  <div className="recipe-graph-float">
-                    <button
-                      type="button"
-                      aria-label="Zoom out"
-                      disabled={this.state.zoom <= ZOOM_MIN}
-                      onClick={this.zoomBy.bind(this, -ZOOM_STEP)}
-                    >
-                      <Minus size={16} aria-hidden="true" />
-                    </button>
-                    <output aria-label="Zoom">
-                      {Math.round(this.state.zoom * 100)}%
-                    </output>
-                    <button
-                      type="button"
-                      aria-label="Zoom in"
-                      disabled={this.state.zoom >= ZOOM_MAX}
-                      onClick={this.zoomBy.bind(this, ZOOM_STEP)}
-                    >
-                      <Plus size={16} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={this.state.fitted}
-                      onClick={this.toggleFit.bind(this, graph)}
-                    >
-                      Fit
-                    </button>
-                  </div>
-                )}
-              </div>
               <div className="recipe-graph-dock">
                 <div className="recipe-graph-float">
                   <button
@@ -1429,6 +1397,37 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                   >
                     <Redo2 size={16} aria-hidden="true" />
                   </button>
+                  {!this.state.overview && (
+                    <span className="recipe-graph-zoom">
+                      <span className="recipe-graph-divider" />
+                      <button
+                        type="button"
+                        aria-label="Zoom out"
+                        disabled={this.state.zoom <= ZOOM_MIN}
+                        onClick={this.zoomBy.bind(this, -ZOOM_STEP)}
+                      >
+                        <Minus size={16} aria-hidden="true" />
+                      </button>
+                      <output aria-label="Zoom">
+                        {Math.round(this.state.zoom * 100)}%
+                      </output>
+                      <button
+                        type="button"
+                        aria-label="Zoom in"
+                        disabled={this.state.zoom >= ZOOM_MAX}
+                        onClick={this.zoomBy.bind(this, ZOOM_STEP)}
+                      >
+                        <Plus size={16} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={this.state.fitted}
+                        onClick={this.toggleFit.bind(this, graph)}
+                      >
+                        Fit
+                      </button>
+                    </span>
+                  )}
                 </div>
                 {open === null &&
                   chatPath !== undefined &&
@@ -1439,7 +1438,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                     />
                   )}
               </div>
-              <div className="recipe-graph-chrome-end" />
             </div>
           </div>
           <div className="recipe-graph-notices">
@@ -1513,8 +1511,9 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     );
   }
   /**
-   * The workspace bars float over the canvas. Their sizes place the stages, the
-   * notices and the tools, and they keep the first and the last row of steps clear.
+   * The draft bar, the stages and the tools float over the canvas. Their sizes
+   * place the stages and the notices, and they keep the first and the last row
+   * of steps clear.
    */
   private watchChrome(canvas: HTMLDivElement | null): void {
     this.chromeSize?.disconnect();
@@ -1525,12 +1524,9 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     const workspace =
       canvas.closest<HTMLElement>(".persistent-production") ?? canvas;
     const parts = (): ChromeParts => ({
-      header: workspace.querySelector(":scope > header.factory-toolbar"),
       stages:
         canvas.closest(".recipe-workflow")?.querySelector(":scope > ol") ??
         null,
-      summary: workspace.querySelector(":scope > .factory-summary"),
-      footer: workspace.querySelector(":scope > footer.factory-bottom"),
       end: canvas.querySelector(".recipe-graph-chrome-top"),
       notices: canvas.querySelector(":scope > .recipe-graph-notices"),
       tools: canvas.querySelector(".recipe-graph-chrome-row"),
@@ -1540,16 +1536,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         ) ?? null,
     });
     const place = (): void => {
-      const paneWidth = canvas.offsetWidth || workspace.offsetWidth;
-      // In the Portal the page's own buttons hold the top end of the pane.
-      const clearance = getComputedStyle(workspace).getPropertyValue(
-        "--workflow-header-clearance",
-      );
-      for (const [name, value] of chromeOffsets(
-        parts(),
-        paneWidth - (Number.parseFloat(clearance) || 0),
-        workspace.offsetWidth,
-      ))
+      for (const [name, value] of chromeOffsets(parts()))
         workspace.style.setProperty(name, `${value}px`);
     };
     const size = new ResizeObserver(place);
@@ -2133,7 +2120,9 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           />
         </label>
         {seconds === null ? (
-          <p>The engine measures this step, so its time cannot be set here.</p>
+          <p className="recipe-graph-fact">
+            <span>Duration</span> Measured by the engine
+          </p>
         ) : (
           <label>
             Seconds
@@ -2261,7 +2250,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
   ): React.ReactNode {
     const ordering = stepOrdering(node.body);
     return (
-      <>
+      <div className="recipe-graph-pair">
         <label>
           Priority
           <input
@@ -2285,7 +2274,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
             onBlur={this.commitOrdering.bind(this, "earliestSeconds")}
           />
         </label>
-      </>
+      </div>
     );
   }
   private ruleFields(

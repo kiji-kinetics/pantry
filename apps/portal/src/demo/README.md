@@ -13,6 +13,8 @@ sign-in and no server. `/demo/exit` leaves it.
   the bakes. A sale at the Register changes Today, Orders and the counter.
 - `catalogue.ts` is the menu, the recipes and the supplier prices of
   `PATISSERIE_ITEMS`, the same records that `configure:patisserie-menu` writes.
+- `generate/` makes the records that nobody writes by hand: the orders of a
+  day, and the lots, the movements and the reservations of each stock row.
 - The other files give the answers of one area each.
 
 Rules:
@@ -25,7 +27,32 @@ Rules:
   shop opens. The same day gives the same orders on each load.
 - When a page gets a new read, add its answer here. `pnpm frontend:journeys
 --portal` runs `demo-journey.js`, which opens each page of the sidebar and
-  fails on a read with no answer.
+  fails on a read with no answer. `--demo` runs only that journey.
+
+## The generators
+
+A generator in `generate/` is a function of the shop's state, the clock and a
+seed. It keeps no state, and it gives the same records on each load.
+
+- `random.ts` gives the numbers. Start each stream with the name of its
+  generator and what it makes: `numbers("orders", dayStart)`. A new generator
+  then changes no record of another one.
+- `orders.ts` makes the orders of a day from its date.
+- `stock.ts` makes the history of a stock row. The bakes and the orders of the
+  shop decide most of it: a sale at the Register holds its pieces until the
+  hand-over, and it shows as a movement of the product and of each ingredient.
+
+To fill a page that shows an empty state:
+
+1. Find the state that the page cannot show. `STATUS_LABELS` of a page, or the
+   union in its contract, lists them.
+2. If the state follows from the shop, such as a reservation from an open
+   order, add a generator that reads `DemoShop`. Do not write a second list.
+3. If no menu item can have the state, add one record for it to
+   `catalogue.ts`, such as the archived products. Say in a comment which state
+   the record shows.
+4. Add the state to `demo-journey.js`, and run the journey on a local Portal:
+   `PANTRY_PORTAL_URL=http://localhost:3103 pnpm frontend:journeys --demo`.
 
 The chat of the demo answers from `shop.ts`, and no model runs. The agents of a
 real shop get no tool for the demo, because it has no record that they could

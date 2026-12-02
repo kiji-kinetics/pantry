@@ -41,7 +41,24 @@ const STEPS = [
   "review_activation",
 ] as const;
 
-function account(provider: string, displayName: string, kind: string): object {
+/** The services that the demo shop connected. */
+export const ACCOUNTS = [
+  {
+    provider: "slack",
+    displayName: "Demo Pâtisserie Slack",
+    kind: "workspace",
+  },
+  { provider: "gmail", displayName: "hello@demo.example", kind: "mailbox" },
+  { provider: "square", displayName: "Demo Pâtisserie", kind: "merchant" },
+  { provider: "stripe", displayName: "Demo Pâtisserie", kind: "merchant" },
+  { provider: "whatsapp", displayName: "Shop number", kind: "phone_number" },
+] as const;
+
+function account({
+  provider,
+  displayName,
+  kind,
+}: (typeof ACCOUNTS)[number]): object {
   return {
     integration_account_id: `account_demo_${provider}`,
     provider,
@@ -85,13 +102,7 @@ function organisationRecord(): object {
       completed_at: OPENED_AT,
       receipt_id: `receipt_demo_${step}`,
     })),
-    provider_accounts: [
-      account("slack", "Demo Pâtisserie Slack", "workspace"),
-      account("gmail", "hello@demo.example", "mailbox"),
-      account("square", "Demo Pâtisserie", "merchant"),
-      account("stripe", "Demo Pâtisserie", "merchant"),
-      account("whatsapp", "Shop number", "phone_number"),
-    ],
+    provider_accounts: ACCOUNTS.map(account),
     operating_profile: { kind: "unconfigured" },
     readiness: {
       kind: "ready",
@@ -188,7 +199,7 @@ export const workspaceArea: DemoArea = (request) => {
     case "/inference/codex":
       return ok({ connection: { kind: "disconnected", revision: 0 } });
     case "/brain/summary":
-      return ok({ summary: { memoriesToReview: 0, evalsToReview: 0 } });
+      return ok({ summary: { memoriesToReview: 3, evalsToReview: 1 } });
     default:
       return null;
   }

@@ -40,6 +40,23 @@ const ConsoleToolsContext = React.createContext<ConsoleTools | null>(null);
 
 export const ConsoleToolsProvider = ConsoleToolsContext.Provider;
 
+/**
+ * A page that stays mounted while it is hidden must not hold the console's
+ * tools. While `active` is false, the pages inside get no tools: a docked
+ * page or a canvas page gives the top bar and the rail back to the shell, and
+ * takes them again when it shows.
+ */
+export function ConsoleToolsGate(
+  props: Readonly<{ active: boolean; children: React.ReactNode }>,
+): React.ReactNode {
+  const tools = React.useContext(ConsoleToolsContext);
+  return (
+    <ConsoleToolsContext.Provider value={props.active ? tools : null}>
+      {props.children}
+    </ConsoleToolsContext.Provider>
+  );
+}
+
 /** The shell docks its tools only where the workspace rail stands. */
 const CONSOLE_DOCK_QUERY = "(min-width: 1161px)";
 

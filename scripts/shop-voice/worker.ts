@@ -6,6 +6,7 @@ import { CAPABILITY_KEYS } from "../../foundation/authority/authorization/capabi
 import { createAccessGrant } from "../../foundation/authority/data/access-grants";
 import type { Env } from "../../foundation/kernel/env";
 import type { OrganisationId } from "../../foundation/kernel/ids";
+import { parseVoiceVocabulary } from "../../packages/control-api/src/voice";
 
 export {
   OrganisationDO,
@@ -15,7 +16,10 @@ export {
   CodeModePlatformGovernorActor,
 } from "../plan-81/kitchen-worker";
 
-/** This fixture has no shop catalogue. voice-control.test.ts covers those names. */
+/**
+ * This fixture has no shop catalogue, so these names stand in for its products.
+ * voice-control.test.ts covers the names that the catalogue gives.
+ */
 const SHOP_TERMS = ["Kouign-amann", "Financier", "Canelé"];
 
 /** The stand-in for Workers AI: the provider process records each call and answers. */
@@ -112,8 +116,24 @@ export default {
       /^\/v1\/control\/organisations\/[^/]+\/voice\/vocabulary$/u.test(
         url.pathname,
       );
-    return readsVocabulary && response.status === 503
-      ? Response.json({ terms: SHOP_TERMS })
-      : response;
+    return readsVocabulary ? withShopTerms(response) : response;
   },
 };
+
+/**
+ * A shop with no catalogue answers with the agent's names only, and a failed
+ * source answers 503. Both get the stand-in product names after them. A refusal
+ * such as `voice_disabled` stays as it is.
+ */
+async function withShopTerms(response: Response): Promise<Response> {
+  if (response.status === 503) return Response.json({ terms: SHOP_TERMS });
+  if (!response.ok) return response;
+  const read = parseVoiceVocabulary(await response.json());
+  if (read === null) throw new Error("The vocabulary answer is not valid.");
+  return Response.json({
+    terms: [
+      ...read.terms.filter((term) => !SHOP_TERMS.includes(term)),
+      ...SHOP_TERMS,
+    ],
+  });
+}

@@ -1,3 +1,5 @@
+import type { ChatTranscriptionPath } from "@kiji-kinetics/control-api";
+
 /**
  * The voice settings that this browser keeps (Plan 82). The setting is for one
  * member's browser profile on one device. This module holds no voice code, so
@@ -6,6 +8,10 @@
 
 function onKey(organisationId: string): string {
   return `pantry.voice.on.${organisationId}`;
+}
+
+function hostKey(organisationId: string): string {
+  return `pantry.voice.host.${organisationId}`;
 }
 
 export function readStored(key: string): string | null {
@@ -34,4 +40,22 @@ export function rememberVoiceControl(
   on: boolean,
 ): void {
   writeStored(onKey(organisationId), on ? "on" : null);
+}
+
+/**
+ * The host that this device sends commands to. The shop Mac is the default,
+ * with the cloud as its fallback. A person who chooses the cloud sends every
+ * command to Workers AI, and this device sends nothing to the Mac.
+ */
+export function voiceHostChoice(organisationId: string): ChatTranscriptionPath {
+  return readStored(hostKey(organisationId)) === "workers_ai"
+    ? "workers_ai"
+    : "shop_mac";
+}
+
+export function rememberVoiceHost(
+  organisationId: string,
+  host: ChatTranscriptionPath,
+): void {
+  writeStored(hostKey(organisationId), host === "workers_ai" ? host : null);
 }

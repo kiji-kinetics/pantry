@@ -163,11 +163,13 @@ class SiphonPhysicsView extends React.Component<ViewProps, ViewState> {
           select={this.selectCamera.bind(this)}
         />
         {this.state.error !== null && <p role="status">{this.state.error}</p>}
-        <SiphonStatus frames={this.props.frames} />
-        <p className="siphon-note">
-          Hario ECA-3-B Electric Coffee Syphon (360 mL), F-103S cloth filter and
-          BA-15 bamboo paddle on the MuJoCo FR10 cell.
-        </p>
+        <div className="station-card">
+          <SiphonStatus frames={this.props.frames} />
+          <p className="siphon-note">
+            Hario ECA-3-B Electric Coffee Syphon (360 mL), F-103S cloth filter
+            and BA-15 bamboo paddle on the MuJoCo FR10 cell.
+          </p>
+        </div>
       </section>
     );
   }

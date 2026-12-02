@@ -55,7 +55,6 @@ type ViewProps = Readonly<{
   stages: readonly PastryBenchStage[];
   loading: boolean;
   faultHandled: boolean;
-  timelineOpen: boolean;
   camera: PastryBenchCameraPreset;
   onSelectCamera(camera: PastryBenchCameraPreset): void;
 }>;
@@ -155,14 +154,12 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
   }
 
   render(): React.ReactNode {
-    const { frames, stages, loading, faultHandled, timelineOpen, camera } =
-      this.props;
+    const { frames, stages, loading, faultHandled, camera } = this.props;
     return (
       <section
         ref={this.station}
         aria-label="Accepted pastry bench deformable state"
         className="pastry-bench-station"
-        data-timeline-open={timelineOpen}
       >
         <div className="pastry-bench-canvas" ref={this.element} />
         <RecipeCameraBar
@@ -182,112 +179,117 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
           </button>
         </RecipeCameraBar>
         {this.state.error !== null && <p role="status">{this.state.error}</p>}
-        <div className="pastry-bench-status">
-          {frames === null ? null : (
-            <Live source={frames} select={({ frame }) => frame.phase}>
-              {(phase) => (
-                <>
-                  {(phase === "rejected-unfloured" || faultHandled) && (
-                    <p role="alert" data-pastry-fault="pastry-bench-unfloured">
-                      {phase === "rejected-unfloured"
-                        ? "Unfloured marble bench: high roller shear rejects shortcrust sheeting before the 14 mm cavity gate. Dusting 14 g T55 flour before recovery."
-                        : "Unfloured bench fault verified and recovered: 14 g T55 flour restored shortcrust sheeting, puff-lid crimp seal, and Maruzen oven bake."}
-                    </p>
-                  )}
-                </>
+        <div className="station-card">
+          <div className="pastry-bench-status">
+            {frames === null ? null : (
+              <Live source={frames} select={({ frame }) => frame.phase}>
+                {(phase) => (
+                  <>
+                    {(phase === "rejected-unfloured" || faultHandled) && (
+                      <p
+                        role="alert"
+                        data-pastry-fault="pastry-bench-unfloured"
+                      >
+                        {phase === "rejected-unfloured"
+                          ? "Unfloured marble bench: high roller shear rejects shortcrust sheeting before the 14 mm cavity gate. Dusting 14 g T55 flour before recovery."
+                          : "Unfloured bench fault verified and recovered: 14 g T55 flour restored shortcrust sheeting, puff-lid crimp seal, and Maruzen oven bake."}
+                      </p>
+                    )}
+                  </>
+                )}
+              </Live>
+            )}
+            <Live
+              source={frames ?? NO_FRAME}
+              select={(live) => stages.map(stagePillState.bind(null, live))}
+              equal={sameItems}
+            >
+              {(states) => (
+                <div
+                  className="pastry-bench-steps"
+                  aria-label="Pastry bench stages"
+                >
+                  {stages.map((stage, index) => {
+                    const state = states[index] ?? "pending";
+                    return (
+                      <div
+                        key={stage.id}
+                        className="pastry-bench-step-pill"
+                        data-step-state={state}
+                      >
+                        <span>{stage.label}</span>
+                        <strong>{stage.target}</strong>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </Live>
-          )}
-          <Live
-            source={frames ?? NO_FRAME}
-            select={(live) => stages.map(stagePillState.bind(null, live))}
-            equal={sameItems}
-          >
-            {(states) => (
-              <div
-                className="pastry-bench-steps"
-                aria-label="Pastry bench stages"
-              >
-                {stages.map((stage, index) => {
-                  const state = states[index] ?? "pending";
-                  return (
-                    <div
-                      key={stage.id}
-                      className="pastry-bench-step-pill"
-                      data-step-state={state}
-                    >
-                      <span>{stage.label}</span>
-                      <strong>{stage.target}</strong>
-                    </div>
-                  );
-                })}
-              </div>
+            {loading || frames === null ? (
+              <p role="status">
+                Running MuJoCo 4.0.0 <code>flexcomp</code> &amp; Maruzen MBCO-5E
+                solver in browser worker…
+              </p>
+            ) : (
+              <dl>
+                <dt>Active stage</dt>
+                <LiveText
+                  as="dd"
+                  source={frames}
+                  text={({ frame }) => `${frame.stageLabel}`}
+                />
+                <dt>3D dough block</dt>
+                <LiveText
+                  as="dd"
+                  source={frames}
+                  text={({ frame }) =>
+                    `${frame.doughBlockHeightMm.toFixed(1)} mm height · ${frame.doughBlockSpanMm.toFixed(1)} mm span`
+                  }
+                />
+                <dt>Cavity drape</dt>
+                <LiveText
+                  as="dd"
+                  source={frames}
+                  text={({ frame }) =>
+                    `${frame.cavityDrapeMm.toFixed(2)} mm / 28.0 mm tin depth`
+                  }
+                />
+                <dt>Rim seal</dt>
+                <LiveText
+                  as="dd"
+                  source={frames}
+                  text={({ frame }) =>
+                    `${frame.sealCoveragePct.toFixed(1)}% coverage · ${frame.rimCrimpForceN.toFixed(1)} N crimp`
+                  }
+                />
+                <dt>Maruzen MBCO-5E</dt>
+                <LiveText
+                  as="dd"
+                  source={frames}
+                  text={({ frame }) =>
+                    `${frame.ovenChamberC.toFixed(0)} °C · ${(frame.crustBrowning * 100).toFixed(0)}% Maillard · +${frame.puffLiftMm.toFixed(1)} mm puff`
+                  }
+                />
+                <dt>Marble &amp; batch</dt>
+                <LiveText
+                  as="dd"
+                  source={frames}
+                  text={({ frame }) =>
+                    `${frame.benchC.toFixed(1)} °C slab (${frame.benchFloured ? "floured" : "unfloured"}) · ${frame.doughMassG.toFixed(0)} g @ ${frame.doughTempC.toFixed(1)} °C`
+                  }
+                />
+                <dt>MuJoCo 4.0.0 flex</dt>
+                <LiveText as="dd" source={frames} text={flexText} />
+              </dl>
             )}
-          </Live>
-          {loading || frames === null ? (
-            <p role="status">
-              Running MuJoCo 4.0.0 <code>flexcomp</code> &amp; Maruzen MBCO-5E
-              solver in browser worker…
-            </p>
-          ) : (
-            <dl>
-              <dt>Active stage</dt>
-              <LiveText
-                as="dd"
-                source={frames}
-                text={({ frame }) => `${frame.stageLabel}`}
-              />
-              <dt>3D dough block</dt>
-              <LiveText
-                as="dd"
-                source={frames}
-                text={({ frame }) =>
-                  `${frame.doughBlockHeightMm.toFixed(1)} mm height · ${frame.doughBlockSpanMm.toFixed(1)} mm span`
-                }
-              />
-              <dt>Cavity drape</dt>
-              <LiveText
-                as="dd"
-                source={frames}
-                text={({ frame }) =>
-                  `${frame.cavityDrapeMm.toFixed(2)} mm / 28.0 mm tin depth`
-                }
-              />
-              <dt>Rim seal</dt>
-              <LiveText
-                as="dd"
-                source={frames}
-                text={({ frame }) =>
-                  `${frame.sealCoveragePct.toFixed(1)}% coverage · ${frame.rimCrimpForceN.toFixed(1)} N crimp`
-                }
-              />
-              <dt>Maruzen MBCO-5E</dt>
-              <LiveText
-                as="dd"
-                source={frames}
-                text={({ frame }) =>
-                  `${frame.ovenChamberC.toFixed(0)} °C · ${(frame.crustBrowning * 100).toFixed(0)}% Maillard · +${frame.puffLiftMm.toFixed(1)} mm puff`
-                }
-              />
-              <dt>Marble &amp; batch</dt>
-              <LiveText
-                as="dd"
-                source={frames}
-                text={({ frame }) =>
-                  `${frame.benchC.toFixed(1)} °C slab (${frame.benchFloured ? "floured" : "unfloured"}) · ${frame.doughMassG.toFixed(0)} g @ ${frame.doughTempC.toFixed(1)} °C`
-                }
-              />
-              <dt>MuJoCo 4.0.0 flex</dt>
-              <LiveText as="dd" source={frames} text={flexText} />
-            </dl>
-          )}
+          </div>
+          <p className="pastry-bench-note">
+            MuJoCo 4.0.0 <code>flexcomp</code> (
+            <code>elastic2d=&quot;both&quot;</code>) deformable butter
+            shortcrust &amp; puff-pastry lid over a 12 cm fluted tin into the
+            Maruzen MBCO-5E convection oven.
+          </p>
         </div>
-        <p className="pastry-bench-note">
-          MuJoCo 4.0.0 <code>flexcomp</code> (
-          <code>elastic2d=&quot;both&quot;</code>) deformable butter shortcrust
-          &amp; puff-pastry lid over a 12 cm fluted tin into the Maruzen MBCO-5E
-          convection oven.
-        </p>
       </section>
     );
   }
@@ -731,7 +733,7 @@ export class PastryBenchWorkspace extends React.Component<
   }
 
   render(): React.ReactNode {
-    const { recipe, camera, status, timeline, run, error, notice } = this.state;
+    const { recipe, camera, status, run, error, notice } = this.state;
     const stages = run?.stages ?? [];
     const maxS = run?.totalDurationS ?? 8.8;
     const live = this.liveRun(run);
@@ -752,7 +754,6 @@ export class PastryBenchWorkspace extends React.Component<
             stages={stages}
             loading={status === "loading"}
             faultHandled={run !== null && run.rejectedAttemptTelemetry !== null}
-            timelineOpen={timeline}
             camera={camera}
             onSelectCamera={(nextCamera) =>
               this.setState({ camera: nextCamera })

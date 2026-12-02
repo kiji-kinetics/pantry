@@ -443,61 +443,50 @@
 .recipe-graph-chrome {
   inset: 0;
 }
-/* The draft group sits at the end of the header row: its status, the review
-   choice, Run and Apply. */
+/* The draft bar is fixed at the top of the pane: the status of the draft at
+   the start, and the review choice, Run and Apply at the end. */
 .recipe-graph-chrome-top {
   position: absolute;
-  inset-block-start: var(--chrome-end-top, 12px);
-  inset-inline-end: 12px;
-  max-width: calc(100% - 24px);
+  inset: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: stretch;
-  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding: 4px 12px;
+  pointer-events: auto;
+  background: var(--paper);
+  border-block-end: 1px solid var(--border);
 }
 .recipe-graph-chrome-top > .recipe-graph-float {
-  min-height: 56px;
-  padding: 5px;
+  min-height: 36px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
-.recipe-graph-chrome-top > .recipe-graph-float button:not(:where(.pantry-select-trigger)),
-.recipe-graph-chrome-top
-  > .recipe-graph-float
-  button.pantry-select-trigger {
-  min-height: 44px;
-  height: 44px;
+.recipe-graph-chrome-top > .recipe-graph-float:last-child {
+  margin-inline-start: auto;
 }
-/* One row on the footer: the zoom at the start and the tools in the middle.
-   A narrow canvas wraps the row. */
+/* The tools stand in the middle of the bottom edge: the pointer, the add
+   buttons, undo and the zoom in one bar, and the request to the agent under
+   it, at the same width. */
 .recipe-graph-chrome-row {
   position: absolute;
   inset: auto 12px var(--chrome-bottom, 12px);
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-}
-/* An open panel never covers a control. */
-.recipe-graph-canvas[data-panel="true"] .recipe-graph-chrome-row {
-  inset-inline-end: 364px;
-}
-/* Both sides share the space that is left, so the tools stay in the middle. */
-.recipe-graph-chrome-start,
-.recipe-graph-chrome-end {
-  display: flex;
-  flex: 1 1 0;
-  min-width: max-content;
-}
-.recipe-graph-chrome-end {
-  justify-content: flex-end;
+  justify-content: center;
 }
 .recipe-graph-dock {
   display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
+}
+.recipe-graph-zoom {
+  display: contents;
 }
 .recipe-graph-float {
   display: flex;
@@ -599,13 +588,8 @@
   margin-inline: 4px;
   background: var(--border);
 }
-/* A set width, so the row measures the composer as it shows and keeps it beside
-   the tools while they fit. */
 .recipe-graph-composer {
-  flex: 0 1 auto;
   gap: 8px;
-  width: 380px;
-  max-width: 100%;
   min-width: min(240px, 100%);
   padding-inline-start: 14px;
 }
@@ -669,7 +653,6 @@
 .recipe-graph-chrome-top > .recipe-graph-status {
   gap: 10px;
   margin: 0;
-  padding: 4px 14px;
   font-size: 0.8125rem;
   color: var(--ink-2);
   white-space: nowrap;
@@ -1024,22 +1007,46 @@
     opacity: 1;
   }
 }
-/* The panel stands between the header and the footer, at the end of the canvas. */
+/* The panel is a card at the top end of the pane, as tall as its fields. It
+   ends above the tools. */
 .recipe-graph-drawer {
   position: absolute;
-  inset: var(--chrome-top, 12px) 12px var(--chrome-bottom, 12px) auto;
+  inset: var(--chrome-top, 12px) 12px auto auto;
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   width: min(340px, calc(100% - 24px));
+  max-height: calc(
+    100% - var(--chrome-top, 12px) - var(--chrome-bottom, 12px) -
+      var(--tools-height, 52px) - 8px
+  );
+  font-size: 0.8125rem;
   padding: 0 16px;
   overflow: auto;
   overscroll-behavior: contain;
   text-align: start;
   background: var(--paper);
-  border-radius: var(--pantry-radius-panel);
+  border-radius: var(--pantry-radius-card);
   box-shadow: var(--float-shadow);
+}
+.recipe-graph-drawer > p {
+  margin: 0;
+}
+/* A value that the person cannot set: its name, then the value. */
+.recipe-graph-fact > span {
+  display: block;
+  margin-block-end: 2px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+/* Two short fields share a row. */
+.recipe-graph-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
 }
 /* The header and the actions stay in view while the fields scroll. */
 .recipe-graph-drawer > header {
@@ -1108,6 +1115,7 @@
 }
 /* A field name reads as a small label above its field. */
 .recipe-graph-drawer > label,
+.recipe-graph-pair > label,
 .recipe-graph-drawer fieldset > legend {
   font-size: 0.75rem;
   font-weight: 500;
@@ -1123,10 +1131,13 @@
   align-items: center;
   gap: 8px;
 }
-.recipe-graph-drawer > label {
+.recipe-graph-drawer > label,
+.recipe-graph-pair > label {
+  display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
+  min-width: 0;
 }
 .recipe-graph-drawer fieldset > label {
   min-height: 32px;
@@ -1173,8 +1184,16 @@
 .recipe-graph-drawer > .recipe-proposal-actions {
   justify-content: flex-start;
 }
-.recipe-graph-danger {
+/* Remove is a quiet text button, so that it does not look like the main action. */
+.recipe-graph-drawer .recipe-graph-danger:where(button) {
+  margin-inline-start: auto;
   color: var(--danger-text);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.recipe-graph-drawer .recipe-graph-danger:disabled {
+  color: var(--pantry-disabled-text);
 }
 .recipe-animation-notice {
   position: absolute;
@@ -1240,26 +1259,17 @@
     strong {
     font-size: 0.8125rem;
   }
-  .recipe-graph-chrome-top > .recipe-graph-float {
-    min-height: 44px;
-    padding: 4px;
-  }
-  .recipe-graph-chrome-top > .recipe-graph-float button:not(:where(.pantry-select-trigger)),
-  .recipe-graph-chrome-top
-    > .recipe-graph-float
-    button.pantry-select-trigger {
-    min-height: 36px;
-    height: 36px;
-  }
   .recipe-workflow:has(.recipe-graph-canvas[data-panel="true"]) > ol,
-  .recipe-graph-canvas[data-panel="true"] .recipe-graph-chrome-row,
   .recipe-graph:has(.recipe-graph-canvas[data-panel="true"])
     > .recipe-graph-comparison {
     inset-inline-end: 12px;
   }
   .recipe-graph-drawer {
-    inset-block: var(--chrome-summary-top, 12px)
-      calc(var(--chrome-bottom, 12px) + var(--tools-height, 52px) + 8px);
+    inset-block-start: var(--chrome-stack, 12px);
+    max-height: calc(
+      100% - var(--chrome-stack, 12px) - var(--chrome-bottom, 12px) -
+        var(--tools-height, 52px) - 8px
+    );
   }
   .recipe-graph-comparison {
     grid-template-columns: minmax(0, 1fr);
@@ -1271,12 +1281,6 @@
   }
 }
 @container workflow-pane (max-width: 560px) {
-  .recipe-graph-chrome-end {
-    display: none;
-  }
-  .recipe-graph-dock {
-    justify-content: flex-start;
-  }
   .recipe-graph-dock > .recipe-graph-float {
     flex-wrap: wrap;
     max-width: 100%;
@@ -1375,8 +1379,7 @@
   }
   .recipe-graph-canvas::before,
   .recipe-graph-tool,
-  .recipe-graph-chrome-start,
-  .recipe-graph-chrome-end,
+  .recipe-graph-zoom,
   .recipe-graph-dock .recipe-graph-divider {
     display: none;
   }

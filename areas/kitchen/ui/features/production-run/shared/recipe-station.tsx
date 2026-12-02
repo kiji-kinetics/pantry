@@ -4,6 +4,7 @@ import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearanc
 import type { RecipeFrames } from "./playback-controller";
 import { Live, LiveText, useLive } from "./live";
 import type { LiveSource } from "./live-value";
+import "./recipe-station.css";
 
 /** The Three.js scene of a recipe station. */
 type RecipeScene<Sample, Preset> = Readonly<{
@@ -69,7 +70,7 @@ type StationProps<Sample, Preset extends string> = Readonly<{
   canvasLabel: string;
   camera: Preset;
   cameras: Cameras<Preset>;
-  /** The readouts under the camera bar. */
+  /** The readouts and the note of the station card. */
   children: React.ReactNode;
 }>;
 
@@ -179,7 +180,9 @@ export class RecipeStation<
           cameras={this.props.cameras}
           select={this.selectCamera.bind(this)}
         />
-        <div className="pour-over-status">{this.props.children}</div>
+        <div className="station-card">
+          <div className="pour-over-status">{this.props.children}</div>
+        </div>
         {this.state.error !== null && <p role="alert">{this.state.error}</p>}
       </section>
     );
@@ -200,7 +203,7 @@ type SampleStationProps<Sample, Preset extends string> = Readonly<{
   attributes?: Readonly<Record<`data-${string}`, string | number | undefined>>;
   camera: Preset;
   cameras: Cameras<Preset>;
-  /** The readouts under the camera bar. */
+  /** The readouts and the note of the station card. */
   children: React.ReactNode;
 }>;
 
@@ -285,7 +288,7 @@ export class RecipeSampleStation<
           select={this.selectCamera.bind(this)}
         />
         {this.state.error !== null && <p role="status">{this.state.error}</p>}
-        {this.props.children}
+        <div className="station-card">{this.props.children}</div>
       </section>
     );
   }

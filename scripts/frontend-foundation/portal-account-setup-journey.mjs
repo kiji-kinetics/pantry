@@ -4,6 +4,8 @@ import {
 } from "@kiji-kinetics/control-api";
 
 const SETUP_NAME = "Cafe browser lab";
+const CAFE_WORKSPACE_LINK =
+  '.organisation-row[data-organisation="cafe-browser-lab"] .organisation-row-workspaces a[href="/portal/cafe-browser-lab/main"]';
 
 /** Uses the existing browser fixture for session, membership, and workspace data. */
 export async function runAccountSetupJourney(page, options) {
@@ -12,9 +14,12 @@ export async function runAccountSetupJourney(page, options) {
   await page
     .getByRole("heading", { name: "Organisations", exact: true })
     .waitFor();
-  await page
-    .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
-    .waitFor();
+  await page.locator(CAFE_WORKSPACE_LINK).waitFor();
+  assertEqual(
+    await page.locator(".organisation-row-head a").count(),
+    0,
+    "Organisation names in the Organisations list are not clickable links",
+  );
   const session = await page.evaluate(readFixtureSession);
   assertEqual(typeof session.identity.userId, "string");
   assertCheck(session.memberships.length > 1);
@@ -91,9 +96,7 @@ export async function runAccountSetupJourney(page, options) {
   await dialog.getByRole("button", { name: "Continue", exact: true }).click();
   await waitForDone(dialog, SETUP_NAME);
   await page.waitForFunction(setupRequestCleared, storageKey);
-  const organisation = page.locator(
-    'a.organisation-row-link[href="/portal/cafe-browser-lab"]',
-  );
+  const organisation = page.locator(CAFE_WORKSPACE_LINK);
   await organisation.waitFor();
   const created = fixture.snapshot();
   assertEqual(created.made, 1, "One setup makes one organisation");
@@ -208,9 +211,7 @@ async function verifyUnlistedOrganisation(page, fixture, storageKey, options) {
   fixture.nextTarget = fixture.lateMembership;
   await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
   await page.evaluate(setFixtureCsrf);
-  await page
-    .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
-    .waitFor();
+  await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   await page
     .getByRole("button", { name: "Set up Kiji Pantry", exact: true })
     .click();
@@ -288,9 +289,7 @@ const CREATE_REFUSALS = [
 async function verifyCreateRefusals(page, fixture, storageKey, options) {
   await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
   await page.evaluate(setFixtureCsrf);
-  await page
-    .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
-    .waitFor();
+  await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   const dialog = page.getByRole("dialog", { name: "Set up Kiji Pantry" });
   const footer = dialog.locator(".agent-modal-footer");
   const made = fixture.made;
@@ -521,9 +520,7 @@ async function verifyOrganisationStartup(page, fixture, options) {
   await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
   await page.getByRole("navigation", { name: "Global", exact: true }).waitFor();
   await page.screenshot({ path: `${options.artifactDir}/startup-loading.png` });
-  await page
-    .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
-    .waitFor();
+  await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   await page.waitForFunction(hasSeenStartupOrganisation);
   const readyHeading = await page
     .getByRole("heading", { name: "Organisations", exact: true })
@@ -574,9 +571,7 @@ async function verifyOrganisationStartup(page, fixture, options) {
   await page
     .getByText("Some organisations are unavailable.", { exact: false })
     .waitFor();
-  await page
-    .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
-    .waitFor();
+  await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   await page.screenshot({
     path: `${options.artifactDir}/organisations-partial.png`,
   });
@@ -599,9 +594,7 @@ async function verifyOrganisationStartup(page, fixture, options) {
   await page
     .getByRole("button", { name: "Refresh organisations", exact: true })
     .click();
-  await page
-    .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
-    .waitFor();
+  await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   assertEqual(
     await page
       .getByText("Some organisations are unavailable.", { exact: false })
@@ -852,9 +845,7 @@ async function verifySavedAppearance(page, fixture, options) {
   const initialize = `${recordAppearance.toString()}\n${seedSavedAppearance.toString()}\nseedSavedAppearance(${JSON.stringify(fixture.appearance)});`;
   await page.addInitScript(initialize);
   await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
-  await page
-    .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
-    .waitFor();
+  await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   const savedDark = await page.evaluate(readAppearance);
   assertEqual(savedDark.theme, "dark");
   assertEqual(savedDark.firstPaint.colorScheme, "dark");
@@ -881,9 +872,7 @@ async function verifySavedAppearance(page, fixture, options) {
   await page.evaluate(storeAppearance, fixture.appearance);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
-  await page
-    .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
-    .waitFor();
+  await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   const systemDark = await page.evaluate(readAppearance);
   assertEqual(systemDark.theme, "dark");
   assertEqual(systemDark.frames.includes("light"), false);

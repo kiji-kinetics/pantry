@@ -106,49 +106,19 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
         )}
         {props.scene}
       </div>
-      <header className="factory-toolbar">
-        <RecipeBackButton close={props.close} />
-        <div className="factory-title">
-          <h2>{props.title}</h2>
-        </div>
-        <nav aria-label="Factory workspace">
-          <RecipeSurfaceSwitch
-            value={surface}
-            select={(next) => change({ ...view, surface: next })}
-          />
-          <div
-            className="factory-panel-pills"
-            role="group"
-            aria-label="Detail panels"
-          >
-            <button
-              type="button"
-              data-surface-target={props.scenarioTarget}
-              aria-expanded={panel === "scenario"}
-              onClick={() => togglePanel("scenario")}
-            >
-              Scenario
-            </button>
-            <button
-              type="button"
-              aria-expanded={panel === "results"}
-              onClick={() => togglePanel("results")}
-            >
-              Results
-            </button>
-            {props.pills}
-          </div>
-        </nav>
-      </header>
-      {props.summary !== null && (
-        <button
-          type={props.summaryType}
-          className="factory-summary"
-          onClick={() => togglePanel("results")}
-        >
-          {props.summary}
-        </button>
-      )}
+      <FactoryToolbar
+        close={props.close}
+        title={props.title}
+        surface={surface}
+        select={(next) => change({ ...view, surface: next })}
+        panels={[
+          { id: "scenario", label: "Scenario", target: props.scenarioTarget },
+          { id: "results", label: "Results" },
+        ]}
+        open={panel}
+        toggle={togglePanel}
+        pills={props.pills}
+      />
       {props.alert}
       <aside
         className="production-panel factory-drawer"
@@ -185,11 +155,105 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
         actions={props.footer.actions}
         after={props.footer.after}
         labels={props.footer.labels}
+        summary={
+          props.summary === null ? null : (
+            <button
+              type={props.summaryType}
+              className="factory-summary"
+              onClick={() => togglePanel("results")}
+            >
+              {props.summary}
+            </button>
+          )
+        }
         timeline={view.timeline}
         toggleTimeline={() => change({ ...view, timeline: !view.timeline })}
         seek={props.seek}
       />
     </section>
+  );
+}
+
+type ToolbarPanel<Panel extends string> = Readonly<{
+  id: Panel;
+  label: string;
+  /** The agent's name for the button (`data-surface-target`). */
+  target?: string;
+}>;
+
+/**
+ * The header of a factory workspace: the way back and the name at the start,
+ * the surface switch in the middle, and the detail buttons at the end. Save
+ * stands apart from the other detail buttons and shows whether the run has a
+ * verified save.
+ */
+export function FactoryToolbar<Panel extends string>(
+  props: Readonly<{
+    close(): void;
+    title: React.ReactNode;
+    surface: RecipeSurface;
+    allowSplit?: boolean;
+    select(surface: RecipeSurface): void;
+    panels: readonly ToolbarPanel<Panel>[];
+    open: string | null;
+    toggle(panel: Panel): void;
+    /** More buttons after the detail buttons. */
+    pills?: React.ReactNode;
+    /** The Save button of a workspace that saves its run. */
+    save?: Readonly<{ id: Panel; verified: boolean }>;
+  }>,
+): React.ReactNode {
+  const { save } = props;
+  return (
+    <header className="factory-toolbar">
+      <div className="factory-toolbar-start">
+        <RecipeBackButton close={props.close} />
+        <div className="factory-title">
+          <h2>{props.title}</h2>
+        </div>
+      </div>
+      <nav aria-label="Factory workspace">
+        <RecipeSurfaceSwitch
+          value={props.surface}
+          allowSplit={props.allowSplit}
+          select={props.select}
+        />
+      </nav>
+      <div
+        className="factory-panel-pills"
+        role="group"
+        aria-label="Detail panels"
+      >
+        {props.panels.map((panel) => (
+          <button
+            key={panel.id}
+            type="button"
+            data-surface-target={panel.target}
+            aria-expanded={props.open === panel.id}
+            onClick={() => props.toggle(panel.id)}
+          >
+            {panel.label}
+          </button>
+        ))}
+        {props.pills}
+        {save !== undefined && (
+          <button
+            type="button"
+            className="factory-save"
+            data-saved={save.verified}
+            title={
+              save.verified
+                ? "Last shared save verified"
+                : "Save before leaving this page"
+            }
+            aria-expanded={props.open === save.id}
+            onClick={() => props.toggle(save.id)}
+          >
+            Save
+          </button>
+        )}
+      </div>
+    </header>
   );
 }
 

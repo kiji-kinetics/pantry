@@ -16,61 +16,29 @@ const WIRE_CORNER = 14;
 const PORT_CENTRE = 15;
 /** The label above a step: its kind and its seconds. */
 const LABEL_ROOM = 20;
-/** The floating bars stand 12px from the edge of the workspace, 8px apart. */
+/** The floating bars stand 12px from the edge of the pane, 8px apart. */
 const CHROME_EDGE = 12;
 const CHROME_GAP = 8;
 
 /** What flows out of a step. A port and its wire share the color and the icon. */
 export type PortKind = RecipeGraphNode["role"] | "workflow";
 
-/** A proposal that a person reviews. The shared draft stays as it is under it. */
+/** The bars that float over the Workflow pane. */
 export type ChromeParts = Readonly<
-  Record<
-    | "header"
-    | "end"
-    | "stages"
-    | "summary"
-    | "footer"
-    | "notices"
-    | "tools"
-    | "result",
-    Element | null
-  >
+  Record<"end" | "stages" | "notices" | "tools" | "result", Element | null>
 >;
 
 /**
- * The header and the draft group share the first row when both fit, and the group
- * moves under the header when they do not. The stages and the summary stack below
- * them; the tools sit on the footer.
+ * The draft bar holds the top of the pane. The stages stack below it, and
+ * the notices below the stages; the tools hold the bottom of the pane.
  */
 export function chromeOffsets(
   parts: ChromeParts,
-  width: number,
-  workspaceWidth = width,
 ): ReadonlyArray<readonly [string, number]> {
-  const beside =
-    shownWidth(parts.header) + shownWidth(parts.end) + CHROME_EDGE * 3 <= width;
-  const endTop = beside ? CHROME_EDGE : below(CHROME_EDGE, parts.header);
-  const row = Math.max(shownHeight(parts.header), shownHeight(parts.end));
-  const top = !beside
-    ? below(endTop, parts.end)
-    : row === 0
-      ? CHROME_EDGE
-      : CHROME_EDGE + row + CHROME_GAP;
-  const summary = below(top, parts.stages);
-  const statusCrowded =
-    CHROME_EDGE + shownWidth(parts.header) + CHROME_GAP >
-    workspaceWidth - 340;
-  const statusTop = statusCrowded
-    ? Math.max(64, below(CHROME_EDGE, parts.header))
-    : 64;
+  const top = shownHeight(parts.end) + CHROME_EDGE;
   return [
-    ["--chrome-end-top", endTop],
     ["--chrome-top", top],
-    ["--chrome-summary-top", summary],
-    ["--chrome-stack", below(summary, parts.summary)],
-    ["--chrome-bottom", below(CHROME_EDGE, parts.footer)],
-    ["--chrome-status-top", statusTop],
+    ["--chrome-stack", below(top, parts.stages)],
     ["--notices-height", shownHeight(parts.notices)],
     ["--tools-height", shownHeight(parts.tools)],
     ["--result-height", below(0, parts.result)],
@@ -84,10 +52,6 @@ function below(top: number, part: Element | null): number {
 
 function shownHeight(part: Element | null): number {
   return part instanceof HTMLElement ? part.offsetHeight : 0;
-}
-
-function shownWidth(part: Element | null): number {
-  return part instanceof HTMLElement ? part.offsetWidth : 0;
 }
 
 export function isIntersecting(entry: IntersectionObserverEntry): boolean {
@@ -191,11 +155,17 @@ export function edgePath(
   );
 }
 
-export function edgeEndsAt(id: string, edge: Readonly<{ to: string }>): boolean {
+export function edgeEndsAt(
+  id: string,
+  edge: Readonly<{ to: string }>,
+): boolean {
   return edge.to === id;
 }
 
-export function edgeStartsAt(id: string, edge: Readonly<{ from: string }>): boolean {
+export function edgeStartsAt(
+  id: string,
+  edge: Readonly<{ from: string }>,
+): boolean {
   return edge.from === id;
 }
 

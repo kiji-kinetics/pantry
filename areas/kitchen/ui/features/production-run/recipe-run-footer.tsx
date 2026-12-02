@@ -23,6 +23,8 @@ type Props = Readonly<{
   actions?: React.ReactNode;
   /** A note after the playback row. */
   after?: React.ReactNode;
+  /** The result of the run, beside the status. It opens the results. */
+  summary?: React.ReactNode;
   /** The labels of a workspace that names its timeline and clocks itself. */
   labels?: Readonly<{
     title: string;
@@ -124,19 +126,21 @@ export function RecipeRunFooter(props: Props): React.ReactNode {
         </div>
       </div>
       <div className="factory-playback">
-        <div className="factory-clock">
-          <LiveText
-            as="output"
-            aria-label="Simulation seconds"
-            source={clock}
-            text={committedText}
-          />
-          <span>
-            Simulation seconds{labels?.clockNote} ·{" "}
-            <output aria-label="Execution status">{props.status}</output>
-          </span>
-        </div>
         {props.control}
+        <RunStatus
+          time={
+            <LiveText
+              as="output"
+              aria-label="Simulation seconds"
+              source={clock}
+              text={committedText}
+            />
+          }
+          status={props.status}
+          note={labels?.clockNote}
+          summary={props.summary}
+        />
+        <RunStages stages={stages} phases={phases} seek={props.seek} />
         <div className="factory-playback-actions">
           {props.actions}
           <button
@@ -151,6 +155,72 @@ export function RecipeRunFooter(props: Props): React.ReactNode {
       </div>
       {props.after}
     </footer>
+  );
+}
+
+/**
+ * The state of a run in the run bar: the status, the simulation seconds and
+ * the result. A journey reads the two outputs by their labels, so the status
+ * keeps the engine's word as its text; the bar shows its hyphens as spaces.
+ */
+export function RunStatus(
+  props: Readonly<{
+    /** The output with the label "Simulation seconds". */
+    time: React.ReactNode;
+    status: string;
+    /** Follows the seconds, for a workspace that names its clock. */
+    note?: React.ReactNode;
+    summary?: React.ReactNode;
+  }>,
+): React.ReactNode {
+  return (
+    <div className="factory-clock">
+      <output aria-label="Execution status">
+        {props.status.split("-").map((word, index) => (
+          <React.Fragment key={index}>
+            {index > 0 && <span className="factory-status-join">-</span>}
+            {word}
+          </React.Fragment>
+        ))}
+      </output>
+      <span>
+        {props.time}
+        {props.note}
+        {props.summary}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The stages of the run as one row of bars in the run bar. A bar shows how
+ * much of the run its stage takes, and a press seeks to its start.
+ */
+function RunStages(
+  props: Readonly<{
+    stages: readonly Stage[];
+    phases: readonly string[];
+    seek(timeS: number): void;
+  }>,
+): React.ReactNode {
+  if (props.stages.length === 0) return <span className="factory-stages" />;
+  return (
+    <div className="factory-stages" role="group" aria-label="Stages of the run">
+      {props.stages.map((stage, index) => {
+        const [phase] = (props.phases[index] ?? "reserved:").split(":");
+        return (
+          <button
+            key={stage.id}
+            type="button"
+            data-phase={phase}
+            style={{ flexGrow: Math.max(1, stage.endS - stage.startS) }}
+            onClick={props.seek.bind(null, stage.startS)}
+          >
+            <span>{stage.label}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

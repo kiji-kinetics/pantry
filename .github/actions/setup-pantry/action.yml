@@ -21,17 +21,6 @@ inputs:
       The hash of the crate sources whose built program the job reuses. A
       change of it saves a new cache.
     default: ""
-  # The workflow file of main can still give these (the nightly run). A job that
-  # may ask for an identity token needs none of them.
-  r2-access-key-id:
-    description: The read-only R2 key id.
-    default: ""
-  r2-secret-access-key:
-    description: The read-only R2 secret.
-    default: ""
-  r2-endpoint:
-    description: The R2 S3 endpoint.
-    default: ""
 
 runs:
   using: composite
@@ -61,10 +50,6 @@ runs:
       # live in R2 (repo-binaries.json, Plan 92). The Worker of scripts/repo-files
       # gives them to a job with the permission id-token (Plan 99).
       shell: bash
-      env:
-        R2_ACCESS_KEY_ID: ${{ inputs.r2-access-key-id }}
-        R2_SECRET_ACCESS_KEY: ${{ inputs.r2-secret-access-key }}
-        R2_ENDPOINT: ${{ inputs.r2-endpoint }}
       run: node scripts/repo-binaries.mjs fetch --jobs 16
 
     # A build of wasm-pack from source took 80 s in each of 16 jobs (run

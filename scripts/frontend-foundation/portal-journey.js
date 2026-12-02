@@ -31,9 +31,14 @@ async function portalJourney(page) {
     document.cookie =
       "pantry_csrf=csrf_frontend_foundation; path=/; SameSite=Lax";
   });
-  await page
-    .locator('a.organisation-row-link[href="/portal/cafe-browser-lab"]')
-    .click();
+  const workspaceLink = page.locator(
+    `.organisation-row-workspaces a[href="${workspace}"]`,
+  );
+  await workspaceLink.waitFor();
+  const organisationHeadLinks = await page
+    .locator(".organisation-row-head a")
+    .count();
+  await workspaceLink.click();
   await page
     .getByRole("heading", { level: 1, name: "Today", exact: true })
     .waitFor();
@@ -186,6 +191,7 @@ async function portalJourney(page) {
   const drawerPath = await path();
   const todayMobileFits = await fits();
   return {
+    organisationHeadLinks,
     todayPath,
     stepUpApplied,
     otherOrganisationClean,

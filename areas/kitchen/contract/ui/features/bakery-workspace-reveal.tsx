@@ -1,10 +1,19 @@
 import React from "react";
 import { registerBakeryWorkspaceReveal } from "./bakery-surface-registry";
 
+/**
+ * The shell's gate for the console's tools: while `active` is false, the
+ * pages inside get no tools. The Portal passes `ConsoleToolsGate`.
+ */
+type ConsoleToolsGatePort = React.ComponentType<
+  Readonly<{ active: boolean; children: React.ReactNode }>
+>;
+
 type Props = Readonly<{
   organisationId: string;
   currentPageIsBakery: boolean;
   chatOpen: boolean;
+  gate: ConsoleToolsGatePort;
   children: React.ReactNode;
   bakery: React.ReactNode;
 }>;
@@ -88,6 +97,7 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
   render(): React.ReactNode {
     const revealed = this.state.visibility === "revealed";
     const visible = this.props.currentPageIsBakery || revealed;
+    const Gate = this.props.gate;
     return (
       <>
         <div
@@ -95,7 +105,9 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
           className="bakery-workspace-region"
           hidden={visible}
         >
-          {this.props.children}
+          {/* Only the region on screen holds the console's tools. A hidden
+              Simulator would keep the shell's rail and top bar away. */}
+          <Gate active={!visible}>{this.props.children}</Gate>
         </div>
         <div className="bakery-workspace-region" hidden={!visible}>
           {revealed && !this.props.currentPageIsBakery ? (
@@ -108,9 +120,11 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
               Return to current page
             </button>
           ) : null}
-          {this.state.kind === "mounted" || this.props.currentPageIsBakery
-            ? this.props.bakery
-            : null}
+          <Gate active={visible}>
+            {this.state.kind === "mounted" || this.props.currentPageIsBakery
+              ? this.props.bakery
+              : null}
+          </Gate>
         </div>
       </>
     );

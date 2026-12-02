@@ -13,10 +13,11 @@ import {
   type DemoArea,
   type DemoRequest,
 } from "./answers";
-import { ITEMS, itemBy } from "./catalogue";
+import { ARCHIVED, ITEMS, NOT_COUNTED, NOT_TRACKED } from "./catalogue";
 import { DAY, HOUR, iso, localDay, MINUTE, startOfLocalDay } from "./clock";
-import { collection, publishedResources } from "./purchasing";
-import { salesBetween, salesTimeline, type Sale } from "./sales";
+import { collection, publishedResources, supplierPayouts } from "./purchasing";
+import type { Sale } from "./generate/orders";
+import { salesBetween, salesTimeline } from "./sales";
 import { DEMO_PERSON, fulfillmentOf, type DemoShop } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
@@ -106,22 +107,16 @@ function paymentSteps(sale: Sale, index: number): readonly PaymentStep[] {
 
 function paymentsDay(request: DemoRequest): PaymentsDay {
   const steps = salesOf(request).flatMap(paymentSteps).reverse();
-  const hotcake = itemBy("slug", "hotcake_financier");
   return {
     truncated: steps.length > ORDER_LIMIT,
     steps: steps.slice(0, ORDER_LIMIT),
-    waiting:
-      hotcake === undefined
-        ? []
-        : [
-            {
-              paymentAttemptId: "attempt_demo_konbini",
-              method: "konbini",
-              amount: yen(hotcake.priceMinor * 6),
-              payBy: iso(Date.now() + 2 * DAY),
-              lines: [{ title: hotcake.title, quantity: 6 }],
-            },
-          ],
+    waiting: request.shop.unpaid.map((checkout) => ({
+      paymentAttemptId: checkout.paymentAttemptId,
+      method: "konbini",
+      amount: yen(checkout.item.priceMinor * checkout.quantity),
+      payBy: iso(checkout.payBy),
+      lines: [{ title: checkout.item.title, quantity: checkout.quantity }],
+    })),
   };
 }
 
@@ -239,7 +234,7 @@ function openOrderEntities(shop: DemoShop): readonly object[] {
 }
 
 function productEntities(): readonly object[] {
-  return ITEMS.map((item) =>
+  return [...ITEMS, ...NOT_TRACKED, NOT_COUNTED, ...ARCHIVED].map((item) =>
     entity("product", item.productId, item.title, Date.now() - 30 * DAY, []),
   );
 }
@@ -349,15 +344,72 @@ function orderPayments(shop: DemoShop, orderId: string): object | null {
       };
 }
 
+/** What happened to one record: its changes, newest first. */
+function activity(body: unknown): object {
+  const resource = isRecord(body) ? body.resource : null;
+  if (!isRecord(resource)) return { events: [], unsupportedSources: [] };
+  const now = Date.now();
+  const at = (hoursAgo: number): string => iso(now - hoursAgo * HOUR);
+  return {
+    events: [
+      {
+        kind: "commerce_receipt",
+        resource,
+        receiptId: "receipt_demo_price",
+        outcome: "applied",
+        occurredAt: at(3),
+      },
+      {
+        kind: "approval",
+        resource,
+        approvalId: "approval_demo_price",
+        state: "decided",
+        occurredAt: at(3.1),
+      },
+      {
+        kind: "proposal",
+        resource,
+        proposalId: "proposal_demo_price",
+        state: "approval_requested",
+        occurredAt: at(5),
+      },
+      {
+        kind: "case",
+        resource,
+        caseId: "case_demo_price",
+        state: "open",
+        occurredAt: at(5.2),
+      },
+      {
+        kind: "commerce_observation",
+        resource,
+        observationId: "observation_demo_stock",
+        deliveryId: "delivery_demo_stock",
+        merchantRevision: 171,
+        occurredAt: at(26),
+      },
+      {
+        kind: "commerce_observation",
+        resource,
+        observationId: "observation_demo_created",
+        deliveryId: "delivery_demo_created",
+        merchantRevision: 12,
+        occurredAt: at(24 * 90),
+      },
+    ],
+    unsupportedSources: [],
+  };
+}
+
 export const commerceArea: DemoArea = (request) => {
   const { path, query, shop } = request;
   if (path === "/commerce/graph") return ok(graph(request));
+  // The page sends the record of the activity in the body of a POST.
+  if (path === "/commerce/graph/activity") return ok(activity(request.body));
   if (!isRead(request)) return null;
   switch (path) {
     case "/commerce/published-resources":
       return ok(publishedResources());
-    case "/commerce/graph/activity":
-      return ok({ events: [], unsupportedSources: [] });
     case "/commerce/graph/changes":
       return ok({
         changes: {
@@ -399,9 +451,7 @@ export const commerceArea: DemoArea = (request) => {
         disputes: [],
       });
     case "/commerce/supplier-payouts":
-      return query.get("view") === "exceptions"
-        ? ok({ events: [], nextCursor: null })
-        : ok({ supplierPayouts: [] });
+      return ok(supplierPayouts(query));
     case "/members":
       return ok({
         members: [

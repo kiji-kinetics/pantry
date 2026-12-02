@@ -556,7 +556,9 @@ async function verifyRecipeSplitBrowser(page) {
       wf: rect(".factory-workflow-canvas"),
       main: rect(".factory-main-canvas"),
       canvas: rect(".factory-main-canvas canvas"),
-      toolbar: rect(".persistent-production > header.factory-toolbar"),
+      // The header is a bar over the full width; its controls end before
+      // the Portal's top-right controls.
+      toolbar: unionRect(".persistent-production > header.factory-toolbar > *"),
       portalHeader: unionRect(
         ".portal-workspace-header .portal-nav > :not(.portal-nav-lead), .portal-workspace-header .portal-nav-lead > *",
       ),

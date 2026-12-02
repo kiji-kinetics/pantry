@@ -1,6 +1,9 @@
 # Plan 99 — Move to kiji.sh, kiji-kinetics and the Kiji Cloudflare account
 
-Status: in progress (1 December 2026). Steps 1 to 4 are done. Step 5 waits for Stripe Connect, Meta and the one-value fields. Branch `plan-99-kiji-move`, not on dev.
+Status: done (2 December 2026). Steps 1 to 7 are done, and production runs on
+`kiji.sh` in the Kiji account. Open: the closure of the second account after
+30 December, the Stripe Connect redirect, Meta, a payment and a mail out (see
+"Left" at the end of the results).
 
 ## Goal
 
@@ -17,6 +20,10 @@ stay out of this file. "The source account" is the Cloudflare account that
 production runs in on 1 December 2026. "The Kiji account" is the new one.
 
 ## Out of scope
+
+The owner later asked for the new name too. [Plan 100](plan-100-kiji-rename.md)
+changed the brand text, the package scope and the shop Worker name in the
+cutover. The list below is the scope of this plan alone.
 
 - The Purin brand text ("Purin Pantry", "Purin Checkout", the cat mark). The
   owner asked for hosts, accounts and folders, not for a new brand.
@@ -284,10 +291,31 @@ and waits for the owner's yes before each permanent deletion.
   answer as before, and the mail records of `purin.io` are equal. The other
   project of that account is untouched. It needs Workers Paid: its API uses
   more processor time for each request than the Free plan gives.
-- **Left of step 7:** two dead DNS records of `purin.io`, the old file bucket
-  (after `main` has the keyless CI), `purin-artifacts` (after the one local
-  branch that names it), and the voice service of one Mac, which must enroll
-  again.
+- **Step 7, the rest (2 December 2026).** `main` got the CI without a key, and
+  a run on it passed. The Kiji bucket holds each of the 5,125 objects of the
+  old file bucket with the same size and hash. Then, on the owner's yes, the
+  old file bucket, the three R2 secrets of the GitHub repository, the two dead
+  DNS records of `purin.io` and two old user tokens were deleted. The old voice
+  job of the shop Mac is off. `purin-shop` is gone from the Kiji account. The
+  new QR order page is live on `kiji-shop`.
+- **Step 7, the end (2 December 2026).** On the owner's yes, the bucket
+  `purin-artifacts` and the old account token of Pantry were deleted. Before
+  the deletion, each of the 5,314 objects of that bucket was found in the Kiji
+  bucket. The second account is empty, and its R2 plan is cancelled. The
+  company site workflow is off, and its old token secret is deleted. The old
+  account keeps Workers Paid for its other project.
+- **Voice on `kiji.sh` (2 December 2026).** The live Worker has a DNS token of
+  the Kiji account. The shop Mac enrolled again on `voice.kiji.sh`. Each device
+  chooses the shop Mac or Workers AI, and both passed a live check.
+- **Left:**
+  - The owner closes the second account after 30 December 2026. Cloudflare
+    refuses the deletion while the cancelled R2 plan runs. It costs nothing
+    until then.
+  - One open branch still names the deleted bucket. It must be rebased on dev
+    before it uploads a large file.
+  - The Stripe Connect redirect (it needs the owner's sign-in), Meta (its
+    account is blocked), a payment and a mail out. Gmail puts mail to
+    `info@kiji.sh` in Spam.
 
 ## Rollback
 
@@ -296,6 +324,6 @@ is corrected there, or an older version of its Worker is deployed again.
 
 ## Cost
 
-Workers Paid is 5 US dollars each month for the Kiji account. Both stacks run
-together for about a week. The idle budget of one Organisation applies to
-each: close to nothing.
+Workers Paid is 5 US dollars each month for the Kiji account. The old stack
+is deleted, so it costs nothing more. The idle budget of one Organisation
+applies: close to nothing.

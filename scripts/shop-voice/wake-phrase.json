@@ -2,5 +2,6 @@
   "phrase": "Hey Sous Chef",
   "model": "hey_sous_chef.onnx",
   "voice": "Samantha",
-  "said": "hey, sous chef"
+  "said": "hey, sous chef",
+  "near": "hey, you, chef"
 }

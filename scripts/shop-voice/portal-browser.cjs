@@ -44,6 +44,18 @@ async function waitFor(what, check, ms, every = 250) {
   }
 }
 
+/**
+ * How to give a command, as the microphone button says it while voice listens. A listening
+ * session shows no status line: the composer's edge and the button show the state (VOX-01).
+ */
+async function voiceHint(page) {
+  const hint = await page
+    .locator('button.voice-toggle[data-state="listening"]')
+    .getAttribute("aria-label", { timeout: 500 })
+    .catch(() => null);
+  return hint ?? "";
+}
+
 function macPid() {
   const out = execSync(
     `lsof -nP -iTCP:${input.macPort} -sTCP:LISTEN -t || true`,
@@ -237,7 +249,7 @@ async function holdToTalk(browser, input, chatUrl) {
   const ready = () =>
     waitFor(
       "listening again",
-      async () => (await status()).includes(wakePhrase.phrase),
+      async () => (await voiceHint(page)).includes(wakePhrase.phrase),
       20_000,
     );
   try {
@@ -250,7 +262,7 @@ async function holdToTalk(browser, input, chatUrl) {
     await waitFor(
       "the shop Mac path",
       async () =>
-        (await status()).includes("hold Right Option") &&
+        (await voiceHint(page)).includes("hold Right Option") &&
         (await page.locator(".voice-cloud").count()) === 0,
       60_000,
     );
@@ -543,17 +555,22 @@ async function holdToTalk(browser, input, chatUrl) {
     // A sound close to the wake phrase, as often as needed for one near wake.
     await ready();
     const beforeNear = await readCounts();
-    // The model's score moves with the audio's position in a chunk, so the same phrase can
-    // be a wake or a near wake. This phrase scored 0.91 to 1.00 on the real wake models.
+    // The model's score moves with the audio's position in a chunk, so one phrase can be a
+    // wake at one position and a near wake at another. The near phrase of each wake model is in
+    // wake-phrase.json. On "Hey Sous Chef", "hey, you, chef" gave 1 near wake and 6 wakes in 8
+    // tries in this browser, so the wait allows about 40 tries.
     await waitFor(
       "a near wake",
       async () => {
-        await page.evaluate(window_play, speech("Samantha", "hey, sailor"));
+        await page.evaluate(
+          window_play,
+          speech(wakePhrase.voice, wakePhrase.near),
+        );
         await sleep(2600);
         await ready();
         return (await readCounts()).nearWakes > beforeNear.nearWakes;
       },
-      120_000,
+      240_000,
       0,
     );
     const afterNear = await readCounts();
@@ -568,9 +585,7 @@ async function holdToTalk(browser, input, chatUrl) {
       `counts: ${JSON.stringify(afterNear)}`,
     );
 
-    await page
-      .getByRole("button", { name: "Voice control", exact: true })
-      .click();
+    await page.locator("button.voice-toggle").click();
     const dayNote = await page
       .locator("[data-voice-day-note]")
       .textContent({ timeout: 5_000 });
@@ -666,13 +681,7 @@ async function spokenApproval(browser, input, chatUrl) {
     await page.getByRole("button", { name: "Turn on" }).click();
     await waitFor(
       "listening",
-      async () =>
-        (
-          await page
-            .locator(".voice-status")
-            .textContent()
-            .catch(() => "")
-        ).includes(wakePhrase.phrase),
+      async () => (await voiceHint(page)).includes(wakePhrase.phrase),
       60_000,
     );
     await waitFor(
@@ -770,9 +779,7 @@ async function spokenApproval(browser, input, chatUrl) {
       { status: settled, receipt: receipts.receipts[0] },
     );
 
-    await page
-      .getByRole("button", { name: "Voice control", exact: true })
-      .click();
+    await page.locator("button.voice-toggle").click();
     await page.getByRole("button", { name: "Turn off" }).click();
   } catch (error) {
     await page
@@ -934,12 +941,7 @@ async function spokenDrafts(browser, input, chatUrl) {
     await waitFor(
       "the shop Mac path",
       async () =>
-        (
-          await page
-            .locator(".voice-status")
-            .textContent()
-            .catch(() => "")
-        )?.includes(wakePhrase.phrase) &&
+        (await voiceHint(page)).includes(wakePhrase.phrase) &&
         (await page.locator(".voice-cloud").count()) === 0,
       60_000,
     );
@@ -1050,9 +1052,7 @@ async function spokenDrafts(browser, input, chatUrl) {
       kinds,
     });
 
-    await page
-      .getByRole("button", { name: "Voice control", exact: true })
-      .click();
+    await page.locator("button.voice-toggle").click();
     await page.getByRole("button", { name: "Turn off" }).click();
   } catch (error) {
     await page
@@ -1115,13 +1115,7 @@ async function closedChat(browser, input, chatUrl) {
     await page.getByRole("button", { name: "Turn on" }).click();
     await waitFor(
       "the shop Mac path",
-      async () =>
-        (
-          await page
-            .locator(".voice-status")
-            .textContent({ timeout: 500 })
-            .catch(() => "")
-        ).includes("hold Right Option"),
+      async () => (await voiceHint(page)).includes("hold Right Option"),
       60_000,
     );
     const closeDialog = page.getByRole("button", {
@@ -1132,8 +1126,8 @@ async function closedChat(browser, input, chatUrl) {
     await closeChat();
     // The person moves to another page with the chat closed. A command then
     // opens the chat beside that page and carries it (Plan 87).
-    await page.getByRole("link", { name: "Knowledge", exact: true }).click();
-    await page.waitForURL(/\/knowledge/u, { timeout: 20_000 });
+    await page.getByRole("link", { name: "Devices", exact: true }).click();
+    await page.waitForURL(/\/devices/u, { timeout: 20_000 });
     await mark.waitFor({ timeout: 20_000 });
     const pagePath = new URL(page.url()).pathname;
     require_(!pagePath.endsWith("/chat"), `still on the chat: ${pagePath}`);
@@ -1194,6 +1188,173 @@ async function closedChat(browser, input, chatUrl) {
     await page
       .screenshot({
         path: path.join(input.artifacts, "portal-closed-chat-failure.png"),
+      })
+      .catch(() => undefined);
+    throw error;
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * A person chooses the cloud for this device (VOX-01). Each command then goes to Workers AI, the
+ * device sends nothing to the Mac, and the choice survives a reload. When the person chooses the
+ * shop Mac again, the next command goes to the Mac.
+ */
+async function transcriptionChoice(browser, input, chatUrl) {
+  const { context, page, say } = await speakingPage(browser, input);
+  const toMac = [];
+  const toCloud = [];
+  context.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.hostname.endsWith(".voice.shop-voice.test"))
+      toMac.push(`${request.method()} ${url.pathname}`);
+    else if (
+      request.method() === "POST" &&
+      url.pathname.endsWith("/voice/transcriptions")
+    )
+      toCloud.push(url.pathname);
+  });
+  const cloudMark = page.locator(".voice-cloud");
+  // The button's name tells how to give a command while voice listens.
+  const openDialog = () => page.locator("button.voice-toggle").click();
+  const closeDialog = () =>
+    page.getByRole("button", { name: "Close voice control" }).click();
+  const choose = (value) =>
+    chooseOption(page, page.getByRole("combobox", { name: "Transcription" }), {
+      value,
+    });
+  const hostNote = () => page.locator("[data-voice-host-note]").textContent();
+  const aiCalls = async () =>
+    (await (await fetch(`${input.worker}/test/state`)).json()).aiCalls.length;
+  const voices = () =>
+    page.evaluate(() => ({
+      spoken: window.__spoken.length,
+      mac: window.__macVoice.length,
+    }));
+  try {
+    await page.goto(chatUrl);
+    await page.waitForSelector("#chat-message", { timeout: 60_000 });
+    await openDialog();
+    // The note names the engine when the dialog has read the Macs.
+    const shopNote = await waitFor(
+      "the note with the shop Mac's engine",
+      async () => {
+        const note = await hostNote();
+        return note.startsWith(
+          `The shop Mac transcribes with ${ENGINE_LABELS[ENGINE]}.`,
+        )
+          ? note
+          : null;
+      },
+      15_000,
+    );
+    await page.getByRole("button", { name: "Turn on" }).click();
+    await waitFor(
+      "the shop Mac path",
+      async () =>
+        (await voiceHint(page)).includes(wakePhrase.phrase) &&
+        (await cloudMark.count()) === 0,
+      60_000,
+    );
+    step("the dialog names the engine of the shop Mac, which takes commands", {
+      note: shopNote,
+    });
+
+    await openDialog();
+    await choose("workers_ai");
+    const cloudNote = await hostNote();
+    require_(
+      cloudNote.includes("on Workers AI transcribes each command"),
+      `note: ${cloudNote}`,
+    );
+    await page.screenshot({
+      path: path.join(input.artifacts, "portal-transcription-cloud.png"),
+    });
+    await closeDialog();
+    await cloudMark.waitFor({ timeout: 10_000 });
+    const macBefore = toMac.length;
+    const aiBefore = await aiCalls();
+    const voicesBefore = await voices();
+    await say("Label the second tray.");
+    const cloudCommand = page.locator('article[aria-label="You"]', {
+      hasText: "second tray",
+    });
+    await cloudCommand.waitFor({ timeout: 40_000 });
+    require_(
+      (await cloudCommand
+        .getByRole("img", {
+          name: "Spoken command, transcribed in the cloud by Whisper large-v3-turbo",
+        })
+        .count()) === 1,
+      "The cloud command has no cloud mark.",
+    );
+    await waitFor(
+      "the answer in the browser's voice",
+      async () => {
+        const now = await voices();
+        return now.spoken > voicesBefore.spoken && now.mac === voicesBefore.mac;
+      },
+      30_000,
+    );
+    require_(
+      toCloud.length === 1 && (await aiCalls()) === aiBefore + 1,
+      `cloud calls: ${toCloud.length}, AI calls: ${(await aiCalls()) - aiBefore}`,
+    );
+    require_(
+      toMac.length === macBefore,
+      `requests to the Mac: ${JSON.stringify(toMac.slice(macBefore))}`,
+    );
+    step(
+      "with the cloud chosen, a command goes to Workers AI and nothing goes to the Mac",
+      { cloudCalls: toCloud.length },
+    );
+
+    await page.goto(chatUrl);
+    await page.waitForSelector("#chat-message", { timeout: 60_000 });
+    await waitFor(
+      "the session to resume on the cloud",
+      async () =>
+        (await voiceHint(page)).includes(wakePhrase.phrase) &&
+        (await cloudMark.count()) === 1,
+      30_000,
+    );
+    // A Mac check would come at the start, so a short wait shows that none comes.
+    await sleep(4000);
+    require_(
+      toMac.length === macBefore,
+      `requests to the Mac after the reload: ${JSON.stringify(toMac.slice(macBefore))}`,
+    );
+    step("after a reload, the device keeps the cloud and calls no Mac");
+
+    await openDialog();
+    await choose("shop_mac");
+    await closeDialog();
+    await waitFor(
+      "the shop Mac path again",
+      async () => (await cloudMark.count()) === 0,
+      20_000,
+    );
+    await say("Also check the butter in the walk in fridge.");
+    const macCommand = page.locator('article[aria-label="You"]', {
+      hasText: "butter",
+    });
+    await macCommand.waitFor({ timeout: 40_000 });
+    require_(
+      (await macCommand.getByRole("img", { name: ON_MAC }).count()) === 1,
+      "The command after the change back has no shop Mac mark.",
+    );
+    require_(
+      toCloud.length === 1 && toMac.includes("POST /transcriptions"),
+      `cloud calls: ${toCloud.length}, Mac: ${JSON.stringify(toMac)}`,
+    );
+    step(
+      "when the person chooses the shop Mac again, the Mac takes the command",
+    );
+  } catch (error) {
+    await page
+      .screenshot({
+        path: path.join(input.artifacts, "portal-transcription-failure.png"),
       })
       .catch(() => undefined);
     throw error;
@@ -1460,13 +1621,17 @@ async function main() {
         name: "Close voice control",
       });
       if (await closeDialog.isVisible()) await closeDialog.click();
-      // SHOP_VOICE_SCENE=closed_chat runs only the scene with the closed chat.
-      if (process.env.SHOP_VOICE_SCENE !== "closed_chat") {
+      // SHOP_VOICE_SCENE runs one scene: closed_chat or transcription_choice.
+      const scene = process.env.SHOP_VOICE_SCENE;
+      if (scene === undefined) {
         await spokenApproval(browser, input, chatUrl);
         await spokenDrafts(browser, input, chatUrl);
         await holdToTalk(browser, input, chatUrl);
       }
-      await closedChat(browser, input, chatUrl);
+      if (scene === undefined || scene === "closed_chat")
+        await closedChat(browser, input, chatUrl);
+      if (scene === undefined || scene === "transcription_choice")
+        await transcriptionChoice(browser, input, chatUrl);
       results.result = "passed";
       return;
     }
@@ -1501,7 +1666,7 @@ async function main() {
         .catch(() => "");
     await waitFor(
       "listening",
-      async () => (await statusText()).includes(wakePhrase.phrase),
+      async () => (await voiceHint(page)).includes(wakePhrase.phrase),
       60_000,
     );
     require_(
@@ -1715,15 +1880,13 @@ async function main() {
     await page.waitForSelector("#chat-message", { timeout: 60_000 });
     await waitFor(
       "the session to resume",
-      async () => (await statusText()).includes(wakePhrase.phrase),
+      async () => (await voiceHint(page)).includes(wakePhrase.phrase),
       30_000,
     );
     step("after a reload, voice control starts again with no new choice");
     const cached = await page.evaluate(() => caches.keys());
     require_(cached.includes("pantry-voice-v1"), `caches: ${cached}`);
-    await page
-      .getByRole("button", { name: "Voice control", exact: true })
-      .click();
+    await page.locator("button.voice-toggle").click();
     await page.getByRole("button", { name: "Turn off" }).click();
     await waitFor(
       "the files to go",
@@ -1742,6 +1905,7 @@ async function main() {
     await spokenDrafts(browser, input, chatUrl);
     await holdToTalk(browser, input, chatUrl);
     await closedChat(browser, input, chatUrl);
+    await transcriptionChoice(browser, input, chatUrl);
 
     // The manager revokes the Mac in the dialog, and the Mac stops.
     await shopMac();

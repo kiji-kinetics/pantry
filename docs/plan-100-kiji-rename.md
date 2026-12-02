@@ -1,8 +1,10 @@
 # Plan 100 — Rename Purin to Kiji Kinetics
 
-Status: in preparation (1 December 2026). N1 is decided: the product is "Kiji
-Pantry" and the company is "Kiji Kinetics". N2 (the legal name) waits for the
-owner; N3 to N6 use their defaults. Nothing is renamed on dev.
+Status: done (2 December 2026). The rename landed on dev in the cutover of
+Plan 99 and is live. N1 is decided: the product is "Kiji Pantry" and the
+company is "Kiji Kinetics". N3 to N6 use their defaults. Open: the owner's word
+on N2, the visible names at seven providers, the Google brand verification and
+Meta (see "Results").
 
 ## Goal
 
@@ -157,6 +159,26 @@ some days (Google verification, Meta review).
   keep their names, as that folder does. "Kiji Kinetics" comes at the first use
   in the README, the docs site, the shop page and the checkout README (N6). The
   Portal text has no fixed first place, so it says "Kiji".
+
+## Results (2 December 2026)
+
+- The rename landed on dev with the cutover of Plan 99 on 1 December 2026,
+  after the checks of step 1 and the full E2E suite (279 files). All Workers
+  run with the new names. `kiji-shop` serves both shop domains. `purin-shop`
+  and the `purin-app*` Pages projects are deleted.
+- Done in step 2: items 1 to 6, 8 with the default name, and 10. The Slack app
+  and the Shopify app show "Kiji Pantry".
+- Not done:
+  - N2: the privacy, terms, deletion and contact pages say "Kiji Kinetics".
+    The owner has not confirmed that name.
+  - Item 7: no change of the names at Google, Dropbox, Notion, Airtable,
+    Stripe, Square and Meta is recorded.
+  - Item 9: no package is published. Nothing needs one.
+  - Step 3, item 1: the Google brand verification was not sent again. Meta
+    waits for its account, which is blocked.
+- The three scripts in `scripts/rename/` stay (step 3, item 3). On
+  2 December 2026, seven open branches do not hold the rename, and they need
+  the scripts to cross it. Delete the scripts when no such branch is left.
 
 ## Out of scope
 

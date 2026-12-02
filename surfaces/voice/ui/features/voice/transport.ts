@@ -53,7 +53,9 @@ function errorCode(body: unknown): string | null {
 
 /**
  * The path of one command (Plan 82 D1b). The Mac comes first. The fallback runs only
- * after the Mac fails, so that audio leaves the shop only when it must.
+ * after the Mac fails, so that audio leaves the shop only when it must. A person who
+ * chooses the cloud for this device sends each command to the fallback, and this
+ * device then sends no request to the Mac.
  */
 export class VoiceTransport {
   private grant: MacGrant | null = null;
@@ -69,6 +71,7 @@ export class VoiceTransport {
   constructor(
     private readonly organisationId: string,
     private readonly deviceId: string,
+    private host: ChatTranscriptionPath,
     private readonly onChange: () => void,
   ) {}
 
@@ -94,7 +97,29 @@ export class VoiceTransport {
 
   stop(): void {
     this.stopped = true;
+    this.cancelCheck();
+  }
+
+  /** The person's choice for this device. It takes effect at the next command. */
+  useHost(host: ChatTranscriptionPath): void {
+    if (host === this.host) return;
+    this.host = host;
+    if (host === "shop_mac") {
+      this.schedule(0);
+      return;
+    }
+    this.cancelCheck();
+    this.macAnswers = false;
+    this.onChange();
+  }
+
+  private cloudOnly(): boolean {
+    return this.host === "workers_ai";
+  }
+
+  private cancelCheck(): void {
     if (this.timer !== null) window.clearTimeout(this.timer);
+    this.timer = null;
   }
 
   private schedule(ms: number): void {
@@ -153,6 +178,8 @@ export class VoiceTransport {
   }
 
   private async checkMac(): Promise<void> {
+    // The cloud's device never calls the Mac, so it needs no check.
+    if (this.cloudOnly()) return;
     let next = CHECK_MS;
     const before = this.nextPath;
     if (
@@ -180,6 +207,11 @@ export class VoiceTransport {
       } catch {
         this.macAnswers = false;
       }
+    }
+    // The person chose the cloud while this check ran.
+    if (this.cloudOnly()) {
+      this.macAnswers = false;
+      return;
     }
     if (this.nextPath !== before) this.onChange();
     this.schedule(next);

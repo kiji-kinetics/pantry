@@ -19,7 +19,6 @@ import {
   type EspressoCameraPreset,
 } from "./espresso-scene";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
-import "../pour-over/pour-over.css";
 import { RecipeSampleStation } from "../shared/recipe-station";
 
 type Props = Readonly<{

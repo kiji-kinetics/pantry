@@ -36,7 +36,7 @@ import {
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
 import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
-import { organisationPath, workspacePagePath } from "@kiji-kinetics/ui/route";
+import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import { AgentModal } from "./agent-modal";
 import { OrganisationLogosDialog } from "./organisation-logos-dialog";
 import type {
@@ -471,12 +471,13 @@ function OrganisationListRow(props: {
   const lifecycle = organisationLifecycleNote(props.item.lifecycle);
   if (lifecycle !== null) facts.push(lifecycle);
   return (
-    <li className="organisation-row" data-lifecycle={props.item.lifecycle}>
+    <li
+      className="organisation-row"
+      data-organisation={props.item.organisationHandle}
+      data-lifecycle={props.item.lifecycle}
+    >
       <div className="organisation-row-head">
-        <Link
-          className="organisation-row-link"
-          to={organisationPath(props.item.organisationHandle)}
-        >
+        <div className="organisation-row-identity">
           <IdentityTile
             seed={props.item.organisationId}
             name={props.item.name}
@@ -494,7 +495,7 @@ function OrganisationListRow(props: {
             <strong>{props.item.name}</strong>
             <small>{facts.join(" · ")}</small>
           </span>
-        </Link>
+        </div>
         {canManage ? (
           <details
             className="organisation-menu"

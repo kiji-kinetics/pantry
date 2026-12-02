@@ -90,7 +90,86 @@ async function demoJourney(page) {
     "The sale of the Register is not on Today.",
   );
 
-  // The chat answers from the same shop.
+  // Products shows each state of a product, and the sale of the Register
+  // holds its piece until the hand-over.
+  await open("Products");
+  const productStates = await tab.getByRole("table").first().innerText();
+  for (const state of [
+    "Out of stock",
+    "Low stock",
+    "Not counted",
+    "Product link missing",
+    "Made to order",
+    "Stock tracking not configured",
+  ])
+    expect(productStates.includes(state), `Products shows no "${state}".`);
+  const archived = tab.getByRole("button", { name: /^Archived/u });
+  expect(
+    /[1-9]/u.test(await archived.innerText()),
+    "Products has no archived product.",
+  );
+  await tab
+    .getByRole("button", { name: "Maple financier", exact: true })
+    .click();
+  expect(
+    await shows("allocated to order"),
+    "The sale of the Register holds no piece of its product.",
+  );
+  expect(
+    (await shows(/each · (available|depleted)/u)) &&
+      (await shows("production")),
+    "The product shows no lot and no bake.",
+  );
+  // The dialogs of the drawer open with the numbers of the product.
+  for (const [button, text, problem] of [
+    [
+      "Request production",
+      "Ingredients for this request",
+      "The production request shows no ingredient.",
+    ],
+    [
+      "Count stock",
+      "Observed physical quantity",
+      "The stock count does not open.",
+    ],
+  ]) {
+    await tab.getByRole("button", { name: button, exact: true }).click();
+    expect(await shows(text), problem);
+    await tab.getByRole("button", { name: "Cancel", exact: true }).click();
+  }
+  await tab.keyboard.press("Escape");
+
+  // Stock shows where each ingredient went, and what is on its way.
+  await tab
+    .getByRole("navigation")
+    .getByRole("link", { name: "Stock", exact: true })
+    .first()
+    .click();
+  await tab
+    .getByRole("button", { name: "Pasteurised egg whites", exact: true })
+    .click();
+  expect(
+    (await shows("Incoming purchases")) && (await shows(/received of/u)),
+    "The ingredient shows no incoming purchase.",
+  );
+  expect(await shows("production"), "The ingredient shows no use by a bake.");
+  await tab.keyboard.press("Escape");
+  await tab.getByRole("button", { name: "Timeline", exact: true }).click();
+  expect(
+    await shows(/Late deliveries/u),
+    "The stock timeline shows no delivery.",
+  );
+
+  // Purchasing shows what the shop pays its suppliers.
+  await tab.getByRole("link", { name: "Purchasing", exact: true }).click();
+  await tab.getByRole("button", { name: /^Payouts/u }).click();
+  expect(
+    (await shows("Needs approval")) && (await shows("Returned")),
+    "Purchasing shows no supplier payout.",
+  );
+
+  // The chat answers from the same shop. Today has no text field of its own.
+  await open("Today");
   await tab.getByRole("link", { name: "Ask", exact: true }).click();
   const box = tab.getByRole("textbox").last();
   await box.fill("How are the sales today?");
@@ -104,7 +183,17 @@ async function demoJourney(page) {
     `No answer for ${(await misses()).join(", ")}`,
   );
 
-  // Each page of the sidebar.
+  // Each page of the sidebar. A page of this list shows a record, not an
+  // empty state.
+  const filled = {
+    "products/product_patisserie_financier_maple": "Change confirmed",
+    devices: "Fault",
+    knowledge: "Waiting for review",
+    checkout: "https://demo-patisserie.example",
+    vault: "Hinata Dairy orders",
+    webhooks: "Failing",
+    access: "Connected systems",
+  };
   const pages = [];
   for (const name of [
     "",
@@ -116,6 +205,7 @@ async function demoJourney(page) {
     "bakes",
     "menus",
     "products",
+    "products/product_patisserie_financier_maple",
     "recipes",
     "costs",
     "inventory",
@@ -139,19 +229,41 @@ async function demoJourney(page) {
   ]) {
     await tab.goto(`${origin}${home}${name === "" ? "" : `/${name}`}`);
     await tab.waitForTimeout(name === "workflow-simulator" ? 6_000 : 2_500);
-    await tab.screenshot({ path: `${artifacts}/${name || "today"}.png` });
+    await tab.screenshot({
+      path: `${artifacts}/${(name || "today").replaceAll("/", "-")}.png`,
+    });
     const found = await tab.evaluate(() => ({
       alerts: [...document.querySelectorAll('[role="alert"]')]
         .map((element) => element.textContent.trim())
         .filter((text) => text.length > 0),
       label: document.querySelector('a[href="/demo/exit"]') !== null,
     }));
+    if (name in filled)
+      expect(
+        await shows(filled[name]),
+        `${name}: the page does not show "${filled[name]}".`,
+      );
     const missed = await misses();
     expect(missed.length === 0, `${name}: no answer for ${missed.join(", ")}`);
     expect(found.alerts.length === 0, `${name}: ${found.alerts.join(" | ")}`);
     expect(found.label, `${name}: the page does not say "Example data".`);
     pages.push(name || "today");
   }
+  // The Simulator stays mounted after it closes. It must give the sidebar
+  // back to the next page.
+  await tab.goto(`${origin}${home}/workflow-simulator`);
+  const back = tab.getByRole("button", { name: "Back to home" }).first();
+  await back.waitFor();
+  await back.click();
+  await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  expect(
+    await tab
+      .getByRole("navigation")
+      .getByRole("link", { name: "Orders", exact: true })
+      .first()
+      .isVisible(),
+    "After the Simulator the sidebar stays hidden.",
+  );
   expect(sent.length === 0, `Requests left the tab: ${sent.join(", ")}`);
 
   // The exit ends the demo: the same address asks the real server again.

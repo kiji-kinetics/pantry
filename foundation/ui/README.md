@@ -277,6 +277,12 @@ console's tools. The page places the two containers with `className`; add the
 page's own menu items with `sections`. On a narrow screen the hook returns
 null and the shell draws its own bar.
 
+A page that stays mounted while it is hidden must not keep the rail away. Put
+it in `ConsoleToolsGate` with `active` set to its visibility: while it is
+hidden, the hooks return null and the shell draws the rail and the top bar.
+The Portal passes `ConsoleToolsGate` to `BakeryWorkspaceReveal` as its `gate`
+for the kept Kitchen scene: the Kitchen contract imports no UI module.
+
 ```tsx
 const chrome = useCanvasChrome();
 {

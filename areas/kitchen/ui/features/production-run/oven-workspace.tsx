@@ -86,7 +86,11 @@ import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/run
 import { OvenTaskViews } from "./oven-task-views";
 import type { RecipeGraphSource } from "./recipe-graph";
 import { RecipeWorkflowGraph } from "./recipe-workflow-graph";
-import { FactoryDrawerHeading } from "./shared/recipe-workspace";
+import {
+  FactoryDrawerHeading,
+  FactoryToolbar,
+} from "./shared/recipe-workspace";
+import { RunStatus } from "./recipe-run-footer";
 import { OvenPhysicsView } from "./oven-physics-view";
 import {
   OvenRecordings,
@@ -104,16 +108,13 @@ import type {
   PersistentCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import {
-  RecipeBackButton,
   RecipeSplitDivider,
-  RecipeSurfaceSwitch,
   RunIcon,
   TimelineLabel,
   type RecipeSurface,
 } from "./recipe-workflow";
 import "./oven-workspace.css";
 import { ProductionOverview } from "./production-overview";
-import { watchFactoryToolbar } from "./factory-toolbar-offset";
 import { StationDetails, WaitExplanationView } from "./wait-explanation-view";
 import {
   factoryStationsForScenario,
@@ -213,6 +214,13 @@ type Observation = StrictUnion<
 
 type Panel =
   "scenario" | "logistics" | "results" | "inspector" | "save" | "history";
+
+const DETAIL_PANELS = [
+  { id: "scenario", label: "Scenario" },
+  { id: "logistics", label: "Logistics" },
+  { id: "results", label: "Results" },
+  { id: "inspector", label: "Inspector" },
+] as const satisfies readonly Readonly<{ id: Panel; label: string }>[];
 
 type State = Readonly<{
   panel: Panel | null;
@@ -360,7 +368,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
   private session: Session = this.state.session;
   private mounted = false;
   private readonly workspace = React.createRef<HTMLElement>();
-  private stopToolbarWatch: (() => void) | null = null;
   private agentSurface: PersistentProductionSurface | null = null;
   private readonly artifacts = new Map<string, ArtifactContent>();
   private livePhysics: LivePhysics = this.state.livePhysics;
@@ -451,8 +458,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
   componentDidMount(): void {
     this.mounted = true;
     this.floorPlanSync.connect();
-    if (this.workspace.current !== null)
-      this.stopToolbarWatch = watchFactoryToolbar(this.workspace.current);
     if (this.props.source.kind === "snapshot")
       for (const artifact of this.props.source.save.artifacts)
         this.artifacts.set(artifact.digest, artifact);
@@ -480,7 +485,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
   componentWillUnmount(): void {
     this.mounted = false;
     this.cancelApplianceReport(false);
-    this.stopToolbarWatch?.();
     this.floorPlanSync.dispose();
     this.agentSurface?.close();
     this.agentSurface = null;
@@ -2194,78 +2198,22 @@ export class OvenWorkspace extends React.Component<Props, State> {
             </div>
           )}
         </div>
-        <header className="factory-toolbar">
-          <RecipeBackButton close={this.backToRecipes.bind(this)} />
-          <div className="factory-title">
-            <h2>
-              {source.kind === "definition"
-                ? source.definition.name
-                : source.name}
-            </h2>
-          </div>
-          <nav aria-label="Factory workspace">
-            <RecipeSurfaceSwitch
-              value={this.state.surface}
-              allowSplit={!usesFactoryFloorSplit}
-              select={this.chooseSurface.bind(this)}
-            />
-            <div
-              className="factory-panel-pills"
-              role="group"
-              aria-label="Detail panels"
-            >
-              <button
-                aria-expanded={panel === "scenario"}
-                onClick={this.togglePanel.bind(this, "scenario")}
-              >
-                Scenario
-              </button>
-              <button
-                aria-expanded={panel === "logistics"}
-                onClick={this.togglePanel.bind(this, "logistics")}
-              >
-                Logistics
-              </button>
-              <button
-                aria-expanded={panel === "results"}
-                onClick={this.togglePanel.bind(this, "results")}
-              >
-                Results
-              </button>
-              <button
-                aria-expanded={panel === "inspector"}
-                onClick={this.togglePanel.bind(this, "inspector")}
-              >
-                Inspector
-              </button>
-              <button
-                aria-expanded={panel === "save"}
-                onClick={this.togglePanel.bind(this, "save")}
-              >
-                Save
-              </button>
-            </div>
-          </nav>
-        </header>
-        {report !== null && (
-          <button
-            className="factory-summary"
-            data-appliance-at-risk={activeAtRisk?.size ?? 0}
-            onClick={this.togglePanel.bind(this, "results")}
-          >
-            <strong>{report.ordersCompleted}</strong> orders completed ·{" "}
-            {report.orders.length} admitted
-            {activeAtRisk !== undefined && activeAtRisk.size > 0 && (
-              <>
-                {" "}
-                ·{" "}
-                <span className="appliance-risk-badge" data-risk="at-risk">
-                  {activeAtRisk.size} at risk
-                </span>
-              </>
-            )}
-          </button>
-        )}
+        <FactoryToolbar<Panel>
+          close={this.backToRecipes.bind(this)}
+          title={
+            source.kind === "definition" ? source.definition.name : source.name
+          }
+          surface={this.state.surface}
+          allowSplit={!usesFactoryFloorSplit}
+          select={this.chooseSurface.bind(this)}
+          panels={DETAIL_PANELS}
+          open={panel}
+          toggle={this.togglePanel.bind(this)}
+          save={{
+            id: "save",
+            verified: this.props.saveStatus.kind === "verified",
+          }}
+        />
         <aside
           className="production-panel factory-drawer"
           aria-label="Factory details"
@@ -2774,18 +2722,39 @@ export class OvenWorkspace extends React.Component<Props, State> {
             </div>
           </div>
           <div className="factory-playback">
-            <div className="factory-clock">
-              <output aria-label="Simulation seconds">
-                {seconds(display?.time ?? 0)}
-              </output>
-              <span>
-                Simulation seconds ·{" "}
-                <output aria-label="Execution status">
-                  {view?.status.kind ?? session.kind}
-                </output>
-              </span>
-            </div>
             {this.primaryControl()}
+            <RunStatus
+              time={
+                <output aria-label="Simulation seconds">
+                  {seconds(display?.time ?? 0)}
+                </output>
+              }
+              status={view?.status.kind ?? session.kind}
+              summary={
+                report !== null && (
+                  <button
+                    className="factory-summary"
+                    data-appliance-at-risk={activeAtRisk?.size ?? 0}
+                    onClick={this.togglePanel.bind(this, "results")}
+                  >
+                    <strong>{report.ordersCompleted}</strong> orders completed ·{" "}
+                    {report.orders.length} admitted
+                    {activeAtRisk !== undefined && activeAtRisk.size > 0 && (
+                      <>
+                        {" "}
+                        ·{" "}
+                        <span
+                          className="appliance-risk-badge"
+                          data-risk="at-risk"
+                        >
+                          {activeAtRisk.size} at risk
+                        </span>
+                      </>
+                    )}
+                  </button>
+                )
+              }
+            />
             {!live && (
               <button
                 className="factory-history-state"
@@ -2813,11 +2782,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
               </button>
             </div>
           </div>
-          <span className="factory-save-status">
-            {this.props.saveStatus.kind === "verified"
-              ? "Last shared save verified"
-              : "Save before leaving this page"}
-          </span>
         </footer>
       </section>
     );
