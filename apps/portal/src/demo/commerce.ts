@@ -15,7 +15,7 @@ import {
 } from "./answers";
 import { ARCHIVED, ITEMS, NOT_COUNTED, NOT_TRACKED } from "./catalogue";
 import { DAY, HOUR, iso, localDay, MINUTE, startOfLocalDay } from "./clock";
-import { collection, publishedResources } from "./purchasing";
+import { collection, publishedResources, supplierPayouts } from "./purchasing";
 import type { Sale } from "./generate/orders";
 import { salesBetween, salesTimeline } from "./sales";
 import { DEMO_PERSON, fulfillmentOf, type DemoShop } from "./shop";
@@ -344,15 +344,72 @@ function orderPayments(shop: DemoShop, orderId: string): object | null {
       };
 }
 
+/** What happened to one record: its changes, newest first. */
+function activity(body: unknown): object {
+  const resource = isRecord(body) ? body.resource : null;
+  if (!isRecord(resource)) return { events: [], unsupportedSources: [] };
+  const now = Date.now();
+  const at = (hoursAgo: number): string => iso(now - hoursAgo * HOUR);
+  return {
+    events: [
+      {
+        kind: "commerce_receipt",
+        resource,
+        receiptId: "receipt_demo_price",
+        outcome: "applied",
+        occurredAt: at(3),
+      },
+      {
+        kind: "approval",
+        resource,
+        approvalId: "approval_demo_price",
+        state: "decided",
+        occurredAt: at(3.1),
+      },
+      {
+        kind: "proposal",
+        resource,
+        proposalId: "proposal_demo_price",
+        state: "approval_requested",
+        occurredAt: at(5),
+      },
+      {
+        kind: "case",
+        resource,
+        caseId: "case_demo_price",
+        state: "open",
+        occurredAt: at(5.2),
+      },
+      {
+        kind: "commerce_observation",
+        resource,
+        observationId: "observation_demo_stock",
+        deliveryId: "delivery_demo_stock",
+        merchantRevision: 171,
+        occurredAt: at(26),
+      },
+      {
+        kind: "commerce_observation",
+        resource,
+        observationId: "observation_demo_created",
+        deliveryId: "delivery_demo_created",
+        merchantRevision: 12,
+        occurredAt: at(24 * 90),
+      },
+    ],
+    unsupportedSources: [],
+  };
+}
+
 export const commerceArea: DemoArea = (request) => {
   const { path, query, shop } = request;
   if (path === "/commerce/graph") return ok(graph(request));
+  // The page sends the record of the activity in the body of a POST.
+  if (path === "/commerce/graph/activity") return ok(activity(request.body));
   if (!isRead(request)) return null;
   switch (path) {
     case "/commerce/published-resources":
       return ok(publishedResources());
-    case "/commerce/graph/activity":
-      return ok({ events: [], unsupportedSources: [] });
     case "/commerce/graph/changes":
       return ok({
         changes: {
@@ -394,9 +451,7 @@ export const commerceArea: DemoArea = (request) => {
         disputes: [],
       });
     case "/commerce/supplier-payouts":
-      return query.get("view") === "exceptions"
-        ? ok({ events: [], nextCursor: null })
-        : ok({ supplierPayouts: [] });
+      return ok(supplierPayouts(query));
     case "/members":
       return ok({
         members: [

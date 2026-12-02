@@ -12,6 +12,7 @@ import {
   type DemoArea,
   type DemoRequest,
 } from "./answers";
+import { accessArea } from "./access";
 import { agentsArea } from "./agents";
 import { chatArea, chatStream } from "./chat";
 import { cafeArea } from "./cafe";
@@ -24,6 +25,8 @@ import { installRooms } from "./rooms";
 import { settingsArea } from "./settings";
 import { DEMO_PERSON, DemoShop } from "./shop";
 import { stockArea } from "./stock";
+import { stockDialogsArea } from "./stock-dialogs";
+import { vaultArea } from "./vault";
 import { ORGANISATION_ID, session, workspaceArea } from "./workspace";
 
 /*
@@ -35,6 +38,7 @@ const AREAS: readonly DemoArea[] = [
   workspaceArea,
   commerceArea,
   stockArea,
+  stockDialogsArea,
   kitchenArea,
   cafeArea,
   menusArea,
@@ -42,6 +46,8 @@ const AREAS: readonly DemoArea[] = [
   agentsArea,
   inboxArea,
   settingsArea,
+  accessArea,
+  vaultArea,
   chatArea,
 ];
 

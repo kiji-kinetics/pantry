@@ -5,9 +5,6 @@ import type {
   StockStatus,
 } from "@kiji-kinetics/commerce-contracts";
 
-import { stockQuantity } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
-import type { InventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
-
 import { isRead, ok, type DemoArea } from "./answers";
 import {
   ARCHIVED,
@@ -31,12 +28,11 @@ import {
   quantity,
   supplyHistory,
 } from "./generate/stock";
-import { openDeliveries } from "./purchasing";
 import { salesBetween } from "./sales";
 import type { DemoShop } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
-/* Stock, recipes, costs and production requests of the demo shop. */
+/* Stock, recipes and costs of the demo shop. */
 
 const LOCATION = LOCATIONS.shop;
 type Place = (typeof LOCATIONS)[keyof typeof LOCATIONS];
@@ -307,7 +303,7 @@ function archived(product: OffMenuProduct): ArchivedProduct {
   };
 }
 
-function inventory(shop: DemoShop): InventoryData {
+export function inventory(shop: DemoShop): InventoryData {
   const untracked = (
     link: Omit<ProductLink, "name" | "madeToOrder">,
     madeToOrder: boolean,
@@ -336,11 +332,27 @@ function trayPieces(item: DemoItem): number {
   return item.slug.startsWith("financier_") ? 6 : 2;
 }
 
-function recipe(item: DemoItem): object {
+/** What one tray or one drink of `item` makes, and what it uses. */
+export function recipeAmounts(item: DemoItem) {
   const { supply } = item.item;
   const batch = supply.kind === "stocked" ? supply.batchYield : 1;
   const makes =
     supply.kind === "stocked" ? Math.min(trayPieces(item), batch) : 1;
+  return {
+    makes,
+    inputs: supply.inputs.map((input) => ({
+      ingredient: input.ingredient,
+      quantity: {
+        amount: Math.round((input.amount * 1_000 * makes) / batch),
+        scale: 3,
+        unit: input.ingredient.unit,
+      },
+    })),
+  };
+}
+
+function recipe(item: DemoItem): object {
+  const { makes, inputs } = recipeAmounts(item);
   const observedAt = iso(Date.now() - 20 * DAY);
   return {
     provenance: {
@@ -356,13 +368,9 @@ function recipe(item: DemoItem): object {
     recipeId: item.recipeId,
     revision: 1,
     name: item.title,
-    inputs: item.item.supply.inputs.map((input) => ({
-      inventoryItemId: input.ingredient.inventoryItemId,
-      quantity: {
-        amount: Math.round((input.amount * 1_000 * makes) / batch),
-        scale: 3,
-        unit: input.ingredient.unit,
-      },
+    inputs: inputs.map(({ ingredient, quantity: used }) => ({
+      inventoryItemId: ingredient.inventoryItemId,
+      quantity: used,
     })),
     output:
       item.item.supply.kind === "stocked"
@@ -491,134 +499,11 @@ function costsOverview(): object {
   };
 }
 
-function productionDemand(): object {
-  const requests = (
-    [
-      ["hotcake_financier", 12, "requested"],
-      ["pie_steak_pepper", 24, "accepted"],
-      ["financier_maple", 96, "scheduled"],
-    ] as const
-  ).flatMap(([slug, quantity, status]) => {
-    const item = STOCKED.find((found) => found.slug === slug);
-    return item === undefined
-      ? []
-      : [
-          {
-            id: `production_request_${slug}`,
-            revision: 1,
-            itemId: item.inventoryItemId,
-            name: item.title,
-            locationId: LOCATION.id,
-            locationName: LOCATION.name,
-            recipeId: item.recipeId,
-            recipeRevision: 1,
-            quantity: { amount: quantity, scale: 0, unit: "each" },
-            neededBy: iso(Date.now() + DAY),
-            status,
-            batches: [],
-          },
-        ];
-  });
-  return {
-    demand: {
-      kind: "ready",
-      listRevision: 3,
-      merchantRevision: 174,
-      requests,
-      invalidRequests: [],
-      nextCursor: null,
-    },
-  };
-}
-
-const UNITS = { g: "gram", ml: "milliliter", each: "each" } as const;
-
-/** What the stock drawer and the receipt dialog read of one position. */
-function receiptContext(
-  shop: DemoShop,
-  positionId: string | null,
-): InventoryReceiptContext | null {
-  const row = inventory(shop).rows.find(
-    (found) => found.kind === "supply" && found.positionId === positionId,
-  );
-  if (row === undefined || row.positionId === null || row.locationId === null)
-    return null;
-  const { value, unit: label } = stockQuantity(row.onHand ?? row.target);
-  const unit = UNITS[label as keyof typeof UNITS] ?? "each";
-  return {
-    merchantRevision: 174,
-    inventoryItemId: row.inventoryItemId,
-    inventoryItemRevision: 1,
-    inventoryPositionId: row.positionId,
-    inventoryPositionRevision: 1,
-    locationId: row.locationId,
-    itemName: row.name,
-    locationName: row.location,
-    unit,
-    tracking:
-      row.lots.length === 0
-        ? { kind: "aggregate" }
-        : { kind: "lot_tracked", expiry: "optional" },
-    onHand: row.onHand,
-    available: row.available ?? quantity(0, unit),
-    allocated: row.allocated,
-    onHandQuantity:
-      row.onHand === null ? null : { amount: value, scale: 0, unit },
-    lots: row.lots
-      .filter((lot) => lot.status === "available")
-      .map((lot) => ({
-        id: lot.id,
-        revision: 1,
-        code: lot.code,
-        quantity: {
-          amount: stockQuantity(lot.remaining).value,
-          scale: 0,
-          unit,
-        },
-      })),
-    purchases: {
-      kind: "ready",
-      entries: openDeliveries()
-        .filter(
-          (delivery) =>
-            delivery.inventoryItemId === row.inventoryItemId &&
-            delivery.locationId === row.locationId,
-        )
-        .map(({ id, supplier, required, received }) => ({
-          id,
-          revision: 1,
-          supplier,
-          required,
-          received,
-        })),
-    },
-  };
-}
-
 export const stockArea: DemoArea = (request) => {
   if (!isRead(request)) return null;
   switch (request.path) {
     case "/commerce/inventory":
       return ok(inventory(request.shop));
-    case "/commerce/inventory/deliveries":
-      return ok({
-        deliveries: {
-          kind: "ready",
-          entries: openDeliveries(),
-          truncated: false,
-        },
-      });
-    case "/commerce/inventory/receipts": {
-      const context = receiptContext(
-        request.shop,
-        request.query.get("position"),
-      );
-      return context === null ? null : ok({ context });
-    }
-    case "/commerce/inventory/production-requests":
-      return request.query.get("position") === null
-        ? ok(productionDemand())
-        : null;
     case "/commerce/recipes":
       return ok(recipeCollection());
     case "/commerce/costs":

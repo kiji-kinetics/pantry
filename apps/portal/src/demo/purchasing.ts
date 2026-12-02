@@ -1,3 +1,4 @@
+import type { DatedSupplierPayout } from "@kiji-kinetics/control-api/portal/payouts";
 import type { InventoryDelivery } from "@kiji-kinetics/kitchen-control-api";
 
 import { LOCATIONS, SUPPLIERS, SUPPLIES, type DemoSupply } from "./catalogue";
@@ -6,7 +7,10 @@ import { quantity as amountText } from "./generate/stock";
 import { DEMO_PERSON } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
-/* The supplier directory and the replenishment board of the demo shop. */
+/*
+ * The supplier directory, the replenishment board and the supplier payouts
+ * of the demo shop.
+ */
 
 const SUPPLIER_LIST = "supplier_directory";
 const QUEUE_LIST = "replenishment_queue";
@@ -350,4 +354,76 @@ export function collection(
   return query.kind === "commerce_list_page" && query.listId === SUPPLIER_LIST
     ? { entities: supplierEntities(), listEntries: supplierEntries() }
     : { entities: queueEntities(), listEntries: queueEntries() };
+}
+
+/**
+ * The payouts of the last weeks: the supplier, the amount in yen, the state,
+ * the days since the proposal and the hours since the last change. One payout
+ * waits for approval, some are on their way, and one came back.
+ */
+const PAYOUTS = [
+  ["hinata_dairy", 184_600, "approval_pending", 0.1, 2],
+  ["komorebi_mills", 96_800, "approved", 0.5, 5],
+  ["orizuru_packaging", 61_500, "provider_action_required", 2, 20],
+  ["asagiri_tea", 42_300, "provider_pending", 1, 9],
+  ["minato_roasters", 128_000, "settled", 5, 96],
+  ["tsubame_produce", 37_900, "settled", 8, 170],
+  ["hinata_dairy", 176_200, "settled", 13, 290],
+  ["komorebi_mills", 88_400, "returned", 17, 380],
+  ["asagiri_tea", 39_800, "settled", 22, 500],
+] as const satisfies readonly (readonly [
+  (typeof SUPPLIERS)[number]["id"],
+  number,
+  DatedSupplierPayout["state"],
+  number,
+  number,
+])[];
+
+function payouts(): readonly DatedSupplierPayout[] {
+  const now = Date.now();
+  return PAYOUTS.map(([supplierId, amount, state, days, hours], index) => {
+    const supplier =
+      SUPPLIERS.find((found) => found.id === supplierId)?.name ?? supplierId;
+    const createdAt = now - days * DAY;
+    return {
+      payoutId: `payout_demo_${String(index + 1)}`,
+      payableId: `INV-${String(2_041 - index * 7)}`,
+      // The page shows this text as the name of the supplier.
+      supplierId: supplier,
+      rail: "gmo_aozora_private",
+      destinationRevisionId: `destination_${supplierId}`,
+      currency: "JPY",
+      recipientAmountMinor: amount,
+      feeCeilingMinor: 330,
+      state,
+      approved: state !== "approval_pending",
+      revision: state === "approval_pending" ? 1 : 2,
+      createdAt,
+      updatedAt: Math.max(createdAt, now - hours * HOUR),
+    };
+  });
+}
+
+/** The answer to a read of the supplier payouts, for each of its views. */
+export function supplierPayouts(query: URLSearchParams): object {
+  switch (query.get("view")) {
+    case "exceptions":
+      return { events: [], nextCursor: null };
+    case "timeline": {
+      const from = Number(query.get("from"));
+      const to = Number(query.get("to"));
+      return {
+        truncated: false,
+        supplierPayouts: payouts().filter(
+          (payout) => payout.createdAt < to && payout.updatedAt >= from,
+        ),
+      };
+    }
+    default:
+      return {
+        supplierPayouts: payouts().map(
+          ({ createdAt: _created, updatedAt: _updated, ...payout }) => payout,
+        ),
+      };
+  }
 }

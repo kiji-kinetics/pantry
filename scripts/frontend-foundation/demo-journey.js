@@ -120,6 +120,23 @@ async function demoJourney(page) {
       (await shows("production")),
     "The product shows no lot and no bake.",
   );
+  // The dialogs of the drawer open with the numbers of the product.
+  for (const [button, text, problem] of [
+    [
+      "Request production",
+      "Ingredients for this request",
+      "The production request shows no ingredient.",
+    ],
+    [
+      "Count stock",
+      "Observed physical quantity",
+      "The stock count does not open.",
+    ],
+  ]) {
+    await tab.getByRole("button", { name: button, exact: true }).click();
+    expect(await shows(text), problem);
+    await tab.getByRole("button", { name: "Cancel", exact: true }).click();
+  }
   await tab.keyboard.press("Escape");
 
   // Stock shows where each ingredient went, and what is on its way.
@@ -143,6 +160,14 @@ async function demoJourney(page) {
     "The stock timeline shows no delivery.",
   );
 
+  // Purchasing shows what the shop pays its suppliers.
+  await tab.getByRole("link", { name: "Purchasing", exact: true }).click();
+  await tab.getByRole("button", { name: /^Payouts/u }).click();
+  expect(
+    (await shows("Needs approval")) && (await shows("Returned")),
+    "Purchasing shows no supplier payout.",
+  );
+
   // The chat answers from the same shop. Today has no text field of its own.
   await open("Today");
   await tab.getByRole("link", { name: "Ask", exact: true }).click();
@@ -158,7 +183,17 @@ async function demoJourney(page) {
     `No answer for ${(await misses()).join(", ")}`,
   );
 
-  // Each page of the sidebar.
+  // Each page of the sidebar. A page of this list shows a record, not an
+  // empty state.
+  const filled = {
+    "products/product_patisserie_financier_maple": "Change confirmed",
+    devices: "Fault",
+    knowledge: "Waiting for review",
+    checkout: "https://demo-patisserie.example",
+    vault: "Hinata Dairy orders",
+    webhooks: "Failing",
+    access: "Connected systems",
+  };
   const pages = [];
   for (const name of [
     "",
@@ -170,6 +205,7 @@ async function demoJourney(page) {
     "bakes",
     "menus",
     "products",
+    "products/product_patisserie_financier_maple",
     "recipes",
     "costs",
     "inventory",
@@ -193,13 +229,20 @@ async function demoJourney(page) {
   ]) {
     await tab.goto(`${origin}${home}${name === "" ? "" : `/${name}`}`);
     await tab.waitForTimeout(name === "workflow-simulator" ? 6_000 : 2_500);
-    await tab.screenshot({ path: `${artifacts}/${name || "today"}.png` });
+    await tab.screenshot({
+      path: `${artifacts}/${(name || "today").replaceAll("/", "-")}.png`,
+    });
     const found = await tab.evaluate(() => ({
       alerts: [...document.querySelectorAll('[role="alert"]')]
         .map((element) => element.textContent.trim())
         .filter((text) => text.length > 0),
       label: document.querySelector('a[href="/demo/exit"]') !== null,
     }));
+    if (name in filled)
+      expect(
+        await shows(filled[name]),
+        `${name}: the page does not show "${filled[name]}".`,
+      );
     const missed = await misses();
     expect(missed.length === 0, `${name}: no answer for ${missed.join(", ")}`);
     expect(found.alerts.length === 0, `${name}: ${found.alerts.join(" | ")}`);
