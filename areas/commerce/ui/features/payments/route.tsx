@@ -19,6 +19,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { PaymentLanes, type PaymentStep } from "./payment-lanes";
 import { readPayments } from "./requests";
+import "./styles.css";
 
 /**
  * The Payments page: the shop's card payments of a day, a week or a month, paid
@@ -44,7 +45,7 @@ export function PaymentsRoute(
   const taken = takenWords(read.value?.steps ?? []);
   const waiting = read.value?.waiting ?? [];
   return (
-    <section aria-label="Payments">
+    <section className="payments-page" aria-label="Payments">
       {waiting.length === 0 ? null : (
         <WorkList title="Waiting for the buyer" empty="">
           <WorkRows

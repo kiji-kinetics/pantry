@@ -1,0 +1,8 @@
+/* The Payments page: the payments that wait for the buyer, then the lanes of
+   the period, with the gap of the Today page between them. The column can
+   shrink, so the lanes scroll inside it. */
+.payments-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
