@@ -107,11 +107,11 @@ Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000
 | Gift box sales | 400 | 2,400 | 3,600 |
 | **Total sales** | **8,057** | **42,304** | **57,414** |
 | Cost of sales | 2,130 | 12,951 | 17,562 |
-| Selling, general and administrative expenses | 7,171 | 16,694 | 17,341 |
-| **Profit before tax** | **-1,244** | **12,659** | **22,511** |
+| Selling, general and administrative expenses | 7,171 | 16,694 | 17,342 |
+| **Profit before tax** | **-1,244** | **12,659** | **22,510** |
 | Profit after tax | -1,244 | 7,595 | 13,506 |
 | Equipment, fit-out, deposit, key money | 9,250 | 0 | 0 |
-| **Closing cash, from 30,000 at the start** | **19,773** | **28,169** | **42,475** |
+| **Closing cash, from 30,000 at the start** | **19,773** | **28,168** | **42,474** |
 
 - **In the expenses:** incorporation of ¥500k in December 2026, administration of ¥1.0M a year, and founder pay of ¥3.0M a year from FY2028/10, plus 15% for the company share of social insurance.
 - **Lowest cash:** ¥17.7M at the end of June 2027, after the set-up and before the café opens.
