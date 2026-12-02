@@ -63,6 +63,12 @@ To fill a page that shows an empty state:
 4. Add the state to `demo-journey.js`, and run the journey on a local Portal:
    `PANTRY_PORTAL_URL=http://localhost:3103 pnpm frontend:journeys --demo`.
 
+Three agents work in the shared documents (`agent-cursors.ts`): Sous Chef, the
+menu agent and the purchasing agent each show at a real cell of the Costs sheet
+and at a real element of each menu board, in their own colour, and go to their
+next target every few seconds. No cursor travels between targets, and no edit
+lands.
+
 The chat of the demo answers from `shop.ts`, and no model runs. The agents of a
 real shop get no tool for the demo, because it has no record that they could
 read or change.

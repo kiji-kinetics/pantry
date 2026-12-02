@@ -1,6 +1,7 @@
 import React from "react";
 import { MousePointer2, Sparkles } from "lucide-react";
 import {
+  COLLABORATION_AGENT_COLORS,
   COLLABORATION_POINTER_IDLE_MS,
   type CollaborationAgentActivity,
 } from "@kiji-kinetics/collaboration";
@@ -18,7 +19,10 @@ const FIGMA_PRESENCE_PALETTE = [
   "#0284c7",
 ] as const;
 
-const AGENT_COLOR = "#7c3aed";
+/** Each agent in its own colour, apart from the colours of people. */
+function agentColor(activity: CollaborationAgentActivity): string {
+  return COLLABORATION_AGENT_COLORS[activity.agent.colorKey ?? "violet"];
+}
 
 export type CellPeerBadge = Readonly<{
   id: string;
@@ -72,7 +76,7 @@ export function buildPresenceIndex(
     const badge: CellPeerBadge = {
       id: `agent:${activity.operationId}`,
       label: activity.agent.displayName,
-      color: AGENT_COLOR,
+      color: agentColor(activity),
       isAgent: true,
     };
     const target = activity.target;
@@ -124,7 +128,7 @@ export function CostsPresenceBar(
               <span
                 key={activity.operationId}
                 className="costs-peer-avatar is-agent"
-                style={{ backgroundColor: AGENT_COLOR }}
+                style={{ backgroundColor: agentColor(activity) }}
                 title={`${activity.agent.displayName} · editing`}
               >
                 <Sparkles size={11} aria-hidden="true" />
@@ -295,6 +299,18 @@ export function CellPeerOutline(
     >
       {primary.isAgent && <Sparkles size={9.5} />}
       <span>{text}</span>
+      {/* An agent also shows its cursor at the corner of the cell that it
+          edits, as on the menu board canvas. */}
+      {primary.isAgent && (
+        <span className="costs-cell-agent-cursor">
+          <MousePointer2
+            size={16}
+            fill="currentColor"
+            stroke="#ffffff"
+            strokeWidth={1.7}
+          />
+        </span>
+      )}
     </span>
   );
 }

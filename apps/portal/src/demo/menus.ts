@@ -1,4 +1,9 @@
-import { CostsSheetDoc } from "@kiji-kinetics/costs-sheet-crdt";
+import {
+  CostsSheetDoc,
+  productCogsCellKey,
+  productDailyCellKey,
+  productPriceCellKey,
+} from "@kiji-kinetics/costs-sheet-crdt";
 import {
   encodeCostsSheetServerMessage,
   parseCostsSheetClientMessage,
@@ -19,6 +24,7 @@ import {
   parseMenuDraftClientMessage,
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
 
+import { AGENT_STEP_MS, agentsAt } from "./agent-cursors";
 import { isRead, ok, refused, type DemoArea } from "./answers";
 import { ITEMS, MENU_SECTIONS } from "./catalogue";
 import { DAY, HOUR } from "./clock";
@@ -145,6 +151,25 @@ function menuRoom(): Room {
   });
 }
 
+/**
+ * The agents on a board: each works through its own share of the elements,
+ * and styles or moves the one that it is at.
+ */
+function boardAgents(document: MenuBoardDoc) {
+  const ids = document
+    .read()
+    .elements.filter((element) => element.kind !== "image")
+    .map((element) => element.id);
+  const share = (n: number) => ids.filter((_, index) => index % 3 === n);
+  return agentsAt([share(0), share(1), share(2)], (target, agent) => ({
+    kind: agent === 1 ? "style" : "move",
+    elementIds: [target],
+    rect: null,
+    field: null,
+    state: "pending",
+  }));
+}
+
 function boardRoom(boardId: string): Room | null {
   const document = boardDocument(boardId);
   return document === null
@@ -158,10 +183,22 @@ function boardRoom(boardId: string): Room | null {
           encodeMenuBoardServerMessage({
             kind: "presence_changed",
             participants: [participant()],
-            agents: [],
+            agents: boardAgents(document),
           }),
+        presenceEveryMs: AGENT_STEP_MS,
       });
 }
+
+/**
+ * The cells of the margins tab that each agent works through, in the first
+ * rows: Sous Chef the units of a day, the menu agent the prices, and the
+ * purchasing agent the cost of goods.
+ */
+const COSTS_TARGETS: readonly (readonly string[])[] = [
+  ITEMS.slice(0, 5).map((item) => productDailyCellKey(item.productId)),
+  ITEMS.slice(2, 7).map((item) => productPriceCellKey(item.productId)),
+  ITEMS.slice(0, 6).map((item) => productCogsCellKey(item.productId)),
+];
 
 let costs: CostsSheetDoc | null = null;
 function costsRoom(): Room {
@@ -180,8 +217,9 @@ function costsRoom(): Room {
       encodeCostsSheetServerMessage({
         kind: "presence_changed",
         participants: [participant()],
-        agents: [],
+        agents: agentsAt(COSTS_TARGETS),
       }),
+    presenceEveryMs: AGENT_STEP_MS,
   });
 }
 

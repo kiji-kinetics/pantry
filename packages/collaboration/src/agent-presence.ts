@@ -14,6 +14,14 @@ export const COLLABORATION_AGENT_COLOR_KEYS = [
 export type CollaborationAgentColorKey =
   (typeof COLLABORATION_AGENT_COLOR_KEYS)[number];
 
+/**
+ * The colour of each key. The board canvas draws the same values in
+ * areas/cafe/ui/features/menu-boards/canvas-agents.css.
+ */
+export const COLLABORATION_AGENT_COLORS: Readonly<
+  Record<CollaborationAgentColorKey, string>
+> = { violet: "#6d3fe0", teal: "#00796b", gold: "#8f6300" };
+
 export type CollaborationAgent = Readonly<{
   sessionId: string;
   displayName: string;

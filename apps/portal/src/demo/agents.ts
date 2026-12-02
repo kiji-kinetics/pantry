@@ -11,7 +11,7 @@ import { ORGANISATION_ID } from "./workspace";
 
 /* The agents, their schedules and what they know, in the demo shop. */
 
-const SOUS_CHEF: AgentDefinition = {
+export const SOUS_CHEF: AgentDefinition = {
   agentDefinitionId: "agent_sous_chef",
   displayName: "Sous Chef",
   role: "merchant_operator",
@@ -31,7 +31,7 @@ const SOUS_CHEF: AgentDefinition = {
   },
 };
 
-const PURCHASING: AgentDefinition = {
+export const PURCHASING: AgentDefinition = {
   agentDefinitionId: "agent_purchasing",
   displayName: "Purchasing agent",
   role: "Purchasing",
@@ -45,6 +45,26 @@ const PURCHASING: AgentDefinition = {
     requestedCapabilities: ["commerce.entity_plane.context"],
     skillRefs: [],
     contentDigest: "demo_purchasing",
+  },
+};
+
+export const MENU_AGENT: AgentDefinition = {
+  agentDefinitionId: "agent_menus",
+  displayName: "Menu agent",
+  role: "Menus",
+  purpose:
+    "Keeps the menu boards and the margins in step with the counter, and prepares each change for review.",
+  lifecycle: "active",
+  currentRevision: {
+    revision: 1,
+    instructions:
+      "Keep each board in step with the menu. Propose a price when a margin falls. A person approves it.",
+    requestedCapabilities: [
+      "commerce.entity_plane.context",
+      "commerce.action.propose",
+    ],
+    skillRefs: [],
+    contentDigest: "demo_menus",
   },
 };
 
@@ -122,10 +142,11 @@ function operations(): AgentOperationsSnapshot {
         lifecycle: "active",
       },
     ],
-    definitions: [SOUS_CHEF, PURCHASING],
+    definitions: [SOUS_CHEF, PURCHASING, MENU_AGENT],
     installations: [
       installation(SOUS_CHEF, "area_shop"),
       installation(PURCHASING, "area_purchasing"),
+      installation(MENU_AGENT, "area_shop"),
     ],
     skills: [
       {
