@@ -2,7 +2,7 @@
 // pâtisserie: its supplies, recipes, products, cost plan, stock, production
 // requests and bakes. Every value is sample data.
 
-import { shopPhoto } from "./shop-photos";
+import { shopPhoto } from "../demo/shop-photo";
 
 const OBSERVED_AT = "2026-11-23T03:00:00.000Z";
 const DAY = 86_400_000;

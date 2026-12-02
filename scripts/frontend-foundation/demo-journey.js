@@ -256,6 +256,22 @@ async function demoJourney(page) {
         await shows(filled[name]),
         `${name}: the page does not show "${filled[name]}".`,
       );
+    if (name === "menus") {
+      // The board draws each product from the facts of the shop. The build
+      // must give each photo an http address, or the facts fail their check.
+      const board = await tab
+        .locator(".menu-board-item:not([data-filler])")
+        .evaluateAll((items) =>
+          items.map((item) => ({
+            photo: (item.querySelector("img")?.naturalWidth ?? 0) > 0,
+            price: /[¥￥]\s?[\d,]+/u.test(item.textContent),
+          })),
+        );
+      expect(
+        board.length > 0 && board.every((item) => item.photo && item.price),
+        "menus: the board shows a product with no photo or no price.",
+      );
+    }
     const missed = await misses();
     expect(missed.length === 0, `${name}: no answer for ${missed.join(", ")}`);
     expect(found.alerts.length === 0, `${name}: ${found.alerts.join(" | ")}`);

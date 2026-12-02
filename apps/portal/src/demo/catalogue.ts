@@ -6,6 +6,8 @@ import {
   type PatisserieItem,
 } from "@kiji-kinetics/commerce-client";
 
+import { shopPhoto } from "./shop-photo";
+
 /*
  * What the demo shop sells, from the menu that `configure:patisserie-menu`
  * writes to a real shop, with how well each item sells and what the shop
@@ -64,14 +66,6 @@ const SHOP: Readonly<
   drink_ginger_latte: [3, 0, 0],
 };
 
-/** The storefront's own photo of an item; the build copies each file. */
-function photo(slug: string): string {
-  return new URL(
-    `../../../storefront/public/products/patisserie/${slug}-320.webp`,
-    import.meta.url,
-  ).href;
-}
-
 export const ITEMS: readonly DemoItem[] = PATISSERIE_ITEMS.map((item) => {
   const [weight = 1, level = 0, counter = 0] = SHOP[item.slug] ?? [];
   return {
@@ -90,7 +84,7 @@ export const ITEMS: readonly DemoItem[] = PATISSERIE_ITEMS.map((item) => {
     positionId: `position_patisserie_${item.slug}_cafe`,
     recipeId: patisserieRecipeId(item),
     menuEntryId: `menu_entry_patisserie_${item.slug}`,
-    image: { url: photo(item.slug), altText: item.title },
+    image: { url: shopPhoto(item.slug), altText: item.title },
   };
 });
 

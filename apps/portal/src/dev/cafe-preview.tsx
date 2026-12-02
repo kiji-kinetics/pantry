@@ -26,6 +26,7 @@ import {
   terminalPreviewMutation,
   terminalPreviewRead,
 } from "./cafe-preview-terminals";
+import { shopPhoto } from "../demo/shop-photo";
 
 /*
  * The Café pages with example data, in the Portal frame. The page answers
@@ -326,10 +327,7 @@ function soldOut(): unknown {
 /** A shop photo of the storefront's own files, for a Register key. */
 function registerPhoto(file: string, altText: string) {
   return {
-    url: new URL(
-      `../../../storefront/public/products/patisserie/${file}-320.webp`,
-      import.meta.url,
-    ).href,
+    url: shopPhoto(file),
     altText,
   };
 }
