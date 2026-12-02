@@ -249,6 +249,21 @@ async function demoJourney(page) {
     expect(found.label, `${name}: the page does not say "Example data".`);
     pages.push(name || "today");
   }
+  // The Simulator stays mounted after it closes. It must give the sidebar
+  // back to the next page.
+  await tab.goto(`${origin}${home}/workflow-simulator`);
+  const back = tab.getByRole("button", { name: "Back to home" }).first();
+  await back.waitFor();
+  await back.click();
+  await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  expect(
+    await tab
+      .getByRole("navigation")
+      .getByRole("link", { name: "Orders", exact: true })
+      .first()
+      .isVisible(),
+    "After the Simulator the sidebar stays hidden.",
+  );
   expect(sent.length === 0, `Requests left the tab: ${sent.join(", ")}`);
 
   // The exit ends the demo: the same address asks the real server again.

@@ -166,7 +166,8 @@ type check refuses a page without one. Page code loads on demand.
   to inspect and archive an ownerless older Organisation.
 - **Kept views.** `BakeryWorkspaceReveal` keeps the Kitchen workflow scene mounted and
   hidden after its first open. While the chat is open, the scene can replace the current
-  page, with a button that returns to it. The shell mounts `VoicePageMark` when the chat
+  page, with a button that returns to it. Only the view on screen holds the console
+  tools: a hidden Simulator gives the sidebar and the top bar back. The shell mounts `VoicePageMark` when the chat
   is open or voice control is on.
 
 ### Page search

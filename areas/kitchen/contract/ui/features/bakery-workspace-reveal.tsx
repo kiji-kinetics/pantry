@@ -1,4 +1,5 @@
 import React from "react";
+import { ConsoleToolsGate } from "@kiji-kinetics/ui/console-tools";
 import { registerBakeryWorkspaceReveal } from "./bakery-surface-registry";
 
 type Props = Readonly<{
@@ -95,7 +96,11 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
           className="bakery-workspace-region"
           hidden={visible}
         >
-          {this.props.children}
+          {/* Only the region on screen holds the console's tools. A hidden
+              Simulator would keep the shell's rail and top bar away. */}
+          <ConsoleToolsGate active={!visible}>
+            {this.props.children}
+          </ConsoleToolsGate>
         </div>
         <div className="bakery-workspace-region" hidden={!visible}>
           {revealed && !this.props.currentPageIsBakery ? (
@@ -108,9 +113,11 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
               Return to current page
             </button>
           ) : null}
-          {this.state.kind === "mounted" || this.props.currentPageIsBakery
-            ? this.props.bakery
-            : null}
+          <ConsoleToolsGate active={visible}>
+            {this.state.kind === "mounted" || this.props.currentPageIsBakery
+              ? this.props.bakery
+              : null}
+          </ConsoleToolsGate>
         </div>
       </>
     );
