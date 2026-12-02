@@ -19,7 +19,7 @@ import {
 } from "./answers";
 import { ITEMS, itemBy, MENU_SECTIONS, type DemoItem } from "./catalogue";
 import { iso, startOfLocalDay, DAY } from "./clock";
-import { amountOf, type Sale, type SaleLine } from "./sales";
+import { amountOf, type Sale, type SaleLine } from "./generate/orders";
 import { fulfillmentOf, type DemoShop, type OpenOrder } from "./shop";
 
 /* The Register, the order queue and "Sold out today" of the demo shop. */

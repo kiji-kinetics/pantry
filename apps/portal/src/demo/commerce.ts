@@ -13,10 +13,11 @@ import {
   type DemoArea,
   type DemoRequest,
 } from "./answers";
-import { ITEMS, itemBy } from "./catalogue";
+import { ARCHIVED, ITEMS, NOT_COUNTED, NOT_TRACKED } from "./catalogue";
 import { DAY, HOUR, iso, localDay, MINUTE, startOfLocalDay } from "./clock";
 import { collection, publishedResources } from "./purchasing";
-import { salesBetween, salesTimeline, type Sale } from "./sales";
+import type { Sale } from "./generate/orders";
+import { salesBetween, salesTimeline } from "./sales";
 import { DEMO_PERSON, fulfillmentOf, type DemoShop } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
@@ -106,22 +107,16 @@ function paymentSteps(sale: Sale, index: number): readonly PaymentStep[] {
 
 function paymentsDay(request: DemoRequest): PaymentsDay {
   const steps = salesOf(request).flatMap(paymentSteps).reverse();
-  const hotcake = itemBy("slug", "hotcake_financier");
   return {
     truncated: steps.length > ORDER_LIMIT,
     steps: steps.slice(0, ORDER_LIMIT),
-    waiting:
-      hotcake === undefined
-        ? []
-        : [
-            {
-              paymentAttemptId: "attempt_demo_konbini",
-              method: "konbini",
-              amount: yen(hotcake.priceMinor * 6),
-              payBy: iso(Date.now() + 2 * DAY),
-              lines: [{ title: hotcake.title, quantity: 6 }],
-            },
-          ],
+    waiting: request.shop.unpaid.map((checkout) => ({
+      paymentAttemptId: checkout.paymentAttemptId,
+      method: "konbini",
+      amount: yen(checkout.item.priceMinor * checkout.quantity),
+      payBy: iso(checkout.payBy),
+      lines: [{ title: checkout.item.title, quantity: checkout.quantity }],
+    })),
   };
 }
 
@@ -239,7 +234,7 @@ function openOrderEntities(shop: DemoShop): readonly object[] {
 }
 
 function productEntities(): readonly object[] {
-  return ITEMS.map((item) =>
+  return [...ITEMS, ...NOT_TRACKED, NOT_COUNTED, ...ARCHIVED].map((item) =>
     entity("product", item.productId, item.title, Date.now() - 30 * DAY, []),
   );
 }

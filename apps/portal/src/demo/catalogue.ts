@@ -53,7 +53,8 @@ const SHOP: Readonly<
   pie_chicken_vegetables: [2, 12, 12],
   pastry_pear: [7, 24, 8],
   pastry_apple: [6, 24, 25],
-  pastry_nectarine: [4, 12, 12],
+  // Sold out since lunch: the Products page shows one "Out of stock".
+  pastry_nectarine: [4, 12, 0],
   drink_caffe_latte: [16, 0, 0],
   drink_pour_over: [11, 0, 0],
   drink_houjicha_latte: [10, 0, 0],
@@ -124,6 +125,7 @@ export type DemoSupply = Readonly<{
 
 /** The share of the target that is left, for the items that run short. */
 const SHORT: Readonly<Record<string, number>> = {
+  inventory_candied_citrus: 0,
   inventory_cultured_butter: 0.18,
   inventory_matcha_powder: 0.12,
   inventory_egg_white: 0.27,
@@ -168,9 +170,116 @@ export const SUPPLIES: readonly DemoSupply[] = PATISSERIE_SUPPLIES.map(
       available,
       reorderPoint,
       target,
-      status: available <= reorderPoint ? "low" : "healthy",
+      status:
+        available === 0 ? "out" : available <= reorderPoint ? "low" : "healthy",
       supplierId: supplierOf(supply.inventoryItemId, packaging),
       expiresInDays: packaging ? null : fresh ? 2 + (index % 5) : 60 + index,
     };
   },
 );
+
+export const LOCATIONS = {
+  shop: { id: "location_cafe", name: "Shop" },
+  storeRoom: { id: "location_store_room", name: "Store room" },
+} as const;
+
+/** The supplies with back stock in the store room, in days of use. */
+export const BACK_STOCK: Readonly<Record<string, number>> = {
+  inventory_pastry_flour: 3,
+  inventory_sugar: 4,
+  inventory_financier_bag: 6,
+  inventory_almond_flour: 2,
+};
+
+/*
+ * Records off the menu. Each one shows a state of the Products page or of
+ * the Stock page that no menu item has. None of them sells in the demo, so
+ * the orders, the counter and the costs do not know them.
+ */
+export type OffMenuProduct = Readonly<{
+  slug: string;
+  title: string;
+  description: string;
+  priceMinor: number;
+  /** Why the shop cannot delete it: an order holds it, or nothing does. */
+  deleteBlock: "sold" | null;
+  productId: string;
+  variantId: string;
+  offerId: string;
+}>;
+
+function offMenu(
+  slug: string,
+  title: string,
+  priceMinor: number,
+  deleteBlock: OffMenuProduct["deleteBlock"],
+  description: string,
+): OffMenuProduct {
+  return {
+    slug,
+    title,
+    description,
+    priceMinor,
+    deleteBlock,
+    productId: `product_demo_${slug}`,
+    variantId: `variant_demo_${slug}`,
+    offerId: `offer_demo_${slug}_cafe`,
+  };
+}
+
+/** On sale with no stock position: the shop does not know how many it has. */
+export const NOT_TRACKED: readonly OffMenuProduct[] = [
+  offMenu(
+    "gift_card_3000",
+    "Gift card ¥3,000",
+    3_000,
+    "sold",
+    "A paper gift card for the shop, in an envelope.",
+  ),
+  offMenu(
+    "drip_bags",
+    "Drip coffee bags, box of 5",
+    1_200,
+    null,
+    "Five single-cup drip bags of the house filter roast.",
+  ),
+];
+
+/** A new bake with a stock position that nobody counted yet. */
+export const NOT_COUNTED: OffMenuProduct = offMenu(
+  "financier_chestnut",
+  "Chestnut financier",
+  340,
+  null,
+  "Brown butter financier with candied chestnut. A trial bake for winter.",
+);
+
+/** Finished goods in stock that no product sells yet. */
+export const NOT_LINKED = {
+  inventoryItemId: "inventory_demo_gift_box_6",
+  name: "Financier gift box of 6",
+  pieces: 14,
+} as const;
+
+/** Past seasonal products, off sale. */
+export const ARCHIVED: readonly OffMenuProduct[] = [
+  offMenu("financier_sakura", "Sakura financier", 320, "sold", ""),
+  offMenu("pastry_peach", "White peach pastry", 520, "sold", ""),
+  offMenu("pie_pumpkin", "Pumpkin pie", 680, null, ""),
+];
+
+/** Supplies of the shop itself, which no recipe uses. */
+export const OPERATING_SUPPLIES = [
+  {
+    inventoryItemId: "inventory_demo_receipt_paper",
+    name: "Receipt paper rolls",
+    // In stock with no reorder point: the page cannot call it low.
+    pieces: 14,
+  },
+  {
+    inventoryItemId: "inventory_demo_sanitiser",
+    name: "Sanitiser refill",
+    // Never counted.
+    pieces: null,
+  },
+] as const;

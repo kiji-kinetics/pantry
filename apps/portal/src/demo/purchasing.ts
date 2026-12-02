@@ -1,5 +1,8 @@
-import { SUPPLIERS, SUPPLIES, type DemoSupply } from "./catalogue";
+import type { InventoryDelivery } from "@kiji-kinetics/kitchen-control-api";
+
+import { LOCATIONS, SUPPLIERS, SUPPLIES, type DemoSupply } from "./catalogue";
 import { DAY, HOUR, iso } from "./clock";
+import { quantity as amountText } from "./generate/stock";
 import { DEMO_PERSON } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
@@ -234,6 +237,7 @@ const ON_BOARD: readonly (readonly [
   ["inventory_cultured_butter", "needs_review", null],
   ["inventory_matcha_powder", "needs_review", null],
   ["inventory_egg_white", "requested", 2],
+  ["inventory_candied_citrus", "requested", 1],
   ["inventory_orchard_fruit", "expected", 1],
   ["inventory_espresso_beans", "expected", 3],
   ["inventory_cup_sleeve", "late", -1],
@@ -295,7 +299,7 @@ function queueEntries(): object[] {
       supplier_id: shortText(entry.supplierId),
       owner: shortText(DEMO_PERSON.displayName),
       inventory_item_id: shortText(entry.supply.inventoryItemId),
-      location_id: shortText("location_cafe"),
+      location_id: shortText(LOCATIONS.shop.id),
       opened_at: timestamp(Date.now() - (index + 2) * 5 * HOUR),
       available_quantity: quantity(entry.available, 6),
       reorder_point: quantity(entry.reorderPoint, 6),
@@ -312,6 +316,31 @@ function queueEntries(): object[] {
     }),
     revision: 1,
   }));
+}
+
+/** The purchases of the board that are on their way, for the stock pages. */
+export function openDeliveries(): readonly InventoryDelivery[] {
+  return boardSupplies().flatMap(([entry, [, status, days]], index) =>
+    days === null
+      ? []
+      : [
+          {
+            id: `request_${String(index + 1)}`,
+            inventoryItemId: entry.supply.inventoryItemId,
+            locationId: LOCATIONS.shop.id,
+            supplier:
+              SUPPLIERS.find((supplier) => supplier.id === entry.supplierId)
+                ?.name ?? entry.supplierId,
+            status,
+            required: amountText(
+              entry.target - entry.available,
+              entry.supply.unit,
+            ),
+            received: amountText(0, entry.supply.unit),
+            expectedAt: iso(Date.now() + days * DAY),
+          },
+        ],
+  );
 }
 
 /** The answer to a read of a published list or view. */

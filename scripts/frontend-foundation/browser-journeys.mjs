@@ -15,6 +15,9 @@ const accountSetupOnly = process.argv.includes("--account-setup");
 // and the widths of the pages), on the Portal alone, with its own artifact
 // folder.
 const portalOnly = process.argv.includes("--portal");
+// `--demo` runs only the demo of a presentation (`apps/portal/src/demo`), on
+// the Portal alone. Run it after a change to the example data.
+const demoOnly = process.argv.includes("--demo");
 const storefrontUrl = (
   process.env.PANTRY_STOREFRONT_URL ?? "http://cafe.localhost:3001"
 ).replace(/\/$/u, "");
@@ -27,7 +30,9 @@ const artifactDir = join(
     ? "output/playwright/account-setup"
     : portalOnly
       ? "output/playwright/portal-pages"
-      : "output/playwright/frontend-foundation",
+      : demoOnly
+        ? "output/playwright/demo"
+        : "output/playwright/frontend-foundation",
 );
 const daemonDir = join(artifactDir, "daemon");
 const session = `frontend-foundation-${process.pid}`;
@@ -88,7 +93,7 @@ const cliEnv = {
 
 async function main() {
   try {
-    if (!accountSetupOnly && !portalOnly)
+    if (!accountSetupOnly && !portalOnly && !demoOnly)
       await assertTargetAvailable(
         `${storefrontUrl}/store/cafe`,
         "storefront",
@@ -107,6 +112,18 @@ async function main() {
         JSON.stringify({ result: "passed", portalUrl, accountSetup }, null, 2),
       );
       process.stdout.write("Account setup browser journey passed.\n");
+      return;
+    }
+    if (demoOnly) {
+      process.stdout.write(`[frontend] demo journey targets ${portalUrl}\n`);
+      // The journey reads the address of the Portal from the open page.
+      runCli("goto", [`${portalUrl}/portal`]);
+      const demo = checkDemo();
+      writeFileSync(
+        join(artifactDir, "report.json"),
+        JSON.stringify({ result: "passed", portalUrl, demo }, null, 2),
+      );
+      process.stdout.write("Demo browser journey passed.\n");
       return;
     }
     if (portalOnly) {

@@ -5,8 +5,8 @@ import {
 } from "@kiji-kinetics/kitchen-control-api";
 
 import { itemBy, STOCKED, type DemoItem } from "./catalogue";
-import { HOUR, MINUTE, startOfLocalDay } from "./clock";
-import { amountOf, pickupCode, salesOfDay, type Sale } from "./sales";
+import { DAY, HOUR, MINUTE, startOfLocalDay } from "./clock";
+import { amountOf, pickupCode, salesOfDay, type Sale } from "./generate/orders";
 
 /*
  * The one state of the demo shop. Each answer of the backend reads it, and
@@ -21,6 +21,14 @@ export type OpenOrder = {
   readonly expectedBy: number;
 };
 
+/** A checkout that waits for its payment at a convenience store. */
+export type UnpaidCheckout = Readonly<{
+  paymentAttemptId: string;
+  item: DemoItem;
+  quantity: number;
+  payBy: number;
+}>;
+
 /** The minutes that an order takes from the placed time to the hand-over. */
 const SERVED_AFTER = 11;
 
@@ -28,6 +36,8 @@ export class DemoShop {
   /** The sales that a person made at the Register of the demo. */
   readonly added: Sale[] = [];
   readonly open: OpenOrder[] = [];
+  /** The shop holds the pieces of an unpaid checkout until its time ends. */
+  readonly unpaid: UnpaidCheckout[] = [];
   readonly soldOut = new Map<string, number>();
   readonly proposals: BakeProposalView[] = [];
   readonly handRecords: BakeHandRecordView[] = [];
@@ -39,6 +49,14 @@ export class DemoShop {
     for (const item of STOCKED)
       this.#counter.set(item.inventoryItemId, item.counter);
     this.#seedOpenOrders();
+    const hotcake = itemBy("slug", "hotcake_financier");
+    if (hotcake !== undefined)
+      this.unpaid.push({
+        paymentAttemptId: "attempt_demo_konbini",
+        item: hotcake,
+        quantity: 6,
+        payBy: Date.now() + 2 * DAY,
+      });
     this.#seedBakes();
   }
 

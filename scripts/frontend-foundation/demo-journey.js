@@ -90,7 +90,61 @@ async function demoJourney(page) {
     "The sale of the Register is not on Today.",
   );
 
-  // The chat answers from the same shop.
+  // Products shows each state of a product, and the sale of the Register
+  // holds its piece until the hand-over.
+  await open("Products");
+  const productStates = await tab.getByRole("table").first().innerText();
+  for (const state of [
+    "Out of stock",
+    "Low stock",
+    "Not counted",
+    "Product link missing",
+    "Made to order",
+    "Stock tracking not configured",
+  ])
+    expect(productStates.includes(state), `Products shows no "${state}".`);
+  const archived = tab.getByRole("button", { name: /^Archived/u });
+  expect(
+    /[1-9]/u.test(await archived.innerText()),
+    "Products has no archived product.",
+  );
+  await tab
+    .getByRole("button", { name: "Maple financier", exact: true })
+    .click();
+  expect(
+    await shows("allocated to order"),
+    "The sale of the Register holds no piece of its product.",
+  );
+  expect(
+    (await shows(/each · (available|depleted)/u)) &&
+      (await shows("production")),
+    "The product shows no lot and no bake.",
+  );
+  await tab.keyboard.press("Escape");
+
+  // Stock shows where each ingredient went, and what is on its way.
+  await tab
+    .getByRole("navigation")
+    .getByRole("link", { name: "Stock", exact: true })
+    .first()
+    .click();
+  await tab
+    .getByRole("button", { name: "Pasteurised egg whites", exact: true })
+    .click();
+  expect(
+    (await shows("Incoming purchases")) && (await shows(/received of/u)),
+    "The ingredient shows no incoming purchase.",
+  );
+  expect(await shows("production"), "The ingredient shows no use by a bake.");
+  await tab.keyboard.press("Escape");
+  await tab.getByRole("button", { name: "Timeline", exact: true }).click();
+  expect(
+    await shows(/Late deliveries/u),
+    "The stock timeline shows no delivery.",
+  );
+
+  // The chat answers from the same shop. Today has no text field of its own.
+  await open("Today");
   await tab.getByRole("link", { name: "Ask", exact: true }).click();
   const box = tab.getByRole("textbox").last();
   await box.fill("How are the sales today?");
