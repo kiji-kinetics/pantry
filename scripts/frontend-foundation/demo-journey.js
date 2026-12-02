@@ -249,7 +249,6 @@ async function demoJourney(page) {
       alerts: [...document.querySelectorAll('[role="alert"]')]
         .map((element) => element.textContent.trim())
         .filter((text) => text.length > 0),
-      label: document.querySelector('a[href="/demo/exit"]') !== null,
     }));
     if (name in filled)
       expect(
@@ -309,7 +308,6 @@ async function demoJourney(page) {
     const missed = await misses();
     expect(missed.length === 0, `${name}: no answer for ${missed.join(", ")}`);
     expect(found.alerts.length === 0, `${name}: ${found.alerts.join(" | ")}`);
-    expect(found.label, `${name}: the page does not say "Example data".`);
     pages.push(name || "today");
   }
   // The Simulator stays mounted after it closes. It must give the sidebar
@@ -333,10 +331,6 @@ async function demoJourney(page) {
   await tab.goto(`${origin}/demo/exit`);
   await tab.waitForTimeout(1_500);
   expect(sent.length > 0, "After the exit the Portal asks no server.");
-  expect(
-    (await tab.locator('a[href="/demo/exit"]').count()) === 0,
-    "The exit leaves the demo on.",
-  );
   await context.close();
 
   // A shared link to a page of the demo opens the demo in a new tab, with no
@@ -345,7 +339,7 @@ async function demoJourney(page) {
   const linkTab = await linkContext.newPage();
   await linkTab.goto(`${origin}${home}/payments`);
   const linkOpens = await linkTab
-    .getByText("Example data")
+    .getByText("Waiting for the buyer")
     .first()
     .waitFor({ timeout: 15_000 })
     .then(

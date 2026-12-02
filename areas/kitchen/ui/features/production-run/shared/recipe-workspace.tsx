@@ -1,6 +1,5 @@
 import React from "react";
 import { PanelRight, X } from "lucide-react";
-import { ExampleDataLabel } from "@kiji-kinetics/ui/example-data";
 import { SegmentedControl } from "../../workflow-simulator/docks/shared";
 import {
   RecipeAnimationNotice,
@@ -336,7 +335,6 @@ export function FactoryToolbar<Panel extends string>(
         role="group"
         aria-label="Detail panels"
       >
-        <ExampleDataLabel />
         {props.panels.map((panel) => (
           <button
             key={panel.id}

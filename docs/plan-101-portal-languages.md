@@ -217,7 +217,8 @@ Glossary (phase 1):
   and descriptions, the document title, the top bar (Ask, the sidebar
   toggle), the workspace switcher, the appearance menu, the page search
   (a page name in either language finds the page), the loading frame, the
-  preference failure toast and the demo's "Example data" label.
+  preference failure toast and the demo's "Example data" label (the label was
+  removed on 3 December 2026).
 - Today: the page frame, the To do list, the board cards and the charts.
 - Workspace settings: members, roles, invitations and the operational areas.
 - The shop pages use the shared module (D1).

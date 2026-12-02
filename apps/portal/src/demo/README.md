@@ -24,8 +24,9 @@ organisation gets that handle. `/demo/exit` leaves it.
 
 Rules:
 
-- The data is an example. The frame shows "Example data" on each page, and no
-  file here names a real customer, a real supplier or a real mailbox.
+- The data is an example. No file here names a real customer, a real supplier
+  or a real mailbox. No label marks the demo: the owner removed it on
+  3 December 2026.
 - The figures come from the shop's state and from each other. A page must not
   hold a second copy of a figure.
 - The clock starts at 14:20 of today, so a page is never empty before the
