@@ -83,7 +83,7 @@ Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000
 - **Products:** 21 products at [shop.kiji.sh](https://shop.kiji.sh/) prices with tax: financiers ¥250–¥380, drinks ¥450–¥680, pastries ¥680–¥800, the hotcake ¥1,200, and two pies, steak and pepper at ¥1,400 and curry chicken at ¥1,300. The café opens 25 days a month.
 - **Orders:** a customer buys a drink and four financiers (25% of customers), two drinks (40%), a drink and one pie (30%), or a drink and two pies (5%). The average order is 2.8 items, for ¥1,650 without tax. At 90 customers a day we sell 126 drinks, 90 financiers and pastries, and 36 pies.
 - **Gift boxes:** a box of 6 financiers costs ¥2,160 with tax (¥2,000 without tax), in the shop and online. We sell 2 boxes a day in the first year, 4 in the second, and 6 in the third. A box costs ¥600 to make.
-- **Cost:** rent ¥250k a month from March 2027, ingredients and packaging 27% of sales, electricity, gas, and water 5%, and card fees 2.5%. The shop assistant earns ¥3.0M a year, plus 20% for social insurance and commuting. The part-time helper costs ¥1.1M a year from the opening. The baker earns ¥3.6M a year, plus 20%, from May 2028.
+- **Cost:** rent ¥250k a month from March 2027, ingredients and packaging 26% of sales, electricity, gas, and water 5%, and card fees 2.5%. The shop assistant earns ¥3.0M a year, plus 20% for social insurance and commuting. The part-time helper costs ¥1.1M a year from the opening. The baker earns ¥3.6M a year, plus 20%, from May 2028.
 - **Team:** the founder bakes, one full-time shop assistant serves, and one part-time helper covers the busy hours and the days off. One baker joins in May 2028, when the café has 75 customers a day. The founder then has more time for the software and its customers. One shop is full at 90 customers a day, and this team serves them. We add shop staff only when the customers increase.
 
 | Café | FY2027/10 | FY2028/10 | FY2029/10 |
@@ -93,10 +93,10 @@ Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000
 | Gift boxes per day | 2 | 4 | 6 |
 | Bakers besides the founder | 0 | 1 from May 2028 | 1 |
 | Sales per month, with gift boxes | ¥2.58M | ¥3.29M | ¥4.01M |
-| Café profit per month, before founder pay | ¥975k | ¥1,262k | ¥1,550k |
+| Café profit per month, before founder pay | ¥1,002k | ¥1,296k | ¥1,590k |
 
-- **Slow start:** the café has 40 customers a day in July, August, and September 2027. In these months it sells ¥1.75M a month and earns ¥434k a month.
-- **Break-even:** 27 customers a day, or ¥1.08M in sales a month, with no gift boxes and no baker.
+- **Slow start:** the café has 40 customers a day in July, August, and September 2027. In these months it sells ¥1.75M a month and earns ¥452k a month.
+- **Break-even:** 26 customers a day, or ¥1.06M in sales a month, with no gift boxes and no baker.
 
 ### Three-year plan
 
@@ -106,12 +106,12 @@ Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000
 | Café sales | 7,425 | 37,125 | 44,550 |
 | Gift box sales | 400 | 2,400 | 3,600 |
 | **Total sales** | **8,057** | **42,304** | **57,414** |
-| Cost of sales | 2,130 | 12,951 | 17,562 |
+| Cost of sales | 2,049 | 12,546 | 17,076 |
 | Selling, general and administrative expenses | 7,171 | 16,694 | 17,342 |
-| **Profit before tax** | **-1,244** | **12,659** | **22,510** |
-| Profit after tax | -1,244 | 7,595 | 13,506 |
+| **Profit before tax** | **-1,163** | **13,064** | **22,996** |
+| Profit after tax | -1,163 | 7,838 | 13,798 |
 | Equipment, fit-out, deposit, key money | 9,250 | 0 | 0 |
-| **Closing cash, from 30,000 at the start** | **19,773** | **28,168** | **42,474** |
+| **Closing cash, from 30,000 at the start** | **19,854** | **28,492** | **43,090** |
 
 - **In the expenses:** incorporation of ¥500k in December 2026, administration of ¥1.0M a year, and founder pay of ¥3.0M a year from FY2028/10, plus 15% for the company share of social insurance.
 - **Lowest cash:** ¥17.7M at the end of June 2027, after the set-up and before the café opens.
@@ -143,7 +143,7 @@ The core products from the filed startup plan (Seams Wallet, secrets/permissions
 | December 2026 – February 2027 | Company registration complete in December. Finalize Kiji Pantry core (Kitchen orchestration, Sous Chef agents, Kiji Checkout, live FIFO margins) and supplier workflows. | Sign the store lease by February. The store is also the company office. 保健所 (health centre) floor-plan consultation before the work starts. |
 | March – May 2027 | Deploy Kiji Pantry in our own test kitchen (Register, QR, voice, afternoon prep holds), with design pilots from Tokyo pâtisseries and cafés. | Rent starts in March. Equipment and fit-out. Food hygiene supervisor course. The first full-time shop assistant starts in May. |
 | June – August 2027 | The first shops pay from June. Business Manager application in July. | Fit-out complete, 菓子製造業許可, 飲食店営業許可, and the HACCP hygiene plan by June. The café opens in July. |
-| September – November 2027 | All three tiers are open. 10 paying shops by 31 October, the end of the first fiscal year. Smart-kitchen telemetry (oven camera `Artisan Eyes`, chiller probes, appliance status). | 40 customers a day from July, and 60 from October, or ¥2.5M in sales a month. Gift boxes of financiers in the shop and online. |
+| September – November 2027 | All three tiers are open. 10 paying shops by 31 October, the end of the first fiscal year. Smart-kitchen telemetry (oven camera `Artisan Eyes`, chiller probes, appliance status). | 40 customers a day from July, and 60 from October, or ¥2.58M in sales a month. Gift boxes of financiers in the shop and online. |
 
 ## Food permits (summary)
 
