@@ -1,7 +1,7 @@
 # Plan 101 — Portal languages
 
-Status: phase 1 built on branch `plan-101-portal-languages` (2 December 2026). Not
-pushed, not merged, not released. Phases 2 to 8 are open.
+Status: phase 1 is live since 2 December 2026 (dev `edeaa911a`, Worker `pantry`
+version `7fd2b6e7`). Phases 2 to 8 are open.
 
 No native speaker reviewed the Japanese text. The owner is not a native speaker,
 and nobody reviews it before a release. Each phase writes natural shop Japanese
