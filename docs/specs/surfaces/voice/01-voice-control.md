@@ -26,6 +26,11 @@ short token that lets one member's device call one Mac.
   **Turn off** closes the microphone and deletes them.
 - The microphone runs in mono, with echo cancellation and automatic gain on and noise
   suppression off. A member can choose the input device.
+- A member chooses the host of the device in the dialog's **Transcription** field:
+  **Shop Mac** (the default) or **Cloud**. The note under the field names the engine that
+  takes the command. The choice is for one browser profile and one Organisation
+  (`pantry.voice.host.<organisationId>`), and a reload keeps it. A change takes effect at
+  the next command, with no new microphone start.
 - One session for each Organisation works on every Portal page (`features/voice/host.ts`).
   A page mark shows that voice listens, needs a tap or stopped. Leaving the workspace
   closes the microphone, and the setting stays.
@@ -73,8 +78,11 @@ the oldest chunk, so a capture can lose audio with no message to the person.
 ### One command
 
 1. The Portal encodes the capture as a WAV file: 16-bit PCM, 16 kHz, mono.
-2. If the last check says that the Mac answers, the Portal posts the file to the Mac with
-   its grant. It waits 1 s plus 0.3 s for each second of audio (`voiceMacDeadlineMs`).
+2. If the device's host is **Cloud**, the Portal posts the file to the Platform. The
+   Portal then makes no Mac check and sends no request to the Mac, and the browser reads
+   the answer aloud. Else, if the last check says that the Mac answers, the Portal posts
+   the file to the Mac with its grant. It waits 1 s plus 0.3 s for each second of audio
+   (`voiceMacDeadlineMs`).
 3. If the Mac fails, is busy, has no loaded model or refuses the grant, the Portal posts
    the same file to the Platform. A late Mac answer is dropped, so one command gives one
    message. A `rate_limited` or `too_long` answer from the Mac is a refusal, with no
@@ -96,8 +104,9 @@ are. If the chat is closed, the command opens it beside the page, in the chat of
 spoken command. If the chat is not ready in 10 s, the Portal speaks a refusal and sends
 nothing.
 
-The Portal checks the Mac every 30 s while voice is on, and every 3 s while its model
-loads. The chat composer shows **Cloud** when the next command will use the fallback.
+On the shop Mac host, the Portal checks the Mac every 30 s while voice is on, and every
+3 s while its model loads. The chat composer shows **Cloud** when the next command will
+use the fallback, for each host.
 
 ### The text check
 
@@ -230,7 +239,9 @@ Sous Chef has no voice tool. A spoken command reaches it as a chat message. The 
 `device_read` (DEV-01) returns each shop Mac that is not revoked: `macId`, name,
 enrollment, connection, `modelState`, `engine`, `engineChoice` and `needsAttention`. It
 gives no network address. The agent cannot choose an engine, because a change downloads up
-to 4.1 GB onto shop hardware and changes the model that hears spoken approvals.
+to 4.1 GB onto shop hardware and changes the model that hears spoken approvals. The agent
+also cannot choose a device's host: it is a setting of the member's browser, as the
+microphone is, and the agent has no tool that reaches the browser's storage.
 
 ## Contracts
 
@@ -314,6 +325,7 @@ to the Platform. A grant has no authority at the Platform.
 | Shapes, engine catalogue, text check          | `packages/control-api/src/voice.ts`, `voice-engines.ts`, `voice-text-check.ts`             |
 | Platform routes, records, engine, Mac rows    | `workers/platform/src/voice/`                                                              |
 | Portal session, path choice, commands, dialog | `surfaces/voice/ui/features/voice/session.ts`, `transport.ts`, `command.ts`, `control.tsx` |
+| Device settings: voice on, host               | `surfaces/voice/ui/features/voice/setting.ts`                                              |
 | Listening worker and its files                | `surfaces/voice/ui/features/voice/wake-worker.ts`, `apps/portal/public/voice/`             |
 | Chat send of a spoken command                 | `acceptVoiceCommand` in `surfaces/portal/ui/features/chat/route.tsx`                       |
 | Mac service and engines                       | `services/shop-voice/shop_voice/`, `shop_voice/engines/`                                   |

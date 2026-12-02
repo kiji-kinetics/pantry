@@ -1,4 +1,5 @@
 import {
+  CLOUD_VOICE_ENGINE,
   DEFAULT_MAC_VOICE_ENGINE,
   parseVoiceMacEnrollmentStart,
   parseVoiceMacList,
@@ -212,7 +213,11 @@ export function VoiceControl(props: Props): React.ReactNode {
           {usesCloud(status) ? (
             <span
               className="voice-cloud"
-              title="The next command goes to the transcription service, because the Mac in the shop does not answer."
+              title={
+                session.hostChoice === "workers_ai"
+                  ? "You chose the cloud for this device. Each command goes to Workers AI."
+                  : "The next command goes to the cloud, because the Mac in the shop does not answer."
+              }
             >
               Cloud
             </span>
@@ -273,7 +278,7 @@ function dialogStatus(status: VoiceStatus): DialogStatus | null {
         text:
           status.path === "shop_mac"
             ? "On. Commands go to the Mac in the shop."
-            : "On. Commands go to the transcription service.",
+            : "On. Commands go to the transcription service in the cloud.",
       };
     case "needs_tap":
       return { tone: "wait", text: "On. The browser needs one tap to start." };
@@ -303,6 +308,7 @@ function VoiceDialog(
     chosenMicrophone(),
   );
   const shopMacs = useShopMacs(organisationId, open);
+  const [host, setHost] = React.useState(() => session.hostChoice);
   const on = status.kind !== "off" && voiceControlIsOn(organisationId);
   const talkKey = voiceTalkKeyName();
   const close = () => {
@@ -383,10 +389,10 @@ function VoiceDialog(
           {on ? (
             <details className="voice-terms-fold">
               <summary>How voice control handles audio</summary>
-              <VoiceTerms />
+              <VoiceTerms host={host} />
             </details>
           ) : (
-            <VoiceTerms />
+            <VoiceTerms host={host} />
           )}
           <div className="voice-microphone">
             <span id={microphoneLabelId}>Microphone</span>
@@ -427,6 +433,14 @@ function VoiceDialog(
               ]}
             />
           </div>
+          <VoiceHostChoice
+            host={host}
+            macs={shopMacs.macs}
+            choose={(next) => {
+              setHost(next);
+              session.chooseHost(next);
+            }}
+          />
           {shopMacs.macs === null ? null : (
             <ShopMacLink
               macs={shopMacs.macs}
@@ -513,8 +527,81 @@ function VoiceWeekNote(): React.ReactNode {
   );
 }
 
+const HOST_ITEMS: readonly Readonly<{
+  value: ChatTranscriptionPath;
+  label: string;
+}>[] = [
+  { value: "shop_mac", label: "Shop Mac" },
+  { value: "workers_ai", label: "Cloud" },
+];
+
+/** The Mac that a grant names: the one that answers, else the first that is not revoked. */
+function answeringMac(macs: readonly VoiceMacView[]): VoiceMacView | null {
+  const active = macs.filter((mac) => mac.state === "enrolled");
+  return (
+    active.find((mac) => macStatus(mac).tone === "ready") ?? active[0] ?? null
+  );
+}
+
+/**
+ * Where this device sends a command (VOX-01). The shop Mac runs the engine that a
+ * manager chose for it, and the cloud runs Whisper on Workers AI. The choice is
+ * for this device only, as the microphone is.
+ */
+function VoiceHostChoice(
+  props: Readonly<{
+    host: ChatTranscriptionPath;
+    macs: readonly VoiceMacView[] | null;
+    choose: (host: ChatTranscriptionPath) => void;
+  }>,
+): React.ReactNode {
+  const { host, macs, choose } = props;
+  const mac = macs === null ? null : answeringMac(macs);
+  const cloudEngine = VOICE_ENGINES[CLOUD_VOICE_ENGINE].label;
+  let note: string;
+  if (host === "workers_ai")
+    note = `${cloudEngine} on Workers AI transcribes each command. This device sends nothing to the shop Mac.`;
+  else if (mac !== null)
+    note = `The shop Mac transcribes with ${VOICE_ENGINES[mac.engine ?? DEFAULT_MAC_VOICE_ENGINE].label}. If it does not answer, ${cloudEngine} on Workers AI transcribes the command.`;
+  else if (macs !== null && macs.every((one) => one.state === "revoked"))
+    note = `No shop Mac is added, so ${cloudEngine} on Workers AI transcribes each command.`;
+  else
+    note = `The shop Mac transcribes. If it does not answer, ${cloudEngine} on Workers AI transcribes the command.`;
+  return (
+    <div className="voice-host">
+      <span aria-hidden="true">Transcription</span>
+      <Select.Root
+        items={HOST_ITEMS}
+        value={host}
+        onValueChange={(next) => {
+          if (next !== null && next !== host) choose(next);
+        }}
+      >
+        <Select.Trigger
+          className="voice-host-trigger"
+          aria-label="Transcription"
+        >
+          <Select.Value />
+        </Select.Trigger>
+        <Select.Popup>
+          {HOST_ITEMS.map((item) => (
+            <Select.Item key={item.value} value={item.value}>
+              {item.label}
+            </Select.Item>
+          ))}
+        </Select.Popup>
+      </Select.Root>
+      <p className="voice-note" data-voice-host-note="">
+        {note}
+      </p>
+    </div>
+  );
+}
+
 /** The disclosures that a person reads before voice control turns on. */
-function VoiceTerms(): React.ReactNode {
+function VoiceTerms(
+  props: Readonly<{ host: ChatTranscriptionPath }>,
+): React.ReactNode {
   return (
     <ul className="voice-terms">
       <li>
@@ -526,12 +613,20 @@ function VoiceTerms(): React.ReactNode {
       </li>
       <li>
         <AudioLines aria-hidden="true" size={16} />
-        <span>
-          A command's audio goes to the Mac in the shop. If the Mac does not
-          answer, the audio goes to the transcription service, and it can be
-          processed outside the country. The text of a spoken answer also goes
-          to the Mac, which reads it aloud and keeps nothing.
-        </span>
+        {props.host === "workers_ai" ? (
+          <span>
+            A command's audio goes to the transcription service in the cloud,
+            and it can be processed outside the country. The browser reads the
+            answer aloud.
+          </span>
+        ) : (
+          <span>
+            A command's audio goes to the Mac in the shop. If the Mac does not
+            answer, the audio goes to the transcription service in the cloud,
+            and it can be processed outside the country. The text of a spoken
+            answer also goes to the Mac, which reads it aloud and keeps nothing.
+          </span>
+        )}
       </li>
       <li>
         <Trash2 aria-hidden="true" size={16} />

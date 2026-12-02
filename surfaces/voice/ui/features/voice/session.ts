@@ -33,7 +33,9 @@ import { deleteVoiceModels } from "./model-cache";
 import {
   readStored,
   rememberVoiceControl,
+  rememberVoiceHost,
   voiceControlIsOn,
+  voiceHostChoice,
   writeStored,
 } from "./setting";
 import { StartAttempt } from "./start-attempt";
@@ -366,6 +368,17 @@ export class VoiceSession {
     await this.start();
   }
 
+  /** The host that this device chose: the shop Mac, or the cloud only. */
+  get hostChoice(): ChatTranscriptionPath {
+    return voiceHostChoice(this.organisationId);
+  }
+
+  /** A person's choice of host, which this device remembers. A running session keeps its microphone. */
+  chooseHost(host: ChatTranscriptionPath): void {
+    rememberVoiceHost(this.organisationId, host);
+    this.transport?.useHost(host);
+  }
+
   /** Off closes the microphone and deletes the voice files. */
   async turnOff(): Promise<void> {
     rememberVoiceControl(this.organisationId, false);
@@ -442,6 +455,7 @@ export class VoiceSession {
     const transport = new VoiceTransport(
       this.organisationId,
       deviceId(),
+      voiceHostChoice(this.organisationId),
       () => {
         this.refreshPath();
       },
