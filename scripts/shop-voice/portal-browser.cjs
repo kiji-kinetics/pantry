@@ -555,17 +555,22 @@ async function holdToTalk(browser, input, chatUrl) {
     // A sound close to the wake phrase, as often as needed for one near wake.
     await ready();
     const beforeNear = await readCounts();
-    // The model's score moves with the audio's position in a chunk, so the same phrase can
-    // be a wake or a near wake. This phrase scored 0.91 to 1.00 on the real wake models.
+    // The model's score moves with the audio's position in a chunk, so one phrase can be a
+    // wake at one position and a near wake at another. The near phrase of each wake model is in
+    // wake-phrase.json. On "Hey Sous Chef", "hey, you, chef" gave 1 near wake and 6 wakes in 8
+    // tries in this browser, so the wait allows about 40 tries.
     await waitFor(
       "a near wake",
       async () => {
-        await page.evaluate(window_play, speech("Samantha", "hey, sailor"));
+        await page.evaluate(
+          window_play,
+          speech(wakePhrase.voice, wakePhrase.near),
+        );
         await sleep(2600);
         await ready();
         return (await readCounts()).nearWakes > beforeNear.nearWakes;
       },
-      120_000,
+      240_000,
       0,
     );
     const afterNear = await readCounts();
@@ -1121,8 +1126,8 @@ async function closedChat(browser, input, chatUrl) {
     await closeChat();
     // The person moves to another page with the chat closed. A command then
     // opens the chat beside that page and carries it (Plan 87).
-    await page.getByRole("link", { name: "Knowledge", exact: true }).click();
-    await page.waitForURL(/\/knowledge/u, { timeout: 20_000 });
+    await page.getByRole("link", { name: "Devices", exact: true }).click();
+    await page.waitForURL(/\/devices/u, { timeout: 20_000 });
     await mark.waitFor({ timeout: 20_000 });
     const pagePath = new URL(page.url()).pathname;
     require_(!pagePath.endsWith("/chat"), `still on the chat: ${pagePath}`);

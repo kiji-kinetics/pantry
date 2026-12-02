@@ -117,7 +117,7 @@ uv run --no-project --python 3.13 --with torch --with numpy python export.py wei
 
 A round takes about 40 minutes on the M4 Pro. A switch of phrase is one release: set
 `WAKE_PHRASE` and `WAKE_MODEL` in `surfaces/voice/ui/features/voice/wake-phrase.ts`, copy the model
-to `apps/portal/public/voice/`, set `scripts/shop-voice/wake-phrase.json` (the journeys read it),
+to `apps/portal/public/voice/`, set `scripts/shop-voice/wake-phrase.json` (the journeys read it; its `near` is a phrase that the new model scores from 0.9 to under 0.995 for the journey's near wake),
 put the name first in `ASSISTANT_NAMES` in `surfaces/voice/server/vocabulary.ts`, and run
 the closed-chat Chrome journey. The wake worker drops the old model from each device's cache.
 Keep the old model file until one production wake works on the new one, then delete it.
