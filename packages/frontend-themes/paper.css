@@ -35,7 +35,8 @@
   --pantry-ink-hover: var(--pantry-gray-800);
 
   --pantry-primary: var(--pantry-gray-800);
-  --pantry-primary-hover: var(--pantry-gray-700);
+  /* A hover keeps the button black; it only lifts the black a little. */
+  --pantry-primary-hover: var(--pantry-gray-750);
   --pantry-on-primary: var(--pantry-gray-50);
   --pantry-primary-border: var(--pantry-gray-800);
   /* The dithered dot cloud of intercom.com, drawn by
