@@ -25,6 +25,7 @@ import {
   type PersistentCell,
   type PersistentPanCell,
   type PersistentEspressoCell,
+  type PersistentGantryCell,
   type PersistentPourOverCell,
   type PersistentRackCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
@@ -51,6 +52,7 @@ export type OvenRunSource = StrictUnion<
       cell:
         | PersistentPanCell
         | PersistentEspressoCell
+        | PersistentGantryCell
         | PersistentPourOverCell
         | PersistentRackCell;
     }>

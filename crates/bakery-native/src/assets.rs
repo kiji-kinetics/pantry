@@ -165,6 +165,39 @@ impl Assets {
         })
     }
 
+    /// The ceiling gantry workcell's compiled model, its setup and its identity.
+    pub fn gantry(&self) -> Result<(PathBuf, PathBuf, String)> {
+        let dir = self.root.join("assets/bakery-mujoco/gantry-workcell");
+        let manifest = dir.join("manifest.json");
+        let model = dir.join("native.xml");
+        let setup = dir.join("setup.json");
+        require(&manifest)?;
+        require(&setup)?;
+        require(&model)?;
+        let bytes = fs::read(&manifest)?;
+        ensure!(
+            digest(&bytes) == env!("BAKERY_GANTRY_ASSETS_HASH"),
+            "Ceiling gantry asset build differs from this runner"
+        );
+        let files: BTreeMap<String, String> = read_json(&manifest)?;
+        for (path, expected) in &files {
+            if path.ends_with(".glb") {
+                continue;
+            }
+            let full = self.root.join(path);
+            require(&full)?;
+            #[cfg(not(target_os = "emscripten"))]
+            ensure!(
+                digest(&fs::read(&full)?) == *expected,
+                "Ceiling gantry asset changed: {path}"
+            );
+            #[cfg(target_os = "emscripten")]
+            let _ = expected;
+        }
+        let hash = digest(format!("gantry-v1:{}", digest(&bytes)).as_bytes());
+        Ok((model, setup, hash))
+    }
+
     /// The pour-over station's compiled model, its setup and its identity.
     /// The station exists for the FR10 only.
     pub fn pour_over(&self) -> (PathBuf, PathBuf, String) {

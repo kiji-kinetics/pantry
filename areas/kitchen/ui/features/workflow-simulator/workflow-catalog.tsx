@@ -30,6 +30,7 @@ import "./workflow-catalog.css";
 export type CatalogSection =
   | "active-production"
   | "rehearsal-production"
+  | "ceiling-gantry"
   | "spanner-oven-cobot"
   | "cafe-shift"
   | "siphon"
@@ -166,6 +167,13 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
     icon: Bot,
     name: "Robot tray rehearsal",
     does: "A robot moves a tray from rack to rack",
+  },
+  "ceiling-gantry": {
+    kind: "robot",
+    icon: Bot,
+    name: "Ceiling gantry bake",
+    does: "Overhead rail cobot loads oven and cooling rack",
+    kit: "FR10 · Option A1 / A2",
   },
   "spanner-oven-cobot": {
     kind: "robot",

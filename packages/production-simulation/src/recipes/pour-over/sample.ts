@@ -1,8 +1,11 @@
-import { hasExactKeys, isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
 import {
-  readCellRecordingDocument,
-  type PhysicsView,
-} from "../../index.ts";
+  hasExactKeys,
+  isRecord,
+  parseJsonOrNull,
+  sha256Hex,
+} from "@kiji-kinetics/std";
+import { parseStationOutcome } from "../station-sample.ts";
+import { readCellRecordingDocument, type PhysicsView } from "../../index.ts";
 import type { PersistentPourOverCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 
 /** A pose in MuJoCo order: position, then a WXYZ quaternion. */
@@ -134,16 +137,14 @@ function deviation(raw: unknown): PourOverDeviation {
   }
 }
 function outcome(raw: unknown): PourOverOutcome | null {
-  if (!isRecord(raw) || !isRecord(raw.outcome)) return null;
-  const value = raw.outcome;
-  if (value.kind === "failed" && typeof value.reason === "string")
-    return { kind: "failed", reason: value.reason };
-  if (value.kind === "completed" && isRecord(value.measurements))
-    return {
-      kind: "completed",
-      beverageMg: finite(value.measurements.beverageMg),
-    };
-  return invalid();
+  return parseStationOutcome(
+    raw,
+    (measurements) => ({
+      kind: "completed" as const,
+      beverageMg: finite(measurements.beverageMg),
+    }),
+    invalid,
+  );
 }
 
 const WATER = [

@@ -10,6 +10,10 @@ import {
   compilePourOver,
   parsePourOverRecipe,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/pour-over";
+import {
+  compileGantryBake,
+  parseGantryBakeRecipe,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/gantry-bake";
 import { parseNativeCell } from "@kiji-kinetics/production-simulation/native/cell-adapter";
 import {
   MAX_DOCUMENT_BYTES,
@@ -66,6 +70,8 @@ export async function readOvenRunFile(
     return prepareNativeRecipe({ kind: "espresso", input: raw.recipe });
   if (isRecord(raw) && raw.kind === "pour-over-recipe")
     return preparePourOverRecipe(raw.recipe);
+  if (isRecord(raw) && raw.kind === "gantry-bake-recipe")
+    return prepareGantryBakeRecipe(raw.recipe);
   if (isRecord(raw) && raw.kind === "financier-native-recipe")
     return prepareNativeRecipe({ kind: "financier", input: raw.recipe });
   if (isRecord(raw) && raw.kind === "financier-recipe")
@@ -247,6 +253,64 @@ export async function preparePourOverRecipe(
   }
 }
 
+/** One ceiling gantry bake cycle on a prepared FR10 overhead-rail cell. */
+export async function prepareGantryBakeRecipe(
+  input: unknown,
+): Promise<Result<Variant<OvenRunSource, "native-recipe">, string>> {
+  let recipe;
+  try {
+    recipe = parseGantryBakeRecipe(input);
+  } catch (error) {
+    return err(
+      error instanceof Error ? error.message : "Invalid ceiling gantry recipe.",
+    );
+  }
+  const opened = await openExecutionWorker();
+  if (!opened.ok)
+    return err(`Cannot prepare this recipe: ${opened.error.code}.`);
+  const worker = opened.value;
+  try {
+    const reply = await worker.request({
+      kind: "define",
+      cell: "gantry-cell",
+      fixture: "gantry",
+      station: {
+        mount: recipe.mount,
+        mode: recipe.mode,
+        fault: recipe.fault,
+      },
+    });
+    const cell =
+      isRecord(reply) && reply.kind === "defined"
+        ? parsePersistentCell(reply.definition)
+        : null;
+    if (cell === null || cell.fixture !== "persistent-gantry-bake/1")
+      return err("The ceiling gantry station is invalid.");
+    const native = parseNativeCell(cell);
+    if (!native.ok) return err(native.error);
+    const mountTag = recipe.mount === "option-a1" ? "Option A1" : "Option A2";
+    const modeTag =
+      recipe.mode === "full-bake-cycle"
+        ? "Full bake"
+        : recipe.mode === "load-oven"
+          ? "Load oven"
+          : "Unload to rack";
+    const faultTag = recipe.fault === "none" ? "" : ` · ${recipe.fault}`;
+    return ok({
+      kind: "native-recipe",
+      name: `Ceiling gantry · ${mountTag} · ${modeTag}${faultTag}`,
+      scenario: await compileGantryBake(recipe, native.value),
+      cell,
+    });
+  } catch (error) {
+    return err(
+      error instanceof Error ? error.message : "Invalid ceiling gantry recipe.",
+    );
+  } finally {
+    worker.terminate();
+  }
+}
+
 type NativeRecipeInput =
   | Readonly<{ kind: "financier"; input: unknown }>
   | Readonly<{ kind: "black-sesame"; input: unknown }>
@@ -254,10 +318,7 @@ type NativeRecipeInput =
   | Readonly<{ kind: "cafe-shift"; input: unknown }>
   | Readonly<{
       kind:
-        | "ginger-black-tea"
-        | "ginger-milk-tea"
-        | "mixed-tea"
-        | "bakery-shift";
+        "ginger-black-tea" | "ginger-milk-tea" | "mixed-tea" | "bakery-shift";
       input: unknown;
     }>;
 async function compileNativeRecipe(
@@ -274,8 +335,7 @@ async function compileNativeRecipe(
   switch (recipe.kind) {
     case "bakery-shift":
       name =
-        isRecord(recipe.input) &&
-        recipe.input.kind === "six-hour-shift"
+        isRecord(recipe.input) && recipe.input.kind === "six-hour-shift"
           ? "6-hour shift: multi-wave financiers, pies, tea waves, coffee and relief breaks"
           : isRecord(recipe.input) && "sesameBatches" in recipe.input
             ? "Morning shift: financiers, sesame milk, tea, espresso and pour-over"

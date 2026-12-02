@@ -8,6 +8,7 @@ import { FinancierPackRecipeAuthor } from "../production-run/financier-pack/fina
 import { CafeShiftRecipeAuthor } from "../production-run/cafe-shift/cafe-shift-recipe-author";
 import { BakeryShiftAuthor } from "../production-run/bakery-shift-author";
 import { ColdCellRouteAuthor } from "../production-run/cold-cell-route-author";
+import { GantryRecipeAuthor } from "../production-run/gantry/gantry-recipe-author";
 import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
 import { BlackSesameRecipeAuthor } from "../production-run/black-sesame-recipe-author";
 import { BlackSesameCobotRecipeAuthor } from "../production-run/black-sesame/black-sesame-cobot-recipe-author";
@@ -167,6 +168,8 @@ export const productionSurfaceViews = {
       case "active-production":
       case "rehearsal-production":
         return null;
+      case "ceiling-gantry":
+        return <GantryRecipeAuthor prepared={this.showOven.bind(this)} />;
       case "spanner-oven-cobot":
         return (
           <SpannerOvenCobotAuthor
@@ -312,6 +315,10 @@ export const productionSurfaceViews = {
                   },
                 ]
               : []),
+            {
+              id: "ceiling-gantry",
+              open: this.openCatalogSection.bind(this, "ceiling-gantry"),
+            },
             {
               id: "spanner-oven-cobot",
               open: this.openCatalogSection.bind(this, "spanner-oven-cobot"),

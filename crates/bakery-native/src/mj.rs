@@ -30,6 +30,7 @@ pub enum Object {
     Actuator,
     Equality,
     Flex,
+    Sensor,
 }
 
 impl Object {
@@ -42,6 +43,7 @@ impl Object {
             Self::Actuator => ffi::mjtObj_mjOBJ_ACTUATOR,
             Self::Equality => ffi::mjtObj_mjOBJ_EQUALITY,
             Self::Flex => ffi::mjtObj_mjOBJ_FLEX,
+            Self::Sensor => ffi::mjtObj_mjOBJ_SENSOR,
         }
     }
 }
@@ -140,6 +142,7 @@ model_arrays! {
     qpos0: f64 = |m| size(m.nq);
     body_jntnum: i32 = |m| size(m.nbody);
     body_jntadr: i32 = |m| size(m.nbody);
+    body_mocapid: i32 = |m| size(m.nbody);
     body_mass, body_mass_mut: f64 = |m| size(m.nbody);
     body_subtreemass: f64 = |m| size(m.nbody);
     body_inertia, body_inertia_mut: f64 = |m| size(m.nbody) * 3;
@@ -169,6 +172,7 @@ model_arrays! {
     flex_elemdataadr: i32 = |m| size(m.nflex);
     flex_vertbodyid: i32 = |m| size(m.nflexvert);
     flex_elem: i32 = |m| size(m.nflexelemdata);
+    sensor_adr: i32 = |m| size(m.nsensor);
 }
 
 impl Model {
@@ -219,6 +223,7 @@ impl Model {
             neq: size(m.neq),
             nmocap: size(m.nmocap),
             nflexvert: size(m.nflexvert),
+            nsensordata: size(m.nsensordata),
         })
     }
 
@@ -438,6 +443,7 @@ pub struct Data {
     neq: usize,
     nmocap: usize,
     nflexvert: usize,
+    nsensordata: usize,
 }
 
 impl Drop for Data {
@@ -471,7 +477,7 @@ data_arrays! {
     qvel, qvel_mut: f64 = |d| d.nv;
     act: f64 = |d| d.na;
     ctrl, ctrl_mut: f64 = |d| d.nu;
-    mocap_pos: f64 = |d| d.nmocap * 3;
+    mocap_pos, mocap_pos_mut: f64 = |d| d.nmocap * 3;
     mocap_quat: f64 = |d| d.nmocap * 4;
     eq_active, eq_active_mut: bool = |d| d.neq;
     xpos: f64 = |d| d.nbody * 3;
@@ -487,6 +493,7 @@ data_arrays! {
     qfrc_bias: f64 = |d| d.nv;
     actuator_force: f64 = |d| d.nu;
     flexvert_xpos: f64 = |d| d.nflexvert * 3;
+    sensordata: f64 = |d| d.nsensordata;
 }
 
 impl Data {

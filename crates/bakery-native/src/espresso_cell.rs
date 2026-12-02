@@ -153,54 +153,13 @@ struct Saved {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     grinder: Option<Checkpoint>,
 }
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub enum Opening {
-    Create {
-        definition: Definition,
-    },
-    Restore {
-        content: String,
-        digest: String,
-        sequence: usize,
-    },
-}
+pub type Opening = station_reply::Opening<Definition>;
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Task {
     EspressoCycle,
 }
-#[derive(Deserialize)]
-#[serde(
-    tag = "op",
-    rename_all = "kebab-case",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-pub enum Command {
-    Open {
-        cell: String,
-        opening: Opening,
-    },
-    Start {
-        cell: String,
-        attempt_id: String,
-        task: Task,
-    },
-    Advance {
-        cell: String,
-        steps: usize,
-    },
-    Export {
-        cell: String,
-    },
-    Observe {
-        cell: String,
-    },
-    Dispose {
-        cell: String,
-    },
-}
+pub type Command = station_reply::Command<Definition, Task>;
 /// One solver step of the espresso world: the appliance and its grinder.
 #[derive(Serialize)]
 pub struct Sample {

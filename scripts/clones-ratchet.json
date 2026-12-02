@@ -1,5 +1,5 @@
 {
-  "total": {"copies":708,"lines":12249},
+  "total": {"copies":705,"lines":12177},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -196,7 +196,7 @@
     "areas/organisation/ui/features/access/capability-policy.tsx = areas/organisation/ui/features/access/grant-dialog.tsx": {"copies":1,"lines":9},
     "areas/organisation/ui/features/access/case-screen-observations.tsx = areas/organisation/ui/features/access/related-cases.tsx": {"copies":1,"lines":16},
     "areas/organisation/ui/pages/agent-detail.tsx = areas/organisation/ui/pages/agent-detail.tsx": {"copies":1,"lines":25},
-    "crates/bakery-native/src/espresso_cell.rs = crates/bakery-native/src/pour_over_cell.rs": {"copies":5,"lines":107},
+    "crates/bakery-native/src/espresso_cell.rs = crates/bakery-native/src/pour_over_cell.rs": {"copies":3,"lines":55},
     "crates/bakery-native/src/pour_over_cell.rs = crates/bakery-native/src/pour_over_cell.rs": {"copies":1,"lines":12},
     "crates/bakery-native/src/transfer.rs = crates/bakery-native/src/transfer.rs": {"copies":1,"lines":19},
     "crates/custom-connector-fetch/src/lib.rs = crates/message-link-fetch/src/lib.rs": {"copies":3,"lines":135},
@@ -304,7 +304,7 @@
     "packages/production-simulation/src/recipes/bakery/black-sesame.ts = packages/production-simulation/src/recipes/bakery/financier-production.ts": {"copies":1,"lines":24},
     "packages/production-simulation/src/recipes/bakery/black-sesame.ts = packages/production-simulation/src/recipes/bakery/pie.ts": {"copies":2,"lines":43},
     "packages/production-simulation/src/recipes/bakery/black-sesame.ts = packages/production-simulation/src/recipes/bakery/tea-process.ts": {"copies":1,"lines":18},
-    "packages/production-simulation/src/recipes/bakery/espresso.ts = packages/production-simulation/src/recipes/bakery/pour-over.ts": {"copies":2,"lines":46},
+    "packages/production-simulation/src/recipes/bakery/espresso.ts = packages/production-simulation/src/recipes/bakery/pour-over.ts": {"copies":1,"lines":26},
     "packages/production-simulation/src/recipes/bakery/financier-preparation.ts = packages/production-simulation/src/recipes/bakery/ginger-decoction.ts": {"copies":1,"lines":20},
     "packages/production-simulation/src/recipes/bakery/ginger-black-tea.ts = packages/production-simulation/src/recipes/bakery/ginger-milk-tea.ts": {"copies":6,"lines":101},
     "packages/production-simulation/src/recipes/bakery/latte.ts = packages/production-simulation/src/recipes/bakery/siphon.ts": {"copies":2,"lines":48},

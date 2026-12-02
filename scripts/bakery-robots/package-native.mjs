@@ -59,10 +59,14 @@ cpSync(
   join(destination, "THIRD_PARTY_NOTICES"),
 );
 const manifest = "assets/bakery-mujoco/fr10-workcell/native/assets.json";
-const files = Object.keys(
-  JSON.parse(readFileSync(join(root, manifest), "utf8")),
-);
-for (const file of [manifest, ...files]) {
+const gantryManifest = "assets/bakery-mujoco/gantry-workcell/manifest.json";
+const files = [
+  ...Object.keys(JSON.parse(readFileSync(join(root, manifest), "utf8"))),
+  ...Object.keys(
+    JSON.parse(readFileSync(join(root, gantryManifest), "utf8")),
+  ).filter((file) => !file.endsWith(".glb")),
+];
+for (const file of new Set([manifest, gantryManifest, ...files])) {
   mkdirSync(dirname(join(destination, file)), { recursive: true });
   cpSync(join(root, file), join(destination, file));
 }

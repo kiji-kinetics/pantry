@@ -10,8 +10,20 @@ import { initialEspressoSample } from "./linea/espresso-scene";
 import type { ApplianceSample } from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import type {
   PersistentEspressoCell,
+  PersistentGantryCell,
   PersistentPourOverCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
+import { GantryPhysicsView } from "./gantry/gantry-physics-view";
+import {
+  readGantryObservation,
+  readGantrySamples,
+  type GantrySample,
+} from "@kiji-kinetics/production-simulation/recipes/gantry/sample";
+import {
+  initialGantrySample,
+  setupFromGantryCell,
+  type GantrySetup,
+} from "./gantry/gantry-scene";
 import { PourOverPhysicsView } from "./pour-over/pour-over-physics-view";
 import {
   readPourOverObservation,
@@ -187,6 +199,13 @@ type LivePhysics = StrictUnion<
       sample: PourOverSample | null;
       samples?: readonly PourOverSample[];
     }>
+  | Readonly<{
+      kind: "gantry";
+      cell: PersistentGantryCell;
+      setup: GantrySetup;
+      sample: GantrySample | null;
+      samples?: readonly GantrySample[];
+    }>
   | Readonly<{ kind: "empty" }>
   | Readonly<{ kind: "unavailable"; message: string }>
   | Readonly<{
@@ -314,6 +333,14 @@ async function pauseExecution(worker: ExecutionWorker): Promise<unknown> {
 function initialLivePhysics(source: OvenRunSource): LivePhysics {
   const cells = sourceCells(source);
   const first = cells[0];
+  if (cells.length === 1 && first?.fixture === "persistent-gantry-bake/1") {
+    return {
+      kind: "gantry",
+      cell: first,
+      setup: setupFromGantryCell(first),
+      sample: initialGantrySample(first),
+    };
+  }
   if (cells.length === 1 && first?.fixture === "persistent-pour-over/1") {
     return {
       kind: "pour-over",
@@ -787,6 +814,25 @@ export class OvenWorkspace extends React.Component<Props, State> {
         return;
       }
       const station = cells[0];
+      if (
+        cells.length === 1 &&
+        station?.fixture === "persistent-gantry-bake/1"
+      ) {
+        const sample = readGantryObservation(
+          await worker.request({
+            kind: "gantry-observation",
+            cell: station.cellId,
+          }),
+          station,
+        );
+        this.setLivePhysics({
+          kind: "gantry",
+          cell: station,
+          setup: setupFromGantryCell(station),
+          sample,
+        });
+        return;
+      }
       if (cells.length === 1 && station?.fixture === "persistent-pour-over/1") {
         const setup = readPourOverScene(
           station,
@@ -843,7 +889,8 @@ export class OvenWorkspace extends React.Component<Props, State> {
     if (
       live.kind !== "observing" &&
       live.kind !== "espresso" &&
-      live.kind !== "pour-over"
+      live.kind !== "pour-over" &&
+      live.kind !== "gantry"
     )
       return;
     try {
@@ -852,25 +899,43 @@ export class OvenWorkspace extends React.Component<Props, State> {
           "This retained build does not provide live observations. Paused inspection remains available.",
         );
       const observations = readCellPhysicsViews(reply.physics, view.time);
-      if (live.kind === "pour-over") {
-        const collected: PourOverSample[] = [];
+      const collectStepped = async <T extends { step: number }>(
+        cellId: string,
+        read: (
+          observation: Exclude<
+            (typeof observations)[number],
+            { kind: "unavailable" }
+          >,
+        ) => Promise<readonly T[]>,
+      ): Promise<T[]> => {
+        const collected: T[] = [];
         for (const observation of observations) {
           if (
             observation.kind !== "unavailable" &&
-            observation.cell === live.cell.cellId
+            observation.cell === cellId
           ) {
-            const batch = await readPourOverSamples(observation, live.cell);
-            for (const item of batch)
+            for (const item of await read(observation))
               if (collected.at(-1)?.step !== item.step) collected.push(item);
           }
         }
+        return collected;
+      };
+      if (live.kind === "gantry") {
+        const collected = await collectStepped(live.cell.cellId, (obs) =>
+          readGantrySamples(obs, live.cell),
+        );
         const latest = collected.at(-1);
         if (latest !== undefined)
-          this.setLivePhysics({
-            ...live,
-            sample: latest,
-            samples: collected,
-          });
+          this.setLivePhysics({ ...live, sample: latest, samples: collected });
+        return;
+      }
+      if (live.kind === "pour-over") {
+        const collected = await collectStepped(live.cell.cellId, (obs) =>
+          readPourOverSamples(obs, live.cell),
+        );
+        const latest = collected.at(-1);
+        if (latest !== undefined)
+          this.setLivePhysics({ ...live, sample: latest, samples: collected });
         return;
       }
       if (live.kind === "espresso") {
@@ -1456,6 +1521,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
       }
       const startedAt = performance.now();
       const pourOver = this.livePhysics.kind === "pour-over";
+      const gantry = this.livePhysics.kind === "gantry";
       const espresso = this.livePhysics.kind === "espresso";
       const phase =
         this.livePhysics.kind === "pour-over"
@@ -1466,7 +1532,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
         kind: "drive",
         // Bound the wait for the next control or visible update. Each native
         // operation can now advance 32 steps while other cells hold still.
-        turns: pourOver ? (resting ? 6 : 2) : espresso ? 4 : 32,
+        turns: gantry ? 3 : pourOver ? (resting ? 6 : 2) : espresso ? 4 : 32,
         until: this.session.view.horizon,
       });
       if (
@@ -1808,7 +1874,8 @@ export class OvenWorkspace extends React.Component<Props, State> {
         );
       let physics: LivePhysics =
         this.livePhysics.kind === "espresso" ||
-        this.livePhysics.kind === "pour-over"
+        this.livePhysics.kind === "pour-over" ||
+        this.livePhysics.kind === "gantry"
           ? {
               kind: "unavailable",
               message:
@@ -2151,6 +2218,12 @@ export class OvenWorkspace extends React.Component<Props, State> {
               selected={this.state.selectedTask}
               selectedCell={this.state.selectedCell}
               select={this.selectFactoryCell.bind(this)}
+            />
+          ) : physics.kind === "gantry" ? (
+            <GantryPhysicsView
+              setup={physics.setup}
+              sample={physics.sample}
+              samples={physics.samples}
             />
           ) : physics.kind === "pour-over" ? (
             <PourOverPhysicsView
@@ -2825,6 +2898,8 @@ function sourceDescription(source: OvenRunSource): string {
   switch (cell.fixture) {
     case "persistent-espresso/1":
       return "Preheated espresso station. Orders reserve one machine, one cup and one dedicated barista. Bakery tasks use their declared process assumptions and quality checks. Yield and guided handling remain uncalibrated.";
+    case "persistent-gantry-bake/1":
+      return `Ceiling gantry workcell (${cell.station.mount === "option-a1" ? "Option A1 direct ceiling rail" : "Option A2 rear-wall C-frame"}) with inverted FAIRINO FR10, Maruzen MBCO-4ME oven, and Cooling Speed Rack Slot #7. Runs live 500 Hz MuJoCo 4.0.0 physics with settled receipts.`;
     case "persistent-pour-over/1":
       return `Prepared pour-over station with ${cell.station.kettleWaterG} g of 93 °C kettle water and a 27 g bed. The brew reserves the FR10, the station and the kettle. The controller measures the beverage, the spent bed, the kettle water and any losses.`;
     case "persistent-pan-staging/1":
@@ -2889,6 +2964,7 @@ function panelTitle(panel: Panel): string {
 function hasRobotFixture(cell: PersistentCell): boolean {
   return (
     cell.fixture !== "persistent-espresso/1" &&
-    cell.fixture !== "persistent-pour-over/1"
+    cell.fixture !== "persistent-pour-over/1" &&
+    cell.fixture !== "persistent-gantry-bake/1"
   );
 }

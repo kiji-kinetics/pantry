@@ -22,6 +22,8 @@ const validatedPersistentScene: unique symbol = Symbol(
 );
 export const LINEA_GLB_SHA256 =
   "142fac26dd1feca6c21395415d0453e9f2c88e7a2c0a05ec35073365b11456f3";
+export const GANTRY_GLB_SHA256 =
+  "05b67a968314dc1f7bff6ddb1c08520c8a1baffa32f10e1cb10ee674f3c27925";
 export const MAX_RECORDING_BYTES = 16 * 1024 * 1024;
 export const MAX_REQUEST_BYTES = 4096;
 const MARUZEN_GLB_SHA256 =
@@ -344,13 +346,50 @@ export type PersistentPourOverCell = Omit<PersistentCellBase, "clampForceN"> &
     clampForceN?: never;
     appliance?: never;
   }>;
+export type GantryStation = Readonly<{
+  mount: "option-a1" | "option-a2";
+  mode: "full-bake-cycle" | "load-oven" | "unload-to-rack";
+  fault: "none" | "closed-door" | "blocked-rack" | "lost-grip";
+}>;
+export type PersistentGantryCell = Omit<PersistentCellBase, "clampForceN"> &
+  Readonly<{
+    fixture: "persistent-gantry-bake/1";
+    robot: "fairino-fr10";
+    station: GantryStation;
+    visualGlbSha256: string;
+    ingredients?: never;
+    clampForceN?: never;
+    appliance?: never;
+  }>;
 export type PersistentCell =
   | PersistentOvenCell
   | PersistentSpannerOvenCell
   | PersistentPanCell
   | PersistentRackCell
   | PersistentEspressoCell
-  | PersistentPourOverCell;
+  | PersistentPourOverCell
+  | PersistentGantryCell;
+
+function parseGantryStation(value: unknown): GantryStation {
+  const raw = object(value);
+  keys(raw, ["mount", "mode", "fault"]);
+  if (
+    (raw.mount !== "option-a1" && raw.mount !== "option-a2") ||
+    (raw.mode !== "full-bake-cycle" &&
+      raw.mode !== "load-oven" &&
+      raw.mode !== "unload-to-rack") ||
+    (raw.fault !== "none" &&
+      raw.fault !== "closed-door" &&
+      raw.fault !== "blocked-rack" &&
+      raw.fault !== "lost-grip")
+  )
+    throw new Error("Unsupported ceiling gantry station.");
+  return Object.freeze({
+    mount: raw.mount,
+    mode: raw.mode,
+    fault: raw.fault,
+  });
+}
 
 function parsePourOverStation(value: unknown): PourOverStation {
   const raw = object(value);
@@ -391,6 +430,46 @@ function parsePourOverStation(value: unknown): PourOverStation {
 export function parsePersistentCell(value: unknown): PersistentCell | null {
   try {
     const raw = object(value);
+    if (raw.fixture === "persistent-gantry-bake/1") {
+      keys(raw, [
+        "schemaVersion",
+        "fixture",
+        "robot",
+        "cellId",
+        "runId",
+        "station",
+        "timestep",
+        "modelHash",
+        "visualGlbSha256",
+        "execution",
+      ]);
+      const execution = parseExecutionIdentity(raw.execution, 7);
+      if (
+        raw.schemaVersion !== 1 ||
+        raw.robot !== "fairino-fr10" ||
+        raw.timestep !== 0.002 ||
+        execution.backend === "unknown"
+      )
+        return null;
+      return Object.freeze<PersistentGantryCell>({
+        [validatedCell]: true,
+        schemaVersion: 1,
+        fixture: "persistent-gantry-bake/1",
+        robot: "fairino-fr10",
+        cellId: requestId(raw.cellId),
+        runId: requestId(raw.runId),
+        station: parseGantryStation(raw.station),
+        timestep: 0.002,
+        modelHash: hash(raw.modelHash),
+        visualGlbSha256: hash(raw.visualGlbSha256),
+        execution: Object.freeze({
+          backend: execution.backend,
+          controllerSourceHash: execution.controllerSourceHash,
+          controllerHash: execution.controllerHash,
+          runtimeHash: execution.runtimeHash,
+        }),
+      });
+    }
     if (raw.fixture === "persistent-pour-over/1") {
       keys(raw, [
         "schemaVersion",
@@ -744,6 +823,8 @@ export function parsePersistentPhysicsScene(
     throw new Error("An espresso cell uses the appliance visual.");
   if (cell.fixture === "persistent-pour-over/1")
     throw new Error("A pour-over station uses its own visual.");
+  if (cell.fixture === "persistent-gantry-bake/1")
+    throw new Error("A ceiling gantry station uses its own visual.");
   if (robotGlbSha256 !== ROBOTS[cell.robot].glbSha256)
     throw new Error("This Portal cannot display the retained robot visual.");
   const raw = object(setup);

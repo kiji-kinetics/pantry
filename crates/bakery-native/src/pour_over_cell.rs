@@ -6,9 +6,9 @@ use crate::{
     appliance_motors::MotorState,
     appliance_run::{Action, Checkpoint, Controller as ApplianceController, Initial, Lab},
     appliances::{Batch, Contents, Grinder, Program},
-    artifact::{ContactCapture, ContactObservation, ExecutionIdentity, digest},
+    artifact::{ContactObservation, ExecutionIdentity, digest},
     assets::Assets,
-    host::{CheckpointRef, Executing, Stopped},
+    host::{CheckpointRef, Executing},
     native::{StationBody, StationEngine, StationModelState, StationSite},
     pour_over_control::{
         CONTROL_STRIDE, Controller, Decision, Deviation, FINGER_OPEN_M, Failure, Layout, POURS,
@@ -16,7 +16,10 @@ use crate::{
     },
     pour_over_water::{Distribution, Placement, Point, Stream, Water, rotation_of},
     robot::Robot,
-    station_reply::{self, Digested, Header, no_carrier, reference},
+    station_reply::{
+        self, DenseAdvance, DenseIdentity, DenseSegment, Digested, Event, IdleRecording,
+        finish_dense_advance, no_carrier, reference,
+    },
 };
 use anyhow::{Context, Result, bail, ensure};
 use nalgebra::{Quaternion, UnitQuaternion};
@@ -120,14 +123,6 @@ pub struct Sample {
     report: Option<Report>,
 }
 
-/// A controller event of a brew segment.
-#[derive(Serialize)]
-#[serde(tag = "kind", rename_all = "kebab-case")]
-pub enum Event {
-    Phase { step: usize, label: String },
-    Failure { step: usize },
-}
-
 #[derive(Clone, Serialize)]
 #[serde(
     tag = "kind",
@@ -145,45 +140,11 @@ pub enum Outcome {
     },
 }
 
-/// The motion of an idle interval: every sample and contact.
-#[derive(Serialize)]
-#[serde(
-    tag = "kind",
-    rename_all = "kebab-case",
-    rename_all_fields = "camelCase"
-)]
-pub enum Motion {
-    Idle {
-        start_step: usize,
-        end_step: usize,
-        sample_stride: usize,
-        samples: Vec<Sample>,
-        contacts: ContactCapture,
-    },
-}
-
 /// An idle interval of the station.
-#[derive(Serialize)]
-pub struct Recording {
-    #[serde(flatten)]
-    header: Header,
-    motion: Motion,
-}
+pub type Recording = IdleRecording<Sample>;
 
 /// An interval of a brew.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Segment {
-    #[serde(flatten)]
-    header: Header,
-    attempt_id: String,
-    sequence: usize,
-    start_step: usize,
-    end_step: usize,
-    samples: Vec<Sample>,
-    contacts: ContactCapture,
-    events: Vec<Event>,
-}
+pub type Segment = DenseSegment<Sample>;
 
 pub type Reply = station_reply::Reply<Digested<Segment>, Recording, Outcome, Sample>;
 const COFFEE_G: u32 = 27;
@@ -413,18 +374,7 @@ struct Saved {
     grinder: Option<Checkpoint>,
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub enum Opening {
-    Create {
-        definition: Definition,
-    },
-    Restore {
-        content: String,
-        digest: String,
-        sequence: usize,
-    },
-}
+pub type Opening = station_reply::Opening<Definition>;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -432,37 +382,7 @@ pub enum Task {
     PourOverBrew,
 }
 
-#[derive(Deserialize)]
-#[serde(
-    tag = "op",
-    rename_all = "kebab-case",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-pub enum Command {
-    Open {
-        cell: String,
-        opening: Opening,
-    },
-    Start {
-        cell: String,
-        attempt_id: String,
-        task: Task,
-    },
-    Advance {
-        cell: String,
-        steps: usize,
-    },
-    Export {
-        cell: String,
-    },
-    Observe {
-        cell: String,
-    },
-    Dispose {
-        cell: String,
-    },
-}
+pub type Command = station_reply::Command<Definition, Task>;
 
 /// How one step ended an operation, if it did.
 enum Ended {
@@ -1131,53 +1051,24 @@ impl World {
         }
         let (_, checkpoint) = self.seal()?;
         self.predecessor = checkpoint.digest.clone();
-        let header = Header::new(
-            "pour-over-physics-recording",
-            &self.definition.cell_id,
-            &self.definition.run_id,
-            &self.definition.model_hash,
-            before,
-            checkpoint.digest.clone(),
-        );
-        let contacts = ContactCapture::Dense {
-            observations: contacts,
-        };
-        Ok(match attempt {
-            Some(attempt_id) => Reply::Advanced {
-                stop: if ended.is_some() {
-                    Stopped::Terminal
-                } else {
-                    Stopped::Allowance
-                },
-                segment: Digested::new(Segment {
-                    header,
-                    attempt_id,
-                    sequence,
-                    start_step: start,
-                    end_step: end,
-                    samples,
-                    contacts,
-                    events,
-                })?,
-                checkpoint,
-                outcome,
-                hold: (),
+        finish_dense_advance(DenseAdvance {
+            identity: DenseIdentity {
+                kind: "pour-over-physics-recording",
+                cell_id: &self.definition.cell_id,
+                run_id: &self.definition.run_id,
+                model_hash: &self.definition.model_hash,
+                predecessor: before,
             },
-            None => Reply::Rested {
-                stop: Stopped::Idle,
-                recording: Recording {
-                    header,
-                    motion: Motion::Idle {
-                        start_step: start,
-                        end_step: end,
-                        sample_stride: 1,
-                        samples,
-                        contacts,
-                    },
-                },
-                checkpoint,
-                hold: (),
-            },
+            attempt,
+            sequence,
+            start_step: start,
+            end_step: end,
+            terminal: ended.is_some(),
+            samples,
+            contacts,
+            events,
+            checkpoint,
+            outcome,
         })
     }
 }

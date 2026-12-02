@@ -23,6 +23,7 @@ pub enum Defined {
     Robot(CellDefinition),
     Espresso(crate::espresso_cell::Definition),
     PourOver(crate::pour_over_cell::Definition),
+    Gantry(crate::gantry_cell::Definition),
 }
 
 /// A new cell definition, pinned to this runner. The host names its run.
@@ -63,6 +64,12 @@ pub enum Definition {
         fault: crate::pour_over_cell::Fault,
         #[serde(default)]
         grinder: Option<crate::appliances::Grinder>,
+    },
+    Gantry {
+        cell: String,
+        mount: crate::gantry_control::Mount,
+        mode: crate::gantry_control::Mode,
+        fault: crate::gantry_control::Fault,
     },
 }
 
@@ -118,6 +125,9 @@ pub enum Command {
     },
     PourOver {
         command: crate::pour_over_cell::Command,
+    },
+    Gantry {
+        command: crate::gantry_cell::Command,
     },
     Open {
         cell: String,
@@ -223,6 +233,10 @@ pub enum Reply {
         #[serde(serialize_with = "crate::station_reply::sorted")]
         reply: crate::pour_over_cell::Reply,
     },
+    Gantry {
+        #[serde(serialize_with = "crate::station_reply::sorted")]
+        reply: crate::gantry_cell::Reply,
+    },
     Opened {
         checkpoint: CheckpointRef,
         slot: Slot,
@@ -286,6 +300,7 @@ struct Live {
 pub struct Host {
     espresso: crate::espresso_cell::Host,
     pour_over: crate::pour_over_cell::Host,
+    gantry: crate::gantry_cell::Cells,
     programs: Programs,
     assets: Assets,
     cells: BTreeMap<String, Live>,
@@ -305,6 +320,7 @@ impl Host {
         Self {
             espresso: crate::espresso_cell::Host::new(assets.root()),
             pour_over: crate::pour_over_cell::Host::default(),
+            gantry: crate::gantry_cell::Cells::default(),
             programs: Programs::default(),
             assets,
             cells: BTreeMap::new(),
@@ -502,6 +518,17 @@ impl Host {
                     grinder,
                 },
             )?)),
+            Definition::Gantry {
+                cell,
+                mount,
+                mode,
+                fault,
+            } => Ok(Defined::Gantry(crate::gantry_cell::Definition::new(
+                &self.assets,
+                "gantry-bake-service".into(),
+                cell,
+                crate::gantry_cell::GantryStation { mount, mode, fault },
+            )?)),
         }
     }
 
@@ -527,6 +554,9 @@ impl Host {
             }),
             Command::PourOver { command } => Ok(Reply::PourOver {
                 reply: self.pour_over.handle(&self.assets, command)?,
+            }),
+            Command::Gantry { command } => Ok(Reply::Gantry {
+                reply: self.gantry.handle(&self.assets, command)?,
             }),
             Command::Open { cell, opening } => self.open(cell, opening),
             Command::Prepare {

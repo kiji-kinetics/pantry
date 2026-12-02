@@ -129,9 +129,12 @@ fn main() {
         "src/appliance_run.rs",
         "src/mj.rs",
         "src/native/mod.rs",
+        "src/native/gantry.rs",
         "src/native/transfer.rs",
         "src/native/appliance.rs",
         "src/native/station.rs",
+        "src/gantry_cell.rs",
+        "src/gantry_control.rs",
         "src/ik.rs",
         "src/servo.rs",
         "src/station_reply.rs",
@@ -217,6 +220,14 @@ fn main() {
     println!(
         "cargo:rustc-env=BAKERY_ASSETS_HASH={:x}",
         Sha256::digest(asset_bytes)
+    );
+    let gantry_assets = "../../assets/bakery-mujoco/gantry-workcell/manifest.json";
+    println!("cargo:rerun-if-changed={gantry_assets}");
+    let gantry_bytes = fs::read(gantry_assets).unwrap();
+    hash.update(&gantry_bytes);
+    println!(
+        "cargo:rustc-env=BAKERY_GANTRY_ASSETS_HASH={:x}",
+        Sha256::digest(gantry_bytes)
     );
     println!("cargo:rustc-env=BAKERY_RUNNER_HASH={:x}", hash.finalize());
 }

@@ -50,7 +50,8 @@ function requireSample(
   // when its reply arrived.
   if (
     fixture === "persistent-espresso/1" ||
-    fixture === "persistent-pour-over/1"
+    fixture === "persistent-pour-over/1" ||
+    fixture === "persistent-gantry-bake/1"
   )
     return;
   requireVector(raw.joints, 6);
@@ -111,6 +112,8 @@ function recordingKind(fixture: NativeCell["fixture"]): string {
       return "espresso-physics-recording";
     case "persistent-pour-over/1":
       return "pour-over-physics-recording";
+    case "persistent-gantry-bake/1":
+      return "gantry-physics-recording";
     default:
       return "cell-physics-recording";
   }

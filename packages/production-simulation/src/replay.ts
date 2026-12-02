@@ -67,6 +67,17 @@ export function cellConfiguration(
       ...(station.grinder === undefined ? {} : { grinder: station.grinder }),
     });
   }
+  if (raw.fixture === "persistent-gantry-bake/1") {
+    const station = raw.station;
+    if (!isRecord(station)) return err("A ceiling gantry cell has no station.");
+    return ok({
+      fixture: "gantry",
+      cell,
+      mount: station.mount,
+      mode: station.mode,
+      fault: station.fault,
+    });
+  }
   const fixture =
     typeof raw.fixture === "string" ? ROBOT_FIXTURES[raw.fixture] : undefined;
   if (fixture === undefined || typeof raw.robot !== "string")

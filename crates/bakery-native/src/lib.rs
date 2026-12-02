@@ -12,6 +12,8 @@ pub mod checkpoint;
 pub mod closed_loop;
 pub mod door;
 pub mod espresso_cell;
+pub mod gantry_cell;
+pub mod gantry_control;
 pub mod handoff;
 pub mod host;
 pub mod ik;

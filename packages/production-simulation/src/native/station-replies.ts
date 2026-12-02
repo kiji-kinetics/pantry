@@ -125,37 +125,61 @@ const EspressoSegment = Type.Object({
   digest: Hex,
 });
 
-const PourOverRecording = Type.Object({
-  ...header("pour-over-physics-recording"),
-  motion: Type.Object({
-    kind: Type.Literal("idle"),
+function denseIdleRecording(kind: string, sample: TSchema) {
+  return Type.Object({
+    ...header(kind),
+    motion: Type.Object({
+      kind: Type.Literal("idle"),
+      startStep: Count,
+      endStep: Count,
+      sampleStride: Type.Literal(1),
+      samples: Type.Array(sample),
+      contacts: Contacts,
+    }),
+  });
+}
+
+function denseSegment(kind: string, sample: TSchema) {
+  return Type.Object({
+    ...header(kind),
+    attemptId: Type.String(),
+    sequence: Count,
     startStep: Count,
     endStep: Count,
-    sampleStride: Type.Literal(1),
-    samples: Type.Array(PourOverSample),
+    samples: Type.Array(sample),
     contacts: Contacts,
-  }),
+    events: Type.Array(
+      Type.Union([
+        Type.Object({
+          kind: Type.Literal("phase"),
+          step: Count,
+          label: Type.String(),
+        }),
+        Type.Object({ kind: Type.Literal("failure"), step: Count }),
+      ]),
+    ),
+    digest: Hex,
+  });
+}
+
+const StationFailedOutcome = Type.Object({
+  kind: Type.Literal("failed"),
+  reason: Type.String(),
+  disposition: Type.Union([
+    Type.Literal("source"),
+    Type.Literal("gripped"),
+    Type.Literal("unknown"),
+  ]),
 });
-const PourOverSegment = Type.Object({
-  ...header("pour-over-physics-recording"),
-  attemptId: Type.String(),
-  sequence: Count,
-  startStep: Count,
-  endStep: Count,
-  samples: Type.Array(PourOverSample),
-  contacts: Contacts,
-  events: Type.Array(
-    Type.Union([
-      Type.Object({
-        kind: Type.Literal("phase"),
-        step: Count,
-        label: Type.String(),
-      }),
-      Type.Object({ kind: Type.Literal("failure"), step: Count }),
-    ]),
-  ),
-  digest: Hex,
-});
+
+const PourOverRecording = denseIdleRecording(
+  "pour-over-physics-recording",
+  PourOverSample,
+);
+const PourOverSegment = denseSegment(
+  "pour-over-physics-recording",
+  PourOverSample,
+);
 
 const EspressoOutcome = Type.Object({ kind: Type.Literal("completed") });
 const PourOverOutcome = Type.Union([
@@ -164,15 +188,42 @@ const PourOverOutcome = Type.Union([
     measurements: Type.Object({}),
     deviations: Type.Array(Type.Object({ kind: Type.String() })),
   }),
-  Type.Object({
-    kind: Type.Literal("failed"),
-    reason: Type.String(),
-    disposition: Type.Union([
-      Type.Literal("source"),
-      Type.Literal("gripped"),
-      Type.Literal("unknown"),
-    ]),
+  StationFailedOutcome,
+]);
+
+const GantrySample = Type.Object({
+  step: Count,
+  railX: Finite,
+  joints: Vector(6),
+  clampM: Finite,
+  doorRad: Finite,
+  fanRad: Finite,
+  damperRad: Finite,
+  tray: Pose,
+  trayTiltDeg: Finite,
+  traySpeedMS: Finite,
+  ovenRail2TouchN: Finite,
+  rackSlot7Contacts: Count,
+  unexpectedArmContacts: Count,
+  control: Type.Object({
+    phase: Type.String(),
+    task: Type.String(),
+    elapsedS: Nullable(Finite),
   }),
+  report: Type.Optional(Type.Object({ outcome: Type.Object({}) })),
+});
+
+const GantryRecording = denseIdleRecording(
+  "gantry-physics-recording",
+  GantrySample,
+);
+const GantrySegment = denseSegment("gantry-physics-recording", GantrySample);
+const GantryOutcome = Type.Union([
+  Type.Object({
+    kind: Type.Literal("completed"),
+    measurements: Type.Object({}),
+  }),
+  StationFailedOutcome,
 ]);
 
 /** The reply union of one station, by its segment, recording, outcome and sample. */
@@ -242,9 +293,16 @@ const PourOverReply = stationReply(
   PourOverOutcome,
   PourOverSample,
 );
+const GantryReply = stationReply(
+  GantrySegment,
+  GantryRecording,
+  GantryOutcome,
+  GantrySample,
+);
 
 export type EspressoReply = Static<typeof EspressoReply>;
 export type PourOverReply = Static<typeof PourOverReply>;
+export type GantryReply = Static<typeof GantryReply>;
 
 /** The variant of a reply union that `raw` claims by its kind and stop. */
 function variantOf(union: TSchema, raw: unknown): TSchema {
@@ -266,12 +324,21 @@ function variantOf(union: TSchema, raw: unknown): TSchema {
  * names the first field of the claimed reply kind that differs.
  */
 export function parseStationReply(
-  namespace: "espresso" | "pour-over",
+  namespace: "espresso" | "pour-over" | "gantry",
   raw: unknown,
 ):
-  | Readonly<{ ok: true; value: EspressoReply | PourOverReply; error?: never }>
+  | Readonly<{
+      ok: true;
+      value: EspressoReply | PourOverReply | GantryReply;
+      error?: never;
+    }>
   | Readonly<{ ok: false; error: string; value?: never }> {
-  const schema = namespace === "espresso" ? EspressoReply : PourOverReply;
+  const schema =
+    namespace === "espresso"
+      ? EspressoReply
+      : namespace === "pour-over"
+        ? PourOverReply
+        : GantryReply;
   if (Value.Check(schema, raw)) return { ok: true, value: raw };
   const [first] = Value.Errors(variantOf(schema, raw), raw);
   return {

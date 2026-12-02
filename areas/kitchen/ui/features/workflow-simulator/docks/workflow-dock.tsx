@@ -79,6 +79,10 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
                   open: open.bind(null, "rehearsal-production"),
                 },
                 {
+                  id: "ceiling-gantry",
+                  open: open.bind(null, "ceiling-gantry"),
+                },
+                {
                   id: "spanner-oven-cobot",
                   open: open.bind(null, "spanner-oven-cobot"),
                 },

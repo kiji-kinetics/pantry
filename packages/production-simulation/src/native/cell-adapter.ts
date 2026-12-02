@@ -76,6 +76,12 @@ export type PourOverStation = Readonly<{
   grinder?: GrinderModel;
 }>;
 
+export type GantryStation = Readonly<{
+  mount: "option-a1" | "option-a2";
+  mode: "full-bake-cycle" | "load-oven" | "unload-to-rack";
+  fault: "none" | "closed-door" | "blocked-rack" | "lost-grip";
+}>;
+
 /** A cell world's definition as the controller pinned it to its own build. */
 export type NativeCell = Readonly<{
   cellId: CellId;
@@ -102,6 +108,12 @@ export type NativeCell = Readonly<{
         appliance?: never;
       }>
     | Readonly<{
+        fixture: "persistent-gantry-bake/1";
+        station: GantryStation;
+        visualGlbSha256: Sha256Hex;
+        appliance?: never;
+      }>
+    | Readonly<{
         fixture:
           | "persistent-rack/1"
           | "persistent-oven-rack/1"
@@ -112,12 +124,31 @@ export type NativeCell = Readonly<{
       }>
   );
 
-/** Whether a cell is an espresso or pour-over station, not a robot cell. */
+/** Whether a cell is a station cell, not a floor-mounted robot cell. */
 function isStation(definition: NativeCell): boolean {
   return (
     definition.fixture === "persistent-espresso/1" ||
-    definition.fixture === "persistent-pour-over/1"
+    definition.fixture === "persistent-pour-over/1" ||
+    definition.fixture === "persistent-gantry-bake/1"
   );
+}
+
+export function parseGantryStation(raw: unknown): GantryStation {
+  if (!isRecord(raw) || !hasExactKeys(raw, ["mount", "mode", "fault"]))
+    throw new TypeError("A ceiling gantry station names mount, mode and fault");
+  const { mount, mode, fault } = raw;
+  if (
+    (mount !== "option-a1" && mount !== "option-a2") ||
+    (mode !== "full-bake-cycle" &&
+      mode !== "load-oven" &&
+      mode !== "unload-to-rack") ||
+    (fault !== "none" &&
+      fault !== "closed-door" &&
+      fault !== "blocked-rack" &&
+      fault !== "lost-grip")
+  )
+    throw new TypeError("Unsupported ceiling gantry station");
+  return { mount, mode, fault };
 }
 
 /** The station a pour-over definition prepares, parsed exactly. */
@@ -205,7 +236,8 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
       fixture !== "persistent-spanner-oven-rack/1" &&
       fixture !== "persistent-pan-staging/1" &&
       fixture !== "persistent-espresso/1" &&
-      fixture !== "persistent-pour-over/1"
+      fixture !== "persistent-pour-over/1" &&
+      fixture !== "persistent-gantry-bake/1"
     )
       throw new TypeError("Unsupported persistent fixture");
     const cellId = parseId("cell", raw.cellId);
@@ -261,8 +293,18 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
         ...common,
       });
     }
+    if (fixture === "persistent-gantry-bake/1") {
+      if (raw.robot !== "fairino-fr10")
+        throw new TypeError("The ceiling gantry station uses the FR10");
+      return ok({
+        fixture,
+        station: parseGantryStation(raw.station),
+        visualGlbSha256: digestAt(raw, "visualGlbSha256"),
+        ...common,
+      });
+    }
     if (raw.station !== undefined)
-      throw new TypeError("Only a pour-over cell prepares a station");
+      throw new TypeError("Only a station cell prepares a station");
     return ok({ fixture, ...common });
   } catch (error) {
     return err(error instanceof Error ? error.message : "Invalid definition");
@@ -345,6 +387,8 @@ function nativeTask(
       return fixture === "persistent-espresso/1" ? "espresso-cycle" : null;
     case "pour-over-brew":
       return fixture === "persistent-pour-over/1" ? "pour-over-brew" : null;
+    case "gantry-bake":
+      return fixture === "persistent-gantry-bake/1" ? "gantry-bake" : null;
     case "rack-transfer":
       return "table-to-rack";
     case "oven-loading":
@@ -418,6 +462,26 @@ function pourOverOutcomeAt(record: Record<string, unknown>): Outcome {
 
 function nativeName(entry: (typeof POUR_OVER_MEASUREMENTS)[number]): string {
   return entry[0];
+}
+
+function gantryOutcomeAt(record: Record<string, unknown>): Outcome {
+  const outcome = recordAt(record, "outcome");
+  switch (outcome.kind) {
+    case "completed":
+      return { kind: "completed", measurements: [] };
+    case "failed": {
+      const disposition = DISPOSITIONS[textAt(outcome, "disposition")];
+      if (disposition === undefined)
+        throw new TypeError("Unknown gantry disposition");
+      return {
+        kind: "failed",
+        disposition,
+        reason: textAt(outcome, "reason"),
+      };
+    }
+    default:
+      throw new TypeError("Unknown gantry outcome");
+  }
 }
 
 function outcomeAt(record: Record<string, unknown>): Outcome {
@@ -719,7 +783,9 @@ export function cellAdapter(
             ? null
             : state.value.definition.fixture === "persistent-pour-over/1"
               ? pourOverOutcomeAt(advanced.value)
-              : outcomeAt(advanced.value);
+              : state.value.definition.fixture === "persistent-gantry-bake/1"
+                ? gantryOutcomeAt(advanced.value)
+                : outcomeAt(advanced.value);
         const events: NativeEvent[] = [];
         const rawEvents = raw.events;
         if (!Array.isArray(rawEvents))
@@ -975,12 +1041,14 @@ function matchesCell(id: unknown, cell: NativeCell): boolean {
 /** Fixed fixtures answer through their own command namespace. */
 function commandNamespace(
   cell: NativeCell | undefined,
-): "espresso" | "pour-over" | null {
+): "espresso" | "pour-over" | "gantry" | null {
   switch (cell?.fixture) {
     case "persistent-espresso/1":
       return "espresso";
     case "persistent-pour-over/1":
       return "pour-over";
+    case "persistent-gantry-bake/1":
+      return "gantry";
     default:
       return null;
   }

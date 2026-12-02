@@ -336,6 +336,14 @@ async function scene(state: Booted, cellId: unknown): Promise<unknown> {
     return refused("scene_unavailable", null);
   if (cell.fixture === "persistent-espresso/1")
     return refused("scene_is_appliance", null);
+  if (cell.fixture === "persistent-gantry-bake/1")
+    return {
+      kind: "scene",
+      version: 1,
+      cell: cell.cellId,
+      modelHash: cell.modelHash,
+      visualGlbSha256: cell.visualGlbSha256,
+    };
   const stem =
     cell.fixture === "persistent-pour-over/1"
       ? "pour-over-station"
@@ -374,15 +382,26 @@ async function exportCell(
     op: "pour-over",
     command: { op: "export", cell },
   });
-  return isRecord(station) && station.kind === "pour-over"
-    ? station.reply
-    : station;
+  if (
+    isRecord(station) &&
+    station.kind === "pour-over" &&
+    isRecord(station.reply) &&
+    station.reply.kind === "exported"
+  )
+    return station.reply;
+  const gantry = await transport.send({
+    op: "gantry",
+    command: { op: "export", cell },
+  });
+  return isRecord(gantry) && gantry.kind === "gantry" ? gantry.reply : gantry;
 }
 
 function sceneStem(
   fixture: Exclude<
     PersistentCell["fixture"],
-    "persistent-espresso/1" | "persistent-pour-over/1"
+    | "persistent-espresso/1"
+    | "persistent-pour-over/1"
+    | "persistent-gantry-bake/1"
   >,
 ): string {
   switch (fixture) {
@@ -415,7 +434,8 @@ async function define(
       fixture !== "spanner-oven-rack" &&
       fixture !== "pan-staging" &&
       fixture !== "espresso" &&
-      fixture !== "pour-over") ||
+      fixture !== "pour-over" &&
+      fixture !== "gantry") ||
     typeof robot !== "string"
   )
     return refused("invalid_cell_configuration", null);
@@ -435,18 +455,39 @@ async function define(
       (station.fault !== "none" && station.fault !== "lost-grip"))
   )
     return refused("invalid_cell_configuration", null);
+  if (
+    fixture === "gantry" &&
+    (!isRecord(station) ||
+      (station.mount !== "option-a1" && station.mount !== "option-a2") ||
+      (station.mode !== "full-bake-cycle" &&
+        station.mode !== "load-oven" &&
+        station.mode !== "unload-to-rack") ||
+      (station.fault !== "none" &&
+        station.fault !== "closed-door" &&
+        station.fault !== "blocked-rack" &&
+        station.fault !== "lost-grip"))
+  )
+    return refused("invalid_cell_configuration", null);
   const definition =
-    fixture === "pour-over" && isRecord(station)
+    fixture === "gantry" && isRecord(station)
       ? {
           fixture,
           cell,
-          kettleWaterG: station.kettleWaterG,
-          drainage: station.drainage,
+          mount: station.mount,
+          mode: station.mode,
           fault: station.fault,
         }
-      : fixture === "espresso"
-        ? { fixture, cell, appliance: request.appliance }
-        : { fixture, cell, robot };
+      : fixture === "pour-over" && isRecord(station)
+        ? {
+            fixture,
+            cell,
+            kettleWaterG: station.kettleWaterG,
+            drainage: station.drainage,
+            fault: station.fault,
+          }
+        : fixture === "espresso"
+          ? { fixture, cell, appliance: request.appliance }
+          : { fixture, cell, robot };
   const reply = parseJson(
     await state.raw.exchange(JSON.stringify({ op: "define", definition })),
   );
@@ -524,6 +565,14 @@ async function answer(request: unknown): Promise<unknown> {
     request.kind === "job-close"
   )
     return job(booted, request);
+  if (request.kind === "gantry-observation") {
+    if (typeof request.cell !== "string") return refused("invalid_cell", null);
+    const reply = await booted.transport.send({
+      op: "gantry",
+      command: { op: "observe", cell: request.cell },
+    });
+    return isRecord(reply) && reply.kind === "gantry" ? reply.reply : reply;
+  }
   if (request.kind === "pour-over-observation") {
     if (typeof request.cell !== "string") return refused("invalid_cell", null);
     const reply = await booted.transport.send({

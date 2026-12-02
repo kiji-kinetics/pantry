@@ -9,10 +9,12 @@ use crate::artifact::{ContactPair, ContactShape};
 use crate::mj::{Data, Model, Object};
 
 mod appliance;
+mod gantry;
 mod station;
 mod transfer;
 
 pub use appliance::{ApplianceEngine, ApplianceModelState, FlexMeshSample};
+pub use gantry::{GantryControl, GantryEngine, GantryMeasurement};
 pub use station::{
     BodyLoad, StationBody, StationContact, StationEngine, StationModelState, StationSite,
 };

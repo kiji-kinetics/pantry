@@ -8,6 +8,7 @@
     "src/recipes/bakery/**/*.ts",
     "src/recipes/*/model.ts",
     "src/recipes/pour-over/sample.ts",
+    "src/recipes/gantry/sample.ts",
     "src/runs/**/*.ts",
     "src/floor/**/*.ts",
     "src/simulator/**/*.ts",
