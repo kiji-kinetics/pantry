@@ -44,12 +44,30 @@ export type WorkspacePageDescriptor = {
   readonly resource: WorkspacePageResource;
 };
 
+/** The id of each sidebar entry; `page-names.ts` names each one. */
+export type NavigationEntryId =
+  | "today"
+  | "orders"
+  | "register"
+  | "bakes"
+  | "menus"
+  | "products"
+  | "stock"
+  | "simulator"
+  | "devices"
+  | "inbox"
+  | "agents"
+  | "settings";
+
+/** The id of each group of sidebar entries. */
+export type NavigationSectionId = "today" | "pantry" | "gantry" | "workspace";
+
 /**
  * One entry of the sidebar. An entry with several pages shows them as tabs
  * under the page title; the sidebar link opens the first page.
  */
 export type WorkspaceNavigationEntry = {
-  readonly id: string;
+  readonly id: NavigationEntryId;
   readonly label: string;
   /** The page whose icon stands for the entry. */
   readonly icon: WorkspaceDetailPage;
@@ -64,7 +82,7 @@ export type WorkspaceNavigationEntry = {
  * more than one set gives each set two entries or more.
  */
 type WorkspaceNavigationSection = {
-  readonly id: string;
+  readonly id: NavigationSectionId;
   readonly label: string;
   readonly headed: boolean;
   readonly sets: readonly (readonly WorkspaceNavigationEntry[])[];
@@ -612,31 +630,6 @@ export function workspacePageDescriptor(
   page: WorkspaceDetailPage,
 ): WorkspacePageDescriptor {
   return WORKSPACE_PAGE_DESCRIPTORS[page];
-}
-
-export function workspacePageHeader(
-  descriptor: WorkspacePageDescriptor,
-  resourceId: string | null,
-): { readonly title: string; readonly description: string | null } {
-  if (resourceId === null || descriptor.resource.kind === "none") {
-    return {
-      title: descriptor.title,
-      description:
-        descriptor.titleOnly === true ? null : descriptor.description,
-    };
-  }
-  return {
-    title: descriptor.resource.title,
-    description: descriptor.resource.description,
-  };
-}
-
-export function workspacePageDocumentTitle(
-  descriptor: WorkspacePageDescriptor,
-  workspaceName: string,
-  resourceId: string | null,
-): string {
-  return `${workspacePageHeader(descriptor, resourceId).title} · ${workspaceName} · Kiji Pantry`;
 }
 
 export function organisationPath(organisationHandle: string): string {

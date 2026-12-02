@@ -18,12 +18,16 @@ import {
   formatMoneyMinor,
   formatMoneyMinorCompact,
 } from "@kiji-kinetics/ui/formatting";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import {
   PAYOUT_PROVIDER_NAMES,
   localDay,
   readBankPayouts,
 } from "../bank-payouts/requests";
 import { readCommerceCosts } from "./requests";
+import { TODAY_MESSAGES, type TodayText } from "./today-messages";
 
 /**
  * The "Money" card of the Today page: where the sales go, and what arrives
@@ -43,9 +47,13 @@ import { readCommerceCosts } from "./requests";
 
 const DAYS = 7;
 
+type PlanPart = keyof TodayText["money"]["parts"];
+
+/** The planned sales of a day, and the minor units of each part of them. */
 type MarginPlan = Readonly<{
   marginPercent: number;
-  parts: readonly SharePart[];
+  sales: number;
+  parts: Readonly<Record<PlanPart, number>>;
 }>;
 
 async function readMarginPlan(
@@ -60,23 +68,37 @@ async function readMarginPlan(
   const packaging = Math.max(0, summary.dailyPackagingSpendMinor);
   const waste = Math.max(0, summary.dailyWasteSpendMinor);
   // What is left of the sales is the fees of the channels and the tax.
-  const other = Math.max(0, sales - margin - ingredients - packaging - waste);
-  const part = (label: string, value: number, accent = false): SharePart => ({
-    label,
-    value,
-    text: `${Math.round((value / sales) * 100)}%`,
-    accent,
-  });
+  const feesAndTax = Math.max(
+    0,
+    sales - margin - ingredients - packaging - waste,
+  );
   return {
     marginPercent: Math.round(summary.netMarginPct),
-    parts: [
-      part("Ingredients", ingredients),
-      part("Packaging", packaging),
-      part("Waste", waste),
-      part("Fees and tax", other),
-      part("Margin", margin, true),
-    ],
+    sales,
+    parts: { ingredients, packaging, waste, feesAndTax, margin },
   };
+}
+
+/** The parts in the order of the bar. */
+const PLAN_PARTS: readonly PlanPart[] = [
+  "ingredients",
+  "packaging",
+  "waste",
+  "feesAndTax",
+  "margin",
+];
+
+/** The bar of the plan; the margin is the part that the bar is about. */
+function shareParts(
+  plan: MarginPlan,
+  text: TodayText["money"],
+): readonly SharePart[] {
+  return PLAN_PARTS.map((part) => ({
+    label: text.parts[part],
+    value: plan.parts[part],
+    text: `${Math.round((plan.parts[part] / plan.sales) * 100)}%`,
+    accent: part === "margin",
+  }));
 }
 
 function dayAfter(dayStart: number, days: number): number {
@@ -104,7 +126,7 @@ function arrivals(window: BankPayoutsWindow, dayStart: number): Arrivals {
       (byDay.get(payout.arrivalDate) ?? 0) + payout.amount.amountMinor,
     );
   }
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+  const weekday = new Intl.DateTimeFormat(portalLocale(), { weekday: "short" });
   let totalMinor = 0;
   const days: DayBar[] = [];
   for (let index = 0; index < DAYS; index += 1) {
@@ -124,16 +146,22 @@ function arrivals(window: BankPayoutsWindow, dayStart: number): Arrivals {
   return { days, totalMinor, currency };
 }
 
-function payoutWords(window: BankPayoutsWindow, found: Arrivals): string {
-  if (window.sources.length === 0) return "No payment provider is connected.";
+function payoutWords(
+  window: BankPayoutsWindow,
+  found: Arrivals,
+  text: TodayText["money"],
+): string {
+  if (window.sources.length === 0) return text.noProvider;
   const unread = window.sources.filter((source) => source.state !== "read");
   const problem =
     unread.length === 0
       ? ""
-      : ` The payouts of ${unread.map((source) => PAYOUT_PROVIDER_NAMES[source.provider]).join(" and ")} could not be read.`;
+      : text.unread(
+          unread.map((source) => PAYOUT_PROVIDER_NAMES[source.provider]),
+        );
   return found.currency === null || found.totalMinor === 0
-    ? `No payout arrives in the bank in the next ${DAYS} days.${problem}`
-    : `${formatMoneyMinor(found.totalMinor, found.currency)} arrives in the bank in the next ${DAYS} days.${problem}`;
+    ? `${text.noPayout(DAYS)}${problem}`
+    : `${text.arrives(formatMoneyMinor(found.totalMinor, found.currency), DAYS)}${problem}`;
 }
 
 export function TodayMoney(
@@ -156,26 +184,38 @@ export function TodayMoney(
   );
   const { read: margin } = useLatestRead(readMargin);
   const { read: payouts } = useLatestRead(readPayouts);
+  const messages = useMessages(TODAY_MESSAGES);
+  const text = messages.money;
+  const costsName = workspacePageText("costs", useLanguage()).title;
   const found =
     payouts.kind === "ready" ? arrivals(payouts.value, dayStart) : null;
   return (
-    <ChartCard title="Money" line={marginLine(margin, props.costsHref)}>
+    <ChartCard
+      title={text.title}
+      line={marginLine(
+        margin,
+        messages,
+        <ButtonLink variant="link" to={props.costsHref}>
+          {costsName}
+        </ButtonLink>,
+      )}
+    >
       {margin.kind === "ready" && margin.value !== null ? (
         <ShareBar
-          parts={margin.value.parts}
-          label="The parts of the planned sales"
+          parts={shareParts(margin.value, text)}
+          label={text.planLabel}
         />
       ) : null}
       <ChartLine>
         {payouts.kind === "loading"
-          ? "Loading…"
+          ? messages.loading
           : payouts.kind === "failed" || found === null
-            ? "The payouts could not be read."
-            : payoutWords(payouts.value, found)}
+            ? text.payoutsFailed
+            : payoutWords(payouts.value, found, text)}
       </ChartLine>
       {found === null || payouts.kind !== "ready" ? null : payouts.value.sources
           .length === 0 ? null : (
-        <DayBars days={found.days} label="Payouts for each day" />
+        <DayBars days={found.days} label={text.payoutsLabel} />
       )}
     </ChartCard>
   );
@@ -183,20 +223,17 @@ export function TodayMoney(
 
 function marginLine(
   margin: ReturnType<typeof useLatestRead<MarginPlan | null>>["read"],
-  costsHref: string,
+  messages: TodayText,
+  costs: React.ReactNode,
 ): React.ReactNode {
-  if (margin.kind === "loading") return "Loading…";
-  if (margin.kind === "failed") return "The margin could not be read.";
-  const costs = (
-    <ButtonLink variant="link" to={costsHref}>
-      Costs &amp; margins
-    </ButtonLink>
-  );
-  return margin.value === null ? (
-    <>No product has a price and a cost yet. {costs}</>
-  ) : (
+  if (margin.kind === "loading") return messages.loading;
+  if (margin.kind === "failed") return messages.money.marginFailed;
+  return (
     <>
-      The margin is {margin.value.marginPercent}% of the planned sales. {costs}
+      {margin.value === null
+        ? messages.money.noPlan
+        : messages.money.marginIs(margin.value.marginPercent)}{" "}
+      {costs}
     </>
   );
 }

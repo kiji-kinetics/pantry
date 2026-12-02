@@ -15,10 +15,26 @@ import type { Provider } from "@kiji-kinetics/area-integrations-contract/ui/inte
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { loadOnePasswordIntegrationPanel } from "./integrations-page";
-import type { CapabilityProfile, ControlRole, IntegrationAccount, IntegrationLifecycle, OrganisationInvitation, OrganisationMember, SetupSelection } from "@kiji-kinetics/control-api/portal/settings";
-import type { PendingProviderAuthorization, SettingsMouseHandler, SettingsMutationFeedback, SetupFeedback, SetupFormDefaults } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type {
+  CapabilityProfile,
+  ControlRole,
+  IntegrationAccount,
+  IntegrationLifecycle,
+  OrganisationInvitation,
+  OrganisationMember,
+  SetupSelection,
+} from "@kiji-kinetics/control-api/portal/settings";
+import type {
+  PendingProviderAuthorization,
+  SettingsMouseHandler,
+  SettingsMutationFeedback,
+  SetupFeedback,
+  SetupFormDefaults,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
-export const OnePasswordIntegrationPanel = React.lazy(loadOnePasswordIntegrationPanel);
+export const OnePasswordIntegrationPanel = React.lazy(
+  loadOnePasswordIntegrationPanel,
+);
 
 /** The element that takes focus when the dialog moves between its two views. */
 export const GMAIL_VIEW_FOCUS_ID = "gmail-mailbox-view";
@@ -97,7 +113,9 @@ function renderSelectedResource(resource: OnboardingSelectedResource): string {
   return resource.display_label;
 }
 
-export function formatSelectedResource(resource: OnboardingSelectedResource): string {
+export function formatSelectedResource(
+  resource: OnboardingSelectedResource,
+): string {
   return renderSelectedResource(resource);
 }
 
@@ -121,10 +139,6 @@ export function integrationLifecycleStatus(
     default:
       return assertNever(lifecycle, "Unexpected settings state");
   }
-}
-
-export function formatControlRole(role: ControlRole): string {
-  return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
 /**
@@ -180,7 +194,9 @@ export function isGmailAccount(account: IntegrationAccount): boolean {
   return account.provider === "gmail";
 }
 
-export function isFullMailboxGmailAccount(account: IntegrationAccount): boolean {
+export function isFullMailboxGmailAccount(
+  account: IntegrationAccount,
+): boolean {
   return (
     isGmailAccount(account) && account.capabilities.includes("mailbox.ingress")
   );
@@ -226,11 +242,15 @@ export function isSlackAccount(account: IntegrationAccount): boolean {
   return account.provider === "slack";
 }
 
-export function isActiveIntegrationAccount(account: IntegrationAccount): boolean {
+export function isActiveIntegrationAccount(
+  account: IntegrationAccount,
+): boolean {
   return account.lifecycle.kind === "active";
 }
 
-export function integrationAccountIsConnected(account: IntegrationAccount): boolean {
+export function integrationAccountIsConnected(
+  account: IntegrationAccount,
+): boolean {
   switch (account.lifecycle.kind) {
     case "connecting":
     case "pending_activation":
@@ -387,7 +407,10 @@ export function awaitingAccountAuthorization(
   );
 }
 
-export function isMemberMutation(mutations: MutationLedger, userId: string): boolean {
+export function isMemberMutation(
+  mutations: MutationLedger,
+  userId: string,
+): boolean {
   return mutationBlocked(mutations, { kind: "member", userId });
 }
 

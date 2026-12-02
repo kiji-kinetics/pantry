@@ -1,0 +1,232 @@
+import type React from "react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+
+/*
+ * The text of the commerce cards and rows of the Today page (Plan 101): the
+ * sales, the busy hours, the stock, the open orders, what sold and the
+ * money. Dates, times and amounts come from `Intl` in the Portal's language.
+ */
+
+function ordersEnglish(count: number): string {
+  return count === 1 ? "1 order" : `${count} orders`;
+}
+
+function piecesEnglish(count: number): string {
+  return count === 1 ? "1 piece" : `${count} pieces`;
+}
+
+export const TODAY_MESSAGES = defineMessages({
+  en: {
+    loading: "Loading…",
+    open: "Open",
+    list: (items: readonly string[]) => items.join(", "),
+    sales: {
+      title: "Sales today",
+      failed: "The sales could not be read.",
+      noSale: (weekday: string) =>
+        `No sale yet today, and none last ${weekday}.`,
+      soFar: (money: string, orders: number) =>
+        `${money} so far from ${ordersEnglish(orders)}`,
+      against: (percent: React.ReactNode, weekday: string): React.ReactNode => (
+        <>
+          , {percent} on last {weekday}
+        </>
+      ),
+      end: ".",
+      projected: (amount: string) =>
+        ` At this pace the day ends near ${amount}.`,
+      truncated: " The day has more orders than this chart counts.",
+      today: "Today",
+      lastWeekday: (weekday: string) => `Last ${weekday}`,
+      atThisPace: "At this pace",
+      now: (money: string) => `Now ${money}`,
+      chartLabel: (weekday: string) => `Sales today against last ${weekday}`,
+    },
+    busyHours: {
+      title: "Busy hours",
+      noOrders: (weeks: number) =>
+        `The shop took no order in the ${weeks} weeks before today.`,
+      busiest: (weekday: string, hour: string, orders: number, weeks: number) =>
+        `The busiest hour is ${weekday} at ${hour}: ${ordersEnglish(orders)} on average, from the last ${weeks} weeks. The frame is now.`,
+      truncated: " The weeks have more orders than this chart counts.",
+      chartLabel: "Orders for each hour of each weekday",
+    },
+    stock: {
+      kind: "Order",
+      name: "Stock",
+      itemsToOrder: (count: number) => `${count} items to order`,
+      productsLow: (count: number) =>
+        count === 1
+          ? "1 product is low or out"
+          : `${count} products are low or out`,
+      noneLeft: "None left",
+      left: (quantity: string) => `${quantity} left`,
+      reorderAt: (left: string, point: string) =>
+        `${left}, reorder at ${point}`,
+      title: "Stock to watch",
+      failed: "The stock could not be read.",
+      noCount: "No ingredient has a stock count.",
+      countStock: "Count the stock",
+      enough: (counted: number) =>
+        counted === 1
+          ? "The 1 counted item has enough stock."
+          : `Each of the ${counted} counted items has enough stock.`,
+      short: (counted: number, out: number, low: number) => {
+        const parts: string[] = [];
+        if (out > 0) parts.push(out === 1 ? "1 is out" : `${out} are out`);
+        if (low > 0) parts.push(low === 1 ? "1 is low" : `${low} are low`);
+        const items = counted === 1 ? "1 item" : `${counted} items`;
+        return `Of ${items}, ${parts.join(" and ")}. The mark is the reorder point.`;
+      },
+      ofTarget: (available: string, target: string) =>
+        `${available} of ${target}`,
+    },
+    orders: {
+      kind: "Pack",
+      name: "Open orders",
+      toPack: (count: number, more: boolean) =>
+        count === 1 && !more
+          ? "1 order to pack"
+          : `${more ? "More than " : ""}${count} orders to pack`,
+      oldest: (name: string, placed: string | null) =>
+        `The oldest is ${name}${placed === null ? "" : `, from ${placed}`}`,
+    },
+    mix: {
+      title: "What sold today",
+      failed: "The orders could not be read.",
+      other: "Other",
+      otherProducts: "Other products",
+      sold: (count: number) => `${count} sold`,
+      nothing: "Nothing sold yet today.",
+      summary: (pieces: number, orders: number, top: string, most: number) =>
+        `${piecesEnglish(pieces)} in ${ordersEnglish(orders)}. ${top} sold the most: ${most}.`,
+      truncated: " The day has more orders than this card counts.",
+      chartLabel: "Pieces sold by product",
+    },
+    money: {
+      title: "Money",
+      parts: {
+        ingredients: "Ingredients",
+        packaging: "Packaging",
+        waste: "Waste",
+        feesAndTax: "Fees and tax",
+        margin: "Margin",
+      },
+      planLabel: "The parts of the planned sales",
+      marginFailed: "The margin could not be read.",
+      noPlan: "No product has a price and a cost yet.",
+      marginIs: (percent: number) =>
+        `The margin is ${percent}% of the planned sales.`,
+      payoutsFailed: "The payouts could not be read.",
+      noProvider: "No payment provider is connected.",
+      unread: (providers: readonly string[]) =>
+        ` The payouts of ${providers.join(" and ")} could not be read.`,
+      noPayout: (days: number) =>
+        `No payout arrives in the bank in the next ${days} days.`,
+      arrives: (amount: string, days: number) =>
+        `${amount} arrives in the bank in the next ${days} days.`,
+      payoutsLabel: "Payouts for each day",
+    },
+  },
+  ja: {
+    loading: "読み込み中…",
+    open: "開く",
+    list: (items) => items.join("、"),
+    sales: {
+      title: "今日の売上",
+      failed: "売上を読み込めませんでした。",
+      noSale: (weekday) =>
+        `今日はまだ売上がありません。先週の${weekday}も売上はありませんでした。`,
+      soFar: (money, orders) => `今日はこれまでに${orders}件の注文で${money}`,
+      against: (percent, weekday) => (
+        <>
+          、先週の{weekday}比 {percent}
+        </>
+      ),
+      end: "。",
+      projected: (amount) =>
+        `このペースでは、今日の売上は約${amount}になる見込みです。`,
+      truncated: "このグラフは今日の注文の一部だけを集計しています。",
+      today: "今日",
+      lastWeekday: (weekday) => `先週の${weekday}`,
+      atThisPace: "このペース",
+      now: (money) => `現在 ${money}`,
+      chartLabel: (weekday) => `今日の売上と先週の${weekday}の比較`,
+    },
+    busyHours: {
+      title: "混雑する時間帯",
+      noOrders: (weeks) => `今日までの${weeks}週間に注文はありませんでした。`,
+      busiest: (weekday, hour, orders, weeks) =>
+        `最も混雑するのは${weekday}の${hour}台で、過去${weeks}週間の平均は${orders}件の注文です。枠のマスが現在の時間帯です。`,
+      truncated: "このグラフはこの期間の注文の一部だけを集計しています。",
+      chartLabel: "曜日と時間帯ごとの注文数",
+    },
+    stock: {
+      kind: "発注",
+      name: "在庫",
+      itemsToOrder: (count) => `発注する品目 ${count}件`,
+      productsLow: (count) => `残りわずか・品切れの商品 ${count}件`,
+      noneLeft: "在庫なし",
+      left: (quantity) => `残り${quantity}`,
+      reorderAt: (left, point) => `${left}、発注点 ${point}`,
+      title: "注意が必要な在庫",
+      failed: "在庫を読み込めませんでした。",
+      noCount: "在庫数を記録した材料がありません。",
+      countStock: "在庫を数える",
+      enough: (counted) =>
+        counted === 1
+          ? "数えた1品目は在庫が十分です。"
+          : `数えた${counted}品目はすべて在庫が十分です。`,
+      short: (counted, out, low) => {
+        const parts: string[] = [];
+        if (out > 0) parts.push(`${out}品目が品切れ`);
+        if (low > 0) parts.push(`${low}品目が残りわずか`);
+        return `${counted}品目のうち、${parts.join("、")}です。印は発注点です。`;
+      },
+      ofTarget: (available, target) => `${available} / ${target}`,
+    },
+    orders: {
+      kind: "梱包",
+      name: "未処理の注文",
+      toPack: (count, more) => `梱包する注文 ${count}件${more ? "超" : ""}`,
+      oldest: (name, placed) =>
+        `最も古い注文: ${name}${placed === null ? "" : `（${placed}）`}`,
+    },
+    mix: {
+      title: "今日売れた商品",
+      failed: "注文を読み込めませんでした。",
+      other: "その他",
+      otherProducts: "その他の商品",
+      sold: (count) => `${count}個販売`,
+      nothing: "今日はまだ売れた商品がありません。",
+      summary: (pieces, orders, top, most) =>
+        `${orders}件の注文で${pieces}個が売れました。最も売れたのは${top}（${most}個）です。`,
+      truncated: "このカードは今日の注文の一部だけを集計しています。",
+      chartLabel: "商品ごとの販売個数",
+    },
+    money: {
+      title: "お金の流れ",
+      parts: {
+        ingredients: "材料",
+        packaging: "包材",
+        waste: "ロス",
+        feesAndTax: "手数料と税金",
+        margin: "利益",
+      },
+      planLabel: "計画売上の内訳",
+      marginFailed: "利益率を読み込めませんでした。",
+      noPlan: "価格と原価がそろった商品はまだありません。",
+      marginIs: (percent) => `利益は計画売上の${percent}%です。`,
+      payoutsFailed: "入金情報を読み込めませんでした。",
+      noProvider: "決済サービスが接続されていません。",
+      unread: (providers) =>
+        `${providers.join("と")}の入金情報を読み込めませんでした。`,
+      noPayout: (days) => `今後${days}日間に銀行への入金はありません。`,
+      arrives: (amount, days) =>
+        `今後${days}日間に${amount}が銀行に入金されます。`,
+      payoutsLabel: "日ごとの入金",
+    },
+  },
+});
+
+export type TodayText = (typeof TODAY_MESSAGES)["en"];

@@ -17,7 +17,6 @@ import {
 import { Link } from "react-router";
 
 import type {
-  OnboardingControlRole,
   OnboardingEnvironment,
   OrganisationOnboardingLifecycle,
 } from "@kiji-kinetics/contracts";
@@ -49,6 +48,7 @@ import type {
 import { ORGANISATION_LOGO_ACTIONS } from "./organisation-logo-transport";
 import { AccountSetup } from "./account-onboarding";
 import { assertNever } from "@kiji-kinetics/std";
+import { roleName } from "@kiji-kinetics/ui/role-names";
 import "./organisations.css";
 
 export type WorkspaceRouteTarget = {
@@ -465,7 +465,8 @@ function OrganisationListRow(props: {
   });
   const canManage = props.item.role === "owner";
   const facts = [
-    organisationRoleLabel(props.item.role),
+    // English until the Organisations page has its phase (Plan 101).
+    roleName(props.item.role, "en"),
     organisationPlanLabel(props.item.plan),
   ];
   const lifecycle = organisationLifecycleNote(props.item.lifecycle);
@@ -956,21 +957,6 @@ function organisationLifecycleNote(
       return null;
     default:
       return assertNever(lifecycle, "Unhandled organisation value");
-  }
-}
-
-function organisationRoleLabel(role: OnboardingControlRole): string {
-  switch (role) {
-    case "owner":
-      return "Owner";
-    case "admin":
-      return "Admin";
-    case "operator":
-      return "Operator";
-    case "viewer":
-      return "Viewer";
-    default:
-      return assertNever(role, "Unhandled organisation value");
   }
 }
 

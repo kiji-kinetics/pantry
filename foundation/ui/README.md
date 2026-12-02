@@ -90,7 +90,37 @@ wait in a view.
 
 `SegmentedChoice` is one choice of two to four short options in a form, as a
 pill of native radios. Its `label` names the choice for a screen reader. Use
-`Select` for more options, and `ViewTabs` for the views of a page.
+`Select` for more options, and `ViewTabs` for the views of a page. An option
+with `lang` marks a label in another language, such as `日本語`.
+
+### Languages
+
+The Portal speaks English and Japanese
+([Plan 101](../../docs/plan-101-portal-languages.md)). Text that a person reads
+goes into a catalogue beside its component, in both languages:
+
+```tsx
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+
+const MESSAGES = defineMessages({
+  en: { waiting: (count: number) => `${count} waiting` },
+  ja: { waiting: (count) => `${count}件が待っています` },
+});
+
+const messages = useMessages(MESSAGES);
+```
+
+- English is the source; the Japanese object gets its type, so a missing key
+  stops the type check. A value with a number or a name is a function.
+- `useLanguage()` gives the language. Code outside a component reads
+  `portalLanguage()` and `portalLocale()` from `language-state.ts`; pass
+  `portalLocale()` to each `Intl` call that the person reads. The formatters of
+  `formatting.ts` already follow the language.
+- `page-names.ts` names the pages, the sidebar entries and their groups in
+  Japanese. A new page needs its Japanese name there.
+- `LanguageChoice` (`preferences/language-choice.tsx`) is the choice of the
+  account menu.
 
 ### Select
 

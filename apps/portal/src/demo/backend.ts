@@ -1,6 +1,13 @@
 import {
-  DEFAULT_APPEARANCE,
-  DEFAULT_CHAT_PREFERENCES,
+  applyPreferenceEdit,
+  defaultPreferenceDocument,
+  isPreferenceArea,
+  isUserId,
+  parsePreferenceEdit,
+  parseUserPreferenceDocument,
+  type PreferenceArea,
+  type UserId,
+  type UserPreferenceDocument,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -66,30 +73,59 @@ declare global {
   }
 }
 
-const preferences = new Map<string, unknown>();
-const PREFERENCES: Readonly<Record<string, unknown>> = {
-  appearance: DEFAULT_APPEARANCE,
-  chat: DEFAULT_CHAT_PREFERENCES,
-  kitchen: {
-    appearance: { kind: "inherit" },
-    scene: { labels: "auto", minimap: false },
-  },
-};
+/*
+ * The preferences of the demo person: the theme, the chat widths and the
+ * language. They apply each edit as Pantry does, and the tab's storage keeps
+ * them, so a choice stays after a reload. The shop itself starts again.
+ */
+function preferenceKey(area: PreferenceArea): string {
+  return `pantry:demo:preferences:${area}`;
+}
+
+function demoUserId(): UserId {
+  const userId: unknown = DEMO_PERSON.userId;
+  if (!isUserId(userId)) throw new Error("The demo person needs a user ID.");
+  return userId;
+}
+
+function storedPreference(area: PreferenceArea): UserPreferenceDocument {
+  try {
+    const raw = localStorage.getItem(preferenceKey(area));
+    const parsed =
+      raw === null ? null : parseUserPreferenceDocument(JSON.parse(raw));
+    if (parsed?.ok === true) return parsed.value;
+  } catch {
+    // A demo without storage keeps the choice in the tab.
+  }
+  return defaultPreferenceDocument(demoUserId(), area, Date.now());
+}
 
 function preference(area: string, method: string, body: unknown): DemoAnswer {
-  if (method !== "GET" && isRecord(body) && "values" in body)
-    preferences.set(area, body.values);
-  return {
-    status: 200,
-    body: {
-      userId: DEMO_PERSON.userId,
-      area,
-      schemaVersion: 1,
-      revision: 1,
-      updatedAt: Date.now(),
-      values: preferences.get(area) ?? PREFERENCES[area] ?? {},
-    },
+  if (!isPreferenceArea(area))
+    return {
+      status: 404,
+      body: { ok: false, error: "preferences_area_unknown" },
+    };
+  const current = storedPreference(area);
+  // Pantry answers with the bare document, as `controlJson` sends it.
+  if (method === "GET") return { status: 200, body: current };
+  const edit = isRecord(body) ? parsePreferenceEdit(area, body.command) : null;
+  if (edit === null)
+    return {
+      status: 422,
+      body: { ok: false, error: "preferences_request_invalid" },
+    };
+  const document = {
+    ...applyPreferenceEdit(current, edit),
+    revision: current.revision + 1,
+    updatedAt: Date.now(),
   };
+  try {
+    localStorage.setItem(preferenceKey(area), JSON.stringify(document));
+  } catch {
+    // The answer still carries the choice for this tab.
+  }
+  return { status: 200, body: { kind: "saved", document } };
 }
 
 function answer(

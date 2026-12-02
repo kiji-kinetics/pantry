@@ -189,6 +189,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 98     | A plan      | [plan-98-seams-checkout-joins-purin-checkout.md](../plan-98-seams-checkout-joins-purin-checkout.md)                       |        0 |
 | Plan 99     | A plan      | [plan-99-kiji-migration.md](../plan-99-kiji-migration.md)                                                                 |        7 |
 | Plan 100    | A plan      | [plan-100-kiji-rename.md](../plan-100-kiji-rename.md)                                                                     |        0 |
+| Plan 101    | A plan      | [plan-101-portal-languages.md](../plan-101-portal-languages.md)                                                           |        9 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |

@@ -4,7 +4,7 @@ import {
   patisserieIsMadeToOrder,
   patisserieThumbnail,
 } from "./patisserie.tsx";
-import type { CafeLanguage } from "./checkout-errors.ts";
+import type { Language } from "@kiji-kinetics/std/language";
 import type {
   CafeFlavorMenuCopy,
   CafeInterfaceCopy,
@@ -14,7 +14,7 @@ import type {
   NukiCafeProductId,
 } from "./storefront-types.ts";
 
-export const CAFE_INTERFACE_COPY: Readonly<Record<CafeLanguage, CafeInterfaceCopy>> = {
+export const CAFE_INTERFACE_COPY: Readonly<Record<Language, CafeInterfaceCopy>> = {
   en: {
     htmlLanguage: "en",
     skipLink: "Skip to shopping",
@@ -203,7 +203,7 @@ export const CAFE_INTERFACE_COPY: Readonly<Record<CafeLanguage, CafeInterfaceCop
 };
 
 export const CAFE_FLAVOR_MENU_COPY: Readonly<
-  Record<CafeLanguage, CafeFlavorMenuCopy>
+  Record<Language, CafeFlavorMenuCopy>
 > = {
   en: {
     eyebrow: "Today's menu",
@@ -431,7 +431,7 @@ export const CAFE_PRODUCT_CONFIGURATIONS: readonly (CafeProductConfiguration &
 ];
 
 export const CAFE_PRODUCT_COPY: Readonly<
-  Record<CafeLanguage, Readonly<Record<NukiCafeProductId, CafeProductCopy>>>
+  Record<Language, Readonly<Record<NukiCafeProductId, CafeProductCopy>>>
 > = {
   en: {
     menu_entry_sesame_latte: {

@@ -411,7 +411,7 @@ shop's own systems access. It is for owners and admins; another person sees one 
   (`slate-coral`, shown as Slate, `espresso` or `paper`). The default is `system` and
   `slate-coral`.
 - Preferences belong to the person and follow the person to another browser. The areas
-  are `appearance`, `chat` and `kitchen` (the Kitchen scene).
+  are `appearance`, `chat`, `kitchen` (the Kitchen scene) and `language`.
 - Kitchen pages can have their own light or dark mode. The palette stays the account
   palette.
 - A script in `apps/portal/index.html` sets the theme before the first paint, from the
@@ -419,6 +419,30 @@ shop's own systems access. It is for owners and admins; another person sees one 
   Portal shows the Organisation list or a workspace.
 - If a save fails, the choice stays for the session, and the Portal says that it did
   not sync. After a revision conflict, the Portal applies the edit again one time.
+
+### Languages
+
+- The Portal speaks English and Japanese ([Plan 101](../../../plan-101-portal-languages.md)).
+  A person chooses in the account menu: English and 日本語, each name in its own script
+  and with its own `lang`. The preference area `language` keeps the choice
+  (`set_language`); the default is English.
+- `UserPreferencesProvider` gives the language to `LanguageScope`, which sets
+  `<html lang>` and the language of the formatters. The device keeps the last language
+  (`pantry:portal-language`), so the frame of the account load and the startup script of
+  `apps/portal/index.html` use it before the account's choice loads.
+- Translated in phase 1: the shell (sidebar, tabs, page titles, top bar, switcher,
+  appearance menu, account menu, page search, loading frame), Today and Workspace
+  settings. Other pages show English until their phase. Data (product names, people,
+  server errors, agent answers) stays as it is.
+- The page search finds a page by its name in either language.
+- Dates, numbers and yen use `Intl` with `ja-JP` for Japanese. Japanese uses Inter for
+  Latin letters and figures and a Japanese system font for the rest
+  (`packages/frontend-theme.css`).
+- The shop pages use the same module (`@kiji-kinetics/std/language`); a buyer's choice
+  stays in the browser.
+- `language-journey.js` (`pnpm frontend:journeys --languages`) proves the choice, the
+  reload, a phone, 320 px and the way back to English, with screenshots in
+  `output/portal-japanese/`.
 
 ### Page states and feedback
 
@@ -475,7 +499,8 @@ most used are 560 and 680 px. Today is at most 984 px wide, and Integrations 104
 
 `/demo` opens the real Portal on an example shop, for a presentation. It needs no
 sign-in. The tab answers each request itself: no request to `/v1` and no live socket
-leaves it, and nothing is saved. A sale, a bake or a hand-over changes the shop of the
+leaves it. Only the preferences are saved, in the tab's storage, so a theme or a
+language stays after a reload. A sale, a bake or a hand-over changes the shop of the
 tab until the page loads again. The clock starts at 14:20 of the day, and each page says
 "Example data". The chat answers from the shop, and no model runs. `/demo/exit` ends it.
 The code is `apps/portal/src/demo/`, a chunk that only a demo loads. Its README gives
@@ -561,31 +586,34 @@ no value writes nothing. An unknown area answers `404`.
   `packages/control-api/src/portal/home.ts` parses the view `pantry.home.v1`.
   The Portal adds no Actor SQLite table.
 
-| Browser key                                         | Store            | Holds                                  |
-| --------------------------------------------------- | ---------------- | -------------------------------------- |
-| `pantry:sidebar-expanded`                           | `localStorage`   | The rail choice                        |
-| `pantry:portal-appearance`, `pantry:portal-palette` | `localStorage`   | The first-paint copy of the appearance |
-| `pantry:preferences:<userId>:<area>`                | `localStorage`   | The last accepted preference document  |
-| `pantry:organisation-id:<handle>`                   | `localStorage`   | The id for early reads                 |
-| `pantry.portal.last-used-workspace:<handle>`        | `localStorage`   | The last workspace                     |
-| `pantry:mutation:<intent>`                          | `sessionStorage` | A write key and its fingerprint        |
-| `pantry:stale-release-reload`                       | `sessionStorage` | The release that already reloaded      |
+| Browser key                                         | Store            | Holds                                      |
+| --------------------------------------------------- | ---------------- | ------------------------------------------ |
+| `pantry:sidebar-expanded`                           | `localStorage`   | The rail choice                            |
+| `pantry:portal-appearance`, `pantry:portal-palette` | `localStorage`   | The first-paint copy of the appearance     |
+| `pantry:preferences:<userId>:<area>`                | `localStorage`   | The last accepted preference document      |
+| `pantry:portal-language`                            | `localStorage`   | The device's last language, if not English |
+| `pantry:demo:preferences:<area>`                    | `localStorage`   | The preferences of the demo person         |
+| `pantry:organisation-id:<handle>`                   | `localStorage`   | The id for early reads                     |
+| `pantry.portal.last-used-workspace:<handle>`        | `localStorage`   | The last workspace                         |
+| `pantry:mutation:<intent>`                          | `sessionStorage` | A write key and its fingerprint            |
+| `pantry:stale-release-reload`                       | `sessionStorage` | The release that already reloaded          |
 
 ### Main files
 
-| File                                                                                         | Owns                                                                        |
-| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `foundation/ui/route.ts`, `surfaces/portal/ui/pages.tsx`                                     | The page list, the address parser and the render function of each page      |
-| `surfaces/portal/ui/portal.tsx`                                                              | The router and the `ControlPortalApp` state                                 |
-| `surfaces/portal/ui/shell.tsx`, `foundation/ui/console-sidebar.tsx`                          | `PortalFrame`, `WorkspaceLayout`, the sidebar foot, the rail and the drawer |
-| `surfaces/portal/ui/workspace-navigation.tsx`, `foundation/ui/page-tabs.tsx`                 | The sidebar links of the entries, the page tabs and the head of a page      |
-| `surfaces/portal/ui/workspace-search.tsx`                                                    | The page search: its button, its shortcut and its dialog                    |
-| `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                     |
-| `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu               |
-| `surfaces/portal/ui/portal-shell.tsx`                                                        | Sign-in, loading, failure and not-found views                               |
-| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Today page and its server view                                          |
-| `foundation/ui/preferences/`                                                                 | The preference owner and the appearance control                             |
-| `surfaces/portal/ui/styles.css`, `packages/frontend-theme.css`                               | The Portal styles and the shared tokens                                     |
+| File                                                                                         | Owns                                                                           |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `foundation/ui/route.ts`, `surfaces/portal/ui/pages.tsx`                                     | The page list, the address parser and the render function of each page         |
+| `surfaces/portal/ui/portal.tsx`                                                              | The router and the `ControlPortalApp` state                                    |
+| `surfaces/portal/ui/shell.tsx`, `foundation/ui/console-sidebar.tsx`                          | `PortalFrame`, `WorkspaceLayout`, the sidebar foot, the rail and the drawer    |
+| `surfaces/portal/ui/workspace-navigation.tsx`, `foundation/ui/page-tabs.tsx`                 | The sidebar links of the entries, the page tabs and the head of a page         |
+| `surfaces/portal/ui/workspace-search.tsx`                                                    | The page search: its button, its shortcut and its dialog                       |
+| `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                        |
+| `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu                  |
+| `surfaces/portal/ui/portal-shell.tsx`                                                        | Sign-in, loading, failure and not-found views                                  |
+| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Today page and its server view                                             |
+| `foundation/ui/preferences/`                                                                 | The preference owner, the appearance control and the language choice           |
+| `packages/std/src/language.ts`, `foundation/ui/language.tsx`, `foundation/ui/page-names.ts`  | The languages, the message format, `LanguageScope` and the Japanese page names |
+| `surfaces/portal/ui/styles.css`, `packages/frontend-theme.css`                               | The Portal styles and the shared tokens                                        |
 
 In `scripts/layers.json`, `portal.tsx`, `shell.tsx`, `portal-shell.tsx` and the chat are
 `surfaces/portal`. `console-sidebar.tsx`, `console-tools.tsx`, `route.ts`,
@@ -693,7 +721,8 @@ drawer. It shares the theme tokens.
   `portal-chat-approval-wait.test.ts`, `portal-chat-finalization.test.ts`,
   `portal-order-cancel.test.ts` and `portal-supplier-payout-read.test.ts`.
 - Browser journeys in `scripts/` (`pnpm frontend:journeys --portal` runs the first
-  five on the Portal alone): `frontend-foundation/demo-journey.js`,
+  six on the Portal alone): `frontend-foundation/demo-journey.js`,
+  `frontend-foundation/language-journey.js`,
   `frontend-foundation/portal-journey.js`,
   `frontend-foundation/portal-navigation-journey.js`,
   `frontend-foundation/portal-pages-journey.js`, `frontend-foundation/portal-ui-journey.js`,

@@ -72,6 +72,35 @@ async function preferenceJourney(context: TestContext): Promise<void> {
     await preferenceDocument(await preferenceRequest(signedInAgain, "chat")),
   ).toEqual(merged);
 
+  // Alice reads the Portal in Japanese (Plan 101). Her choice follows her to
+  // the new session, and the store refuses a language that the Portal does
+  // not speak.
+  const firstLanguage = await preferenceDocument(
+    await preferenceRequest(alice, "language"),
+  );
+  if (firstLanguage.area !== "language") throw new Error("Missing language");
+  expect(firstLanguage.values).toEqual({ language: "en" });
+  const japanese = await saveDocument(
+    await preferenceRequest(alice, "language", {
+      expectedRevision: firstLanguage.revision,
+      command: { kind: "set_language", language: "ja" },
+    }),
+    "saved",
+  );
+  expect(
+    await preferenceDocument(
+      await preferenceRequest(signedInAgain, "language"),
+    ),
+  ).toEqual(japanese);
+  expect(
+    (
+      await preferenceRequest(alice, "language", {
+        expectedRevision: japanese.revision,
+        command: { kind: "set_language", language: "fr" },
+      })
+    ).status,
+  ).toBe(422);
+
   // Bob reads only his own preferences, and he cannot change Alice's: not
   // from a tab that still expects Alice's account, and not by naming her.
   const isolated = await preferenceDocument(
@@ -143,6 +172,8 @@ async function preferenceJourney(context: TestContext): Promise<void> {
     concurrentWrites: [200, 409],
     mergedRevision: merged.revision,
     values: merged.values,
+    language: japanese.values,
+    unknownLanguageWrite: 422,
     crossUserWrite: 422,
     staleAccountWrite: 409,
     staleAccountPreservesBothUsers: true,

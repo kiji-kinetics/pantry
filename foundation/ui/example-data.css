@@ -24,3 +24,8 @@
 :root:has(.example-data-label) .example-data-floating {
   display: none;
 }
+/* The floating label stands over the sidebar foot, where the account menu
+   opens. */
+:root:has(.identity-menu[open]) .example-data-floating {
+  visibility: hidden;
+}

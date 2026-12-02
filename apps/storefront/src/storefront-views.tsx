@@ -5,7 +5,7 @@ import type {
   CommerceBuyerQuotedShippingCheckoutV1,
 } from "@kiji-kinetics/commerce-client";
 import { assertNever } from "@kiji-kinetics/std";
-import type { CafeLanguage } from "./checkout-errors.ts";
+import type { Language } from "@kiji-kinetics/std/language";
 import type {
   BuyerTimelineItem,
   CafeFlavorMenuCopy,
@@ -241,7 +241,7 @@ export function CafeModifierControls(
     groups: readonly CommerceBuyerModifierGroupV1[];
     selectedOptionIds: readonly string[];
     disabled: boolean;
-    language: CafeLanguage;
+    language: Language;
     label: string;
     onChange: React.ChangeEventHandler<HTMLInputElement>;
   }>,

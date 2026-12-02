@@ -33,6 +33,9 @@ import {
 } from "@kiji-kinetics/ui/index";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import type {
   HomeAttentionItem,
   HomeBlocker,
@@ -40,6 +43,101 @@ import type {
   HomeSourceObservation,
 } from "@kiji-kinetics/control-api";
 import "./home.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    unavailable: "Today is unavailable",
+    roleCannotView: "Your role cannot view this workspace.",
+    readFailed: "Today could not be read.",
+    tryAgain: "Try again",
+    dataDelayed: "Some connected data is delayed.",
+    /** The sentence after `dataDelayed`, with its gap. */
+    lastObserved: (time: string) => ` Last observed ${time}.`,
+    preparing: "Preparing your daily brief",
+    loading: "Loading current work and operating facts…",
+    refreshing: "Refreshing the daily brief…",
+    toDo: "To do",
+    nothingNeedsYou: "Nothing needs you now.",
+    /** The day of the read: "Monday 30 November." */
+    today: (date: string) => `${date}.`,
+    thingsNeedYou: (count: number) =>
+      count === 1 ? " 1 thing needs you." : ` ${count} things need you.`,
+    approve: "Approve",
+    approvals: "Approvals",
+    problem: "Problem",
+    problems: "Problems",
+    open: "Open",
+    attentionReason: (status: string, reason: string) => `${status}. ${reason}`,
+    attentionNote: (reason: string, resource: string, time: string) =>
+      `${reason} ${resource}, ${time}`,
+    commerceUnread: "Payments and shipments could not be checked",
+    paymentsFailed: (count: number) =>
+      count === 1 ? "1 payment failed" : `${count} payments failed`,
+    shipmentsDelayed: (count: number) =>
+      count === 1 ? "1 shipment is delayed" : `${count} shipments are delayed`,
+    dataFreshness: "Data freshness",
+    attentionStatus: {
+      awaiting_review: "Awaiting review",
+      blocked: "Blocked",
+      failed: "Failed",
+      uncertain: "Outcome uncertain",
+    } satisfies Record<HomeAttentionItem["status"], string>,
+    source: {
+      commerce: "Commerce",
+      governed_work: "Approval workflow",
+      workspace_readiness: "Workspace readiness",
+    } satisfies Record<HomeSourceObservation["kind"], string>,
+    sourceStatus: {
+      current: "Current",
+      delayed: "Delayed",
+      unavailable: "Unavailable",
+    } satisfies Record<HomeSourceObservation["status"], string>,
+  },
+  ja: {
+    unavailable: "今日のページを表示できません",
+    roleCannotView: "あなたの役割では、このワークスペースを表示できません。",
+    readFailed: "今日のページを読み込めませんでした。",
+    tryAgain: "再試行",
+    dataDelayed: "接続先のデータの一部が遅れています。",
+    lastObserved: (time) => `最終確認: ${time}。`,
+    preparing: "今日の概要を準備しています",
+    loading: "現在の作業と営業データを読み込んでいます…",
+    refreshing: "今日の概要を更新しています…",
+    toDo: "やること",
+    nothingNeedsYou: "いま対応が必要なことはありません。",
+    today: (date) => `${date}。`,
+    thingsNeedYou: (count) => `対応が必要なことが${count}件あります。`,
+    approve: "承認",
+    approvals: "承認待ちの項目",
+    problem: "問題",
+    problems: "問題の一覧",
+    open: "開く",
+    attentionReason: (status, reason) => `${status}。${reason}`,
+    attentionNote: (reason, resource, time) => `${reason} ${resource}、${time}`,
+    commerceUnread: "支払いと配送を確認できませんでした",
+    paymentsFailed: (count) => `支払いが${count}件失敗しました`,
+    shipmentsDelayed: (count) => `配送が${count}件遅れています`,
+    dataFreshness: "データの更新状況",
+    attentionStatus: {
+      awaiting_review: "確認待ち",
+      blocked: "ブロック中",
+      failed: "失敗",
+      uncertain: "結果が不明",
+    },
+    source: {
+      commerce: "販売",
+      governed_work: "承認フロー",
+      workspace_readiness: "ワークスペースの準備状況",
+    },
+    sourceStatus: {
+      current: "最新",
+      delayed: "遅延",
+      unavailable: "利用できません",
+    },
+  },
+});
+
+type HomeMessages = (typeof MESSAGES)["en"];
 
 /**
  * The addresses of Home's links. The Approvals and activity section is on
@@ -142,6 +240,7 @@ function HomePageView(props: {
   readonly commerceProblems: CommerceProblemsState;
   readonly retry: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   switch (props.content.kind) {
     case "loading":
       return <HomeLoading />;
@@ -152,6 +251,7 @@ function HomePageView(props: {
           content={props.content}
           blocks={props.blocks}
           commerceProblems={props.commerceProblems}
+          messages={messages}
         />
       );
     case "failed":
@@ -168,7 +268,7 @@ function HomePageView(props: {
     case "unauthorized":
       return (
         <EmptyState
-          title="Today is unavailable"
+          title={messages.unavailable}
           detail={props.content.reason}
           action={null}
         />
@@ -257,10 +357,11 @@ async function loadHomePage(
   } catch (error) {
     if (requestRevision.current !== revision) return;
     const kind = error instanceof ControlApiError ? error.kind : null;
-    setContent(homeFailureContent(kind));
+    setContent(homeFailureContent(kind, MESSAGES[portalLanguage()]));
   }
 }
 
+/** The ready page. Its text is in the language of the Portal when the read ends. */
 function readyHomeContent(
   home: HomeSnapshot,
   updating: boolean,
@@ -268,7 +369,7 @@ function readyHomeContent(
   return {
     kind: "ready",
     data: home,
-    freshness: homeFreshness(home),
+    freshness: homeFreshness(home, MESSAGES[portalLanguage()]),
     updating,
   };
 }
@@ -299,29 +400,28 @@ function refreshingPageContent(content: HomePageContent): HomePageContent {
 
 function homeFailureContent(
   errorKind: ControlErrorKind | null,
+  messages: HomeMessages,
 ): Variant<PageContent<HomeSnapshot>, "failed" | "unauthorized"> {
   if (errorKind === "forbidden") {
-    return {
-      kind: "unauthorized",
-      reason: "Your role cannot view this workspace.",
-    };
+    return { kind: "unauthorized", reason: messages.roleCannotView };
   }
   return {
     kind: "failed",
-    problem: "Today could not be read.",
-    recovery: { label: "Try again" },
+    problem: messages.readFailed,
+    recovery: { label: messages.tryAgain },
   };
 }
 
 function homeFreshness(
   home: HomeSnapshot,
+  messages: HomeMessages,
 ): Variant<PageContent<HomeSnapshot>, "ready">["freshness"] {
   const delayed = home.sourceObservations.find(sourceObservationIsDelayed);
   if (delayed?.observedAt !== null && delayed?.observedAt !== undefined) {
     return {
       kind: "delayed",
       observedAt: delayed.observedAt,
-      explanation: "Some connected data is delayed.",
+      explanation: messages.dataDelayed,
     };
   }
   return { kind: "current" };
@@ -340,14 +440,15 @@ function sourceObservationIsDelayed(
 }
 
 function HomeLoading(): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <section
       className="portal-band home-section"
       aria-labelledby="home-loading-title"
       aria-busy="true"
     >
-      <h2 id="home-loading-title">Preparing your daily brief</h2>
-      <p role="status">Loading current work and operating facts…</p>
+      <h2 id="home-loading-title">{messages.preparing}</h2>
+      <p role="status">{messages.loading}</p>
     </section>
   );
 }
@@ -357,7 +458,9 @@ function HomeReady(props: {
   readonly content: Variant<PageContent<HomeSnapshot>, "ready">;
   readonly blocks: TodayBlocks;
   readonly commerceProblems: CommerceProblemsState;
+  readonly messages: HomeMessages;
 }): React.ReactNode {
+  const { messages } = props;
   const snapshot = props.content.data;
   const lifecycle = snapshot.workspace.lifecycle;
   const active = lifecycle === "active";
@@ -369,32 +472,38 @@ function HomeReady(props: {
   const problems: readonly WorkListRow[] = [
     ...snapshot.attention
       .filter(isPantryHomeAttention)
-      .map(attentionRow.bind(null, props.links)),
+      .map(attentionRow.bind(null, props.links, messages)),
     ...(settingUp
       ? []
       : snapshot.blockers
           .filter(isPantryHomeBlocker)
           .map(blockerRow.bind(null, props.links))),
-    ...(active ? commerceProblemRows(props.links, props.commerceProblems) : []),
+    ...(active
+      ? commerceProblemRows(props.links, messages, props.commerceProblems)
+      : []),
   ];
+  const isApproval = (row: WorkListRow): boolean =>
+    row.kind === messages.approve;
   const [waiting, setWaiting] = React.useState(0);
   const problemRows = (
     <WorkRows
-      kind="Problem"
-      name="Problems"
+      kind={messages.problem}
+      name={messages.problems}
       content={{ kind: "ready", rows: problems }}
     />
   );
   if (!active)
     return (
       <div className="today">
-        {renderHomeFreshness(props.content, active)}
+        {renderHomeFreshness(props.content, active, messages)}
         {problems.length === 0 ? null : (
-          <WorkList title="To do" empty="Nothing needs you now.">
+          <WorkList title={messages.toDo} empty={messages.nothingNeedsYou}>
             {problemRows}
           </WorkList>
         )}
-        {settingUp ? null : renderHomeSources(snapshot.sourceObservations)}
+        {settingUp
+          ? null
+          : renderHomeSources(snapshot.sourceObservations, messages)}
       </div>
     );
   /* The order is fixed: what needs the person first, in the order of the day
@@ -403,31 +512,27 @@ function HomeReady(props: {
   const { blocks } = props;
   return blocks.frame(
     <div className="today">
-      {renderHomeFreshness(props.content, active)}
+      {renderHomeFreshness(props.content, active, messages)}
       <p className="today-brief">
-        {todayWords(props.content.data.generatedAt)}
-        {waiting === 0
-          ? null
-          : waiting === 1
-            ? " 1 thing needs you."
-            : ` ${waiting} things need you.`}
+        {todayWords(props.content.data.generatedAt, messages)}
+        {waiting === 0 ? null : messages.thingsNeedYou(waiting)}
       </p>
       <WorkList
-        title="To do"
-        empty="Nothing needs you now."
+        title={messages.toDo}
+        empty={messages.nothingNeedsYou}
         onCount={setWaiting}
       >
         <WorkRows
-          kind="Approve"
-          name="Approvals"
+          kind={messages.approve}
+          name={messages.approvals}
           content={{ kind: "ready", rows: problems.filter(isApproval) }}
         />
         {blocks.bake}
         {blocks.order}
         {blocks.pack}
         <WorkRows
-          kind="Problem"
-          name="Problems"
+          kind={messages.problem}
+          name={messages.problems}
           content={{
             kind: "ready",
             rows: problems.filter((row) => !isApproval(row)),
@@ -442,24 +547,20 @@ function HomeReady(props: {
         {blocks.mix}
         {blocks.hours}
       </div>
-      {renderHomeSources(snapshot.sourceObservations)}
+      {renderHomeSources(snapshot.sourceObservations, messages)}
     </div>,
   );
 }
 
-const APPROVE = "Approve";
-
-function isApproval(row: WorkListRow): boolean {
-  return row.kind === APPROVE;
-}
-
 /** The day of the read, in the words of the reader: "Monday 30 November." */
-function todayWords(generatedAt: number): string {
-  return `${new Intl.DateTimeFormat(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).format(new Date(generatedAt))}.`;
+function todayWords(generatedAt: number, messages: HomeMessages): string {
+  return messages.today(
+    new Intl.DateTimeFormat(portalLocale(), {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).format(new Date(generatedAt)),
+  );
 }
 
 function isPantryHomeAttention(item: HomeAttentionItem): boolean {
@@ -470,19 +571,29 @@ function isPantryHomeBlocker(blocker: HomeBlocker): boolean {
   return blocker.title !== "Commerce data is unavailable";
 }
 
-function attentionRow(links: HomeLinks, item: HomeAttentionItem): WorkListRow {
+function attentionRow(
+  links: HomeLinks,
+  messages: HomeMessages,
+  item: HomeAttentionItem,
+): WorkListRow {
   /* A row that waits for a review says so with its action. Each other state
    * is a fact that the reason alone does not carry. */
   const reason =
     item.status === "awaiting_review"
       ? item.reason
-      : `${attentionStatusLabel(item.status)}. ${item.reason}`;
-  const note = `${reason} ${item.resource.label}, ${formatObservedAt(item.observedAt)}`;
+      : messages.attentionReason(
+          messages.attentionStatus[item.status],
+          item.reason,
+        );
   return {
     id: `${item.kind}:${item.resource.kind}:${item.observedAt}`,
     title: item.title,
-    ...(item.status === "awaiting_review" ? { kind: APPROVE } : {}),
-    note,
+    ...(item.status === "awaiting_review" ? { kind: messages.approve } : {}),
+    note: messages.attentionNote(
+      reason,
+      item.resource.label,
+      formatObservedAt(item.observedAt),
+    ),
     amount: null,
     quiet: false,
     action: homeAction(links, item.nextAction),
@@ -509,6 +620,7 @@ function blockerRow(links: HomeLinks, blocker: HomeBlocker): WorkListRow {
  */
 function commerceProblemRows(
   links: HomeLinks,
+  messages: HomeMessages,
   state: CommerceProblemsState,
 ): readonly WorkListRow[] {
   if (state.kind === "loading") return [];
@@ -517,13 +629,13 @@ function commerceProblemRows(
     if (count === null || count === 0) continue;
     rows.push({
       id: name,
-      title: commerceProblemTitle(name, count),
+      title: commerceProblemTitle(messages, name, count),
       note: null,
       amount: null,
       quiet: false,
       action: {
         kind: "open",
-        label: "Open",
+        label: messages.open,
         to: workspacePagePath(
           links.organisationHandle,
           links.workspaceHandle,
@@ -536,7 +648,7 @@ function commerceProblemRows(
   if (state.counts.some(countIsUnread))
     rows.push({
       id: "commerce_unread",
-      title: "Payments and shipments could not be checked",
+      title: messages.commerceUnread,
       note: null,
       amount: null,
       quiet: false,
@@ -551,16 +663,15 @@ function countIsUnread(problem: CommerceProblemCount): boolean {
 }
 
 function commerceProblemTitle(
+  messages: HomeMessages,
   name: CommerceProblemCount["name"],
   count: number,
 ): string {
   switch (name) {
     case "payment_failures":
-      return count === 1 ? "1 payment failed" : `${count} payments failed`;
+      return messages.paymentsFailed(count);
     case "delayed_shipments":
-      return count === 1
-        ? "1 shipment is delayed"
-        : `${count} shipments are delayed`;
+      return messages.shipmentsDelayed(count);
     default:
       return assertNever(name, "Unhandled Home value");
   }
@@ -572,11 +683,12 @@ function commerceProblemTitle(
  */
 function renderHomeSources(
   observations: readonly HomeSourceObservation[],
+  messages: HomeMessages,
 ): React.ReactNode {
   if (observations.every(sourceObservationIsCurrent)) return null;
   return (
-    <p className="home-sources" aria-label="Data freshness">
-      {observations.map(renderSourceObservation)}
+    <p className="home-sources" aria-label={messages.dataFreshness}>
+      {observations.map(renderSourceObservation.bind(null, messages))}
     </p>
   );
 }
@@ -584,11 +696,12 @@ function renderHomeSources(
 function renderHomeFreshness(
   content: Variant<PageContent<HomeSnapshot>, "ready">,
   active: boolean,
+  messages: HomeMessages,
 ): React.ReactNode {
   if (content.updating) {
     return (
       <Notice tone="neutral" announcement="polite">
-        Refreshing the daily brief…
+        {messages.refreshing}
       </Notice>
     );
   }
@@ -601,8 +714,10 @@ function renderHomeFreshness(
       if (!active) return null;
       return (
         <Notice tone="warning" announcement="none">
-          {content.freshness.explanation} Last observed{" "}
-          {formatObservedAt(content.freshness.observedAt)}.
+          {content.freshness.explanation}
+          {messages.lastObserved(
+            formatObservedAt(content.freshness.observedAt),
+          )}
         </Notice>
       );
     default:
@@ -611,6 +726,7 @@ function renderHomeFreshness(
 }
 
 function renderSourceObservation(
+  messages: HomeMessages,
   observation: HomeSourceObservation,
 ): React.ReactNode {
   return (
@@ -620,8 +736,8 @@ function renderSourceObservation(
         aria-hidden="true"
       />
       <span>
-        {sourceLabel(observation.kind)} ·{" "}
-        {sourceStatusLabel(observation.status)}
+        {messages.source[observation.kind]} ·{" "}
+        {messages.sourceStatus[observation.status]}
         {observation.observedAt === null ? null : (
           <>
             {" "}
@@ -685,47 +801,6 @@ function homeDestinationPath(
       return workspacePagePath(organisationHandle, workspaceHandle, "settings");
     default:
       return assertNever(destination, "Unhandled Home value");
-  }
-}
-
-function attentionStatusLabel(status: HomeAttentionItem["status"]): string {
-  switch (status) {
-    case "awaiting_review":
-      return "Awaiting review";
-    case "blocked":
-      return "Blocked";
-    case "failed":
-      return "Failed";
-    case "uncertain":
-      return "Outcome uncertain";
-    default:
-      return assertNever(status, "Unhandled Home value");
-  }
-}
-
-function sourceLabel(kind: HomeSourceObservation["kind"]): string {
-  switch (kind) {
-    case "commerce":
-      return "Commerce";
-    case "governed_work":
-      return "Approval workflow";
-    case "workspace_readiness":
-      return "Workspace readiness";
-    default:
-      return assertNever(kind, "Unhandled Home value");
-  }
-}
-
-function sourceStatusLabel(status: HomeSourceObservation["status"]): string {
-  switch (status) {
-    case "current":
-      return "Current";
-    case "delayed":
-      return "Delayed";
-    case "unavailable":
-      return "Unavailable";
-    default:
-      return assertNever(status, "Unhandled Home value");
   }
 }
 

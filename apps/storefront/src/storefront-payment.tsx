@@ -10,7 +10,7 @@ import {
   isQuoteExpiredError,
   paymentSessionError,
 } from "./checkout-errors.ts";
-import type { CafeLanguage } from "./checkout-errors.ts";
+import type { Language } from "@kiji-kinetics/std/language";
 import type { StorefrontApp } from "./storefront.tsx";
 import type {
   BuyerContext,
@@ -35,12 +35,12 @@ import {
   shippingReceipt,
 } from "./checkout-recovery.ts";
 
-const FRAME_UNAVAILABLE: Readonly<Record<CafeLanguage, string>> = {
+const FRAME_UNAVAILABLE: Readonly<Record<Language, string>> = {
   en: "The payment page did not open. Try again.",
   ja: "お支払い画面を開けませんでした。もう一度お試しください。",
 };
 
-const PAYMENT_NOT_ENDED: Readonly<Record<CafeLanguage, string>> = {
+const PAYMENT_NOT_ENDED: Readonly<Record<Language, string>> = {
   en: "The payment could not be cancelled now. Try again in a minute.",
   ja: "現在お支払いを取り消せません。しばらくしてから、もう一度お試しください。",
 };
@@ -52,7 +52,7 @@ const CLOSED_FRAME: PaymentCollection = {
   closed: true,
 };
 
-const CHECK_OUT_AGAIN: Readonly<Record<CafeLanguage, string>> = {
+const CHECK_OUT_AGAIN: Readonly<Record<Language, string>> = {
   en: "This quote expired. Check out again.",
   ja: "見積もりの有効期限が切れました。もう一度ご注文手続きをしてください。",
 };

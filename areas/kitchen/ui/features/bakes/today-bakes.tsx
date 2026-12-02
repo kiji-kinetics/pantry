@@ -1,5 +1,6 @@
 import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
 import React from "react";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import type {
   BakeBoard,
   BakeProposalView,
@@ -18,6 +19,9 @@ import {
   type WorkListRow,
 } from "@kiji-kinetics/ui/index";
 import { ChartCard, Ring } from "@kiji-kinetics/ui/charts";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { decideBake, readBakes, refusalText } from "./requests";
 import { runStateWords } from "./run-words";
 import "./today-bakes.css";
@@ -45,6 +49,104 @@ import "./today-bakes.css";
 const REFRESH_MS = 60_000;
 /** The card shows this many products; the Bakes page shows each one. */
 const SHOWN_PRODUCTS = 8;
+
+function piecesEnglish(count: number): string {
+  return count === 1 ? "1 piece" : `${count} pieces`;
+}
+
+const MESSAGES = defineMessages({
+  en: {
+    kind: "Bake",
+    name: "Bakes",
+    title: "On the counter",
+    loading: "Loading…",
+    failed: "The bakes could not be read.",
+    noLevel: "No product has a stock level.",
+    setLevels: "Set stock levels",
+    /** The pieces baked today, and the products below their level. */
+    counter: (pieces: number, below: number) =>
+      `${piecesEnglish(pieces)} baked today. ${
+        below === 0
+          ? "Each product is at its level."
+          : below === 1
+            ? "1 product is below its level."
+            : `${below} products are below their level.`
+      }`,
+    more: (count: number, page: string) => `${count} more on ${page}`,
+    state: {
+      notCounted: "Not counted",
+      full: "Full",
+      baking: "Baking",
+      good: "Good",
+      bake: (pieces: number) => `Bake ${pieces}`,
+      noBake: "No bake yet",
+    },
+    level: (level: number) => `Level ${level}`,
+    ofLevel: (counter: number, level: number) => `${counter} of ${level}`,
+    notCounted: "The counter stock is not counted.",
+    onCounter: (counter: number, level: number) =>
+      `${counter} on the counter, level ${level}`,
+    noProposal: (stock: string) => `${stock}. No bake is proposed.`,
+    noOven: (location: string) => `No oven at ${location}.`,
+    shadow: (stock: string) => `${stock}. Shadow mode: the oven gets nothing.`,
+    action: {
+      bake: "Bake",
+      open: "Open",
+      start: "Start",
+      approve: "Approve",
+    },
+    approvedNoRun: "Approved. No run yet.",
+    shadowRun: "Shadow run",
+    bakeRun: "Bake run",
+    run: (name: string, words: string) => `${name}: ${words.toLowerCase()}.`,
+    withProblem: (words: string, problem: string) => `${words} ${problem}`,
+  },
+  ja: {
+    kind: "焼成",
+    name: "焼成の情報",
+    title: "店頭の商品",
+    loading: "読み込み中…",
+    failed: "焼成の情報を読み込めませんでした。",
+    noLevel: "店頭在庫の目安がある商品がありません。",
+    setLevels: "目安を設定",
+    counter: (pieces, below) =>
+      `今日は${pieces}個を焼成しました。${
+        below === 0
+          ? "すべての商品が目安に達しています。"
+          : `${below}種類の商品が目安を下回っています。`
+      }`,
+    more: (count, page) => `${page}ページでほか${count}件を見る`,
+    state: {
+      notCounted: "未計数",
+      full: "十分",
+      baking: "焼成中",
+      good: "問題なし",
+      bake: (pieces) => `${pieces}個焼成`,
+      noBake: "焼成予定なし",
+    },
+    level: (level) => `目安 ${level}`,
+    ofLevel: (counter, level) => `${counter} / ${level}`,
+    notCounted: "店頭在庫はまだ数えていません。",
+    onCounter: (counter, level) => `店頭に${counter}個、目安${level}個`,
+    noProposal: (stock) => `${stock}。焼成の提案はありません。`,
+    noOven: (location) => `${location}にオーブンがありません。`,
+    shadow: (stock) =>
+      `${stock}。シャドーモードのため、オーブンには何も送りません。`,
+    action: {
+      bake: "焼成",
+      open: "開く",
+      start: "開始",
+      approve: "承認",
+    },
+    approvedNoRun: "承認済みです。焼成はまだ始まっていません。",
+    shadowRun: "シャドー実行",
+    bakeRun: "焼成",
+    run: (name, words) => `${name}: ${words}。`,
+    withProblem: (words, problem) => `${words}${problem}`,
+  },
+});
+
+type Text = (typeof MESSAGES)["en"];
 
 type Approval = Mutation<string, null, void>;
 
@@ -97,11 +199,12 @@ export function TodayBakes(
   props: Readonly<{ bakesHref: string }>,
 ): React.ReactNode {
   const { loaded, approval } = useTodayBoard();
+  const text = useMessages(MESSAGES);
   return (
     <WorkRows
-      kind="Bake"
-      name="Bakes"
-      content={bakeContent(loaded, props.bakesHref, approval)}
+      kind={text.kind}
+      name={text.name}
+      content={bakeContent(loaded, props.bakesHref, approval, text)}
     />
   );
 }
@@ -139,21 +242,22 @@ type CounterTone = "accent" | "ok" | "bad";
 function counterState(
   level: BakeStockLevelView,
   proposal: BakeProposalView | undefined,
+  text: Text["state"],
 ): Readonly<{ tone: CounterTone; words: string }> {
   if (level.counterPieces === null)
-    return { tone: "accent", words: "Not counted" };
+    return { tone: "accent", words: text.notCounted };
   if (level.counterPieces >= level.levelPieces)
-    return { tone: "ok", words: "Full" };
+    return { tone: "ok", words: text.full };
   if (proposal?.state === "approved")
-    return { tone: "accent", words: "Baking" };
+    return { tone: "accent", words: text.baking };
   const pieces = proposal?.quantityPieces ?? level.toBakePieces;
   if (proposal !== undefined || level.workflowId === null)
     return pieces === null || pieces === 0
-      ? { tone: "ok", words: "Good" }
-      : { tone: "accent", words: `Bake ${pieces}` };
+      ? { tone: "ok", words: text.good }
+      : { tone: "accent", words: text.bake(pieces) };
   return level.toBakePieces === 0
-    ? { tone: "ok", words: "Good" }
-    : { tone: "bad", words: "No bake yet" };
+    ? { tone: "ok", words: text.good }
+    : { tone: "bad", words: text.noBake };
 }
 
 export function TodayCounter(
@@ -161,26 +265,22 @@ export function TodayCounter(
 ): React.ReactNode {
   const { loaded } = useTodayBoard();
   const photos = usePagePhotos();
+  const text = useMessages(MESSAGES);
+  const bakesName = workspacePageText("bakes", useLanguage()).title;
   if (loaded.kind === "loading")
-    return <ChartCard title="On the counter" line="Loading…" wide />;
+    return <ChartCard title={text.title} line={text.loading} wide />;
   if (loaded.kind === "failed")
-    return (
-      <ChartCard
-        title="On the counter"
-        line="The bakes could not be read."
-        wide
-      />
-    );
+    return <ChartCard title={text.title} line={text.failed} wide />;
   const board = loaded.value;
   if (board.levels.length === 0)
     return (
       <ChartCard
-        title="On the counter"
+        title={text.title}
         line={
           <>
-            No product has a stock level.{" "}
+            {text.noLevel}{" "}
             <ButtonLink variant="link" to={props.bakesHref}>
-              Set stock levels
+              {text.setLevels}
             </ButtonLink>
           </>
         }
@@ -190,7 +290,7 @@ export function TodayCounter(
   const active = activeProposals(board);
   const items = board.levels.map((level) => ({
     level,
-    state: counterState(level, active.get(level.inventoryItemId)),
+    state: counterState(level, active.get(level.inventoryItemId), text.state),
   }));
   // The products with something to do come first, as in the To do list.
   const ordered = [
@@ -206,20 +306,15 @@ export function TodayCounter(
   const more = ordered.length - SHOWN_PRODUCTS;
   return (
     <ChartCard
-      title="On the counter"
+      title={text.title}
       line={
         <>
-          {baked === 1 ? "1 piece" : `${baked} pieces`} baked today.{" "}
-          {below === 0
-            ? "Each product is at its level."
-            : below === 1
-              ? "1 product is below its level."
-              : `${below} products are below their level.`}
+          {text.counter(baked, below)}
           {more > 0 ? (
             <>
               {" "}
               <ButtonLink variant="link" to={props.bakesHref}>
-                {more} more on Bakes
+                {text.more(more, bakesName)}
               </ButtonLink>
             </>
           ) : null}
@@ -248,8 +343,8 @@ export function TodayCounter(
             <strong>{level.productName}</strong>
             <span className="today-counter-count">
               {level.counterPieces === null
-                ? `Level ${level.levelPieces}`
-                : `${level.counterPieces} of ${level.levelPieces}`}
+                ? text.level(level.levelPieces)
+                : text.ofLevel(level.counterPieces, level.levelPieces)}
             </span>
             <span className="today-counter-state" data-tone={state.tone}>
               {state.words}
@@ -265,12 +360,13 @@ function bakeContent(
   loaded: TodayBoard["loaded"],
   bakesHref: string,
   approval: Approval,
+  text: Text,
 ): WorkListContent {
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
   return {
     kind: "ready",
-    rows: bakeRows(loaded.value, bakesHref, approval),
+    rows: bakeRows(loaded.value, bakesHref, approval, text),
   };
 }
 
@@ -279,13 +375,14 @@ function bakeRows(
   board: BakeBoard,
   bakesHref: string,
   approval: Approval,
+  text: Text,
 ): readonly WorkListRow[] {
   const active = activeProposals(board);
   return board.levels.map((level) => {
     const proposal = active.get(level.inventoryItemId);
     return proposal === undefined
-      ? levelRow(level, bakesHref)
-      : proposalRow(proposal, board, bakesHref, approval);
+      ? levelRow(level, bakesHref, text)
+      : proposalRow(proposal, board, bakesHref, approval, text);
   });
 }
 
@@ -294,29 +391,31 @@ function bakeRows(
  * that there is nothing to bake. A proposal opens on the first fall below the
  * level, so a stock can be low with none, for example after a rejection.
  */
-function levelRow(level: BakeStockLevelView, bakesHref: string): WorkListRow {
+function levelRow(
+  level: BakeStockLevelView,
+  bakesHref: string,
+  text: Text,
+): WorkListRow {
   const counter = level.counterPieces;
   const toBake = level.toBakePieces;
   const byHand = level.workflowId === null;
   const enough = toBake === 0;
   const stock =
     counter === null
-      ? "The counter stock is not counted."
-      : `${counter} on the counter, level ${level.levelPieces}`;
+      ? text.notCounted
+      : text.onCounter(counter, level.levelPieces);
   return {
     id: level.inventoryItemId,
     title: level.productName,
-    note:
-      toBake === null || enough || byHand
-        ? stock
-        : `${stock}. No bake is proposed.`,
+    note: toBake === null || enough || byHand ? stock : text.noProposal(stock),
     amount: enough ? "0" : byHand ? (toBake?.toString() ?? null) : null,
     quiet: enough,
     action: enough
       ? null
       : {
           kind: "open",
-          label: byHand && toBake !== null ? "Bake" : "Open",
+          label:
+            byHand && toBake !== null ? text.action.bake : text.action.open,
           to: bakesHref,
         },
     problem: null,
@@ -328,6 +427,7 @@ function proposalRow(
   board: BakeBoard,
   bakesHref: string,
   approval: Approval,
+  text: Text,
 ): WorkListRow {
   const row: WorkListRow = {
     id: proposal.inventoryItemId,
@@ -335,21 +435,21 @@ function proposalRow(
     note: null,
     amount: String(proposal.quantityPieces),
     quiet: false,
-    action: { kind: "open", label: "Open", to: bakesHref },
+    action: { kind: "open", label: text.action.open, to: bakesHref },
     problem: null,
   };
   if (proposal.state === "approved")
-    return { ...row, note: approvedNote(proposal, board) };
+    return { ...row, note: approvedNote(proposal, board, text) };
   if (proposal.oven === null)
-    return { ...row, note: `No oven at ${proposal.kitchenLocation}.` };
+    return { ...row, note: text.noOven(proposal.kitchenLocation) };
   // A location with no authority of its own is in shadow mode.
   const bakes = board.authority.some(
     (item) =>
       item.kitchenLocation === proposal.kitchenLocation &&
       item.mode === "approval",
   );
-  const stock = `${proposal.stockAvailable} on the counter, level ${proposal.stockLevel}`;
-  const note = bakes ? stock : `${stock}. Shadow mode: the oven gets nothing.`;
+  const stock = text.onCounter(proposal.stockAvailable, proposal.stockLevel);
+  const note = bakes ? stock : text.shadow(stock);
   if (!board.access.mayDecide) return { ...row, note };
   const state = approval.state(proposal.proposalId);
   return {
@@ -357,7 +457,7 @@ function proposalRow(
     note,
     action: {
       kind: "write",
-      label: bakes ? "Start" : "Approve",
+      label: bakes ? text.action.start : text.action.approve,
       busy: state.kind === "running",
       run: () => void approval.run(proposal.proposalId, null),
     },
@@ -366,12 +466,18 @@ function proposalRow(
 }
 
 /** What became of an approved proposal. An approval alone is not a bake. */
-function approvedNote(proposal: BakeProposalView, board: BakeBoard): string {
+function approvedNote(
+  proposal: BakeProposalView,
+  board: BakeBoard,
+  text: Text,
+): string {
   const run = board.runs.find(
     (item) => item.proposalId === proposal.proposalId,
   );
-  if (run === undefined) return "Approved. No run yet.";
-  const name = run.mode === "shadow" ? "Shadow run" : "Bake run";
-  const words = `${name}: ${runStateWords(run).toLowerCase()}.`;
-  return run.problem === null ? words : `${words} ${run.problem.message}`;
+  if (run === undefined) return text.approvedNoRun;
+  const name = run.mode === "shadow" ? text.shadowRun : text.bakeRun;
+  const words = text.run(name, runStateWords(run, portalLanguage()));
+  return run.problem === null
+    ? words
+    : text.withProblem(words, run.problem.message);
 }

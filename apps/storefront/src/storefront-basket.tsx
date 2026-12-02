@@ -16,7 +16,7 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { assertNever } from "@kiji-kinetics/std";
 import { patisserieProduct, type PatisserieProductId } from "./patisserie.tsx";
-import type { CafeLanguage } from "./checkout-errors.ts";
+import type { Language } from "@kiji-kinetics/std/language";
 import type {
   BuyerBasket,
   BuyerContactDraft,
@@ -855,7 +855,7 @@ export function cafeCheckoutReviewLines(
   catalog: CommerceBuyerCatalogV1,
   config: StorefrontConfiguration,
   copy: CafeInterfaceCopy,
-  language: CafeLanguage,
+  language: Language,
 ): readonly CheckoutReviewLine[] {
   return quote.quote.lines.map((line) => {
     switch (line.kind) {
@@ -901,7 +901,7 @@ export function cafeReviewLineDetail(
   modifierOptionIds: readonly string[],
   preparation: CafeProductConfiguration["preparation"],
   copy: CafeInterfaceCopy,
-  language: CafeLanguage,
+  language: Language,
 ): string {
   const names = modifierOptionIds
     .map((modifierOptionId) => cafeModifierName(language, modifierOptionId, ""))
@@ -919,7 +919,7 @@ export function menuLineItem(
   line: Readonly<{ menuEntryId: string; variantId: string }>,
   catalog: CommerceBuyerCatalogV1,
   config: StorefrontConfiguration,
-  language: CafeLanguage,
+  language: Language,
 ): Readonly<{
   title: string;
   imageUrl: string | undefined;
@@ -969,7 +969,7 @@ function cafeProductConfiguration(
 export function cafeBasketLines(
   basket: CafeBasket,
   selection: CafeSelection,
-  language: CafeLanguage,
+  language: Language,
   interfaceCopy: CafeInterfaceCopy,
   onDecrease: React.MouseEventHandler<HTMLButtonElement>,
   onIncrease: React.MouseEventHandler<HTMLButtonElement>,
@@ -1006,7 +1006,7 @@ export function cafeBasketLines(
 function cafeBasketItemDetail(
   item: CafeBasketItem,
   product: CafeProductSelection,
-  language: CafeLanguage,
+  language: Language,
 ): string | undefined {
   if (product.entry.modifierGroups.length === 0) return undefined;
   // The demo's one modifier is oat milk, so no choice means dairy milk.
@@ -1029,7 +1029,7 @@ function cafeBasketItemDetail(
 
 /** A shop's own item has its listing's copy; a demo product has its own. */
 export function cafeItemCopy(
-  language: CafeLanguage,
+  language: Language,
   config: CafeProductConfiguration,
 ): CafeProductCopy {
   if (config.copy !== undefined) return config.copy;
@@ -1039,7 +1039,7 @@ export function cafeItemCopy(
 }
 
 function cafeProductCopy(
-  language: CafeLanguage,
+  language: Language,
   menuEntryId: CafeProductId,
 ): CafeProductCopy {
   if (isPatisserieProductId(menuEntryId)) {
@@ -1090,7 +1090,7 @@ export function cafeCategoryItemCount(
 }
 
 export function cafeModifierName(
-  language: CafeLanguage,
+  language: Language,
   modifierOptionId: string,
   fallback: string,
 ): string {
@@ -1342,7 +1342,7 @@ export function hasText(value: string | undefined): value is string {
   return value !== undefined && value.length > 0;
 }
 
-export function cafeInterfaceCopy(language: CafeLanguage): CafeInterfaceCopy {
+export function cafeInterfaceCopy(language: Language): CafeInterfaceCopy {
   return CAFE_INTERFACE_COPY[language];
 }
 

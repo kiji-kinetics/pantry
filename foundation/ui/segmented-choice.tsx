@@ -9,7 +9,12 @@ import "./segmented-choice.css";
 export function SegmentedChoice<Value extends string>(props: {
   /** Names the choice for a screen reader. */
   readonly label: string;
-  readonly options: readonly Readonly<{ value: Value; label: string }>[];
+  /** `lang` marks a label in another language, such as a language name. */
+  readonly options: readonly Readonly<{
+    value: Value;
+    label: string;
+    lang?: string;
+  }>[];
   readonly value: Value;
   readonly disabled?: boolean;
   readonly onChange: (value: Value) => void;
@@ -19,7 +24,11 @@ export function SegmentedChoice<Value extends string>(props: {
     <fieldset className="pantry-segmented" disabled={props.disabled}>
       <legend className="visually-hidden">{props.label}</legend>
       {props.options.map((option) => (
-        <label key={option.value} className="pantry-segmented-option">
+        <label
+          key={option.value}
+          className="pantry-segmented-option"
+          lang={option.lang}
+        >
           <input
             type="radio"
             name={name}

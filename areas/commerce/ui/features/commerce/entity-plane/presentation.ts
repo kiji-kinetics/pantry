@@ -21,6 +21,7 @@ import {
 } from "@kiji-kinetics/ui/formatting";
 import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import { assertNever } from "@kiji-kinetics/std";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 
 /** Rendered when an attribute carries no value for this record. */
 export const COMMERCE_VALUE_ABSENT = "—";
@@ -374,12 +375,12 @@ export function formatMoney(amountMinor: number, currency: string): string {
   const exponent = currencyExponent(currency);
   const major = amountMinor / 10 ** exponent;
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(portalLocale(), {
       style: "currency",
       currency,
     }).format(major);
   } catch {
-    return `${new Intl.NumberFormat().format(major)} ${currency}`;
+    return `${new Intl.NumberFormat(portalLocale()).format(major)} ${currency}`;
   }
 }
 

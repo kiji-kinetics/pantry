@@ -58,7 +58,24 @@ import {
   readControlRole,
   readCuePresetId,
 } from "./settings-support";
-import type { CredentialActionOutcome, IntegrationsCommand, IntegrationsPageActions, IntegrationsRouteData, IntegrationsRouteMutationContext, IntegrationsRouteProps, PendingProviderConnection, ProviderConnectionCommand, SettingsConfirmTimer, SettingsMutationFeedback, SettingsRouteContent, WorkspaceSettingsCommand, WorkspaceSettingsPageActions, WorkspaceSettingsRouteData, WorkspaceSettingsRouteMutationContext } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import { settingsMessages } from "./settings-messages";
+import type {
+  CredentialActionOutcome,
+  IntegrationsCommand,
+  IntegrationsPageActions,
+  IntegrationsRouteData,
+  IntegrationsRouteMutationContext,
+  IntegrationsRouteProps,
+  PendingProviderConnection,
+  ProviderConnectionCommand,
+  SettingsConfirmTimer,
+  SettingsMutationFeedback,
+  SettingsRouteContent,
+  WorkspaceSettingsCommand,
+  WorkspaceSettingsPageActions,
+  WorkspaceSettingsRouteData,
+  WorkspaceSettingsRouteMutationContext,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
 
 export function createIntegrationsPageActions(
@@ -177,6 +194,7 @@ export function createIntegrationsPageActions(
 export function createWorkspaceSettingsPageActions(
   context: WorkspaceSettingsRouteMutationContext,
 ): WorkspaceSettingsPageActions {
+  const messages = settingsMessages();
   return {
     changeMemberRole: changeWorkspaceMemberRole.bind(null, context),
     removeMember: removeWorkspaceMember.bind(null, context),
@@ -187,14 +205,14 @@ export function createWorkspaceSettingsPageActions(
       context,
       { kind: "archive_workspace" },
       { kind: "workspace_lifecycle" },
-      "Workspace archived. Restoration remains available until purge starts.",
+      messages.workspaceArchived,
     ),
     restoreOrganisation: runWorkspaceCommand.bind(
       null,
       context,
       { kind: "restore_workspace" },
       { kind: "workspace_lifecycle" },
-      "Workspace restored to configuration.",
+      messages.workspaceRestored,
     ),
   };
 }
@@ -863,10 +881,6 @@ async function saveIntegrationsSetup(
   }
 }
 
-/** Pantry shows an invitation link one time, so an open invitation has no link to show. */
-const INVITATION_OPEN_MESSAGE =
-  "This email already has an invitation link. Revoke the invitation to make a new link.";
-
 function createWorkspaceMutation(
   context: WorkspaceSettingsRouteMutationContext,
   command: WorkspaceSettingsCommand,
@@ -900,17 +914,20 @@ async function runWorkspaceCommand(
       context.setContent,
     );
     completeSettingsMutation(context.setMutations, mutation);
+    const messages = settingsMessages();
     if (result.kind === "invitation_open") {
-      context.setFeedback({ mutation, message: INVITATION_OPEN_MESSAGE });
+      context.setFeedback({ mutation, message: messages.invitationOpen });
       return;
     }
     context.setFeedback(
       result.kind === "invitation_created"
         ? {
             mutation,
-            message:
-              "Share this link with the invited person. They must accept it with their Google account.",
-            link: { label: "Invitation link", href: result.acceptanceHref },
+            message: messages.invitationShare,
+            link: {
+              label: messages.invitationLink,
+              href: result.acceptanceHref,
+            },
           }
         : null,
     );
@@ -932,7 +949,7 @@ async function changeWorkspaceMemberRole(
     context,
     { kind: "change_member_role", userId, role },
     { kind: "member", userId },
-    "Team role updated.",
+    settingsMessages().roleUpdated,
   );
 }
 
@@ -946,7 +963,7 @@ async function removeWorkspaceMember(
     context,
     { kind: "remove_member", userId },
     { kind: "member", userId },
-    "Team member removed.",
+    settingsMessages().memberRemoved,
   );
 }
 
@@ -960,7 +977,7 @@ async function revokeWorkspaceInvitation(
     context,
     { kind: "revoke_invitation", invitationId },
     { kind: "invitation", invitationId },
-    "Invitation revoked.",
+    settingsMessages().invitationRevoked,
   );
 }
 
@@ -975,7 +992,7 @@ async function inviteWorkspaceMember(
   if (typeof email !== "string" || email.trim().length === 0 || role === null) {
     context.setFeedback({
       mutation: { kind: "invite_member" },
-      message: "Enter a valid email and team role.",
+      message: settingsMessages().invitationInvalid,
     });
     return;
   }
@@ -983,7 +1000,7 @@ async function inviteWorkspaceMember(
     context,
     { kind: "invite_member", email: email.trim(), role },
     { kind: "invite_member" },
-    `Invitation created for ${email.trim().toLowerCase()}.`,
+    settingsMessages().invitationCreated(email.trim().toLowerCase()),
   );
 }
 
@@ -1045,7 +1062,7 @@ function updateCommerceSyncProblem(
 function settingsMutationProblem(error: unknown): string {
   return error instanceof ControlApiError
     ? error.message
-    : "This change could not be saved. Try again.";
+    : settingsMessages().changeNotSaved;
 }
 
 export function requestSettingsConfirm(
@@ -1082,7 +1099,9 @@ function clearSettingsConfirmTimer(timer: SettingsConfirmTimer): void {
   timer.current = null;
 }
 
-export function settingsConfirmCleanup(timer: SettingsConfirmTimer): () => void {
+export function settingsConfirmCleanup(
+  timer: SettingsConfirmTimer,
+): () => void {
   return clearSettingsConfirmTimer.bind(null, timer);
 }
 

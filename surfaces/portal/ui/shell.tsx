@@ -66,9 +66,14 @@ import { HoverLabel } from "@kiji-kinetics/ui/hover-label";
 import { PantryMark } from "@kiji-kinetics/ui/pantry-mark";
 import {
   AccountMenu,
-  waitingRequestsText,
+  permissionRequestsWaiting,
+  useWaitingRequestsText,
   type PortalFrameIdentity,
 } from "./account-menu";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { workspacePageDocumentTitle } from "@kiji-kinetics/ui/page-names";
+import type { Language } from "@kiji-kinetics/std/language";
+import { SHELL_MESSAGES } from "./shell-messages";
 import {
   NO_ATTENTION,
   WorkspacePageHeading,
@@ -107,6 +112,9 @@ const TOASTER_WIDTH = { "--width": "400px" } as React.CSSProperties;
 
 export function PortalFrame(props: PortalFrameProps): React.ReactNode {
   const location = useLocation();
+  const language = useLanguage();
+  const messages = SHELL_MESSAGES[language];
+  const waitingRequests = useWaitingRequestsText(props.identity);
   const preference = useConsoleSidebarPreference();
   const shell = React.useRef<HTMLDivElement>(null);
   usePortalTheme(
@@ -179,13 +187,14 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
           props.workspace,
           props.sidebar.activePage,
           props.sidebar.attention ?? NO_ATTENTION,
+          language,
         )
       : [];
   const askControl =
     props.workspace === undefined || props.sidebar === undefined ? null : (
       <Link
         className="portal-chat-link"
-        aria-label="Ask"
+        aria-label={messages.ask}
         to={workspacePagePath(
           props.workspace.organisationHandle,
           props.workspace.workspaceHandle,
@@ -219,7 +228,7 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
             d="m15.18 3.139-.522-1.359a.437.437 0 0 0-.816 0l-.522 1.359a.75.75 0 0 1-.431.43l-1.359.523a.437.437 0 0 0 0 .816l1.359.522a.75.75 0 0 1 .43.431l.523 1.359a.437.437 0 0 0 .816 0l.522-1.359a.75.75 0 0 1 .431-.43l1.359-.523a.437.437 0 0 0 0-.816l-1.359-.522a.75.75 0 0 1-.43-.431"
           />
         </svg>
-        <span>Ask</span>
+        <span>{messages.ask}</span>
       </Link>
     );
   const identityControl = (
@@ -259,6 +268,7 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
       ),
       askControl,
       identityControl,
+      messages,
     ),
     dock: dockConsoleTools,
     canvas: canvasConsoleTools,
@@ -282,17 +292,17 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
       data-canvas-page={canvasPage ? "" : undefined}
     >
       <a className="skip-link" href="#portal-content">
-        Skip to content
+        {messages.skipToContent}
       </a>
       {!workspaceShell ? (
         <>
-          <nav className="portal-nav" aria-label="Global">
+          <nav className="portal-nav" aria-label={messages.globalNavigation}>
             <div className="portal-nav-lead">
               <PortalBrand className="portal-logo portal-logo-topbar" />
             </div>
             <span className="portal-command-spacer" />
             <div className="portal-nav-actions">
-              <HoverLabel label="Appearance">
+              <HoverLabel label={messages.appearance}>
                 <AccountAppearanceControl />
               </HoverLabel>
               {identityControl}
@@ -314,12 +324,12 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
                     ),
                     actions: askControl,
                     sidebarControl: sidebarController.control,
-                    attention: waitingRequestsText(props.identity) ?? undefined,
+                    attention: waitingRequests ?? undefined,
                   }
             }
             sidebar={{
               id: sidebarController.control.sidebarId,
-              label: "Workspace pages",
+              label: messages.workspacePages,
               state: sidebarController.state,
               groups: navigationGroups,
               resolveLink: resolveConsoleSidebarLink.bind(null, openPage),
@@ -429,15 +439,16 @@ function consoleToolItems(
   search: React.ReactNode | null,
   ask: React.ReactNode | null,
   identity: React.ReactNode,
+  messages: (typeof SHELL_MESSAGES)["en"],
 ): readonly ToolbarItem[] {
   return [
     ...(search === null
       ? []
-      : [{ key: "search", node: search, label: "Search workspace" }]),
+      : [{ key: "search", node: search, label: messages.searchWorkspace }]),
     {
       key: "appearance",
       node: <AccountAppearanceControl />,
-      label: "Appearance",
+      label: messages.appearance,
     },
     ...(ask === null ? [] : [{ key: "ask", node: ask }]),
     { key: "account", node: identity, pinned: true },
@@ -492,22 +503,34 @@ export function WorkspaceLayout(props: {
   const usagePercent = props.usagePercent ?? fallback ?? undefined;
   const brainToReview = useBrainItemsToReview(props.organisationId);
   const requestsToDecide = useRequestsToDecide(props.organisationId);
+  const language = useLanguage();
+  // A page change titles the tab (`portal.tsx`); a language change titles it
+  // again in the new language.
+  const titledLanguage = React.useRef(language);
+  useEffect(
+    retitleInLanguage.bind(null, titledLanguage, language, {
+      page: props.chatOpen ? "chat" : props.activePage,
+      workspaceName: props.workspace.name,
+      resourceId: props.chatOpen ? null : props.resourceId,
+    }),
+    [language],
+  );
   const attention = React.useMemo<NavigationAttention>(() => {
     const next: NavigationAttention = {};
     if (brainToReview !== null && brainToReview > 0)
       next.knowledge = {
         count: brainToReview,
-        label: `${brainToReview} to review`,
+        label: SHELL_MESSAGES[language].toReview(brainToReview),
       };
     if (requestsToDecide !== null)
       next.access = {
         count: requestsToDecide,
-        label: `${requestsToDecide} permission ${requestsToDecide === 1 ? "request" : "requests"} waiting`,
+        label: permissionRequestsWaiting(requestsToDecide, language),
       };
     return next.knowledge === undefined && next.access === undefined
       ? NO_ATTENTION
       : next;
-  }, [brainToReview, requestsToDecide]);
+  }, [brainToReview, requestsToDecide, language]);
   return (
     <PortalFrame
       chat={props.chat}
@@ -573,6 +596,25 @@ export function WorkspaceLayout(props: {
   );
 }
 
+function retitleInLanguage(
+  titledLanguage: React.RefObject<Language>,
+  language: Language,
+  page: Readonly<{
+    page: WorkspaceDetailPage;
+    workspaceName: string;
+    resourceId: string | null;
+  }>,
+): void {
+  if (titledLanguage.current === language) return;
+  titledLanguage.current = language;
+  document.title = workspacePageDocumentTitle(
+    workspacePageDescriptor(page.page),
+    page.workspaceName,
+    page.resourceId,
+    language,
+  );
+}
+
 type UsageSubscription = {
   active: boolean;
   readonly organisationId: string;
@@ -628,6 +670,7 @@ function PortalSidebarHeader(props: {
   readonly control: ConsoleSidebarControl;
   readonly openSearch: () => void;
 }): React.ReactNode {
+  const messages = useMessages(SHELL_MESSAGES);
   return (
     <div className="console-sidebar-head">
       <div
@@ -640,7 +683,10 @@ function PortalSidebarHeader(props: {
         {/* One brand element in both states, so the wordmark can collapse
             smoothly; the rail toggle covers it while collapsed. */}
         <PortalBrand className="portal-sidebar-brand" inert={props.collapsed} />
-        <ConsoleSidebarTooltip label="Expand sidebar" enabled={props.collapsed}>
+        <ConsoleSidebarTooltip
+          label={messages.expandSidebar}
+          enabled={props.collapsed}
+        >
           <span className="portal-desktop-sidebar-toggle">
             <ConsoleSidebarToggle {...props.control} placement="rail" />
           </span>
@@ -651,7 +697,7 @@ function PortalSidebarHeader(props: {
         workspace={props.workspace}
         collapsed={props.collapsed}
       />
-      <ConsoleSidebarTooltip label="Search" enabled={props.collapsed}>
+      <ConsoleSidebarTooltip label={messages.search} enabled={props.collapsed}>
         <WorkspaceSearchButton variant="sidebar" onClick={props.openSearch} />
       </ConsoleSidebarTooltip>
     </div>
@@ -666,10 +712,11 @@ function PortalSidebarFoot(props: {
   readonly identity: PortalFrameIdentity;
   readonly collapsed: boolean;
 }): React.ReactNode {
+  const messages = useMessages(SHELL_MESSAGES);
   return (
     <>
       <AccountMenu identity={props.identity} placement="sidebar" />
-      <ConsoleSidebarTooltip label="Appearance" enabled={true}>
+      <ConsoleSidebarTooltip label={messages.appearance} enabled={true}>
         <span className="console-sidebar-appearance">
           <AccountAppearanceControl side={props.collapsed ? "right" : "top"} />
         </span>
@@ -682,11 +729,12 @@ function PortalBrand(props: {
   readonly className: string;
   readonly inert?: boolean;
 }): React.ReactNode {
+  const messages = useMessages(SHELL_MESSAGES);
   return (
     <Link
       to="/portal"
       className={props.className}
-      aria-label="Kiji Pantry organisations"
+      aria-label={messages.organisations}
       inert={props.inert}
     >
       <PantryMark className="portal-brand-mark" />

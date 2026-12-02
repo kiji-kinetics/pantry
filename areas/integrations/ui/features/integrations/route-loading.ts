@@ -9,6 +9,7 @@ import type {
   WorkspaceSettingsRouteData,
   WorkspaceSettingsRouteProps,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import { settingsMessages } from "./settings-messages";
 
 export async function loadIntegrationsRoute(
   props: IntegrationsRouteProps,
@@ -104,7 +105,7 @@ export async function loadWorkspaceSettingsRoute(
     setContent(
       settingsRouteFailureContent(
         error,
-        "Your role cannot access workspace settings.",
+        settingsMessages().workspaceSettingsForbidden,
       ),
     );
   }
@@ -151,15 +152,13 @@ export function settingsRouteFailureContent<T>(
   if (error instanceof ControlApiError && error.kind === "forbidden") {
     return { kind: "unauthorized", reason: unauthorizedMessage };
   }
+  const messages = settingsMessages();
   return {
     kind: "failed",
-    problem: settingsRouteProblem(error),
-    recovery: { label: "Try again" },
+    problem:
+      error instanceof ControlApiError
+        ? error.message
+        : messages.settingsNotLoaded,
+    recovery: { label: messages.tryAgain },
   };
-}
-
-function settingsRouteProblem(error: unknown): string {
-  return error instanceof ControlApiError
-    ? error.message
-    : "Settings could not be loaded. Try again.";
 }

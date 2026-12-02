@@ -1,9 +1,8 @@
 // What the buyer reads when the commerce engine refuses a checkout step.
 import type { CommerceClientError } from "@kiji-kinetics/commerce-client";
+import type { Language } from "@kiji-kinetics/std/language";
 
-export type CafeLanguage = "en" | "ja";
-
-export const PAYMENT_UNAVAILABLE: Readonly<Record<CafeLanguage, string>> = {
+export const PAYMENT_UNAVAILABLE: Readonly<Record<Language, string>> = {
   en: "This shop cannot take card payments right now. Your order was not placed, and you were not charged.",
   ja: "このお店では現在カード決済をご利用いただけません。ご注文は確定しておらず、請求もされていません。",
 };
@@ -31,7 +30,7 @@ export function shippingCheckoutError(error: CommerceClientError): string {
  */
 export function paymentSessionError(
   error: CommerceClientError,
-  language: CafeLanguage,
+  language: Language,
 ): string {
   return error.kind === "rejected" &&
     error.error.code === "resource_relationship_invalid" &&

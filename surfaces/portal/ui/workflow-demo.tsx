@@ -13,8 +13,9 @@ import { PageHeader } from "@kiji-kinetics/ui/page-components";
 import {
   readPortalRoute,
   workspacePageDescriptor,
-  workspacePageHeader,
 } from "@kiji-kinetics/ui/route";
+import { workspacePageHeader } from "@kiji-kinetics/ui/page-names";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import WorkflowSimulatorRoute from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/route";
 import { ConnectedChatPage as ChatPage } from "./features/chat/route";
 import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
@@ -75,7 +76,7 @@ function WorkflowDemo(): React.ReactNode {
   const chatOpen = selectedPage === "chat";
   const page = chatOpen ? "workflow-simulator" : selectedPage;
   const descriptor = workspacePageDescriptor(page);
-  const header = workspacePageHeader(descriptor, null);
+  const header = workspacePageHeader(descriptor, null, useLanguage());
   return (
     <PortalFrame
       chat={

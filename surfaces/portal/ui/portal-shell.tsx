@@ -1,27 +1,20 @@
 import type { OnboardingStepProjection } from "@kiji-kinetics/contracts";
 import React from "react";
-import {
-  Link,
-  useRouteError,
-} from "react-router";
-import {
-  isModuleLoadError,
-  reloadForNewRelease,
-} from "./stale-release";
+import { Link, useRouteError } from "react-router";
+import { isModuleLoadError, reloadForNewRelease } from "./stale-release";
 import {
   organisationPath,
   workspacePageDescriptor,
-  workspacePageHeader,
   workspacePagePath,
   type PortalRoute,
 } from "@kiji-kinetics/ui/route";
+import { workspacePageHeader } from "@kiji-kinetics/ui/page-names";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { signInPath } from "@kiji-kinetics/control/portal/control-paths";
 import { PortalFrame } from "./shell";
 import { ButtonLink, PantryMark } from "@kiji-kinetics/ui/index";
-import {
-  PageHeader,
-  PageSkeleton,
-} from "@kiji-kinetics/ui/page-components";
+import { PageHeader, PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import type {
   OrganisationListItem,
   WorkspaceSupportTools,
@@ -40,6 +33,26 @@ import type { Membership } from "@kiji-kinetics/control-api/portal/portal-types"
 import type { PortalOrganisation, PortalState } from "./portal-types";
 import "./portal-brand.css";
 import "./sign-in.css";
+
+const LOADING_MESSAGES = defineMessages({
+  en: {
+    organisation: "Loading organisation",
+    workspace: "Loading workspace",
+    workspaceStatus: "Loading workspace…",
+    page: (title: string) => `Loading ${title}`,
+  },
+  ja: {
+    organisation: "組織を読み込み中",
+    workspace: "ワークスペースを読み込み中",
+    workspaceStatus: "ワークスペースを読み込み中…",
+    page: (title) => `${title}を読み込み中`,
+  },
+});
+
+/** The name of the skeleton of a page while its code loads. */
+export function loadingPageLabel(title: string, language: Language): string {
+  return LOADING_MESSAGES[language].page(title);
+}
 
 function reloadPortalPage(): void {
   window.location.reload();
@@ -156,28 +169,34 @@ export function PortalLoading(props: {
   /** The loading frame of the Organisations page, for any other route. */
   readonly organisationListLoading: React.ReactNode;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = LOADING_MESSAGES[language];
   if (props.route.kind === "workspace") {
     const selection = workspaceRouteSelection(props.route, "loading");
     const descriptor = workspacePageDescriptor(selection.page);
-    const header = workspacePageHeader(descriptor, selection.resourceId);
+    const header = workspacePageHeader(
+      descriptor,
+      selection.resourceId,
+      language,
+    );
     return (
       <PortalFrame
         identity={{ kind: "loading" }}
         organisation={{
           organisationHandle: props.route.organisationHandle,
-          name: "Loading organisation",
+          name: messages.organisation,
           choices: [],
         }}
         workspace={{
           organisationHandle: props.route.organisationHandle,
           workspaceHandle: props.route.workspaceHandle,
-          name: "Loading workspace",
+          name: messages.workspace,
           choices: [],
         }}
         sidebar={{
           activePage: selection.page === "chat" ? "overview" : selection.page,
           chatOpen: selection.page === "chat",
-          footer: <p role="status">Loading workspace…</p>,
+          footer: <p role="status">{messages.workspaceStatus}</p>,
         }}
       >
         <WorkspacePageHeading
@@ -188,10 +207,10 @@ export function PortalLoading(props: {
         />
         <section
           className="portal-band"
-          aria-label={`${header.title} loading`}
+          aria-label={messages.page(header.title)}
           aria-busy="true"
         >
-          <PageSkeleton label={`Loading ${header.title}`} />
+          <PageSkeleton label={messages.page(header.title)} />
         </section>
       </PortalFrame>
     );

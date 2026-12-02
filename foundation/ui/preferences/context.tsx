@@ -1,11 +1,35 @@
 import React from "react";
 import { toast } from "sonner";
 import type { PreferenceArea, UserId } from "@kiji-kinetics/control-api";
+import {
+  DEFAULT_LANGUAGE,
+  defineMessages,
+  type Language,
+} from "@kiji-kinetics/std/language";
+import { LanguageScope } from "../language";
 import { UserPreferenceOwner } from "./owner";
+
+const MESSAGES = defineMessages({
+  en: {
+    notSynced: "Your preferences have not synced.",
+    keptHere: "Your choices remain available in this session.",
+    retry: "Retry",
+  },
+  ja: {
+    notSynced: "設定を保存できませんでした。",
+    keptHere: "このタブでは選んだ設定のまま使えます。",
+    retry: "再試行",
+  },
+});
 
 export const UserPreferencesContext =
   React.createContext<UserPreferenceOwner | null>(null);
-const AREAS: readonly PreferenceArea[] = ["appearance", "chat", "kitchen"];
+const AREAS: readonly PreferenceArea[] = [
+  "appearance",
+  "chat",
+  "kitchen",
+  "language",
+];
 
 export function UserPreferencesProvider(
   props: Readonly<{ userId: UserId; children: React.ReactNode }>,
@@ -17,18 +41,26 @@ export function UserPreferencesProvider(
     owner.subscribe.bind(owner),
     owner.getVersion.bind(owner),
   );
-  React.useEffect(reportFailures.bind(null, owner, feedback.current), [
-    owner,
-    owner.getVersion(),
-  ]);
+  const language = chosenLanguage(owner);
+  React.useEffect(
+    reportFailures.bind(null, owner, feedback.current, language),
+    [owner, owner.getVersion(), language],
+  );
   return (
     <UserPreferencesContext.Provider value={owner}>
-      {props.children}
+      <LanguageScope language={language}>{props.children}</LanguageScope>
     </UserPreferencesContext.Provider>
   );
 }
 function createOwner(userId: UserId): UserPreferenceOwner {
   return new UserPreferenceOwner(userId);
+}
+/** The language that the person chose; English until the choice loads. */
+function chosenLanguage(owner: UserPreferenceOwner): Language {
+  const document = owner.document("language");
+  return document.area === "language"
+    ? document.values.language
+    : DEFAULT_LANGUAGE;
 }
 function startOwner(
   owner: UserPreferenceOwner,
@@ -48,22 +80,26 @@ function disposeOwner(
 function reportFailures(
   owner: UserPreferenceOwner,
   feedback: Map<PreferenceArea, string | number>,
+  language: Language,
 ): void {
+  const messages = MESSAGES[language];
   for (const area of AREAS) {
-    const message = owner.failure(area);
     const existing = feedback.get(area);
-    if (message === null) {
+    if (!owner.failed(area)) {
       if (existing !== undefined) {
         feedback.delete(area);
         toast.dismiss(existing);
       }
     } else if (existing === undefined) {
-      const id = toast.error(message.title, {
-        description: message.detail,
+      const id = toast.error(messages.notSynced, {
+        description: messages.keptHere,
         duration: Infinity,
         position: "bottom-center",
         closeButton: true,
-        action: { label: "Retry", onClick: owner.retry.bind(owner, area) },
+        action: {
+          label: messages.retry,
+          onClick: owner.retry.bind(owner, area),
+        },
       });
       feedback.set(area, id);
     }

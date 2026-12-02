@@ -34,14 +34,17 @@ import {
   renamedPagePath,
   WORKSPACE_PAGE_ROUTES,
   workspacePageDescriptor,
-  workspacePageDocumentTitle,
-  workspacePageHeader,
   workspacePagePath,
   workspaceResourcePath,
   type PortalRoute,
   type WorkspaceDetailPage,
   type WorkspacePageDescriptor,
 } from "@kiji-kinetics/ui/route";
+import {
+  workspacePageDocumentTitle,
+  workspacePageHeader,
+} from "@kiji-kinetics/ui/page-names";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   focusPortalPage,
   PortalFrame,
@@ -113,6 +116,7 @@ import {
   PortalLoadFailure,
   PortalLoading,
   PortalRouteFailure,
+  loadingPageLabel,
   SignIn,
   loadOrganisationListItems,
   organisationSupportTools,
@@ -611,6 +615,7 @@ export class ControlPortalApp extends React.Component<
       workspacePageDescriptor(page),
       workspace.name,
       commerceResourceId,
+      portalLanguage(),
     );
     this.setState(
       {
@@ -664,6 +669,7 @@ export class ControlPortalApp extends React.Component<
         workspacePageDescriptor("chat"),
         this.state.workspace.name,
         null,
+        portalLanguage(),
       );
       const besideChat = this.pageSelection(selection);
       if (besideChat.page === "chat" || besideChat.page === this.state.page)
@@ -711,6 +717,7 @@ export class ControlPortalApp extends React.Component<
         workspacePageDescriptor("chat"),
         this.state.workspace.name,
         null,
+        portalLanguage(),
       );
       const besideChat = this.pageSelection(selection);
       if (
@@ -731,6 +738,7 @@ export class ControlPortalApp extends React.Component<
       workspacePageDescriptor(selection.page),
       this.state.workspace.name,
       selection.resourceId,
+      portalLanguage(),
     );
     if (selection.page === "overview") {
       return;
@@ -1270,6 +1278,7 @@ export class ControlPortalApp extends React.Component<
     const pageHeader = workspacePageHeader(
       pageDescriptor,
       routeSelection.resourceId,
+      portalLanguage(),
     );
     const workspacePageContent =
       PAGES[state.page].render({
@@ -1315,7 +1324,11 @@ export class ControlPortalApp extends React.Component<
             }
           >
             <React.Suspense
-              fallback={<PageSkeleton label={`Loading ${pageHeader.title}`} />}
+              fallback={
+                <PageSkeleton
+                  label={loadingPageLabel(pageHeader.title, portalLanguage())}
+                />
+              }
             >
               {workspacePageContent}
             </React.Suspense>

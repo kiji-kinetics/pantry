@@ -16,7 +16,10 @@ import {
   type WorkListRow,
 } from "@kiji-kinetics/ui/index";
 import { ChartCard, LevelBar } from "@kiji-kinetics/ui/charts";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { readInventory } from "./requests";
+import { TODAY_MESSAGES, type TodayText } from "./today-messages";
 import "./today.css";
 
 /**
@@ -76,14 +79,16 @@ export function TodayInventory(
 export function TodayStock(
   props: Readonly<{ purchasingHref: string; productsHref: string }>,
 ): React.ReactNode {
+  const messages = useMessages(TODAY_MESSAGES);
   return (
     <WorkRows
-      kind="Order"
-      name="Stock"
+      kind={messages.stock.kind}
+      name={messages.stock.name}
       content={stockContent(
         useTodayInventory(),
         props.purchasingHref,
         props.productsHref,
+        messages,
       )}
     />
   );
@@ -93,6 +98,7 @@ function stockContent(
   loaded: Inventory,
   purchasingHref: string,
   productsHref: string,
+  messages: TodayText,
 ): WorkListContent {
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
@@ -104,53 +110,54 @@ function stockContent(
   // One item is a row with its quantity. More items are one row with their
   // names: Purchasing shows the quantity of each one.
   if (supplies.length === 1 && only !== undefined)
-    rows.push(supplyRow(only, purchasingHref));
+    rows.push(supplyRow(only, purchasingHref, messages));
   else if (supplies.length > 1)
     rows.push({
       id: "supplies",
-      title: `${supplies.length} items to order`,
-      note: supplies.map((row) => row.name).join(", "),
+      title: messages.stock.itemsToOrder(supplies.length),
+      note: messages.list(supplies.map((row) => row.name)),
       amount: null,
       quiet: false,
-      action: { kind: "open", label: "Open", to: purchasingHref },
+      action: { kind: "open", label: messages.open, to: purchasingHref },
       problem: null,
     });
   if (products > 0)
     rows.push({
       id: "products",
-      title:
-        products === 1
-          ? "1 product is low or out"
-          : `${products} products are low or out`,
+      title: messages.stock.productsLow(products),
       note: null,
       amount: null,
       quiet: false,
-      action: { kind: "open", label: "Open", to: productsHref },
+      action: { kind: "open", label: messages.open, to: productsHref },
       problem: null,
     });
   return { kind: "ready", rows };
 }
 
-function supplyRow(row: StockRow, purchasingHref: string): WorkListRow {
+function supplyRow(
+  row: StockRow,
+  purchasingHref: string,
+  messages: TodayText,
+): WorkListRow {
   return {
     id: row.id,
     title: row.name,
-    note: supplyNote(row),
+    note: supplyNote(row, messages.stock),
     amount: orderQuantity(row),
     quiet: false,
-    action: { kind: "open", label: "Open", to: purchasingHref },
+    action: { kind: "open", label: messages.open, to: purchasingHref },
     problem: null,
   };
 }
 
-function supplyNote(row: StockRow): string {
+function supplyNote(row: StockRow, text: TodayText["stock"]): string {
   const left =
     row.status === "out" || row.available === null
-      ? "None left"
-      : `${row.available} left`;
+      ? text.noneLeft
+      : text.left(row.available);
   return row.reorderPoint === null
     ? left
-    : `${left}, reorder at ${row.reorderPoint}`;
+    : text.reorderAt(left, row.reorderPoint);
 }
 
 /**
@@ -162,7 +169,9 @@ function orderQuantity(row: StockRow): string | null {
   const target = stockQuantity(row.target);
   const quantity = target.value - stockQuantity(row.available).value;
   if (quantity <= 0) return null;
-  const text = quantity.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  const text = quantity.toLocaleString(portalLocale(), {
+    maximumFractionDigits: 3,
+  });
   return `${text} ${target.unit}`.trim();
 }
 
@@ -193,28 +202,16 @@ function byShortage(left: StockRow, right: StockRow): number {
   );
 }
 
-function stockWords(out: number, low: number, counted: number): string {
-  const items = counted === 1 ? "1 item" : `${counted} items`;
-  if (out === 0 && low === 0)
-    return counted === 1
-      ? "The 1 counted item has enough stock."
-      : `Each of the ${counted} counted items has enough stock.`;
-  const parts: string[] = [];
-  if (out > 0) parts.push(out === 1 ? "1 is out" : `${out} are out`);
-  if (low > 0) parts.push(low === 1 ? "1 is low" : `${low} are low`);
-  return `Of ${items}, ${parts.join(" and ")}. The mark is the reorder point.`;
-}
-
 export function TodayStockCard(
   props: Readonly<{ stockHref: string }>,
 ): React.ReactNode {
   const loaded = useTodayInventory();
+  const messages = useMessages(TODAY_MESSAGES);
+  const text = messages.stock;
   if (loaded.kind === "loading")
-    return <ChartCard title="Stock to watch" line="Loading…" />;
+    return <ChartCard title={text.title} line={messages.loading} />;
   if (loaded.kind === "failed")
-    return (
-      <ChartCard title="Stock to watch" line="The stock could not be read." />
-    );
+    return <ChartCard title={text.title} line={text.failed} />;
   const counted = loaded.value.filter(
     (row) =>
       row.kind === "supply" &&
@@ -225,12 +222,12 @@ export function TodayStockCard(
   if (counted.length === 0)
     return (
       <ChartCard
-        title="Stock to watch"
+        title={text.title}
         line={
           <>
-            No ingredient has a stock count.{" "}
+            {text.noCount}{" "}
             <ButtonLink variant="link" to={props.stockHref}>
-              Count the stock
+              {text.countStock}
             </ButtonLink>
           </>
         }
@@ -240,8 +237,12 @@ export function TodayStockCard(
   const low = counted.filter((row) => row.status === "low").length;
   return (
     <ChartCard
-      title="Stock to watch"
-      line={stockWords(out, low, counted.length)}
+      title={text.title}
+      line={
+        out === 0 && low === 0
+          ? text.enough(counted.length)
+          : text.short(counted.length, out, low)
+      }
     >
       <ul className="today-levels">
         {[...counted]
@@ -274,8 +275,8 @@ export function TodayStockCard(
                 />
                 <span className="today-levels-value">
                   {row.target === null
-                    ? `${row.available ?? "0"} left`
-                    : `${row.available ?? "0"} of ${row.target}`}
+                    ? text.left(row.available ?? "0")
+                    : text.ofTarget(row.available ?? "0", row.target)}
                 </span>
               </li>
             );

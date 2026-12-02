@@ -7,19 +7,44 @@ import {
   type AppearancePreferences,
   type PortalPalette,
 } from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { useUserPreferences } from "./context";
 import type { UserPreferenceOwner } from "./owner";
 import { usePortalTheme } from "../use-portal-theme";
+import { useMessages } from "../language";
 
-type ModeChoice = Readonly<{
-  value: AppearancePreferences["mode"];
-  label: string;
-}>;
-const MODES: readonly ModeChoice[] = [
-  { value: "system", label: "Use device appearance" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
+type Mode = AppearancePreferences["mode"];
+const MESSAGES = defineMessages({
+  en: {
+    accountAppearance: "Account appearance",
+    kitchenAppearance: "Kitchen appearance",
+    themeAndAppearance: "Theme & appearance",
+    useAccountAppearance: "Use account appearance",
+    mode: "Mode",
+    theme: "Theme",
+    modes: {
+      system: "Use device appearance",
+      light: "Light",
+      dark: "Dark",
+    } satisfies Record<Mode, string>,
+  },
+  ja: {
+    accountAppearance: "アカウントの外観",
+    kitchenAppearance: "Kitchen の外観",
+    themeAndAppearance: "テーマと外観",
+    useAccountAppearance: "アカウントの外観を使う",
+    mode: "モード",
+    theme: "テーマ",
+    modes: {
+      system: "デバイスの設定に合わせる",
+      light: "ライト",
+      dark: "ダーク",
+    },
+  },
+});
+type ModeChoice = Readonly<{ value: Mode; label: string }>;
+const MODES: readonly Mode[] = ["system", "light", "dark"];
+/** The themes keep their names in each language. */
 type PaletteChoice = Readonly<{ value: PortalPalette; label: string }>;
 const PALETTES: readonly PaletteChoice[] = [
   { value: "paper", label: "Paper" },
@@ -35,13 +60,14 @@ export function AccountAppearanceControl(
   props: Readonly<{ side?: "bottom" | "top" | "right" }>,
 ): React.ReactNode {
   const appearance = usePortalTheme("appearance", false);
+  const messages = useMessages(MESSAGES);
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
           className="portal-theme-toggle"
-          aria-label="Account appearance"
+          aria-label={messages.accountAppearance}
         >
           {appearance.theme === "dark" ? (
             <Sun size={18} aria-hidden="true" />
@@ -57,17 +83,19 @@ export function AccountAppearanceControl(
           sideOffset={8}
           align="end"
           collisionPadding={12}
-          aria-label="Account appearance"
+          aria-label={messages.accountAppearance}
         >
           <DropdownMenu.Label className="preference-appearance-label">
-            Mode
+            {messages.mode}
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={appearance.mode}>
-            {MODES.map(renderMode.bind(null, appearance.setMode))}
+            {modeChoices(messages.modes).map(
+              renderMode.bind(null, appearance.setMode),
+            )}
           </DropdownMenu.RadioGroup>
           <DropdownMenu.Separator />
           <DropdownMenu.Label className="preference-appearance-label">
-            Theme
+            {messages.theme}
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={appearance.palette}>
             {PALETTES.map(renderPalette.bind(null, appearance.setPalette))}
@@ -76,6 +104,11 @@ export function AccountAppearanceControl(
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
+}
+function modeChoices(
+  labels: Readonly<Record<Mode, string>>,
+): readonly ModeChoice[] {
+  return MODES.map((value) => ({ value, label: labels[value] }));
 }
 function renderMode(
   select: (mode: AppearancePreferences["mode"]) => void,
@@ -122,6 +155,7 @@ function renderPalette(
 }
 export function BakeryAppearanceControl(): React.ReactNode {
   const owner = useUserPreferences("kitchen");
+  const messages = useMessages(MESSAGES);
   if (owner === null) return null;
   const document = owner.document("kitchen");
   if (document.area !== "kitchen") return null;
@@ -132,8 +166,8 @@ export function BakeryAppearanceControl(): React.ReactNode {
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          aria-label="Kitchen appearance"
-          data-tooltip="Theme & appearance"
+          aria-label={messages.kitchenAppearance}
+          data-tooltip={messages.themeAndAppearance}
         >
           <Palette aria-hidden="true" />
         </button>
@@ -145,7 +179,7 @@ export function BakeryAppearanceControl(): React.ReactNode {
           sideOffset={8}
           align="end"
           collisionPadding={12}
-          aria-label="Kitchen appearance"
+          aria-label={messages.kitchenAppearance}
         >
           <DropdownMenu.RadioGroup value={mode}>
             <DropdownMenu.RadioItem
@@ -157,10 +191,10 @@ export function BakeryAppearanceControl(): React.ReactNode {
                   <Check size={16} aria-hidden="true" />
                 </DropdownMenu.ItemIndicator>
               </span>
-              Use account appearance
+              {messages.useAccountAppearance}
             </DropdownMenu.RadioItem>
             <DropdownMenu.Separator />
-            {MODES.map(
+            {modeChoices(messages.modes).map(
               renderMode.bind(null, customizeAppearance.bind(null, owner)),
             )}
           </DropdownMenu.RadioGroup>

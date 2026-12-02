@@ -55,6 +55,8 @@ import {
   retryWorkspaceSettingsRoute,
 } from "./route-loading";
 import { isGmailAccount } from "./settings-support";
+import { SETTINGS_MESSAGES } from "./settings-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import type {
   IntegrationDetailRouteData,
   IntegrationsPageActions,
@@ -348,9 +350,9 @@ export function MailboxSettingsRoute(
       break;
     case "failed":
       body = (
-        <RecoverableError
-          message={route.content.problem}
-          action={<Button onClick={route.retry}>Try again</Button>}
+        <SettingsRouteError
+          problem={route.content.problem}
+          retry={route.retry}
         />
       );
       break;
@@ -407,10 +409,7 @@ function mailboxSettingsBody(
     return <PageSkeleton label="Loading mailbox settings" />;
   if (detail.kind === "failed")
     return (
-      <RecoverableError
-        message={detail.problem}
-        action={<Button onClick={route.retryDetail}>Try again</Button>}
-      />
+      <SettingsRouteError problem={detail.problem} retry={route.retryDetail} />
     );
   const data = content.data;
   const panel: GmailIntegrationPanelProps = {
@@ -680,7 +679,7 @@ export function IntegrationsRouteView(props: {
 }): React.ReactNode {
   switch (props.content.kind) {
     case "loading":
-      return <SettingsRouteLoading title="Connected systems" />;
+      return <PageSkeleton label="Loading connected systems" />;
     case "ready": {
       const detailData = readyIntegrationDetailData(props.detailContent);
       const routeIsCurrent = props.content.freshness.kind === "current";
@@ -865,15 +864,16 @@ export function WorkspaceSettingsRouteView(props: {
   readonly actions: WorkspaceSettingsPageActions;
   readonly retry: () => void;
 }): React.ReactNode {
+  const messages = useMessages(SETTINGS_MESSAGES);
   switch (props.content.kind) {
     case "loading":
-      return <SettingsRouteLoading title="Workspace settings" />;
+      return <PageSkeleton label={messages.loadingWorkspaceSettings} />;
     case "ready":
       return (
         <>
           {props.content.updating ? (
             <Notice tone="neutral" announcement="polite">
-              Refreshing workspace settings…
+              {messages.refreshingWorkspaceSettings}
             </Notice>
           ) : null}
           <WorkspaceSettingsPage
@@ -903,14 +903,14 @@ export function WorkspaceSettingsRouteView(props: {
     case "unauthorized":
       return (
         <EmptyState
-          title="Workspace settings are unavailable"
+          title={messages.workspaceSettingsUnavailable}
           detail={props.content.reason}
         />
       );
     case "empty":
       return (
         <EmptyState
-          title="No workspace members"
+          title={messages.noWorkspaceMembers}
           detail={props.content.reason}
         />
       );
@@ -919,20 +919,15 @@ export function WorkspaceSettingsRouteView(props: {
   }
 }
 
-function SettingsRouteLoading(props: {
-  readonly title: string;
-}): React.ReactNode {
-  return <PageSkeleton label={`Loading ${props.title.toLowerCase()}`} />;
-}
-
 function SettingsRouteError(props: {
   readonly problem: string;
   readonly retry: () => void;
 }): React.ReactNode {
+  const messages = useMessages(SETTINGS_MESSAGES);
   return (
     <RecoverableError
       message={props.problem}
-      action={<Button onClick={props.retry}>Try again</Button>}
+      action={<Button onClick={props.retry}>{messages.tryAgain}</Button>}
     />
   );
 }

@@ -3,6 +3,13 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import DashboardSidebarToggleIcon from "./dashboard-sidebar-toggle-icon";
 import { assertNever } from "@kiji-kinetics/std";
 import { isPrimaryNavigationClick } from "./page-address";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "./language";
+
+const MESSAGES = defineMessages({
+  en: { collapse: "Collapse sidebar", expand: "Expand sidebar" },
+  ja: { collapse: "サイドバーを閉じる", expand: "サイドバーを開く" },
+});
 
 const CONSOLE_SIDEBAR_COMPACT_QUERY = "(max-width: 1160px)";
 
@@ -389,7 +396,8 @@ export function ConsoleSidebarToggle({
 }: ConsoleSidebarToggleProps): React.ReactNode {
   const expanded = consoleSidebarExpanded(state);
   const marked = !expanded && attention !== undefined;
-  const label = expanded ? "Collapse sidebar" : "Expand sidebar";
+  const messages = useMessages(MESSAGES);
+  const label = expanded ? messages.collapse : messages.expand;
   return (
     <button
       type="button"

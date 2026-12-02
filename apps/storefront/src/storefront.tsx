@@ -6,6 +6,13 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
+  isLanguage,
+  LANGUAGE_NAMES,
+  LANGUAGES,
+  languageFromLocale,
+  type Language,
+} from "@kiji-kinetics/std/language";
+import {
   CatalogSkeleton,
   CheckoutSkeleton,
   OrderMenuSkeleton,
@@ -25,7 +32,6 @@ import type {
 import {
   clearOrderStatusUrl,
   locationHasOrderAccessIntent,
-  parseCafeLanguage,
   readCafeLanguage,
   readKioskMode,
   recoveryFromLocation,
@@ -38,7 +44,6 @@ import {
   failureViewCopy,
   focusPageHeading,
   formatDate,
-  languageFromLocale,
   orderNeedsPolling,
   scrollToLocationAnchor,
   statePresentsPageHeading,
@@ -165,6 +170,15 @@ function shopConfiguration(
     showcase: false,
     presentation,
   };
+}
+
+/** Each language by its own name, in its own script. */
+function languageOption(language: Language): React.ReactNode {
+  return (
+    <option key={language} value={language} lang={language}>
+      {LANGUAGE_NAMES[language]}
+    </option>
+  );
 }
 
 export class StorefrontApp extends React.Component<
@@ -398,8 +412,8 @@ export class StorefrontApp extends React.Component<
 
   changeCafeLanguage = (event: React.ChangeEvent<HTMLSelectElement>): void => {
     if (this.props.config.kind !== "cafe") return;
-    const language = parseCafeLanguage(event.currentTarget.value);
-    if (language === undefined) return;
+    const language = event.currentTarget.value;
+    if (!isLanguage(language)) return;
     this.cafeLanguage = language;
     saveCafeLanguage(language);
     document.documentElement.lang = cafeInterfaceCopy(language).htmlLanguage;
@@ -1028,8 +1042,7 @@ export class StorefrontApp extends React.Component<
                   value={this.cafeLanguage}
                   onChange={this.changeCafeLanguage}
                 >
-                  <option value="en">English</option>
-                  <option value="ja">日本語</option>
+                  {LANGUAGES.map(languageOption)}
                 </select>
               </label>
             ) : null}

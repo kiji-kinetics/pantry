@@ -12,16 +12,13 @@ import {
 } from "lucide-react";
 
 import type {
-  AgentPublishedResourceMetadata,
   AgentDefinition,
   AgentInstallation,
   AgentOperationsSnapshot,
   CueBinding,
   ScheduleBinding,
-  OperationalArea,
 } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import type { Skill } from "@kiji-kinetics/control-api";
-import { readPublishedCommerceResources } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
   Notice,
   StatusChip,
@@ -854,406 +851,6 @@ function caseResultLabel(
   return "No results delivered yet";
 }
 
-type OperationalAreasProps = Pick<
-  AgentsPageProps,
-  "organisationId" | "snapshot" | "submit" | "mutation" | "canConfigure"
->;
-
-type AreasDrawer = "none" | "area" | "scope";
-
-const AREA_CREATE_FORM_KEY = "area-create";
-const SCOPE_PUBLISH_FORM_KEY = "responsibility-scope-publish";
-
-/**
- * The operational areas of the workspace, each with the responsibility
- * scopes that it holds. Workspace settings shows it to an owner or admin.
- */
-export function OperationalAreasSection(
-  props: OperationalAreasProps,
-): React.ReactNode {
-  const busy = props.mutation.kind === "submitting";
-  const [drawer, setDrawer] = React.useState<AreasDrawer>("none");
-  const [metadata, setMetadata] =
-    React.useState<PublishedResourceMetadataState>({ kind: "loading" });
-  React.useEffect(
-    loadPublishedResourceMetadata.bind(
-      null,
-      props.organisationId,
-      props.canConfigure,
-      setMetadata,
-    ),
-    [props.organisationId, props.canConfigure],
-  );
-  const close = (): void => setDrawer("none");
-  const activeArea = props.snapshot.areas.some(
-    (area) => area.lifecycle === "active",
-  );
-  return (
-    <section className="portal-band" aria-labelledby="operational-areas-title">
-      <div className="section-heading">
-        <div>
-          <h2 id="operational-areas-title">Operational areas</h2>
-          <p>Each area groups agent work and the records it covers.</p>
-        </div>
-        {props.canConfigure ? (
-          <div className="operational-areas-actions">
-            <button
-              type="button"
-              disabled={!activeArea}
-              onClick={() => setDrawer("scope")}
-            >
-              Publish scope
-            </button>
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => setDrawer("area")}
-            >
-              Create area
-            </button>
-          </div>
-        ) : null}
-      </div>
-      {drawer === "none" ? (
-        <>
-          <MutationFeedback
-            mutation={props.mutation}
-            formKey={AREA_CREATE_FORM_KEY}
-          />
-          <MutationFeedback
-            mutation={props.mutation}
-            formKey={SCOPE_PUBLISH_FORM_KEY}
-          />
-        </>
-      ) : null}
-      {props.snapshot.areas.length === 0 ? (
-        <p className="empty-state">No operational areas yet.</p>
-      ) : (
-        <ul className="agent-rows">
-          {props.snapshot.areas.map(
-            renderArea.bind(null, props.snapshot.responsibilityScopes),
-          )}
-        </ul>
-      )}
-      <SideDrawer
-        open={props.canConfigure && drawer === "area"}
-        title="Create area"
-        close={close}
-        footer={
-          <>
-            <MutationFeedback
-              mutation={props.mutation}
-              formKey={AREA_CREATE_FORM_KEY}
-            />
-            <button
-              type="submit"
-              form={AREA_CREATE_FORM_KEY}
-              className="primary-button"
-              disabled={busy}
-            >
-              Create area
-            </button>
-          </>
-        }
-      >
-        <form
-          id={AREA_CREATE_FORM_KEY}
-          className="side-drawer-body stacked-form"
-          onSubmit={submitArea.bind(null, props.submit, close)}
-        >
-          <label>
-            <span>Name</span>
-            <input name="name" required minLength={2} />
-          </label>
-          <label>
-            <span>Purpose</span>
-            <input name="purpose" required minLength={2} />
-          </label>
-        </form>
-      </SideDrawer>
-      <SideDrawer
-        open={props.canConfigure && drawer === "scope"}
-        title="Publish a responsibility scope"
-        close={close}
-        footer={
-          <>
-            <MutationFeedback
-              mutation={props.mutation}
-              formKey={SCOPE_PUBLISH_FORM_KEY}
-            />
-            <button
-              type="submit"
-              form={SCOPE_PUBLISH_FORM_KEY}
-              className="primary-button"
-              disabled={
-                busy ||
-                metadata.kind !== "ready" ||
-                !hasAuthorablePublishedResource(metadata.metadata)
-              }
-            >
-              Publish scope
-            </button>
-          </>
-        }
-      >
-        {renderResponsibilityScopePublication(props, metadata, close)}
-      </SideDrawer>
-    </section>
-  );
-}
-
-function submitArea(
-  submit: AgentOperationSubmitter,
-  close: () => void,
-  event: React.FormEvent<HTMLFormElement>,
-): void {
-  void submit(AREA_CREATE_FORM_KEY, "create_area", event).then(
-    closeWhenCreated.bind(null, close),
-  );
-}
-
-type PublishedResourceMetadataState =
-  | Readonly<{ kind: "loading" }>
-  | Readonly<{ kind: "ready"; metadata: AgentPublishedResourceMetadata }>
-  | Readonly<{ kind: "failed" }>;
-
-function loadPublishedResourceMetadata(
-  organisationId: string,
-  canConfigure: boolean,
-  setMetadata: React.Dispatch<
-    React.SetStateAction<PublishedResourceMetadataState>
-  >,
-): () => void {
-  let cancelled = false;
-  if (!canConfigure) return stopPublishedResourceMetadataLoad;
-  void readPublishedCommerceResources(organisationId)
-    .then((metadata) => {
-      if (!cancelled) setMetadata({ kind: "ready", metadata });
-    })
-    .catch(() => {
-      if (!cancelled) setMetadata({ kind: "failed" });
-    });
-  return () => {
-    cancelled = true;
-  };
-}
-
-function stopPublishedResourceMetadataLoad(): void {}
-
-function renderResponsibilityScopePublication(
-  props: OperationalAreasProps,
-  state: PublishedResourceMetadataState,
-  close: () => void,
-): React.ReactNode {
-  if (!props.canConfigure) return null;
-  switch (state.kind) {
-    case "loading":
-      return (
-        <div className="side-drawer-body">
-          <Notice tone="neutral" announcement="polite">
-            Loading published commerce resources…
-          </Notice>
-        </div>
-      );
-    case "failed":
-      return (
-        <div className="side-drawer-body">
-          <Notice tone="warning" announcement="polite">
-            Responsibility publication is unavailable until current commerce
-            metadata can be verified.
-          </Notice>
-        </div>
-      );
-    case "ready":
-      return (
-        <ResponsibilityScopePublicationForm
-          metadata={state.metadata}
-          areas={props.snapshot.areas}
-          submit={props.submit}
-          close={close}
-        />
-      );
-    default:
-      return assertNever(state, "Unhandled agent console view");
-  }
-}
-
-function ResponsibilityScopePublicationForm(props: {
-  readonly metadata: AgentPublishedResourceMetadata;
-  readonly areas: readonly OperationalArea[];
-  readonly submit: AgentOperationSubmitter;
-  readonly close: () => void;
-}): React.ReactNode {
-  const areas = props.areas
-    .filter((area) => area.lifecycle === "active")
-    .map((area) => ({ value: area.areaId, label: area.name }));
-  const entityTypes = props.metadata.entityTypes.map(entityTypeItem);
-  const lists = props.metadata.lists.map(commerceListItem);
-  const views = props.metadata.views.map(savedViewItem);
-  return (
-    <form
-      id={SCOPE_PUBLISH_FORM_KEY}
-      className="side-drawer-body stacked-form"
-      onSubmit={submitResponsibilityScope.bind(
-        null,
-        props.submit,
-        props.close,
-        props.metadata,
-      )}
-    >
-      <p>
-        Choose a resource from the current published Commerce metadata.
-        Relationships and list entries remain read-only until they are already
-        published.
-      </p>
-      <label>
-        <span>Operational area</span>
-        <Select.Root
-          name="areaId"
-          required
-          items={areas}
-          defaultValue={areas[0]?.value ?? null}
-        >
-          <Select.Trigger>
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Popup>{areas.map(renderChoiceItem)}</Select.Popup>
-        </Select.Root>
-      </label>
-      <label>
-        <span>Published resource</span>
-        <Select.Root
-          name="resourceKey"
-          required
-          items={[...entityTypes, ...lists, ...views]}
-          defaultValue={null}
-        >
-          <Select.Trigger>
-            <Select.Value placeholder="Select a published resource" />
-          </Select.Trigger>
-          <Select.Popup>
-            <Select.Group>
-              <Select.GroupLabel>Entity types</Select.GroupLabel>
-              {entityTypes.map(renderChoiceItem)}
-            </Select.Group>
-            <Select.Group>
-              <Select.GroupLabel>Commerce Lists</Select.GroupLabel>
-              {lists.map(renderChoiceItem)}
-            </Select.Group>
-            <Select.Group>
-              <Select.GroupLabel>Saved views</Select.GroupLabel>
-              {views.map(renderChoiceItem)}
-            </Select.Group>
-          </Select.Popup>
-        </Select.Root>
-      </label>
-    </form>
-  );
-}
-
-function submitResponsibilityScope(
-  submit: AgentOperationSubmitter,
-  close: () => void,
-  metadata: AgentPublishedResourceMetadata,
-  event: React.FormEvent<HTMLFormElement>,
-): void {
-  void submit(SCOPE_PUBLISH_FORM_KEY, "publish_responsibility_scope", event, {
-    publishedResources: metadata,
-  }).then(closeWhenCreated.bind(null, close));
-}
-
-type ChoiceItem = Readonly<{ value: string; label: string }>;
-
-function entityTypeItem(
-  entityType: AgentPublishedResourceMetadata["entityTypes"][number],
-): ChoiceItem {
-  const prefix = `entity_type:${entityType.origin}:${String(entityType.typeId)}`;
-  return {
-    value: prefix,
-    label: `${entityType.origin} · ${String(entityType.typeId)}`,
-  };
-}
-
-function commerceListItem(
-  list: AgentPublishedResourceMetadata["lists"][number],
-): ChoiceItem {
-  return { value: `commerce_list:${String(list.listId)}`, label: list.name };
-}
-
-function savedViewItem(
-  view: AgentPublishedResourceMetadata["views"][number],
-): ChoiceItem {
-  return { value: `saved_selector:${String(view.viewId)}`, label: view.name };
-}
-
-function renderChoiceItem(item: ChoiceItem): React.ReactNode {
-  return (
-    <Select.Item key={item.value} value={item.value}>
-      {item.label}
-    </Select.Item>
-  );
-}
-
-function hasAuthorablePublishedResource(
-  metadata: AgentPublishedResourceMetadata,
-): boolean {
-  return (
-    metadata.entityTypes.length > 0 ||
-    metadata.lists.length > 0 ||
-    metadata.views.length > 0
-  );
-}
-
-/** A published scope is its label; an archived one says so. */
-function responsibilityScopeText(
-  record: AgentOperationsSnapshot["responsibilityScopes"][number],
-): string {
-  const label = responsibilityScopeLabel(record.scope);
-  return record.lifecycle === "published" ? label : `${label} (archived)`;
-}
-
-function responsibilityScopeLabel(
-  scope: AgentOperationsSnapshot["responsibilityScopes"][number]["scope"],
-): string {
-  switch (scope.kind) {
-    case "entity_type":
-      return `Entity type · ${scope.entityTypeId.origin}:${String(scope.entityTypeId.typeId)}`;
-    case "relationship":
-      return `Relationship · ${String(scope.relationship.relationshipId)}`;
-    case "commerce_list":
-      return `Commerce List · ${scope.listId}`;
-    case "commerce_list_entry":
-      return `Commerce List entry · ${scope.entry.listId}:${scope.entry.entryId}`;
-    case "saved_selector":
-      return `Saved view · ${String(scope.selector.selectorId)}@${Number(scope.selector.revision)}`;
-    default:
-      return assertNever(scope, "Unhandled agent console view");
-  }
-}
-
-/** An area is one row: its name, its purpose and its scopes. */
-function renderArea(
-  scopes: AgentOperationsSnapshot["responsibilityScopes"],
-  area: OperationalArea,
-): React.ReactNode {
-  const areaScopes = scopes.filter((record) => record.areaId === area.areaId);
-  const facts = [
-    area.purpose,
-    areaScopes.length === 0
-      ? "No scopes"
-      : areaScopes.map(responsibilityScopeText).join(", "),
-  ];
-  if (area.lifecycle !== "active") facts.push(humanizeIdentifier(area.lifecycle));
-  return (
-    <li className="agent-row" key={area.areaId}>
-      <div className="agent-row-main">
-        <h3>{area.name}</h3>
-        <p>{facts.join(" · ")}</p>
-      </div>
-    </li>
-  );
-}
-
 function NewAgentModal(
   props: AgentsPageProps & {
     readonly templateId: string | null;
@@ -1357,6 +954,17 @@ const SENSITIVITIES = [
   { value: "sensitive", label: "Sensitive" },
 ];
 
+/** One choice of a `Select`. */
+export type ChoiceItem = Readonly<{ value: string; label: string }>;
+
+export function renderChoiceItem(item: ChoiceItem): React.ReactNode {
+  return (
+    <Select.Item key={item.value} value={item.value}>
+      {item.label}
+    </Select.Item>
+  );
+}
+
 function NewSkillModal(
   props: AgentsPageProps & {
     readonly setDraft: React.Dispatch<React.SetStateAction<ConsoleDraft>>;
@@ -1438,7 +1046,8 @@ function submitNewSkill(
   );
 }
 
-function closeWhenCreated(close: () => void, created: boolean): void {
+/** Closes a drawer once its create succeeded. */
+export function closeWhenCreated(close: () => void, created: boolean): void {
   if (created) close();
 }
 

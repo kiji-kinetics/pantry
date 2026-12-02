@@ -321,10 +321,13 @@
   opacity: 0.8;
 }
 
-/* The accent is a mid tone in each theme, so its text is always dark. */
+/* The text on the accent is dark, except on a dark accent such as the
+   black of Paper: there it is cream. */
 .pantry-mix-label[data-shade="0"],
 .pantry-mix-value[data-shade="0"] {
-  fill: oklch(0.22 0.03 60);
+  fill: oklch(
+    from var(--pantry-accent) clamp(0.22, (0.6 - l) * 100, 0.97) 0.02 60
+  );
 }
 
 @media (max-width: 720px) {

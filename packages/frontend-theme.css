@@ -74,6 +74,24 @@
   --pantry-text-title: clamp(2.25rem, 5vw, 2.75rem);
 }
 
+/* Japanese (Plan 101): Inter keeps the Latin letters and the figures, and a
+   Japanese system font draws the kana and the kanji. Without a named font a
+   browser can take a Chinese one for the kanji. */
+:root:lang(ja) {
+  --pantry-font-sans:
+    Inter, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Yu Gothic UI", "Yu Gothic", Meiryo, ui-sans-serif, system-ui, sans-serif;
+  --pantry-font-display:
+    "Waldenburg", "Helvetica Neue", Inter, "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic",
+    Meiryo, ui-sans-serif, system-ui, sans-serif;
+}
+
+/* A Japanese heading breaks between phrases, not inside a word. */
+:root:lang(ja) :is(h1, h2, h3) {
+  word-break: auto-phrase;
+}
+
 :root[data-portal-theme="dark"] {
   color-scheme: dark;
 }

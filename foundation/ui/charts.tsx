@@ -616,6 +616,30 @@ type MixNode = Readonly<{
   children: readonly MixNode[];
 }>;
 
+/** A kana, a kanji, a hangul or a full-width form is about two units wide. */
+const WIDE_CHARACTER =
+  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}　-〿＀-｠￠-￦]/u;
+
+/**
+ * The label in `room` units: a Latin letter is one unit, a wide character
+ * two. A label that is too long ends in an ellipsis.
+ */
+function fitLabel(label: string, room: number): string {
+  const characters = [...label];
+  const unit = (character: string): number =>
+    WIDE_CHARACTER.test(character) ? 2 : 1;
+  if (characters.reduce((sum, character) => sum + unit(character), 0) <= room)
+    return label;
+  let used = 0;
+  let end = 0;
+  for (const character of characters) {
+    used += unit(character);
+    if (used > room - 1) break;
+    end += 1;
+  }
+  return `${characters.slice(0, end).join("").trimEnd()}…`;
+}
+
 /**
  * The parts of one whole as tiles, each with the size of its value: what the
  * shop sold, by product. The largest parts have the accent color. A tile
@@ -660,14 +684,11 @@ export function MixChart(
                 const tileWidth = leaf.x1 - leaf.x0;
                 const tileHeight = leaf.y1 - leaf.y0;
                 const shade = rank < 2 ? 0 : rank < 5 ? 1 : 2;
-                // A character of the label needs about 6.5 pixels; a label
-                // that is too long ends in an ellipsis.
+                // A unit of the label needs about 6.5 pixels; a label that is
+                // too long ends in an ellipsis.
                 const room = Math.floor((tileWidth - 20) / 6.5);
                 const fits = tileHeight > 40 && room >= 5;
-                const name =
-                  part.label.length <= room
-                    ? part.label
-                    : `${part.label.slice(0, room - 1).trimEnd()}…`;
+                const name = fitLabel(part.label, room);
                 return (
                   <Group key={part.label} left={leaf.x0} top={leaf.y0}>
                     <rect

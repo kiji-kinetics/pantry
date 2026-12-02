@@ -6,7 +6,7 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
-import type { CafeLanguage } from "./checkout-errors.ts";
+import type { Language } from "@kiji-kinetics/std/language";
 import type {
   BuyerContactPolicy,
   BuyerFulfillment,
@@ -57,13 +57,9 @@ export function buyerContactPolicy(
   return session.checkoutProfileConfiguration.buyerPolicy.requiredContact;
 }
 
-export function languageFromLocale(locale: string): CafeLanguage {
-  return locale.toLowerCase().startsWith("ja") ? "ja" : "en";
-}
-
 export function buyerContactPolicyCopy(
   policy: BuyerContactPolicy,
-  language: CafeLanguage,
+  language: Language,
 ): string {
   if (language === "ja") {
     switch (policy) {
@@ -101,7 +97,7 @@ type FailureViewCopy = Readonly<{ title: string; action: string }>;
 
 export function failureViewCopy(
   kind: StorefrontConfiguration["kind"],
-  language: CafeLanguage,
+  language: Language,
   failure: StorefrontFailure["kind"],
 ): FailureViewCopy {
   if (kind === "cafe" && language === "ja") {
@@ -119,7 +115,7 @@ export function failureViewCopy(
 
 export function invalidOrderAccessMessage(
   kind: StorefrontConfiguration["kind"],
-  language: CafeLanguage,
+  language: Language,
   belongsToAnotherStorefront: boolean,
 ): string {
   if (kind === "cafe" && language === "ja") {
@@ -202,7 +198,7 @@ function focusRenderedHeading(): void {
 
 function dateTimeLocale(
   kind: StorefrontConfiguration["kind"],
-  language: CafeLanguage,
+  language: Language,
 ): string {
   if (kind === "shipping") return "en-SG";
   return language === "ja" ? "ja-JP" : "en-JP";
@@ -215,7 +211,7 @@ function storefrontTimeZone(kind: StorefrontConfiguration["kind"]): string {
 export function formatDate(
   value: string,
   kind: StorefrontConfiguration["kind"],
-  language: CafeLanguage = "en",
+  language: Language = "en",
 ): string {
   return new Intl.DateTimeFormat(dateTimeLocale(kind, language), {
     dateStyle: "medium",
@@ -227,7 +223,7 @@ export function formatDate(
 function formatTimeOnly(
   value: string,
   kind: StorefrontConfiguration["kind"],
-  language: CafeLanguage,
+  language: Language,
 ): string {
   return new Intl.DateTimeFormat(dateTimeLocale(kind, language), {
     timeStyle: "short",
@@ -281,7 +277,7 @@ function calendarDayInTokyo(value: Date): string {
   }).format(value);
 }
 
-export function formatPickupMoment(value: string, language: CafeLanguage): string {
+export function formatPickupMoment(value: string, language: Language): string {
   const moment = new Date(value);
   if (calendarDayInTokyo(moment) === calendarDayInTokyo(new Date())) {
     return cafeInterfaceCopy(language).todayAt.replace(
@@ -310,7 +306,7 @@ export function cafeOrderTitle(
 
 export function pickupOrderDetail(
   order: VariantBy<CommerceBuyerOrderV1, "fulfillment", "pickup">,
-  language: CafeLanguage,
+  language: Language,
 ): string {
   switch (order.state) {
     case "placed":
@@ -336,7 +332,7 @@ function cancelledPickupOrderDetail(
     "state",
     "cancelled"
   >,
-  language: CafeLanguage,
+  language: Language,
 ): string {
   const cancelledAt = formatPickupMoment(order.cancelledAt, language);
   switch (order.refund.state) {
@@ -390,7 +386,7 @@ export function shippingOrderDetail(
 
 export function buyerOrderLastUpdated(
   order: CommerceBuyerOrderV1,
-  language: CafeLanguage,
+  language: Language,
 ): string {
   switch (order.fulfillment) {
     case "pickup":
@@ -435,7 +431,7 @@ export function shippingOrderNextAction(
 
 export function pickupOrderNextAction(
   order: VariantBy<CommerceBuyerOrderV1, "fulfillment", "pickup">,
-  language: CafeLanguage,
+  language: Language,
 ): string {
   switch (order.state) {
     case "placed":
@@ -461,7 +457,7 @@ function cancelledPickupOrderNextAction(
     "state",
     "cancelled"
   >,
-  language: CafeLanguage,
+  language: Language,
 ): string {
   switch (order.refund.state) {
     case "pending":
@@ -483,7 +479,7 @@ function cancelledPickupOrderNextAction(
 
 export function pickupOrderTimeline(
   order: VariantBy<CommerceBuyerOrderV1, "fulfillment", "pickup">,
-  language: CafeLanguage,
+  language: Language,
 ): readonly BuyerTimelineItem[] {
   if (order.state === "cancelled") {
     return timelineItems(
@@ -528,7 +524,7 @@ type PaymentReviewCopy = Readonly<{
   completeTimeline: string;
 }>;
 
-const PAYMENT_REVIEW_COPY: Readonly<Record<CafeLanguage, PaymentReviewCopy>> = {
+const PAYMENT_REVIEW_COPY: Readonly<Record<Language, PaymentReviewCopy>> = {
   en: {
     activeTitle: "Payment review in progress",
     activeTitlePlural: "Payment reviews in progress",
@@ -582,7 +578,7 @@ type PaymentReviewCounts = Readonly<{
 
 export function paymentReviewPresentation(
   disputes: readonly CommerceBuyerPaymentDisputeStatusV1[],
-  language: CafeLanguage,
+  language: Language,
 ): PaymentReviewPresentation | undefined {
   if (disputes.length === 0) return undefined;
   const counts = paymentReviewCounts(disputes);
@@ -672,7 +668,7 @@ function paymentReviewTimelineLabel(
 export function orderTimelineWithPaymentReview(
   base: OrderStatusPresentation,
   paymentReview: PaymentReviewPresentation | undefined,
-  language: CafeLanguage,
+  language: Language,
 ): readonly BuyerTimelineItem[] {
   if (paymentReview === undefined) return base.timeline;
   const reviewItem = currentTimelineItem(paymentReview.timeline);
@@ -702,7 +698,7 @@ function currentTimelineItem(
 function combineActivePaymentReviewTimeline(
   timeline: readonly BuyerTimelineItem[],
   reviewItem: BuyerTimelineItem,
-  language: CafeLanguage,
+  language: Language,
 ): readonly BuyerTimelineItem[] | undefined {
   const combined: BuyerTimelineItem[] = [];
   let foundCurrent = false;

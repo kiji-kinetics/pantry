@@ -44,9 +44,9 @@ import {
   AgentsPageHeading,
   AgentsTabs,
   agentCaseHref,
-  OperationalAreasSection,
   SkillsLibraryPage,
 } from "./agent-console";
+import { OperationalAreasSection } from "./operational-areas";
 import { Button } from "@kiji-kinetics/ui/index";
 import { useLocation, useNavigate } from "react-router";
 import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
@@ -68,11 +68,222 @@ import type {
   TrackingActionTarget,
 } from "@kiji-kinetics/control-api";
 import type { PermissionRequired } from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 export type {
   AgentOperationMutationState,
   AgentOperationRunner,
   AgentOperationSubmitter,
 } from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
+
+type CommerceExceptionsUnavailableReason = Variant<
+  AgentOperationsSnapshot["commerceExceptions"],
+  "unavailable"
+>["reason"];
+
+const MESSAGES = defineMessages({
+  en: {
+    loadingWork: "Loading automation work",
+    refreshingWork: "Refreshing automation work…",
+    unavailable: "Automation is unavailable",
+    noRecords: "No automation records",
+    roleCannotAccess: "Your role cannot access automation configuration.",
+    loadFailed: "Automation work could not be loaded.",
+    tryAgain: "Try again",
+    saveForbidden: "Your role can no longer change agent configuration.",
+    saveConflict:
+      "This changed in another session. The latest version has been loaded.",
+    saveFailed: "Agent configuration could not be saved. Try again.",
+    saved: {
+      create_area: "Area created.",
+      publish_responsibility_scope: "Responsibility scope published.",
+      create_skill: "Skill created.",
+      publish_skill_revision: "Skill updated.",
+      create_agent_definition: "Agent created.",
+      // Publication records a version; it does not change what a running
+      // agent uses, so the receipt must not claim otherwise.
+      publish_agent_definition_revision:
+        "Version published. Activate it to put it into use.",
+      install_agent: "Agent assigned.",
+      bind_skill: "Area skill attached.",
+      activate_agent_definition_revision:
+        "Update activated. New work uses this version.",
+      configure_cue_binding: "Signal trigger saved.",
+      configure_schedule_binding: "Schedule saved.",
+      update_cue_binding: "Trigger updated.",
+      update_schedule_binding: "Trigger updated.",
+      configure_installation_governance: "Session budget saved.",
+      accept_configuration_proposal: "Suggestion accepted and published.",
+      dismiss_configuration_proposal: "Suggestion dismissed.",
+      dispatch_manual_run: "Run started. It will appear under Activity.",
+    } satisfies Record<AgentOperationKind, string>,
+    approvalsAndActivity: "Approvals and activity",
+    recentActivity: "Recent activity",
+    commerceExceptions: "Commerce exceptions",
+    noShipmentsNeedAttention: "No shipments need attention.",
+    exceptionsUnavailable: {
+      commerce_system_unavailable:
+        "Connect a commerce system to load actionable exceptions.",
+      resolution_unsupported:
+        "This commerce system does not support governed tracking attachment yet.",
+      entity_plane_unavailable:
+        "Commerce exceptions could not be refreshed. Try again.",
+    } satisfies Record<CommerceExceptionsUnavailableReason, string>,
+    reviewShipments: (count: number) =>
+      `Review ${countLabel(count, "shipment")}`,
+    checkingShipments: "Checking shipments…",
+    tryReviewAgain: "Try review again",
+    selectMissingTracking: "Select missing-tracking items",
+    chooseShipments:
+      "Choose the shipments to fix. Their exact records are frozen when you review.",
+    nextStep: "Next step",
+    due: "Due",
+    fulfillment: "Fulfillment",
+    tracking: "Tracking",
+    trackingTarget: (order: string, shipment: string) =>
+      `Order ${order} · Shipment ${shipment}`,
+    previewFailed:
+      "The shipments could not be prepared for review. Try review again. Your selection is preserved.",
+    readyToFix: (count: number) =>
+      `${countLabel(count, "shipment")} ready to fix`,
+    checkedAt: (time: string) => `Checked ${time}`,
+    reviewFailedShipments: "Review failed shipments",
+    fixMoreShipments: "Fix more shipments",
+    back: "Back",
+    creatingApprovals: "Creating approvals…",
+    createApprovals: (count: number) =>
+      `Create ${countLabel(count, "approval")}`,
+    readyToAttach: (tracking: string) =>
+      `Ready to attach tracking ${tracking}.`,
+    shipmentChanged:
+      "This shipment changed while you were reviewing it, so it was left out.",
+    shipmentGone: "Shipment no longer in the inbox",
+    approvalsCreated: (count: number) =>
+      `${countLabel(count, "approval")} created.`,
+    approvalsCreatedWithFailures: (created: number, failed: number) =>
+      `${countLabel(created, "approval")} created. ${countLabel(failed, "shipment")} still ${failed === 1 ? "needs" : "need"} attention.`,
+    approvals: "Approvals",
+    approvalsNeedingDecision: "Approvals needing a decision",
+    expiredProposals: "Expired proposals",
+    noExpiredProposals: "No expired proposals.",
+    refundAmount: "Refund amount:",
+    reviewChange: "Review change",
+    inspectChange: "Inspect change",
+    inspectOutcome: "Inspect outcome",
+    engineRecorded: (outcome: string) =>
+      `The commerce engine recorded the ${outcome} mutation.`,
+    providerResultRecorded: "The provider result is recorded for review.",
+    actionSummary: {
+      publishListing: "Publish this catalog listing to its sales channel.",
+      cancelOrder: "Cancel this customer order.",
+      attachTracking:
+        "Attach the approved tracking reference and hand this fulfillment to the carrier.",
+      other: "Apply this commerce change after approval.",
+    },
+  },
+  ja: {
+    loadingWork: "自動化の作業を読み込んでいます",
+    refreshingWork: "自動化の作業を更新しています…",
+    unavailable: "自動化を表示できません",
+    noRecords: "自動化の記録はありません",
+    roleCannotAccess: "あなたの役割では、自動化の設定にアクセスできません。",
+    loadFailed: "自動化の作業を読み込めませんでした。",
+    tryAgain: "再試行",
+    saveForbidden:
+      "あなたの役割では、エージェントの設定を変更できなくなりました。",
+    saveConflict:
+      "別のセッションで変更されました。最新の内容を読み込みました。",
+    saveFailed:
+      "エージェントの設定を保存できませんでした。もう一度お試しください。",
+    saved: {
+      create_area: "エリアを作成しました。",
+      publish_responsibility_scope: "担当範囲を公開しました。",
+      create_skill: "スキルを作成しました。",
+      publish_skill_revision: "スキルを更新しました。",
+      create_agent_definition: "エージェントを作成しました。",
+      publish_agent_definition_revision:
+        "バージョンを公開しました。使うには有効にしてください。",
+      install_agent: "エージェントを割り当てました。",
+      bind_skill: "エリアのスキルを追加しました。",
+      activate_agent_definition_revision:
+        "更新を有効にしました。新しい作業からこのバージョンを使います。",
+      configure_cue_binding: "シグナルのトリガーを保存しました。",
+      configure_schedule_binding: "スケジュールを保存しました。",
+      update_cue_binding: "トリガーを更新しました。",
+      update_schedule_binding: "トリガーを更新しました。",
+      configure_installation_governance: "セッションの予算を保存しました。",
+      accept_configuration_proposal: "提案を受け入れて公開しました。",
+      dismiss_configuration_proposal: "提案を却下しました。",
+      dispatch_manual_run:
+        "実行を開始しました。「アクティビティ」に表示されます。",
+    },
+    approvalsAndActivity: "承認とアクティビティ",
+    recentActivity: "最近のアクティビティ",
+    commerceExceptions: "販売の例外",
+    noShipmentsNeedAttention: "対応が必要な配送はありません。",
+    exceptionsUnavailable: {
+      commerce_system_unavailable:
+        "対応できる例外を読み込むには、販売システムを接続してください。",
+      resolution_unsupported:
+        "この販売システムは、承認を通した追跡番号の追加にまだ対応していません。",
+      entity_plane_unavailable:
+        "販売の例外を更新できませんでした。もう一度お試しください。",
+    },
+    reviewShipments: (count) => `${count}件の配送を確認`,
+    checkingShipments: "配送を確認しています…",
+    tryReviewAgain: "もう一度確認",
+    selectMissingTracking: "追跡番号のない配送を選択",
+    chooseShipments:
+      "修正する配送を選んでください。確認を始めた時点の記録が固定されます。",
+    nextStep: "次の手順",
+    due: "期限",
+    fulfillment: "出荷",
+    tracking: "追跡番号",
+    trackingTarget: (order, shipment) => `注文 ${order} · 配送 ${shipment}`,
+    previewFailed:
+      "配送の確認を準備できませんでした。もう一度確認してください。選んだ配送はそのまま残っています。",
+    readyToFix: (count) => `修正できる配送: ${count}件`,
+    checkedAt: (time) => `確認日時: ${time}`,
+    reviewFailedShipments: "失敗した配送を確認",
+    fixMoreShipments: "ほかの配送を修正",
+    back: "戻る",
+    creatingApprovals: "承認を作成しています…",
+    createApprovals: (count) => `承認を${count}件作成`,
+    readyToAttach: (tracking) => `追跡番号 ${tracking} を追加できます。`,
+    shipmentChanged: "確認中にこの配送が変更されたため、対象から外しました。",
+    shipmentGone: "この配送は一覧から外れました",
+    approvalsCreated: (count) => `承認を${count}件作成しました。`,
+    approvalsCreatedWithFailures: (created, failed) =>
+      `承認を${created}件作成しました。${failed}件の配送はまだ対応が必要です。`,
+    approvals: "承認",
+    approvalsNeedingDecision: "判断が必要な承認",
+    expiredProposals: "期限切れの提案",
+    noExpiredProposals: "期限切れの提案はありません。",
+    refundAmount: "返金額:",
+    reviewChange: "変更を確認",
+    inspectChange: "変更を見る",
+    inspectOutcome: "結果を見る",
+    engineRecorded: (outcome) =>
+      `販売エンジンが ${outcome} の変更を記録しました。`,
+    providerResultRecorded: "プロバイダーの結果を、確認用に記録しました。",
+    actionSummary: {
+      publishListing: "この商品の掲載を販売チャネルに公開します。",
+      cancelOrder: "このお客様の注文をキャンセルします。",
+      attachTracking:
+        "承認済みの追跡番号を追加し、この出荷を配送業者に引き渡します。",
+      other: "承認後に、この販売の変更を適用します。",
+    },
+  },
+});
+
+type AutomationMessages = (typeof MESSAGES)["en"];
+
+/** The messages for text that code outside a component writes, such as a read's failure. */
+function currentMessages(): AutomationMessages {
+  return MESSAGES[portalLanguage()];
+}
 
 type AgentOperationsPage =
   | "operations"
@@ -269,15 +480,16 @@ export function AgentOperationsRouteView(
     ) => Promise<readonly AgentDocumentRevision[]>;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   switch (props.content.kind) {
     case "loading":
-      return <PageSkeleton label="Loading automation work" />;
+      return <PageSkeleton label={messages.loadingWork} />;
     case "ready":
       return (
         <>
           {props.content.updating ? (
             <Notice tone="neutral" announcement="polite">
-              Refreshing automation work…
+              {messages.refreshingWork}
             </Notice>
           ) : null}
           {props.page === "operations" ? (
@@ -333,7 +545,7 @@ export function AgentOperationsRouteView(
     case "unauthorized":
       return (
         <EmptyState
-          title="Automation is unavailable"
+          title={messages.unavailable}
           detail={props.content.reason}
           action={null}
         />
@@ -341,7 +553,7 @@ export function AgentOperationsRouteView(
     case "empty":
       return (
         <EmptyState
-          title="No automation records"
+          title={messages.noRecords}
           detail={props.content.reason}
           action={null}
         />
@@ -417,7 +629,9 @@ async function loadAgentOperations(
       mutationActive.current
     )
       return;
-    setContent(agentOperationsFailureContent(controlErrorKind(error)));
+    setContent(
+      agentOperationsFailureContent(controlErrorKind(error), currentMessages()),
+    );
   }
 }
 
@@ -466,7 +680,7 @@ async function submitAgentOperation(
     setContent,
     setMutation,
     formKey,
-    agentOperationSuccessMessage(operationKind),
+    currentMessages().saved[operationKind],
     EMPTY_AGENT_OPERATIONS_SNAPSHOT,
     [{ kind: operationKind, build: () => result.command }],
     form,
@@ -524,7 +738,7 @@ async function runAgentOperationSteps(
       kind: "failed",
       formKey,
       operation: activeKind,
-      message: agentOperationFailureMessage(error),
+      message: agentOperationFailureMessage(error, currentMessages()),
       conflict,
     });
     if (conflict) {
@@ -538,48 +752,6 @@ async function runAgentOperationSteps(
       );
     }
     return false;
-  }
-}
-
-function agentOperationSuccessMessage(kind: AgentOperationKind): string {
-  switch (kind) {
-    case "create_area":
-      return "Area created.";
-    case "publish_responsibility_scope":
-      return "Responsibility scope published.";
-    case "create_skill":
-      return "Skill created.";
-    case "publish_skill_revision":
-      return "Skill updated.";
-    case "create_agent_definition":
-      return "Agent created.";
-    case "publish_agent_definition_revision":
-      // Publication records a version; it does not change what a running
-      // agent uses, so the receipt must not claim otherwise.
-      return "Version published. Activate it to put it into use.";
-    case "install_agent":
-      return "Agent assigned.";
-    case "bind_skill":
-      return "Area skill attached.";
-    case "activate_agent_definition_revision":
-      return "Update activated. New work uses this version.";
-    case "configure_cue_binding":
-      return "Signal trigger saved.";
-    case "configure_schedule_binding":
-      return "Schedule saved.";
-    case "update_cue_binding":
-    case "update_schedule_binding":
-      return "Trigger updated.";
-    case "configure_installation_governance":
-      return "Session budget saved.";
-    case "accept_configuration_proposal":
-      return "Suggestion accepted and published.";
-    case "dismiss_configuration_proposal":
-      return "Suggestion dismissed.";
-    case "dispatch_manual_run":
-      return "Run started. It will appear under Activity.";
-    default:
-      return assertNever(kind, "Unhandled automation value");
   }
 }
 
@@ -625,17 +797,15 @@ function readyAgentOperationsContent(
 
 function agentOperationsFailureContent(
   errorKind: ControlErrorKind | null,
+  messages: AutomationMessages,
 ): Variant<AgentOperationsPageContent, "failed" | "unauthorized"> {
   if (errorKind === "forbidden") {
-    return {
-      kind: "unauthorized",
-      reason: "Your role cannot access automation configuration.",
-    };
+    return { kind: "unauthorized", reason: messages.roleCannotAccess };
   }
   return {
     kind: "failed",
-    problem: "Automation work could not be loaded.",
-    recovery: { label: "Try again" },
+    problem: messages.loadFailed,
+    recovery: { label: messages.tryAgain },
   };
 }
 
@@ -643,12 +813,13 @@ function RecoverableAutomationError(props: {
   readonly problem: string;
   readonly retry: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <RecoverableError
       message={props.problem}
       action={
         <button type="button" onClick={props.retry}>
-          Try again
+          {messages.tryAgain}
         </button>
       }
     />
@@ -659,13 +830,14 @@ function controlErrorKind(error: unknown): ControlErrorKind | null {
   return error instanceof ControlApiError ? error.kind : null;
 }
 
-function agentOperationFailureMessage(error: unknown): string {
+function agentOperationFailureMessage(
+  error: unknown,
+  messages: AutomationMessages,
+): string {
   const kind = controlErrorKind(error);
-  if (kind === "forbidden")
-    return "Your role can no longer change agent configuration.";
-  if (kind === "configuration_conflict")
-    return "This changed in another session. The latest version has been loaded.";
-  return "Agent configuration could not be saved. Try again.";
+  if (kind === "forbidden") return messages.saveForbidden;
+  if (kind === "configuration_conflict") return messages.saveConflict;
+  return messages.saveFailed;
 }
 
 function agentOperationIntent(command: AgentOperationCommand): string {
@@ -706,6 +878,7 @@ type OperationsPageProps = {
  */
 function OperationsPage(props: OperationsPageProps): React.ReactNode {
   const heading = useHashTarget(OPERATIONS_SECTION_ID);
+  const messages = useMessages(MESSAGES);
   const { commerceExceptions, actionLedger } = props.snapshot;
   const exceptions =
     commerceExceptions.kind !== "unavailable" &&
@@ -723,7 +896,7 @@ function OperationsPage(props: OperationsPageProps): React.ReactNode {
       <div className="section-heading">
         <div>
           <h2 id={OPERATIONS_SECTION_ID} ref={heading} tabIndex={-1}>
-            {work ? "Approvals and activity" : "Recent activity"}
+            {work ? messages.approvalsAndActivity : messages.recentActivity}
           </h2>
         </div>
       </div>
@@ -775,6 +948,7 @@ function CommerceExceptionWorkbench(
     selected: [],
   });
   const workbench = React.useRef<HTMLElement>(null);
+  const messages = useMessages(MESSAGES);
   React.useEffect(focusTrackingResult.bind(null, workbench, state.kind), [
     state.kind,
   ]);
@@ -785,10 +959,10 @@ function CommerceExceptionWorkbench(
         aria-labelledby="commerce-exceptions-title"
       >
         <div className="action-section-heading">
-          <h3 id="commerce-exceptions-title">Commerce exceptions</h3>
+          <h3 id="commerce-exceptions-title">{messages.commerceExceptions}</h3>
         </div>
         <p className="empty-state">
-          {commerceExceptionUnavailableMessage(props.inbox.reason)}
+          {messages.exceptionsUnavailable[props.inbox.reason]}
         </p>
       </section>
     );
@@ -800,17 +974,18 @@ function CommerceExceptionWorkbench(
       aria-labelledby="commerce-exceptions-title"
     >
       <div className="action-section-heading">
-        <h3 id="commerce-exceptions-title">Commerce exceptions</h3>
+        <h3 id="commerce-exceptions-title">{messages.commerceExceptions}</h3>
         <span>{props.inbox.items.length}</span>
       </div>
       {props.inbox.items.length === 0 ? (
-        <p className="quiet-success">No shipments need attention.</p>
+        <p className="quiet-success">{messages.noShipmentsNeedAttention}</p>
       ) : (
         renderTrackingResolver({
           ...props,
           items: props.inbox.items,
           state,
           setState,
+          messages,
         })
       )}
     </section>
@@ -826,17 +1001,20 @@ function renderTrackingResolver(
     refresh: () => void;
     state: TrackingResolverState;
     setState: React.Dispatch<React.SetStateAction<TrackingResolverState>>;
+    messages: AutomationMessages;
   }>,
 ): React.ReactNode {
+  const { messages } = props;
   switch (props.state.kind) {
     case "selecting":
     case "previewing":
     case "failed": {
       const selected = props.state.selected;
       const busy = props.state.kind === "previewing";
-      let reviewLabel = `Review ${countLabel(selected.length, "shipment")}`;
-      if (busy) reviewLabel = "Checking shipments…";
-      else if (props.state.kind === "failed") reviewLabel = "Try review again";
+      let reviewLabel = messages.reviewShipments(selected.length);
+      if (busy) reviewLabel = messages.checkingShipments;
+      else if (props.state.kind === "failed")
+        reviewLabel = messages.tryReviewAgain;
       return (
         <>
           {props.state.kind === "failed" ? (
@@ -848,15 +1026,13 @@ function renderTrackingResolver(
             className="commerce-exception-selector"
             disabled={!props.canResolve || busy}
           >
-            <legend>Select missing-tracking items</legend>
-            <p className="field-hint">
-              Choose the shipments to fix. Their exact records are frozen when
-              you review.
-            </p>
+            <legend>{messages.selectMissingTracking}</legend>
+            <p className="field-hint">{messages.chooseShipments}</p>
             <ul className="commerce-exception-list">
               {props.items.map(
                 renderTrackingExceptionChoice.bind(
                   null,
+                  messages,
                   selected,
                   props.setState,
                 ),
@@ -915,6 +1091,7 @@ function focusTrackingResult(
 }
 
 function renderTrackingExceptionChoice(
+  messages: AutomationMessages,
   selected: readonly string[],
   setState: React.Dispatch<React.SetStateAction<TrackingResolverState>>,
   item: MissingTrackingException,
@@ -933,31 +1110,31 @@ function renderTrackingExceptionChoice(
           )}
         />
         <span>
-          <strong>{trackingTargetTitle(item.target)}</strong>
+          <strong>{trackingTargetTitle(messages, item.target)}</strong>
           <span>{item.reason}</span>
         </span>
       </label>
       <dl className="commerce-exception-facts">
         <div>
-          <dt>Next step</dt>
+          <dt>{messages.nextStep}</dt>
           <dd>{item.recommendedAction.label}</dd>
         </div>
         <div>
-          <dt>Due</dt>
+          <dt>{messages.due}</dt>
           <dd>
             <time dateTime={item.dueAt}>
-              {formatOperationsDate(item.dueAt)}
+              {formatAbsoluteTime(Date.parse(item.dueAt))}
             </time>
           </dd>
         </div>
         <div>
-          <dt>Fulfillment</dt>
+          <dt>{messages.fulfillment}</dt>
           <dd>
             <code>{item.target.fulfillmentId}</code>
           </dd>
         </div>
         <div>
-          <dt>Tracking</dt>
+          <dt>{messages.tracking}</dt>
           <dd>
             <code>{item.target.trackingNumber}</code>
           </dd>
@@ -972,8 +1149,14 @@ function renderTrackingExceptionChoice(
  * cannot name the row. The order and shipment can: they are the two things a
  * merchant already recognises, and they differ per row.
  */
-function trackingTargetTitle(target: TrackingActionTarget): string {
-  return `Order ${withoutIdentifierPrefix(target.orderId, "order")} · Shipment ${withoutIdentifierPrefix(target.shipmentId, "shipment")}`;
+function trackingTargetTitle(
+  messages: AutomationMessages,
+  target: TrackingActionTarget,
+): string {
+  return messages.trackingTarget(
+    withoutIdentifierPrefix(target.orderId, "order"),
+    withoutIdentifierPrefix(target.shipmentId, "shipment"),
+  );
 }
 
 /**
@@ -986,6 +1169,7 @@ function withoutIdentifierPrefix(identifier: string, prefix: string): string {
     : identifier;
 }
 
+/** An English count: "1 shipment", "2 shipments". */
 function countLabel(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
 }
@@ -1066,8 +1250,7 @@ function setTrackingBatchFailure(
   setState({
     kind: "failed",
     selected,
-    message:
-      "The shipments could not be prepared for review. Try review again. Your selection is preserved.",
+    message: currentMessages().previewFailed,
   });
 }
 
@@ -1083,21 +1266,25 @@ function renderTrackingBatchPreview(
       "preview" | "submitting" | "complete"
     >;
     setState: React.Dispatch<React.SetStateAction<TrackingResolverState>>;
+    messages: AutomationMessages;
   }>,
 ): React.ReactNode {
+  const { messages } = props;
   const valid = props.state.preview.items.filter(isValidTrackingPreviewItem);
   const busy = props.state.kind === "submitting";
   return (
     <div className="commerce-batch-preview">
       <div className="commerce-batch-summary" aria-live="polite">
-        <strong>{countLabel(valid.length, "shipment")} ready to fix</strong>
+        <strong>{messages.readyToFix(valid.length)}</strong>
         <span>
-          Checked {formatOperationsDate(props.state.preview.frozenAt)}
+          {messages.checkedAt(
+            formatAbsoluteTime(Date.parse(props.state.preview.frozenAt)),
+          )}
         </span>
       </div>
       <ul className="commerce-exception-list">
         {props.state.preview.items.map(
-          renderTrackingPreviewItem.bind(null, props.items),
+          renderTrackingPreviewItem.bind(null, messages, props.items),
         )}
       </ul>
       {props.state.kind === "complete" ? (
@@ -1106,6 +1293,7 @@ function renderTrackingBatchPreview(
           announcement="polite"
         >
           {trackingBatchOutcomeMessage(
+            messages,
             props.state.proposed,
             props.state.failed.length,
           )}
@@ -1115,6 +1303,8 @@ function renderTrackingBatchPreview(
         <PermissionRequiredPrompt
           organisationId={props.organisationId}
           permission={props.state.permission}
+          // The prompt is English on each page until Access and data flow
+          // has its phase (Plan 101), so its sentence stays in one language.
           action="Create approvals"
           grantScope="for these shipments only"
           onAllowed={submitTrackingBatch.bind(
@@ -1141,8 +1331,8 @@ function renderTrackingBatchPreview(
             })}
           >
             {props.state.failed.length > 0
-              ? "Review failed shipments"
-              : "Fix more shipments"}
+              ? messages.reviewFailedShipments
+              : messages.fixMoreShipments}
           </button>
         ) : (
           <>
@@ -1156,7 +1346,7 @@ function renderTrackingBatchPreview(
                 props.state.preview,
               )}
             >
-              Back
+              {messages.back}
             </button>
             <button
               type="button"
@@ -1171,8 +1361,8 @@ function renderTrackingBatchPreview(
               )}
             >
               {busy
-                ? "Creating approvals…"
-                : `Create ${countLabel(valid.length, "approval")}`}
+                ? messages.creatingApprovals
+                : messages.createApprovals(valid.length)}
             </button>
           </>
         )}
@@ -1182,6 +1372,7 @@ function renderTrackingBatchPreview(
 }
 
 function renderTrackingPreviewItem(
+  messages: AutomationMessages,
   exceptions: readonly MissingTrackingException[],
   item: TrackingBatchPreview["items"][number],
 ): React.ReactNode {
@@ -1190,13 +1381,11 @@ function renderTrackingPreviewItem(
   );
   return (
     <li key={item.exceptionId} className="commerce-exception-item">
-      <strong>{trackingPreviewTitle(exception, item)}</strong>
+      <strong>{trackingPreviewTitle(messages, exception, item)}</strong>
       {item.validation.kind === "valid" && item.action !== null ? (
-        <span>Ready to attach tracking {item.action.trackingNumber}.</span>
+        <span>{messages.readyToAttach(item.action.trackingNumber)}</span>
       ) : (
-        <span className="error-text">
-          This shipment changed while you were reviewing it, so it was left out.
-        </span>
+        <span className="error-text">{messages.shipmentChanged}</span>
       )}
     </li>
   );
@@ -1208,18 +1397,24 @@ function renderTrackingPreviewItem(
  * saying the shipment can no longer be named.
  */
 function trackingPreviewTitle(
+  messages: AutomationMessages,
   exception: MissingTrackingException | undefined,
   item: TrackingBatchPreview["items"][number],
 ): string {
-  if (exception !== undefined) return trackingTargetTitle(exception.target);
-  if (item.action !== null) return trackingTargetTitle(item.action);
-  return "Shipment no longer in the inbox";
+  if (exception !== undefined)
+    return trackingTargetTitle(messages, exception.target);
+  if (item.action !== null) return trackingTargetTitle(messages, item.action);
+  return messages.shipmentGone;
 }
 
-function trackingBatchOutcomeMessage(proposed: number, failed: number): string {
-  const created = `${countLabel(proposed, "approval")} created.`;
-  if (failed === 0) return created;
-  return `${created} ${countLabel(failed, "shipment")} still ${failed === 1 ? "needs" : "need"} attention.`;
+function trackingBatchOutcomeMessage(
+  messages: AutomationMessages,
+  proposed: number,
+  failed: number,
+): string {
+  return failed === 0
+    ? messages.approvalsCreated(proposed)
+    : messages.approvalsCreatedWithFailures(proposed, failed);
 }
 
 function isValidTrackingPreviewItem(
@@ -1270,8 +1465,7 @@ async function submitTrackingBatch(
   setState({ kind: "complete", preview, proposed, failed, permission });
   // The outcome stays on the page, where a merchant can read what was left out.
   // The toast only carries the glance, so a partial batch never announces twice.
-  if (proposed > 0)
-    toast.success(`${countLabel(proposed, "approval")} created.`);
+  if (proposed > 0) toast.success(currentMessages().approvalsCreated(proposed));
   refresh();
 }
 
@@ -1308,37 +1502,13 @@ function trackingPreviewExceptionId(
   return item.exceptionId;
 }
 
-function commerceExceptionUnavailableMessage(
-  reason: Variant<
-    AgentOperationsSnapshot["commerceExceptions"],
-    "unavailable"
-  >["reason"],
-): string {
-  switch (reason) {
-    case "commerce_system_unavailable":
-      return "Connect a commerce system to load actionable exceptions.";
-    case "resolution_unsupported":
-      return "This commerce system does not support governed tracking attachment yet.";
-    case "entity_plane_unavailable":
-      return "Commerce exceptions could not be refreshed. Try again.";
-    default:
-      return assertNever(reason, "Unhandled automation value");
-  }
-}
-
-function formatOperationsDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
 function OperationsQueue(props: {
   readonly actionLedger: readonly ActionLedgerActivity[];
   readonly loadAction: (actionNonce: string) => Promise<void>;
   readonly canDecide: boolean;
   readonly busy: boolean;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const attention = props.actionLedger.filter(actionLedgerNeedsAttention);
   const recent = props.actionLedger.filter(actionLedgerIsRecent).slice(0, 6);
   const expired = props.actionLedger.filter(actionLedgerIsExpired);
@@ -1347,14 +1517,15 @@ function OperationsQueue(props: {
       {attention.length === 0 ? null : (
         <section aria-labelledby="operations-approvals-title">
           <div className="action-section-heading">
-            <h3 id="operations-approvals-title">Approvals</h3>
+            <h3 id="operations-approvals-title">{messages.approvals}</h3>
             <span>{attention.length}</span>
           </div>
           <WorkQueue
-            label="Approvals needing a decision"
+            label={messages.approvalsNeedingDecision}
             items={attention.map(
               buildActionLedgerItem.bind(
                 null,
+                messages,
                 props.loadAction,
                 props.canDecide,
                 props.busy,
@@ -1365,11 +1536,14 @@ function OperationsQueue(props: {
         </section>
       )}
       {recent.length === 0 ? null : (
-        <ul className="operations-activity" aria-label="Recent activity">
+        <ul
+          className="operations-activity"
+          aria-label={messages.recentActivity}
+        >
           {recent.map((item) => (
             <li key={item.action.nonce.value}>
               <time dateTime={new Date(item.updatedAt).toISOString()}>
-                {formatOperationsDate(new Date(item.updatedAt).toISOString())}
+                {formatAbsoluteTime(item.updatedAt)}
               </time>
               <Button
                 variant="link"
@@ -1389,19 +1563,20 @@ function OperationsQueue(props: {
       {expired.length === 0 ? null : (
         <details className="past-actions">
           <summary>
-            Expired proposals <span>{expired.length}</span>
+            {messages.expiredProposals} <span>{expired.length}</span>
           </summary>
           <WorkQueue
-            label="Expired proposals"
+            label={messages.expiredProposals}
             items={expired.map(
               buildActionLedgerItem.bind(
                 null,
+                messages,
                 props.loadAction,
                 props.canDecide,
                 props.busy,
               ),
             )}
-            empty={<p className="empty-state">No expired proposals.</p>}
+            empty={<p className="empty-state">{messages.noExpiredProposals}</p>}
           />
         </details>
       )}
@@ -1410,6 +1585,7 @@ function OperationsQueue(props: {
 }
 
 function buildActionLedgerItem(
+  messages: AutomationMessages,
   loadAction: (actionNonce: string) => Promise<void>,
   canDecide: boolean,
   busy: boolean,
@@ -1421,11 +1597,11 @@ function buildActionLedgerItem(
     title: commerceActionTitle(item.action.verb),
     summary: (
       <>
-        <span>{commerceActionSummary(item.action.verb)}</span>
-        {renderActionLedgerOutcome(item)}
+        <span>{commerceActionSummary(messages, item.action.verb)}</span>
+        {renderActionLedgerOutcome(messages, item)}
         {item.action.verb === "commerce.order.cancel" ? (
           <p>
-            Refund amount:{" "}
+            {messages.refundAmount}{" "}
             <strong>{formatCommerceActionAmount(item.action.amount)}</strong>
           </p>
         ) : null}
@@ -1434,7 +1610,7 @@ function buildActionLedgerItem(
     state: actionLedgerItemState(item),
     due: {
       kind: "scheduled",
-      label: formatOperationsDate(new Date(item.updatedAt).toISOString()),
+      label: formatAbsoluteTime(item.updatedAt),
       dateTime: new Date(item.updatedAt).toISOString(),
     },
     facts: [],
@@ -1443,10 +1619,10 @@ function buildActionLedgerItem(
       kind: "button",
       label:
         requiresReview && canDecide
-          ? "Review change"
+          ? messages.reviewChange
           : requiresReview
-            ? "Inspect change"
-            : "Inspect outcome",
+            ? messages.inspectChange
+            : messages.inspectOutcome,
       onActivate: runAsync.bind(
         null,
         loadAction.bind(null, item.action.nonce.value),
@@ -1479,13 +1655,14 @@ function actionLedgerItemState(item: ActionLedgerActivity): WorkItemState {
 }
 
 function renderActionLedgerOutcome(
+  messages: AutomationMessages,
   item: ActionLedgerActivity,
 ): React.ReactNode {
   const receipt = item.commerceEffect?.receipt ?? null;
   if (receipt !== null)
-    return <p>The commerce engine recorded the {receipt.outcome} mutation.</p>;
+    return <p>{messages.engineRecorded(receipt.outcome)}</p>;
   return item.providerResult === null ? null : (
-    <p>The provider result is recorded for review.</p>
+    <p>{messages.providerResultRecorded}</p>
   );
 }
 
@@ -1507,15 +1684,18 @@ function actionLedgerIsExpired(item: ActionLedgerActivity): boolean {
   return item.state === "expired";
 }
 
-function commerceActionSummary(verb: string): string {
+function commerceActionSummary(
+  messages: AutomationMessages,
+  verb: string,
+): string {
   switch (verb) {
     case "commerce.catalog.publish":
-      return "Publish this catalog listing to its sales channel.";
+      return messages.actionSummary.publishListing;
     case "commerce.order.cancel":
-      return "Cancel this customer order.";
+      return messages.actionSummary.cancelOrder;
     case "commerce.fulfillment.attach_tracking":
-      return "Attach the approved tracking reference and hand this fulfillment to the carrier.";
+      return messages.actionSummary.attachTracking;
     default:
-      return "Apply this commerce change after approval.";
+      return messages.actionSummary.other;
   }
 }

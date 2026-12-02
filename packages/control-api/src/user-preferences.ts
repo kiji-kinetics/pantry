@@ -4,9 +4,14 @@ import {
   isPositiveInteger,
   isRecord,
 } from "@kiji-kinetics/std";
+import {
+  DEFAULT_LANGUAGE,
+  isLanguage,
+  type Language,
+} from "@kiji-kinetics/std/language";
 import { isUserId, type UserId } from "./ids.ts";
 
-export type PreferenceArea = "appearance" | "chat" | "kitchen";
+export type PreferenceArea = "appearance" | "chat" | "kitchen" | "language";
 /** Each palette is a data-pantry-theme value in packages/frontend-themes. */
 const PORTAL_PALETTES = ["paper", "slate-coral", "espresso"] as const;
 export type PortalPalette = (typeof PORTAL_PALETTES)[number];
@@ -14,6 +19,7 @@ export type AppearancePreferences = Readonly<{
   mode: "system" | "light" | "dark";
   palette: PortalPalette;
 }>;
+type LanguagePreferences = Readonly<{ language: Language }>;
 export type AppearanceOverride =
   | Readonly<{ kind: "inherit"; value?: never }>
   | Readonly<{ kind: "custom"; value: AppearancePreferences }>;
@@ -27,6 +33,8 @@ type PreferenceValues = {
     appearance: AppearanceOverride;
     scene: Readonly<{ labels: "auto" | "all" | "off"; minimap: boolean }>;
   }>;
+  /** The language of the Portal and of Sous Chef's answers (Plan 101). */
+  language: LanguagePreferences;
 };
 type PreferenceDocument<A extends PreferenceArea> = Readonly<{
   userId: UserId;
@@ -52,10 +60,14 @@ type BakeryPreferenceCommand =
   | Readonly<{ kind: "set_minimap"; visible: boolean }>
   | Readonly<{ kind: "set_surface_appearance"; value: AppearanceOverride }>
   | Readonly<{ kind: "reset" }>;
+type LanguageCommand =
+  | Readonly<{ kind: "set_language"; language: Language }>
+  | Readonly<{ kind: "reset" }>;
 type PreferenceCommands = {
   appearance: AppearanceCommand;
   chat: ChatPreferenceCommand;
   kitchen: BakeryPreferenceCommand;
+  language: LanguageCommand;
 };
 export type UserPreferenceEdit = {
   [A in PreferenceArea]: Readonly<{ area: A; command: PreferenceCommands[A] }>;
@@ -84,10 +96,18 @@ const DEFAULT_BAKERY_PREFERENCES: PreferenceValues["kitchen"] = {
   appearance: { kind: "inherit" },
   scene: { labels: "auto", minimap: false },
 };
+const DEFAULT_LANGUAGE_PREFERENCES: LanguagePreferences = {
+  language: DEFAULT_LANGUAGE,
+};
 export const MAX_PREFERENCE_BYTES = 8192;
 
 export function isPreferenceArea(raw: unknown): raw is PreferenceArea {
-  return raw === "appearance" || raw === "chat" || raw === "kitchen";
+  return (
+    raw === "appearance" ||
+    raw === "chat" ||
+    raw === "kitchen" ||
+    raw === "language"
+  );
 }
 function isDockedChatWidth(raw: unknown): raw is number {
   return isPositiveInteger(raw) && raw >= 340;
@@ -205,6 +225,23 @@ export function parseUserPreferenceDocument(
         },
       };
     }
+    case "language": {
+      const values = raw.values;
+      if (
+        !isRecord(values) ||
+        !hasExactKeys(values, ["language"]) ||
+        !isLanguage(values.language)
+      )
+        return { ok: false, code: "preferences_invalid" };
+      return {
+        ok: true,
+        value: {
+          ...envelope,
+          area: "language",
+          values: { language: values.language },
+        },
+      };
+    }
     case "kitchen": {
       const values = raw.values;
       if (
@@ -271,6 +308,15 @@ export function defaultPreferenceDocument(
         updatedAt: now,
         values: DEFAULT_BAKERY_PREFERENCES,
       };
+    case "language":
+      return {
+        userId,
+        area,
+        schemaVersion: 1,
+        revision: 1,
+        updatedAt: now,
+        values: DEFAULT_LANGUAGE_PREFERENCES,
+      };
     default:
       return assertNever(area);
   }
@@ -328,6 +374,12 @@ export function parsePreferenceEdit(
           : { area, command: { kind: raw.kind, value } };
       }
       return null;
+    case "language":
+      return raw.kind === "set_language" &&
+        hasExactKeys(raw, ["kind", "language"]) &&
+        isLanguage(raw.language)
+        ? { area, command: { kind: raw.kind, language: raw.language } }
+        : null;
     default:
       return assertNever(area);
   }
@@ -410,6 +462,15 @@ export function applyPreferenceEdit(
         default:
           return assertNever(edit.command);
       }
+    }
+    case "language": {
+      if (document.area !== "language")
+        throw new Error("preferences_area_mismatch");
+      const values =
+        edit.command.kind === "reset"
+          ? DEFAULT_LANGUAGE_PREFERENCES
+          : { language: edit.command.language };
+      return { ...document, values };
     }
     default:
       return assertNever(edit);

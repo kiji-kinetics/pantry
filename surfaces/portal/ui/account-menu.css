@@ -233,3 +233,26 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+
+/* The language: the icon, then each language by its own name, so that a
+   person who cannot read the current language still finds their own. The
+   choice names itself for a screen reader. */
+.identity-menu-language {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 2px 2px 2px 8px;
+}
+
+.identity-menu-language > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-inline: 3px;
+  color: var(--ink-2);
+}
+
+.identity-menu-language > .pantry-segmented {
+  flex: 1;
+}

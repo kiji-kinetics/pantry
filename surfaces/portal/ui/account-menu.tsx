@@ -1,9 +1,45 @@
 import React, { useEffect } from "react";
-import { ArrowUpRight, BookOpen, LogOut } from "lucide-react";
+import { ArrowUpRight, BookOpen, Languages, LogOut } from "lucide-react";
 import { workspaceNavigationIcon } from "@kiji-kinetics/ui/page-icons";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { LanguageChoice } from "@kiji-kinetics/ui/preferences/language-choice";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import "./account-menu.css";
+
+type UsageSource = "Workspace" | "Codex";
+
+const MESSAGES = defineMessages({
+  en: {
+    account: (name: string) => `Account: ${name}. `,
+    usageUnavailable: "Usage unavailable",
+    usage: (source: UsageSource, percent: number) =>
+      `${source} usage: ${percent}% used`,
+    requestsWait: (count: number) =>
+      `${count} permission ${count === 1 ? "request waits" : "requests wait"}. `,
+    requestsWaiting: (count: number) =>
+      `${count} permission ${count === 1 ? "request" : "requests"} waiting`,
+    permissionRequests: "Permission requests",
+    waiting: " waiting",
+    language: "Language",
+    docs: "Docs and resources",
+    signOut: "Sign out",
+  },
+  ja: {
+    account: (name) => `アカウント: ${name}。`,
+    usageUnavailable: "使用量を表示できません",
+    usage: (source, percent) =>
+      `${source === "Workspace" ? "ワークスペース" : source}の使用量: ${percent}%`,
+    requestsWait: (count) => `権限リクエストが${count}件あります。`,
+    requestsWaiting: (count) => `権限リクエスト${count}件が承認待ち`,
+    permissionRequests: "権限リクエスト",
+    waiting: "件が承認待ち",
+    language: "言語",
+    docs: "ドキュメント",
+    signOut: "ログアウト",
+  },
+});
 
 const DOCS_ORIGIN = (
   import.meta.env.VITE_DOCS_ORIGIN || "http://docs.localhost:3005"
@@ -18,7 +54,7 @@ export type PortalFrameIdentity =
       readonly displayName: string;
       readonly photoUrl?: string;
       readonly usagePercent?: number;
-      readonly usageSource?: "Workspace" | "Codex";
+      readonly usageSource?: UsageSource;
       readonly logout: () => Promise<void>;
       /** The workspace's waiting permission requests, in a drawer. */
       readonly permissionRequests?: {
@@ -35,13 +71,14 @@ type ReadyIdentity = Variant<PortalFrameIdentity, "ready">;
  * The account menu. In the top bar its trigger is the avatar; at the foot of
  * the sidebar the name follows the avatar, and the menu opens upward with the
  * width of the foot. The menu names the person and the usage, then holds the
- * actions: permission requests, the docs and sign out.
+ * actions: permission requests, the docs, the language and sign out.
  */
 export function AccountMenu(props: {
   readonly identity: PortalFrameIdentity;
   readonly placement: "topbar" | "sidebar";
 }): React.ReactNode {
   const menuRef = React.useRef<HTMLDetailsElement>(null);
+  const messages = useMessages(MESSAGES);
   useEffect(bindAccountMenuDismissal.bind(null, menuRef), []);
   switch (props.identity.kind) {
     case "loading":
@@ -49,7 +86,7 @@ export function AccountMenu(props: {
         <span className="portal-identity-placeholder" aria-hidden="true" />
       );
     case "ready": {
-      const usage = usageText(props.identity);
+      const usage = usageText(props.identity, messages);
       return (
         <div className="identity-menu-anchor">
           <details
@@ -59,7 +96,7 @@ export function AccountMenu(props: {
           >
             <summary
               className="identity-usage-trigger"
-              aria-label={`Account: ${props.identity.displayName}. ${waitingRequestsLabel(props.identity)}${usage}`}
+              aria-label={`${messages.account(props.identity.displayName)}${waitingRequestsLabel(props.identity, messages)}${usage}`}
               title={usage}
             >
               <AccountAvatar identity={props.identity} />
@@ -94,11 +131,13 @@ export function AccountMenu(props: {
                   )}
                 >
                   <PermissionRequestsIcon size={18} aria-hidden="true" />
-                  <span>Permission requests</span>
+                  <span>{messages.permissionRequests}</span>
                   {props.identity.permissionRequests.count === null ? null : (
                     <span className="identity-menu-count">
                       {props.identity.permissionRequests.count}
-                      <span className="visually-hidden"> waiting</span>
+                      <span className="visually-hidden">
+                        {messages.waiting}
+                      </span>
                     </span>
                   )}
                 </button>
@@ -111,7 +150,7 @@ export function AccountMenu(props: {
                 onClick={closeContainingDetails}
               >
                 <BookOpen size={18} aria-hidden="true" />
-                <span>Docs and resources</span>
+                <span>{messages.docs}</span>
                 <ArrowUpRight
                   size={16}
                   className="identity-menu-end"
@@ -119,13 +158,18 @@ export function AccountMenu(props: {
                 />
               </a>
               <div className="identity-menu-rule" aria-hidden="true" />
+              <div className="identity-menu-language" title={messages.language}>
+                <Languages size={18} aria-hidden="true" />
+                <LanguageChoice />
+              </div>
+              <div className="identity-menu-rule" aria-hidden="true" />
               <button
                 className="identity-menu-action"
                 type="button"
                 onClick={props.identity.logout}
               >
                 <LogOut size={18} aria-hidden="true" />
-                <span>Sign out</span>
+                <span>{messages.signOut}</span>
               </button>
             </div>
           </details>
@@ -183,32 +227,45 @@ function AccountAvatar(props: {
   );
 }
 
-function usageText(identity: ReadyIdentity): string {
+type AccountMessages = (typeof MESSAGES)[Language];
+
+function usageText(identity: ReadyIdentity, messages: AccountMessages): string {
   return identity.usagePercent === undefined
-    ? "Usage unavailable"
-    : `${identity.usageSource ?? "Workspace"} usage: ${identity.usagePercent}% used`;
+    ? messages.usageUnavailable
+    : messages.usage(
+        identity.usageSource ?? "Workspace",
+        identity.usagePercent,
+      );
 }
 
 function waitingRequests(identity: ReadyIdentity): number | null {
   return identity.permissionRequests?.count ?? null;
 }
 
-function waitingRequestsLabel(identity: ReadyIdentity): string {
+function waitingRequestsLabel(
+  identity: ReadyIdentity,
+  messages: AccountMessages,
+): string {
   const count = waitingRequests(identity);
-  return count === null
-    ? ""
-    : `${count} permission ${count === 1 ? "request waits" : "requests wait"}. `;
+  return count === null ? "" : messages.requestsWait(count);
 }
 
 /** What the closed drawer's toggle says waits inside: the account's requests. */
-export function waitingRequestsText(
+export function useWaitingRequestsText(
   identity: PortalFrameIdentity,
 ): string | null {
+  const language = useLanguage();
   if (identity.kind !== "ready") return null;
   const count = waitingRequests(identity);
-  return count === null
-    ? null
-    : `${count} permission ${count === 1 ? "request" : "requests"} waiting`;
+  return count === null ? null : permissionRequestsWaiting(count, language);
+}
+
+/** The permission requests that wait for the person, as one phrase. */
+export function permissionRequestsWaiting(
+  count: number,
+  language: Language,
+): string {
+  return MESSAGES[language].requestsWaiting(count);
 }
 
 function identityInitial(displayName: string): string {

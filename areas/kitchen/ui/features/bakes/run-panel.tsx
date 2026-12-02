@@ -101,7 +101,8 @@ export function BakeRunPanel(
       <div className="bake-run-head">
         <h3>{shadow ? "Shadow run" : "Bake run"}</h3>
         <span className={`bake-run-state bake-run-state-${run.state}`}>
-          {runStateWords(run)}
+          {/* English until the Bakes page has its phase (Plan 101). */}
+          {runStateWords(run, "en")}
         </span>
       </div>
       {shadow ? (
