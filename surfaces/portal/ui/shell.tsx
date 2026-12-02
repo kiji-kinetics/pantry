@@ -689,7 +689,7 @@ function PortalBrand(props: {
       aria-label="Kiji Pantry organisations"
       inert={props.inert}
     >
-      <PantryMark tone="mono" className="portal-brand-mark" />
+      <PantryMark className="portal-brand-mark" />
       <span className="portal-brand-copy">Kiji Pantry</span>
     </Link>
   );

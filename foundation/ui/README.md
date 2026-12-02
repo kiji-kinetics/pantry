@@ -716,30 +716,29 @@ at `/chat-preview.html?scenario=drafts&conversation=conv_00000000-0000-0000-0000
 
 ### Kiji mark
 
-`KijiMark` and `KijiIcon` draw the Kiji cat mark as inline SVG: a cat that
-looks at you, with no pudding since Plan 100 (N4). `KijiMark` has a transparent ground and a dark
-cat, so it belongs on a light surface. `KijiIcon` puts the mark on its cream
-tile, so it reads on a light surface and on a dark surface.
+`KijiMark` and `KijiIcon` draw the Kiji mark as inline SVG: the katakana キ
+(ki) as five bars with round corners, turned 11 degrees to the left. The owner
+chose it on 2 December 2026 in place of the cat mark. `KijiMark` has a
+transparent ground and takes the colour of the text, so it reads on a light
+surface and on a dark surface. `KijiIcon` puts the white mark on its black
+tile.
 
 ```tsx
 <KijiIcon size={32} label="Kiji" />
-<KijiMark animated className="welcome-mark" />
+<KijiMark className="welcome-mark" />
 ```
 
-- `animated` makes the cat sway and the ears flick, one then the other. The less-motion setting of the device stops the motion.
 - `label` gives the accessible name. Without it, the mark is decoration.
 - `size` sets the width and the height in pixels. Without it, CSS sets them.
 
-`kiji-mark-paths.ts` and `kiji-mark.css` are generated. To change the
-curves, the colours or the motion, edit `scripts/brand/build-kiji-logo.mjs`
-and run it. `docs/brand/kiji-mark` holds the SVG files and the icon pack of the cat alone;
-[the older folder](../../docs/brand/purin-logo/README.md) holds the cat with the pudding.
+`kiji-mark-paths.ts` is generated. To change the bars, the turn, the corners
+or the colours, edit `scripts/brand/build-kiji-logo.mjs` and run it.
+`docs/brand/kiji-mark` holds the SVG files and the icon pack;
+[the older folder](../../docs/brand/purin-logo/README.md) holds the cat mark.
 
 `PantryMark` is the Portal brand: the sidebar, the sign-in page, the policy
-pages and the avatar of the agent. It shows `KijiMark` on the light theme and
-`KijiIcon` on the dark theme. `tone="mono"` draws the one-colour cat of
-`docs/brand/kiji-mark/kiji-mark-mono.svg` in the text colour; the sidebar
-uses it. A caller's class sets its size; without one, it fills its box.
+pages and the avatar of the agent. It draws `KijiMark` in the text colour. A
+caller's class sets its size; without one, it fills its box.
 
 ### Identity tiles
 
