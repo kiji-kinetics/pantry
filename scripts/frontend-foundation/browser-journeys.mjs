@@ -245,8 +245,8 @@ function checkPortal() {
   runCli("screenshot", ["--filename", join(artifactDir, "portal.png")]);
   const workspace = "/portal/cafe-browser-lab/main";
   assertCheck(
-    portal.todayPath === workspace,
-    "portal journey opens Today of the workspace from the organisation list",
+    portal.organisationHeadLinks === 0 && portal.todayPath === workspace,
+    "portal journey opens Today of the workspace from the organisation list without linking organisation names",
   );
   assertCheck(
     portal.stepUpApplied,

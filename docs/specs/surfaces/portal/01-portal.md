@@ -161,8 +161,9 @@ type check refuses a page without one. Page code loads on demand.
   activation, it reads the projection at intervals from 500 ms up to 3 s. On Today, the
   sidebar footer shows the onboarding steps until the workspace is active or archived.
 - **Other views.** An account invitation address replaces the page for a signed-in
-  person. On the Organisation list, a `support_admin` gets tools to inspect and archive
-  an ownerless older Organisation.
+  person. On the Organisation list, an organisation name is plain text and only the
+  workspaces under each organisation open a workspace; a `support_admin` also gets tools
+  to inspect and archive an ownerless older Organisation.
 - **Kept views.** `BakeryWorkspaceReveal` keeps the Kitchen workflow scene mounted and
   hidden after its first open. While the chat is open, the scene can replace the current
   page, with a button that returns to it. The shell mounts `VoicePageMark` when the chat
