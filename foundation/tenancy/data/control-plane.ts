@@ -2098,6 +2098,15 @@ function normalizeOrganisationName(organisationName: string): string {
   return normalized;
 }
 
+/**
+ * Handles that no organisation gets. The Portal's demo answers every link below
+ * /portal/demo-patisserie (apps/portal/src/demo/entry.ts), so an organisation
+ * with that handle could not be opened by a link.
+ */
+const RESERVED_ORGANISATION_HANDLES: ReadonlySet<string> = new Set([
+  "demo-patisserie",
+]);
+
 async function allocateOrganisationHandle(
   db: D1Database,
   organisationName: string,
@@ -2109,6 +2118,7 @@ async function allocateOrganisationHandle(
     if (!parsed.ok) {
       throw new Error("organisation handle generation failed");
     }
+    if (RESERVED_ORGANISATION_HANDLES.has(parsed.value.toLowerCase())) continue;
     const existing = await db
       .prepare(
         "SELECT 1 AS present FROM organisation WHERE organisation_handle = ? COLLATE NOCASE",

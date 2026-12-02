@@ -1,7 +1,9 @@
 # Demo mode
 
 `/demo` opens the real Portal on example data, for a presentation. It needs no
-sign-in and no server. `/demo/exit` leaves it.
+sign-in and no server. A link to a page of the demo (below
+`/portal/demo-patisserie`) opens it too, so a shared link works in a new tab. No
+organisation gets that handle. `/demo/exit` leaves it.
 
 - `install.ts` starts it: the clock, the session cookie of the demo paths and
   the backend. `bootstrap.tsx` loads this folder only for a demo, as its own

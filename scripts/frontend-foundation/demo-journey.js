@@ -338,6 +338,22 @@ async function demoJourney(page) {
     "The exit leaves the demo on.",
   );
   await context.close();
+
+  // A shared link to a page of the demo opens the demo in a new tab, with no
+  // visit to /demo first.
+  const linkContext = await page.context().browser().newContext();
+  const linkTab = await linkContext.newPage();
+  await linkTab.goto(`${origin}${home}/payments`);
+  const linkOpens = await linkTab
+    .getByText("Example data")
+    .first()
+    .waitFor({ timeout: 15_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(linkOpens, "A shared link to a demo page does not open the demo.");
+  await linkContext.close();
   return {
     status: problems.length === 0 ? "passed" : "failed",
     problems,

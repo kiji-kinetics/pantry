@@ -502,7 +502,9 @@ sign-in. The tab answers each request itself: no request to `/v1` and no live so
 leaves it. Only the preferences are saved, in the tab's storage, so a theme or a
 language stays after a reload. A sale, a bake or a hand-over changes the shop of the
 tab until the page loads again. The clock starts at 14:20 of the day, and each page says
-"Example data". The chat answers from the shop, and no model runs. `/demo/exit` ends it.
+"Example data". The chat answers from the shop, and no model runs. A link to a page
+below `/portal/demo-patisserie` starts the demo too, and no organisation gets that
+handle. `/demo/exit` ends it.
 The code is `apps/portal/src/demo/`, a chunk that only a demo loads. Its README gives
 the rules.
 
