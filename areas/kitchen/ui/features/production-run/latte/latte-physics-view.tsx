@@ -14,6 +14,7 @@ import type { RecipeFrames } from "../shared/playback-controller";
 import { LiveText } from "../shared/live";
 import type { LiveSource } from "../shared/live-value";
 import {
+  RecipeMeter,
   RecipeStageReadout,
   RecipeStation,
   RecipeStepPills,
@@ -62,6 +63,11 @@ const PHASE_INDEX: Readonly<Record<LattePhase, number>> = {
   failed: -1,
 };
 
+/** The double espresso under the milk, in grams. */
+const ESPRESSO_BASE_G = 36;
+/** The milk in the pitcher before the steam, in °C. */
+const CHILLED_MILK_C = 4;
+
 const CAMERAS: readonly (readonly [LatteCameraPreset, string])[] = [
   ["station", "Station view"],
   ["steam", "Steam wand close-up"],
@@ -72,6 +78,9 @@ const CAMERAS: readonly (readonly [LatteCameraPreset, string])[] = [
 function LattePhysicsView(
   props: Readonly<{
     appliance: "linea" | "eagle-one";
+    /** The milk of the recipe and its target, for the bars of the readings. */
+    milkG: number;
+    targetMilkC: number;
     frames: LiveSource<RecipeFrames<LatteSample>>;
   }>,
 ): React.ReactNode {
@@ -101,10 +110,27 @@ function LattePhysicsView(
         <RecipeStageReadout frames={frames} attribute="data-latte-stage" />
         <dt>Pitcher milk</dt>
         <LiveText as="dd" source={frames} text={pitcherText} />
+        <RecipeMeter
+          frames={frames}
+          share={(sample) =>
+            (sample.pitcher.temperatureC - CHILLED_MILK_C) /
+            (props.targetMilkC - CHILLED_MILK_C)
+          }
+        />
         <dt>Latte bowl</dt>
         <LiveText as="dd" source={frames} text={bowlText} />
+        <RecipeMeter
+          frames={frames}
+          share={(sample) =>
+            sample.cup.totalMassG / (ESPRESSO_BASE_G + props.milkG)
+          }
+        />
         <dt>Rosetta art</dt>
         <LiveText as="dd" source={frames} text={artText} />
+        <RecipeMeter
+          frames={frames}
+          share={(sample) => sample.cup.latteArtProgress}
+        />
       </dl>
       {physicsEvidenceVisible() && (
         <details>
@@ -195,7 +221,14 @@ function latteContent(
         FAIRINO FR10
       </>
     ),
-    scene: <LattePhysicsView appliance={recipe.appliance} frames={frames} />,
+    scene: (
+      <LattePhysicsView
+        appliance={recipe.appliance}
+        milkG={recipe.milkG}
+        targetMilkC={recipe.targetMilkC}
+        frames={frames}
+      />
+    ),
     summary:
       outcome?.kind === "completed" ? (
         <>
@@ -208,9 +241,10 @@ function latteContent(
       <>
         <p>
           FAIRINO FR10 Cobot operating the dual-boiler espresso and steam
-          station: 36 g 9-bar double espresso base, {recipe.milkG} g chilled
-          milk steamed to {recipe.targetMilkC} °C with whirlpool microfoam
-          texturing, and a free-pour Rosetta latte art finish.
+          station: {ESPRESSO_BASE_G} g 9-bar double espresso base,{" "}
+          {recipe.milkG} g chilled milk steamed to {recipe.targetMilkC} °C with
+          whirlpool microfoam texturing, and a free-pour Rosetta latte art
+          finish.
         </p>
         <p role="status">{run.notice}</p>
       </>

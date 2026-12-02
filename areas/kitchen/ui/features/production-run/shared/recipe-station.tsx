@@ -1,8 +1,9 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { errorMessage } from "@kiji-kinetics/std";
 import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import type { RecipeFrames } from "./playback-controller";
-import { Live, LiveText, useLive } from "./live";
+import { Live, LiveText, useLive, useLiveEffect } from "./live";
 import type { LiveSource } from "./live-value";
 import "./recipe-station.css";
 
@@ -20,7 +21,32 @@ type Cameras<Preset extends string> = readonly (readonly [
   React.ReactNode,
 ])[];
 
-/** The camera presets of a station, after the appearance control. */
+/**
+ * Where a workspace shows the readouts of its station: the Live tab of its
+ * Details panel. The element is null until the panel mounts. A station with
+ * no workspace around it has no slot, and shows its readouts on a card.
+ */
+export const RecipeLiveSlot = React.createContext<Readonly<{
+  element: HTMLElement | null;
+}> | null>(null);
+
+/**
+ * The readouts and the note of a station. A recipe workspace shows them in
+ * the Live tab of its Details panel; an appliance cell shows them on a card
+ * at the top start of its scene.
+ */
+export function StationCard(
+  props: Readonly<{ children: React.ReactNode }>,
+): React.ReactNode {
+  const slot = React.useContext(RecipeLiveSlot);
+  if (slot === null)
+    return <div className="station-card">{props.children}</div>;
+  return slot.element === null
+    ? null
+    : createPortal(props.children, slot.element);
+}
+
+/** The camera presets of a station, before the appearance control. */
 export function RecipeCameraBar<Preset extends string>(
   props: Readonly<{
     className?: string;
@@ -40,7 +66,6 @@ export function RecipeCameraBar<Preset extends string>(
       role="group"
       aria-label={props.label}
     >
-      <BakeryAppearanceControl />
       {props.cameras.map(([preset, label]) => (
         <button
           key={preset}
@@ -53,6 +78,8 @@ export function RecipeCameraBar<Preset extends string>(
         </button>
       ))}
       {props.children}
+      <span className="station-camera-rule" aria-hidden="true" />
+      <BakeryAppearanceControl />
     </div>
   );
 }
@@ -180,9 +207,9 @@ export class RecipeStation<
           cameras={this.props.cameras}
           select={this.selectCamera.bind(this)}
         />
-        <div className="station-card">
+        <StationCard>
           <div className="pour-over-status">{this.props.children}</div>
-        </div>
+        </StationCard>
         {this.state.error !== null && <p role="alert">{this.state.error}</p>}
       </section>
     );
@@ -288,7 +315,7 @@ export class RecipeSampleStation<
           select={this.selectCamera.bind(this)}
         />
         {this.state.error !== null && <p role="status">{this.state.error}</p>}
-        <div className="station-card">{this.props.children}</div>
+        <StationCard>{this.props.children}</StationCard>
       </section>
     );
   }
@@ -315,7 +342,7 @@ export function RecipeStepPills<Sample>(
   return (
     <div
       className="pour-over-steps"
-      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+      style={{ "--station-steps": steps.length } as React.CSSProperties}
       aria-label={props.label}
     >
       {steps.map((step, position) => (
@@ -369,4 +396,28 @@ function stageText({
   sample,
 }: RecipeFrames<Readonly<{ stage: string }>>): string {
   return sample.stage;
+}
+
+/**
+ * A bar under a reading: how far the value is on its way to its target. The
+ * bar follows each frame by a style write.
+ */
+export function RecipeMeter<Sample>(
+  props: Readonly<{
+    frames: LiveSource<RecipeFrames<Sample>>;
+    /** The share of the target that the sample has reached, from 0 to 1. */
+    share(sample: Sample): number;
+  }>,
+): React.ReactNode {
+  const fill = React.useRef<HTMLElement>(null);
+  useLiveEffect(props.frames, (frames) => {
+    const share = Math.max(0, Math.min(1, props.share(frames.sample)));
+    if (fill.current !== null)
+      fill.current.style.width = `${(share * 100).toFixed(1)}%`;
+  });
+  return (
+    <dd className="station-meter" aria-hidden="true">
+      <i ref={fill} />
+    </dd>
+  );
 }

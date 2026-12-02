@@ -28,9 +28,9 @@ import {
 import { Live, LiveText, useLive } from "../shared/live";
 import { LiveValue, type LiveSource } from "../shared/live-value";
 import { RecipeScrubber } from "../recipe-run-footer";
-import { RecipeCameraBar } from "../shared/recipe-station";
+import { RecipeCameraBar, StationCard } from "../shared/recipe-station";
 import {
-  RECIPE_WORKSPACE_VIEW,
+  recipeWorkspaceView,
   RecipeRunControl,
   RecipeWorkspaceLayout,
   type RecipeWorkspaceView,
@@ -163,13 +163,13 @@ class SiphonPhysicsView extends React.Component<ViewProps, ViewState> {
           select={this.selectCamera.bind(this)}
         />
         {this.state.error !== null && <p role="status">{this.state.error}</p>}
-        <div className="station-card">
+        <StationCard>
           <SiphonStatus frames={this.props.frames} />
           <p className="siphon-note">
             Hario ECA-3-B Electric Coffee Syphon (360 mL), F-103S cloth filter
             and BA-15 bamboo paddle on the MuJoCo FR10 cell.
           </p>
-        </div>
+        </StationCard>
       </section>
     );
   }
@@ -531,7 +531,7 @@ export class SiphonWorkspace extends React.Component<
     this.frames = new LiveValue(recipeFrames(this.engine.initialSample()));
     this.clock = recipeClock(this.frames);
     this.state = {
-      ...RECIPE_WORKSPACE_VIEW,
+      ...recipeWorkspaceView(),
       status: "ready",
       notice: `Prepared Hario ECA-3-B electric siphon station with ${props.recipe.waterG} g hot water, ${props.recipe.coffeeG} g medium-fine coffee and a ${props.recipe.steepSeconds} s steep.`,
     };

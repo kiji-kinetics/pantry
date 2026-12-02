@@ -282,10 +282,12 @@
   --pantry-radius-notice: 6px;
   --pantry-radius-card: 8px;
   --pantry-radius-panel: 10px;
+  /* A docked Details panel takes this width at the end of the canvases. */
+  --details-size: 0px;
   --recipe-split-size: clamp(
     340px,
-    var(--recipe-split-percent, 48%),
-    calc(100% - 340px)
+    calc((100% - var(--details-size)) * var(--recipe-split-ratio, 0.48)),
+    calc(100% - var(--details-size) - 340px)
   );
   --chrome-status-top: 12px;
   --chrome-bottom: 12px;
@@ -315,7 +317,7 @@
 .factory-main-canvas,
 .factory-workflow-canvas {
   position: absolute;
-  inset: 0;
+  inset: 0 var(--details-size, 0px) 0 0;
 }
 .factory-main-canvas .production-cell-scenes {
   height: 100%;
@@ -360,7 +362,7 @@
   container: workflow-pane / inline-size;
 }
 .persistent-production[data-surface="split"] > .factory-main-canvas {
-  inset: 0 0 0 var(--recipe-split-size);
+  inset: 0 var(--details-size, 0px) 0 var(--recipe-split-size);
   overflow: hidden;
   container: station-pane / inline-size;
 }
@@ -402,141 +404,6 @@
 .recipe-workflow {
   width: min(100%, 540px);
   margin-inline: auto;
-}
-.recipe-workflow > h3 {
-  margin-block: 0;
-  padding-block-end: 4px;
-}
-.recipe-workflow > p {
-  margin-block: 0;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-.recipe-workflow > ol {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.recipe-workflow > ol > li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-}
-/* The button floor gives the background, the hover state and the ring. */
-.recipe-workflow > ol > li > button:not(:where(.pantry-select-trigger)) {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  height: auto;
-  padding: 12px 16px;
-  overflow: hidden;
-  text-align: start;
-  white-space: normal;
-  border: 1px solid transparent;
-  border-radius: var(--pantry-radius-notice);
-  box-shadow: var(--shadow-card);
-}
-.recipe-workflow
-  > ol
-  > li
-  > button:not(:where(.pantry-select-trigger)):disabled {
-  cursor: not-allowed;
-  opacity: 1;
-}
-.recipe-workflow-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 12px;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
-}
-.recipe-workflow-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.recipe-workflow
-  > ol
-  > li
-  > button:not(:where(.pantry-select-trigger))
-  > strong {
-  text-wrap: pretty;
-}
-.recipe-workflow > ol > li[data-state="done"] .recipe-workflow-state {
-  color: var(--ok-text);
-}
-.recipe-workflow
-  > ol
-  > li[data-state="not-started"]
-  > button:not(:where(.pantry-select-trigger))
-  > strong,
-.recipe-workflow
-  > ol
-  > li[data-state="not-reached"]
-  > button:not(:where(.pantry-select-trigger))
-  > strong {
-  color: var(--ink-2);
-}
-.recipe-workflow
-  > ol
-  > li[data-state="current"]
-  > button:not(:where(.pantry-select-trigger)) {
-  background: var(--pantry-category-accent-surface);
-  color: var(--pantry-category-accent-text);
-  box-shadow:
-    inset 0 0 0 1px currentColor,
-    var(--shadow-card);
-}
-.recipe-workflow
-  > ol
-  > li[data-state="failed"]
-  > button:not(:where(.pantry-select-trigger)) {
-  background: var(--danger-bg);
-  color: var(--danger-text);
-  box-shadow:
-    inset 0 0 0 1px currentColor,
-    var(--shadow-card);
-}
-.recipe-workflow > ol > li[data-state="current"] .recipe-workflow-meta,
-.recipe-workflow > ol > li[data-state="failed"] .recipe-workflow-meta {
-  color: inherit;
-}
-/* Out of flow, so a card keeps its height when it becomes current. */
-.recipe-workflow progress {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 3px;
-  border: 0;
-  appearance: none;
-  background: transparent;
-  color: inherit;
-}
-.recipe-workflow progress::-webkit-progress-bar {
-  background: transparent;
-}
-.recipe-workflow progress::-webkit-progress-value {
-  background: currentColor;
-}
-.recipe-workflow progress::-moz-progress-bar {
-  background: currentColor;
-}
-.recipe-workflow svg.recipe-workflow-arrow {
-  display: block;
-  flex: none;
-}
-.recipe-workflow-arrow path {
-  fill: none;
-  stroke: var(--ink-3);
-  stroke-width: 1.5;
 }
 .factory-empty-scene {
   position: absolute;
@@ -688,6 +555,9 @@
   min-width: max-content;
 }
 .factory-panel-pills button:not(:where(.pantry-select-trigger)) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 0;
   border-radius: var(--pantry-radius-control);
   background: transparent;
@@ -770,7 +640,8 @@
   flex: none;
   font-size: 0.75rem;
 }
-.factory-drawer-heading .factory-drawer-close:where(button) {
+:is(.factory-drawer-heading, .factory-details-heading)
+  .factory-drawer-close:where(button) {
   display: grid;
   place-items: center;
   width: 32px;
@@ -828,8 +699,8 @@
 .factory-drawer .oven-physics-scene {
   height: 320px;
 }
-/* The run bar is a fixed bar: the run control, the state of the run, the
-   stages, and the timeline. An open timeline is a row above the bar. */
+/* The run bar is a fixed bar: the run control, the state of the run and the
+   stages. The factory workspace opens its timeline as a row above the bar. */
 .persistent-production > footer.factory-bottom {
   z-index: 6;
   display: flex;
@@ -950,58 +821,6 @@
   .factory-clock .factory-summary:hover {
     color: var(--ink);
     text-decoration-color: currentColor;
-  }
-}
-/* The stages of the run: one segment for each stage, as wide as its share
-   of the run. A click goes to the start of the stage. */
-.factory-stages {
-  flex: 1 1 240px;
-  display: flex;
-  gap: 3px;
-  min-width: 0;
-}
-.factory-stages button:not(:where(.pantry-select-trigger)) {
-  flex: 1 1 0;
-  display: block;
-  min-width: 0;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--muted);
-  font-size: 0.6875rem;
-  line-height: 1.3;
-  text-align: start;
-}
-.factory-stages button::before {
-  content: "";
-  display: block;
-  height: 4px;
-  margin-block-end: 5px;
-  border-radius: 2px;
-  background: var(--border);
-}
-.factory-stages button > span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.factory-stages button[data-phase="completed"]::before {
-  background: var(--ink-3);
-}
-.factory-stages button[data-phase="active"]::before {
-  background: var(--pantry-primary);
-}
-.factory-stages button[data-phase="active"] {
-  color: var(--ink);
-  font-weight: 600;
-}
-@media (hover: hover) {
-  .factory-stages button:hover {
-    color: var(--ink);
   }
 }
 .factory-playback-actions {
@@ -1166,7 +985,7 @@
     gap: 8px;
     padding: 8px;
   }
-  .factory-stages {
+  .factory-rail {
     order: 1;
     flex-basis: 100%;
   }

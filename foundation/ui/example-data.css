@@ -1,0 +1,26 @@
+/* The demo label in a page header: a quiet pill before the page's controls. */
+.example-data-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-inline-end: 6px;
+  padding: 0 10px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .example-data-label:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
+}
+/* A header shows the label: the floating copy leaves the page. */
+:root:has(.example-data-label) .example-data-floating {
+  display: none;
+}

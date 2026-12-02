@@ -39,9 +39,9 @@ import {
   type LiveSource,
 } from "../shared/live-value";
 import { RecipeChoice, RecipeScenarioForm } from "../shared/recipe-form";
-import { RecipeCameraBar } from "../shared/recipe-station";
+import { RecipeCameraBar, StationCard } from "../shared/recipe-station";
 import {
-  RECIPE_WORKSPACE_VIEW,
+  recipeWorkspaceView,
   RecipeWorkspaceLayout,
   type RecipeWorkspaceView,
 } from "../shared/recipe-workspace";
@@ -179,7 +179,7 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
           </button>
         </RecipeCameraBar>
         {this.state.error !== null && <p role="status">{this.state.error}</p>}
-        <div className="station-card">
+        <StationCard>
           <div className="pastry-bench-status">
             {frames === null ? null : (
               <Live source={frames} select={({ frame }) => frame.phase}>
@@ -289,7 +289,7 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
             shortcrust &amp; puff-pastry lid over a 12 cm fluted tin into the
             Maruzen MBCO-5E convection oven.
           </p>
-        </div>
+        </StationCard>
       </section>
     );
   }
@@ -372,7 +372,7 @@ export class PastryBenchWorkspace extends React.Component<
   WorkspaceState
 > {
   state: WorkspaceState = {
-    ...RECIPE_WORKSPACE_VIEW,
+    ...recipeWorkspaceView(),
     recipe: this.props.recipe,
     camera: "bench",
     status: "loading",
@@ -901,20 +901,6 @@ export class PastryBenchWorkspace extends React.Component<
               {this.primaryControl()}
             </div>
           ),
-          labels: {
-            title: "Task timeline",
-            scaleDigits: 1,
-            header: (
-              <>
-                Cursor:{" "}
-                <LiveText source={clock} text={(c) => c.timeS.toFixed(2)} /> s
-              </>
-            ),
-            clockNote: null,
-            span: (stage) =>
-              `${stage.startS.toFixed(1)}–${stage.endS.toFixed(1)} s`,
-            minSpanPct: 3,
-          },
         }}
       />
     );

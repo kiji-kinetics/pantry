@@ -277,6 +277,11 @@ console's tools. The page places the two containers with `className`; add the
 page's own menu items with `sections`. On a narrow screen the hook returns
 null and the shell draws its own bar.
 
+In the demo, a floating label says that the data is an example. On a canvas
+page it can cover a control, so the page puts `ExampleDataLabel`
+(`example-data.tsx`) in its own header; the floating label then hides. Outside
+the demo the component renders nothing.
+
 A page that stays mounted while it is hidden must not keep the rail away. Put
 it in `ConsoleToolsGate` with `active` set to its visibility: while it is
 hidden, the hooks return null and the shell draws the rail and the top bar.

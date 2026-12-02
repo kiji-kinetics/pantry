@@ -133,7 +133,7 @@ export function RecipeSplitDivider(
       ".persistent-production",
     );
     if (workspace === null || workspace === undefined) return;
-    workspace.style.setProperty("--recipe-split-percent", `${percent}%`);
+    workspace.style.setProperty("--recipe-split-ratio", String(percent / 100));
   }, [props.surface, percent]);
 
   if (props.surface !== "split") return null;
@@ -157,8 +157,16 @@ export function RecipeSplitDivider(
       ".persistent-production",
     );
     const bounds = workspace?.getBoundingClientRect();
-    if (bounds === undefined || bounds.width <= 0) return;
-    applyPercent(((event.clientX - bounds.left) / bounds.width) * 100, false);
+    // The canvases end where the scene ends: a Details column takes the rest.
+    const end =
+      workspace
+        ?.querySelector(":scope > .factory-main-canvas")
+        ?.getBoundingClientRect().right ?? bounds?.right;
+    if (bounds === undefined || end === undefined || end <= bounds.left) return;
+    applyPercent(
+      ((event.clientX - bounds.left) / (end - bounds.left)) * 100,
+      false,
+    );
   }
 
   function finishResize(event: React.PointerEvent<HTMLDivElement>): void {
@@ -340,10 +348,15 @@ export function RecipeWorkflow(props: WorkflowProps): React.ReactNode {
   const stages = props.stages.map((stage, index) =>
     stageView(props, stage, index, cards[index] ?? ""),
   );
+  const endS = props.stages.at(-1)?.endS ?? 0;
   return (
     <section className="recipe-workflow" aria-label="Recipe workflow">
-      <h3>Workflow</h3>
-      <p>Select a stage that has run to move the simulation to its start.</p>
+      <div className="recipe-workflow-heading">
+        <h3>Workflow</h3>
+        <span>
+          {props.stages.length} stages · {formatSeconds(endS)} s
+        </span>
+      </div>
       <ol>{stages.map(stageCard.bind(null, props))}</ol>
       <RecipeWorkflowGraph
         source={props.graph}
@@ -378,7 +391,6 @@ export function RecipeAnimationNotice(
 type StageView = Readonly<{
   stage: Stage;
   index: number;
-  last: boolean;
   state: StageState;
   reached: boolean;
 }>;
@@ -408,7 +420,6 @@ function stageView(
   return {
     stage,
     index,
-    last: index === props.stages.length - 1,
     state: state as StageState,
     reached: reached === "true",
   };
@@ -425,42 +436,37 @@ function graphStage(props: WorkflowProps, view: StageView): RecipeGraphStage {
   };
 }
 
+/** One row of the stage list. A press goes to the start of a stage that has run. */
 function stageCard(props: WorkflowProps, view: StageView): React.ReactNode {
-  const { stage, index, last, state } = view;
+  const { stage, index, state } = view;
   return (
     <li key={stage.id} data-stage={stage.id} data-state={state}>
       <button
         type="button"
         aria-current={state === "current" ? "step" : undefined}
         disabled={!view.reached}
+        title={view.reached ? "Go to the start of this stage" : undefined}
         onClick={props.seek.bind(null, stage.startS)}
       >
-        <span className="recipe-workflow-meta">
-          <span>
-            Stage {index + 1} · {stage.startS.toFixed(0)}–
-            {stage.endS.toFixed(0)} s
-          </span>
-          <span className="recipe-workflow-state">
-            {stateIcon(state)}
-            {stateLabel(state, props.running)}
+        <span className="recipe-workflow-mark" aria-hidden="true">
+          {stateIcon(state)}
+        </span>
+        <span className="recipe-workflow-text">
+          <strong>{stage.label.replace(/^\d+ · /u, "")}</strong>
+          <span className="recipe-workflow-meta">
+            <span>
+              Stage {index + 1} · {stage.startS.toFixed(0)}–
+              {stage.endS.toFixed(0)} s
+            </span>
           </span>
         </span>
-        <strong>{stage.label.replace(/^\d+ · /u, "")}</strong>
+        <span className="recipe-workflow-state">
+          {stateLabel(state, props.running)}
+        </span>
         {state === "current" && (
           <StageProgress clock={props.clock} stage={stage} />
         )}
       </button>
-      {!last && (
-        <svg
-          className="recipe-workflow-arrow"
-          width="16"
-          height="28"
-          viewBox="0 0 16 28"
-          aria-hidden="true"
-        >
-          <path d="M 8 1 L 8 27" />
-        </svg>
-      )}
     </li>
   );
 }
@@ -512,10 +518,79 @@ function stateLabel(state: StageState, running: boolean): string {
 function stateIcon(state: StageState): React.ReactNode {
   switch (state) {
     case "done":
-      return <Check size={14} aria-hidden="true" />;
+      return <Check size={12} strokeWidth={3} aria-hidden="true" />;
     case "failed":
       return <CircleAlert size={14} aria-hidden="true" />;
     default:
       return null;
   }
+}
+
+/** A stage label is "2 · Name"; a label with no number takes its position. */
+export function stageName(
+  label: string,
+  index: number,
+): Readonly<{ number: string; name: string }> {
+  const match = /^(\d+) · (.+)$/u.exec(label);
+  return match === null
+    ? { number: String(index + 1), name: label }
+    : { number: match[1] ?? String(index + 1), name: match[2] ?? label };
+}
+
+/** Whole seconds with no decimals; other times keep one. */
+export function formatSeconds(valueS: number): string {
+  return Number.isInteger(valueS) ? String(valueS) : valueS.toFixed(1);
+}
+
+type StageNowProps = Readonly<{
+  stages: readonly Stage[];
+  clock: LiveSource<RecipeClock>;
+  /** The run has not started, or a seek returned it to its prepared state. */
+  prepared: boolean;
+  outcome: "completed" | "failed" | null;
+  /** One line for the scene; without it, a heading for the Details panel. */
+  line?: boolean;
+}>;
+
+/**
+ * The stage at the clock, in words: where the run is, and the name of the
+ * stage. It changes at a stage boundary, not on each playback frame.
+ */
+export function RecipeStageNow(props: StageNowProps): React.ReactNode {
+  const { stages } = props;
+  const index = useLive(props.clock, (clock) =>
+    stages.reduce(
+      (current, stage, position) =>
+        clock.timeS >= stage.startS ? position : current,
+      0,
+    ),
+  );
+  const stage = stages[index];
+  if (stage === undefined) return null;
+  const { name } = stageName(stage.label, index);
+  const endS = stages.at(-1)?.endS ?? 0;
+  const [state, where, what] =
+    props.outcome === "completed"
+      ? ["done", "Completed", `All ${stages.length} stages done`]
+      : props.outcome === "failed"
+        ? ["failed", `Failed in stage ${index + 1} of ${stages.length}`, name]
+        : props.prepared
+          ? [
+              "ready",
+              "Ready",
+              `${stages.length} stages · ${formatSeconds(endS)} s`,
+            ]
+          : ["current", `Stage ${index + 1} of ${stages.length}`, name];
+  return props.line === true ? (
+    <>
+      <span className="factory-stage-dot" data-state={state} />
+      <span>{where}</span>
+      <strong>{what}</strong>
+    </>
+  ) : (
+    <div className="factory-stage-now" data-state={state}>
+      <span>{where}</span>
+      <h3>{what}</h3>
+    </div>
+  );
 }

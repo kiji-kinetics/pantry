@@ -89,6 +89,17 @@ animation.
 - The view has three surfaces: Factory (the 3D scene), Workflow (the graph) and Split.
   Split moves between 30 % and 68 %, and it hides at 840 px or less. The browser
   storage of each viewer keeps the Split position. It is 48 % when no position is kept.
+- The Details panel has three tabs: Live (the stage at the clock and the readings of
+  the station), Scenario and Results. At 1,000 px or more it is a column of 340 px at
+  the end of the surfaces, and it starts open. Below that it is a drawer over the scene,
+  and it starts closed. While the panel is closed, one line over the scene names the
+  stage at the clock. Split divides the width that the panel leaves.
+- The run bar has the run control, the clock with the planned end, and one stage rail.
+  A stage is as wide as its share of the run and fills as the clock moves through it. A
+  press goes to the start of the stage. A playhead stands at the clock. The Workflow
+  surface lists the same stages above the graph, one row for each stage.
+- The camera control is at the bottom centre of the scene. In the demo, the header shows
+  the "Example data" label (`ExampleDataLabel`), so that it covers no control.
 - The graph component is `RecipeWorkflowGraph`. A step is 176 × 68 px on a grid of
   248 × 108 px (`packages/bakery-workflow/src/layout.ts`). A chain wraps after five
   ranks. Zoom is 40 % to 150 %.

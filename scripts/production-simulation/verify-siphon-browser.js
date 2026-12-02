@@ -179,12 +179,13 @@ async function verifySiphonBrowser(page) {
 async function readSiphonValues(page) {
   const station = page.locator(".siphon-station").first();
   await station.waitFor();
+  // The readings of the station are in the Live tab of the Details panel.
   const read = async (selector, attribute) =>
-    station.locator(selector).first().getAttribute(attribute);
+    page.locator(selector).first().getAttribute(attribute);
   return {
     phase: await station.getAttribute("data-siphon-phase"),
     step: Number(await station.getAttribute("data-siphon-step")),
-    stage: await station.locator("[data-siphon-stage]").textContent(),
+    stage: await page.locator("[data-siphon-stage]").textContent(),
     pressureKPa: await read("[data-siphon-pressure]", "data-siphon-pressure"),
     beverageG: await read("[data-siphon-beverage]", "data-siphon-beverage"),
     tdsPct: await read("[data-siphon-tds]", "data-siphon-tds"),

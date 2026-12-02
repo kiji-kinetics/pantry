@@ -1,6 +1,13 @@
 import { installDemoBackend } from "./backend";
 import { startDemoClock } from "./clock";
 import { DEMO_ROOT } from "./entry";
+import {
+  EXAMPLE_DATA_ATTRIBUTE,
+  EXAMPLE_DATA_EXIT,
+  EXAMPLE_DATA_FLOATING_CLASS,
+  EXAMPLE_DATA_NAME,
+  EXAMPLE_DATA_TEXT,
+} from "@kiji-kinetics/ui/example-data";
 
 /*
  * Starts the demo in this tab. The session cookie that a write needs exists
@@ -13,12 +20,18 @@ export function startDemo(): void {
   showExampleLabel();
 }
 
-/** Each page of the demo says that its data is an example. */
+/**
+ * Each page of the demo says that its data is an example. The label floats
+ * at the bottom start of the page. A page that fills the window shows the
+ * label in its header (`ExampleDataLabel`), and the floating one hides.
+ */
 function showExampleLabel(): void {
+  document.documentElement.setAttribute(EXAMPLE_DATA_ATTRIBUTE, "");
   const label = document.createElement("a");
-  label.href = "/demo/exit";
-  label.textContent = "Example data · Exit";
-  label.setAttribute("aria-label", "Example data. Exit the demo.");
+  label.href = EXAMPLE_DATA_EXIT;
+  label.textContent = EXAMPLE_DATA_TEXT;
+  label.className = EXAMPLE_DATA_FLOATING_CLASS;
+  label.setAttribute("aria-label", EXAMPLE_DATA_NAME);
   label.style.cssText =
     "position:fixed;left:14px;bottom:76px;z-index:2147483000;" +
     "padding:4px 12px;border-radius:999px;font:500 12px/1.5 system-ui,sans-serif;" +

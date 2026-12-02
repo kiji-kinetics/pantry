@@ -9,8 +9,8 @@
 }
 /* The canvas shows the work, so its headings are for assistive technology only. */
 .recipe-graph[data-graph="ready"] > h3,
-.recipe-workflow:has(.recipe-graph[data-graph="ready"]) > h3,
-.recipe-workflow:has(.recipe-graph[data-graph="ready"]) > p {
+.recipe-workflow:has(.recipe-graph[data-graph="ready"])
+  > .recipe-workflow-heading {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -18,13 +18,11 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.recipe-workflow > h3,
 .recipe-graph > h3 {
   padding-block-end: 0;
   font-size: 0.9375rem;
   line-height: 1.3;
 }
-.recipe-workflow > p,
 .recipe-graph > p {
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -43,6 +41,8 @@
   background: var(--paper);
   border-radius: var(--pantry-radius-card);
   box-shadow: var(--float-shadow);
+  display: flex;
+  overflow: visible;
 }
 /* An open panel never covers a stage. */
 .recipe-workflow:has(.recipe-graph-canvas[data-panel="true"]) > ol {
@@ -53,8 +53,10 @@
   flex: 1 1 160px;
   flex-direction: row;
   align-items: stretch;
+  display: flex;
   width: auto;
   min-width: 0;
+  border-top: 0;
 }
 .recipe-workflow:has(.recipe-graph[data-graph="ready"]) > ol > li + li::before {
   content: "";
@@ -66,7 +68,12 @@
 }
 .recipe-workflow:has(.recipe-graph[data-graph="ready"]) > ol > li > button:not(:where(.pantry-select-trigger)) {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   min-width: 0;
+  min-height: 0;
   gap: 2px;
   padding: 8px 14px;
   background: transparent;
@@ -144,8 +151,8 @@
   -webkit-line-clamp: 2;
   font-weight: 500;
 }
-.recipe-workflow:has(.recipe-graph[data-graph="ready"])
-  svg.recipe-workflow-arrow {
+/* A segment has no room for the mark: its colour and its state say the same. */
+.recipe-workflow:has(.recipe-graph[data-graph="ready"]) .recipe-workflow-mark {
   display: none;
 }
 .recipe-graph {

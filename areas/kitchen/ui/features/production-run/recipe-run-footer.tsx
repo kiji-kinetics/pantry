@@ -1,5 +1,5 @@
 import React from "react";
-import { TimelineLabel, type RecipeClock } from "./recipe-workflow";
+import { formatSeconds, stageName, type RecipeClock } from "./recipe-workflow";
 import { LiveText, useLive, useLiveEffect } from "./shared/live";
 import { sameItems, type LiveSource } from "./shared/live-value";
 
@@ -13,118 +13,38 @@ type Stage = Readonly<{
 type Props = Readonly<{
   clock: LiveSource<RecipeClock>;
   stages: readonly Stage[];
-  /** The planned end of the run; the scale grows past it when the run does. */
+  /** The planned end of the run, in seconds, after the clock. */
   horizonS: number;
   completed: boolean;
   status: string;
   /** The run control: start, pause, resume or run again. */
   control: React.ReactNode;
-  /** More actions before the Timeline toggle, for example a schedule handoff. */
+  /** More actions at the end of the bar, for example a schedule handoff. */
   actions?: React.ReactNode;
   /** A note after the playback row. */
   after?: React.ReactNode;
   /** The result of the run, beside the status. It opens the results. */
   summary?: React.ReactNode;
-  /** The labels of a workspace that names its timeline and clocks itself. */
-  labels?: Readonly<{
-    title: string;
-    scaleDigits: number;
-    /** Replaces "Committed: <time> s" in the timeline header. */
-    header: React.ReactNode;
-    /** Follows "Simulation seconds" under the clock. */
-    clockNote: React.ReactNode;
-    span(stage: Stage): string;
-    /** The smallest span width in percent of the scale. */
-    minSpanPct: number;
-  }>;
-  timeline: boolean;
-  toggleTimeline(): void;
+  /** Follows the seconds, in place of the planned end, for a second clock. */
+  clockNote?: React.ReactNode;
   seek(timeS: number): void;
 }>;
 
 /**
- * The footer of a recipe workspace: the task timeline, the simulation clock
- * and the run control. The clock text and the timeline cursor follow the
- * playback clock by DOM writes; a stage span renders again only when its
- * phase changes.
+ * The run bar of a recipe workspace: the run control, the simulation clock
+ * and the stage rail. The clock text, the fill of each stage and the playhead
+ * follow the playback clock by DOM writes; a stage renders again only when
+ * its phase changes.
  */
 export function RecipeRunFooter(props: Props): React.ReactNode {
-  const { clock, stages, timeline, labels } = props;
-  const scaleS = useLive(clock, (value) =>
-    Math.max(props.horizonS, value.reachedS),
-  );
+  const { clock, stages } = props;
   const phases = useLive(
     clock,
     (value) => stages.map(stagePhase.bind(null, props.completed, value.timeS)),
     sameItems,
   );
   return (
-    <footer className="factory-bottom" data-timeline-open={timeline}>
-      <div
-        className="factory-timeline-shell"
-        data-open={timeline}
-        inert={!timeline}
-      >
-        <div className="factory-timeline-inner">
-          <section
-            className="factory-timeline-panel"
-            aria-label="Factory timeline"
-          >
-            <div className="production-timeline-header">
-              <h3>{labels?.title ?? "Task timeline"}</h3>
-              <span>
-                Scale: 0–{scaleS.toFixed(labels?.scaleDigits ?? 0)} s ·{" "}
-                {labels?.header ?? (
-                  <>
-                    Committed: <LiveText source={clock} text={committedText} />{" "}
-                    s
-                  </>
-                )}
-              </span>
-            </div>
-            <div
-              className="oven-task-timeline oven-logistics-scroll"
-              tabIndex={0}
-              aria-label="Task timeline"
-            >
-              {stages.map((stage, index) => {
-                const [phase, active] = (phases[index] ?? "reserved:").split(
-                  ":",
-                );
-                const leftPct = (stage.startS / scaleS) * 100;
-                const widthPct = Math.max(
-                  labels?.minSpanPct ?? 1.5,
-                  ((stage.endS - stage.startS) / scaleS) * 100,
-                );
-                return (
-                  <div key={stage.id} className="oven-task-track">
-                    <button
-                      type="button"
-                      aria-pressed={active === "active"}
-                      onClick={props.seek.bind(null, stage.startS)}
-                    >
-                      {stage.label}
-                    </button>
-                    <div className="oven-task-lane">
-                      <button
-                        type="button"
-                        className="oven-task-span"
-                        data-phase={phase}
-                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                        onClick={props.seek.bind(null, stage.startS)}
-                      >
-                        {labels?.span(stage) ??
-                          `${stage.startS}–${stage.endS} s`}
-                      </button>
-                      <TimelineCursor clock={clock} scaleS={scaleS} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-      </div>
+    <footer className="factory-bottom">
       <div className="factory-playback">
         {props.control}
         <RunStatus
@@ -137,21 +57,29 @@ export function RecipeRunFooter(props: Props): React.ReactNode {
             />
           }
           status={props.status}
-          note={labels?.clockNote}
+          note={
+            props.clockNote === undefined ? (
+              <span className="factory-clock-end">
+                / {formatSeconds(props.horizonS)} s
+              </span>
+            ) : (
+              props.clockNote
+            )
+          }
           summary={props.summary}
         />
-        <RunStages stages={stages} phases={phases} seek={props.seek} />
-        <div className="factory-playback-actions">
-          {props.actions}
-          <button
-            type="button"
-            className="production-timeline-toggle"
-            aria-expanded={timeline}
-            onClick={props.toggleTimeline}
-          >
-            <TimelineLabel open={timeline} />
-          </button>
-        </div>
+        <RunRail
+          clock={clock}
+          stages={stages}
+          phases={phases}
+          completed={props.completed}
+          seek={props.seek}
+        />
+        {props.actions !== undefined &&
+          props.actions !== null &&
+          props.actions !== false && (
+            <div className="factory-playback-actions">{props.actions}</div>
+          )}
       </div>
       {props.after}
     </footer>
@@ -193,35 +121,81 @@ export function RunStatus(
 }
 
 /**
- * The stages of the run as one row of bars in the run bar. A bar shows how
- * much of the run its stage takes, and a press seeks to its start.
+ * The stage rail: one track for the whole run. A stage takes its share of
+ * the run, fills as the clock moves through it, and a press seeks to its
+ * start. The playhead stands at the clock.
  */
-function RunStages(
+function RunRail(
   props: Readonly<{
+    clock: LiveSource<RecipeClock>;
     stages: readonly Stage[];
     phases: readonly string[];
+    completed: boolean;
     seek(timeS: number): void;
   }>,
 ): React.ReactNode {
-  if (props.stages.length === 0) return <span className="factory-stages" />;
+  const rail = React.useRef<HTMLDivElement>(null);
+  const head = React.useRef<HTMLSpanElement>(null);
+  useLiveEffect(props.clock, (clock) => {
+    const node = rail.current;
+    if (node === null || node.offsetWidth === 0) return;
+    const cells = node.querySelectorAll<HTMLElement>(":scope > button");
+    // Read each box first, then write, so a frame measures the layout once.
+    const boxes = Array.from(cells, (cell) => ({
+      left: cell.offsetLeft,
+      width: cell.offsetWidth,
+    }));
+    let headPx = 0;
+    props.stages.forEach((stage, index) => {
+      const cell = cells[index];
+      const box = boxes[index];
+      if (cell === undefined || box === undefined) return;
+      const share = props.completed ? 1 : stageShare(stage, clock.timeS);
+      cell.style.setProperty("--stage-fill", `${(share * 100).toFixed(2)}%`);
+      if (share > 0) headPx = box.left + share * box.width;
+    });
+    if (head.current !== null)
+      head.current.style.left = `${((headPx / node.offsetWidth) * 100).toFixed(3)}%`;
+  });
+  if (props.stages.length === 0) return <span className="factory-rail" />;
   return (
-    <div className="factory-stages" role="group" aria-label="Stages of the run">
+    <div
+      ref={rail}
+      className="factory-rail"
+      role="group"
+      aria-label="Stages of the run"
+    >
       {props.stages.map((stage, index) => {
-        const [phase] = (props.phases[index] ?? "reserved:").split(":");
+        const [phase, active] = (props.phases[index] ?? "reserved:").split(":");
+        const { number, name } = stageName(stage.label, index);
         return (
           <button
             key={stage.id}
             type="button"
             data-phase={phase}
-            style={{ flexGrow: Math.max(1, stage.endS - stage.startS) }}
+            aria-current={active === "active" ? "step" : undefined}
+            aria-label={`${number} · ${name}`}
+            title={`${name} · ${formatSeconds(stage.startS)}–${formatSeconds(stage.endS)} s`}
+            style={{ flexGrow: Math.max(0.01, stage.endS - stage.startS) }}
             onClick={props.seek.bind(null, stage.startS)}
           >
-            <span>{stage.label}</span>
+            <span className="factory-rail-label">
+              <b>{number}</b>
+              <span>{name}</span>
+            </span>
           </button>
         );
       })}
+      <span ref={head} className="factory-rail-head" aria-hidden="true" />
     </div>
   );
+}
+
+/** The share of a stage that the clock has passed, from 0 to 1. */
+function stageShare(stage: Stage, timeS: number): number {
+  const lengthS = stage.endS - stage.startS;
+  if (lengthS <= 0) return timeS >= stage.endS ? 1 : 0;
+  return Math.max(0, Math.min(1, (timeS - stage.startS) / lengthS));
 }
 
 function committedText(clock: RecipeClock): string {
@@ -238,18 +212,6 @@ function stagePhase(completed: boolean, timeS: number, stage: Stage): string {
         ? "active"
         : "reserved";
   return `${phase}:${active ? "active" : ""}`;
-}
-
-/** The playback cursor of one timeline lane, moved by a style write. */
-function TimelineCursor(
-  props: Readonly<{ clock: LiveSource<RecipeClock>; scaleS: number }>,
-): React.ReactNode {
-  const cursor = React.useRef<HTMLDivElement>(null);
-  useLiveEffect(props.clock, (clock) => {
-    if (cursor.current !== null)
-      cursor.current.style.left = `${Math.min(100, (clock.timeS / props.scaleS) * 100)}%`;
-  });
-  return <div ref={cursor} className="oven-task-cursor" />;
 }
 
 /**

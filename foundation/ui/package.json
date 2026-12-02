@@ -17,6 +17,7 @@
     "./console-tools": "./console-tools.tsx",
     "./dashboard-sidebar-toggle-icon": "./dashboard-sidebar-toggle-icon.tsx",
     "./dialog": "./dialog.tsx",
+    "./example-data": "./example-data.tsx",
     "./glide-highlight": "./glide-highlight.tsx",
     "./hover-label": "./hover-label.tsx",
     "./overflow-toolbar": "./overflow-toolbar.tsx",

@@ -32,7 +32,7 @@ import {
   type RecipeStep,
 } from "../shared/recipe-station";
 import {
-  RECIPE_WORKSPACE_VIEW,
+  recipeWorkspaceView,
   RecipeRunControl,
   RecipeWorkspaceLayout,
   type RecipeWorkspaceView,
@@ -225,7 +225,7 @@ export class CafeShiftWorkspace extends React.Component<
     this.engine = new CafeShiftSimulationEngine(props.recipe);
     this.frames = new LiveValue(recipeFrames(this.resetRun()));
     this.state = {
-      ...RECIPE_WORKSPACE_VIEW,
+      ...recipeWorkspaceView(),
       config: this.engine.config,
       status: "ready",
       outcome: null,
@@ -577,25 +577,12 @@ export class CafeShiftWorkspace extends React.Component<
                 Apply to Tier 3 schedule
               </button>
             ),
-          labels: {
-            title: "Café shift timeline",
-            scaleDigits: 1,
-            header: (
-              <>
-                Logical clock: <LiveText source={frames} text={logicalClock} />{" "}
-                s
-              </>
-            ),
-            clockNote: (
-              <>
-                {" "}
-                (<LiveText source={frames} text={logicalClock} /> s shift clock)
-              </>
-            ),
-            span: (stage) =>
-              `${stage.startS.toFixed(0)}–${stage.endS.toFixed(0)} s`,
-            minSpanPct: 1.5,
-          },
+          clockNote: (
+            <>
+              {" "}
+              (<LiveText source={frames} text={logicalClock} /> s shift clock)
+            </>
+          ),
         }}
       />
     );
