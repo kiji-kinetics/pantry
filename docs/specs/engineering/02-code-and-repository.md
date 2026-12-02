@@ -340,9 +340,6 @@ acceptance before Stage B moves its files.
   `areas/integrations/server/provider-workflows`. The pre-push hook is off in a new clone.
 - `lint:runtime-boundary` looks only for `.prepare(` in a route file. Route files still
   run D1 writes with `.batch(`, on statements that helpers prepare.
-- The nightly run uses the workflow file of `main`. Until `main` has the permission
-  `id-token: write`, that run uses the S3 key of the secrets `R2_READ_*`, which reads the
-  bucket of the old account.
 
 ## Sources
 
