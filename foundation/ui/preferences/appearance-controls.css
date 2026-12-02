@@ -58,11 +58,11 @@
     oklch(0.66 0.14 58) 50%
   );
 }
-/* Paper's accent is quiet, so its swatch shows the beige that names it. */
+/* Paper has no accent hue, so its swatch shows its black and its gray. */
 .preference-palette-swatch[data-palette="paper"] {
   background: linear-gradient(
     135deg,
-    oklch(0.178 0 90) 50%,
-    oklch(0.95 0.007 81) 50%
+    oklch(0.145 0 0) 50%,
+    oklch(0.922 0 0) 50%
   );
 }

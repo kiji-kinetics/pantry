@@ -74,24 +74,23 @@ const THEMES = {
   },
   paper: {
     label: "Paper",
-    title: "Paper and white.",
+    title: "Black, white and gray.",
     summary:
-      "White cards on a near-white canvas. Near-black actions. Blue for hover, focus and accents.",
+      "White canvas and cards. Gray surfaces and selected rows. Black actions.",
     reference:
-      "Light neutrals after elevenlabs.io, preserved as OKLCH anchors. Gray " +
-      "neutrals carry the interface; a strong blue marks hover, links, " +
-      "focus, and small accents.",
-    accent: "Blue accent",
-    families: ["linen", "blue"],
+      "Neutrals after elevenlabs.io, preserved as OKLCH anchors. True grays " +
+      "with no hue carry the interface; black marks actions, links and " +
+      "accents. Only the status colors keep a hue.",
+    accent: "Black accent",
+    families: ["gray"],
     anchors: [
-      { name: "Paper", detail: "#FFFFFF", token: "--pantry-linen-50" },
-      { name: "Canvas", detail: "#FAFAF9", token: "--pantry-linen-100" },
-      { name: "Surface", detail: "#F5F5F4", token: "--pantry-linen-150" },
-      { name: "Border", detail: "#E5E5E4", token: "--pantry-linen-300" },
-      { name: "Ink", detail: "#111111", token: "--pantry-linen-800" },
-      { name: "Light blue", detail: "#CDE5FF", token: "--pantry-blue-150" },
-      { name: "Focus blue", detail: "#000CE1", token: "--pantry-blue-600" },
-      { name: "Core blue", detail: "#0007CB", token: "--pantry-blue-650" },
+      { name: "Paper", detail: "#FFFFFF", token: "--pantry-gray-50" },
+      { name: "Rail", detail: "#FAFAFA", token: "--pantry-gray-100" },
+      { name: "Surface", detail: "#F5F5F5", token: "--pantry-gray-150" },
+      { name: "Selected", detail: "#EEEEEE", token: "--pantry-gray-200" },
+      { name: "Border", detail: "#E5E5E5", token: "--pantry-gray-300" },
+      { name: "Muted", detail: "#737373", token: "--pantry-gray-500" },
+      { name: "Ink", detail: "#0A0A0A", token: "--pantry-gray-800" },
     ],
   },
   sageberry: {
@@ -191,7 +190,8 @@ function ThemeOption(theme: PantryTheme): React.ReactNode {
 
 function ThemePreview(): React.ReactNode {
   const { theme: appearance, toggleTheme } = usePortalTheme();
-  const [colorTheme, setColorTheme] = React.useState<PantryTheme>("slate-coral");
+  const [colorTheme, setColorTheme] =
+    React.useState<PantryTheme>("slate-coral");
   const [saved, setSaved] = React.useState(false);
   // The account hook applies its own theme on every mode change; the choice
   // here wins after it.
@@ -288,8 +288,8 @@ function ThemePreview(): React.ReactNode {
       <div className="theme-ramps">{spec.families.map(Family)}</div>
       <footer>
         Use <code>--pantry-primary</code> for actions and{" "}
-        <code>--pantry-ink</code> for text. Semantic tokens adapt to the selected
-        theme and appearance.
+        <code>--pantry-ink</code> for text. Semantic tokens adapt to the
+        selected theme and appearance.
       </footer>
     </main>
   );
