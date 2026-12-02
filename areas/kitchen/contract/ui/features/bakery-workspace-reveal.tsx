@@ -1,11 +1,19 @@
 import React from "react";
-import { ConsoleToolsGate } from "@kiji-kinetics/ui/console-tools";
 import { registerBakeryWorkspaceReveal } from "./bakery-surface-registry";
+
+/**
+ * The shell's gate for the console's tools: while `active` is false, the
+ * pages inside get no tools. The Portal passes `ConsoleToolsGate`.
+ */
+type ConsoleToolsGatePort = React.ComponentType<
+  Readonly<{ active: boolean; children: React.ReactNode }>
+>;
 
 type Props = Readonly<{
   organisationId: string;
   currentPageIsBakery: boolean;
   chatOpen: boolean;
+  gate: ConsoleToolsGatePort;
   children: React.ReactNode;
   bakery: React.ReactNode;
 }>;
@@ -89,6 +97,7 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
   render(): React.ReactNode {
     const revealed = this.state.visibility === "revealed";
     const visible = this.props.currentPageIsBakery || revealed;
+    const Gate = this.props.gate;
     return (
       <>
         <div
@@ -98,9 +107,7 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
         >
           {/* Only the region on screen holds the console's tools. A hidden
               Simulator would keep the shell's rail and top bar away. */}
-          <ConsoleToolsGate active={!visible}>
-            {this.props.children}
-          </ConsoleToolsGate>
+          <Gate active={!visible}>{this.props.children}</Gate>
         </div>
         <div className="bakery-workspace-region" hidden={!visible}>
           {revealed && !this.props.currentPageIsBakery ? (
@@ -113,11 +120,11 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
               Return to current page
             </button>
           ) : null}
-          <ConsoleToolsGate active={visible}>
+          <Gate active={visible}>
             {this.state.kind === "mounted" || this.props.currentPageIsBakery
               ? this.props.bakery
               : null}
-          </ConsoleToolsGate>
+          </Gate>
         </div>
       </>
     );

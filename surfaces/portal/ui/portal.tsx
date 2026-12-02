@@ -8,6 +8,7 @@ import {
   AccountInvitationPage,
   readAccountInvitationRoute,
 } from "@kiji-kinetics/area-organisation/ui/pages/account-invitation";
+import { ConsoleToolsGate } from "@kiji-kinetics/ui/console-tools";
 import { UserPreferencesProvider } from "@kiji-kinetics/ui/preferences/context";
 import { BakeryWorkspaceReveal } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-workspace-reveal";
 import { revealBakeryWorkspace } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
@@ -1285,6 +1286,7 @@ export class ControlPortalApp extends React.Component<
             organisationId={state.organisation.organisation.organisationId}
             currentPageIsBakery={state.page === "workflow-simulator"}
             chatOpen={chatOpen}
+            gate={ConsoleToolsGate}
             bakery={
               <React.Suspense
                 fallback={<PageSkeleton label="Loading workflow simulator" />}

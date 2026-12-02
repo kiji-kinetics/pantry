@@ -131,6 +131,9 @@ async function mountAutomaticContext() {
   const { BakeryWorkspaceReveal } = await import(
     sourceUrl("areas/kitchen/contract/ui/features/bakery-workspace-reveal.tsx")
   );
+  const { ConsoleToolsGate } = await import(
+    sourceUrl("foundation/ui/console-tools.tsx")
+  );
   const { BakerySurfaceEffectBridge } = await import(
     sourceUrl("areas/kitchen/ui/features/bakery-surface-effect-bridge.tsx")
   );
@@ -354,6 +357,7 @@ async function mountAutomaticContext() {
                   organisationId,
                   chatOpen: true,
                   currentPageIsBakery: false,
+                  gate: ConsoleToolsGate,
                   bakery: React.createElement(Bakery, {
                     connection: {
                       kind: "workspace",
