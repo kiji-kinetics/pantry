@@ -48,7 +48,7 @@
   --pantry-selected: var(--pantry-gray-200);
   --pantry-on-selected: var(--pantry-gray-800);
   --pantry-link: var(--pantry-gray-800);
-  --pantry-focus: var(--pantry-gray-650);
+  --pantry-focus: var(--pantry-gray-800);
   --pantry-accent: var(--pantry-gray-800);
   --pantry-accent-soft: var(--pantry-gray-300);
   --pantry-accent-text: var(--pantry-gray-800);
@@ -83,6 +83,14 @@
     0 0 0 1px var(--pantry-border),
     0 1px 2px color-mix(in oklch, var(--pantry-shadow-color) 4%, transparent),
     0 8px 24px color-mix(in oklch, var(--pantry-shadow-color) 4%, transparent);
+}
+
+/* A control with no focus style of its own shows the browser ring, which is
+   blue. Paper draws it in the focus color. The rule has no specificity, so
+   every component focus style still wins. */
+:where(:root[data-pantry-theme="paper"]) :where(:focus-visible) {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: 2px;
 }
 
 :root[data-pantry-theme="paper"][data-pantry-texture="2"] {
@@ -126,7 +134,8 @@
   --pantry-selected: var(--pantry-black-selected);
   --pantry-on-selected: var(--pantry-gray-50);
   --pantry-link: var(--pantry-gray-50);
-  --pantry-focus: var(--pantry-gray-350);
+  /* A black ring would vanish on the dark canvas, so it turns white. */
+  --pantry-focus: var(--pantry-gray-50);
   --pantry-accent: var(--pantry-gray-50);
   --pantry-accent-soft: var(--pantry-black-ring);
   --pantry-accent-text: var(--pantry-gray-50);
