@@ -8,7 +8,7 @@
 
 **Why we are focusing:** Since our original filing, large platforms (Cloudflare Wallets, Meta Muse, Grok Bot) have bundled generic agent wallets and credential vaults for free, AI coding has lowered the value of standalone developer wallet tools, and new cryptanalysis research adds long-term migration risk for threshold-signature wallets (Ed25519/ECDSA). Moving from generic developer wallets to vertical shop orchestration puts the same agent, approval, and commerce engine we already built into a clear paying market with zero financial-licensing risk.
 
-**Startup visa scope:** The filed business remains a **software company first** (Kiji Pantry SaaS). Our compact Tokyo bakery-café (Flagship #1) is also the company office. It serves first as the in-house test kitchen where Kiji Pantry is built and proven, and it opens as a licensed café in August 2027.
+**Startup visa scope:** The filed business remains a **software company first** (Kiji Pantry SaaS). Our compact Tokyo bakery-café (Flagship #1) is also the company office. It serves first as the in-house test kitchen where Kiji Pantry is built and proven, and it opens as a licensed café in July 2027.
 
 ## The Japan market opportunity
 
@@ -50,6 +50,13 @@ Japan's small food-business sector is large, resilient in consumer demand, and u
 
 We combine a tiered SaaS platform with our own lean East Tokyo bakery-café. The two income streams are the SaaS and the café. The fiscal year ends on 31 October.
 
+### How the two streams work together
+
+- **The software runs the café.** Planned prep, live stock, and Sous Chef agents replace a store manager and extra counter staff, and they cut waste. The founder and one shop assistant run the shop.
+- **The café is the lab and the showroom.** Daily service tests each feature before a customer uses it. Owners of other bakeries and cafés see Kiji Pantry in a working shop.
+- **The café earns first.** It carries the company while the software wins its first customers. A larger share of sales and profit from the café in the first three years is part of the plan.
+- **The software scales.** One shop is full at 90 customers a day. The software has no such limit: the core market is about 95,000 shops in Japan.
+
 ### Stream 1 — Kiji Pantry SaaS
 
 Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000 a month, because it adds menus, QR orders, recipe margins, and HACCP temperature logs to the register. It also puts a real card on file for one-click upgrades.
@@ -72,35 +79,36 @@ Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000
 
 ### Stream 2 — Flagship #1 Bakery-Café
 
-- **Set-up, ¥8.0M:** equipment ¥2.5M, fit-out ¥2.5M, lease deposit ¥1.5M (6 months of rent), key money ¥0.25M (1 month of rent), and ¥1.25M for five months of rent before the opening.
-- **Products:** 24 products at [shop.kiji.sh](https://shop.kiji.sh/) prices with tax: financiers ¥250–¥380, drinks ¥450–¥680, pastries ¥680–¥780, the hotcake ¥1,200, and pies ¥1,400–¥1,600. The average price is ¥600 without tax. The café opens 25 days a month.
-- **Cost:** rent ¥250k a month from March 2027, ingredients and packaging 35% of sales, electricity, gas, and water 5%, and card fees 2.5%. An assistant earns ¥3.0M a year and a baker ¥3.6M a year, plus 20% for social insurance and commuting.
+- **Set-up, ¥7.75M:** equipment ¥2.5M, fit-out ¥2.5M, lease deposit ¥1.5M (6 months of rent), key money ¥0.25M (1 month of rent), and ¥1.0M for four months of rent before the opening.
+- **Products:** 24 products at [shop.kiji.sh](https://shop.kiji.sh/) prices with tax: financiers ¥250–¥380, drinks ¥450–¥680, pastries ¥680–¥780, the hotcake ¥1,200, and pies ¥1,400–¥1,900. A customer buys 2 items, for ¥1,200 without tax. The café opens 25 days a month.
+- **Cost:** rent ¥250k a month from March 2027, ingredients and packaging 30% of sales, electricity, gas, and water 5%, and card fees 2.5%. The shop assistant earns ¥3.0M a year, plus 20% for social insurance and commuting.
+- **Team:** the founder bakes, and one full-time shop assistant serves. One shop is full at 90 customers a day, and this team serves them. We add staff only when the customers increase.
 
-| Café | First year, from August 2027 | Second year, from August 2028 |
-| --- | --- | --- |
-| Team, with the founder | 1 assistant | 2 assistants and 1 baker |
-| Pieces sold per day | 80 | 160 |
-| Sales per month | ¥1.2M | ¥2.4M |
-| Break-even pieces per day | 69 | 146 |
-| Break-even sales per month | ¥1.04M | ¥2.18M |
-| Café profit per month, before founder pay | ¥94k | ¥124k |
+| Café | FY2027/10 | FY2028/10 | FY2029/10 |
+| --- | --- | --- | --- |
+| Months open | 4 | 12 | 12 |
+| Customers per day | 60 | 75 | 90 |
+| Sales per month | ¥1.8M | ¥2.25M | ¥2.7M |
+| Café profit per month, before founder pay | ¥526k | ¥807k | ¥1,087k |
+
+- **Break-even:** 32 customers a day, or ¥0.96M in sales a month.
 
 ### Three-year plan
 
 | Thousand yen | FY2027/10 | FY2028/10 | FY2029/10 |
 | --- | --- | --- | --- |
 | SaaS sales | 232 | 2,779 | 9,264 |
-| Café sales | 3,600 | 18,000 | 28,800 |
-| **Total sales** | **3,832** | **20,779** | **38,064** |
-| Cost of sales | 1,263 | 7,416 | 14,520 |
-| Selling, general and administrative expenses | 5,858 | 13,680 | 17,190 |
-| **Profit before tax** | **-3,289** | **-317** | **6,354** |
-| Profit after tax | -3,289 | -317 | 3,812 |
+| Café sales | 7,200 | 27,000 | 32,400 |
+| **Total sales** | **7,432** | **29,779** | **41,664** |
+| Cost of sales | 2,175 | 8,181 | 9,894 |
+| Selling, general and administrative expenses | 6,173 | 13,455 | 13,860 |
+| **Profit before tax** | **-916** | **8,143** | **17,910** |
+| Profit after tax | -916 | 4,886 | 10,746 |
 | Equipment, fit-out, deposit, key money | 6,750 | 0 | 0 |
-| **Closing cash, from 30,000 at the start** | **20,099** | **20,332** | **24,694** |
+| **Closing cash, from 30,000 at the start** | **22,517** | **27,953** | **39,249** |
 
 - **In the expenses:** incorporation of ¥500k in December 2026, administration of ¥500k a year, and founder pay of ¥3.0M a year from FY2028/10.
-- **Future retail expansion (Years 2–4+, optional):** After Flagship #1 proves 12+ profitable months, we can expand selectively via 2–3 company-owned micro-stores (the *Noix de Beurre* high-craft model) or a turnkey licensed/franchise model powered by Kiji Pantry and smart-kitchen telemetry (the *BAKE Inc.* / *Lenôtre* hybrid model), while keeping Kiji Pantry SaaS brand-neutral for external bakeries.
+- **Growth after the third year:** the first path is more Kiji Pantry shops. The second path is a second location. We open it only after Flagship #1 has 12+ profitable months, and each location runs on Kiji Pantry. The models are 2–3 company-owned micro-stores (the *Noix de Beurre* high-craft model) or a licensed model (the *BAKE Inc.* / *Lenôtre* hybrid model). Kiji Pantry SaaS stays brand-neutral for external bakeries.
 
 ## What stays the same from the filed plan
 
@@ -126,9 +134,9 @@ The core products from the filed startup plan (Seams Wallet, secrets/permissions
 | Period | Software | Test kitchen and café |
 | --- | --- | --- |
 | December 2026 – February 2027 | Company registration complete in December. Finalize Kiji Pantry core (Kitchen orchestration, Sous Chef agents, Kiji Checkout, live FIFO margins) and supplier workflows. | Sign the store lease by February. The store is also the company office. 保健所 (health centre) floor-plan consultation before the work starts. |
-| March – May 2027 | Deploy Kiji Pantry in our own test kitchen (Register, QR, voice, afternoon prep holds), with design pilots from Tokyo pâtisseries and cafés. | Rent starts in March. Equipment and fit-out. Food hygiene supervisor course. The first full-time assistant starts in May. |
-| June – August 2027 | The first shops pay from June. Business Manager application in July. | Fit-out complete in June. 菓子製造業許可, 飲食店営業許可, and the HACCP hygiene plan by July. The café opens in August. |
-| September – November 2027 | All three tiers are open. 10 paying shops by 31 October, the end of the first fiscal year. Smart-kitchen telemetry (oven camera `Artisan Eyes`, chiller probes, appliance status). | 80 pieces a day, or ¥1.2M in sales a month. Evaluate Site #2 only after 12+ profitable months. |
+| March – May 2027 | Deploy Kiji Pantry in our own test kitchen (Register, QR, voice, afternoon prep holds), with design pilots from Tokyo pâtisseries and cafés. | Rent starts in March. Equipment and fit-out. Food hygiene supervisor course. The first full-time shop assistant starts in May. |
+| June – August 2027 | The first shops pay from June. Business Manager application in July. | Fit-out complete, 菓子製造業許可, 飲食店営業許可, and the HACCP hygiene plan by June. The café opens in July. |
+| September – November 2027 | All three tiers are open. 10 paying shops by 31 October, the end of the first fiscal year. Smart-kitchen telemetry (oven camera `Artisan Eyes`, chiller probes, appliance status). | 60 customers a day, or ¥1.8M in sales a month. |
 
 ## Food permits (summary)
 
