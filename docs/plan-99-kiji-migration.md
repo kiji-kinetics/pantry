@@ -1,8 +1,8 @@
 # Plan 99 — Move to kiji.sh, kiji-kinetics and the Kiji Cloudflare account
 
 Status: done (2 December 2026). Steps 1 to 7 are done, and production runs on
-`kiji.sh` in the Kiji account. Open: the Stripe Connect redirect, Meta, a
-payment, a mail out, voice on `kiji.sh` and the bucket `purin-artifacts` (see
+`kiji.sh` in the Kiji account. Open: the closure of the second account after
+30 December, the Stripe Connect redirect, Meta, a payment and a mail out (see
 "Left" at the end of the results).
 
 ## Goal
@@ -298,14 +298,21 @@ and waits for the owner's yes before each permanent deletion.
   DNS records of `purin.io` and two old user tokens were deleted. The old voice
   job of the shop Mac is off. `purin-shop` is gone from the Kiji account. The
   new QR order page is live on `kiji-shop`.
+- **Step 7, the end (2 December 2026).** On the owner's yes, the bucket
+  `purin-artifacts` and the old account token of Pantry were deleted. Before
+  the deletion, each of the 5,314 objects of that bucket was found in the Kiji
+  bucket. The second account is empty, and its R2 plan is cancelled. The
+  company site workflow is off, and its old token secret is deleted. The old
+  account keeps Workers Paid for its other project.
+- **Voice on `kiji.sh` (2 December 2026).** The live Worker has a DNS token of
+  the Kiji account. The shop Mac enrolled again on `voice.kiji.sh`. Each device
+  chooses the shop Mac or Workers AI, and both passed a live check.
 - **Left:**
-  - `purin-artifacts` and the account that holds it. One open branch still
-    names that bucket; after it uses the new one, the bucket goes and the
-    owner closes the account.
-  - The old account token of Pantry. Nothing uses it; its deletion waits for
-    the owner's yes. The old account keeps Workers Paid for its other project.
-  - Voice on `kiji.sh`: a DNS token of the Kiji account in `VOICE_DNS_*`, then
-    one enrolment of the shop Mac. Until then the Portal uses Workers AI.
+  - The owner closes the second account after 30 December 2026. Cloudflare
+    refuses the deletion while the cancelled R2 plan runs. It costs nothing
+    until then.
+  - One open branch still names the deleted bucket. It must be rebased on dev
+    before it uploads a large file.
   - The Stripe Connect redirect (it needs the owner's sign-in), Meta (its
     account is blocked), a payment and a mail out. Gmail puts mail to
     `info@kiji.sh` in Spam.
