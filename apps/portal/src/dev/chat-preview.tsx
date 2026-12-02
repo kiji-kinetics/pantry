@@ -49,13 +49,11 @@ const PREVIEW_ORGANISATIONS = [
   {
     organisationHandle: "nuki",
     name: "Nuki Inc.",
-    tile: { seed: "organisation_preview_nuki", logoUrl: null },
     workspaces: PREVIEW_WORKSPACES,
   },
   {
     organisationHandle: "noix",
     name: "Noix test shop",
-    tile: { seed: "organisation_preview_noix", logoUrl: null },
     workspaces: [
       {
         organisationHandle: "noix",

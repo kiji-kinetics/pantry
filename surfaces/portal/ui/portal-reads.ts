@@ -121,13 +121,6 @@ export function toOrganisationChoice(
   return {
     organisationHandle: membership.organisationHandle,
     name: organisation.organisation.name,
-    tile: {
-      seed: membership.organisationId,
-      logoUrl:
-        membership.organisationLogo === null
-          ? null
-          : logoPath(membership.organisationId, null, membership.organisationLogo),
-    },
     workspaces: membership.workspaces.map(
       toWorkspaceChoice.bind(null, membership),
     ),

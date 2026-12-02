@@ -198,10 +198,11 @@ provider attempt for an `active`, `disabled`, `degraded` or `reauth_required` ac
 
 ### Logos and tiles
 
-Each organisation and each workspace has a tile on the Organisations page and in the
-workspace switcher (`IdentityTile`). The tile shows the logo that the owner uploaded. With
-no logo, it shows a gradient whose two hues come from the organisation or workspace id,
-so a rename keeps the colours and two organisations almost never look alike.
+Each organisation and each workspace has a tile on the Organisations page, and each
+workspace has a tile in the workspace switcher (`IdentityTile`). The tile shows the logo
+that the owner uploaded. With no logo, it shows a gradient whose two hues come from the
+organisation or workspace id, so a rename keeps the colours and two organisations almost
+never look alike.
 
 - **Change.** The owner opens **··· › Change logo** on the Organisations page. The dialog
   has one row for the organisation and one for each workspace, with **Choose image…** and

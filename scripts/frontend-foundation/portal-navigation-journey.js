@@ -132,14 +132,29 @@ async function portalNavigationJourney(page) {
   await page.goBack();
   await title("Today");
 
-  // The workspace switch, by keyboard, to another organisation.
+  // The workspace switch, by keyboard, to a workspace of another organisation.
+  // Each organisation name is a plain heading, with its workspaces clickable under it.
   const switcher = page.getByRole("button", { name: /^Switch workspace/u });
   await switcher.focus();
   await page.keyboard.press("Enter");
-  await page
-    .getByRole("dialog")
-    .getByLabel("Find a workspace")
-    .fill("riverside");
+  const switcherDialog = page.getByRole("dialog", {
+    name: "Organisations and workspaces",
+    exact: true,
+  });
+  await switcherDialog
+    .locator('a[href="/portal/riverside-cafe/main"]')
+    .waitFor();
+  const switcherOrganisationsUnlinked =
+    (await switcherDialog
+      .locator(
+        'a[href="/portal/cafe-browser-lab"], a[href="/portal/riverside-cafe"]',
+      )
+      .count()) === 0 &&
+    (await switcherDialog
+      .getByRole("group", { name: "Riverside Cafe", exact: true })
+      .locator('a[href="/portal/riverside-cafe/main"]')
+      .count()) === 1;
+  await switcherDialog.getByLabel("Find a workspace").fill("riverside");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await page.waitForURL("**/portal/riverside-cafe/main");
@@ -244,6 +259,7 @@ async function portalNavigationJourney(page) {
     slowPageStaysAway,
     oneDocument,
     reloadPath,
+    switcherOrganisationsUnlinked,
     switchMovedFocus,
     accountFocusReturned,
     railNamed,

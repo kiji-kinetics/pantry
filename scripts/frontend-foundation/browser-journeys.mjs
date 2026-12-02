@@ -366,8 +366,8 @@ function checkPortalNavigation(workspace) {
     "a late answer of a page that the operator left does not bring it back",
   );
   assertCheck(
-    result.switchMovedFocus,
-    "Today opens an order, and the workspace switch opens another organisation by keyboard",
+    result.switcherOrganisationsUnlinked && result.switchMovedFocus,
+    "Today opens an order, and the workspace switch lists clickable workspaces under plain organisation headings",
   );
   assertCheck(
     result.accountFocusReturned,

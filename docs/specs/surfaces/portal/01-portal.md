@@ -100,11 +100,10 @@ type check refuses a page without one. Page code loads on demand.
   switcher, and the search button ("Search", `⌘ K`). The brand and the workspace switcher
   open the Organisation list ("All organisations").
 - **Workspace menu.** The switcher opens one list, a little wider than the sidebar: a
-  find field, the workspaces of the current Organisation under its name, one row for each
-  other Organisation, and "All organisations". The row of another Organisation names its
-  workspaces and opens the Organisation, which opens the workspace that the person used
-  last there. The find field finds a workspace in any Organisation, and each result
-  names its Organisation.
+  find field, each Organisation as a plain heading with its clickable workspaces under it
+  (the current Organisation first), and "All organisations". Organisation names are not
+  links. The find field finds a workspace in any Organisation, and each result names its
+  Organisation.
 - **Entries.** The sidebar shows twelve entries in four groups. The headings "Pantry"
   and "Gantry" name the two groups of the shop: the pages of the shop day, then the
   Simulator and the Devices. Today stands above them with no heading. A thin line
