@@ -4,9 +4,9 @@
 
 ## Summary
 
-**Kiji Kinetics** is focusing its agentic operations and commerce platform on a large, underserved vertical: **Kiji Pantry**, a central kitchen intelligence and operating system for independent bakeries, pâtisseries, and cafés in Japan.
+**Kiji Kinetics** is focusing its agentic operations and commerce platform on a large, underserved vertical: **Kiji PantryOS (パントリーOS)**, a central kitchen intelligence and operating system for independent bakeries, pâtisseries, and cafés in Japan.
 
-**Why we are focusing:** Since our original filing, large platforms (Cloudflare Wallets, Meta Muse, Grok Bot) have bundled generic agent wallets and credential vaults for free, AI coding has lowered the value of standalone developer wallet tools, and new cryptanalysis research adds long-term migration risk for threshold-signature wallets (Ed25519/ECDSA). Moving from generic developer wallets to vertical shop orchestration puts the same agent, approval, and commerce engine we already built into a clear paying market with zero financial-licensing risk.
+**Why we are focusing:** Since our original filing, large platforms (Cloudflare Wallets, Meta Muse, Grok Bot) have bundled generic agent wallets and credential vaults for free, AI coding has lowered the value of standalone developer wallet tools, and AI powered cryptanalysis research adds long-term risk for threshold-signature wallets (Ed25519/ECDSA). Moving from generic developer wallets to vertical shop orchestration puts the same agent, approval, and commerce engine we already built into a clear paying market.
 
 **Startup visa scope:** The filed business remains a **software company first** (Kiji Pantry SaaS). Our compact Tokyo bakery-café (Flagship #1) is also the company office. It serves first as the in-house test kitchen where Kiji Pantry is built and proven, and it opens as a licensed café in July 2027.
 
@@ -69,11 +69,11 @@ Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000
 
 | SaaS | FY2027/10 | FY2028/10 | FY2029/10 |
 | --- | --- | --- | --- |
-| Paying shops at year end | 10 | 50 | 150 |
-| Core / Sous Chef / Smart Kitchen | 6 / 3 / 1 | 30 / 15 / 5 | 90 / 45 / 15 |
-| Subscription sales (thousand yen) | 232 | 2,779 | 9,264 |
+| Paying shops at year end | 5 | 30 | 100 |
+| Core / Sous Chef / Smart Kitchen | 3 / 2 / 0 (testing phase) | 20 / 8 / 2 | 55 / 35 / 10 |
+| Subscription sales (thousand yen) | 86 | 1,386 | 6,287 |
 
-- **Subscriptions:** the first shops pay from June 2027. The average price is ¥7,720 per shop per month. The sales contain subscriptions only, and there is no consulting.
+- **Subscriptions:** the first shops pay from June 2027. The first year is a testing phase with 5 shops. New shops start on Core and move up as the agents save them work, so the average price rises from ¥5,720 to ¥6,600 and ¥8,060 per shop per month. The sales contain subscriptions only, and there is no consulting.
 - **Cost:** Cloudflare at ¥100 per shop per month, and two Claude accounts for AI coding at ¥65k a month from January 2027. There is no marketing cost and no support cost.
 - **Four low-CAC growth channels:** (1) Flagship #1 live showroom & monthly after-close owner tours, (2) free 10-minute margin calculator / QR menu wedge, (3) East Tokyo coffee roaster and ingredient wholesaler partners, and (4) public Flagship #1 operating logs on note.com and Instagram.
 
@@ -102,16 +102,16 @@ Free cloud registers (AirREGI, Square) handle basic checkout. Core costs ¥3,000
 
 | Thousand yen | FY2027/10 | FY2028/10 | FY2029/10 |
 | --- | --- | --- | --- |
-| SaaS sales | 232 | 2,779 | 9,264 |
+| SaaS sales | 86 | 1,386 | 6,287 |
 | Café sales | 7,425 | 37,125 | 44,550 |
 | Gift box sales | 400 | 2,400 | 3,600 |
-| **Total sales** | **8,057** | **42,304** | **57,414** |
-| Cost of sales | 2,049 | 12,546 | 17,076 |
+| **Total sales** | **7,911** | **40,911** | **54,437** |
+| Cost of sales | 2,048 | 12,531 | 17,034 |
 | Selling, general and administrative expenses | 7,171 | 16,694 | 17,342 |
-| **Profit before tax** | **-1,163** | **13,064** | **22,996** |
-| Profit after tax | -1,163 | 7,838 | 13,798 |
+| **Profit before tax** | **-1,308** | **11,686** | **20,061** |
+| Profit after tax | -1,308 | 7,012 | 12,037 |
 | Equipment, fit-out, deposit, key money | 9,250 | 0 | 0 |
-| **Closing cash, from 30,000 at the start** | **19,854** | **28,492** | **43,090** |
+| **Closing cash, from 30,000 at the start** | **19,709** | **27,521** | **40,358** |
 
 - **In the expenses:** incorporation of ¥500k in December 2026, administration of ¥1.0M a year, and founder pay of ¥3.0M a year from FY2028/10, plus 15% for the company share of social insurance.
 - **Lowest cash:** ¥17.7M at the end of June 2027, after the set-up and before the café opens.
@@ -143,7 +143,7 @@ The core products from the filed startup plan (Seams Wallet, secrets/permissions
 | December 2026 – February 2027 | Company registration complete in December. Finalize Kiji Pantry core (Kitchen orchestration, Sous Chef agents, Kiji Checkout, live FIFO margins) and supplier workflows. | Sign the store lease by February. The store is also the company office. 保健所 (health centre) floor-plan consultation before the work starts. |
 | March – May 2027 | Deploy Kiji Pantry in our own test kitchen (Register, QR, voice, afternoon prep holds), with design pilots from Tokyo pâtisseries and cafés. | Rent starts in March. Equipment and fit-out. Food hygiene supervisor course. The first full-time shop assistant starts in May. |
 | June – August 2027 | The first shops pay from June. Business Manager application in July. | Fit-out complete, 菓子製造業許可, 飲食店営業許可, and the HACCP hygiene plan by June. The café opens in July. |
-| September – November 2027 | All three tiers are open. 10 paying shops by 31 October, the end of the first fiscal year. Smart-kitchen telemetry (oven camera `Artisan Eyes`, chiller probes, appliance status). | 40 customers a day from July, and 60 from October, or ¥2.58M in sales a month. Gift boxes of financiers in the shop and online. |
+| September – November 2027 | All three tiers are open. 5 paying shops in the testing phase by 31 October, the end of the first fiscal year. Smart-kitchen telemetry (oven camera `Artisan Eyes`, chiller probes, appliance status). | 40 customers a day from July, and 60 from October, or ¥2.58M in sales a month. Gift boxes of financiers in the shop and online. |
 
 ## Food permits (summary)
 
