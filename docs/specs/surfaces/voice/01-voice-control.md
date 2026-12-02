@@ -317,6 +317,11 @@ to the Platform. A grant has no authority at the Platform.
   no AI Gateway.
 - `VOICE_DNS_ZONE_ID`, `VOICE_DNS_ZONE_NAME` and `VOICE_DNS_API_TOKEN` configure the Mac
   names. Without them, no Mac can enroll, and every command uses the fallback.
+- A DNS call that the API refuses writes the warning `voice.dns.refused` to Workers Logs,
+  with the step, the record type, the HTTP status and the API's error codes. A call that
+  fails writes `voice.dns.failed`. Neither holds the token. The Mac gets only
+  `voice_dns_unavailable`, so a token for the wrong account or with no DNS edit right shows
+  first in the log.
 
 ### Code
 
@@ -441,9 +446,6 @@ The talk key works only while the page is in front.
     Organisation scope does not resolve, for example at a placement conflict, or if a
     `VOICE_DNS_*` setting is missing. After five such answers, an enrolled Mac deletes
     its files and needs a new enrollment.
-  - The Platform drops the answer of the Cloudflare DNS API. A token for the wrong account
-    or with no DNS edit right shows only `voice_dns_unavailable` on the Mac, and no log
-    names the cause.
 
 ## Sources
 

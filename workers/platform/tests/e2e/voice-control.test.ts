@@ -6,7 +6,14 @@ import {
 } from "cloudflare:test";
 import { fixtureDatabase } from "./organisation-database";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
-import { afterEach, beforeEach, expect, it, type TestContext } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  it,
+  vi,
+  type TestContext,
+} from "vitest";
 import {
   newConversationId,
   VOICE_DEVICE_HEADER,
@@ -941,14 +948,24 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   });
 
   // 15. Revocation stops the Mac's credential at once. DNS is down, so the
-  // Mac's name keeps its private address until the next 15-minute run.
+  // Mac's name keeps its private address until the next 15-minute run. The
+  // operator's log names the refused DNS call, and never the token.
   dnsDown = true;
+  const warnings = vi.spyOn(console, "warn");
   const revoked = await post(
     owner,
     voicePath(owner, `macs/${macId}/revoke`),
     {},
   );
   expect(await json(revoked)).toEqual({ ok: true, dnsRemoved: false });
+  const logged = warnings.mock.calls.map((call) => call.map(String).join(" "));
+  warnings.mockRestore();
+  expect(
+    logged
+      .filter((line) => line.includes('"voice.dns.refused"'))
+      .map((line) => JSON.parse(line) as unknown),
+  ).toContainEqual(expect.objectContaining({ status: 503 }));
+  expect(logged.some((line) => line.includes("dns-e2e-token"))).toBe(false);
   await expectError(
     heartbeat(credential, "192.168.1.20"),
     401,

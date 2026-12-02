@@ -1,5 +1,7 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { configuredOrganisationDatabases } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   forgetRevokedVoiceMacAddress,
@@ -41,6 +43,50 @@ export function isPrivateVoiceAddress(address: string): boolean {
   );
 }
 
+type DnsStep = "list" | "write" | "delete";
+
+/**
+ * A refused DNS call names its cause in Workers Logs, so that a token for the
+ * wrong account or with no DNS edit right is not only `voice_dns_unavailable`
+ * on the Mac. It logs the API's error codes and messages, never the token.
+ */
+async function warnRefused(
+  step: DnsStep,
+  type: "A" | "TXT",
+  response: Response,
+): Promise<void> {
+  let errors: string;
+  try {
+    const body = (await response.json()) as Readonly<{
+      errors?: readonly Readonly<{ code?: unknown; message?: unknown }>[];
+    }>;
+    errors = (body.errors ?? [])
+      .map((error) => `${String(error.code)}: ${String(error.message)}`)
+      .join("; ");
+  } catch {
+    errors = "no JSON answer";
+  }
+  traceWarn("voice.dns.refused", {
+    requestId: newRequestId(),
+    step,
+    record_type: type,
+    status: response.status,
+    dns_errors: errors.slice(0, 300),
+  });
+}
+
+function warnFailed(step: DnsStep, type: "A" | "TXT", error: unknown): void {
+  traceWarn("voice.dns.failed", {
+    requestId: newRequestId(),
+    step,
+    record_type: type,
+    error_message: (error instanceof Error
+      ? error.message
+      : String(error)
+    ).slice(0, 300),
+  });
+}
+
 async function zoneFetch(
   dns: VoiceDns,
   path: string,
@@ -62,7 +108,10 @@ async function recordIds(
 ): Promise<readonly string[] | null> {
   const query = new URLSearchParams({ type, name });
   const response = await zoneFetch(dns, `?${query.toString()}`);
-  if (!response.ok) return null;
+  if (!response.ok) {
+    await warnRefused("list", type, response);
+    return null;
+  }
   const body = (await response.json()) as Readonly<{
     result?: readonly Readonly<{ id?: unknown }>[];
   }>;
@@ -94,8 +143,10 @@ async function putRecord(
       method: id === undefined ? "POST" : "PUT",
       body,
     });
+    if (!response.ok) await warnRefused("write", type, response);
     return response.ok;
-  } catch {
+  } catch (error) {
+    warnFailed("write", type, error);
     return false;
   }
 }
@@ -113,8 +164,11 @@ async function removeRecords(
     const responses = await Promise.all(
       existing.map((id) => zoneFetch(dns, `/${id}`, { method: "DELETE" })),
     );
-    return responses.every((response) => response.ok);
-  } catch {
+    const refused = responses.find((response) => !response.ok);
+    if (refused !== undefined) await warnRefused("delete", type, refused);
+    return refused === undefined;
+  } catch (error) {
+    warnFailed("delete", type, error);
     return false;
   }
 }
