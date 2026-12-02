@@ -13,10 +13,13 @@
 }
 :is(.pour-over-camera-bar, .siphon-camera-bar, .pastry-bench-camera-bar) {
   position: absolute;
-  inset: auto auto 12px 50%;
+  /* An open drawer covers the end of the scene: the control keeps to the
+     free part, or to the whole scene when the drawer leaves no room. */
+  --camera-room: max(0px, 100% - var(--details-cover, 0px));
+  inset: auto auto 12px calc(var(--camera-room) / 2);
   translate: -50% 0;
   width: max-content;
-  max-width: calc(100% - 24px);
+  max-width: calc(var(--camera-room) - 24px);
   z-index: 3;
   display: flex;
   flex-wrap: wrap;

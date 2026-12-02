@@ -310,6 +310,39 @@ async function demoJourney(page) {
     expect(found.alerts.length === 0, `${name}: ${found.alerts.join(" | ")}`);
     pages.push(name || "today");
   }
+  // A recipe of the Simulator shows its workflow as a graph. The demo keeps
+  // the applied revision and its draft room, so the graph is not a list.
+  await tab.goto(`${origin}${home}/workflow-simulator`);
+  await tab
+    .getByRole("button", { name: "Recipes", exact: true })
+    .click({ timeout: 120_000 });
+  // The menu opens on the active production page, one level below the list.
+  await tab
+    .getByRole("button", { name: "← Back", exact: true })
+    .first()
+    .click();
+  await tab.getByRole("button", { name: /^Caffe latte/u }).click();
+  await tab
+    .getByRole("button", { name: "Prepare caffe latte", exact: true })
+    .click();
+  await tab
+    .getByRole("button", { name: "Workflow", exact: true })
+    .click({ timeout: 240_000 });
+  const graph = await tab
+    .locator('.recipe-graph[data-graph="ready"] [data-graph-node]')
+    .first()
+    .waitFor({ timeout: 60_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(graph, "simulator: the recipe Workflow shows no graph.");
+  await tab.screenshot({ path: `${artifacts}/simulator-recipe-workflow.png` });
+  const unanswered = await misses();
+  expect(
+    unanswered.length === 0,
+    `simulator recipe: no answer for ${unanswered.join(", ")}`,
+  );
   // The Simulator stays mounted after it closes. It must give the sidebar
   // back to the next page.
   await tab.goto(`${origin}${home}/workflow-simulator`);

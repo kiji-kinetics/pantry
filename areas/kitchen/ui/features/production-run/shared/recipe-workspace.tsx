@@ -109,6 +109,8 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
   const { surface, panel } = view;
   const workspace = React.useRef<HTMLElement>(null);
   const docked = useDockedDetails(workspace);
+  const details = React.useRef<HTMLElement>(null);
+  useDrawerCover(workspace, details, panel !== null && !docked);
   // The station of the scene shows its readings in the Live tab.
   const [live, setLive] = React.useState<HTMLElement | null>(null);
   const slot = React.useMemo(() => ({ element: live }), [live]);
@@ -182,6 +184,7 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
       />
       {props.alert}
       <aside
+        ref={details}
         className="production-panel factory-drawer factory-details"
         aria-label="Factory details"
         hidden={panel === null}
@@ -281,6 +284,37 @@ function useDockedDetails(
     return () => observer.disconnect();
   }, [workspace]);
   return docked;
+}
+
+/**
+ * A drawer stands over the end of the scene. The workspace gets the width
+ * that it covers as `--details-cover`, so the camera control keeps to the
+ * free part of the scene.
+ */
+function useDrawerCover(
+  workspace: React.RefObject<HTMLElement | null>,
+  drawer: React.RefObject<HTMLElement | null>,
+  open: boolean,
+): void {
+  React.useLayoutEffect(() => {
+    const element = workspace.current;
+    const panel = drawer.current;
+    if (element === null || panel === null || !open) return;
+    const update = (): void => {
+      const cover =
+        element.getBoundingClientRect().right -
+        panel.getBoundingClientRect().left;
+      element.style.setProperty("--details-cover", `${Math.max(0, cover)}px`);
+    };
+    update();
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      element.style.removeProperty("--details-cover");
+    };
+  }, [workspace, drawer, open]);
 }
 
 type ToolbarPanel<Panel extends string> = Readonly<{

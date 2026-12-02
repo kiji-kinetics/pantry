@@ -124,7 +124,8 @@ function boardDocument(boardId: string): MenuBoardDoc | null {
   return created.value;
 }
 
-function participant() {
+/** The demo person, as each room of the demo names them. */
+export function participant() {
   return {
     sessionId: ROOM_SESSION,
     userId: DEMO_PERSON.userId,

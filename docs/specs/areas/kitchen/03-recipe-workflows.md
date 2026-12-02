@@ -98,7 +98,8 @@ animation.
   A stage is as wide as its share of the run and fills as the clock moves through it. A
   press goes to the start of the stage. A playhead stands at the clock. The Workflow
   surface lists the same stages above the graph, one row for each stage.
-- The camera control is at the bottom centre of the scene.
+- The camera control is at the bottom centre of the scene. An open Details drawer moves it to
+  the centre of the part of the scene that the drawer leaves free.
 - The graph component is `RecipeWorkflowGraph`. A step is 176 × 68 px on a grid of
   248 × 108 px (`packages/bakery-workflow/src/layout.ts`). A chain wraps after five
   ranks. Zoom is 40 % to 150 %.

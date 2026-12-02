@@ -20,6 +20,8 @@ organisation gets that handle. `/demo/exit` leaves it.
 - `shop-photo.ts` gives the address of a storefront photo. `media-id.ts` is the
   image library: the build also puts each photo at `/demo-media/<media ID>`,
   where the board editor reads an image of the shop.
+- `workflows.ts` keeps the recipe workflows of the Simulator: the applied
+  revisions and one draft room for each, so the Workflow shows its graph.
 - The other files give the answers of one area each.
 
 Rules:

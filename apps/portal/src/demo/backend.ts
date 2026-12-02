@@ -29,13 +29,14 @@ import { devicesArea } from "./devices";
 import { evalsArea } from "./evals";
 import { inboxArea } from "./inbox";
 import { kitchenArea } from "./kitchen";
-import { demoRoom, menusArea } from "./menus";
+import { demoRoom, menusArea, participant } from "./menus";
 import { installRooms } from "./rooms";
 import { settingsArea } from "./settings";
 import { DEMO_PERSON, DemoShop } from "./shop";
 import { stockArea } from "./stock";
 import { stockDialogsArea } from "./stock-dialogs";
 import { vaultArea } from "./vault";
+import { workflowRoom, workflowsArea } from "./workflows";
 import { ORGANISATION_ID, session, workspaceArea } from "./workspace";
 
 /*
@@ -48,6 +49,7 @@ const AREAS: readonly DemoArea[] = [
   commerceArea,
   stockArea,
   stockDialogsArea,
+  workflowsArea,
   kitchenArea,
   cafeArea,
   menusArea,
@@ -201,5 +203,5 @@ export function installDemoBackend(): void {
     init?.signal?.throwIfAborted();
     return Response.json(body, { status });
   };
-  installRooms(demoRoom);
+  installRooms((path) => workflowRoom(path, participant) ?? demoRoom(path));
 }

@@ -451,7 +451,7 @@ function accountSetupBrowserCommand() {
 
 function runCli(command, args = []) {
   return runBrowserCli(
-    { root, session, env: cliEnv, artifactDir, timeoutMs: 180000 },
+    { root, session, env: cliEnv, artifactDir, timeoutMs: 300000 },
     command,
     args,
   );
