@@ -102,6 +102,9 @@ type PortalFrameProps =
       readonly children: React.ReactNode;
     };
 
+/** The width of a Portal toast. Sonner reads it from the toaster style. */
+const TOASTER_WIDTH = { "--width": "400px" } as React.CSSProperties;
+
 export function PortalFrame(props: PortalFrameProps): React.ReactNode {
   const location = useLocation();
   const preference = useConsoleSidebarPreference();
@@ -368,6 +371,8 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
           offset={16}
           mobileOffset={16}
           gap={10}
+          // Room for a title, an action and the close button on one line.
+          style={TOASTER_WIDTH}
           toastOptions={{
             style: {
               borderRadius: "14px",

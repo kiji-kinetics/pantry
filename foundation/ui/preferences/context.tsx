@@ -58,11 +58,11 @@ function reportFailures(
         toast.dismiss(existing);
       }
     } else if (existing === undefined) {
-      const id = toast.error(message, {
+      const id = toast.error(message.title, {
+        description: message.detail,
         duration: Infinity,
-        position: "top-center",
+        position: "bottom-center",
         closeButton: true,
-        classNames: { closeButton: "preference-toast-close" },
         action: { label: "Retry", onClick: owner.retry.bind(owner, area) },
       });
       feedback.set(area, id);

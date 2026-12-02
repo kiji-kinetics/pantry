@@ -20,10 +20,18 @@ type PendingEdit = Readonly<{
   sequence: number;
 }>;
 
+/** What a person reads when the preferences of an area did not sync. */
+export type SyncFailure = Readonly<{ title: string; detail: string }>;
+
+const SYNC_FAILURE: SyncFailure = {
+  title: "Your preferences have not synced.",
+  detail: "Your choices remain available in this session.",
+};
+
 type SaveState =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "saving" }>
-  | Readonly<{ kind: "failed"; message: string }>;
+  | Readonly<{ kind: "failed"; message: SyncFailure }>;
 
 export type PreferenceEntry = {
   accepted: UserPreferenceDocument | null;
@@ -94,7 +102,7 @@ export class UserPreferenceOwner {
       document = applyPreferenceEdit(document, pending.edit);
     return document;
   }
-  failure(area: PreferenceArea): string | null {
+  failure(area: PreferenceArea): SyncFailure | null {
     const state = this.entries.get(area)?.save;
     return state?.kind === "failed" ? state.message : null;
   }
@@ -125,11 +133,7 @@ export class UserPreferenceOwner {
       void this.drain(area, entry);
     } catch {
       if (!this.active || generation !== this.generation) return;
-      entry.save = {
-        kind: "failed",
-        message:
-          "Your preferences have not synced. Your choices remain available in this session.",
-      };
+      entry.save = { kind: "failed", message: SYNC_FAILURE };
       this.emit();
     } finally {
       entry.read = null;
@@ -199,11 +203,7 @@ export class UserPreferenceOwner {
       entry.save = { kind: "idle" };
     } catch {
       if (!this.active || generation !== this.generation) return;
-      entry.save = {
-        kind: "failed",
-        message:
-          "Your preferences have not synced. Your choices remain available in this session.",
-      };
+      entry.save = { kind: "failed", message: SYNC_FAILURE };
     }
     if (this.active) this.emit();
   }

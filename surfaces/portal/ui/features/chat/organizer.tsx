@@ -458,7 +458,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
           id: `archive-${conversation.id}-${result.revision}`,
           duration: Infinity,
           closeButton: true,
-          classNames: { closeButton: "chat-archive-toast-close" },
           action: {
             label: "Undo",
             onClick: this.undoArchive.bind(this, result),
