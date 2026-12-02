@@ -1,27 +1,29 @@
-/* Paper: black and white with true grays, after elevenlabs.io. White canvas
-   and cards, gray fills for surfaces and selected rows, black actions, and a
-   light gray outline on secondary buttons. The neutrals have no hue; only the
-   status colors (success, info, warning, danger) keep one. */
+/* Paper: light cream and black, the colors of the shop (shop.kiji.sh, the
+   `--pat-*` tokens of the storefront). Cream canvas and cards, deeper cream
+   fills for surfaces and selected rows, warm black actions, and a cream rule
+   on secondary buttons. The neutrals share one warm hue; only the status
+   colors (success, info, warning, danger) have their own. */
 :root[data-pantry-theme="paper"] {
-  /* Grays; 50 is the paper #FFFFFF, 100 the rail #FAFAFA, 150 the surface
-     #F5F5F5, 200 the selected fill #EEEEEE, 300 the border #E5E5E5, 500 the
-     muted text #737373, and 800 the ink #0A0A0A. */
-  --pantry-gray-50: oklch(1 0 0);
-  --pantry-gray-100: oklch(0.985 0 0);
-  --pantry-gray-150: oklch(0.97 0 0);
-  --pantry-gray-200: oklch(0.948 0 0);
-  --pantry-gray-250: oklch(0.932 0 0);
-  --pantry-gray-300: oklch(0.922 0 0);
-  --pantry-gray-350: oklch(0.87 0 0);
-  --pantry-gray-400: oklch(0.72 0 0);
-  --pantry-gray-450: oklch(0.63 0 0);
-  --pantry-gray-500: oklch(0.556 0 0);
-  --pantry-gray-550: oklch(0.5 0 0);
-  --pantry-gray-600: oklch(0.44 0 0);
-  --pantry-gray-650: oklch(0.37 0 0);
-  --pantry-gray-700: oklch(0.3 0 0);
-  --pantry-gray-750: oklch(0.22 0 0);
-  --pantry-gray-800: oklch(0.145 0 0);
+  /* Warm grays, with the shop's values at the named steps: 50 is the ground
+     #FBFAF7, 100 the rail #F6F3EE, 150 the band #F0ECE5, 200 the selected
+     fill #ECE7DF, 300 the rule #DCD7CF, 350 #CFC9C0, 450 the edge #8C857B,
+     600 the muted text #5E5850, 650 #4A453E, and 800 the ink #1E1B18. */
+  --pantry-gray-50: oklch(0.985 0.004 91);
+  --pantry-gray-100: oklch(0.965 0.007 81);
+  --pantry-gray-150: oklch(0.944 0.01 82);
+  --pantry-gray-200: oklch(0.93 0.012 80);
+  --pantry-gray-250: oklch(0.905 0.012 80);
+  --pantry-gray-300: oklch(0.881 0.012 80);
+  --pantry-gray-350: oklch(0.838 0.014 78);
+  --pantry-gray-400: oklch(0.72 0.016 77);
+  --pantry-gray-450: oklch(0.62 0.017 77);
+  --pantry-gray-500: oklch(0.556 0.016 76);
+  --pantry-gray-550: oklch(0.51 0.015 76);
+  --pantry-gray-600: oklch(0.464 0.015 75);
+  --pantry-gray-650: oklch(0.393 0.013 76);
+  --pantry-gray-700: oklch(0.32 0.011 72);
+  --pantry-gray-750: oklch(0.27 0.009 70);
+  --pantry-gray-800: oklch(0.224 0.007 67);
 
   --pantry-ground: var(--pantry-gray-50);
   --pantry-paper: var(--pantry-gray-50);
@@ -71,7 +73,8 @@
   --pantry-category-neutral-text: var(--pantry-gray-800);
   --pantry-category-neutral-surface: var(--pantry-gray-200);
 
-  /* The rail is almost white; the selected row is a gray fill. */
+  /* The rail is one step deeper than the canvas; the selected row is a
+     cream fill. */
   --pantry-sidebar: var(--pantry-gray-100);
   --pantry-sidebar-hover: var(--pantry-gray-150);
   --pantry-sidebar-selected: var(--pantry-gray-200);
@@ -102,17 +105,17 @@
 }
 
 :root[data-pantry-theme="paper"][data-portal-theme="dark"] {
-  /* Black: the ink of the light mode as a surface. The chat, rail, canvas and
-     cards step up from L 0.17 to 0.245, with no hue. */
-  --pantry-black-chat: oklch(0.17 0 0);
-  --pantry-black-rail: oklch(0.185 0 0);
-  --pantry-black-canvas: oklch(0.205 0 0);
-  --pantry-black-surface: oklch(0.225 0 0);
-  --pantry-black-paper: oklch(0.245 0 0);
-  --pantry-black-hover: oklch(0.28 0 0);
-  --pantry-black-selected: oklch(0.305 0 0);
-  --pantry-black-border: oklch(0.33 0 0);
-  --pantry-black-ring: oklch(0.4 0 0);
+  /* Black: the ink of the light mode as a surface, with cream text. The chat,
+     rail, canvas and cards step up from L 0.17 to 0.245, in the ink's hue. */
+  --pantry-black-chat: oklch(0.17 0.005 67);
+  --pantry-black-rail: oklch(0.185 0.005 67);
+  --pantry-black-canvas: oklch(0.205 0.006 67);
+  --pantry-black-surface: oklch(0.225 0.006 67);
+  --pantry-black-paper: oklch(0.245 0.007 67);
+  --pantry-black-hover: oklch(0.28 0.007 70);
+  --pantry-black-selected: oklch(0.305 0.008 70);
+  --pantry-black-border: oklch(0.33 0.008 72);
+  --pantry-black-ring: oklch(0.4 0.01 75);
 
   --pantry-ground: var(--pantry-black-canvas);
   --pantry-paper: var(--pantry-black-paper);
@@ -134,7 +137,7 @@
   --pantry-selected: var(--pantry-black-selected);
   --pantry-on-selected: var(--pantry-gray-50);
   --pantry-link: var(--pantry-gray-50);
-  /* A black ring would vanish on the dark canvas, so it turns white. */
+  /* A black ring would vanish on the dark canvas, so it turns cream. */
   --pantry-focus: var(--pantry-gray-50);
   --pantry-accent: var(--pantry-gray-50);
   --pantry-accent-soft: var(--pantry-black-ring);
@@ -162,7 +165,7 @@
   --pantry-sidebar-selected-ring: 0 0 0 1px var(--pantry-black-ring) inset;
   --pantry-chat-surface: var(--pantry-black-chat);
 
-  --pantry-shadow-color: oklch(0.08 0 0);
+  --pantry-shadow-color: oklch(0.08 0.004 67);
   --pantry-shadow-card:
     0 0 0 1px var(--pantry-border),
     0 2px 4px color-mix(in oklch, var(--pantry-shadow-color) 25%, transparent),
