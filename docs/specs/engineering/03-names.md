@@ -376,12 +376,13 @@ owner's first wake in production worked; no recording of real voices has scored 
 (`real-voices.py`).
 
 **The mark (N4):** the owner chose the Kiji mark on 2 December 2026: the katakana キ
-(ki) as five bars with round corners, turned 11 degrees to the left. It replaced the cat
+(ki). Since 3 December 2026 its drawing is the one of the Kiji logo pack: three shapes
+with sharp corners that lean to the left. It replaced the cat
 mark everywhere that the Portal and the docs site draw it. `PantryMark` draws `KijiMark`
 in the text colour, and the browser tab, the app icons and the provider callback page show
 the white mark on a black tile. The documentation site (`apps/docs`) shows the black mark
 on its light theme and the white mark on its dark theme.
-`scripts/brand/build-kiji-logo.mjs` makes every file from one table of bars.
+`scripts/brand/build-kiji-logo.mjs` makes every file from one table of shapes.
 
 **Stored names renamed in November 2026:** the preference area `bakeryos` is `kitchen`
 (a global D1 patch moves the rows of `user_preferences`), the home view version

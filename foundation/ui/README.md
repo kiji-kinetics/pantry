@@ -768,8 +768,9 @@ at `/chat-preview.html?scenario=drafts&conversation=conv_00000000-0000-0000-0000
 ### Kiji mark
 
 `KijiMark` and `KijiIcon` draw the Kiji mark as inline SVG: the katakana キ
-(ki) as five bars with round corners, turned 11 degrees to the left. The owner
-chose it on 2 December 2026 in place of the cat mark. `KijiMark` has a
+(ki) of the Kiji logo pack, three shapes with sharp corners that lean to the
+left. The owner chose the キ mark on 2 December 2026 in place of the cat mark,
+and the logo pack replaced its drawing on 3 December 2026. `KijiMark` has a
 transparent ground and takes the colour of the text, so it reads on a light
 surface and on a dark surface. `KijiIcon` puts the white mark on its black
 tile.
@@ -782,7 +783,7 @@ tile.
 - `label` gives the accessible name. Without it, the mark is decoration.
 - `size` sets the width and the height in pixels. Without it, CSS sets them.
 
-`kiji-mark-paths.ts` is generated. To change the bars, the turn, the corners
+`kiji-mark-paths.ts` is generated. To change the shapes, the tiles
 or the colours, edit `scripts/brand/build-kiji-logo.mjs` and run it.
 `docs/brand/kiji-mark` holds the SVG files and the icon pack;
 [the older folder](../../docs/brand/purin-logo/README.md) holds the cat mark.

@@ -1,6 +1,7 @@
-// Builds the Kiji mark: the katakana キ (ki) drawn as five bars with round
-// corners, turned 11 degrees to the left. The owner chose it on 2 December 2026
-// in place of the cat mark.
+// Builds the Kiji mark: the katakana キ (ki) of the Kiji logo pack, three
+// shapes with sharp corners that lean to the left. The owner chose the first
+// キ mark on 2 December 2026 in place of the cat mark, and the logo pack
+// replaced its drawing on 3 December 2026.
 //
 //   node scripts/brand/build-kiji-logo.mjs [--out <folder>] [--no-png]
 //
@@ -9,12 +10,6 @@
 //
 // kiji-mark-mono.svg has a tight box round the glyph (a mask in a wordmark
 // sizes it); the other marks have a square box.
-//
-// The bars were measured on the owner's reference image, after it was turned
-// upright: the units are pixels of that image, about the middle of the glyph.
-// The stem holds the two strokes. The upper stroke runs right from the stem,
-// and a short bar stands left of the stem across a gap. The lower stroke runs
-// left from the stem, and a longer bar stands right of it across the same gap.
 //
 // Writes  docs/brand/kiji-mark/*.svg               the mark and the app icon
 //         docs/brand/kiji-mark/icon-pack/*         favicons, app icons and PNG marks
@@ -46,68 +41,58 @@ const { values: flags } = parseArgs({
 const withPng = !flags["no-png"];
 
 /* ---------- The drawing ---------- */
-/** Degrees. A negative turn is to the left, against the clock. */
-const TURN = -11;
-/** The radius of each outer corner. */
-const RADIUS = 3.5;
-const STEM = { x0: -9.25, x1: 9.25, y0: -49.2, y1: 49.2 };
-const UPPER = { y0: -26.1, y1: -8.7 };
-const LOWER = { y0: 8.7, y1: 26.1 };
 /**
- * The five bars. An arm starts at the far edge of the stem, so its square end
- * hides in the stem and the corners where they meet stay sharp.
+ * The three shapes of the logo pack (mark/svg/kiji-mark-mono.svg), as corner
+ * points in the units of the pack. The first shape is the stem with the right
+ * half of the upper stroke and the left half of the lower stroke. The second
+ * is the short bar left of the stem, and the third is the bar right of it.
  */
-const BARS = [
-  { ...STEM, round: "all" },
-  { x0: STEM.x0, x1: 40, ...UPPER, round: "right" },
-  { x0: -40.25, x1: -18, ...UPPER, round: "all" },
-  { x0: -47, x1: STEM.x1, ...LOWER, round: "left" },
-  { x0: 17.75, x1: 47.25, ...LOWER, round: "all" },
+const SHAPES = [
+  [
+    [24.953, 10.5],
+    [31.953, 10.5],
+    [33.659, 20.843],
+    [50, 18.31],
+    [50, 24.91],
+    [34.721, 27.278],
+    [39.047, 53.5],
+    [32.047, 53.5],
+    [30.309, 42.962],
+    [10.8, 45.986],
+    [10.8, 39.386],
+    [29.247, 36.527],
+  ],
+  [
+    [14, 23.89],
+    [23.128, 22.475],
+    [24.19, 28.911],
+    [14, 30.49],
+  ],
+  [
+    [39.778, 34.894],
+    [53.2, 32.814],
+    [53.2, 39.414],
+    [40.839, 41.33],
+  ],
 ];
 const COLOURS = { ink: "#000000", paper: "#FFFFFF" };
 
 /** The tiles: a 1024 box, and the share of it that the glyph fills. */
 const BOX = 1024;
-const TILE_FILL = { icon: 0.6, favicon: 0.8, touch: 0.58, maskable: 0.5 };
-const TILE_RADIUS = 228;
+/** The pack fills half of its tile. A browser tab is small, so its mark is larger. */
+const TILE_FILL = { icon: 0.5, favicon: 0.62, touch: 0.5, maskable: 0.44 };
+const TILE_RADIUS = 224;
+/** The margin round the glyph in the square mark, as a share of the glyph. */
+const MARK_MARGIN = 0.04;
 
-const round = (value) => Number(value.toFixed(2));
-const radians = (TURN * Math.PI) / 180;
-const turn = ([x, y]) => [
-  x * Math.cos(radians) - y * Math.sin(radians),
-  x * Math.sin(radians) + y * Math.cos(radians),
-];
-const point = (p) => turn(p).map(round).join(" ");
+const round = (value) => Number(value.toFixed(3));
+const PATH = SHAPES.map(
+  (shape) => `M${shape.map((p) => p.join(" ")).join("L")}Z`,
+).join("");
 
-/** One bar as a closed path, clockwise, so that the bars join (nonzero fill). */
-function barPath({ x0, x1, y0, y1, round: side }) {
-  const left = side === "all" || side === "left" ? RADIUS : 0;
-  const right = side === "all" || side === "right" ? RADIUS : 0;
-  const arc = (r, to) => (r ? `A${r} ${r} 0 0 1 ${point(to)}` : "");
-  return (
-    `M${point([x0 + left, y0])}` +
-    `L${point([x1 - right, y0])}${arc(right, [x1, y0 + right])}` +
-    `L${point([x1, y1 - right])}${arc(right, [x1 - right, y1])}` +
-    `L${point([x0 + left, y1])}${arc(left, [x0, y1 - left])}` +
-    `L${point([x0, y0 + left])}${arc(left, [x0 + left, y0])}Z`
-  );
-}
-const PATH = BARS.map(barPath).join("");
-
-/** The box of the turned glyph, from points on each edge and each corner. */
 const EXTENT = (() => {
-  const points = BARS.flatMap(({ x0, x1, y0, y1 }) => {
-    const out = [];
-    for (let step = 0; step <= 64; step += 1) {
-      const t = step / 64;
-      const x = x0 + (x1 - x0) * t;
-      const y = y0 + (y1 - y0) * t;
-      out.push([x, y0], [x, y1], [x0, y], [x1, y]);
-    }
-    return out.map(turn);
-  });
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
+  const xs = SHAPES.flat().map(([x]) => x);
+  const ys = SHAPES.flat().map(([, y]) => y);
   return {
     left: Math.min(...xs),
     right: Math.max(...xs),
@@ -120,19 +105,19 @@ const CENTRE = [
   (EXTENT.top + EXTENT.bottom) / 2,
 ];
 const SIZE = Math.max(EXTENT.right - EXTENT.left, EXTENT.bottom - EXTENT.top);
-/** A square box round the glyph, with a margin of 4 units. */
+/** A square box round the glyph. */
 const MARK_VIEW_BOX = [
-  round(CENTRE[0] - SIZE / 2 - 4),
-  round(CENTRE[1] - SIZE / 2 - 4),
-  round(SIZE + 8),
-  round(SIZE + 8),
+  round(CENTRE[0] - SIZE * (0.5 + MARK_MARGIN)),
+  round(CENTRE[1] - SIZE * (0.5 + MARK_MARGIN)),
+  round(SIZE * (1 + 2 * MARK_MARGIN)),
+  round(SIZE * (1 + 2 * MARK_MARGIN)),
 ].join(" ");
-/** The box of the glyph alone, with a margin of 1 unit, for the mono mark. */
+/** The box of the glyph alone, for the mono mark. */
 const TIGHT_VIEW_BOX = [
-  round(EXTENT.left - 1),
-  round(EXTENT.top - 1),
-  round(EXTENT.right - EXTENT.left + 2),
-  round(EXTENT.bottom - EXTENT.top + 2),
+  round(EXTENT.left),
+  round(EXTENT.top),
+  round(EXTENT.right - EXTENT.left),
+  round(EXTENT.bottom - EXTENT.top),
 ].join(" ");
 
 /* ---------- SVG texts ---------- */
