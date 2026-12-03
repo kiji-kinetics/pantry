@@ -1,12 +1,12 @@
 # Kiji Kinetics — Pantry pivot plan
 
-*6 Nov 2026 (updated 2 Dec 2026)*
+*6 Nov 2026 (updated 3 Dec 2026)*
 
 ## Summary
 
 **Kiji Kinetics** is focusing its agentic operations and commerce platform on a large, underserved vertical: **Kiji PantryOS (パントリーOS)**, a central kitchen intelligence and operating system for independent bakeries, pâtisseries, and cafés in Japan.
 
-**Why we are focusing:** Since our original filing, large platforms (Cloudflare Wallets, Meta Muse, Grok Bot) have bundled generic agent wallets and credential vaults for free, AI coding has lowered the value of standalone developer wallet tools, and AI powered cryptanalysis research adds long-term risk for threshold-signature wallets (Ed25519/ECDSA). Moving from generic developer wallets to vertical shop orchestration puts the same agent, approval, and commerce engine we already built into a clear paying market.
+**Why we are focusing:** In December 2026, the NSA, CISA and the Office of the National Cyber Director disclosed that frontier AI models have found weaknesses in some of the cryptography in use today, and the NSA told organizations to move to post-quantum cryptography immediately. The NSA advisory flags EdDSA and elliptic-curve ECDSA below P-384 for replacement, and these are the algorithms (Ed25519 and ECDSA) that our threshold-signature wallet depends on. The post-quantum replacement, ML-DSA, has no standardized or production-proven threshold signing scheme: the first fully compatible designs appeared only in 2026, and NIST has not standardized any threshold scheme. On 30 November 2026, Anthropic also published quantum algorithms for the module-lattice problems under ML-KEM and ML-DSA; they are not practical at the standard parameters, but they show that the post-quantum replacements are still under active cryptanalysis. We therefore pause threshold-signing work on Seams Wallet and keep it as an open-source SDK that connects Square, KOMOJU and GMO. We move the agent, approval and commerce engine we already built into a clear paying market: vertical shop orchestration with Kiji Pantry.
 
 **Startup visa scope:** The filed business remains a **software company first** (Kiji Pantry SaaS). Our compact Tokyo bakery-café (Flagship #1) is also the company office. It serves first as the in-house test kitchen where Kiji Pantry is built and proven, and it opens as a licensed café in July 2027.
 
