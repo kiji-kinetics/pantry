@@ -640,10 +640,10 @@ export function CostsForecastTrajectoryChart(
                 rx={3}
                 fill={
                   isNeg
-                    ? "#e11d48"
+                    ? "var(--pantry-state-bad)"
                     : isPeak
-                      ? "#059669"
-                      : "#10b981"
+                      ? "var(--pantry-state-ok-line)"
+                      : "var(--pantry-state-ok)"
                 }
                 opacity={isPeak ? 0.96 : 0.84}
               >
@@ -677,7 +677,7 @@ export function CostsForecastTrajectoryChart(
 
         <polyline
           fill="none"
-          stroke="#2563eb"
+          stroke="var(--pantry-state-busy-line)"
           strokeWidth="2.5"
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -691,12 +691,12 @@ export function CostsForecastTrajectoryChart(
           if (!isTrough && !isEnding && !isPeak) return null;
           const fill =
             isTrough && summary.hasCashShortfall
-              ? "#dc2626"
+              ? "var(--pantry-state-bad-line)"
               : isTrough
-                ? "#f59e0b"
+                ? "var(--pantry-state-warn-line)"
                 : isEnding
-                  ? "#059669"
-                  : "#2563eb";
+                  ? "var(--pantry-state-ok-line)"
+                  : "var(--pantry-state-busy-line)";
           return (
             <circle
               key={`dot-${wk.weekCode}`}

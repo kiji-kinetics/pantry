@@ -2,16 +2,11 @@
    with a gray in oklch turns toward red. */
 :root {
   --pantry-chart-track: color-mix(in oklab, var(--ink) 9%, var(--paper));
-  /* The green of a meter that is full or ahead: a matcha green, lighter than
-     the green of text, so that a full ring does not weigh more than its
-     picture. */
-  --pantry-chart-ok: oklch(0.7 0.13 138);
-  /* The amber of a mark that waits for a person. */
-  --pantry-chart-warn: oklch(0.78 0.14 80);
-}
-
-[data-portal-theme="dark"] {
-  --pantry-chart-ok: oklch(0.78 0.13 138);
+  /* The green of a meter that is full or ahead, and the amber of a mark that
+     waits for a person: the pastel state colours of the theme
+     (packages/frontend-themes/pastels.css). */
+  --pantry-chart-ok: var(--pantry-state-ok);
+  --pantry-chart-warn: var(--pantry-state-warn);
 }
 
 /* ----- the card ----- */
@@ -58,16 +53,16 @@
 }
 
 .pantry-chart-card [data-tone="ok"] {
-  color: var(--ok-text);
+  color: var(--pantry-state-ok-text);
   font-weight: 500;
 }
 
 .pantry-chart-card [data-tone="accent"] {
-  color: var(--warn-text);
+  color: var(--pantry-state-warn-text);
 }
 
 .pantry-chart-card [data-tone="bad"] {
-  color: var(--danger-text);
+  color: var(--pantry-state-bad-text);
 }
 
 .pantry-chart-legend {
@@ -94,7 +89,7 @@
 .pantry-chart-legend [data-mark="line"] {
   height: 3px;
   border-radius: 2px;
-  background: var(--pantry-accent);
+  background: var(--pantry-chart-accent-line);
 }
 
 .pantry-chart-legend [data-mark="dots"] {
@@ -102,7 +97,7 @@
 }
 
 .pantry-chart-legend [data-mark="dash"] {
-  border-top: 2px dashed var(--pantry-accent);
+  border-top: 2px dashed var(--pantry-chart-accent-line);
   opacity: 0.7;
 }
 
@@ -171,15 +166,15 @@
 }
 
 .pantry-level-bar[data-tone="accent"] > span {
-  background: var(--pantry-accent);
+  background: var(--pantry-chart-accent);
 }
 
 .pantry-level-bar[data-tone="bad"] > span {
-  background: var(--danger-text);
+  background: var(--pantry-state-bad);
 }
 
 .pantry-level-bar[data-tone="bad"][data-empty="true"] {
-  background: color-mix(in oklab, var(--danger-text) 28%, var(--paper));
+  background: color-mix(in oklab, var(--pantry-state-bad) 40%, var(--paper));
 }
 
 .pantry-level-bar > i {
@@ -211,7 +206,7 @@
 }
 
 .pantry-share-bar [data-shade="0"] {
-  background: var(--pantry-accent);
+  background: var(--pantry-chart-accent);
 }
 
 .pantry-share-bar [data-shade="1"] {
@@ -372,7 +367,7 @@
 .pantry-day-bars-bar {
   width: 100%;
   border-radius: 5px 5px 2px 2px;
-  background: var(--pantry-accent);
+  background: var(--pantry-chart-accent);
 }
 
 .pantry-day-bars-bar[data-empty="true"] {
@@ -387,11 +382,11 @@
 
 /* ----- mix chart ----- */
 .pantry-mix-tile[data-shade="0"] {
-  fill: var(--pantry-accent);
+  fill: var(--pantry-chart-accent);
 }
 
 .pantry-mix-tile[data-shade="1"] {
-  fill: color-mix(in oklab, var(--pantry-accent) 45%, var(--paper));
+  fill: color-mix(in oklab, var(--pantry-chart-accent) 45%, var(--paper));
 }
 
 .pantry-mix-tile[data-shade="2"] {
@@ -415,7 +410,7 @@
 .pantry-mix-label[data-shade="0"],
 .pantry-mix-value[data-shade="0"] {
   fill: oklch(
-    from var(--pantry-accent) clamp(0.22, (0.6 - l) * 100, 0.97) 0.02 60
+    from var(--pantry-chart-accent) clamp(0.22, (0.6 - l) * 100, 0.97) 0.02 60
   );
 }
 

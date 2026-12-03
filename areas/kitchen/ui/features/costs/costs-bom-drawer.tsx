@@ -121,7 +121,7 @@ export function CostsBomDrawer(
               title={words.packaging}
             />
             <span
-              style={{ width: pct(wasteMinor), background: "#f59e0b" }}
+              style={{ width: pct(wasteMinor), background: "var(--pantry-state-warn)" }}
               title={words.spoilageSurplus}
             />
             <span
@@ -130,7 +130,7 @@ export function CostsBomDrawer(
             />
             {positiveNet > 0 && (
               <span
-                style={{ width: pct(positiveNet), background: "#10b981" }}
+                style={{ width: pct(positiveNet), background: "var(--pantry-state-ok)" }}
                 title={words.netContribution}
               />
             )}
@@ -153,7 +153,7 @@ export function CostsBomDrawer(
             </div>
             <div className="costs-bom-legend-item">
               <span>
-                <i style={{ background: "#f59e0b" }} />
+                <i style={{ background: "var(--pantry-state-warn)" }} />
                 {words.spoilage}
               </span>
               <strong>{formatMoneyMinor(wasteMinor, currency)}</strong>

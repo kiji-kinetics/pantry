@@ -315,7 +315,11 @@ export function CostsKpiStrip(
           >
             <path
               d={sparkPath}
-              stroke={isPositive ? "#10b981" : "#ef4444"}
+              stroke={
+                isPositive
+                  ? "var(--pantry-state-ok-line)"
+                  : "var(--pantry-state-bad-line)"
+              }
               strokeWidth="1.8"
               strokeLinecap="round"
               strokeLinejoin="round"

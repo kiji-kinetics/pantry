@@ -2492,7 +2492,11 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         render: (row, rowIndex) => {
           const pct = row.netMarginPct;
           const barColor =
-            pct >= 40 ? "#10b981" : pct >= 32 ? "#f59e0b" : "#ef4444";
+            pct >= 40
+              ? "var(--pantry-state-ok-line)"
+              : pct >= 32
+                ? "var(--pantry-state-warn-line)"
+                : "var(--pantry-state-bad-line)";
           const barWidth = `${Math.min(100, Math.max(10, pct * 1.65)).toFixed(0)}%`;
           return this.renderEditableMarginCell({
             row,

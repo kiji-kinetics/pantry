@@ -19,9 +19,11 @@ import "./charts.css";
  * the text, so a person and a screen reader get the facts without the chart.
  */
 
-const ACCENT = "var(--pantry-accent)";
+/** A filled area of a chart, and its stronger step for a line or a point. */
+const ACCENT = "var(--pantry-chart-accent)";
+const ACCENT_LINE = "var(--pantry-chart-accent-line)";
 const OK = "var(--pantry-chart-ok)";
-const BAD = "var(--danger-text)";
+const BAD = "var(--pantry-state-bad-line)";
 
 /** One frame for a chart: its title, its facts in one line, and the chart. */
 export function ChartCard(
@@ -281,7 +283,7 @@ export function PaceChart(
               x={(point) => x(point.at)}
               y={(point) => y(point.value)}
               curve={curveMonotoneX}
-              stroke={ACCENT}
+              stroke={ACCENT_LINE}
               strokeWidth={1.5}
               strokeDasharray="4 5"
               strokeLinecap="round"
@@ -292,7 +294,7 @@ export function PaceChart(
               x={(point) => x(point.at)}
               y={(point) => y(point.value)}
               curve={curveMonotoneX}
-              stroke={ACCENT}
+              stroke={ACCENT_LINE}
               strokeWidth={2.5}
               strokeLinecap="round"
             />
@@ -302,7 +304,7 @@ export function PaceChart(
                 cy={y(end.value)}
                 r={3}
                 fill="var(--paper)"
-                stroke={ACCENT}
+                stroke={ACCENT_LINE}
                 strokeWidth={1.5}
               />
             )}
@@ -312,7 +314,7 @@ export function PaceChart(
                   cx={x(last.at)}
                   cy={y(last.value)}
                   r={4.5}
-                  fill={ACCENT}
+                  fill={ACCENT_LINE}
                   stroke="var(--paper)"
                   strokeWidth={2}
                 />
@@ -664,7 +666,7 @@ export function TrendChart(
               x={(point) => x(point.at)}
               y={(point) => y(point.value)}
               curve={curveMonotoneX}
-              stroke={ACCENT}
+              stroke={ACCENT_LINE}
               strokeWidth={2}
               strokeLinecap="round"
             />
@@ -696,7 +698,7 @@ export function TrendChart(
               cx={x(last.at)}
               cy={y(last.value)}
               r={4}
-              fill={ACCENT}
+              fill={ACCENT_LINE}
               stroke="var(--paper)"
               strokeWidth={2}
             />
@@ -807,7 +809,7 @@ export function HeatGrid(
                     height={y.bandwidth()}
                     rx={4}
                     style={{
-                      fill: `color-mix(in oklab, var(--pantry-accent) ${Math.round(
+                      fill: `color-mix(in oklab, var(--pantry-chart-accent) ${Math.round(
                         Math.max(
                           0,
                           Math.min(1, shares[rowIndex]?.[columnIndex] ?? 0),
