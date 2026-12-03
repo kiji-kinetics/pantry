@@ -2,8 +2,9 @@
 
 Status: phase 1 is live since 2 December 2026 (dev `edeaa911a`, Worker `pantry`
 version `7fd2b6e7`). Sweep 2 (3 December 2026) translated the page bodies of
-phases 2 to 8 and the demo's example data; it is not released yet. Open: the
-agent's language (D8), the server's text and the `lint:portal-text` ratchet.
+phases 2 to 8 and the demo's example data; it is live since 3 December 2026
+(dev `1be4d29cb`, Worker `pantry` version `000adaf2`). Open: the agent's
+language (D8), the server's text and the `lint:portal-text` ratchet.
 
 No native speaker reviewed the Japanese text. The owner is not a native speaker,
 and nobody reviews it before a release. Each phase writes natural shop Japanese
