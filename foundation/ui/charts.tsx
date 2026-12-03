@@ -414,12 +414,19 @@ export function LevelBar(
   );
 }
 
-/** One part of a whole. `accent` marks the part that the bar is about. */
+/** The state of a thing, as the color of its mark. */
+type StateTone = "ok" | "busy" | "warn" | "bad" | "muted";
+
+/**
+ * One part of a whole. `accent` marks the part that the bar is about. A part
+ * with a `tone` has the color of that state, in place of a shade.
+ */
 export type SharePart = Readonly<{
   label: string;
   value: number;
   text: string;
   accent?: boolean;
+  tone?: StateTone;
 }>;
 
 /**
@@ -438,7 +445,8 @@ export function ShareBar(
         {parts.map((part, index) => (
           <span
             key={part.label}
-            data-shade={shade(index)}
+            data-shade={part.tone === undefined ? shade(index) : undefined}
+            data-tone={part.tone}
             style={{ flexGrow: part.value }}
           />
         ))}
@@ -446,12 +454,256 @@ export function ShareBar(
       <p aria-hidden="true">
         {parts.map((part, index) => (
           <span key={part.label}>
-            <i data-shade={shade(index)} />
+            <i
+              data-shade={part.tone === undefined ? shade(index) : undefined}
+              data-tone={part.tone}
+            />
             {part.label} <strong>{part.text}</strong>
           </span>
         ))}
       </p>
     </div>
+  );
+}
+
+/** One span of a `StateStrip`. */
+type StateSpan = Readonly<{ from: number; to: number; tone: StateTone }>;
+
+/**
+ * The states of one thing through a period, as one strip: what a device did
+ * in the last 24 hours. The page says the facts in `label`.
+ */
+export function StateStrip(
+  props: Readonly<{
+    /** In the order of time. */
+    spans: readonly StateSpan[];
+    label: string;
+  }>,
+): React.ReactNode {
+  return (
+    <span className="pantry-state-strip" role="img" aria-label={props.label}>
+      {props.spans.map((span) => (
+        <span
+          key={span.from}
+          data-tone={span.tone}
+          style={{ flexGrow: Math.max(0, span.to - span.from) }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** A value at one time. */
+type TrendPoint = Readonly<{ at: number; value: number }>;
+
+/** The lowest and the highest value, with room, so a flat line stays level. */
+function trendDomain(points: readonly TrendPoint[]): [number, number] {
+  const values = points.map((point) => point.value);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const room = Math.max((high - low) * 0.15, Math.abs(high) * 0.02, 1);
+  return [low - room, high + room];
+}
+
+/**
+ * A small line with no axis, for a row of a list: the last hour of a
+ * measure. It is decoration; the row says the latest value beside it.
+ */
+export function Sparkline(
+  props: Readonly<{
+    width: number;
+    height: number;
+    /** In the order of time. */
+    points: readonly TrendPoint[];
+    tone: StateTone;
+  }>,
+): React.ReactNode {
+  const { width, height, points } = props;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first === undefined || last === undefined || points.length < 2)
+    return null;
+  const x = scaleLinear({
+    domain: [first.at, last.at],
+    range: [2, width - 5],
+  });
+  const y = scaleLinear({
+    domain: trendDomain(points),
+    range: [height - 3, 3],
+  });
+  return (
+    <svg
+      className="pantry-sparkline"
+      data-tone={props.tone}
+      width={width}
+      height={height}
+      aria-hidden="true"
+    >
+      <LinePath<TrendPoint>
+        data={[...points]}
+        x={(point) => x(point.at)}
+        y={(point) => y(point.value)}
+        curve={curveMonotoneX}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+      />
+      <circle cx={x(last.at)} cy={y(last.value)} r={2.5} />
+    </svg>
+  );
+}
+
+/** A time with a name on a `TrendChart`: when a fault began. */
+type TrendMark = Readonly<{ at: number; label: string }>;
+
+/**
+ * One measure through a period, with its events: the temperature of an oven
+ * and the time of its fault. A mark is a dashed line at its time, and the
+ * newest mark has its name.
+ */
+export function TrendChart(
+  props: Readonly<{
+    height: number;
+    /** In the order of time. */
+    points: readonly TrendPoint[];
+    marks: readonly TrendMark[];
+    /** The words of a value on the value axis: "220 °C". */
+    formatValue: (value: number) => string;
+    /** The words of a time on the time axis: "14:00". */
+    formatTime: (at: number) => string;
+    /** What the chart shows, for a screen reader. */
+    label: string;
+  }>,
+): React.ReactNode {
+  const id = React.useId();
+  const { points, height } = props;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first === undefined || last === undefined || points.length < 2)
+    return null;
+  const marks = props.marks.filter(
+    (mark) => mark.at >= first.at && mark.at <= last.at,
+  );
+  const named = marks[marks.length - 1];
+  return (
+    <Sized height={height}>
+      {(width) => {
+        const gutter = 52;
+        const base = height - 22;
+        const x = scaleLinear({
+          domain: [first.at, last.at],
+          range: [0, width - gutter],
+        });
+        const y = scaleLinear({
+          domain: trendDomain(points),
+          range: [base, 18],
+        });
+        const rows = y.ticks(3);
+        const times = [first.at, (first.at + last.at) / 2, last.at];
+        return (
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-label={props.label}
+          >
+            <LinearGradient
+              id={`${id}-fill`}
+              from={ACCENT}
+              to={ACCENT}
+              fromOpacity={0.14}
+              toOpacity={0}
+            />
+            <GridRows
+              scale={y}
+              width={width - gutter}
+              tickValues={rows}
+              stroke="var(--border)"
+              strokeDasharray="2 4"
+            />
+            {rows.map((value) => (
+              <text
+                key={value}
+                className="pantry-chart-tick"
+                x={width}
+                y={y(value) + 4}
+                textAnchor="end"
+              >
+                {props.formatValue(value)}
+              </text>
+            ))}
+            <line
+              x1={0}
+              x2={width - gutter}
+              y1={base}
+              y2={base}
+              stroke="var(--border)"
+            />
+            {times.map((at, index) => (
+              <text
+                key={at}
+                className="pantry-chart-tick"
+                x={x(at)}
+                y={height - 4}
+                textAnchor={
+                  index === 0 ? "start" : index === 1 ? "middle" : "end"
+                }
+              >
+                {props.formatTime(at)}
+              </text>
+            ))}
+            <AreaClosed<TrendPoint>
+              data={[...points]}
+              x={(point) => x(point.at)}
+              y={(point) => y(point.value)}
+              yScale={y}
+              curve={curveMonotoneX}
+              fill={`url(#${id}-fill)`}
+            />
+            <LinePath<TrendPoint>
+              data={[...points]}
+              x={(point) => x(point.at)}
+              y={(point) => y(point.value)}
+              curve={curveMonotoneX}
+              stroke={ACCENT}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+            {marks.map((mark) => (
+              <line
+                key={mark.at}
+                x1={x(mark.at)}
+                x2={x(mark.at)}
+                y1={16}
+                y2={base}
+                stroke={BAD}
+                strokeDasharray="3 3"
+              />
+            ))}
+            {named === undefined ? null : (
+              <text
+                className="pantry-chart-mark"
+                data-tone="bad"
+                x={x(named.at)}
+                y={11}
+                textAnchor={
+                  x(named.at) > (width - gutter) / 2 ? "end" : "start"
+                }
+              >
+                {named.label}
+              </text>
+            )}
+            <circle
+              cx={x(last.at)}
+              cy={y(last.value)}
+              r={4}
+              fill={ACCENT}
+              stroke="var(--paper)"
+              strokeWidth={2}
+            />
+          </svg>
+        );
+      }}
+    </Sized>
   );
 }
 

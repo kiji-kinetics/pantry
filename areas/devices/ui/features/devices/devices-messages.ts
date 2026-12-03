@@ -195,12 +195,8 @@ export const DEVICES_MESSAGES = defineMessages({
       emptyDescription:
         "Add a gateway for kitchen devices. A menu screen or a payment terminal shows here after you pair it.",
       openPage: (page: string) => `Open ${page}`,
-      /** The count of devices, then the ready and busy kitchen devices. The
-       * attention count is on its filter. */
-      summary: (total: number, ready: number, busy: number) =>
-        ready + busy > 0
-          ? `${devicesEnglish(total)} · ${ready} ready · ${busy} busy`
-          : devicesEnglish(total),
+      /** The count of devices. The bar below it has the count of each state. */
+      count: (total: number) => devicesEnglish(total),
       filterByAttention: "Filter by attention",
       all: "All",
       needsAttention: "Needs attention",
@@ -332,8 +328,28 @@ export const DEVICES_MESSAGES = defineMessages({
     },
     activity: {
       readFailed: "Activity could not be read.",
-      latestReadings: "Latest readings",
       nothing: "Nothing is recorded yet.",
+    },
+    /** The parts of the bar above the list. */
+    fleet: {
+      ready: "Ready",
+      busy: "Busy",
+      needsAttention: "Needs attention",
+      other: "Other",
+    },
+    /** The last 24 hours of a device, and the charts of what it measured. */
+    history: {
+      title: "Last 24 hours",
+      states: { fault: "Fault", paused: "Paused", offline: "Offline" },
+      stateFor: (state: string, time: string) => `${state} for ${time}`,
+      minutes: (count: number) => `${count} min`,
+      hours: (count: number) => `${count} h`,
+      nothing: "No fault, pause or lost connection",
+      stripLabel: (line: string) => `Last 24 hours: ${line}`,
+      readingAt: (value: string, time: string) => `${value} at ${time}`,
+      faultAt: (time: string) => `Fault, ${time}`,
+      chartLabel: (name: string, from: string, to: string) =>
+        `${name} from ${from} to ${to}`,
     },
     manage: {
       manageIn: (page: string) => `Manage in ${page}`,
@@ -547,10 +563,7 @@ export const DEVICES_MESSAGES = defineMessages({
       emptyDescription:
         "キッチンのデバイスには、ゲートウェイを追加してください。メニュー画面と決済端末は、ペアリングするとここに表示されます。",
       openPage: (page) => `${page}を開く`,
-      summary: (total, ready, busy) =>
-        ready + busy > 0
-          ? `デバイス${total}台 · 準備完了${ready}台 · 稼働中${busy}台`
-          : `デバイス${total}台`,
+      count: (total) => `デバイス${total}台`,
       filterByAttention: "要確認で絞り込み",
       all: "すべて",
       needsAttention: "要確認",
@@ -684,8 +697,25 @@ export const DEVICES_MESSAGES = defineMessages({
     },
     activity: {
       readFailed: "アクティビティを読み込めませんでした。",
-      latestReadings: "最新の計測値",
       nothing: "まだ記録はありません。",
+    },
+    fleet: {
+      ready: "準備完了",
+      busy: "稼働中",
+      needsAttention: "要確認",
+      other: "その他",
+    },
+    history: {
+      title: "過去24時間",
+      states: { fault: "故障", paused: "一時停止", offline: "オフライン" },
+      stateFor: (state, time) => `${state} ${time}`,
+      minutes: (count) => `${count}分`,
+      hours: (count) => `${count}時間`,
+      nothing: "故障、一時停止、通信の切断はありません",
+      stripLabel: (line) => `過去24時間: ${line}`,
+      readingAt: (value, time) => `${time}時点 ${value}`,
+      faultAt: (time) => `故障 ${time}`,
+      chartLabel: (name, from, to) => `${name} ${from}〜${to}`,
     },
     manage: {
       manageIn: (page) => `${page}で管理`,

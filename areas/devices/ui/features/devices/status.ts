@@ -1,5 +1,7 @@
 import {
   DEVICE_STATIONS,
+  type DeviceHistoryEntry,
+  type DeviceHistoryState,
   type DeviceKind,
   type DeviceStationId,
   type DeviceView,
@@ -17,7 +19,7 @@ import { DEVICES_MESSAGES, type DevicesWords } from "./devices-messages";
  * language.
  */
 
-type Tone = "ok" | "busy" | "warn" | "bad" | "muted";
+export type Tone = "ok" | "busy" | "warn" | "bad" | "muted";
 type DeviceStatus = Readonly<{
   label: string;
   /** A second fact, or null when the label says it all. */
@@ -305,6 +307,52 @@ export function clockTime(at: number): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/** A measured value with its unit: "220 °C", "64%". */
+export function readingText(value: number, unit: string): string {
+  const rounded = Math.round(value * 10) / 10;
+  return unit === "%" ? `${rounded}%` : `${rounded} ${unit}`;
+}
+
+const HISTORY_TONE: Readonly<Record<DeviceHistoryState, Tone>> = {
+  ok: "ok",
+  fault: "bad",
+  paused: "warn",
+  offline: "muted",
+};
+
+/** The spans of a device's last 24 hours, as the parts of a `StateStrip`. */
+export function historyStrip(
+  spans: DeviceHistoryEntry["spans"],
+): readonly Readonly<{ from: number; to: number; tone: Tone }>[] {
+  return spans.map((span) => ({
+    from: span.from,
+    to: span.to,
+    tone: HISTORY_TONE[span.state],
+  }));
+}
+
+/** The time that was not OK, in words: "Fault for 38 min · Paused for 2 h". */
+export function historyLine(spans: DeviceHistoryEntry["spans"]): string {
+  const { history } = words();
+  const parts = (["fault", "paused", "offline"] as const).flatMap((state) => {
+    const total = spans
+      .filter((span) => span.state === state)
+      .reduce((sum, span) => sum + (span.to - span.from), 0);
+    return total < 60_000
+      ? []
+      : [history.stateFor(history.states[state], duration(total))];
+  });
+  return parts.length === 0 ? history.nothing : parts.join(" · ");
+}
+
+function duration(milliseconds: number): string {
+  const { history } = words();
+  const minutes = Math.round(milliseconds / 60_000);
+  return minutes < 60
+    ? history.minutes(minutes)
+    : history.hours(Math.round(minutes / 6) / 10);
 }
 
 export function kindLabel(kind: DeviceKind): string {

@@ -2,12 +2,13 @@ import React from "react";
 import {
   DEVICE_STATIONS,
   type DeviceAlertSetting,
+  type DeviceHistoryEntry,
   type DeviceKind,
   type DeviceView,
 } from "@kiji-kinetics/control-api";
 
 import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
-import { useLanguage } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import {
   Notice,
   PageSkeleton,
@@ -22,6 +23,12 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { roleName } from "@kiji-kinetics/ui/role-names";
+import {
+  ShareBar,
+  Sparkline,
+  StateStrip,
+  type SharePart,
+} from "@kiji-kinetics/ui/charts";
 import { Select } from "@kiji-kinetics/ui/select";
 import { AddGatewayDialog } from "./add-gateway";
 import {
@@ -30,14 +37,23 @@ import {
   type RoleAction,
 } from "./devices-messages";
 import { DeviceDrawer, StatusLine } from "./drawer";
-import { readAlertSetting, readDevices, writeAlertSetting } from "./requests";
+import {
+  readAlertSetting,
+  readDeviceHistory,
+  readDevices,
+  writeAlertSetting,
+} from "./requests";
 import {
   clockTime,
   currentWork,
+  deviceStatus,
   hardwareLabel,
+  historyLine,
+  historyStrip,
   kindLabel,
   lastHeard,
   stationLabel,
+  readingText,
 } from "./status";
 import "./devices.css";
 
@@ -64,6 +80,8 @@ type RoleRequest = Readonly<{
 }>;
 
 const REFRESH_MS = 15_000;
+/** A gateway sends one sample a minute, so the charts read one time a minute. */
+const HISTORY_REFRESH_MS = 60_000;
 const WAITING_REFRESH_MS = 3_000;
 /** The kinds that the page groups by kind, after the stations. */
 const OTHER_KINDS = [
@@ -123,6 +141,28 @@ export function DevicesRoute(
   const refresh = React.useCallback(() => {
     void reload();
   }, [reload]);
+  // The history is for an operator. A viewer gets the list with no chart.
+  const mayReadHistory = role !== "viewer";
+  const readHistory = React.useCallback(
+    (signal: AbortSignal) =>
+      mayReadHistory
+        ? readDeviceHistory(organisationId, signal)
+        : Promise.resolve(null),
+    [organisationId, mayReadHistory],
+  );
+  const { read: historyRead } = useLatestRead(readHistory, {
+    everyMs: HISTORY_REFRESH_MS,
+    pauseWhenHidden: true,
+  });
+  const history = React.useMemo(
+    () =>
+      new Map<string, DeviceHistoryEntry>(
+        historyRead.kind === "ready" && historyRead.value !== null
+          ? historyRead.value.devices.map((entry) => [entry.deviceId, entry])
+          : [],
+      ),
+    [historyRead],
+  );
 
   if (loaded.kind === "loading")
     return <PageSkeleton label={words.page.loading} />;
@@ -136,14 +176,6 @@ export function DevicesRoute(
 
   const { devices, unavailableKinds } = loaded.value;
   const attention = devices.filter((device) => device.needsAttention).length;
-  const ready = devices.filter(
-    (device) =>
-      device.kind === "kitchen_device" && device.readiness.kind === "ready",
-  ).length;
-  const busy = devices.filter(
-    (device) =>
-      device.kind === "kitchen_device" && device.readiness.kind === "busy",
-  ).length;
   const needle = query.trim().toLowerCase();
   const shown = devices.filter(
     (device) =>
@@ -171,6 +203,9 @@ export function DevicesRoute(
     <>
       <DeviceDrawer
         device={selected}
+        history={
+          selected === null ? null : (history.get(selected.deviceId) ?? null)
+        }
         organisationId={organisationId}
         role={role}
         snapshotsEnabled={loaded.value.snapshotsEnabled}
@@ -254,9 +289,7 @@ export function DevicesRoute(
   return (
     <div className="devices">
       <div className="devices-head">
-        <p className="devices-summary">
-          {words.page.summary(devices.length, ready, busy)}
-        </p>
+        <p className="devices-summary">{words.page.count(devices.length)}</p>
         <div className="devices-head-actions">
           {role === "owner" || role === "admin" ? (
             <Button onClick={() => setSettings(true)}>
@@ -266,6 +299,10 @@ export function DevicesRoute(
           {addButton}
         </div>
       </div>
+      <ShareBar
+        parts={fleetParts(devices, words)}
+        label={`The states of the ${devices.length} devices`}
+      />
       {notices}
       <div className="devices-tools">
         <div
@@ -393,7 +430,10 @@ export function DevicesRoute(
                     </span>
                     <StatusLine device={device} />
                     <span className="devices-work">{currentWork(device)}</span>
-                    <span className="devices-heard">{lastHeard(device)}</span>
+                    <RowHistory
+                      device={device}
+                      entry={history.get(device.deviceId) ?? null}
+                    />
                   </button>
                 </li>
               ))}
@@ -459,6 +499,77 @@ function searchText(device: DeviceView): string {
       ? `${hardwareLabel(device)} ${device.model} ${device.gatewayName}`
       : "";
   return `${device.name} ${kindLabel(device.kind)} ${detail}`.toLowerCase();
+}
+
+/** The devices by state, as the parts of the bar above the list. */
+function fleetParts(
+  devices: readonly DeviceView[],
+  words: DevicesWords,
+): readonly SharePart[] {
+  // The attention part has the count of the Needs attention filter.
+  const group = (device: DeviceView): "ok" | "busy" | "bad" | "muted" => {
+    if (device.needsAttention) return "bad";
+    const { tone } = deviceStatus(device);
+    return tone === "ok" || tone === "busy" ? tone : "muted";
+  };
+  const count = (tone: ReturnType<typeof group>): number =>
+    devices.filter((device) => group(device) === tone).length;
+  const part = (
+    label: string,
+    partTone: NonNullable<SharePart["tone"]>,
+    value: number,
+  ): SharePart => ({ label, value, text: String(value), tone: partTone });
+  return [
+    part(words.fleet.ready, "ok", count("ok")),
+    part(words.fleet.busy, "busy", count("busy")),
+    part(words.fleet.needsAttention, "bad", count("bad")),
+    part(words.fleet.other, "muted", count("muted")),
+  ];
+}
+
+/**
+ * The charts of a row: the last hour of one measure with its latest value,
+ * and the states of the last 24 hours. A device with no history shows when
+ * Pantry last heard it.
+ */
+function RowHistory(
+  props: Readonly<{ device: DeviceView; entry: DeviceHistoryEntry | null }>,
+): React.ReactNode {
+  const { device, entry } = props;
+  const words = useMessages(DEVICES_MESSAGES);
+  if (entry === null)
+    return (
+      <>
+        <span />
+        <span className="devices-heard">{lastHeard(device)}</span>
+      </>
+    );
+  const { reading } = entry;
+  const latest = reading?.points[reading.points.length - 1];
+  const status = deviceStatus(device).tone;
+  return (
+    <>
+      <span className="devices-reading">
+        {reading === null || latest === undefined ? null : (
+          <>
+            <Sparkline
+              width={72}
+              height={24}
+              points={reading.points}
+              tone={status === "bad" || status === "busy" ? status : "muted"}
+            />
+            <span title={reading.name}>
+              {readingText(latest.value, reading.unit)}
+            </span>
+          </>
+        )}
+      </span>
+      <StateStrip
+        spans={historyStrip(entry.spans)}
+        label={words.history.stripLabel(historyLine(entry.spans))}
+      />
+    </>
+  );
 }
 
 function parseKind(value: string): DeviceKind | "all" {

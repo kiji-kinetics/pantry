@@ -6,6 +6,8 @@
      the green of text, so that a full ring does not weigh more than its
      picture. */
   --pantry-chart-ok: oklch(0.7 0.13 138);
+  /* The amber of a mark that waits for a person. */
+  --pantry-chart-warn: oklch(0.78 0.14 80);
 }
 
 [data-portal-theme="dark"] {
@@ -249,6 +251,81 @@
 .pantry-share-bar > p strong {
   color: var(--ink);
   font-weight: 500;
+}
+
+/* ----- the color of a state ----- */
+.pantry-share-bar [data-tone],
+.pantry-state-strip [data-tone] {
+  background: var(--pantry-state-color);
+}
+
+.pantry-share-bar [data-tone="ok"],
+.pantry-state-strip [data-tone="ok"],
+.pantry-sparkline[data-tone="ok"] {
+  --pantry-state-color: var(--pantry-chart-ok);
+}
+
+.pantry-share-bar [data-tone="busy"],
+.pantry-state-strip [data-tone="busy"],
+.pantry-sparkline[data-tone="busy"] {
+  --pantry-state-color: var(--pantry-info-text);
+}
+
+.pantry-share-bar [data-tone="warn"],
+.pantry-state-strip [data-tone="warn"],
+.pantry-sparkline[data-tone="warn"] {
+  --pantry-state-color: var(--pantry-chart-warn);
+}
+
+.pantry-share-bar [data-tone="bad"],
+.pantry-state-strip [data-tone="bad"],
+.pantry-sparkline[data-tone="bad"] {
+  --pantry-state-color: var(--danger-text);
+}
+
+.pantry-share-bar [data-tone="muted"],
+.pantry-state-strip [data-tone="muted"],
+.pantry-sparkline[data-tone="muted"] {
+  --pantry-state-color: color-mix(in oklab, var(--ink) 22%, var(--paper));
+}
+
+/* ----- state strip ----- */
+.pantry-state-strip {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  min-width: 0;
+}
+
+.pantry-state-strip > span {
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 2px;
+}
+
+/* ----- sparkline ----- */
+.pantry-sparkline {
+  display: block;
+  flex: none;
+}
+
+/* A line needs more ink than a segment of a bar. */
+.pantry-sparkline[data-tone="muted"] {
+  --pantry-state-color: var(--ink-3);
+}
+
+.pantry-sparkline path {
+  fill: none;
+  stroke: var(--pantry-state-color);
+}
+
+.pantry-sparkline circle {
+  fill: var(--pantry-state-color);
+}
+
+.pantry-chart-mark[data-tone="bad"] {
+  fill: var(--danger-text);
+  font-size: 11px;
 }
 
 /* ----- day bars ----- */

@@ -5,6 +5,7 @@ import {
   VOICE_ENGINES,
   type DeviceActivity,
   type DeviceStationId,
+  type DeviceHistoryEntry,
   type DeviceView,
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
@@ -22,6 +23,7 @@ import {
 import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import { StateStrip, TrendChart } from "@kiji-kinetics/ui/charts";
 import { Select } from "@kiji-kinetics/ui/select";
 import {
   DEVICES_MESSAGES,
@@ -38,17 +40,21 @@ import {
   type SnapshotRead,
 } from "./requests";
 import {
+  clockTime,
   credentialLabel,
   currentWork,
   dateTime,
   deviceStatus,
   enrollmentLabel,
   hardwareLabel,
+  historyLine,
+  historyStrip,
   kindLabel,
   kitchenAnswer,
   lastHeard,
   modelLabel,
   stationItems,
+  readingText,
   stationLabel,
 } from "./status";
 import type { DevicePagePaths, MemberRole } from "./route";
@@ -75,6 +81,8 @@ type Command = Readonly<{
 
 type DrawerProps = Readonly<{
   device: DeviceView | null;
+  /** The device's last 24 hours; null when the person cannot read it. */
+  history: DeviceHistoryEntry | null;
   organisationId: string;
   role: MemberRole;
   snapshotsEnabled: boolean;
@@ -151,6 +159,10 @@ function DrawerBody(
     changed: props.changed,
   };
   const managed = device.kind === "gateway" || device.kind === "kitchen_device";
+  const activity = useActivity(
+    organisationId,
+    managed && allowed("operator") ? device : null,
+  );
   const enrolled = managed && device.enrollment !== "revoked";
   const pending =
     device.kind === "kitchen_device" && device.enrollment === "pending";
@@ -172,6 +184,19 @@ function DrawerBody(
         <p className="error-text" role="alert">
           {words.drawer.changeFailed}
         </p>
+      ) : null}
+      {props.history === null ? null : (
+        <section className="devices-section">
+          <h3>{words.history.title}</h3>
+          <StateStrip
+            spans={historyStrip(props.history.spans)}
+            label={words.history.stripLabel(historyLine(props.history.spans))}
+          />
+          <p>{historyLine(props.history.spans)}</p>
+        </section>
+      )}
+      {activity.kind === "ready" ? (
+        <Readings activity={activity.value} />
       ) : null}
       <dl className="devices-facts">
         {deviceFacts(device, words).map((fact) => (
@@ -204,11 +229,7 @@ function DrawerBody(
           language={language}
         />
       ) : allowed("operator") ? (
-        <ActivityList
-          organisationId={organisationId}
-          subjectId={device.deviceId}
-          refreshKey={JSON.stringify(device)}
-        />
+        <ActivityList activity={activity} />
       ) : (
         <section className="devices-section">
           <h3>{words.drawer.activity}</h3>
@@ -744,78 +765,119 @@ function CameraSnapshots(
 
 type Sample = DeviceActivity["samples"][number];
 
-/** The newest sample of each name. The samples come newest first. */
-function latestSamples(samples: readonly Sample[]): readonly Sample[] {
-  const seen = new Set<string>();
-  return samples.filter((sample) => {
-    if (seen.has(sample.name)) return false;
-    seen.add(sample.name);
-    return true;
+type Measure = Readonly<{
+  name: string;
+  unit: string;
+  latest: Sample;
+  /** In the order of time. */
+  points: readonly Sample[];
+}>;
+
+/** The samples of each name, as one line. The samples come newest first. */
+function measuresOf(samples: readonly Sample[]): readonly Measure[] {
+  const byName = new Map<string, Sample[]>();
+  for (const sample of samples)
+    byName.set(sample.name, [sample, ...(byName.get(sample.name) ?? [])]);
+  return [...byName].flatMap(([name, points]) => {
+    const latest = points[points.length - 1];
+    return latest === undefined
+      ? []
+      : [{ name, unit: latest.unit, latest, points }];
   });
 }
 
-function ActivityList(
-  props: Readonly<{
-    organisationId: string;
-    subjectId: string;
-    refreshKey: string;
-  }>,
-): React.ReactNode {
-  const { organisationId, subjectId, refreshKey } = props;
-  const words = useMessages(DEVICES_MESSAGES);
+type ActivityRead =
+  | Readonly<{ kind: "loading" }>
+  | Readonly<{ kind: "failed" }>
+  | Readonly<{ kind: "ready"; value: DeviceActivity }>;
+
+/** The activity of a device that the person may read; `null` reads nothing. */
+function useActivity(
+  organisationId: string,
+  device: DeviceView | null,
+): ActivityRead {
+  const subjectId = device?.deviceId ?? null;
   const readActivity = React.useCallback(
     (signal: AbortSignal) =>
-      readDeviceActivity(organisationId, subjectId, signal),
+      subjectId === null
+        ? Promise.resolve(null)
+        : readDeviceActivity(organisationId, subjectId, signal),
     [organisationId, subjectId],
   );
   // The activity can change when the device does, so it reads again then.
-  const { read } = useLatestRead(readActivity, { reloadOn: refreshKey });
+  const { read } = useLatestRead(readActivity, {
+    reloadOn: JSON.stringify(device),
+  });
   if (read.kind === "failed" || (read.kind === "ready" && read.stale))
-    return (
-      <section className="devices-section">
-        <h3>{words.drawer.activity}</h3>
-        <p>{words.activity.readFailed}</p>
-      </section>
-    );
-  if (read.kind === "loading") return null;
-  const activity = read.value;
-  const samples = latestSamples(activity.samples);
-  return (
-    <>
-      {samples.length === 0 ? null : (
-        <section className="devices-section">
-          <h3>{words.activity.latestReadings}</h3>
-          <ul>
-            {samples.map((sample) => (
-              <li key={sample.name}>
-                <span className="devices-time">{dateTime(sample.at)}</span>
-                <span>
-                  {sampleName(sample.name)}: {sample.value}
-                  {sample.unit === "%" ? "%" : ` ${sample.unit}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section className="devices-section">
-        <h3>{words.drawer.activity}</h3>
-        {activity.events.length === 0 ? (
-          <p>{words.activity.nothing}</p>
-        ) : (
-          <ul>
-            {activity.events.map((event) => (
-              <li key={event.eventId}>
-                <span className="devices-time">
-                  {dateTime(event.createdAt)}
-                </span>
-                <span>{event.text}</span>
-              </li>
-            ))}
-          </ul>
+    return { kind: "failed" };
+  return read.kind === "ready" && read.value !== null
+    ? { kind: "ready", value: read.value }
+    : { kind: "loading" };
+}
+
+/** Each measure of the device as a chart, with the device's faults on it. */
+function Readings(
+  props: Readonly<{ activity: DeviceActivity }>,
+): React.ReactNode {
+  const { activity } = props;
+  const { history } = useMessages(DEVICES_MESSAGES);
+  // The events come newest first, and a chart names its newest mark.
+  const faults = activity.events
+    .filter((event) => event.kind === "health_fault")
+    .map((event) => ({
+      at: event.createdAt,
+      label: history.faultAt(clockTime(event.createdAt)),
+    }))
+    .reverse();
+  return measuresOf(activity.samples).map((measure) => (
+    <section key={measure.name} className="devices-section">
+      <h3>{sampleName(measure.name)}</h3>
+      <p>
+        {history.readingAt(
+          readingText(measure.latest.value, measure.unit),
+          clockTime(measure.latest.at),
         )}
-      </section>
-    </>
+      </p>
+      <TrendChart
+        height={150}
+        points={measure.points}
+        marks={faults}
+        formatValue={(value) => readingText(value, measure.unit)}
+        formatTime={clockTime}
+        label={history.chartLabel(
+          sampleName(measure.name),
+          clockTime(measure.points[0]?.at ?? measure.latest.at),
+          clockTime(measure.latest.at),
+        )}
+      />
+    </section>
+  ));
+}
+
+function ActivityList(
+  props: Readonly<{ activity: ActivityRead }>,
+): React.ReactNode {
+  const { activity } = props;
+  const words = useMessages(DEVICES_MESSAGES);
+  if (activity.kind === "loading") return null;
+  return (
+    <section className="devices-section">
+      <h3>{words.drawer.activity}</h3>
+      {activity.kind === "failed" ? (
+        <p>{words.activity.readFailed}</p>
+      ) : activity.value.events.length === 0 ? (
+        <p>{words.activity.nothing}</p>
+      ) : (
+        <ul>
+          {activity.value.events.map((event) => (
+            <li key={event.eventId}>
+              <span className="devices-time">{dateTime(event.createdAt)}</span>
+              <span>{event.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

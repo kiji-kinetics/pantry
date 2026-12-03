@@ -1,4 +1,8 @@
-import type { DeviceList, KitchenDeviceView } from "@kiji-kinetics/control-api";
+import type {
+  DeviceHistory,
+  DeviceList,
+  KitchenDeviceView,
+} from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
 import { isRead, ok, type DemoArea } from "./answers";
@@ -27,6 +31,10 @@ const TEXT = demoText(
       runMixer: "Run the mixer",
       camera: "Bench camera",
       temperature: "Deck temperature",
+      chamber: "Chamber temperature",
+      humidity: "Humidity",
+      dough: "Dough temperature",
+      pauseRequested: "Pause requested by a person. New work stopped.",
       taskDone: "Finished a task of the morning bake.",
       confirmed: "Confirmed by a person.",
     },
@@ -46,6 +54,11 @@ const TEXT = demoText(
       runMixer: "ミキサーを動かす",
       camera: "作業台のカメラ",
       temperature: "庫内温度",
+      chamber: "ホイロ内の温度",
+      humidity: "湿度",
+      dough: "生地の温度",
+      pauseRequested:
+        "担当者が一時停止を依頼しました。新しい作業は止まっています。",
       taskDone: "朝の焼成のタスクを終えました。",
       confirmed: "担当者が確認しました。",
     },
@@ -183,36 +196,118 @@ function devices(shop: DemoShop): DeviceList {
   };
 }
 
-/** The history of one device, and the last hour of what it measured. */
+/** When the faulty oven lost its door sensor, and when a person paused the proofer. */
+const FAULT_AGO = 38 * MINUTE;
+const PAUSE_AGO = 25 * MINUTE;
+/** The gateway lost its network for a short time in the night. */
+const OFFLINE_FROM_AGO = 12 * HOUR + 10 * MINUTE;
+const OFFLINE_TO_AGO = 11 * HOUR + 25 * MINUTE;
+
+type DemoMeasure = Readonly<{
+  name: string;
+  unit: string;
+  /** The value that the device measured so many minutes ago. */
+  value: (minutesAgo: number) => number;
+}>;
+
+const wave = (minutesAgo: number, size: number, speed: number): number =>
+  Math.round(Math.sin(minutesAgo * speed) * size * 10) / 10;
+
+/** What each device measures. A cobot and a camera measure nothing. */
+function measures(deviceId: string): readonly DemoMeasure[] {
+  switch (deviceId) {
+    case "device_oven_1":
+      return [
+        {
+          name: TEXT.temperature,
+          unit: "°C",
+          // The oven holds its temperature within a few degrees.
+          value: (ago) => 220 + wave(ago, 3, 0.21),
+        },
+      ];
+    case "device_oven_2":
+      return [
+        {
+          name: TEXT.temperature,
+          unit: "°C",
+          // The deck cools from the minute of the fault.
+          value: (ago) =>
+            ago * MINUTE >= FAULT_AGO
+              ? 220 + wave(ago, 3, 0.17)
+              : Math.round(
+                  188 + 32 * Math.exp(-(FAULT_AGO / MINUTE - ago) / 14),
+                ),
+        },
+      ];
+    case "device_proofer":
+      return [
+        {
+          name: TEXT.chamber,
+          unit: "°C",
+          value: (ago) => 28 + wave(ago, 0.6, 0.11),
+        },
+        {
+          name: TEXT.humidity,
+          unit: "%",
+          value: (ago) => 78 + wave(ago, 2, 0.07),
+        },
+      ];
+    case "device_mixer":
+      return [
+        {
+          name: TEXT.dough,
+          unit: "°C",
+          value: (ago) => 24 + wave(ago, 0.8, 0.05),
+        },
+      ];
+    default:
+      return [];
+  }
+}
+
+function deviceIdOf(path: string): string {
+  return path.split("/")[2] ?? "";
+}
+
+/** The newest events of one device, and two hours of what it measured. */
 function activity(path: string): object {
   const now = Date.now();
-  const oven = path.includes("device_oven");
-  const faulty = path.includes("device_oven_2");
-  const samples = oven
-    ? Array.from({ length: 12 }, (_, index) => ({
-        name: TEXT.temperature,
-        // The oven holds its temperature within a few degrees.
-        value: 220 + Math.round(Math.sin(index * 1.3) * 4),
-        unit: "°C",
-        at: now - (11 - index) * 5 * MINUTE,
-      }))
-    : [];
+  const deviceId = deviceIdOf(path);
+  const samples = Array.from({ length: 120 }, (_, minutesAgo) =>
+    measures(deviceId).map((measure) => ({
+      name: measure.name,
+      value: measure.value(minutesAgo),
+      unit: measure.unit,
+      at: now - minutesAgo * MINUTE,
+    })),
+  ).flat();
   return {
     events: [
-      ...(faulty
+      ...(deviceId === "device_proofer"
+        ? [
+            {
+              eventId: "event_demo_pause",
+              kind: "pause_requested",
+              actorKind: "person",
+              text: TEXT.pauseRequested,
+              createdAt: now - PAUSE_AGO,
+            },
+          ]
+        : []),
+      ...(deviceId === "device_oven_2"
         ? [
             {
               eventId: "event_demo_fault",
-              kind: "fault",
+              kind: "health_fault",
               actorKind: "gateway",
               text: TEXT.doorFault,
-              createdAt: now - 38 * MINUTE,
+              createdAt: now - FAULT_AGO,
             },
           ]
         : []),
       {
         eventId: "event_demo_task",
-        kind: "task_done",
+        kind: "task_reserved",
         actorKind: "agent",
         text: TEXT.taskDone,
         createdAt: now - 6 * HOUR,
@@ -229,6 +324,54 @@ function activity(path: string): object {
   };
 }
 
+type DemoSpan = DeviceHistory["devices"][number]["spans"][number];
+
+/** The last 24 hours of the gateway and of each device behind it. */
+function history(shop: DemoShop): DeviceHistory {
+  const now = Date.now();
+  const from = now - DAY;
+  const offline = { from: now - OFFLINE_FROM_AGO, to: now - OFFLINE_TO_AGO };
+  /** A day with the lost connection, and one last state from `since`. */
+  const day = (last: DemoSpan["state"] = "ok", sinceAgo = 0): DemoSpan[] => [
+    { state: "ok", from, to: offline.from },
+    { state: "offline", ...offline },
+    { state: "ok", from: offline.to, to: now - sinceAgo },
+    ...(sinceAgo === 0 ? [] : [{ state: last, from: now - sinceAgo, to: now }]),
+  ];
+  return {
+    ok: true,
+    from,
+    to: now,
+    devices: devices(shop).devices.flatMap((device) => {
+      if (device.kind !== "gateway" && device.kind !== "kitchen_device")
+        return [];
+      const [measure] = measures(device.deviceId);
+      return [
+        {
+          deviceId: device.deviceId,
+          spans:
+            device.deviceId === "device_oven_2"
+              ? day("fault", FAULT_AGO)
+              : device.deviceId === "device_proofer"
+                ? day("paused", PAUSE_AGO)
+                : day(),
+          reading:
+            measure === undefined
+              ? null
+              : {
+                  name: measure.name,
+                  unit: measure.unit,
+                  points: Array.from({ length: 60 }, (_, index) => ({
+                    at: now - (59 - index) * MINUTE,
+                    value: measure.value(59 - index),
+                  })),
+                },
+        },
+      ];
+    }),
+  };
+}
+
 export const devicesArea: DemoArea = (request) => {
   if (!isRead(request)) return null;
   const { path, shop } = request;
@@ -242,6 +385,7 @@ export const devicesArea: DemoArea = (request) => {
         offlineDelayMinutes: 10,
       },
     });
+  if (path === "/devices/history") return { status: 200, body: history(shop) };
   if (!path.startsWith("/devices/")) return null;
   if (path.endsWith("/activity")) return ok(activity(path));
   return path.endsWith("/snapshots") ? ok({ snapshots: [] }) : null;

@@ -15,8 +15,13 @@ no raw motion command. Emergency stop stays on the machine.
 ### The Devices page
 
 - One list holds menu screens, shop Macs, payment terminals, gateways and the kitchen
-  devices behind them. The top line counts the devices and the ready and busy kitchen
-  devices. The **Needs attention** filter shows the count of devices that need attention.
+  devices behind them. The top line counts the devices, and one bar below it shows how
+  many are ready, busy, in need of attention or in another state. The **Needs attention**
+  filter shows the count of devices that need attention.
+- For an operator, the row of a gateway or a kitchen device has two charts: the last hour
+  of one measure with its latest value, and one strip of the last 24 hours (OK, fault,
+  paused, offline). The page reads the history one time a minute while it is visible. A
+  row with no history shows when Pantry last heard the device. A viewer sees no chart.
 - The controls are a search and filters for **Needs attention** and kind. The location
   filter shows only when the Organisation has more than one location.
   Kitchen devices group by station (Bakery, Bar, "No station yet"), the others by kind.
@@ -26,9 +31,11 @@ no raw motion command. Emergency stop stays on the machine.
   - the state and the current work (the task label and the run reference, with no link)
   - the one action that the state asks for: **Mark as checked** for an unknown result,
     the confirm form for a new device, **Resume** after a pause, or **Request pause**
+  - the strip of the last 24 hours, with the time that was not OK in words
+  - one chart for each measure of the last two hours, with a mark at each fault
   - the facts, with the capabilities
   - one form for the name and the station, with one **Save**
-  - the snapshots of a camera, the latest reading of each sample, and the activity
+  - the snapshots of a camera and the activity
   - access: **Restrict** or **Lift restriction**, and **Revoke access**
 - Resume, Mark as checked, Revoke and turning on snapshots ask in place before they run.
   The drawer says "Emergency stop stays on the machine." The drawer of another kind links
@@ -131,12 +138,12 @@ a Square problem.
 The tools are in `areas/devices/server/agent-tools/devices/`. A turn offers a tool when
 it holds the capability. No image reaches a model.
 
-| Tool                   | Capability           | Effect   | What it does                                                                                                                                                               |
-| ---------------------- | -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `device_read`          | `device.read`        | Read     | Gateways, kitchen devices and shop Macs, as the page shows them. Fault text (`deviceSaid`) only when the person who asked is an operator or higher. No Mac network address |
-| `device_snapshot_read` | `device.camera.read` | Read     | The time and reason of each snapshot, with no image. The person who asked must be an operator or higher                                                                    |
-| `device_pause`         | `device.pause`       | Receipt  | Stops new work on one device and asks its gateway to pause. The person who asked must be an operator or higher                                                             |
-| `device_propose`       | `device.read`        | Proposal | Stages a restriction or a resume as a `device_command` configuration draft. The person who asked must be an operator or higher, and confirms it on a card in the chat      |
+| Tool                   | Capability           | Effect   | What it does                                                                                                                                                                                                                                                            |
+| ---------------------- | -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device_read`          | `device.read`        | Read     | Gateways, kitchen devices and shop Macs, as the page shows them. Fault text (`deviceSaid`), the spans of the last 24 hours (`last24Hours`) and one measure of the last hour (`reading`) only when the person who asked is an operator or higher. No Mac network address |
+| `device_snapshot_read` | `device.camera.read` | Read     | The time and reason of each snapshot, with no image. The person who asked must be an operator or higher                                                                                                                                                                 |
+| `device_pause`         | `device.pause`       | Receipt  | Stops new work on one device and asks its gateway to pause. The person who asked must be an operator or higher                                                                                                                                                          |
+| `device_propose`       | `device.read`        | Proposal | Stages a restriction or a resume as a `device_command` configuration draft. The person who asked must be an operator or higher, and confirms it on a card in the chat                                                                                                   |
 
 ## Contracts
 
@@ -169,15 +176,16 @@ it holds the capability. No image reaches a model.
 The control routes (`areas/devices/server/control/routes/devices.ts`) are under
 `/v1/control/organisations/:id/devices`:
 
-| Route                                                                    | Role                          | Purpose                                                                                |
-| ------------------------------------------------------------------------ | ----------------------------- | -------------------------------------------------------------------------------------- |
-| `GET`                                                                    | Viewer                        | The list of all kinds                                                                  |
-| `GET`, `PUT` `/alert-settings`                                           | Viewer, admin                 | Read or change shop hours and the offline delay                                        |
-| `POST /gateways`                                                         | Admin                         | Start an enrollment: the code and the install command                                  |
-| `PUT /camera-policy`                                                     | Admin                         | Turn snapshots on or off                                                               |
-| `POST /:id/snapshot`, `GET /:id/snapshots`, `GET /snapshots/:snapshotId` | Operator with snapshot access | Ask for, list and read images                                                          |
-| `GET /:id/activity`                                                      | Operator                      | The newest 50 events and 30 samples                                                    |
-| `POST /:id/:command`                                                     | The role of the command       | `confirm`, `rename`, `move`, `restrict`, `lift`, `pause`, `resume`, `settle`, `revoke` |
+| Route                                                                    | Role                          | Purpose                                                                                              |
+| ------------------------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET`                                                                    | Viewer                        | The list of all kinds                                                                                |
+| `GET`, `PUT` `/alert-settings`                                           | Viewer, admin                 | Read or change shop hours and the offline delay                                                      |
+| `POST /gateways`                                                         | Admin                         | Start an enrollment: the code and the install command                                                |
+| `PUT /camera-policy`                                                     | Admin                         | Turn snapshots on or off                                                                             |
+| `POST /:id/snapshot`, `GET /:id/snapshots`, `GET /snapshots/:snapshotId` | Operator with snapshot access | Ask for, list and read images                                                                        |
+| `GET /history`                                                           | Operator                      | For each gateway and kitchen device: the spans of the last 24 hours and one measure of the last hour |
+| `GET /:id/activity`                                                      | Operator                      | The newest 50 events and 240 samples                                                                 |
+| `POST /:id/:command`                                                     | The role of the command       | `confirm`, `rename`, `move`, `restrict`, `lift`, `pause`, `resume`, `settle`, `revoke`               |
 
 `runDeviceCommand` (`devices/commands.ts`) is the one command path for the control
 routes, the agent tools, the configuration drafts (the `deviceCommands` port) and the
@@ -190,22 +198,22 @@ agent read enters the turn under the `device_fleet` information-flow source labe
 
 ## Rules and limits
 
-| Action                                            | Viewer | Operator                          | Admin and owner          | Agent                                             |
-| ------------------------------------------------- | ------ | --------------------------------- | ------------------------ | ------------------------------------------------- |
-| See the list, readiness and last heard            | Yes    | Yes                               | Yes                      | `device_read`                                     |
-| See activity and a device's fault text            | No     | Yes                               | Yes                      | Fault text if the person who asked is an operator |
-| See a Mac's private address                       | No     | No                                | Yes                      | No                                                |
-| Rename a gateway or a device                      | No     | Yes                               | Yes                      | No                                                |
-| Request a pause                                   | No     | Yes                               | Yes                      | `device_pause`, with a receipt                    |
-| Resume after a pause                              | No     | Yes, with a confirmation          | Yes, with a confirmation | Proposal only                                     |
-| Restrict a device, with a reason                  | No     | Yes                               | Yes                      | Proposal only                                     |
-| Mark an unknown task result as checked (`settle`) | No     | Yes                               | Yes                      | No                                                |
-| Confirm or move a device, lift a restriction      | No     | No                                | Yes                      | No                                                |
-| Start a gateway enrollment                        | No     | No                                | Yes                      | No                                                |
-| Revoke a gateway or a device                      | No     | No                                | Yes, with a confirmation | No                                                |
-| Set alert times, turn snapshots on or off         | No     | No                                | Yes                      | No                                                |
-| Ask for and see a camera snapshot                 | No     | With a `device.camera.read` grant | Yes                      | Time and reason only                              |
-| Raw motion, safety functions, emergency stop      | No     | No                                | No                       | No                                                |
+| Action                                            | Viewer | Operator                          | Admin and owner          | Agent                                                         |
+| ------------------------------------------------- | ------ | --------------------------------- | ------------------------ | ------------------------------------------------------------- |
+| See the list, readiness and last heard            | Yes    | Yes                               | Yes                      | `device_read`                                                 |
+| See activity, history and a device's fault text   | No     | Yes                               | Yes                      | Fault text and history if the person who asked is an operator |
+| See a Mac's private address                       | No     | No                                | Yes                      | No                                                            |
+| Rename a gateway or a device                      | No     | Yes                               | Yes                      | No                                                            |
+| Request a pause                                   | No     | Yes                               | Yes                      | `device_pause`, with a receipt                                |
+| Resume after a pause                              | No     | Yes, with a confirmation          | Yes, with a confirmation | Proposal only                                                 |
+| Restrict a device, with a reason                  | No     | Yes                               | Yes                      | Proposal only                                                 |
+| Mark an unknown task result as checked (`settle`) | No     | Yes                               | Yes                      | No                                                            |
+| Confirm or move a device, lift a restriction      | No     | No                                | Yes                      | No                                                            |
+| Start a gateway enrollment                        | No     | No                                | Yes                      | No                                                            |
+| Revoke a gateway or a device                      | No     | No                                | Yes, with a confirmation | No                                                            |
+| Set alert times, turn snapshots on or off         | No     | No                                | Yes                      | No                                                            |
+| Ask for and see a camera snapshot                 | No     | With a `device.camera.read` grant | Yes                      | Time and reason only                                          |
+| Raw motion, safety functions, emergency stop      | No     | No                                | No                       | No                                                            |
 
 | Time limit                        | Value         | Constant                                                                    |
 | --------------------------------- | ------------- | --------------------------------------------------------------------------- |
@@ -222,8 +230,8 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   names, models, labels and fault text that a gateway sends. Sample names and units go
   into Actor SQLite as sent. A fault code is at most 16 characters (`A-Z`, `0-9`, `_`,
   `-`), and a fault text 500. The page shows fault text in quotation marks, and a viewer
-  never reads it. `device_read` marks the name, the model and `deviceSaid`
-  as untrusted. `device_propose` tells the agent to act only when a person asks.
+  never reads it. `device_read` marks the name, the model, `deviceSaid`
+  and the name and unit of a reading as untrusted. `device_propose` tells the agent to act only when a person asks.
 - **Revocation.** A revoke of a gateway also revokes its devices. A reserved or running
   task becomes `result_unknown`. The revoke clears the credential hash, so each new
   connection is refused. Pantry asks the Actor to close the socket at once. If that call
@@ -259,8 +267,10 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
 - Only `station_bakery` and `station_bar` exist. A location is a name of at most 64
   letters, digits, spaces, `_` and `-`, with no location table.
 - The drawer names the run with no link, and the `task_result_unknown` card links only
-  to the Devices page. The drawer shows only the latest value of each sample, with no
-  chart.
+  to the Devices page.
+- The strip of the last 24 hours has no span for a task: a task has a start event and no
+  end event. A span before the first recorded change of the period comes from that change
+  (a resume means a pause before it); only a fault reads the event before the period.
 - The role dialog sends no request. Pantry has no record for a request to change a role.
 - Roles are Organisation roles. Grants for one location (Plan 85 D8) are not built.
 
